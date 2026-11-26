@@ -110,6 +110,22 @@ struct VectorExpr : Expr {
 	VectorExpr(const vector<Expr *> &e) : Expr(ExprType::VECTOR), elements(e) {}
 };
 struct Chunk;
+// A declared type: `int(1)`, `list()[int(), string()]`, `int()|@const list()[@string()]`.
+// alts non-empty: a union (base unused). args: list/set/vector element types (any of them),
+// tuple positional types, dict key and value. defaults: what was inside the ().
+struct TypeSpec {
+	ValueType base = ValueType::NOTYPE; // NOTYPE: any value
+	bool isRef = false;   // param: binds by reference; element: must be a reference
+	bool isConst = false; // param/variable: bound as const
+	vector<Expr *> defaults;
+	vector<std::shared_ptr<TypeSpec>> args;
+	vector<std::shared_ptr<TypeSpec>> alts;
+	bool isPlain() const { return alts.empty() && args.empty(); } // fits the old single ValueType (+ @/const flags)
+	bool hasRef() const;
+	string str() const; // canonical text, parsed back when loading .ymc/.yb
+};
+std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text);
+const char *typeName(ValueType t);
 struct ParamSpec {
 	string name;
 	CopyMode mode = CopyMode::SHALLOW;
@@ -119,6 +135,7 @@ struct ParamSpec {
 	bool isConst;
 	bool isVariadic = false;
 	bool isKwargs = false;
+	std::shared_ptr<TypeSpec> spec = nullptr; // only for annotations a single ValueType can't express
 };
 struct LambdaExpr : Expr {
 	vector<ParamSpec> params;
@@ -128,6 +145,7 @@ struct LambdaExpr : Expr {
 	bool returnsRef = false;
 	vector<Stmt *> body;
 	bool isCached;
+	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	LambdaExpr(const vector<ParamSpec> &p, ValueType rt, vector<Expr *> dra,
 		bool rc, const vector<Stmt *> &b, bool cached, bool rr = false)
 		 : Expr(ExprType::LAMBDA),
@@ -232,6 +250,7 @@ struct LetStmt : Stmt {
 	bool isConst;
 	bool isLocked;
 	AccessLevel access;
+	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}
 };
@@ -255,6 +274,7 @@ struct FuncStmt : Stmt {
 	bool returnsConst;
 	bool returnsRef = false;
 	bool isCached;
+	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	FuncStmt(const string &n, const vector<ParamSpec> &p, vector<Expr *> dra,
 		const vector<Stmt *> &b, ValueType rt, bool rc, bool cached, bool rr = false)
 		 : Stmt(StmtType::FUNC),
@@ -337,6 +357,7 @@ struct MultiLetStmt : Stmt {
 	vector<bool> isConsts;
 	bool isLocked;
 	vector<AccessLevel> accesses;
+	vector<std::shared_ptr<TypeSpec>> specs; // per name; nullptr = untyped
 	MultiLetStmt(const vector<string> &n, const vector<Expr *> &v,
 		const vector<bool> &c, bool l, vector<AccessLevel> a)
 		 : Stmt(StmtType::MULTI_LET),

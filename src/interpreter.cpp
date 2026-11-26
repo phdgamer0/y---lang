@@ -2332,6 +2332,10 @@ Value Interpreter::call(Value callee, const vector<CallArg> &args,
 					if (p.isVariadic || p.isKwargs)
 						break;
 					Value argVal = args[argIdx].value;
+					if (p.spec && !valueFitsType(argVal, *p.spec)) {
+						typesMatch = false;
+						break;
+					}
 					if (p.type != ValueType::NOTYPE && argVal.type != p.type) {
 						if (!(p.type == ValueType::FLOAT &&
 								 argVal.type == ValueType::INT)) {
@@ -2449,6 +2453,14 @@ Value Interpreter::call(Value callee, const vector<CallArg> &args,
 					else {
 						env = previous;
 						error("Type mismatch for '" + p.name + "'", "TypeError");
+					}
+				}
+				if (p.spec) {
+					try {
+						enforceType(argVal, p.spec, "'" + p.name + "'", 0, 0);
+					} catch (...) {
+						env = previous;
+						throw;
 					}
 				}
 				env->set(p.name, argVal, false, p.isConst);

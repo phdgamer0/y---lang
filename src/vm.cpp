@@ -15,6 +15,7 @@ void VM::run(Chunk &chunk) {
 	mainFrame.ip = chunk.code.data();
 	mainFrame.basePointer = stack.size();
 	frames.push_back(mainFrame);
+	const size_t runBase = frames.size() - 1; // frames below belong to an outer run()
 	frame = &frames.back();
 	ip = frame->ip;
 	Value pendingReturn = Value::NoType();
@@ -83,7 +84,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_THROW, &&TARGET_OP_ASSERT, &&TARGET_OP_IMPORT,
 		&&TARGET_OP_POP, &&TARGET_OP_DEBUG_NAME, &&TARGET_OP_REPL_PRINT, &&TARGET_OP_TRY_ENTER,
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
-		&&TARGET_OP_END_FINALLY};
+		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE};
 #endif
 	auto invokeBinaryDunder = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -2621,6 +2622,7 @@ void VM::run(Chunk &chunk) {
 								if (idx < 0 || idx >= (long long)list->elements.size())
 									throw IndexError("List assignment index out of range",
 										line, col);
+								checkElementWrite(base, val, line, col);
 								list->elements[idx] = val;
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
@@ -2629,6 +2631,7 @@ void VM::run(Chunk &chunk) {
 									index = deepCopy(index);
 									index.isConst = true;
 								}
+								checkDictWrite(base, index, val, line, col);
 								dict->items[index] = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
@@ -2653,6 +2656,7 @@ void VM::run(Chunk &chunk) {
 								if (idx < 0 || idx >= (long long)vec->elements.size())
 									throw IndexError("Vector assignment index out of range",
 										line, col);
+								checkElementWrite(base, val, line, col);
 								vec->elements[idx] = val;
 							} else if (base.type == ValueType::SET) {
 								throw TypeError("Sets are unordered collections and do not support indexing or slicing.", line, col);
@@ -3148,6 +3152,15 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
+				OP(OP_CHECK_TYPE) : {
+					{
+						uint8_t specIdx = *ip++;
+						uint8_t nameIdx = *ip++;
+						enforceType(stack.back(), currentChunk->typeSpecs[specIdx],
+							"'" + currentChunk->constants[nameIdx].asString() + "'", line, col);
+					}
+					DISPATCH();
+				}
 				OP(OP_DELETE) : {
 					{
 						Value refVal = pop();
@@ -3223,6 +3236,8 @@ void VM::run(Chunk &chunk) {
 										}
 									}
 								}
+								if (func->returnSpec)
+									enforceType(result, func->returnSpec, "the return value of '" + func->name + "'", line, col);
 								if (func->returnType != ValueType::NOTYPE &&
 									 result.type != func->returnType) {
 									if (result.type == ValueType::REFERENCE && result.get_ptr_safe() && result.get_ptr_safe()->type == func->returnType) {
@@ -3367,13 +3382,19 @@ void VM::run(Chunk &chunk) {
 			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
 				std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
 			} else {
-				if (frame->handlerStack.empty()) {
+				// the nearest caller with a try handles it: drop the frames of the functions in between
+				size_t handlerFrame = frames.size() - 1;
+				while (handlerFrame > runBase && frames[handlerFrame].handlerStack.empty())
+					handlerFrame--;
+				if (frames[handlerFrame].handlerStack.empty()) {
 					// CTLE failures are expected; the compiler falls back to runtime evaluation
 					if (e.type != "IteratorError" && !isCTLE) {
 						std::cerr << "Uncaught " << e.type << ": " << e.message << "\n";
 					}
 					throw;
 				}
+				frames.resize(handlerFrame + 1);
+				frame = &frames.back();
 				ExceptionHandler h = frame->handlerStack.back();
 				frame->handlerStack.pop_back();
 				while ((int)stack.size() > h.stackDepth)

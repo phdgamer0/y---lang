@@ -282,6 +282,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() < val->elements.size())
 				throw DeprecationWarning("Using a value smaller than the length of the conainer might cause loss of data...", m->line, m->col);
+			if (v.asInt() > (long long)val->elements.size())
+				checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
 			val->elements.resize(v.asInt());
 			break;
 		}
@@ -307,6 +309,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value v = eval(m->args[0]);
 		if (target.type == ValueType::LIST) {
 			auto *list = static_cast<ListObject *>(target.ref.get());
+			checkElementWrite(target, v, m->line, m->col);
 			list->elements.push_back(v);
 			return target;
 		}
@@ -1006,6 +1009,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value val = eval(m->args[1]);
 			if (idx < 0 || idx > (int)elems.size())
 				error("Index out of bounds", "IndexError");
+			checkElementWrite(target, val, m->line, m->col);
 			elems.insert(elems.begin() + idx, val);
 			return target;
 		}
@@ -1047,6 +1051,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				error("extend() takes exactly one argument", "ArgumentError");
 			Value other = eval(m->args[0]);
+			size_t before = elems.size();
+			struct Undo { // a rejected element leaves the list as it was
+				vector<Value> &e;
+				size_t n;
+				bool done = false;
+				~Undo() { if (!done) e.resize(n); }
+			} undo{elems, before};
 			if (other.type == ValueType::LIST) {
 				auto *o = static_cast<ListObject *>(other.ref.get());
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
@@ -1067,6 +1078,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				}
 			} else
 				error("extend() requires an iterable (list, set, or range)", "TypeError");
+			for (size_t k = before; k < elems.size(); k++)
+				checkElementWrite(target, elems[k], m->line, m->col);
+			undo.done = true;
 			return target;
 		}
 		if (m->method == "sum") {
@@ -1235,6 +1249,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "fill") {
 			checkConst();
 			Value val = eval(m->args[0]);
+			checkElementWrite(target, val, m->line, m->col);
 			if (m->args.size() > 1) {
 				int count = eval(m->args[1]).asInt();
 				if (count < 0)
@@ -1293,6 +1308,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				throw ArgumentError("MaxHeapPush() takes one argument", m->line, m->col);
 			elems.push_back(eval(m->args[0]));
+			try {
+				checkElementWrite(target, elems.back(), m->line, m->col);
+			} catch (...) {
+				elems.pop_back();
+				throw;
+			}
 			std::push_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(a, b, this->env, mRes, iRes); });
 			return target;
@@ -1302,6 +1323,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 1)
 				throw ArgumentError("MinHeapPush() takes one argument", m->line, m->col);
 			elems.push_back(eval(m->args[0]));
+			try {
+				checkElementWrite(target, elems.back(), m->line, m->col);
+			} catch (...) {
+				elems.pop_back();
+				throw;
+			}
 			std::push_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(b, a, this->env, mRes, iRes); });
 			return target;
@@ -1316,7 +1343,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (m->args.size() != 1)
 				error("add() takes exactly one argument", "ArgumentError");
-			setAdd(setObj->elements, eval(m->args[0]));
+			Value v = eval(m->args[0]);
+			checkElementWrite(target, v, m->line, m->col);
+			setAdd(setObj->elements, v);
 			return target;
 		}
 		if (m->method == "remove") {
@@ -1639,6 +1668,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			if (insertKey.type == ValueType::DICT)
 				error("Dictionary cannot be used as a key", "TypeError");
+			checkDictWrite(target, insertKey, defVal, m->line, m->col);
 			d->items[insertKey] = defVal;
 			return defVal;
 		}
@@ -1655,6 +1685,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (other.type != ValueType::DICT)
 				error("update() requires a dictionary argument", "TypeError");
 			auto *otherDict = static_cast<DictObject *>(other.ref.get());
+			for (const auto &[k, v] : otherDict->items) // all checked first: a bad entry adds nothing
+				checkDictWrite(target, k, v, m->line, m->col);
 			for (const auto &[k, v] : otherDict->items) {
 				d->items[k] = v;
 			}

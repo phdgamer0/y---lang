@@ -333,6 +333,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 		} else
 			emitByte(OpCode::OP_NOTYPE, let->line, let->col);
+		if (let->spec && let->value)
+			emitTypeCheck(let->spec, let->name, let->line, let->col);
 		if (scopeDepth > 0) {
 			if (let->isConst || let->isLocked) {
 				emitByte(OpCode::OP_SET_FLAGS, let->line, let->col);
@@ -344,6 +346,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				chunk->write(flags, let->line, let->col);
 			}
 			addLocal(let->name);
+			locals.back().spec = let->spec;
 			if (let->value) {
 				// We no longer set hasKnownValue for non-const locals here!
 				// Because otherwise variables like loop counters (j=0) will be wrongly folded as constants
@@ -369,6 +372,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		} else {
 			emitIdentifier(OpCode::OP_DEFINE_VAR, let->name, let->line,
 				let->col);
+			if (let->spec)
+				globalSpecs[let->name] = let->spec;
+			else
+				globalSpecs.erase(let->name);
 			uint8_t flags = 0;
 			if (let->isConst)
 				flags |= 0x01;
@@ -528,7 +535,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 		}
 		int arg = resolveLocal(v->name);
-		if (arg != -1) {
+		std::shared_ptr<TypeSpec> targetSpec = specOf(v->name);
+		if (arg != -1 && !targetSpec) {
 			bool isInc = (as->op == TokenType::PLUS_EQ);
 			if (isInc) {
 				if (auto num = dynamic_cast<NumberExpr *>(as->value)) {
@@ -592,6 +600,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				break;
 			}
 		}
+		if (targetSpec)
+			emitTypeCheck(targetSpec, v->name, as->line, as->col);
 		if (arg != -1) {
 			emitByte(OpCode::OP_SET_LOCAL, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);
@@ -809,16 +819,27 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::MULTI_LET: {
 		auto m = static_cast<MultiLetStmt *>(s);
-		for (auto val : m->values) {
+		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
+		for (size_t i = 0; i < m->values.size(); i++) {
+			Expr *val = m->values[i];
 			if (val)
 				compileWithMode(val, val->line, val->col);
 			else
 				emitByte(OpCode::OP_NOTYPE, m->line, m->col);
+			if (val && specAt(i))
+				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
 		}
 		if (scopeDepth > 0) {
 			for (size_t i = 0; i < m->names.size(); i++) {
 				addLocal(m->names[i]);
+				locals.back().spec = specAt(i);
 			}
+		} else {
+			for (size_t i = 0; i < m->names.size(); i++)
+				if (specAt(i))
+					globalSpecs[m->names[i]] = specAt(i);
+		}
+		if (scopeDepth > 0) {
 		} else {
 			for (int i = (int)m->names.size() - 1; i >= 0; i--) {
 				Expr *valExpr = m->values[i];
@@ -1465,8 +1486,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			subCompiler.returnsRef = lam->returnsRef;
 			subCompiler.returnsConst = lam->returnsConst;
-			for (const auto &param : lam->params)
+			subCompiler.globalSpecs = this->globalSpecs;
+			for (const auto &param : lam->params) {
 				subCompiler.addLocal(param.name);
+				subCompiler.locals.back().spec = param.spec;
+			}
 			for (auto *stmt : lam->body)
 				subCompiler.compileStmt(stmt);
 			subCompiler.emitByte(OpCode::OP_NOTYPE, lam->line, 0);
@@ -1475,6 +1499,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				lam->params, lam->returnType, lam->defaultRetArgs,
 				lam->returnsConst, lam->body, nullptr, lam->isCached,
 				funcChunk, lam->returnsRef);
+			funcObj->returnSpec = lam->returnSpec;
 			for (auto *retArg : lam->defaultRetArgs) {
 				Chunk *retChunk = new Chunk();
 				ByteCodeCompiler retCompiler(retChunk);
@@ -2013,6 +2038,26 @@ void ByteCodeCompiler::emitLoop(int loopStart, int line, int col) {
 		chunk->write(offset & 0xff, line, col);
 	}
 
+void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col) {
+	if (chunk->typeSpecs.size() >= 256)
+		throw RangeError("Too many typed declarations in one function", line, col);
+	chunk->typeSpecs.push_back(spec);
+	int nameIdx = chunk->addConstant(Value::String(name));
+	if (nameIdx > 255)
+		throw RangeError("Too many constants in one function", line, col);
+	emitByte(OpCode::OP_CHECK_TYPE, line, col);
+	chunk->write((uint8_t)(chunk->typeSpecs.size() - 1), line, col);
+	chunk->write((uint8_t)nameIdx, line, col);
+}
+
+std::shared_ptr<TypeSpec> ByteCodeCompiler::specOf(const string &name) {
+	int arg = resolveLocal(name);
+	if (arg != -1)
+		return locals[arg].spec;
+	auto it = globalSpecs.find(name);
+	return it == globalSpecs.end() ? nullptr : it->second;
+}
+
 void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stmt *> &fieldInits) {
 		Chunk *funcChunk = new Chunk();
 		ByteCodeCompiler subCompiler(funcChunk);
@@ -2020,6 +2065,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.interp = this->interp;
 		subCompiler.knownGlobals = this->knownGlobals;
 		subCompiler.knownGlobals[f->name] = Value::NoType();
+		subCompiler.globalSpecs = this->globalSpecs;
 		subCompiler.returnsRef = f->returnsRef;
 		subCompiler.returnsConst = f->returnsConst;
 		subCompiler.beginScope();
@@ -2043,8 +2089,10 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 				subCompilerDef.emitByte(OpCode::OP_RETURN, f->line, f->col);
 			}
 		}
-		for (const auto &param : actualParams)
+		for (const auto &param : actualParams) {
 			subCompiler.addLocal(param.name);
+			subCompiler.locals.back().spec = param.spec;
+		}
 		for (auto *init : fieldInits)
 			subCompiler.compileStmt(init);
 		for (auto bodyStmt : f->body)
@@ -2054,6 +2102,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		auto *funcObj = new FunctionObject(
 			actualParams, f->returnType, f->defaultRetArgs, f->returnsConst,
 			f->body, nullptr, f->isCached, funcChunk, f->returnsRef);
+		funcObj->returnSpec = f->returnSpec;
 		for (auto *retArg : f->defaultRetArgs) {
 			Chunk *retChunk = new Chunk();
 			ByteCodeCompiler subCompiler(retChunk);

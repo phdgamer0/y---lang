@@ -157,7 +157,13 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				sigHash ^= std::hash<int>{}((int)checkType) + 0x9e3779b9 + (sigHash << 6) + (sigHash >> 2);
 			}
 			bool found = false;
-			if (ov->signatureCache.count(sigHash)) {
+			// the cache keys on top-level types only; element types (list()[int()]) need a fresh match
+			bool usesSpecs = false;
+			for (const auto &cand : ov->overloads)
+				if (cand.type == ValueType::FUNCTION)
+					for (const auto &p : static_cast<FunctionObject *>(cand.ref.get())->params)
+						usesSpecs = usesSpecs || p.spec != nullptr;
+			if (!usesSpecs && ov->signatureCache.count(sigHash)) {
 				Value cachedTarget = ov->signatureCache[sigHash];
 				if (cachedTarget.type == ValueType::FUNCTION) {
 					function = static_cast<FunctionObject *>(cachedTarget.ref.get());
@@ -207,6 +213,10 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							ValueType checkType = argVal.type;
 							if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
 								checkType = argVal.get_ptr_safe()->type;
+							}
+							if (p.spec && !valueFitsType(argVal, *p.spec)) {
+								typesMatch = false;
+								break;
 							}
 							if (p.type != ValueType::NOTYPE && checkType != p.type) {
 								if (p.type == ValueType::FLOAT && checkType == ValueType::INT) {
@@ -395,6 +405,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							line, col);
 					}
 				}
+			}
+			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
+				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
+				// in `int()|@list()` only the @ alternative aliases; the others get their own copy
+				if (!alt->isRef && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
+					argVal = shallowCopy(*argVal.get_ptr_safe());
+				if (alt->isConst)
+					argVal.isConst = true;
 			}
 			if (p.isConst)
 				argVal.isConst = true;
@@ -1360,4 +1378,234 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 			throw TypeError("Object is not subscriptable", line, col);
 			break;
 		}
+}
+
+// ---------------------------------------------------------------------------
+// Declared types (TypeSpec): `list()[int(), string()]`, `int()|@const list()[@string()]`
+// ---------------------------------------------------------------------------
+static bool baseFits(ValueType have, ValueType want) {
+	if (want == ValueType::NOTYPE || have == want)
+		return true;
+	if (want == ValueType::INT)
+		return have == ValueType::BIGINT;
+	if (want == ValueType::FLOAT) // an int is accepted where a float is declared, as for params
+		return have == ValueType::INT || have == ValueType::BIGINT;
+	if (want == ValueType::FUNCTION)
+		return have == ValueType::NATIVE_FUNCTION;
+	return false;
+}
+
+static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element);
+
+// the alternative of s that v fits, or nullptr
+static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) {
+	if (s.alts.empty())
+		return fitAlt(v, s, element);
+	for (const auto &a : s.alts)
+		if (fitAlt(v, *a, element))
+			return a.get();
+	return nullptr;
+}
+
+static bool fitsAny(const Value &v, const vector<std::shared_ptr<TypeSpec>> &specs) {
+	for (const auto &s : specs)
+		if (fitSpec(v, *s, true))
+			return true;
+	return false;
+}
+
+static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
+	Value x = v;
+	if (element && a.isRef) { // `[@string()]`: the element itself must be a reference
+		if (v.type != ValueType::REFERENCE || !v.get_ptr_safe())
+			return nullptr;
+		x = *v.get_ptr_safe();
+	} else {
+		while (x.type == ValueType::REFERENCE && x.get_ptr_safe())
+			x = *x.get_ptr_safe();
+		if (element && v.type == ValueType::REFERENCE && !a.isRef)
+			return nullptr; // a reference where a plain value is declared
+	}
+	if (!baseFits(x.type, a.base))
+		return nullptr;
+	if (a.args.empty())
+		return &a;
+	switch (x.type) {
+	case ValueType::LIST:
+		for (const auto &e : static_cast<ListObject *>(x.ref.get())->elements)
+			if (!fitsAny(e, a.args))
+				return nullptr;
+		return &a;
+	case ValueType::VECTOR:
+		for (const auto &e : static_cast<VectorObject *>(x.ref.get())->elements)
+			if (!fitsAny(e, a.args))
+				return nullptr;
+		return &a;
+	case ValueType::SET:
+		for (const auto &e : static_cast<SetObject *>(x.ref.get())->elements)
+			if (!fitsAny(e, a.args))
+				return nullptr;
+		return &a;
+	case ValueType::TUPLE: { // positional
+		const auto &el = static_cast<TupleObject *>(x.ref.get())->elements;
+		if (el.size() != a.args.size())
+			return nullptr;
+		for (size_t i = 0; i < el.size(); i++)
+			if (!fitSpec(el[i], *a.args[i], true))
+				return nullptr;
+		return &a;
+	}
+	case ValueType::DICT:
+		for (const auto &kv : static_cast<DictObject *>(x.ref.get())->items)
+			if (!fitSpec(kv.first, *a.args[0], true) || !fitSpec(kv.second, *a.args[1], true))
+				return nullptr;
+		return &a;
+	default:
+		return nullptr;
+	}
+}
+
+// "list()[int(), string()]" for the values actually inside (one level of detail per container)
+static string describeValue(const Value &v, int depth = 0) {
+	Value x = v;
+	string prefix;
+	if (x.type == ValueType::REFERENCE && x.get_ptr_safe()) {
+		prefix = "@";
+		x = *x.get_ptr_safe();
+	}
+	string out = prefix + typeName(x.type) + "()";
+	const vector<Value> *seq = nullptr;
+	vector<Value> tmp;
+	if (x.type == ValueType::LIST)
+		seq = &static_cast<ListObject *>(x.ref.get())->elements;
+	else if (x.type == ValueType::VECTOR)
+		seq = &static_cast<VectorObject *>(x.ref.get())->elements;
+	else if (x.type == ValueType::TUPLE)
+		seq = &static_cast<TupleObject *>(x.ref.get())->elements;
+	else if (x.type == ValueType::SET) {
+		for (const auto &e : static_cast<SetObject *>(x.ref.get())->elements)
+			tmp.push_back(e);
+		seq = &tmp;
+	}
+	if (!seq || seq->empty() || depth > 2)
+		return out;
+	vector<string> kinds;
+	for (const auto &e : *seq) {
+		string d = describeValue(e, depth + 1);
+		if (x.type == ValueType::TUPLE || std::find(kinds.begin(), kinds.end(), d) == kinds.end())
+			kinds.push_back(d);
+	}
+	out += "[";
+	for (size_t i = 0; i < kinds.size(); i++)
+		out += (i ? ", " : "") + kinds[i];
+	return out + "]";
+}
+
+// remember the declared element types on the container (and nested ones) so later writes are checked
+static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_ptr<TypeSpec> &owner);
+
+static std::shared_ptr<TypeSpec> shareAlt(const TypeSpec *alt, const std::shared_ptr<TypeSpec> &owner) {
+	// alt lives inside owner: alias its lifetime to owner's
+	return std::shared_ptr<TypeSpec>(owner, const_cast<TypeSpec *>(alt));
+}
+
+static void attachElements(const Value &e, const vector<std::shared_ptr<TypeSpec>> &specs, const std::shared_ptr<TypeSpec> &owner) {
+	for (const auto &s : specs)
+		if (const TypeSpec *alt = fitSpec(e, *s, true)) {
+			attachSpec(e, alt, owner);
+			return;
+		}
+}
+
+static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_ptr<TypeSpec> &owner) {
+	if (!alt || alt->args.empty())
+		return;
+	Value x = v;
+	while (x.type == ValueType::REFERENCE && x.get_ptr_safe())
+		x = *x.get_ptr_safe();
+	auto spec = shareAlt(alt, owner);
+	switch (x.type) {
+	case ValueType::LIST: {
+		auto *l = static_cast<ListObject *>(x.ref.get());
+		l->elemSpec = spec;
+		for (const auto &e : l->elements)
+			attachElements(e, alt->args, owner);
+		break;
+	}
+	case ValueType::VECTOR: {
+		auto *l = static_cast<VectorObject *>(x.ref.get());
+		l->elemSpec = spec;
+		for (const auto &e : l->elements)
+			attachElements(e, alt->args, owner);
+		break;
+	}
+	case ValueType::SET: {
+		auto *l = static_cast<SetObject *>(x.ref.get());
+		l->elemSpec = spec;
+		for (const auto &e : l->elements)
+			attachElements(e, alt->args, owner);
+		break;
+	}
+	case ValueType::DICT: {
+		auto *d = static_cast<DictObject *>(x.ref.get());
+		d->elemSpec = spec;
+		for (const auto &kv : d->items) {
+			attachElements(kv.first, {alt->args[0]}, owner);
+			attachElements(kv.second, {alt->args[1]}, owner);
+		}
+		break;
+	}
+	case ValueType::TUPLE: {
+		const auto &el = static_cast<TupleObject *>(x.ref.get())->elements;
+		for (size_t i = 0; i < el.size() && i < alt->args.size(); i++)
+			attachElements(el[i], {alt->args[i]}, owner);
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
+	const TypeSpec *alt = fitSpec(v, *spec, false);
+	if (!alt)
+		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + describeValue(v), line, col);
+	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
+		v = Value::Float(v.asFloat()); // same widening as a float() param
+	attachSpec(v, alt, spec);
+	return alt;
+}
+
+bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spec, false) != nullptr; }
+
+// a write into a container that was bound to a typed name
+static void checkWrite(const std::shared_ptr<TypeSpec> &spec, const vector<std::shared_ptr<TypeSpec>> &allowed, const Value &v, const string &where, int line, int col) {
+	for (const auto &s : allowed)
+		if (const TypeSpec *alt = fitSpec(v, *s, true)) {
+			attachSpec(v, alt, spec);
+			return;
+		}
+	throw TypeError("Cannot put " + describeValue(v) + " into " + spec->str() + where, line, col);
+}
+
+void checkElementWrite(const Value &container, const Value &elem, int line, int col) {
+	const std::shared_ptr<TypeSpec> *spec = nullptr;
+	switch (container.type) {
+	case ValueType::LIST: spec = &static_cast<ListObject *>(container.ref.get())->elemSpec; break;
+	case ValueType::VECTOR: spec = &static_cast<VectorObject *>(container.ref.get())->elemSpec; break;
+	case ValueType::SET: spec = &static_cast<SetObject *>(container.ref.get())->elemSpec; break;
+	default: return;
+	}
+	if (*spec)
+		checkWrite(*spec, (*spec)->args, elem, "", line, col);
+}
+
+void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col) {
+	if (dict.type != ValueType::DICT)
+		return;
+	const auto &spec = static_cast<DictObject *>(dict.ref.get())->elemSpec;
+	if (!spec)
+		return;
+	checkWrite(spec, {spec->args[0]}, key, " as a key", line, col);
+	checkWrite(spec, {spec->args[1]}, val, " as a value", line, col);
 }

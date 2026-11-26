@@ -18,6 +18,9 @@ struct ByteCodeCompiler {
 	bool returnsRef = false;
 	bool returnsConst = false;
 	std::map<string, Value> knownGlobals;
+	std::map<string, std::shared_ptr<TypeSpec>> globalSpecs; // `let g: T` at the top level
+	void emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col);
+	std::shared_ptr<TypeSpec> specOf(const string &name); // declared type of a visible variable, or nullptr
 
 	// exact integer from the literal text; n->val is a double and loses precision above 2^53
 	static Value numberLiteralValue(NumberExpr *n);

@@ -159,6 +159,7 @@ struct StringObject : HeapObject {
 };
 struct ListObject : HeapObject {
 	std::vector<Value> elements;
+	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
@@ -180,6 +181,7 @@ struct RangeObject : HeapObject {
 };
 struct SetObject : HeapObject {
 	std::unordered_set<Value, ValueHash, ValueEqual> elements;
+	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	SetObject() : HeapObject(ValueType::SET) {}
 	SetObject(const std::unordered_set<Value, ValueHash, ValueEqual> &e,
 		bool locked = false)
@@ -195,6 +197,7 @@ struct TupleObject : HeapObject {
 };
 struct DictObject : HeapObject {
 	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
+	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)
@@ -251,6 +254,7 @@ struct SliceObject : HeapObject {
 };
 struct VectorObject : HeapObject {
 	vector<Value> elements;
+	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	VectorObject(const vector<Value> &e)
 		 : HeapObject(ValueType::VECTOR), elements(e) {}
 	void breakCycles() override { elements.clear(); }
@@ -861,6 +865,7 @@ struct Chunk;
 struct FunctionObject : HeapObject {
 	vector<ParamSpec> params;
 	ValueType returnType;
+	std::shared_ptr<TypeSpec> returnSpec; // `-> list()[int()]|...`
 	vector<Expr *> defaultRetArgs;
 	vector<Chunk *> defaultRetChunks;
 	bool returnsConst;
@@ -1221,12 +1226,14 @@ enum class OpCode : uint8_t {
 	OP_TRY_EXIT,
 	OP_CATCH,
 	OP_RETHROW,
-	OP_END_FINALLY
+	OP_END_FINALLY,
+	OP_CHECK_TYPE // specIdx nameIdx: the value on top must fit chunk->typeSpecs[specIdx]
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
 	vector<uint8_t> code;
 	vector<Value> constants;
+	vector<std::shared_ptr<TypeSpec>> typeSpecs; // operands of OP_CHECK_TYPE
 	vector<int> lines;
 	vector<int> columns;
 	void write(uint8_t byte, int line, int col) {
@@ -1276,6 +1283,7 @@ struct Local {
 	Value knownValue;
 	bool hasKnownType = false;
 	ValueType knownType = ValueType::NOTYPE;
+	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked
 };
 struct ExceptionHandler {
 	int catchAddress;

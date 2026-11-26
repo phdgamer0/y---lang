@@ -1,0 +1,24 @@
+append blocked
+index write blocked
+insert blocked
+extend blocked, nothing added
+reassign blocked
+[1, 2, 3, 7, 8]
+6
+dict value blocked
+dict key blocked
+dict update blocked
+2
+nested append blocked
+nested element blocked
+[[1], [2, 5]]
+(1, "a")
+tuple order checked
+set add blocked
+1.5
+float not in int|str
+[1, "a", "b", 2]
+bad initial value
+5
+Program finished successfully in X seconds with code 0
+rc=0

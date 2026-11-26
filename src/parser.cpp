@@ -414,59 +414,24 @@ Expr *Parser::parsePrimary() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
-						string t;
-						if (match(TokenType::FUNCTION))
-							t = "function";
-						else if (match(TokenType::LAMBDA))
-							t = "lambda";
-						else {
-							consume(TokenType::IDENTIFIER, "Expected type name");
-							t = tokens[pos - 1].value;
-						}
-
-						if (t == "int")
-							ptype = ValueType::INT;
-						else if (t == "float")
-							ptype = ValueType::FLOAT;
-						else if (t == "bool")
-							ptype = ValueType::BOOL;
-						else if (t == "string")
-							ptype = ValueType::STRING;
-						else if (t == "list")
-							ptype = ValueType::LIST;
-						else if (t == "dict" || t == "dictionary")
-							ptype = ValueType::DICT;
-						else if (t == "set")
-							ptype = ValueType::SET;
-						else if (t == "tuple")
-							ptype = ValueType::TUPLE;
-						else if (t == "range")
-							ptype = ValueType::RANGE;
-						else if (t == "vector")
-							ptype = ValueType::VECTOR;
-						else if (t == "function")
-							ptype = ValueType::FUNCTION;
-						else if (t == "lambda")
-							ptype = ValueType::FUNCTION;
-						else if (t == "object")
-							ptype = ValueType::INSTANCE;
-						else if (t == "None")
-							ptype = ValueType::NONE;
-						else if (t == "file")
-							ptype = ValueType::FILE;
-						else
-							throw SyntaxError("Unknown type '" + t + "'",
-								tokens[pos - 1].line,
-								tokens[pos - 1].col);
-						consume(TokenType::LPAREN,
-							"Expected '(' after type definition");
-						if (peek().type != TokenType::RPAREN)
-							defaultExpr = parseExpr();
-						consume(TokenType::RPAREN,
-							"Expected ')' after type definition");
+						pspec = parseTypeSpec();
+						TypeSpec *first = pspec->alts.empty() ? pspec.get() : nullptr;
+						for (auto &alt : pspec->alts) // a union takes its default from the first alt that has one
+							if (!first && !alt->defaults.empty())
+								first = alt.get();
+						ptype = pspec->alts.empty() ? pspec->base : ValueType::NOTYPE;
+						if (first && !first->defaults.empty())
+							defaultExpr = first->defaults[0];
+						if (pspec->hasRef())
+							mode = CopyMode::REF;
+						if (pspec->alts.empty() && pspec->isConst)
+							isConst = true;
+						if (pspec->isPlain())
+							pspec = nullptr;
 					}
 					if (defaultExpr == nullptr && match(TokenType::ASSIGN)) {
 						if (isVariadic || isKwargs)
@@ -479,11 +444,12 @@ Expr *Parser::parsePrimary() {
 								"' cannot follow default parameters.");
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
-						isVariadic, isKwargs});
+						isVariadic, isKwargs, pspec});
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after parameters");
 			ValueType retType = ValueType::NOTYPE;
+			std::shared_ptr<TypeSpec> returnSpec = nullptr;
 			bool retConst = false;
 			bool retRef = false;
 			vector<Expr *> retArgs;
@@ -496,69 +462,26 @@ Expr *Parser::parsePrimary() {
 					else
 						break;
 				}
-				string t;
-				if (match(TokenType::FUNCTION))
-					t = "function";
-				else if (match(TokenType::LAMBDA))
-					t = "lambda";
-				else {
-					consume(TokenType::IDENTIFIER, "Expected return type");
-					t = tokens[pos - 1].value;
-				}
-				if (t == "int")
-					retType = ValueType::INT;
-				else if (t == "float")
-					retType = ValueType::FLOAT;
-				else if (t == "string")
-					retType = ValueType::STRING;
-				else if (t == "bool")
-					retType = ValueType::BOOL;
-				else if (t == "list")
-					retType = ValueType::LIST;
-				else if (t == "dict" || t == "dictionary")
-					retType = ValueType::DICT;
-				else if (t == "set")
-					retType = ValueType::SET;
-				else if (t == "tuple")
-					retType = ValueType::TUPLE;
-				else if (t == "range")
-					retType = ValueType::RANGE;
-				else if (t == "vector")
-					retType = ValueType::VECTOR;
-				else if (t == "function")
-					retType = ValueType::FUNCTION;
-				else if (t == "lambda")
-					retType = ValueType::FUNCTION;
-				else if (t == "object")
-					retType = ValueType::INSTANCE;
-				else if (t == "None")
-					retType = ValueType::NONE;
-				else if (t == "file")
-					retType = ValueType::FILE;
-				else
-					throw SyntaxError("Unknown return type '" + t + "'",
-						tokens[pos - 1].line, tokens[pos - 1].col);
-				if (match(TokenType::LPAREN)) {
-					if (peek().type != TokenType::RPAREN) {
-						do {
-							Expr *arg = parseExpr();
-							if (match(TokenType::COLON)) {
-								Token op = tokens[pos - 1];
-								Expr *val = parseExpr();
-								arg =
-									setPos(new BinExpr(arg, val, TokenType::COLON), op);
-							}
-							retArgs.push_back(arg);
-						} while (match(TokenType::COMMA));
-					}
-					consume(TokenType::RPAREN, "Expected ')' after return type");
-				}
+				std::shared_ptr<TypeSpec> rspec = parseTypeSpec();
+				TypeSpec *rfirst = rspec->alts.empty() ? rspec.get() : nullptr;
+				for (auto &alt : rspec->alts)
+					if (!rfirst && !alt->defaults.empty())
+						rfirst = alt.get();
+				retType = rspec->alts.empty() ? rspec->base : ValueType::NOTYPE;
+				if (rfirst)
+					retArgs = rfirst->defaults;
+				if (rspec->alts.empty() && rspec->isRef)
+					retRef = true;
+				if (rspec->alts.empty() && rspec->isConst)
+					retConst = true;
+				if (!rspec->isPlain())
+					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' before lambda body");
 			vector<Stmt *> body = parseBlock();
-			return setPos(
-				new LambdaExpr(params, retType, retArgs, retConst, body, isCached, retRef),
-				startTok);
+			auto *lam = new LambdaExpr(params, retType, retArgs, retConst, body, isCached, retRef);
+			lam->returnSpec = returnSpec;
+			return setPos(lam, startTok);
 		}
 		if (match(TokenType::OMIT)) {
 			return new OmitExpr(tokens[pos - 1].line, tokens[pos - 1].col);
@@ -854,6 +777,79 @@ Expr *Parser::parsePrimary() {
 		return expr;
 	}
 
+ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
+	static const std::unordered_map<string, ValueType> names = {
+		{"int", ValueType::INT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
+		{"string", ValueType::STRING}, {"str", ValueType::STRING}, {"list", ValueType::LIST},
+		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
+		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR},
+		{"function", ValueType::FUNCTION}, {"lambda", ValueType::FUNCTION}, {"object", ValueType::INSTANCE},
+		{"None", ValueType::NONE}, {"file", ValueType::FILE}, {"NoType", ValueType::NOTYPE}};
+	auto it = names.find(t);
+	if (it == names.end())
+		throw SyntaxError("Unknown type '" + t + "'", at.line, at.col);
+	return it->second;
+}
+
+// type := alt ('|' alt)* ; alt := ('@' | 'const')* name '(' [defaults] ')' ['[' type (',' type)* ']']
+std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
+	vector<std::shared_ptr<TypeSpec>> alts;
+	do {
+		auto a = std::make_shared<TypeSpec>();
+		while (true) {
+			if (match(TokenType::AT))
+				a->isRef = true;
+			else if (match(TokenType::CONST)) {
+				if (!topLevel)
+					error("'const' applies to a parameter or variable, not to an element type");
+				a->isConst = true;
+			} else
+				break;
+		}
+		Token nameTok = peek();
+		string t;
+		if (match(TokenType::FUNCTION))
+			t = "function";
+		else if (match(TokenType::LAMBDA))
+			t = "lambda";
+		else {
+			consume(TokenType::IDENTIFIER, "Expected type name");
+			t = tokens[pos - 1].value;
+		}
+		a->base = typeNameToValueType(t, nameTok);
+		bool hasParens = match(TokenType::LPAREN); // lambdas allowed `-> int` without ()
+		if (hasParens && peek().type != TokenType::RPAREN) {
+			do {
+				Expr *arg = parseExpr();
+				if (match(TokenType::COLON)) { // dict defaults: `dict("k": 1)`
+					Token op = tokens[pos - 1];
+					arg = setPos(new BinExpr(arg, parseExpr(), TokenType::COLON), op);
+				}
+				a->defaults.push_back(arg);
+			} while (match(TokenType::COMMA));
+		}
+		if (hasParens)
+			consume(TokenType::RPAREN, "Expected ')' after type definition");
+		if (match(TokenType::LBRACKET)) {
+			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
+				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
+				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
+			do {
+				a->args.push_back(parseTypeSpec(false));
+			} while (match(TokenType::COMMA));
+			consume(TokenType::RBRACKET, "Expected ']' after element types");
+			if (a->base == ValueType::DICT && a->args.size() != 2)
+				throw SyntaxError("dict()[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
+		}
+		alts.push_back(a);
+	} while (match(TokenType::OR));
+	if (alts.size() == 1)
+		return alts[0];
+	auto u = std::make_shared<TypeSpec>();
+	u->alts = alts;
+	return u;
+}
+
 Stmt *Parser::parseForStep() {
 		Expr *e = parseExpr();
 		if (match(TokenType::ASSIGN) || match(TokenType::COLON_EQ)) {
@@ -895,6 +891,15 @@ Stmt *Parser::parseForStep() {
 	}
 
 Stmt *Parser::parseStmt() {
+		// `x := v` and `x : T = v` declare like `let`
+		if (pos + 2 < tokens.size() && peek().type == TokenType::IDENTIFIER) {
+			TokenType n1 = tokens[pos + 1].type, n2 = tokens[pos + 2].type;
+			bool typed = n1 == TokenType::COLON &&
+							 (n2 == TokenType::AT || n2 == TokenType::CONST || n2 == TokenType::FUNCTION || n2 == TokenType::LAMBDA ||
+							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && tokens[pos + 3].type == TokenType::LPAREN));
+			if (n1 == TokenType::COLON_EQ || typed)
+				tokens.insert(tokens.begin() + pos, Token{TokenType::LET, "let", peek().line, peek().col});
+		}
 		if (!isReplMode && scopeDepth == 0 && classDepth == 0 && !isAtEnd()) {
 			TokenType t = peek().type;
 			if (t != TokenType::IMPORT && t != TokenType::LET && t != TokenType::DEFINE && t != TokenType::CLASS) {
@@ -983,6 +988,7 @@ Stmt *Parser::parseStmt() {
 			vector<bool> consts;
 			vector<AccessLevel> accesses;
 			vector<Expr *> values;
+			vector<std::shared_ptr<TypeSpec>> specs;
 			bool isLocked = false;
 			do {
 				bool isConst = false;
@@ -1013,19 +1019,15 @@ Stmt *Parser::parseStmt() {
 				} else if (classDepth == 0 && (name == "self" || name == "obj")) {
 					throw SyntaxError("'" + name + "' is a reserved keyword inside classes.", t.line, t.col);
 				}
+				std::shared_ptr<TypeSpec> lspec = nullptr;
 				if (peek().type == TokenType::COLON && pos + 1 < tokens.size() && tokens[pos + 1].type != TokenType::ASSIGN) {
 					match(TokenType::COLON);
-					if (peek().type == TokenType::IDENTIFIER || peek().type == TokenType::FUNCTION || peek().type == TokenType::LAMBDA) {
-						advance();
-						if (match(TokenType::LPAREN)) {
-							if (peek().type != TokenType::RPAREN) {
-								parseExpr();
-							}
-							consume(TokenType::RPAREN, "Expected ')' after type definition");
-						}
-						isLocked = true;
-					}
+					lspec = parseTypeSpec();
+					isLocked = lspec->alts.empty(); // a union may switch between its types
+					if (lspec->isConst)
+						isConst = true;
 				}
+				specs.push_back(lspec);
 				names.push_back(name);
 				consts.push_back(isConst);
 				accesses.push_back(access);
@@ -1049,10 +1051,14 @@ Stmt *Parser::parseStmt() {
 			else if (names.size() != values.size())
 				throw SyntaxError("Mismatch in number of variables and values",
 					t.line, t.col);
-			if (names.size() == 1)
-				return setPos(new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]),
-					t);
-			return setPos(new MultiLetStmt(names, values, consts, isLocked, accesses), t);
+			if (names.size() == 1) {
+				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
+				let->spec = specs[0];
+				return setPos(let, t);
+			}
+			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);
+			ml->specs = specs;
+			return setPos(ml, t);
 		}
 		if (match(TokenType::RETURN)) {
 			Token t = tokens[pos - 1];
@@ -1167,6 +1173,7 @@ Stmt *Parser::parseStmt() {
 			consume(TokenType::IDENTIFIER, "Expected function name");
 			string fname = tokens[pos - 1].value;
 			ValueType retType = ValueType::NOTYPE;
+			std::shared_ptr<TypeSpec> returnSpec = nullptr;
 			match(TokenType::LPAREN);
 			vector<ParamSpec> params;
 			bool seenDefault = false;
@@ -1211,54 +1218,24 @@ Stmt *Parser::parseStmt() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
-						string t;
-						if (match(TokenType::FUNCTION))
-							t = "function";
-						else if (match(TokenType::LAMBDA))
-							t = "lambda";
-						else {
-							consume(TokenType::IDENTIFIER, "Expected type name");
-							t = tokens[pos - 1].value;
-						}
-						if (t == "int")
-							ptype = ValueType::INT;
-						else if (t == "float")
-							ptype = ValueType::FLOAT;
-						else if (t == "bool")
-							ptype = ValueType::BOOL;
-						else if (t == "string")
-							ptype = ValueType::STRING;
-						else if (t == "list")
-							ptype = ValueType::LIST;
-						else if (t == "range")
-							ptype = ValueType::RANGE;
-						else if (t == "set")
-							ptype = ValueType::SET;
-						else if (t == "tuple")
-							ptype = ValueType::TUPLE;
-						else if (t == "dictionary" || t == "dict")
-							ptype = ValueType::DICT;
-						else if (t == "vector")
-							ptype = ValueType::VECTOR;
-						else if (t == "function" || t == "lambda")
-							ptype = ValueType::FUNCTION;
-						else if (t == "object")
-							ptype = ValueType::INSTANCE;
-						else if (t == "file")
-							ptype = ValueType::FILE;
-						else
-							throw SyntaxError("Unknown type '" + t + "'",
-								tokens[pos - 1].line,
-								tokens[pos - 1].col);
-						consume(TokenType::LPAREN,
-							"Expected '(' after type definition");
-						if (peek().type != TokenType::RPAREN)
-							defaultExpr = parseExpr();
-						consume(TokenType::RPAREN,
-							"Expected ')' after type definition");
+						pspec = parseTypeSpec();
+						TypeSpec *first = pspec->alts.empty() ? pspec.get() : nullptr;
+						for (auto &alt : pspec->alts) // a union takes its default from the first alt that has one
+							if (!first && !alt->defaults.empty())
+								first = alt.get();
+						ptype = pspec->alts.empty() ? pspec->base : ValueType::NOTYPE;
+						if (first && !first->defaults.empty())
+							defaultExpr = first->defaults[0];
+						if (pspec->hasRef())
+							mode = CopyMode::REF;
+						if (pspec->alts.empty() && pspec->isConst)
+							isConst = true;
+						if (pspec->isPlain())
+							pspec = nullptr;
 					}
 					if (defaultExpr == nullptr && match(TokenType::ASSIGN)) {
 						if (isVariadic || isKwargs)
@@ -1271,7 +1248,7 @@ Stmt *Parser::parseStmt() {
 								"' cannot follow default parameters.");
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
-						isVariadic, isKwargs});
+						isVariadic, isKwargs, pspec});
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after function parameters");
@@ -1287,67 +1264,26 @@ Stmt *Parser::parseStmt() {
 					else
 						break;
 				}
-				string t;
-				if (match(TokenType::FUNCTION))
-					t = "function";
-				else if (match(TokenType::LAMBDA))
-					t = "lambda";
-				else {
-					consume(TokenType::IDENTIFIER, "Expected return type");
-					t = tokens[pos - 1].value;
-				}
-				if (t == "int")
-					retType = ValueType::INT;
-				else if (t == "float")
-					retType = ValueType::FLOAT;
-				else if (t == "bool")
-					retType = ValueType::BOOL;
-				else if (t == "string")
-					retType = ValueType::STRING;
-				else if (t == "list")
-					retType = ValueType::LIST;
-				else if (t == "None")
-					retType = ValueType::NONE;
-				else if (t == "NoType")
-					retType = ValueType::NOTYPE;
-				else if (t == "range")
-					retType = ValueType::RANGE;
-				else if (t == "set")
-					retType = ValueType::SET;
-				else if (t == "tuple")
-					retType = ValueType::TUPLE;
-				else if (t == "dictionary" || t == "dict")
-					retType = ValueType::DICT;
-				else if (t == "function" || t == "lambda")
-					retType = ValueType::FUNCTION;
-				else if (t == "vector")
-					retType = ValueType::VECTOR;
-				else if (t == "object")
-					retType = ValueType::INSTANCE;
-				else if (t == "file")
-					retType = ValueType::FILE;
-				else
-					throw SyntaxError("Unknown return type '" + t + "'",
-						tokens[pos - 1].line, tokens[pos - 1].col);
-				consume(TokenType::LPAREN, "Expected '(' after return type");
-				if (peek().type != TokenType::RPAREN) {
-					do {
-						Expr *arg = parseExpr();
-						if (match(TokenType::COLON)) {
-							Token op = tokens[pos - 1];
-							Expr *val = parseExpr();
-							arg = setPos(new BinExpr(arg, val, TokenType::COLON), op);
-						}
-						retArgs.push_back(arg);
-					} while (match(TokenType::COMMA));
-				}
-				consume(TokenType::RPAREN, "Expected ')' after return type");
+				std::shared_ptr<TypeSpec> rspec = parseTypeSpec();
+				TypeSpec *rfirst = rspec->alts.empty() ? rspec.get() : nullptr;
+				for (auto &alt : rspec->alts)
+					if (!rfirst && !alt->defaults.empty())
+						rfirst = alt.get();
+				retType = rspec->alts.empty() ? rspec->base : ValueType::NOTYPE;
+				if (rfirst)
+					retArgs = rfirst->defaults;
+				if (rspec->alts.empty() && rspec->isRef)
+					retRef = true;
+				if (rspec->alts.empty() && rspec->isConst)
+					retConst = true;
+				if (!rspec->isPlain())
+					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' after function signature");
 			vector<Stmt *> body = parseBlock();
-			return setPos(new FuncStmt(fname, params, retArgs, body, retType,
-								  retConst, isCached, retRef),
-				defTok);
+			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
+			fn->returnSpec = returnSpec;
+			return setPos(fn, defTok);
 		}
 		if (match(TokenType::WHILE)) {
 			Token t = tokens[pos - 1];
@@ -1614,3 +1550,62 @@ Stmt *Parser::parseStmt() {
 		s->col = e->col;
 		return s;
 	}
+
+const char *typeName(ValueType t) {
+	switch (t) {
+	case ValueType::INT: return "int";
+	case ValueType::BIGINT: return "int";
+	case ValueType::FLOAT: return "float";
+	case ValueType::BOOL: return "bool";
+	case ValueType::STRING: return "string";
+	case ValueType::LIST: return "list";
+	case ValueType::DICT: return "dict";
+	case ValueType::SET: return "set";
+	case ValueType::TUPLE: return "tuple";
+	case ValueType::RANGE: return "range";
+	case ValueType::VECTOR: return "vector";
+	case ValueType::FUNCTION: return "function";
+	case ValueType::NATIVE_FUNCTION: return "function";
+	case ValueType::INSTANCE: return "object";
+	case ValueType::NONE: return "None";
+	case ValueType::FILE: return "file";
+	case ValueType::NOTYPE: return "NoType";
+	case ValueType::REFERENCE: return "reference";
+	default: return "value";
+	}
+}
+
+bool TypeSpec::hasRef() const {
+	if (isRef)
+		return true;
+	for (const auto &a : alts)
+		if (a->isRef)
+			return true;
+	return false;
+}
+
+string TypeSpec::str() const {
+	string out;
+	for (size_t i = 0; i < alts.size(); i++)
+		out += (i ? "|" : "") + alts[i]->str();
+	if (!alts.empty())
+		return out;
+	if (isConst)
+		out += "const ";
+	if (isRef)
+		out += "@";
+	out += typeName(base) + string("()");
+	if (!args.empty()) {
+		out += "[";
+		for (size_t i = 0; i < args.size(); i++)
+			out += (i ? ", " : "") + args[i]->str();
+		out += "]";
+	}
+	return out;
+}
+
+std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text) {
+	vector<Token> toks = tokenize(text);
+	Parser p(toks);
+	return p.parseTypeSpec();
+}

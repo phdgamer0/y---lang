@@ -18,6 +18,13 @@ std::string loadString(std::istream &is) {
 	return str;
 }
 
+// a declared type travels as its canonical text ("" = none)
+static void saveSpec(const std::shared_ptr<TypeSpec> &spec, std::ostream &os) { saveString(spec ? spec->str() : "", os); }
+static std::shared_ptr<TypeSpec> loadSpec(std::istream &is) {
+	std::string text = loadString(is);
+	return text.empty() ? nullptr : parseTypeSpecText(text);
+}
+
 void saveChunk(Chunk *chunk, std::ostream &os) {
 	if (!chunk) {
 		uint32_t zero = 0;
@@ -44,6 +51,11 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 	os.write(reinterpret_cast<const char *>(&colsSize), sizeof(colsSize));
 	if (colsSize > 0)
 		os.write(reinterpret_cast<const char *>(chunk->columns.data()), colsSize * sizeof(int));
+
+	uint32_t specCount = chunk->typeSpecs.size();
+	os.write(reinterpret_cast<const char *>(&specCount), sizeof(specCount));
+	for (const auto &spec : chunk->typeSpecs)
+		saveSpec(spec, os);
 }
 
 Chunk *loadChunk(std::istream &is) {
@@ -75,6 +87,11 @@ Chunk *loadChunk(std::istream &is) {
 		chunk->columns.resize(colsSize);
 		is.read(reinterpret_cast<char *>(chunk->columns.data()), colsSize * sizeof(int));
 	}
+
+	uint32_t specCount = 0;
+	is.read(reinterpret_cast<char *>(&specCount), sizeof(specCount));
+	for (uint32_t i = 0; i < specCount; ++i)
+		chunk->typeSpecs.push_back(loadSpec(is));
 	return chunk;
 }
 
@@ -88,12 +105,14 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 		os.write(reinterpret_cast<const char *>(&p.isConst), sizeof(p.isConst));
 		os.write(reinterpret_cast<const char *>(&p.isVariadic), sizeof(p.isVariadic));
 		os.write(reinterpret_cast<const char *>(&p.isKwargs), sizeof(p.isKwargs));
+		saveSpec(p.spec, os);
 		bool hasDefault = p.defaultChunk != nullptr;
 		os.write(reinterpret_cast<const char *>(&hasDefault), sizeof(hasDefault));
 		if (hasDefault)
 			saveChunk(p.defaultChunk, os);
 	}
 	os.write(reinterpret_cast<const char *>(&func->returnType), sizeof(func->returnType));
+	saveSpec(func->returnSpec, os);
 
 	uint32_t numRetChunks = func->defaultRetChunks.size();
 	os.write(reinterpret_cast<const char *>(&numRetChunks), sizeof(numRetChunks));
@@ -124,6 +143,7 @@ FunctionObject *loadFunction(std::istream &is) {
 		is.read(reinterpret_cast<char *>(&p.isConst), sizeof(p.isConst));
 		is.read(reinterpret_cast<char *>(&p.isVariadic), sizeof(p.isVariadic));
 		is.read(reinterpret_cast<char *>(&p.isKwargs), sizeof(p.isKwargs));
+		p.spec = loadSpec(is);
 		bool hasDefault = false;
 		is.read(reinterpret_cast<char *>(&hasDefault), sizeof(hasDefault));
 		if (hasDefault)
@@ -136,6 +156,7 @@ FunctionObject *loadFunction(std::istream &is) {
 
 	ValueType returnType;
 	is.read(reinterpret_cast<char *>(&returnType), sizeof(returnType));
+	std::shared_ptr<TypeSpec> returnSpec = loadSpec(is);
 
 	uint32_t numRetChunks = 0;
 	is.read(reinterpret_cast<char *>(&numRetChunks), sizeof(numRetChunks));
@@ -160,6 +181,7 @@ FunctionObject *loadFunction(std::istream &is) {
 
 	FunctionObject *func = new FunctionObject(params, returnType, std::vector<Expr *>(), returnsConst, std::vector<Stmt *>(), nullptr, isCached, chunk, returnsRef);
 	func->defaultRetChunks = defaultRetChunks;
+	func->returnSpec = returnSpec;
 	func->name = name;
 	return func;
 }

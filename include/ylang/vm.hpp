@@ -87,5 +87,10 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
+// declared types: throw TypeError unless v fits; returns the alternative it matched
+const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col);
+bool valueFitsType(const Value &v, const TypeSpec &spec);
+void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
+void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col);
 bool errorTypeMatches(const std::string &errType, const std::string &catchType);
 #endif // YLANG_VM_HPP

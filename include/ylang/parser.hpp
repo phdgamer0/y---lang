@@ -48,6 +48,8 @@ class Parser {
 	Expr *parseFString();
 	Expr *parsePrimary();
 	Stmt *parseForStep();
+	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true);
+	ValueType typeNameToValueType(const string &t, const Token &at);
 	Stmt *parseStmt();
 };
 // -------------------- RUNTIME -------------------

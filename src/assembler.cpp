@@ -8,7 +8,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_END_FINALLY; i++)
+		for (int i = 0; i <= (int)OpCode::OP_CHECK_TYPE; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -59,6 +59,7 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_JUMP_IF_FALSE:
 	case OpCode::OP_LOOP:
 	case OpCode::OP_SET_PROPERTY:
+	case OpCode::OP_CHECK_TYPE:
 		return 2;
 	case OpCode::OP_FOR_ITER:
 	case OpCode::OP_INC_PROPERTY:
@@ -222,6 +223,8 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 		os << indent << ".nullchunk\n";
 		return;
 	}
+	for (const auto &spec : chunk->typeSpecs) // OP_CHECK_TYPE operands, in order
+		os << indent << ".typespec " << spec->str() << "\n";
 	os << indent << ".const\n";
 	for (size_t i = 0; i < chunk->constants.size(); i++) {
 		os << indent << i << " : ";
@@ -266,10 +269,14 @@ void saveAssembly(Chunk *mainChunk, std::ostream &os) {
 		os << "  .params " << f->params.size() << "\n";
 		for (auto &p : f->params) {
 			os << "    \"" << escapeString(p.name) << "\" " << (int)p.mode << " " << (int)p.type << " " << p.isConst << " " << p.isVariadic << " " << p.isKwargs << "\n";
+			if (p.spec)
+				os << "    .type " << p.spec->str() << "\n";
 			os << "    .default\n";
 			saveChunkAssembly(p.defaultChunk, os, state, "      ");
 		}
 		os << "  .returnType " << (int)f->returnType << "\n";
+		if (f->returnSpec)
+			os << "  .returnSpec " << f->returnSpec->str() << "\n";
 		os << "  .returnsConst " << f->returnsConst << "\n";
 		os << "  .isCached " << f->isCached << "\n";
 		os << "  .returnsRef " << f->returnsRef << "\n";
@@ -414,6 +421,10 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 		}
 		if (line == ".endchunk")
 			break;
+		if (line.rfind(".typespec ", 0) == 0) {
+			chunk->typeSpecs.push_back(parseTypeSpecText(line.substr(10)));
+			continue;
+		}
 		if (line == ".const" || line == ".code") {
 			inConst = line == ".const";
 			inCode = !inConst;
@@ -517,10 +528,17 @@ Chunk *loadAssembly(std::istream &is) {
 						p.isKwargs = ik;
 						p.defaultValue = nullptr;
 
-						std::getline(is, line); // .default
+						std::getline(is, line); // optional ".type <spec>", then .default
+						line = trim(stripComment(line));
+						if (line.rfind(".type ", 0) == 0) {
+							p.spec = parseTypeSpecText(line.substr(6));
+							std::getline(is, line);
+						}
 						p.defaultChunk = loadChunkAssembly(is, funcs);
 						f->params.push_back(p);
 					}
+				} else if (line.rfind(".returnSpec ", 0) == 0) {
+					f->returnSpec = parseTypeSpecText(line.substr(12));
 				} else if (line.substr(0, 11) == ".returnType") {
 					int v;
 					std::stringstream pss(line.substr(11));

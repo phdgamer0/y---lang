@@ -1,0 +1,7 @@
+Uncaught TypeError: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
+Traceback (most recent call last): File typed_uncaught.Y, [line: 2 | col: 4]:
+   let bad: list()[int()] = [1, "oops"]
+    ^
+TypeError: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
+Program crashed with exit code -3030000
+rc=1

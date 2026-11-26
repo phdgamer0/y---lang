@@ -1,0 +1,3 @@
+define function main(): {
+   let bad: list()[int()] = [1, "oops"]
+}

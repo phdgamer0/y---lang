@@ -1879,6 +1879,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_RETHROW";
 	case OpCode::OP_END_FINALLY:
 		return "OP_END_FINALLY";
+	case OpCode::OP_CHECK_TYPE:
+		return "OP_CHECK_TYPE";
 	default:
 		return "UNKNOWN";
 	}
