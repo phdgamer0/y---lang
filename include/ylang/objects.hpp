@@ -443,6 +443,8 @@ struct RefObject : HeapObject {
 	RefObject() : HeapObject(ValueType::REFERENCE) {}
 	virtual Value *get_ptr() = 0;
 };
+// what a reference points at once its target is gone: reads give NoType, writes are dropped
+Value *deadRefTarget();
 struct ListRefObject : RefObject {
 	std::shared_ptr<ListObject> list;
 	int index;
@@ -450,10 +452,42 @@ struct ListRefObject : RefObject {
 		 : list(l), index(i) {}
 	Value *get_ptr() override {
 		if (index < 0 || index >= (int)list->elements.size())
-			throw IndexError("Reference to list element out of range", 0, 0);
+			return deadRefTarget(); // the element was removed
 		return &list->elements[index];
 	}
 	void breakCycles() override { list.reset(); }
+};
+// which variable each VM stack slot holds, so a reference to a local can tell it died
+struct StackLife {
+	std::vector<Value> *stack;
+	std::vector<uint64_t> gen; // per slot; 0 = no live reference was taken to the variable there
+	uint64_t next = 0;
+	bool any = false; // no reference to a local taken yet: nothing to clear
+	explicit StackLife(std::vector<Value> *s) : stack(s) {}
+	void kill(size_t from) { // the variables in slots >= from are going away
+		if (any)
+			for (size_t i = from; i < gen.size() && i < stack->size(); i++)
+				gen[i] = 0;
+	}
+};
+struct StackRefObject : RefObject { // @local
+	std::weak_ptr<StackLife> life;
+	size_t index;
+	uint64_t gen;
+	StackRefObject(const std::shared_ptr<StackLife> &l, size_t i, uint64_t g) : life(l), index(i), gen(g) {}
+	Value *get_ptr() override {
+		auto l = life.lock();
+		if (!l || index >= l->stack->size() || index >= l->gen.size() || l->gen[index] != gen)
+			return deadRefTarget();
+		return &(*l->stack)[index];
+	}
+};
+struct VectorRefObject : RefObject { // @v[i]
+	std::shared_ptr<HeapObject> vec;
+	int index;
+	VectorRefObject(std::shared_ptr<HeapObject> v, int i) : vec(v), index(i) {}
+	Value *get_ptr() override;
+	void breakCycles() override { vec.reset(); }
 };
 struct VarRefObject : RefObject {
 	std::shared_ptr<Env> env;
@@ -798,6 +832,8 @@ struct Env {
 };
 
 inline Value *VarRefObject::get_ptr() {
+	if (!env->exists(name))
+		return deadRefTarget(); // deleted; lookup would hand back a shared dummy
 	auto &var = env->lookup(name);
 	if (var.alias)
 		return var.alias;

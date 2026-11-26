@@ -1,0 +1,28 @@
+~ const objects: properties, methods, strings; copies of a const value are not const
+define class Box: {
+   #public:
+      define function __construct__(): { let self.items = [1]  let self.n = 0 }
+      define function bump(): { self.n = self.n + 1 }
+      define function look() -> int(): { return self.n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let const b = Box()
+   try: { b.items.append(2) } catch ConstError do: { print("19 ok: nested property") }
+   try: { b.bump() } catch ConstError do: { print("20 ok: mutating method") }
+   print(b.look())
+   let free = Box()
+   free.bump()
+   free.items.append(3)
+   print(free.n, free.items, b.items)
+   let const s = "ab"
+   try: { s[0] = "x" } catch ConstError do: { print("21 ok: string index") }
+   let const l = [1, 2]
+   let copy = l
+   copy.append(3)
+   print(copy, l)
+   let first = l[0]
+   first = 10
+   print(first)
+}

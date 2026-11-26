@@ -1,0 +1,21 @@
+1 ok: append
+2 ok: index set
+3 ok: dict set
+4 ok: +=
+5 ok: ++
+6 ok: index ++
+7 ok: nested
+8 ok: property
+9 ok: @const param append
+10 ok: const copy param append
+11 ok: @const param index
+12 ok: const global in function
+13 ok: clear
+14 ok: sort
+15 ok: reverse
+16 ok: pop
+17 ok: list +=
+18 ok: ref to const
+[1] {"k" : 1} 1 [[1]] 1 [1] [1]
+Program finished successfully in X seconds with code 0
+rc=0

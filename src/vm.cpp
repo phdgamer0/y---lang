@@ -9,6 +9,17 @@
 #include <dlfcn.h>
 #endif
 
+// const seen through a reference too: `@const x`, a const variable, or a reference into a const value
+static bool isConstView(const Value &v) {
+	if (v.isConst)
+		return true;
+	if (v.type == ValueType::REFERENCE) {
+		Value *t = v.get_ptr_safe();
+		return t && t->isConst;
+	}
+	return false;
+}
+
 void VM::run(Chunk &chunk) {
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
@@ -302,6 +313,9 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
 						Value obj = pop();
+						// a property read off a const object is const too (same frame: not a getter call)
+						const bool objConst = isConstView(obj);
+						const size_t depthBefore = frames.size(), spBefore = stack.size();
 						if (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
 							 name == "__function_count__" || name == "__function_names__" || name == "__var_reverse_pairs__" ||
 							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__") {
@@ -519,6 +533,8 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 						}
+						if (objConst && frames.size() == depthBefore && stack.size() == spBefore + 1)
+							stack.back().isConst = true;
 					}
 					DISPATCH();
 				}
@@ -527,6 +543,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
 						Value obj = pop();
+						const bool refConst = isConstView(obj);
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
 						if (obj.type == ValueType::REFERENCE) {
 							if (obj.get_ptr_safe() == nullptr) {
@@ -553,6 +570,8 @@ void VM::run(Chunk &chunk) {
 						} else {
 							throw TypeError("Cannot take reference of property on non-object", line, col);
 						}
+						if (refConst && !stack.empty())
+							stack.back().isConst = true;
 					}
 					DISPATCH();
 				}
@@ -564,6 +583,8 @@ void VM::run(Chunk &chunk) {
 						AccessLevel access = (AccessLevel)accessByte;
 						Value val = pop();
 						Value obj = pop();
+						if (isConstView(obj))
+							throw ConstError("Cannot change property '" + name + "' of a const object", line, col);
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
 						if (obj.type == ValueType::REFERENCE) {
 							if (obj.get_ptr_safe() == nullptr) {
@@ -601,6 +622,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t isPrefix = *ip++;
 
 						Value obj = pop();
+						if (isConstView(obj))
+							throw ConstError("Cannot change property '" + name + "' of a const object", line, col);
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
 						if (obj.type == ValueType::REFERENCE) {
 							if (obj.get_ptr_safe() == nullptr)
@@ -982,9 +1005,11 @@ void VM::run(Chunk &chunk) {
 						if (isCTLE && val.type == ValueType::NOTYPE) {
 							throw CTLEAbort();
 						}
-						if (val.type == ValueType::REFERENCE)
+						if (val.type == ValueType::REFERENCE) {
 							stack.push_back(*(val.get_ptr_safe()));
-						else
+							if (val.isConst)
+								stack.back().isConst = true;
+						} else
 							stack.push_back(val);
 					}
 					DISPATCH();
@@ -1002,7 +1027,7 @@ void VM::run(Chunk &chunk) {
 							slotVal.isLocked = wasLocked;
 						} else if (slotVal.type == ValueType::REFERENCE) {
 							if (slotVal.isConst)
-								throw OwnershipError("Cannot assign to const reference",
+								throw ConstError("Cannot assign to const reference",
 									line, col);
 							Value *target = slotVal.get_ptr_safe();
 							if (!target)
@@ -1042,14 +1067,22 @@ void VM::run(Chunk &chunk) {
 				OP(OP_REF_LOCAL) : {
 					{
 						uint8_t slot = *ip++;
-						Value *ptr = &stack[frame->basePointer + slot];
+						size_t idx = frame->basePointer + slot;
+						Value *ptr = &stack[idx];
 						if (!invokeUnaryDunder(*ptr, "__ref__", line, col)) {
-							std::shared_ptr<HeapObject> owner = nullptr;
 							if (ptr->type == ValueType::REFERENCE) {
-								owner = ptr->ref;
-								ptr = ptr->ptr;
+								stack.push_back(*ptr); // already a reference: pass it on
+							} else {
+								StackLife &life = *stackLife;
+								if (idx >= life.gen.size())
+									life.gen.resize(idx + 1, 0);
+								if (!life.gen[idx])
+									life.gen[idx] = ++life.next;
+								life.any = true;
+								Value r = Value::FromExisting(std::make_shared<StackRefObject>(stackLife, idx, life.gen[idx]), ValueType::REFERENCE);
+								r.isConst = ptr->isConst;
+								stack.push_back(r);
 							}
-							stack.push_back(Value::Reference(ptr, owner));
 						}
 					}
 					DISPATCH();
@@ -1082,6 +1115,7 @@ void VM::run(Chunk &chunk) {
 							if (idx < 0 || idx >= (long long)list->elements.size())
 								throw IndexError("List index out of range", line, col);
 							stack.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), idx), ValueType::REFERENCE));
+							stack.back().isConst = base.isConst;
 						} else if (base.type == ValueType::VECTOR) {
 							auto *vec = static_cast<VectorObject *>(base.ref.get());
 							long long idx = index.asInt();
@@ -1089,8 +1123,8 @@ void VM::run(Chunk &chunk) {
 								idx += (long long)vec->elements.size();
 							if (idx < 0 || idx >= (long long)vec->elements.size())
 								throw IndexError("Vector index out of range", line, col);
-							ptr = &vec->elements[idx];
-							stack.push_back(Value::Reference(ptr, owner));
+							stack.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)idx), ValueType::REFERENCE));
+							stack.back().isConst = base.isConst;
 						} else {
 							throw OwnershipError("Cannot take reference of this type", line, col);
 						}
@@ -1107,7 +1141,7 @@ void VM::run(Chunk &chunk) {
 						Value *target = &stack[idx];
 						if (target->type == ValueType::REFERENCE) {
 							if (target->isConst)
-								throw OwnershipError("Cannot assign to const reference", line, col);
+								throw ConstError("Cannot assign to const reference", line, col);
 							target = target->get_ptr_safe();
 						}
 						if (target->isConst)
@@ -1204,8 +1238,10 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_POP) : {
 					{
-						if (!stack.empty())
+						if (!stack.empty()) {
+							stackLife->kill(stack.size() - 1);
 							stack.pop_back();
+						}
 					}
 					DISPATCH();
 				}
@@ -2138,7 +2174,13 @@ void VM::run(Chunk &chunk) {
 							throw NameError("Undefined variable '" + name + "'", line,
 								col);
 						Var &v = globals->lookup(name);
-						if (val.type == ValueType::REFERENCE) {
+						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
+							v.alias = nullptr; // keep the reference object: it knows when its target dies
+							bool c = v.value.isConst, l = v.value.isLocked;
+							v.value = val;
+							v.value.isConst = c;
+							v.value.isLocked = l;
+						} else if (val.type == ValueType::REFERENCE) {
 							v.alias = val.ptr;
 							v.value.ref = val.ref;
 						} else if (v.alias) {
@@ -2539,6 +2581,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value index = pop();
 						Value base = pop();
+						bool baseConst = isConstView(base);
 						while (base.type == ValueType::REFERENCE) {
 							if (!base.get_ptr_safe())
 								throw RuntimeError("Dead-end reference", line, col);
@@ -2546,6 +2589,8 @@ void VM::run(Chunk &chunk) {
 						}
 						if (!invokeBinaryDunder(base, index, "__at__", "", line, col)) {
 							stack.push_back(indexValue(base, index, line, col));
+							if (baseConst)
+								stack.back().isConst = true;
 						}
 					}
 					DISPATCH();
@@ -2555,6 +2600,8 @@ void VM::run(Chunk &chunk) {
 						Value val = pop();
 						Value index = pop();
 						Value base = pop();
+						if (isConstView(base))
+							throw ConstError("Cannot modify a const value", line, col);
 						bool dunderFound = false;
 						if (base.type == ValueType::INSTANCE) {
 							auto *inst = static_cast<InstanceObject *>(base.ref.get());
@@ -2675,6 +2722,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t isPrefix = *ip++;
 						Value index = pop();
 						Value obj = pop();
+						if (isConstView(obj))
+							throw ConstError("Cannot modify a const value", line, col);
 
 						if (obj.type == ValueType::REFERENCE) {
 							if (obj.get_ptr_safe() == nullptr)
@@ -3215,10 +3264,11 @@ void VM::run(Chunk &chunk) {
 						}
 						if (!interceptedByFinally) {
 							Value result = pop();
-							if (result.type == ValueType::REFERENCE && !result.ref && result.ptr &&
-								 result.ptr >= stack.data() + frame->basePointer &&
-								 result.ptr < stack.data() + stack.capacity())
-								throw OwnershipError("Cannot return a reference to a local variable", line, col);
+							if (result.type == ValueType::REFERENCE) {
+								auto *sr = dynamic_cast<StackRefObject *>(result.ref.get());
+								if (sr && sr->index >= (size_t)frame->basePointer && sr->get_ptr() != deadRefTarget())
+									throw OwnershipError("Cannot return a reference to a local variable", line, col);
+							}
 							FunctionObject *func = frame->function;
 							if (func) {
 								if (func->name == magic_methods_to_string(
@@ -3359,6 +3409,7 @@ void VM::run(Chunk &chunk) {
 							} else {
 								frame = &frames.back();
 								ip = frame->ip;
+								stackLife->kill(returnSlot);
 								stack.resize(returnSlot);
 								stack.push_back(result);
 							}
@@ -3397,6 +3448,7 @@ void VM::run(Chunk &chunk) {
 				frame = &frames.back();
 				ExceptionHandler h = frame->handlerStack.back();
 				frame->handlerStack.pop_back();
+				stackLife->kill(h.stackDepth);
 				while ((int)stack.size() > h.stackDepth)
 					stack.pop_back();
 				auto errObj = std::make_shared<ErrorObject>(

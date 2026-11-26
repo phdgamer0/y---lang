@@ -1885,3 +1885,16 @@ std::string OpCodeToString(OpCode num) {
 		return "UNKNOWN";
 	}
 }
+
+Value *deadRefTarget() {
+	static thread_local Value tomb;
+	tomb = Value::NoType(); // fresh each time, so a write through a dead reference never leaks into a read
+	return &tomb;
+}
+
+Value *VectorRefObject::get_ptr() {
+	auto &el = static_cast<VectorObject *>(vec.get())->elements;
+	if (index < 0 || index >= (int)el.size())
+		return deadRefTarget();
+	return &el[index];
+}

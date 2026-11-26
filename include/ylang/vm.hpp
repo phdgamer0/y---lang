@@ -18,6 +18,7 @@ struct VM {
 	std::shared_ptr<Env> globals;
 	std::function<Value(MethodCallExpr *)> methodResolver;
 	std::vector<CallFrame> frames;
+	std::shared_ptr<StackLife> stackLife; // lets references to locals see that the local died
 	std::unordered_set<std::string> importStack;
 	std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver;
 	CallFrame *frame;
@@ -27,6 +28,7 @@ struct VM {
 		activeVMs.push_back(this);
 		globals = std::make_shared<Env>();
 		stack.reserve(65536);
+		stackLife = std::make_shared<StackLife>(&stack);
 		frame = nullptr;
 		ip = nullptr;
 		printOutput = false;

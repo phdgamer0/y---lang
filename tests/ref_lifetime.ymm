@@ -1,0 +1,30 @@
+~ a reference whose target died reads NoType (locals of a returned call, popped elements, ended blocks)
+define function leak() -> list(): {
+   let a = "alive"
+   let b = 7
+   let refs = [@a, @b]
+   print(refs)
+   return refs
+}
+define function main(): {
+   let r = leak()
+   print(r)
+   print(r[0])
+   let l = [1, 2, 3]
+   let q = @l[2]
+   l.pop()
+   print(q)
+   q = 5
+   print(l)
+   let v = <1, 2>
+   let e = @v[1]
+   print(e)
+   let keep = []
+   if true: {
+      let inner = 42
+      keep.append(@inner)
+      print(keep)
+   }
+   let reuse = 99
+   print(keep)
+}

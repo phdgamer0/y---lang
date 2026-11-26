@@ -1,0 +1,39 @@
+~ const: nothing reachable through a const name can change
+let const G = [1]
+define class C: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+   #protected:
+   #private:
+}
+define function g(@const x): { x.append(1) }
+define function h(const x): { x.append(1) }
+define function gi(@const x): { x[0] = 9 }
+define function gg(): { G.append(2) }
+define function main(): {
+   let const l = [1]
+   let const d = {"k": 1}
+   let const n = 1
+   let const nest = [[1]]
+   let const o = C()
+   let w = [1]
+   try: { l.append(2) } catch ConstError do: { print("1 ok: append") }
+   try: { l[0] = 5 } catch ConstError do: { print("2 ok: index set") }
+   try: { d["k"] = 2 } catch ConstError do: { print("3 ok: dict set") }
+   try: { n += 1 } catch ConstError do: { print("4 ok: +=") }
+   try: { n++ } catch ConstError do: { print("5 ok: ++") }
+   try: { l[0]++ } catch ConstError do: { print("6 ok: index ++") }
+   try: { nest[0].append(2) } catch ConstError do: { print("7 ok: nested") }
+   try: { o.v = 5 } catch ConstError do: { print("8 ok: property") }
+   try: { g(@w) } catch ConstError do: { print("9 ok: @const param append") }
+   try: { h(w) } catch ConstError do: { print("10 ok: const copy param append") }
+   try: { gi(@w) } catch ConstError do: { print("11 ok: @const param index") }
+   try: { gg() } catch ConstError do: { print("12 ok: const global in function") }
+   try: { l.clear() } catch ConstError do: { print("13 ok: clear") }
+   try: { l.sort() } catch ConstError do: { print("14 ok: sort") }
+   try: { l.reverse() } catch ConstError do: { print("15 ok: reverse") }
+   try: { l.pop() } catch ConstError do: { print("16 ok: pop") }
+   try: { l += [3] } catch ConstError do: { print("17 ok: list +=") }
+   try: { let r = @l  r = [7] } catch ConstError do: { print("18 ok: ref to const") }
+   print(l, d, n, nest, o.v, w, G)
+}

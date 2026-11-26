@@ -1,4 +1,3 @@
-Uncaught IndexError: Reference to list element out of range
-IndexError: Reference to list element out of range
-Program crashed with exit code -3080000
-rc=1
+NoType
+Program finished successfully in X seconds with code 0
+rc=0
