@@ -129,6 +129,18 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::EXPR: {
 		auto es = static_cast<ExprStmt *>(s);
+		if (es->expr->type == ExprType::INC_DEC && !(isReplMode && scopeDepth == 0)) { // `i++;` as a statement: the value is unused
+			auto id = static_cast<IncDecExpr *>(es->expr);
+			if (id->isIncrement && id->expr->type == ExprType::VAR) {
+				const string &name = static_cast<VarExpr *>(id->expr)->name;
+				int slot = resolveLocal(name);
+				if (slot != -1 && !specOf(name)) {
+					emitByte(OpCode::OP_INC_LOCAL, es->line, es->col);
+					chunk->write((uint8_t)slot, es->line, es->col);
+					break;
+				}
+			}
+		}
 		compile(es->expr);
 		if (isReplMode && scopeDepth == 0) {
 			emitByte(OpCode::OP_REPL_PRINT, es->line, es->col);
@@ -984,7 +996,24 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			compileStmt(init);
 		int condAddr = (int)chunk->code.size();
 		int exitJump = -1;
-		if (f->condition) {
+		bool fusedCond = false; // `i < 100` on a local: one instruction, nothing left on the stack
+		if (f->condition && f->condition->type == ExprType::BINARY) {
+			auto bin = static_cast<BinExpr *>(f->condition);
+			if (bin->op == TokenType::LT && bin->left && bin->left->type == ExprType::VAR && bin->right->type == ExprType::NUMBER &&
+				 numberLiteralValue(static_cast<NumberExpr *>(bin->right)).type == ValueType::INT) {
+				int slot = resolveLocal(static_cast<VarExpr *>(bin->left)->name);
+				if (slot != -1) {
+					emitByte(OpCode::OP_JUMP_IF_NOT_LT, f->line, f->col);
+					chunk->write((uint8_t)slot, f->line, f->col);
+					chunk->write((uint8_t)chunk->addConstant(numberLiteralValue(static_cast<NumberExpr *>(bin->right))), f->line, f->col);
+					exitJump = (int)chunk->code.size();
+					chunk->write(0xff, f->line, f->col);
+					chunk->write(0xff, f->line, f->col);
+					fusedCond = true;
+				}
+			}
+		}
+		if (f->condition && !fusedCond) {
 			compile(f->condition);
 			exitJump = emitJump(OpCode::OP_JUMP_IF_FALSE, f->line, f->col);
 			emitByte(OpCode::OP_POP, f->line, f->col);
@@ -1007,7 +1036,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitLoop(condAddr, f->line, f->col);
 		if (exitJump != -1) {
 			patchJump(exitJump);
-			emitByte(OpCode::OP_POP, f->line, f->col);
+			if (!fusedCond)
+				emitByte(OpCode::OP_POP, f->line, f->col);
 		}
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);

@@ -273,6 +273,40 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			stack.push_back(nativeObj->func(args, line, 0));
 			return;
 		}
+		{ // common call: positional arguments that already fit; bind them where they lie on the stack
+			const auto &params = function->params;
+			bool fast = !function->isCached && (size_t)argCount == params.size();
+			const size_t base = stack.size() - argCount;
+			for (size_t i = 0; fast && i < params.size(); i++) {
+				const ParamSpec &p = params[i];
+				const Value &a = stack[base + i];
+				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP || a.type == ValueType::PAIRED ||
+					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
+					fast = false;
+			}
+			if (fast) {
+				for (size_t i = 0; i < params.size(); i++) {
+					Value &a = stack[base + i];
+					const ParamSpec &p = params[i];
+					if (p.mode == CopyMode::SHALLOW && a.ref)
+						a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+					if (p.isConst)
+						a.isConst = true;
+					if (p.type != ValueType::NOTYPE)
+						a.isLocked = true;
+				}
+				if (frame)
+					frame->ip = ip;
+				CallFrame nf;
+				nf.function = function;
+				nf.ip = function->chunk->code.data();
+				nf.basePointer = (int)base;
+				frames.push_back(std::move(nf));
+				frame = &frames.back();
+				ip = frame->ip;
+				return;
+			}
+		}
 		vector<Value> providedArgs;
 		providedArgs.resize(argCount);
 		for (int i = argCount - 1; i >= 0; i--)

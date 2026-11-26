@@ -76,7 +76,9 @@ struct VM {
 			return Value::None();
 		return tempVM.stack.back();
 	}
-	inline Value pop() {
+	// flatten: the hot pushes inline std::vector::push_back instead of calling it
+	[[gnu::flatten]] inline void push(const Value &v) { stack.push_back(v); }
+	[[gnu::always_inline]] inline Value pop() {
 		// if (stack.empty()) throw UnderflowError("Stack underflow", 0, 0);
 		Value v = stack.back();
 		stack.pop_back();

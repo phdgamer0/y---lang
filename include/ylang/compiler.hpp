@@ -72,18 +72,12 @@ struct ByteCodeCompiler {
 
 // 3. Define the jump mechanism!
 #ifdef USE_COMPUTED_GOTOS
+// currentChunk changes only with the frame (calls, returns, catches); the GC runs at loop back-edges and calls
 #define DISPATCH()                                                      \
 	do {                                                                 \
-		if (gc_alloc_count > 50000) {                                     \
-			gc_collect();                                                  \
-			gc_alloc_count = 0;                                            \
-		}                                                                 \
 		RUN_DEBUGGER();                                                   \
-		currentChunk = frame->function ? frame->function->chunk : &chunk; \
+		instrStart = ip;                                                  \
 		instruction = static_cast<OpCode>(*ip++);                         \
-		int offset = (int)(ip - currentChunk->code.data());               \
-		line = currentChunk->lines[offset - 1];                           \
-		col = currentChunk->columns[offset - 1];                          \
 		goto *dispatch_table[static_cast<size_t>(instruction)];           \
 	} while (false)
 #else

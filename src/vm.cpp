@@ -28,13 +28,33 @@ void VM::run(Chunk &chunk) {
 	frames.push_back(mainFrame);
 	const size_t runBase = frames.size() - 1; // frames below belong to an outer run()
 	frame = &frames.back();
-	ip = frame->ip;
+	uint8_t *ip = frame->ip; // a register, not this->ip: synced around callValue, the only code that switches frames
 	Value pendingReturn = Value::NoType();
 	bool isReturning = false;
 	Value pendingError = Value::NoType();
 	bool isHandlingError = false;
-	int line = 0;
-	int col = 0;
+	// source position of the running instruction, read from the chunk only when something (an error) asks
+	struct LazyPos {
+		const uint8_t *const &start;
+		Chunk *const &chunk;
+		bool isCol;
+		operator int() const {
+			if (!start || !chunk)
+				return 0;
+			size_t off = (size_t)(start - chunk->code.data());
+			const auto &v = isCol ? chunk->columns : chunk->lines;
+			return off < v.size() ? v[off] : 0;
+		}
+	};
+	Chunk *currentChunk = frame->function ? frame->function->chunk : &chunk;
+	const uint8_t *instrStart = nullptr;
+	auto callSynced = [&](Value callee, int argCount, int l, int c) {
+		this->ip = ip;
+		callValue(callee, argCount, l, c);
+		ip = this->ip;
+		currentChunk = frame->function ? frame->function->chunk : &chunk;
+	};
+	LazyPos line{instrStart, currentChunk, false}, col{instrStart, currentChunk, true};
 #ifdef USE_COMPUTED_GOTOS
 	static void *dispatch_table[] = {
 		&&TARGET_OP_CONSTANT, &&TARGET_OP_CONSTANT_LONG, &&TARGET_OP_TRUE,
@@ -97,7 +117,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE};
 #endif
-	auto invokeBinaryDunder = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
+	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
 			auto *instanceA = static_cast<InstanceObject *>(a.ref.get());
 			ClassObject *clsA = instanceA->klass;
@@ -116,7 +136,7 @@ void VM::run(Chunk &chunk) {
 					std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
 				stack.push_back(objVal);
 				stack.push_back(b);
-				callValue(methodA->func, 3, line, col);
+				callSynced(methodA->func, 3, line, col);
 				return true;
 			}
 		}
@@ -138,7 +158,7 @@ void VM::run(Chunk &chunk) {
 					std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
 				stack.push_back(objVal);
 				stack.push_back(a);
-				callValue(methodB->func, 3, line, col);
+				callSynced(methodB->func, 3, line, col);
 				return true;
 			}
 		}
@@ -170,7 +190,13 @@ void VM::run(Chunk &chunk) {
 			}
 		}
 	};
-	auto invokeUnaryDunder = [&](Value a, const string &opName, int line, int col) -> bool {
+	// only objects have dunders: decide that before building any name string or copying operands
+	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, int line, int col) -> bool {
+		if (a.type != ValueType::INSTANCE && b.type != ValueType::INSTANCE)
+			return false;
+		return binaryDunderSlow(a, b, leftOp, rightOp, line, col);
+	};
+	auto unaryDunderSlow = [&](Value a, const string &opName, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
 			auto *instanceA = static_cast<InstanceObject *>(a.ref.get());
 			ClassObject *clsA = instanceA->klass;
@@ -181,15 +207,20 @@ void VM::run(Chunk &chunk) {
 					objVal.type = ValueType::CLASS;
 					objVal.ref = std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
 					stack.push_back(objVal);
-					callValue(ancestor->methods[opName].func, 2, line, col);
+					callSynced(ancestor->methods[opName].func, 2, line, col);
 					return true;
 				}
 			}
 		}
 		return false;
 	};
+	auto invokeUnaryDunder = [&](const Value &a, const auto &opName, int line, int col) -> bool {
+		if (a.type != ValueType::INSTANCE)
+			return false;
+		return unaryDunderSlow(a, opName, line, col);
+	};
 	while (true) {
-		Chunk *currentChunk = frame->function ? frame->function->chunk : &chunk;
+		currentChunk = frame->function ? frame->function->chunk : &chunk;
 		try {
 			OpCode instruction;
 #ifdef USE_COMPUTED_GOTOS
@@ -202,10 +233,8 @@ void VM::run(Chunk &chunk) {
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
 			RUN_DEBUGGER();
+			instrStart = ip;
 			instruction = static_cast<OpCode>(*ip++);
-			int offset = (int)(ip - currentChunk->code.data());
-			line = currentChunk->lines[offset - 1];
-			col = currentChunk->columns[offset - 1];
 			switch (instruction)
 #endif
 			{
@@ -695,7 +724,7 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_DUP) : {
 					{
-						stack.push_back(stack.back());
+						push(stack.back());
 					}
 					DISPATCH();
 				}
@@ -712,6 +741,10 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
+					if (gc_alloc_count > 50000) {
+						gc_collect();
+						gc_alloc_count = 0;
+					}
 					{
 						if (stack.size() > 65000)
 							throw RecursionError(
@@ -743,7 +776,7 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(callee);
 								for (auto &a : args)
 									stack.push_back(a);
-								callValue(initMethod, argCount + 2, line, col);
+								callSynced(initMethod, argCount + 2, line, col);
 							} else {
 								for (int i = 0; i < argCount; i++)
 									pop();
@@ -773,12 +806,12 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(classObjVal);
 								for (auto &a : args)
 									stack.push_back(a);
-								callValue(callMethod->func, argCount + 2, line, col);
+								callSynced(callMethod->func, argCount + 2, line, col);
 							} else {
 								throw TypeError("Instance object is not callable", line, col);
 							}
 						} else
-							callValue(callee, argCount, line, col);
+							callSynced(callee, argCount, line, col);
 					}
 					DISPATCH();
 				}
@@ -1006,11 +1039,11 @@ void VM::run(Chunk &chunk) {
 							throw CTLEAbort();
 						}
 						if (val.type == ValueType::REFERENCE) {
-							stack.push_back(*(val.get_ptr_safe()));
+							push(*(val.get_ptr_safe()));
 							if (val.isConst)
 								stack.back().isConst = true;
 						} else
-							stack.push_back(val);
+							push(val);
 					}
 					DISPATCH();
 				}
@@ -1018,6 +1051,14 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value &slotVal = stack[frame->basePointer + slot];
+						{
+							const Value &nv = stack.back();
+							if (!slotVal.isConst && slotVal.type == nv.type && (nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) && !nv.ref && !slotVal.ref) {
+								slotVal.iVal = nv.iVal; // same 8 bytes for int/float/bool; flags stay the slot's
+								slotVal.isAddress = nv.isAddress;
+								DISPATCH();
+							}
+						}
 						Value newVal = stack.back();
 						if (newVal.type == ValueType::REFERENCE) {
 							bool wasConst = slotVal.isConst;
@@ -1146,12 +1187,19 @@ void VM::run(Chunk &chunk) {
 						}
 						if (target->isConst)
 							throw ConstError("Cannot assign to const variable", line, col);
-						if (target->type == ValueType::INT)
+						if (target->type == ValueType::INT && target->iVal != LLONG_MAX)
 							target->iVal++;
 						else if (target->type == ValueType::FLOAT)
 							target->fVal++;
-						else
-							target->fVal++;
+						else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
+							Value r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
+							if (target->isLocked && r.type != target->type)
+								throw ConstError("Cannot change type of locked variable", line, col);
+							bool c = target->isConst, l = target->isLocked;
+							*target = r;
+							target->isConst = c;
+							target->isLocked = l;
+						}
 					}
 					DISPATCH();
 				}
@@ -1165,15 +1213,18 @@ void VM::run(Chunk &chunk) {
 						if (isCTLE && stack[idx].type == ValueType::NOTYPE) {
 							throw CTLEAbort();
 						}
-						if (stack[idx].type == ValueType::INT) {
-							long long localVal = stack[idx].iVal;
-							long long constVal =
-								currentChunk->constants[constIdx].iVal;
-							if (localVal >= constVal)
+						const Value &cur = stack[idx];
+						const Value &limit = currentChunk->constants[constIdx];
+						if (cur.type == ValueType::INT) {
+							if (cur.iVal >= limit.iVal)
 								ip += offset;
-						} else
-							throw TypeError("Optimized loop requires integer", line,
-								col);
+						} else { // not an int (yet): the general `<`
+							Value v = cur;
+							while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+								v = *v.get_ptr_safe();
+							if (!lessValue(v, limit, globals, methodResolver, importResolver))
+								ip += offset;
+						}
 					}
 					DISPATCH();
 				}
@@ -1199,7 +1250,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CONSTANT) : {
 					{
 						uint8_t index = *ip++;
-						stack.push_back(currentChunk->constants[index]);
+						push(currentChunk->constants[index]);
 					}
 					DISPATCH();
 				}
@@ -1208,7 +1259,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t hi = *ip++;
 						uint8_t lo = *ip++;
 						uint16_t index = (hi << 8) | lo;
-						stack.push_back(currentChunk->constants[index]);
+						push(currentChunk->constants[index]);
 					}
 					DISPATCH();
 				}
@@ -1247,6 +1298,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_IADD) : {
 					bool goToAdd = false;
+					if (stack[stack.size() - 2].type != ValueType::STRING && stack[stack.size() - 2].type != ValueType::INSTANCE)
+						goto execute_op_add; // only strings (in place) and objects (__plus_eq__) differ from +
 					{
 						Value b = pop();
 						Value a = pop();
@@ -1370,6 +1423,24 @@ void VM::run(Chunk &chunk) {
 				OP(OP_ADD) : {
 				execute_op_add:
 					{
+						{ // int/float fast path: compute into the left operand's slot, no copies, no dunder lookup
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT) {
+								long long r;
+								if (!__builtin_add_overflow(fa.iVal, fb.iVal, &r)) {
+									fa.iVal = r;
+									fa.isConst = fa.isLocked = fa.isAddress = false;
+									stack.pop_back();
+									DISPATCH();
+								}
+							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
+								fa.fVal = fa.fVal + fb.fVal;
+								fa.isConst = fa.isLocked = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__plus__", "__r_plus__", line, col)) {
@@ -1401,6 +1472,24 @@ void VM::run(Chunk &chunk) {
 				OP(OP_SUB) : {
 				execute_op_sub:
 					{
+						{ // int/float fast path: compute into the left operand's slot, no copies, no dunder lookup
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT) {
+								long long r;
+								if (!__builtin_sub_overflow(fa.iVal, fb.iVal, &r)) {
+									fa.iVal = r;
+									fa.isConst = fa.isLocked = fa.isAddress = false;
+									stack.pop_back();
+									DISPATCH();
+								}
+							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
+								fa.fVal = fa.fVal - fb.fVal;
+								fa.isConst = fa.isLocked = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__minus__", "__r_minus__", line, col)) {
@@ -1470,6 +1559,24 @@ void VM::run(Chunk &chunk) {
 				OP(OP_MUL) : {
 				execute_op_mul:
 					{
+						{ // int/float fast path: compute into the left operand's slot, no copies, no dunder lookup
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT) {
+								long long r;
+								if (!__builtin_mul_overflow(fa.iVal, fb.iVal, &r)) {
+									fa.iVal = r;
+									fa.isConst = fa.isLocked = fa.isAddress = false;
+									stack.pop_back();
+									DISPATCH();
+								}
+							} else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT) {
+								fa.fVal = fa.fVal * fb.fVal;
+								fa.isConst = fa.isLocked = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__times__", "__r_times__", line, col)) {
@@ -1614,6 +1721,16 @@ void VM::run(Chunk &chunk) {
 				OP(OP_MOD) : {
 				execute_op_mod:
 					{
+						{ // int % int (non-zero divisor): same result as EvaluateConstBinary
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT && fb.iVal != 0 && fb.iVal != -1) {
+								fa.iVal %= fb.iVal;
+								fa.isConst = fa.isLocked = fa.isAddress = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__modulo__", "__r_modulo__", line, col)) {
@@ -1735,6 +1852,24 @@ void VM::run(Chunk &chunk) {
 				// --- Comparisons ---
 				OP(OP_GT) : {
 					{
+						{ // numbers compare directly; lessValue is for everything else
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							bool res, fast = true;
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT)
+								res = fa.iVal > fb.iVal;
+							else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT)
+								res = fa.fVal > fb.fVal;
+							else
+								fast = false;
+							if (fast) {
+								fa.type = ValueType::BOOL;
+								fa.bVal = res;
+								fa.isConst = fa.isLocked = fa.isAddress = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater__", "__less__", line, col)) {
@@ -1746,6 +1881,24 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_GTE) : {
 					{
+						{ // numbers compare directly; lessValue is for everything else
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							bool res, fast = true;
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT)
+								res = fa.iVal >= fb.iVal;
+							else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT)
+								res = fa.fVal >= fb.fVal;
+							else
+								fast = false;
+							if (fast) {
+								fa.type = ValueType::BOOL;
+								fa.bVal = res;
+								fa.isConst = fa.isLocked = fa.isAddress = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
@@ -1757,6 +1910,24 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_LT) : {
 					{
+						{ // numbers compare directly; lessValue is for everything else
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							bool res, fast = true;
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT)
+								res = fa.iVal < fb.iVal;
+							else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT)
+								res = fa.fVal < fb.fVal;
+							else
+								fast = false;
+							if (fast) {
+								fa.type = ValueType::BOOL;
+								fa.bVal = res;
+								fa.isConst = fa.isLocked = fa.isAddress = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less__", "__greater__", line, col)) {
@@ -1768,6 +1939,24 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_LTE) : {
 					{
+						{ // numbers compare directly; lessValue is for everything else
+							Value &fa = stack[stack.size() - 2];
+							const Value &fb = stack.back();
+							bool res, fast = true;
+							if (fa.type == ValueType::INT && fb.type == ValueType::INT)
+								res = fa.iVal <= fb.iVal;
+							else if (fa.type == ValueType::FLOAT && fb.type == ValueType::FLOAT)
+								res = fa.fVal <= fb.fVal;
+							else
+								fast = false;
+							if (fast) {
+								fa.type = ValueType::BOOL;
+								fa.bVal = res;
+								fa.isConst = fa.isLocked = fa.isAddress = false;
+								stack.pop_back();
+								DISPATCH();
+							}
+						}
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
@@ -2040,6 +2229,10 @@ void VM::run(Chunk &chunk) {
 						uint8_t lo = *ip++;
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
+						if (gc_alloc_count > 50000) {
+							gc_collect();
+							gc_alloc_count = 0;
+						}
 					}
 					DISPATCH();
 				}
@@ -2103,15 +2296,22 @@ void VM::run(Chunk &chunk) {
 				OP(OP_GET_VAR) : {
 					{
 						uint8_t nameIndex = *ip++;
-						string name = currentChunk->constants[nameIndex].asString();
-						if (!globals->exists(name))
-							throw NameError("Undefined variable '" + name + "'", line,
-								col);
-						Var &v = globals->lookup(name);
+						auto &cache = currentChunk->globalCache;
+						if (cache.size() <= nameIndex)
+							cache.resize(currentChunk->constants.size());
+						Chunk::GlobalSlot &slot = cache[nameIndex];
+						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get()) {
+							string name = currentChunk->constants[nameIndex].asString();
+							if (!globals->exists(name))
+								throw NameError("Undefined variable '" + name + "'", line,
+									col);
+							slot = {&globals->lookup(name), g_envShape, globals.get()};
+						}
+						Var &v = *slot.var;
 						if (v.alias)
-							stack.push_back(*v.alias);
+							push(*v.alias);
 						else
-							stack.push_back(v.value);
+							push(v.value);
 					}
 					DISPATCH();
 				}
@@ -2120,7 +2320,12 @@ void VM::run(Chunk &chunk) {
 						uint8_t hi = *ip++;
 						uint8_t lo = *ip++;
 						uint16_t offset = (hi << 8) | lo;
-						Value val = stack.back();
+						const Value &val = stack.back();
+						if (val.type == ValueType::BOOL) {
+							if (!val.bVal)
+								ip += offset;
+							DISPATCH();
+						}
 						bool truthy = val.isTruthy();
 						if (val.type == ValueType::INSTANCE) {
 							auto dunder = tryCastDunder(val, "__to_bool__", line, col, globals, methodResolver, importResolver);
@@ -2595,6 +2800,22 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_GET_INDEX) : {
+					{ // list[int] in range: replace the list on the stack with the element
+						Value &fb = stack[stack.size() - 2];
+						const Value &fi = stack.back();
+						if (fb.type == ValueType::LIST && fi.type == ValueType::INT) {
+							const auto &el = static_cast<ListObject *>(fb.ref.get())->elements;
+							long long k = fi.iVal < 0 ? fi.iVal + (long long)el.size() : fi.iVal;
+							if (k >= 0 && k < (long long)el.size()) {
+								Value e = el[k];
+								if (fb.isConst)
+									e.isConst = true; // an element of a const value is const
+								stack.pop_back();
+								stack.back() = std::move(e);
+								DISPATCH();
+							}
+						}
+					}
 					{
 						Value index = pop();
 						Value base = pop();
@@ -2837,7 +3058,7 @@ void VM::run(Chunk &chunk) {
 									pop();
 									for (const auto &v : args)
 										stack.push_back(v);
-									callValue(dynamicMethod, argCount, line, col);
+									callSynced(dynamicMethod, argCount, line, col);
 									shouldDispatch = true;
 								}
 							}
@@ -2862,7 +3083,7 @@ void VM::run(Chunk &chunk) {
 											pop();
 											for (const auto &v : tempArgs)
 												stack.push_back(v);
-											callValue(staticCallable, argCount, line, col);
+											callSynced(staticCallable, argCount, line, col);
 											foundStatic = true;
 											shouldDispatch = true;
 											break;
@@ -2910,7 +3131,7 @@ void VM::run(Chunk &chunk) {
 									for (const auto &v : args)
 										stack.push_back(v);
 
-									callValue(methodToCall, argCount + 2, line, col);
+									callSynced(methodToCall, argCount + 2, line, col);
 									shouldDispatch = true;
 								}
 							}
@@ -3254,7 +3475,7 @@ void VM::run(Chunk &chunk) {
 								objVal.ref = std::shared_ptr<HeapObject>(
 									cls, [](HeapObject *) {});
 								stack.push_back(objVal);
-								callValue(delMethod->func, 2, line, col);
+								callSynced(delMethod->func, 2, line, col);
 							} else {
 								stack.push_back(Value::None());
 							}
@@ -3426,6 +3647,7 @@ void VM::run(Chunk &chunk) {
 							} else {
 								frame = &frames.back();
 								ip = frame->ip;
+								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
 								stack.resize(returnSlot);
 								stack.push_back(result);

@@ -795,8 +795,44 @@ struct CallArg {
 	LValue lvalue;
 	bool hasLValue = false;
 };
+// bumped whenever any Env gains, loses or clears names: a cached Var* stays valid while it is unchanged
+inline uint64_t g_envShape = 1;
+struct VarMap : unordered_map<string, Var> {
+	using Base = unordered_map<string, Var>;
+	using Base::Base;
+	Var &operator[](const string &k) {
+		size_t n = size();
+		Var &r = Base::operator[](k);
+		if (size() != n)
+			++g_envShape;
+		return r;
+	}
+	size_t erase(const string &k) {
+		++g_envShape;
+		return Base::erase(k);
+	}
+	iterator erase(const_iterator it) {
+		++g_envShape;
+		return Base::erase(it);
+	}
+	void clear() {
+		++g_envShape;
+		Base::clear();
+	}
+	template <class... A>
+	auto emplace(A &&...a) {
+		++g_envShape;
+		return Base::emplace(std::forward<A>(a)...);
+	}
+	template <class... A>
+	auto insert(A &&...a) {
+		++g_envShape;
+		return Base::insert(std::forward<A>(a)...);
+	}
+};
 struct Env {
-	unordered_map<string, Var> vars;
+	VarMap vars;
+	~Env() { ++g_envShape; }
 	std::shared_ptr<Env> parent = nullptr;
 	void clear() {
 		vars.clear();
@@ -1269,6 +1305,12 @@ struct Chunk {
 	vector<uint8_t> code;
 	vector<Value> constants;
 	vector<std::shared_ptr<TypeSpec>> typeSpecs; // operands of OP_CHECK_TYPE
+	struct GlobalSlot {
+		struct Var *var = nullptr;
+		uint64_t shape = 0;
+		struct Env *env = nullptr;
+	};
+	vector<GlobalSlot> globalCache; // OP_GET_VAR: the Var each name constant resolved to
 	vector<int> lines;
 	vector<int> columns;
 	void write(uint8_t byte, int line, int col) {
