@@ -28,12 +28,11 @@ struct Value {
 #ifdef VM_DEBUG_MODE
 	std::string __DEBUGGING__NAME__ = "";
 #endif
-	union {
+	bool isAddress = false; // an INT made by pInt: print it as an address
+	union { // a value is a scalar or a raw reference, never both
 		long long iVal;
 		double fVal;
 		bool bVal;
-	};
-	union {
 		Value *ptr;
 		void *adress;
 	};
@@ -538,7 +537,7 @@ inline Value Value::pInt(void *v, bool locked, bool isConst) {
 	Value x;
 	x.type = ValueType::INT;
 	x.adress = v;
-	x.iVal = (long long)v;
+	x.isAddress = true;
 	x.isConst = isConst;
 	return x;
 }
@@ -845,7 +844,7 @@ inline Value *VarRefObject::get_ptr() {
 inline Value *Value::get_ptr_safe() const {
 	if (ref && ref->type == ValueType::REFERENCE)
 		return static_cast<RefObject *>(ref.get())->get_ptr();
-	return ptr;
+	return type == ValueType::REFERENCE ? ptr : nullptr; // ptr shares bytes with the scalars
 }
 static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	uint64_t remainder = 0;

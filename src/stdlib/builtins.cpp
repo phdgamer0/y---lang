@@ -146,7 +146,7 @@ void Interpreter::registerBuiltins() {
 		Value v = dunder.second;
 		switch (v.type) {
 		case ValueType::INT:
-			return Value::String(v.adress ? ptr_to_string(v.adress) : std::to_string(v.asInt()));
+			return Value::String(v.isAddress ? ptr_to_string(v.adress) : std::to_string(v.asInt()));
 		case ValueType::FLOAT:
 			return Value::String(std::to_string(v.asFloat()));
 		case ValueType::BOOL:
