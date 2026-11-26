@@ -8,7 +8,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_CHECK_TYPE; i++)
+		for (int i = 0; i <= (int)OpCode::OP_POP_JUMP_IF_FALSE; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -47,6 +47,7 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_SET_ADD:
 	case OpCode::OP_SET_FLAGS:
 	case OpCode::OP_SET_LOCAL:
+	case OpCode::OP_SET_LOCAL_POP:
 	case OpCode::OP_SET_VAR:
 	case OpCode::OP_SKIP_ITER:
 		return 1;
@@ -60,6 +61,8 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_LOOP:
 	case OpCode::OP_SET_PROPERTY:
 	case OpCode::OP_CHECK_TYPE:
+	case OpCode::OP_ARITH_LOCAL:
+	case OpCode::OP_POP_JUMP_IF_FALSE:
 		return 2;
 	case OpCode::OP_INC_PROPERTY:
 		return 3;
@@ -243,7 +246,7 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 			os << " " << (int)code[i + k];
 		if (i < chunk->lines.size())
 			os << " @" << chunk->lines[i];
-		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
+		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
 			size_t off = (code[i + 1] << 8) | code[i + 2];
 			os << "  ; -> " << (op == OpCode::OP_LOOP ? i + 3 - off : i + 3 + off);
 		} else if (n >= 1 && (op == OpCode::OP_CONSTANT || op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_DEFINE_VAR ||

@@ -1881,6 +1881,12 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_END_FINALLY";
 	case OpCode::OP_CHECK_TYPE:
 		return "OP_CHECK_TYPE";
+	case OpCode::OP_SET_LOCAL_POP:
+		return "OP_SET_LOCAL_POP";
+	case OpCode::OP_ARITH_LOCAL:
+		return "OP_ARITH_LOCAL";
+	case OpCode::OP_POP_JUMP_IF_FALSE:
+		return "OP_POP_JUMP_IF_FALSE";
 	default:
 		return "UNKNOWN";
 	}

@@ -359,6 +359,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			addLocal(let->name);
 			locals.back().spec = let->spec;
+			if (let->spec && let->spec->isPlain() && let->isLocked && let->value &&
+				 (let->spec->base == ValueType::INT || let->spec->base == ValueType::FLOAT)) {
+				locals.back().hasKnownType = true; // `let x: int() = ...`: checked, then locked
+				locals.back().knownType = let->spec->base;
+			}
 			if (let->value) {
 				// We no longer set hasKnownValue for non-const locals here!
 				// Because otherwise variables like loop counters (j=0) will be wrongly folded as constants
@@ -560,6 +565,15 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				}
 			}
 		}
+		if (arg != -1 && (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ || as->op == TokenType::STAR_EQ) &&
+			 locals[arg].hasKnownType && (locals[arg].knownType == ValueType::INT || locals[arg].knownType == ValueType::FLOAT) &&
+			 (!targetSpec || targetSpec->isPlain()) && isStaticNumeric(as->value)) {
+			compile(as->value);
+			emitByte(OpCode::OP_ARITH_LOCAL, as->line, as->col);
+			chunk->write((uint8_t)arg, as->line, as->col);
+			chunk->write(as->op == TokenType::PLUS_EQ ? 0 : as->op == TokenType::MINUS_EQ ? 1 : 2, as->line, as->col);
+			break;
+		}
 		if (as->op == TokenType::ASSIGN)
 			compileWithMode(as->value, as->line, as->col);
 		else {
@@ -615,11 +629,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (targetSpec)
 			emitTypeCheck(targetSpec, v->name, as->line, as->col);
 		if (arg != -1) {
-			emitByte(OpCode::OP_SET_LOCAL, as->line, as->col);
+			emitByte(OpCode::OP_SET_LOCAL_POP, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);
-		} else
+		} else {
 			emitIdentifier(OpCode::OP_SET_VAR, v->name, as->line, as->col);
-		emitByte(OpCode::OP_POP, as->line, as->col);
+			emitByte(OpCode::OP_POP, as->line, as->col);
+		}
 		break;
 	}
 	case StmtType::IF: {
@@ -627,20 +642,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		vector<int> exitJumps;
 		compile(ifs->condition);
 		int jumpToNext =
-			emitJump(OpCode::OP_JUMP_IF_FALSE, ifs->line, ifs->col);
-		emitByte(OpCode::OP_POP, ifs->line, ifs->col);
+			emitJump(OpCode::OP_POP_JUMP_IF_FALSE, ifs->line, ifs->col);
 		beginScope();
 		for (auto stmt : ifs->body)
 			compileStmt(stmt);
 		endScope(ifs->line, ifs->col);
 		exitJumps.push_back(emitJump(OpCode::OP_JUMP, ifs->line, ifs->col));
 		patchJump(jumpToNext);
-		emitByte(OpCode::OP_POP, ifs->line, ifs->col);
 		for (const auto &elif : ifs->elifs) {
 			compile(elif.first);
 			jumpToNext =
-				emitJump(OpCode::OP_JUMP_IF_FALSE, ifs->line, ifs->col);
-			emitByte(OpCode::OP_POP, ifs->line, ifs->col);
+				emitJump(OpCode::OP_POP_JUMP_IF_FALSE, ifs->line, ifs->col);
 			beginScope();
 			for (auto stmt : elif.second)
 				compileStmt(stmt);
@@ -648,7 +660,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			exitJumps.push_back(
 				emitJump(OpCode::OP_JUMP, ifs->line, ifs->col));
 			patchJump(jumpToNext);
-			emitByte(OpCode::OP_POP, ifs->line, ifs->col);
 		}
 		if (!ifs->elseBody.empty()) {
 			beginScope();
@@ -893,13 +904,16 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		for (int i = (int)ma->targets.size() - 1; i >= 0; i--) {
 			auto v = static_cast<VarExpr *>(ma->targets[i]);
 			int arg = resolveLocal(v->name);
+			if (std::shared_ptr<TypeSpec> spec = specOf(v->name))
+				emitTypeCheck(spec, v->name, ma->line, ma->col);
 			if (arg != -1) {
-				emitByte(OpCode::OP_SET_LOCAL, ma->line, ma->col);
+				emitByte(OpCode::OP_SET_LOCAL_POP, ma->line, ma->col);
 				chunk->write((uint8_t)arg, ma->line, ma->col);
-			} else
+			} else {
 				emitIdentifier(OpCode::OP_SET_VAR, v->name, ma->line,
 					ma->col);
-			emitByte(OpCode::OP_POP, ma->line, ma->col);
+				emitByte(OpCode::OP_POP, ma->line, ma->col);
+			}
 		}
 		break;
 	}
@@ -939,8 +953,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		}
 		if (!optimized) {
 			compile(w->condition);
-			exitJump = emitJump(OpCode::OP_JUMP_IF_FALSE, w->line, w->col);
-			emitByte(OpCode::OP_POP, w->line, w->col);
+			exitJump = emitJump(OpCode::OP_POP_JUMP_IF_FALSE, w->line, w->col);
 		}
 		beginScope();
 		if (isCTLE)
@@ -950,8 +963,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		endScope(w->line, w->col);
 		emitLoop(startAddr, w->line, w->col);
 		patchJump(exitJump);
-		if (!optimized)
-			emitByte(OpCode::OP_POP, w->line, w->col);
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);
 		loopStack.pop_back();
@@ -1015,8 +1026,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		}
 		if (f->condition && !fusedCond) {
 			compile(f->condition);
-			exitJump = emitJump(OpCode::OP_JUMP_IF_FALSE, f->line, f->col);
-			emitByte(OpCode::OP_POP, f->line, f->col);
+			exitJump = emitJump(OpCode::OP_POP_JUMP_IF_FALSE, f->line, f->col);
 		}
 		LoopContext loop = {condAddr, -1, {}, {}, false, (int)locals.size(), -1};
 		loopStack.push_back(loop);
@@ -1034,11 +1044,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		for (auto step : f->steps)
 			compileStmt(step);
 		emitLoop(condAddr, f->line, f->col);
-		if (exitJump != -1) {
+		if (exitJump != -1)
 			patchJump(exitJump);
-			if (!fusedCond)
-				emitByte(OpCode::OP_POP, f->line, f->col);
-		}
 		for (int b : loopStack.back().breakJumps)
 			patchJump(b);
 		loopStack.pop_back();
@@ -1374,8 +1381,8 @@ Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
 ValueType ByteCodeCompiler::tryExtractType(Expr *e) {
 		if (!e)
 			return ValueType::NOTYPE;
-		if (e->type == ExprType::NUMBER)
-			return static_cast<NumberExpr *>(e)->isFloat ? ValueType::FLOAT : ValueType::INT;
+		if (e->type == ExprType::NUMBER) // literals above 2^53 are BigInt constants
+			return static_cast<NumberExpr *>(e)->isFloat ? ValueType::FLOAT : numberLiteralValue(static_cast<NumberExpr *>(e)).type;
 		if (e->type == ExprType::STRING)
 			return ValueType::STRING;
 		if (e->type == ExprType::BOOL)
@@ -1878,9 +1885,11 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		}
 		ValueType lt = tryExtractType(b->left);
 		ValueType rt = tryExtractType(b->right);
-		bool isFastInt = (lt == ValueType::INT && rt == ValueType::INT);
-		bool isFastFloat = (lt == ValueType::FLOAT && rt == ValueType::FLOAT);
-		bool isFastStr = (lt == ValueType::STRING && rt == ValueType::STRING);
+		// the FAST_* ops trust these guesses blindly (a BigInt or a coerced param breaks them); the generic ops
+		// check the types and take the same int/float fast path, so they are used instead
+		(void)lt;
+		(void)rt;
+		const bool isFastInt = false, isFastFloat = false, isFastStr = false;
 		compile(b->left);
 		compile(b->right);
 		switch (b->op) {
@@ -2091,6 +2100,45 @@ void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, cons
 	chunk->write((uint8_t)nameIdx, line, col);
 }
 
+// an expression that can only produce a number (never an object with operator overloads)
+bool ByteCodeCompiler::isStaticNumeric(Expr *e) {
+	if (!e)
+		return false;
+	if (e->type == ExprType::NUMBER)
+		return true;
+	if (e->type == ExprType::VAR) {
+		ValueType t = tryExtractType(e);
+		return t == ValueType::INT || t == ValueType::FLOAT || t == ValueType::BIGINT;
+	}
+	if (e->type == ExprType::INDEX) { // xs[i] where xs is declared list()/vector()[int()|float()]: writes into it are checked
+		auto ix = static_cast<IndexExpr *>(e);
+		if (ix->base->type != ExprType::VAR)
+			return false;
+		std::shared_ptr<TypeSpec> spec = specOf(static_cast<VarExpr *>(ix->base)->name);
+		if (!spec || !spec->alts.empty() || (spec->base != ValueType::LIST && spec->base != ValueType::VECTOR) || spec->args.empty())
+			return false;
+		for (const auto &a : spec->args)
+			if (!a->alts.empty() || a->isRef || (a->base != ValueType::INT && a->base != ValueType::FLOAT))
+				return false;
+		return true;
+	}
+	if (e->type == ExprType::BINARY) {
+		auto b = static_cast<BinExpr *>(e);
+		switch (b->op) {
+		case TokenType::PLUS:
+		case TokenType::MINUS:
+		case TokenType::STAR:
+		case TokenType::SLASH:
+		case TokenType::FLOOR_DIV:
+		case TokenType::MOD:
+			return isStaticNumeric(b->left) && isStaticNumeric(b->right);
+		default:
+			return false;
+		}
+	}
+	return false;
+}
+
 std::shared_ptr<TypeSpec> ByteCodeCompiler::specOf(const string &name) {
 	int arg = resolveLocal(name);
 	if (arg != -1)
@@ -2133,6 +2181,10 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		for (const auto &param : actualParams) {
 			subCompiler.addLocal(param.name);
 			subCompiler.locals.back().spec = param.spec;
+			if ((param.type == ValueType::INT || param.type == ValueType::FLOAT) && !param.spec && param.mode != CopyMode::REF) {
+				subCompiler.locals.back().hasKnownType = true; // a typed param is locked to its type
+				subCompiler.locals.back().knownType = param.type;
+			}
 		}
 		for (auto *init : fieldInits)
 			subCompiler.compileStmt(init);

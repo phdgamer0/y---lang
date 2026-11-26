@@ -115,7 +115,8 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_THROW, &&TARGET_OP_ASSERT, &&TARGET_OP_IMPORT,
 		&&TARGET_OP_POP, &&TARGET_OP_DEBUG_NAME, &&TARGET_OP_REPL_PRINT, &&TARGET_OP_TRY_ENTER,
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
-		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE};
+		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
+		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -218,6 +219,52 @@ void VM::run(Chunk &chunk) {
 		if (a.type != ValueType::INSTANCE)
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
+	};
+	// SET_LOCAL's general case: references, const and locked checks (the value stays on the stack)
+	auto storeLocal = [&](Value &slotVal) {
+		Value newVal = stack.back();
+		if (newVal.type == ValueType::REFERENCE) {
+			bool wasConst = slotVal.isConst;
+			bool wasLocked = slotVal.isLocked;
+			slotVal = newVal;
+			slotVal.isConst = wasConst;
+			slotVal.isLocked = wasLocked;
+		} else if (slotVal.type == ValueType::REFERENCE) {
+			if (slotVal.isConst)
+				throw ConstError("Cannot assign to const reference",
+					line, col);
+			Value *target = slotVal.get_ptr_safe();
+			if (!target)
+				throw RuntimeError("Null pointer dereference.", line, col);
+			if (target->isConst)
+				throw ConstError(
+					"Cannot assign to const variable via reference",
+					line, col);
+			if (target->isLocked && target->type != newVal.type) {
+				throw TypeError(
+					"Cannot change type of locked variable via "
+					"reference",
+					line, col);
+			}
+			bool wasConst = target->isConst;
+			bool wasLocked = target->isLocked;
+			*target = newVal;
+			target->isConst = wasConst;
+			target->isLocked = wasLocked;
+		} else {
+			if (slotVal.isConst)
+				throw ConstError("Cannot assign to const variable",
+					line, col);
+			if (slotVal.isLocked && slotVal.type != newVal.type) {
+				throw ConstError(
+					"Cannot change type of locked variable", line, col);
+			}
+			bool wasConst = slotVal.isConst;
+			bool wasLocked = slotVal.isLocked;
+			slotVal = newVal;
+			slotVal.isConst = wasConst;
+			slotVal.isLocked = wasLocked;
+		}
 	};
 	while (true) {
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
@@ -1051,57 +1098,27 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value &slotVal = stack[frame->basePointer + slot];
-						{
-							const Value &nv = stack.back();
-							if (!slotVal.isConst && slotVal.type == nv.type && (nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) && !nv.ref && !slotVal.ref) {
-								slotVal.iVal = nv.iVal; // same 8 bytes for int/float/bool; flags stay the slot's
-								slotVal.isAddress = nv.isAddress;
-								DISPATCH();
-							}
-						}
-						Value newVal = stack.back();
-						if (newVal.type == ValueType::REFERENCE) {
-							bool wasConst = slotVal.isConst;
-							bool wasLocked = slotVal.isLocked;
-							slotVal = newVal;
-							slotVal.isConst = wasConst;
-							slotVal.isLocked = wasLocked;
-						} else if (slotVal.type == ValueType::REFERENCE) {
-							if (slotVal.isConst)
-								throw ConstError("Cannot assign to const reference",
-									line, col);
-							Value *target = slotVal.get_ptr_safe();
-							if (!target)
-								throw RuntimeError("Null pointer dereference.", line, col);
-							if (target->isConst)
-								throw ConstError(
-									"Cannot assign to const variable via reference",
-									line, col);
-							if (target->isLocked && target->type != newVal.type) {
-								throw TypeError(
-									"Cannot change type of locked variable via "
-									"reference",
-									line, col);
-							}
-							bool wasConst = target->isConst;
-							bool wasLocked = target->isLocked;
-							*target = newVal;
-							target->isConst = wasConst;
-							target->isLocked = wasLocked;
-						} else {
-							if (slotVal.isConst)
-								throw ConstError("Cannot assign to const variable",
-									line, col);
-							if (slotVal.isLocked && slotVal.type != newVal.type) {
-								throw ConstError(
-									"Cannot change type of locked variable", line, col);
-							}
-							bool wasConst = slotVal.isConst;
-							bool wasLocked = slotVal.isLocked;
-							slotVal = newVal;
-							slotVal.isConst = wasConst;
-							slotVal.isLocked = wasLocked;
-						}
+						const Value &nv = stack.back();
+						if (!slotVal.isConst && slotVal.type == nv.type && (nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) && !nv.ref && !slotVal.ref) {
+							slotVal.iVal = nv.iVal; // same 8 bytes for int/float/bool; flags stay the slot's
+							slotVal.isAddress = nv.isAddress;
+						} else
+							storeLocal(slotVal);
+					}
+					DISPATCH();
+				}
+				OP(OP_SET_LOCAL_POP) : {
+					{
+						uint8_t slot = *ip++;
+						Value &slotVal = stack[frame->basePointer + slot];
+						const Value &nv = stack.back();
+						if (!slotVal.isConst && slotVal.type == nv.type && (nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) && !nv.ref && !slotVal.ref) {
+							slotVal.iVal = nv.iVal;
+							slotVal.isAddress = nv.isAddress;
+						} else
+							storeLocal(slotVal);
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
 					}
 					DISPATCH();
 				}
@@ -3445,6 +3462,65 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIdx = *ip++;
 						enforceType(stack.back(), currentChunk->typeSpecs[specIdx],
 							"'" + currentChunk->constants[nameIdx].asString() + "'", line, col);
+					}
+					DISPATCH();
+				}
+				OP(OP_ARITH_LOCAL) : {
+					{ // `x += e` (kind 0), `-=` (1), `*=` (2) straight into a local of fixed numeric type
+						uint8_t slot = *ip++;
+						uint8_t kind = *ip++;
+						Value *t = &stack[frame->basePointer + slot];
+						if (isCTLE && t->type == ValueType::NOTYPE)
+							throw CTLEAbort(); // compile-time loop folding: the variable's value is not known
+						if (t->type == ValueType::REFERENCE) {
+							if (t->isConst)
+								throw ConstError("Cannot assign to const reference", line, col);
+							t = t->get_ptr_safe();
+						}
+						if (t->isConst)
+							throw ConstError("Cannot assign to const variable", line, col);
+						const Value &r = stack.back();
+						long long res;
+						if (t->type == ValueType::INT && r.type == ValueType::INT &&
+							 !(kind == 0 ? __builtin_add_overflow(t->iVal, r.iVal, &res) : kind == 1 ? __builtin_sub_overflow(t->iVal, r.iVal, &res) : __builtin_mul_overflow(t->iVal, r.iVal, &res))) {
+							t->iVal = res;
+						} else if (t->type == ValueType::FLOAT && (r.type == ValueType::FLOAT || r.type == ValueType::INT)) {
+							double d = r.type == ValueType::FLOAT ? r.fVal : (double)r.iVal;
+							t->fVal = kind == 0 ? t->fVal + d : kind == 1 ? t->fVal - d : t->fVal * d;
+						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
+							Value v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
+							if (t->isLocked && v.type != t->type)
+								throw ConstError("Cannot change type of locked variable", line, col);
+							bool c = t->isConst, l = t->isLocked;
+							*t = v;
+							t->isConst = c;
+							t->isLocked = l;
+						}
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
+					}
+					DISPATCH();
+				}
+				OP(OP_POP_JUMP_IF_FALSE) : {
+					{
+						uint16_t offset = (ip[0] << 8) | ip[1];
+						ip += 2;
+						const Value &val = stack.back();
+						bool truthy;
+						if (val.type == ValueType::BOOL)
+							truthy = val.bVal;
+						else {
+							truthy = val.isTruthy();
+							if (val.type == ValueType::INSTANCE) {
+								auto dunder = tryCastDunder(val, "__to_bool__", line, col, globals, methodResolver, importResolver);
+								if (dunder.first)
+									truthy = dunder.second.isTruthy();
+							}
+						}
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
+						if (!truthy)
+							ip += offset;
 					}
 					DISPATCH();
 				}

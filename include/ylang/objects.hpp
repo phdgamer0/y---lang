@@ -1298,7 +1298,10 @@ enum class OpCode : uint8_t {
 	OP_CATCH,
 	OP_RETHROW,
 	OP_END_FINALLY,
-	OP_CHECK_TYPE // specIdx nameIdx: the value on top must fit chunk->typeSpecs[specIdx]
+	OP_CHECK_TYPE, // specIdx nameIdx: the value on top must fit chunk->typeSpecs[specIdx]
+	OP_SET_LOCAL_POP, // slot: an assignment statement (SET_LOCAL + POP)
+	OP_ARITH_LOCAL, // slot kind: local (+=|-=|*=) top, for a local whose type is fixed (:= or declared)
+	OP_POP_JUMP_IF_FALSE // hi lo: test, pop, jump (an if/while condition)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
