@@ -1,0 +1,35 @@
+error[SyntaxError]: Expected expression after '+'
+ --> syntax_recovery.Y:3:15
+  |
+3 |    let s = a +
+  |               ^
+
+error[SyntaxError]: Executable statements (loops, functions, logic) are not allowed at the global scope.
+ --> syntax_recovery.Y:6:1
+  |
+6 | defin function sub(a, b): {
+  | ^^^^^ found 'defin'
+  = help: 'defin' is not a keyword; did you mean 'define'?
+
+error[SyntaxError]: Expected expression
+  --> syntax_recovery.Y:10:20
+   |
+10 |    print(add(1, 2)))
+   |                    ^ found ')'
+
+error[SyntaxError]: Expected ')' to close tuple
+  --> syntax_recovery.Y:12:4
+   |
+12 |    print("still checked")
+   |    ^^^^^ found 'print'
+   = help: add ')' before 'print'
+
+error[UnterminatedLiteralError]: string is never closed
+  --> syntax_recovery.Y:13:14
+   |
+13 |    let msg = "never closed
+   |              ^^^^^^^^^^^^^
+   = help: add the closing " at the end of the text
+
+error: could not compile syntax_recovery.Y (5 errors)
+rc=1

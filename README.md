@@ -250,8 +250,110 @@ finally do: { ... }  ~ ALWAYS executes
 
 * **Behavior:**
 * `throw RuntimeError, "message"`: Initiates an error.
-* **Uncaught Errors:** Terminate the program immediately.
+* `throw <error instance>`: Throws an object, e.g. `throw HttpError("not found", 404)` or a caught `e` (it keeps the line it first failed on).
+* `catch ValueError as e do: { ... }`: Binds the caught error. Every error has `e.message`, `e.code`, `e.line` and `e.col`. `print(e)` shows `ValueError: message`.
+* A `catch` takes the named type and every type below it (`catch LookupError` takes `IndexError` and `KeyError`; `catch Error` takes everything).
+* **Uncaught Errors:** Terminate the program immediately, printing where the error happened and the calls that led there.
 * **Finally Priority:** A `return` statement inside a `finally` block overrides any other returns from `try` or `catch` blocks.
+
+#### **4.5 Error Types and Custom Errors**
+
+Every built-in error is a class (`Error` is the root), so you can throw, catch and inherit from any of them. Each class has a static `code` (`ValueError.code`).
+
+```
+Error
+├── RuntimeError
+│   ├── NameError ── UnboundLocalError
+│   ├── AttributeError ── AccessError
+│   ├── TypeError ── NotCallableError
+│   ├── ArgumentError ── MissingArgumentError, TooManyArgumentsError, UnknownArgumentError
+│   ├── ValueError ── EmptyContainerError, FormatError, EncodingError
+│   ├── ConstError ── MutationError
+│   ├── LookupError ── IndexError, KeyError
+│   ├── ReferenceError ── NullReferenceError
+│   ├── MathError ── DivisionByZeroError, OverflowError, UnderflowError, DomainError
+│   ├── IOError ── FileNotFoundError, PermissionError, EOFError, FileClosedError
+│   ├── ImportError ── ModuleNotFoundError, CircularImportError, InvalidImportError
+│   ├── SystemError ── OSError, EnvironmentError, SignalError
+│   └── OwnershipError, RangeError, AssertionError, RecursionError, NotImplementedError,
+│       InvalidStateError, CastError, IteratorError, TimeoutError, MemoryError
+├── ParseError ── SyntaxError, IndentationError, UnexpectedTokenError, UnterminatedLiteralError
+├── ControlFlowError, InternalError
+└── Warning ── DeprecationWarning, RuntimeWarning, ImportWarning   (printed; execution continues)
+```
+
+A custom error is a class that inherits one of them. `Error`'s constructor takes `(message = "", code = <the parent's code>)`:
+
+```
+define class HttpError: inherits IOError: {
+   #public:
+      define function __construct__(msg, status): {
+         super().__construct__(msg, 4000 + status)
+         let self.status = status
+      }
+   #private:
+   #protected:
+}
+define class NotFound: inherits HttpError: { #public: #private: #protected: }
+
+try: { throw NotFound("no such page", 404) }
+catch HttpError as e do: { print(e, e.code, e.status) }   ~ NotFound: no such page 4404 404
+```
+
+`throw NotFound, "msg"` is short for `throw NotFound("msg")`.
+
+#### **4.6 Enums**
+
+An enum is a class that inherits `Enum`. Its public static fields are its members: they are constant, and a member without a value is the previous int member + 1 (the first is 0).
+
+```
+define class Color: inherits Enum: {
+   #public:
+      let RED            ~ 0
+      let GREEN          ~ 1
+      let BLUE = 10
+      let CYAN           ~ 11
+   #private:
+   #protected:
+}
+Color.names()       ~ ["RED", "GREEN", "BLUE", "CYAN"]
+Color.values()      ~ [0, 1, 10, 11]
+Color.items()       ~ [("RED", 0), ("GREEN", 1), ("BLUE", 10), ("CYAN", 11)]
+Color.name(10)      ~ "BLUE"      (KeyError if no member has that value)
+Color.value("CYAN") ~ 11          (KeyError if no member has that name)
+Color.has(3)        ~ false
+Color.count()       ~ 4
+Color.RED = 5       ~ ConstError
+```
+
+#### **4.7 Compiler Diagnostics**
+
+`ymm` reports every problem in a file at once. After a syntax error it skips to the next statement and keeps going. Each report quotes the line, underlines the spot, and adds notes and fixes where it can:
+
+```
+error[SyntaxError]: Executable statements (loops, functions, logic) are not allowed at the global scope.
+ --> prog.ymm:6:1
+  |
+6 | defin function sub(a, b): {
+  | ^^^^^ found 'defin'
+  = help: 'defin' is not a keyword; did you mean 'define'?
+```
+
+If the file parses, lints run before the program starts. They print warnings and never stop the program:
+
+| lint | catches |
+|---|---|
+| `unused-variable` | a local that is never read (names starting with `_` are exempt) |
+| `undefined-name` | a name that is not defined anywhere (with a "did you mean") |
+| `unreachable-code` | statements after `return`, `throw`, `break` or `continue` |
+| `unreachable-catch` | a catch that an earlier, broader catch always takes first |
+| `unknown-error-type` | a catch for a type that does not exist (`ZeroDivisionError` suggests `DivisionByZeroError`) |
+| `empty-catch` | a catch with an empty body, which hides errors |
+| `self-assignment`, `self-comparison` | `x = x`, `x == x` |
+| `constant-condition` | `if true:`, `while false:` |
+| `shadowed-builtin` | a variable named like a built-in (`let length = 3`) |
+
+Runtime errors show the error code, what the error type means (or a custom error's parent classes), a "did you mean" for misspelled names and attributes, and the calls that led to the error. Repeated recursive calls are folded into one line.
 
 ---
 

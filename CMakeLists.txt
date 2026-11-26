@@ -89,6 +89,9 @@ endif()
 set(CORE_SOURCES
     src/types.cpp
     src/errors.cpp
+    src/error_runtime.cpp
+    src/diagnostics.cpp
+    src/linter.cpp
     src/lexer.cpp
     src/ast.cpp
     src/parser.cpp

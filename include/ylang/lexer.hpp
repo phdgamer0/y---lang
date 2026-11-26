@@ -2,6 +2,8 @@
 #ifndef YLANG_LEXER_HPP
 #define YLANG_LEXER_HPP
 #include "types.hpp"
+#include "errors.hpp"
+#include <vector>
 enum class TokenType {
 	LET,
 	DEFINE,
@@ -121,6 +123,8 @@ struct Token {
 	int line;
 	int col;
 };
+// problems the lexer found (unterminated strings, stray characters); it keeps going, the driver reports them
+inline std::vector<LangError> lexErrors;
 TokenType keywordType(const string &w);
 vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::string>& macros);
 vector<Token> tokenize(const string &code);

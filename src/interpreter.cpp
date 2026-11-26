@@ -6,6 +6,7 @@ Interpreter::Interpreter() {
 		env = std::make_shared<Env>();
 		env->set("None", Value::None(), true);
 		registerStdLib();
+		registerBuiltinClasses(*env);
 	}
 
 LValue Interpreter::resolveLValue(Expr *e) {

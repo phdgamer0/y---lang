@@ -1,0 +1,14 @@
+~ no-compile: every syntax error in the file is reported, not just the first
+define function add(a, b): {
+   let s = a +
+   return a + b
+}
+defin function sub(a, b): {
+   return a - b
+}
+define function main(): {
+   print(add(1, 2)))
+   let x = (1, 2
+   print("still checked")
+   let msg = "never closed
+}

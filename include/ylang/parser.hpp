@@ -11,7 +11,9 @@ class Parser {
 
  public:
 	bool isReplMode = false;
-	void synchronize();
+	vector<LangError> errors; // syntax errors recovered from, in source order
+	void synchronize(bool inBlock = false, size_t stmtStart = SIZE_MAX);
+	Stmt *parseStmtRecovering(bool inBlock = false);
 
  private:
 	[[noreturn]] void error(const string &message);

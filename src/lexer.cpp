@@ -99,11 +99,14 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 	size_t i = 0;
 	int line = 1;
 	int col = 1;
+	int tokCol = 1; // 1-based column where the current token starts
+	int multiLineString = 0; // line of the first string that ran over several lines (a missing quote's usual culprit)
 	auto pushToken = [&](TokenType t, string v) {
-		tokens.push_back({t, v, line, col - (int)v.length()});
+		tokens.push_back({t, v, line, tokCol});
 	};
 	while (i < code.size()) {
 		char c = code[i];
+		tokCol = col;
 		if (c == '\n') {
 			line++;
 			col = 1;
@@ -116,6 +119,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			continue;
 		}
 		if (c == '`') {
+			int startLine = line, startCol = col;
 			i++;
 			col++;
 			while (i < code.size() && code[i] != '`') {
@@ -130,7 +134,9 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			if (i < code.size()) {
 				i++;
 				col++;
-			}
+			} else
+				lexErrors.push_back(UnterminatedLiteralError("block comment is never closed", startLine, startCol)
+											  .help("add a closing ` where the comment should end"));
 			continue;
 		}
 		if (c == '<' && i + 11 <= code.size() && code.compare(i, 11, "<<replace>>") == 0) {
@@ -186,7 +192,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 		}
 		if ((c == 'f' || c == 'F') && i + 1 < code.size() && (code[i + 1] == '"' || code[i + 1] == '\'')) {
 			char quote = code[i + 1];
-			int startCol = col;
+			int startCol = col, startLine = line;
+			size_t startI = i + 2;
 			i += 2;
 			col += 2;
 			string str;
@@ -226,6 +233,16 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			if (i < code.size()) {
 				i++;
 				col++;
+			} else {
+				lexErrors.push_back(UnterminatedLiteralError("f-string is never closed", startLine, startCol)
+											  .help(string("add the closing ") + quote + " at the end of the text"));
+				// keep lexing after the line it started on, so the rest of the file still gets checked
+				size_t eol = code.find('\n', startI);
+				eol = eol == string::npos ? code.size() : eol;
+				str = code.substr(startI, eol - startI);
+				i = eol;
+				line = startLine;
+				col = startCol + 2 + (int)str.size();
 			}
 			tokens.push_back({TokenType::FSTRING, str, line, startCol});
 			continue;
@@ -311,7 +328,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 		}
 		if (c == '"' || c == '\'') {
 			char quote = c;
-			int startCol = col;
+			int startCol = col, startLine = line;
+			size_t startI = i + 1;
 			i++;
 			col++;
 			string str;
@@ -348,8 +366,25 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					col++;
 				str += code[i++];
 			}
+			if (i >= code.size()) {
+				lexErrors.push_back(UnterminatedLiteralError("string is never closed", startLine, startCol)
+											  .help(string("add the closing ") + quote + " at the end of the text"));
+				if (multiLineString)
+					lexErrors.back().note("the string that starts on line " + std::to_string(multiLineString) +
+												 " runs over several lines; if it should end on that line, the missing quote is there");
+				size_t eol = code.find('\n', startI); // the string ends with its line; lexing goes on after it
+				eol = eol == string::npos ? code.size() : eol;
+				str = code.substr(startI, eol - startI);
+				i = eol;
+				line = startLine;
+				col = startCol + 1 + (int)str.size();
+				tokens.push_back({TokenType::STRING, str, line, startCol});
+				continue;
+			}
 			i++;
 			col++;
+			if (line != startLine && !multiLineString)
+				multiLineString = startLine;
 			tokens.push_back({TokenType::STRING, str, line, startCol});
 			continue;
 		}
@@ -477,7 +512,8 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			}
 			break;
 		default:
-			std::cerr << "Unknown char: " << c << " at line " << line << "\n";
+			lexErrors.push_back(UnexpectedTokenError(string("unexpected character '") + c + "'", line, col)
+										  .help("remove it; y-- has no operator that uses this character"));
 			break;
 		}
 		i++;

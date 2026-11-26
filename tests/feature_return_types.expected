@@ -1,3 +1,11 @@
+warning[unused-variable]: 'k' is never read
+ --> feature_return_types.Y:3:108
+  |
+3 | define function main(args): { print(f(0)) print(f(3)) print(g(0)) print(g(3)) let q = 1 q = "str" print(q) let k := 1 try: { k = "x" } catch ConstError do: { print("ce") } let big = 9223372036854775807 print(big + 1) }
+  |                                                                                                                ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: feature_return_types.Y (1 warning)
 5
 9
 2.5

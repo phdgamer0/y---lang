@@ -1,0 +1,28 @@
+warning[unused-variable]: 'z' is never read
+  --> custom_errors.Y:28:11
+   |
+28 |    try: { let z = [1][5] } catch LookupError as e do: { print("lookup:", e.message, e.code) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: custom_errors.Y (1 warning)
+NotFound: missing /x
+missing /x 4404 404 22
+got Plain: plain one -3050000
+lookup: List index out of range -3080000
+rethrown keeps line: ValueError: inner 29
+empty: Plain -3050000
+only errors can be thrown, got 5
+NotImplementedError: later -3140000
+Error: root 1
+-3050000 -1000000 -3075000
+error[NotFound]: missing /x
+  --> custom_errors.Y:22:21
+   |
+22 |    if p === "/x": { throw NotFound("missing " + p, 404) }
+   |                     ^^^^^
+   = note: NotFound (code 4404) inherits HttpError -> IOError -> RuntimeError -> Error
+   = note: caught and thrown again in main() at custom_errors.Y:35
+
+Program crashed with exit code 4404
+rc=1

@@ -1,5 +1,6 @@
 #include "ylang/compiler.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
@@ -165,7 +166,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitConstant(Value::String(msg), as->line, 0);
 		}
 		emitConstant(Value::String("AssertionError"), as->line, 0);
-		emitByte(OpCode::OP_THROW, as->line, 0);
+		emitByte(OpCode::OP_THROW, as->line, as->col);
 		patchJump(successJump);
 		break;
 	}
@@ -173,7 +174,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		auto ts = static_cast<ThrowStmt *>(s);
 		compile(ts->message);
 		emitConstant(Value::String(ts->errorType), ts->line, 0);
-		emitByte(OpCode::OP_THROW, ts->line, 0);
+		emitByte(OpCode::OP_THROW, ts->line, ts->col);
 		break;
 	}
 	case StmtType::TRY: {
@@ -206,8 +207,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			int nextCatchJump =
 				emitJump(OpCode::OP_JUMP_IF_FALSE, t->line, 0);
 			emitByte(OpCode::OP_POP, t->line, 0);
-			emitByte(OpCode::OP_POP, t->line, 0);
 			beginScope();
+			if (catchBlock.binding.empty())
+				emitByte(OpCode::OP_POP, t->line, 0);
+			else
+				addLocal(catchBlock.binding); // the caught error already sits in this slot
 			for (auto st : catchBlock.body)
 				compileStmt(st);
 			endScope(t->line, 0);
@@ -1612,7 +1616,17 @@ void ByteCodeCompiler::compile(Expr *e) {
 			} else {
 				if (isCompileOnly && interp) {
 					if (!interp->env->exists(v->name) && knownGlobals.find(v->name) == knownGlobals.end()) {
-						throw NameError("COMPILER: Undefined variable '" + v->name + "'", v->line, v->col);
+						std::vector<string> names;
+						for (auto &kv : knownGlobals)
+							names.push_back(kv.first);
+						for (auto &kv : interp->env->vars)
+							names.push_back(kv.first);
+						for (auto &l : locals)
+							names.push_back(l.name);
+						LangError err = NameError("Undefined variable '" + v->name + "'", v->line, v->col);
+						string guess = closestMatch(v->name, names);
+						err.help(guess.empty() ? "declare it first: let " + v->name + " = ..." : "did you mean '" + guess + "'?");
+						throw err;
 					}
 				}
 				emitIdentifier(OpCode::OP_GET_VAR, v->name, v->line, v->col);

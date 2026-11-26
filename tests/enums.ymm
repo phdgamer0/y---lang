@@ -1,0 +1,35 @@
+~ Enum is a class: members are its public static fields, constant, numbered from 0 when no value is given
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+      let CYAN
+   #private:
+   #protected:
+}
+define class MoreColor: inherits Color: {
+   #public:
+      let PINK
+   #private:
+   #protected:
+}
+define class Word: inherits Enum: {
+   #public:
+      let YES = "y"
+      let NO = "n"
+   #private:
+   #protected:
+}
+define function main(): {
+   print(Color.RED, Color.GREEN, Color.BLUE, Color.CYAN)
+   print(Color.names(), Color.values(), Color.count())
+   print(Color.name(10), Color.value("GREEN"), Color.has(11), Color.has(12))
+   print(Color.items())
+   print(MoreColor.PINK, MoreColor.names())
+   print(Word.name("n"), Word.values())
+   try: { Color.RED = 5 } catch ConstError as e do: { print(e) }
+   try: { Color.name(99) } catch KeyError as e do: { print(e) }
+   try: { Color.value("PURPLE") } catch KeyError as e do: { print(e) }
+   for c in Color.values() do: { print(Color.name(c)) }
+}

@@ -1,31 +1,110 @@
 #include "ylang/parser.hpp"
 
-void Parser::synchronize() {
-		advance();
-		while (!isAtEnd()) {
-			switch (peek().type) {
-			case TokenType::DEFINE:
-			case TokenType::CLASS:
-			case TokenType::LET:
-			case TokenType::IF:
-			case TokenType::WHILE:
-			case TokenType::FOR:
-			case TokenType::TRY:
-			case TokenType::SWITCH:
-			case TokenType::RETURN:
-			case TokenType::IMPORT:
-				return;
-			default:
-				break;
-			}
-			advance();
-		}
+#include "ylang/diagnostics.hpp"
+
+static bool startsStatement(TokenType t) {
+	switch (t) {
+	case TokenType::DEFINE:
+	case TokenType::CLASS:
+	case TokenType::LET:
+	case TokenType::CONST:
+	case TokenType::IF:
+	case TokenType::WHILE:
+	case TokenType::FOR:
+	case TokenType::TRY:
+	case TokenType::SWITCH:
+	case TokenType::RETURN:
+	case TokenType::IMPORT:
+	case TokenType::THROW:
+	case TokenType::ASSERT:
+	case TokenType::BREAK:
+	case TokenType::CONTINUE:
+	case TokenType::IDENTIFIER:
+		return true;
+	default:
+		return false;
 	}
+}
+
+// skip to where the next statement probably starts: a statement-like token on a later line, outside every
+// brace the broken statement opened (counted from stmtStart). In a block, stop before the '}' that closes it.
+void Parser::synchronize(bool inBlock, size_t stmtStart) {
+	int lastLine = pos > 0 ? tokens[pos - 1].line : 0;
+	int depth = 0;
+	for (size_t i = stmtStart; i < pos && i < tokens.size(); i++)
+		if (tokens[i].type == TokenType::LBRACE)
+			depth++;
+		else if (tokens[i].type == TokenType::RBRACE && depth > 0)
+			depth--;
+	while (!isAtEnd()) {
+		const Token &t = peek();
+		if (depth == 0 && t.type == TokenType::RBRACE && inBlock)
+			return;
+		if (depth == 0 && t.line > lastLine && startsStatement(t.type))
+			return;
+		if (t.type == TokenType::LBRACE)
+			depth++;
+		else if (t.type == TokenType::RBRACE && depth > 0)
+			depth--;
+		advance();
+	}
+}
+
+static const std::vector<string> &keywordList() {
+	static const std::vector<string> k = {"let", "define", "function", "return", "if", "elif", "else", "for", "while", "do",
+		"then", "break", "continue", "try", "catch", "throw", "finally", "assert", "switch", "case", "default", "import",
+		"from", "class", "inherits", "public", "private", "protected", "const", "lambda", "cached", "in"};
+	return k;
+}
+
+// parse one statement; on a syntax error record it, skip past the broken statement and return nullptr
+Stmt *Parser::parseStmtRecovering(bool inBlock) {
+	size_t start = pos;
+	try {
+		return parseStmt();
+	} catch (LangError &e) {
+		const Token &first = tokens[start];
+		// `defin function f()`: a statement that starts with a misspelt keyword
+		if (first.type == TokenType::IDENTIFIER && e.line == first.line && e.helps.empty()) {
+			string kw = closestMatch(first.value, keywordList());
+			// only when a word follows: `retrun x`, `defin function` (not `lenght(x)` or `x = 1`)
+			if (!kw.empty() && start + 1 < tokens.size() && !tokens[start + 1].value.empty() &&
+				 (std::isalpha((unsigned char)tokens[start + 1].value[0]) || tokens[start + 1].value[0] == '_') &&
+				 tokens[start + 1].type != TokenType::STRING && tokens[start + 1].type != TokenType::FSTRING)
+				e.help("'" + first.value + "' is not a keyword; did you mean '" + kw + "'?");
+		}
+		bool sameLine = !errors.empty() && errors.back().line == e.line;
+		if (!sameLine && errors.size() < 100)
+			errors.push_back(e); // one error per line: the rest are usually echoes of the first
+		synchronize(inBlock, start);
+		if (pos == start && !isAtEnd()) { // the statement could not even begin: drop its first token
+			advance();
+			synchronize(inBlock, start);
+		}
+		return nullptr;
+	}
+}
+
+static string describe(const Token &t) {
+	if (t.type == TokenType::END)
+		return "end of file";
+	if (t.type == TokenType::STRING)
+		return "string \"" + t.value + "\"";
+	return "'" + t.value + "'";
+}
 
 [[noreturn]] void Parser::error(const string &message) {
-		Token t = peek();
-		throw SyntaxError(message, t.line, t.col);
+	Token t = peek();
+	SyntaxError e(message, t.line, t.col);
+	e.label = "found " + describe(t);
+	// "Expected ':' after try": say what to write
+	if (message.rfind("Expected '", 0) == 0) {
+		size_t close = message.find('\'', 10);
+		if (close != string::npos)
+			e.help("add '" + message.substr(10, close - 10) + "' before " + describe(t));
 	}
+	throw e;
+}
 
 Token Parser::consume(TokenType type, const string &message) {
 		if (peek().type == type)
@@ -120,10 +199,18 @@ vector<Stmt *> Parser::parseBlock() {
 		vector<Stmt *> body;
 		scopeDepth++;
 		if (match(TokenType::LBRACE)) {
+			Token open = tokens[pos - 1];
 			while (!isAtEnd() && peek().type != TokenType::RBRACE) {
-				body.push_back(parseStmt());
+				if (Stmt *st = parseStmtRecovering(true))
+					body.push_back(st);
 			}
-			consume(TokenType::RBRACE, "Expected '}' to close block");
+			if (peek().type != TokenType::RBRACE) {
+				SyntaxError e("Expected '}' to close block", peek().line, peek().col);
+				e.label = "found " + describe(peek());
+				e.note("the block was opened at line " + std::to_string(open.line) + ", column " + std::to_string(open.col));
+				throw e;
+			}
+			advance();
 			scopeDepth--;
 			return body;
 		}
@@ -1143,7 +1230,9 @@ Stmt *Parser::parseStmt() {
 						"or "
 						"#protected block.");
 				}
-				Stmt *stmt = parseStmt();
+				Stmt *stmt = parseStmtRecovering(true);
+				if (!stmt)
+					continue;
 				if (currentMode == TokenType::PUBLIC)
 					publicBody.push_back(stmt);
 				else if (currentMode == TokenType::PRIVATE)
@@ -1466,11 +1555,18 @@ Stmt *Parser::parseStmt() {
 						"(implying "
 						"terminal), expected 'then do'.");
 				}
+				Token catchTok = tokens[pos - 1];
 				vector<string> types;
 				do {
 					consume(TokenType::IDENTIFIER, "Expected error type");
 					types.push_back(tokens[pos - 1].value);
 				} while (match(TokenType::COMMA));
+				string binding;
+				// `as` is contextual: it stays a valid identifier everywhere else
+				if (peek().type == TokenType::IDENTIFIER && peek().value == "as") {
+					advance();
+					binding = consume(TokenType::IDENTIFIER, "Expected a name after 'as' (catch ValueError as e do: ...)").value;
+				}
 				if (match(TokenType::THEN)) {
 					consume(TokenType::DO, "Expected 'do' after 'then'");
 					expectingMore = true;
@@ -1480,7 +1576,7 @@ Stmt *Parser::parseStmt() {
 					expectingMore = false;
 				}
 				consume(TokenType::COLON, "Expected ':'");
-				catches.push_back({types, parseBlock()});
+				catches.push_back({types, parseBlock(), binding, catchTok.line, catchTok.col});
 			}
 			if (expectingMore && !catches.empty()) {
 				error("Expected another 'catch' block after 'then do'.");
@@ -1501,12 +1597,19 @@ Stmt *Parser::parseStmt() {
 		}
 		if (match(TokenType::THROW)) {
 			Token t = tokens[pos - 1];
-			consume(TokenType::IDENTIFIER,
-				"Expected error type identifier after 'throw'");
-			string typeName = tokens[pos - 1].value;
-			consume(TokenType::COMMA, "Expected ',' after error type");
-			Expr *msg = parseExpr();
-			return setPos(new ThrowStmt(typeName, msg), t);
+			// `throw Type, message` or `throw <error instance>` (e.g. throw HttpError("x", 404), or a caught `e`)
+			if (peek().type == TokenType::IDENTIFIER && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::COMMA) {
+				Token typeTok = advance();
+				advance();
+				Expr *msg = parseExpr();
+				if (findErrorType(typeTok.value))
+					return setPos(new ThrowStmt(typeTok.value, msg), t);
+				// a user error class: `throw HttpError, "msg"` is `throw HttpError("msg")`
+				vector<CopyMode> modes{CopyMode::SHALLOW};
+				return setPos(new ThrowStmt("", setPos(new CallExpr(typeTok.value, {msg}, modes), typeTok)), t);
+			}
+			Expr *err = parseExpr();
+			return setPos(new ThrowStmt("", err), t);
 		}
 		Expr *e = parseExpr();
 		if (match(TokenType::COMMA)) {

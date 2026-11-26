@@ -2,8 +2,18 @@
 #ifndef YLANG_ERRORS_HPP
 #define YLANG_ERRORS_HPP
 #include <exception>
+#include <memory>
 #include <string>
+#include <vector>
 using std::string;
+struct HeapObject;
+
+// one call on the stack when an error escaped: innermost first
+struct TraceEntry {
+	string function; // "" for top-level code
+	int line, col;
+};
+
 struct LangError : public std::exception {
 	string type;
 	string message;
@@ -11,316 +21,127 @@ struct LangError : public std::exception {
 	int line;
 	int col;
 	string fullMessage;
+	// diagnostics: how many columns the caret underlines, a label under it, and extra lines
+	int length = 1;
+	string label;
+	std::vector<string> notes; // "= note: ..."
+	std::vector<string> helps; // "= help: ..."
+	// a user-defined error (an instance of a class inheriting Error): the instance and its class chain
+	std::shared_ptr<HeapObject> payload;
+	std::vector<string> lineage;
+	std::vector<TraceEntry> trace;
+	bool rethrown = false; // thrown again after a catch/finally: line/col are where it first happened
 	LangError(string t, string m, long long c, int l, int col_)
 		 : type(t), message(m), code(c), line(l), col(col_) {
 		fullMessage = type + " [Line " + std::to_string(line) + ":" +
 						  std::to_string(col) + "]: " + message;
 	}
 	const char *what() const noexcept override { return fullMessage.c_str(); }
-};
-struct InternalError : LangError {
-	InternalError(string m, int l, int c) : LangError("InternalError", m, -1100000, l, c) {}
-};
-struct ControlFlowError : LangError {
-	ControlFlowError(string m, int l, int c)
-		 : LangError("ControlFlowError", m, -1200000, l, c) {}
-};
-struct ParseError : LangError {
-	ParseError(string m, int l, int c)
-		 : LangError("ParseError", m, -2000000, l, c) {}
-};
-struct RuntimeError : LangError {
-	RuntimeError(string m, int l, int c)
-		 : LangError("RuntimeError", m, -3000000, l, c) {}
-};
-struct Warning : LangError {
-	Warning(string m, int l, int c) : LangError("Warning", m, -7000000, l, c) {}
-};
-// --- ControlFlowError Subtree ---
-struct ReturnSignal : ControlFlowError {
-	ReturnSignal(string m, int l, int c) : ControlFlowError(m, l, c) {
-		type = "ReturnSignal";
-		code = -1200100;
+	LangError &help(const string &h) {
+		helps.push_back(h);
+		return *this;
+	}
+	LangError &note(const string &n) {
+		notes.push_back(n);
+		return *this;
 	}
 };
-struct BreakSignal : ControlFlowError {
-	BreakSignal(string m, int l, int c) : ControlFlowError(m, l, c) {
-		type = "BreakSignal";
-		code = -1200200;
-	}
+
+// root of every error; its user-visible name is "Error"
+struct BaseError : LangError {
+	BaseError(string m, int l, int c) : LangError("Error", m, -1000000, l, c) {}
 };
-struct ContinueSignal : ControlFlowError {
-	ContinueSignal(string m, int l, int c) : ControlFlowError(m, l, c) {
-		type = "ContinueSignal";
-		code = -1200300;
-	}
+
+// X(Name, Parent, code, description): the whole built-in hierarchy. Every entry is a C++ exception type
+// and, at run time, a class of the same name that programs can throw, catch and inherit from.
+#define YLANG_ERROR_TYPES(X)                                                                          \
+	X(InternalError, BaseError, -1100000, "a bug inside ymm itself")                                  \
+	X(ControlFlowError, BaseError, -1200000, "break/continue/return used where it cannot apply")      \
+	X(ReturnSignal, ControlFlowError, -1200100, "internal: carries a return value")                   \
+	X(BreakSignal, ControlFlowError, -1200200, "internal: carries a break")                           \
+	X(ContinueSignal, ControlFlowError, -1200300, "internal: carries a continue")                     \
+	X(ParseError, BaseError, -2000000, "the source text could not be read as a program")              \
+	X(SyntaxError, ParseError, -2000100, "the program breaks a grammar rule")                         \
+	X(IndentationError, ParseError, -2000200, "inconsistent indentation")                             \
+	X(UnexpectedTokenError, ParseError, -2000300, "a token appeared where it cannot")                 \
+	X(UnterminatedLiteralError, ParseError, -2000400, "a string or comment was never closed")         \
+	X(RuntimeError, BaseError, -3000000, "something went wrong while the program ran")                \
+	X(NameError, RuntimeError, -3010000, "a name is not defined")                                     \
+	X(UnboundLocalError, NameError, -3010100, "a local was read before it was given a value")         \
+	X(AttributeError, RuntimeError, -3020000, "an object has no such field or method")                \
+	X(AccessError, AttributeError, -3020100, "a private or protected member was used from outside")   \
+	X(TypeError, RuntimeError, -3030000, "a value has the wrong type for the operation")              \
+	X(NotCallableError, TypeError, -3030100, "a value that is not a function was called")             \
+	X(ArgumentError, RuntimeError, -3040000, "a function was called with the wrong arguments")        \
+	X(MissingArgumentError, ArgumentError, -3040100, "a required argument was not passed")            \
+	X(TooManyArgumentsError, ArgumentError, -3040200, "more arguments than parameters were passed")   \
+	X(UnknownArgumentError, ArgumentError, -3040300, "a keyword argument names no parameter")         \
+	X(ValueError, RuntimeError, -3050000, "a value has the right type but an invalid content")        \
+	X(EmptyContainerError, ValueError, -3050100, "an operation needs a non-empty container")          \
+	X(FormatError, ValueError, -3050200, "a format string or format spec is malformed")              \
+	X(EncodingError, ValueError, -3050300, "text could not be encoded or decoded")                    \
+	X(ConstError, RuntimeError, -3060000, "a const value was changed")                                \
+	X(MutationError, ConstError, -3060100, "a container was changed while it could not be")           \
+	X(OwnershipError, RuntimeError, -3070000, "a value was used after its owner gave it up")          \
+	X(LookupError, RuntimeError, -3075000, "a key or index does not exist")                           \
+	X(IndexError, LookupError, -3080000, "an index is out of range")                                  \
+	X(KeyError, LookupError, -3090000, "a key is not in the dictionary")                              \
+	X(RangeError, RuntimeError, -3100000, "a number is outside the allowed range")                    \
+	X(AssertionError, RuntimeError, -3110000, "an assert failed")                                     \
+	X(RecursionError, RuntimeError, -3120000, "the call stack grew too deep")                         \
+	X(ReferenceError, RuntimeError, -3130000, "a reference cannot be used")                           \
+	X(NullReferenceError, ReferenceError, -3130100, "a null reference was dereferenced")              \
+	X(NotImplementedError, RuntimeError, -3140000, "a feature or method is not implemented")          \
+	X(InvalidStateError, RuntimeError, -3150000, "an object is not in a state that allows the call")  \
+	X(ImportError, RuntimeError, -3200000, "a module could not be imported")                          \
+	X(ModuleNotFoundError, ImportError, -3200100, "no module with that name or path exists")          \
+	X(CircularImportError, ImportError, -3200200, "modules import each other in a cycle")             \
+	X(InvalidImportError, ImportError, -3200300, "an import statement names something that is not there") \
+	X(IOError, RuntimeError, -3300000, "reading or writing outside the program failed")               \
+	X(FileNotFoundError, IOError, -3300100, "a file does not exist")                                  \
+	X(PermissionError, IOError, -3300200, "the program may not access a file")                        \
+	X(EOFError, IOError, -3300300, "input ended early")                                               \
+	X(FileClosedError, IOError, -3300400, "a closed file was used")                                   \
+	X(MathError, RuntimeError, -3400000, "an arithmetic operation failed")                            \
+	X(DivisionByZeroError, MathError, -3400100, "a number was divided by zero")                       \
+	X(OverflowError, MathError, -3400200, "a result is too large to represent")                       \
+	X(UnderflowError, MathError, -3400300, "a result is too small to represent")                      \
+	X(DomainError, MathError, -3400400, "a math function got an argument outside its domain")         \
+	X(CastError, RuntimeError, -3500000, "a value cannot be converted to the requested type")         \
+	X(IteratorError, RuntimeError, -3510000, "iteration failed or ended")                             \
+	X(TimeoutError, RuntimeError, -3520000, "an operation took too long")                             \
+	X(MemoryError, RuntimeError, -3600000, "memory ran out")                                          \
+	X(SystemError, RuntimeError, -3700000, "the operating system reported a failure")                 \
+	X(OSError, SystemError, -3700100, "an operating system call failed")                              \
+	X(EnvironmentError, SystemError, -3700200, "an environment variable is missing or invalid")       \
+	X(SignalError, SystemError, -3700300, "the process received a signal")                            \
+	X(Warning, BaseError, -7000000, "not an error: something looks wrong")                            \
+	X(DeprecationWarning, Warning, -7010000, "a feature is going away")                               \
+	X(RuntimeWarning, Warning, -7020000, "suspicious behaviour at run time")                          \
+	X(ImportWarning, Warning, -7030000, "suspicious import")
+
+#define YLANG_DEFINE_ERROR(Name, Parent, Code, Doc)                     \
+	struct Name : Parent {                                              \
+		Name(string m, int l, int c) : Parent(m, l, c) {                \
+			type = #Name;                                                 \
+			code = Code;                                                  \
+		}                                                                 \
+	};
+YLANG_ERROR_TYPES(YLANG_DEFINE_ERROR)
+#undef YLANG_DEFINE_ERROR
+
+struct ErrorTypeInfo {
+	const char *name;
+	const char *parent; // "" for Error itself
+	long long code;
+	const char *doc;
 };
-// --- ParseError Subtree ---
-struct SyntaxError : ParseError {
-	SyntaxError(string m, int l, int c) : ParseError(m, l, c) {
-		type = "SyntaxError";
-		code = -2000100;
-	}
-};
-struct IndentationError : ParseError {
-	IndentationError(string m, int l, int c) : ParseError(m, l, c) {
-		type = "IndentationError";
-		code = -2000200;
-	}
-};
-struct UnexpectedTokenError : ParseError {
-	UnexpectedTokenError(string m, int l, int c) : ParseError(m, l, c) {
-		type = "UnexpectedTokenError";
-		code = -2000300;
-	}
-};
-struct UnterminatedLiteralError : ParseError {
-	UnterminatedLiteralError(string m, int l, int c) : ParseError(m, l, c) {
-		type = "UnterminatedLiteralError";
-		code = -2000400;
-	}
-};
-// --- RuntimeError Subtree (Direct Children) ---
-struct NameError : RuntimeError {
-	NameError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "NameError";
-		code = -3010000;
-	}
-};
-struct AttributeError : RuntimeError {
-	AttributeError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "AttributeError";
-		code = -3020000;
-	}
-};
-struct TypeError : RuntimeError {
-	TypeError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "TypeError";
-		code = -3030000;
-	}
-};
-struct ArgumentError : RuntimeError {
-	ArgumentError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "ArgumentError";
-		code = -3040000;
-	}
-};
-struct ValueError : RuntimeError {
-	ValueError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "ValueError";
-		code = -3050000;
-	}
-};
-struct ConstError : RuntimeError {
-	ConstError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "ConstError";
-		code = -3060000;
-	}
-};
-struct OwnershipError : RuntimeError {
-	OwnershipError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "OwnershipError";
-		code = -3070000;
-	}
-};
-struct IndexError : RuntimeError {
-	IndexError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "IndexError";
-		code = -3080000;
-	}
-};
-struct KeyError : RuntimeError {
-	KeyError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "KeyError";
-		code = -3090000;
-	}
-};
-struct RangeError : RuntimeError {
-	RangeError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "RangeError";
-		code = -3100000;
-	}
-};
-struct AssertionError : RuntimeError {
-	AssertionError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "AssertionError";
-		code = -3110000;
-	}
-};
-struct RecursionError : RuntimeError {
-	RecursionError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "RecursionError";
-		code = -3120000;
-	}
-};
-struct ImportError : RuntimeError {
-	ImportError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "ImportError";
-		code = -3200000;
-	}
-};
-struct IOError : RuntimeError {
-	IOError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "IOError";
-		code = -3300000;
-	}
-};
-struct MathError : RuntimeError {
-	MathError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "MathError";
-		code = -3400000;
-	}
-};
-struct CastError : RuntimeError {
-	CastError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "CastError";
-		code = -3500000;
-	}
-};
-struct IteratorError : RuntimeError {
-	IteratorError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "IteratorError";
-		code = -3510000;
-	}
-};
-struct TimeoutError : RuntimeError {
-	TimeoutError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "TimeoutError";
-		code = -3520000;
-	}
-};
-struct MemoryError : RuntimeError {
-	MemoryError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "MemoryError";
-		code = -3600000;
-	}
-};
-struct SystemError : RuntimeError {
-	SystemError(string m, int l, int c) : RuntimeError(m, l, c) {
-		type = "SystemError";
-		code = -3700000;
-	}
-};
-// --- ValueError Children ---
-struct EmptyContainerError : ValueError {
-	EmptyContainerError(string m, int l, int c) : ValueError(m, l, c) {
-		type = "EmptyContainerError";
-		code = -3050100;
-	}
-};
-// --- ConstError Children ---
-struct MutationError : ConstError {
-	MutationError(string m, int l, int c) : ConstError(m, l, c) {
-		type = "MutationError";
-		code = -3060100;
-	}
-};
-// --- ImportError Children ---
-struct ModuleNotFoundError : ImportError {
-	ModuleNotFoundError(string m, int l, int c) : ImportError(m, l, c) {
-		type = "ModuleNotFoundError";
-		code = -3200100;
-	}
-};
-struct CircularImportError : ImportError {
-	CircularImportError(string m, int l, int c) : ImportError(m, l, c) {
-		type = "CircularImportError";
-		code = -3200200;
-	}
-};
-struct InvalidImportError : ImportError {
-	InvalidImportError(string m, int l, int c) : ImportError(m, l, c) {
-		type = "InvalidImportError";
-		code = -3200300;
-	}
-};
-// --- IOError Children ---
-struct FileNotFoundError : IOError {
-	FileNotFoundError(string m, int l, int c) : IOError(m, l, c) {
-		type = "FileNotFoundError";
-		code = -3300100;
-	}
-};
-struct PermissionError : IOError {
-	PermissionError(string m, int l, int c) : IOError(m, l, c) {
-		type = "PermissionError";
-		code = -3300200;
-	}
-};
-struct EOFError : IOError {
-	EOFError(string m, int l, int c) : IOError(m, l, c) {
-		type = "EOFError";
-		code = -3300300;
-	}
-};
-struct FileClosedError : IOError {
-	FileClosedError(string m, int l, int c) : IOError(m, l, c) {
-		type = "FileClosedError";
-		code = -3300400;
-	}
-};
-// --- MathError Children ---
-struct DivisionByZeroError : MathError {
-	DivisionByZeroError(string m, int l, int c) : MathError(m, l, c) {
-		type = "DivisionByZeroError";
-		code = -3400100;
-	}
-};
-struct OverflowError : MathError {
-	OverflowError(string m, int l, int c) : MathError(m, l, c) {
-		type = "OverflowError";
-		code = -3400200;
-	}
-};
-struct UnderflowError : MathError {
-	UnderflowError(string m, int l, int c) : MathError(m, l, c) {
-		type = "UnderflowError";
-		code = -3400300;
-	}
-};
-struct DomainError : MathError {
-	DomainError(string m, int l, int c) : MathError(m, l, c) {
-		type = "DomainError";
-		code = -3400400;
-	}
-};
-// --- SystemError Children ---
-struct OSError : SystemError {
-	OSError(string m, int l, int c) : SystemError(m, l, c) {
-		type = "OSError";
-		code = -3700100;
-	}
-};
-struct EnvironmentError : SystemError {
-	EnvironmentError(string m, int l, int c) : SystemError(m, l, c) {
-		type = "EnvironmentError";
-		code = -3700200;
-	}
-};
-struct SignalError : SystemError {
-	SignalError(string m, int l, int c) : SystemError(m, l, c) {
-		type = "SignalError";
-		code = -3700300;
-	}
-};
-// --- Warning Children ---
-struct DeprecationWarning : Warning {
-	DeprecationWarning(string m, int l, int c) : Warning(m, l, c) {
-		type = "DeprecationWarning";
-		code = -7010000;
-	}
-};
-struct RuntimeWarning : Warning {
-	RuntimeWarning(string m, int l, int c) : Warning(m, l, c) {
-		type = "RuntimeWarning";
-		code = -7020000;
-	}
-};
-struct ImportWarning : Warning {
-	ImportWarning(string m, int l, int c) : Warning(m, l, c) {
-		type = "ImportWarning";
-		code = -7030000;
-	}
-};
+// Error first, then every built-in error, parents before children
+const std::vector<ErrorTypeInfo> &builtinErrorTypes();
+const ErrorTypeInfo *findErrorType(const string &name);
+// the y-- name for an error type other languages call `name` (ZeroDivisionError -> DivisionByZeroError), or ""
+string foreignErrorName(const string &name);
+// a LangError of the named built-in type (or Error when the name is unknown)
+LangError makeError(const string &type, const string &message, int line, int col);
 
 #endif // YLANG_ERRORS_HPP

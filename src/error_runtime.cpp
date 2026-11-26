@@ -1,0 +1,255 @@
+// Built-in classes visible to programs: Error and its whole hierarchy, and Enum.
+// They are ordinary classes, so programs inherit from them with the usual `inherits` syntax.
+#include "ylang/vm.hpp"
+#include <unordered_map>
+
+namespace {
+ClassObject *asClass(const Value &v) {
+	return v.type == ValueType::CLASS ? static_cast<ClassObject *>(v.ref.get()) : nullptr;
+}
+InstanceObject *asInstance(const Value &v) {
+	return v.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(v.ref.get()) : nullptr;
+}
+void addNative(ClassObject *cls, const string &name, NativeFunc f) {
+	cls->methods[name] = {Value::Native(std::move(f)), AccessLevel::PUBLIC};
+}
+// the code of the nearest built-in error class in the instance's ancestry
+long long defaultCode(ClassObject *cls) {
+	for (auto *c : cls->mro)
+		if (const ErrorTypeInfo *info = findErrorType(c->name))
+			return info->code;
+	return -1000000;
+}
+string fieldText(InstanceObject *inst, const string &name) {
+	auto it = inst->fields.find(name);
+	if (it == inst->fields.end() || it->second.type == ValueType::NOTYPE)
+		return "";
+	return it->second.type == ValueType::STRING ? it->second.asString() : valueToString(it->second);
+}
+
+void setupError(ClassObject *err) {
+	// Error(message = "", code = <the built-in code>): also reachable through super().__construct__
+	addNative(err, "__construct__", [](const std::vector<Value> &args, int l, int c) -> Value {
+		InstanceObject *self = args.empty() ? nullptr : asInstance(args[0]);
+		if (!self)
+			throw TypeError("Error.__construct__ needs an instance", l, c);
+		if (args.size() > 4)
+			throw TooManyArgumentsError("Error(message, code) takes at most 2 arguments, got " + std::to_string(args.size() - 2), l, c);
+		Value msg = args.size() > 2 ? args[2] : Value::String("");
+		if (msg.type != ValueType::STRING)
+			msg = Value::String(valueToString(msg));
+		self->fields["message"] = msg;
+		if (args.size() > 3) {
+			if (args[3].type != ValueType::INT)
+				throw TypeError("an error code must be an int, got " + valueToString(args[3]), l, c);
+			self->fields["code"] = args[3];
+		} else
+			self->fields["code"] = Value::Int(defaultCode(self->klass));
+		return args[0];
+	});
+	auto display = [](const std::vector<Value> &args, int, int) -> Value {
+		InstanceObject *self = args.empty() ? nullptr : asInstance(args[0]);
+		if (!self)
+			return Value::String("<class 'Error'>");
+		string msg = fieldText(self, "message");
+		return Value::String(msg.empty() ? self->klass->name : self->klass->name + ": " + msg);
+	};
+	addNative(err, "__display__", display);
+	addNative(err, "__inspect__", display);
+}
+
+// enum members: the public static fields of the class and its enum parents, in declaration order
+std::vector<std::pair<string, Value>> enumMembers(ClassObject *cls) {
+	std::vector<std::pair<string, Value>> out;
+	for (auto it = cls->mro.rbegin(); it != cls->mro.rend(); ++it) {
+		for (const auto &name : (*it)->staticOrder) {
+			auto acc = (*it)->fieldAccess.find(name);
+			auto val = (*it)->staticFields.find(name);
+			if (val == (*it)->staticFields.end() || (acc != (*it)->fieldAccess.end() && acc->second != AccessLevel::PUBLIC))
+				continue;
+			if (val->second.type == ValueType::FUNCTION || val->second.type == ValueType::NATIVE_FUNCTION)
+				continue;
+			out.emplace_back(name, val->second);
+		}
+	}
+	return out;
+}
+ClassObject *enumReceiver(const std::vector<Value> &args, const char *method, int l, int c) {
+	ClassObject *cls = args.size() > 1 ? asClass(args[1]) : nullptr;
+	if (!cls)
+		throw TypeError(string("Enum.") + method + "() is called on an enum class, like Color." + method + "()", l, c);
+	return cls;
+}
+void expectArgs(const std::vector<Value> &args, size_t n, const char *method, int l, int c) {
+	if (args.size() - 2 < n)
+		throw MissingArgumentError(string("Enum.") + method + "() needs " + std::to_string(n) + " argument" + (n == 1 ? "" : "s"), l, c);
+	if (args.size() - 2 > n)
+		throw TooManyArgumentsError(string("Enum.") + method + "() takes " + std::to_string(n) + " argument" + (n == 1 ? "" : "s"), l, c);
+}
+
+void setupEnum(ClassObject *en) {
+	addNative(en, "names", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 0, "names", l, c);
+		std::vector<Value> out;
+		for (auto &m : enumMembers(enumReceiver(args, "names", l, c)))
+			out.push_back(Value::String(m.first));
+		return Value::List(out);
+	});
+	addNative(en, "values", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 0, "values", l, c);
+		std::vector<Value> out;
+		for (auto &m : enumMembers(enumReceiver(args, "values", l, c)))
+			out.push_back(m.second);
+		return Value::List(out);
+	});
+	addNative(en, "items", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 0, "items", l, c);
+		std::vector<Value> out;
+		for (auto &m : enumMembers(enumReceiver(args, "items", l, c)))
+			out.push_back(Value::Tuple({Value::String(m.first), m.second}));
+		return Value::List(out);
+	});
+	addNative(en, "count", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 0, "count", l, c);
+		return Value::Int((long long)enumMembers(enumReceiver(args, "count", l, c)).size());
+	});
+	addNative(en, "name", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 1, "name", l, c);
+		ClassObject *cls = enumReceiver(args, "name", l, c);
+		for (auto &m : enumMembers(cls))
+			if (m.second.strictEquals(args[2]))
+				return Value::String(m.first);
+		throw KeyError(cls->name + " has no member with value " + valueToString(args[2]), l, c);
+	});
+	addNative(en, "value", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 1, "value", l, c);
+		ClassObject *cls = enumReceiver(args, "value", l, c);
+		string want = valueToString(args[2]);
+		for (auto &m : enumMembers(cls))
+			if (m.first == want)
+				return m.second;
+		throw KeyError(cls->name + " has no member named '" + want + "'", l, c);
+	});
+	addNative(en, "has", [](const std::vector<Value> &args, int l, int c) -> Value {
+		expectArgs(args, 1, "has", l, c);
+		for (auto &m : enumMembers(enumReceiver(args, "has", l, c)))
+			if (m.second.strictEquals(args[2]))
+				return Value::Bool(true);
+		return Value::Bool(false);
+	});
+}
+
+struct Registry {
+	std::unordered_map<string, Value> classes;
+	std::vector<string> order;
+	Registry() {
+		for (const auto &info : builtinErrorTypes()) {
+			Value cls = Value::Class(info.name);
+			ClassObject *obj = asClass(cls);
+			if (*info.parent) {
+				obj->parents.push_back(classes.at(info.parent));
+				obj->computeMRO();
+			} else
+				setupError(obj);
+			obj->staticFields["code"] = Value::Int(info.code, false, true);
+			obj->staticOrder.push_back("code");
+			classes[info.name] = cls;
+			order.push_back(info.name);
+		}
+		Value en = Value::Class("Enum");
+		setupEnum(asClass(en));
+		classes["Enum"] = en;
+		order.push_back("Enum");
+	}
+};
+Registry &registry() {
+	static Registry r;
+	return r;
+}
+} // namespace
+
+ClassObject *builtinClass(const string &name) {
+	auto &r = registry();
+	auto it = r.classes.find(name);
+	return it == r.classes.end() ? nullptr : asClass(it->second);
+}
+
+void registerBuiltinClasses(Env &env) {
+	auto &r = registry();
+	for (const auto &name : r.order)
+		if (!env.exists(name))
+			env.set(name, r.classes[name], true);
+}
+
+void markBuiltinClasses(VM &vm) {
+	for (auto &kv : registry().classes)
+		vm.markValue(kv.second);
+}
+
+bool classIsA(ClassObject *cls, const string &ancestor) {
+	if (!cls)
+		return false;
+	for (auto *c : cls->mro)
+		if (c->name == ancestor)
+			return true;
+	return false;
+}
+
+Value errorInstance(const LangError &e) {
+	if (e.payload && e.payload->type == ValueType::INSTANCE)
+		return Value::FromExisting(e.payload, ValueType::INSTANCE);
+	ClassObject *cls = builtinClass(e.type);
+	if (!cls || !classIsA(cls, "Error"))
+		cls = builtinClass("Error");
+	Value inst;
+	inst.type = ValueType::INSTANCE;
+	auto obj = std::make_shared<InstanceObject>(cls);
+	obj->fields["message"] = Value::String(e.message);
+	obj->fields["code"] = Value::Int(e.code);
+	obj->fields["line"] = Value::Int(e.line);
+	obj->fields["col"] = Value::Int(e.col);
+	inst.ref = obj;
+	return inst;
+}
+
+bool errorValueMatches(const Value &err, const string &catchType) {
+	if (catchType == "Error")
+		return true;
+	if (InstanceObject *inst = asInstance(err))
+		return classIsA(inst->klass, catchType);
+	if (err.type == ValueType::ERROR)
+		return errorTypeMatches(static_cast<ErrorObject *>(err.ref.get())->errType, catchType);
+	return false;
+}
+
+void throwErrorValue(const Value &v, int line, int col) {
+	if (v.type == ValueType::ERROR) {
+		auto *e = static_cast<ErrorObject *>(v.ref.get());
+		throw LangError(e->errType, e->message, e->code, e->line, e->col);
+	}
+	InstanceObject *inst = asInstance(v);
+	if (!inst || !classIsA(inst->klass, "Error")) {
+		throw TypeError("only errors can be thrown, got " + valueToString(v), line, col)
+			.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")`");
+	}
+	// a rethrown error keeps where it first happened
+	bool rethrown = false;
+	auto pos = [&](const char *f, int fallback) {
+		auto it = inst->fields.find(f);
+		if (it != inst->fields.end() && it->second.type == ValueType::INT && it->second.iVal > 0) {
+			rethrown = true;
+			return (int)it->second.iVal;
+		}
+		inst->fields[f] = Value::Int(fallback);
+		return fallback;
+	};
+	int l = pos("line", line), c = pos("col", col);
+	auto codeIt = inst->fields.find("code");
+	long long code = codeIt != inst->fields.end() && codeIt->second.type == ValueType::INT ? codeIt->second.iVal : defaultCode(inst->klass);
+	LangError err(inst->klass->name, fieldText(inst, "message"), code, l, c);
+	err.payload = v.ref;
+	err.rethrown = rethrown;
+	for (auto *c2 : inst->klass->mro)
+		err.lineage.push_back(c2->name);
+	throw err;
+}

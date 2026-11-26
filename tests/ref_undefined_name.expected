@@ -1,7 +1,18 @@
-Uncaught NameError: Undefined variable 'zzz'
-Traceback (most recent call last): File ref_undefined_name.Y, [line: 5 | col: 4]:
-   inc(@zzz)
-    ^
-NameError: Undefined variable 'zzz'
+warning[undefined-name]: 'zzz' is not defined
+ --> ref_undefined_name.Y:5:9
+  |
+5 |    inc(@zzz)
+  |         ^^^ not found in this scope
+  = help: define it with `let zzz = ...` before this line
+
+warning: ref_undefined_name.Y (1 warning)
+error[NameError]: Undefined variable 'zzz'
+ --> ref_undefined_name.Y:5:4  in main()
+  |
+5 |    inc(@zzz)
+  |    ^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let zzz = ...
+
 Program crashed with exit code -3010000
 rc=1

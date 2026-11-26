@@ -1,7 +1,10 @@
-Uncaught AttributeError: 'Math' object has no attribute 'sqrt'
-Traceback (most recent call last): File feature_import_module.Y, [line: 3 | col: 13]:
-   print(Math.sqrt(16))
-             ^
-AttributeError: 'Math' object has no attribute 'sqrt'
+error[AttributeError]: 'Math' object has no attribute 'sqrt'
+ --> feature_import_module.Y:3:14  in main()
+  |
+3 |    print(Math.sqrt(16))
+  |              ^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: did you mean 'Sqrt'?
+
 Program crashed with exit code -3020000
 rc=1

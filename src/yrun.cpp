@@ -2,6 +2,8 @@
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
 #include "ylang/compiler.hpp"
+#include "ylang/diagnostics.hpp"
+#include "ylang/linter.hpp"
 #include "ylang/pystring.h"
 #include "ylang/serialization.hpp"
 #include "ylang/transpiler.hpp"
@@ -11,7 +13,6 @@
 #include <sstream>
 #include <string>
 
-void printErrorContext(const std::string &, int, int, const std::filesystem::path &);
 void ymm_highlighter(std::string const &input, replxx::Replxx::colors_t &colors);
 void runREPL();
 struct ASTCleaner {
@@ -138,23 +139,45 @@ int main(int argc, char *argv[]) {
 		std::stringstream ss;
 		ss << file.rdbuf();
 		code = ss.str();
+		lexErrors.clear();
 		auto tokens = tokenize(code);
 		Parser parser(tokens);
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
-		bool hadError = false;
 		while (!parser.isAtEnd()) {
-			try {
-				program.push_back(parser.parseStmt());
-			} catch (const LangError &e) {
-				hadError = true;
-				printErrorContext(code, e.line, e.col, p);
-				std::cerr << "\033[1;31m" << e.type << ": " << e.message << "\033[0m\n\n";
-				parser.synchronize();
-			}
+			if (Stmt *st = parser.parseStmtRecovering())
+				program.push_back(st);
 		}
-		if (hadError) {
-			std::cerr << "\033[1;31mCompilation aborted due to syntax errors.\033[0m\n";
+		// every problem in the file at once: lexer and syntax errors, then (if it parsed) lints
+		std::vector<Diagnostic> diags;
+		for (const auto &e : lexErrors)
+			diags.push_back(toDiagnostic(e, false));
+		for (const auto &e : parser.errors)
+			diags.push_back(toDiagnostic(e, false));
+		bool parsed = diags.empty();
+		Interpreter interp;
+		if (parsed) {
+			std::vector<std::string> known;
+			for (auto &kv : interp.env->vars)
+				known.push_back(kv.first);
+			for (auto &w : lintProgram(program, known))
+				diags.push_back(std::move(w));
+		}
+		auto report = [&](bool aborted) {
+			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
+				return a.line != b.line ? a.line < b.line : a.col < b.col;
+			});
+			int errs = 0, warns = 0;
+			for (const auto &d : diags) {
+				renderDiagnostic(std::cerr, d, code, n);
+				(d.severity == Severity::Error ? errs : warns)++;
+			}
+			renderSummary(std::cerr, n, errs, warns, aborted);
+			diags.clear();
+			return errs;
+		};
+		if (!parsed) {
+			report(true);
 			return 1;
 		}
 		int useVM;
@@ -165,7 +188,6 @@ int main(int argc, char *argv[]) {
 #else
 		useVM = 1;
 #endif
-		Interpreter interp;
 		if (!useVM) {
 			interp.interpret(program);
 			std::cout << "Program finished successfully with code 0";
@@ -206,9 +228,21 @@ int main(int argc, char *argv[]) {
 				}
 			}
 		}
+		// a compile error in one top-level statement does not hide errors in the others
 		for (Stmt *stmt : program) {
-			compiler.compileStmt(stmt);
+			size_t localCount = compiler.locals.size();
+			int depth = compiler.scopeDepth;
+			try {
+				compiler.compileStmt(stmt);
+			} catch (const LangError &e) {
+				diags.push_back(toDiagnostic(e, false));
+				compiler.locals.erase(compiler.locals.begin() + localCount, compiler.locals.end());
+				compiler.scopeDepth = depth;
+				compiler.loopStack.clear();
+			}
 		}
+		if (report(true) > 0)
+			return 1;
 		int line = program.empty() ? 0 : program.back()->line;
 		int col = program.empty() ? 0 : program.back()->col;
 		compiler.emitByte(OpCode::OP_NOTYPE, line, col);
@@ -260,8 +294,8 @@ int main(int argc, char *argv[]) {
 		setupVM(vm, interp);
 		runProgram(chunk, vm, scriptArgs);
 	} catch (const LangError &e) {
-		printErrorContext(code, e.line, e.col, p);
-		std::cerr << "\033[1;31m" << e.type << ": " << e.message << "\033[0m\n";
+		std::cout.flush(); // the program's own output first, then the error
+		renderDiagnostic(std::cerr, toDiagnostic(e, true), code, n);
 		std::cerr << "Program crashed with exit code " << e.code << "\n";
 		return 1; // e.code doesn't fit an 8-bit process exit status
 	} catch (const std::exception &e) {
@@ -269,35 +303,6 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	return 0;
-}
-void printErrorContext(const string &source, int line, int col, const std::filesystem::path &p) {
-	if (line <= 0)
-		return;
-	if (source.empty()) { // compiled .ymc/.yb: no source text, but line numbers are kept
-		std::cerr << "Traceback (most recent call last): File " << p.filename().string() << ", [line: " << line << "]\n";
-		return;
-	}
-	std::stringstream ss(source);
-	string currentLineText;
-	int currentLineNum = 1;
-	while (std::getline(ss, currentLineText)) {
-		if (currentLineNum == line) {
-			if (!currentLineText.empty() && currentLineText.back() == '\r')
-				currentLineText.pop_back();
-			std::cerr << "Traceback (most recent call last):";
-			std::cerr << " File " << p.filename().string() << ", [line: " << line << " | col: " << col << "]:" << "\n";
-			std::cerr << ::strip(currentLineText, "\t") << "\n";
-			for (int i = 0; i < col; i++) {
-				if (i < currentLineText.size() && currentLineText[i] == '\t')
-					continue;
-				else
-					std::cerr << " ";
-			}
-			std::cerr << "\033[1;31m^\033[0m\n";
-			break;
-		}
-		currentLineNum++;
-	}
 }
 void runREPL() {
 	std::cout << "y-- 1.0.0 Interactive Shell\n";
@@ -366,13 +371,24 @@ void runREPL() {
 			continue;
 		}
 		try {
+			lexErrors.clear();
 			auto tokens = tokenize(codeBuffer);
 			Parser parser(tokens);
 			parser.isReplMode = true;
 			vector<Stmt *> program;
 			ASTCleaner cleanup_guard{program};
 			while (!parser.isAtEnd()) {
-				program.push_back(parser.parseStmt());
+				if (Stmt *st = parser.parseStmtRecovering())
+					program.push_back(st);
+			}
+			std::vector<LangError> syntax = lexErrors;
+			syntax.insert(syntax.end(), parser.errors.begin(), parser.errors.end());
+			if (!syntax.empty()) {
+				for (const auto &e : syntax)
+					renderDiagnostic(std::cerr, toDiagnostic(e, false), codeBuffer, "<input>");
+				codeBuffer = "";
+				openBraces = openParens = openBrackets = 0;
+				continue;
 			}
 			Chunk chunk;
 			ByteCodeCompiler compiler(&chunk);
@@ -386,7 +402,7 @@ void runREPL() {
 			vm.stack.clear();
 			vm.frames.clear();
 		} catch (const LangError &e) {
-			std::cerr << "\033[1;31m" << e.type << ": " << e.message << "\033[0m\n";
+			renderDiagnostic(std::cerr, toDiagnostic(e, true), codeBuffer, "<input>");
 			vm.stack.clear();
 			vm.frames.clear();
 		} catch (const std::exception &e) {

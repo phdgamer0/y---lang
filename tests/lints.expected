@@ -1,0 +1,72 @@
+warning[unreachable-code]: this code never runs
+ --> lints.Y:4:4
+  |
+4 |    print("never")
+  |    ^^^^^
+  = help: the 'return' on line 3 always leaves the block first
+
+warning[unused-variable]: 'unused' is never read
+ --> lints.Y:7:4
+  |
+7 |    let unused = 1
+  |        ^^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[self-assignment]: 'counter' is assigned to itself
+  --> lints.Y:10:12
+   |
+10 |    counter = counter
+   |              ^^^^^^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[self-comparison]: 'counter' is compared with itself
+  --> lints.Y:11:15
+   |
+11 |    if counter == counter: { print("same") }
+   |               ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[constant-condition]: this if condition is always true
+  --> lints.Y:12:7
+   |
+12 |    if true: { print("always") }
+   |       ^^^^
+   = help: the other branches never run; remove the condition or the dead branches
+
+warning[unreachable-catch]: 'catch ValueError' can never run
+  --> lints.Y:13:79
+   |
+13 |    try: { throw ValueError, "x" } catch RuntimeError then do: { print("rt") } catch ValueError do: { print("v") }
+   |                                                                                     ^^^^^^^^^^
+   = help: an earlier 'catch RuntimeError' already takes every ValueError; move this catch above it
+
+warning[unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
+  --> lints.Y:14:22
+   |
+14 |    try: { print(1) } catch ZeroDivisionError do: { }
+   |                            ^^^^^^^^^^^^^^^^^
+   = help: did you mean 'DivisionByZeroError'?
+
+warning[empty-catch]: errors caught here are silently ignored
+  --> lints.Y:14:22
+   |
+14 |    try: { print(1) } catch ZeroDivisionError do: { }
+   |                      ^^^^^
+   = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { print(e) }
+
+warning[shadowed-builtin]: 'length' hides the built-in of the same name
+  --> lints.Y:17:4
+   |
+17 |    let length = 3
+   |        ^^^^^^
+   = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
+
+warning: lints.Y (9 warnings)
+same
+always
+rt
+1
+1 1
+3
+Program finished successfully in X seconds with code 0
+rc=0

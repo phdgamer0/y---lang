@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
 
@@ -20,6 +21,42 @@ static bool isConstView(const Value &v) {
 	return false;
 }
 
+// AttributeError with a "did you mean" over the fields and methods the object does have
+static LangError noAttribute(const string &what, const string &name, ClassObject *cls, InstanceObject *inst, int line, int col) {
+	std::vector<string> names;
+	if (inst)
+		for (auto &kv : inst->fields)
+			names.push_back(kv.first);
+	for (auto *c : cls->mro) {
+		for (auto &kv : c->methods)
+			names.push_back(kv.first);
+		for (auto &kv : c->staticFields)
+			names.push_back(kv.first);
+	}
+	LangError err = AttributeError(what + " has no attribute '" + name + "'", line, col);
+	string guess = closestMatch(name, names);
+	if (!guess.empty())
+		err.help("did you mean '" + guess + "'?");
+	return err;
+}
+
+// NameError with a "did you mean" for the closest defined name
+static LangError undefinedName(const string &name, Env *env, int line, int col) {
+	std::vector<string> names;
+	for (Env *e = env; e; e = e->parent.get())
+		for (auto &kv : e->vars)
+			names.push_back(kv.first);
+	LangError err = NameError("Undefined variable '" + name + "'", line, col);
+	string guess = foreignErrorName(name);
+	if (guess.empty())
+		guess = closestMatch(name, names);
+	if (!guess.empty())
+		err.help("did you mean '" + guess + "'?");
+	else
+		err.help("declare it first: let " + name + " = ...");
+	return err;
+}
+
 void VM::run(Chunk &chunk) {
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
@@ -31,7 +68,13 @@ void VM::run(Chunk &chunk) {
 	uint8_t *ip = frame->ip; // a register, not this->ip: synced around callValue, the only code that switches frames
 	Value pendingReturn = Value::NoType();
 	bool isReturning = false;
-	Value pendingError = Value::NoType();
+	// the error a finally block runs for lives in the VM so the GC sees it
+	pendingErrors.emplace_back(Value::NoType());
+	struct PendingGuard {
+		std::deque<Value> &d;
+		~PendingGuard() { d.pop_back(); }
+	} pendingGuard{pendingErrors};
+	Value &pendingError = pendingErrors.back();
 	bool isHandlingError = false;
 	// source position of the running instruction, read from the chunk only when something (an error) asks
 	struct LazyPos {
@@ -532,10 +575,7 @@ void VM::run(Chunk &chunk) {
 										}
 									}
 									if (!found)
-										throw AttributeError("Instance of '" + cls->name +
-																		"' has no attribute '" +
-																		name + "'",
-											line, col);
+										throw noAttribute("Instance of '" + cls->name + "'", name, cls, static_cast<InstanceObject *>(obj.ref.get()), line, col);
 								}
 							} else if (obj.type == ValueType::CLASS) {
 								auto *cls = static_cast<ClassObject *>(obj.ref.get());
@@ -553,10 +593,7 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 								if (!found)
-									throw AttributeError("Class '" + cls->name +
-																	"' has no attribute '" + name +
-																	"'",
-										line, col);
+									throw noAttribute("Class '" + cls->name + "'", name, cls, nullptr, line, col);
 							} else {
 								bool foundItem = false;
 								if (obj.type == ValueType::DICT) {
@@ -677,6 +714,9 @@ void VM::run(Chunk &chunk) {
 							instance->klass->fieldAccess[name] = access;
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
+							auto old = cls->staticFields.find(name);
+							if (old != cls->staticFields.end() && old->second.isConst)
+								throw ConstError("Cannot assign to const field '" + cls->name + "." + name + "'", line, col);
 							cls->staticFields[name] = val;
 							cls->fieldAccess[name] = access;
 						} else if (obj.type == ValueType::DICT) {
@@ -764,8 +804,31 @@ void VM::run(Chunk &chunk) {
 								"Cannot define static field on non-class", line, col);
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						cls->fieldAccess[name] = access;
-						if (val.type != ValueType::NOTYPE)
+						if (cls->mro.size() > 1 && classIsA(cls, "Enum")) {
+							// enum members are constants; `let RED` without a value is the previous int member + 1 (first: 0)
+							if (val.type == ValueType::NOTYPE) {
+								long long next = 0; // after the last int member, own first, then a parent enum's
+								bool found = false;
+								for (auto *c : cls->mro) {
+									for (auto it = c->staticOrder.rbegin(); it != c->staticOrder.rend() && !found; ++it) {
+										const Value &prev = c->staticFields[*it];
+										if (prev.type == ValueType::INT) {
+											next = prev.iVal + 1;
+											found = true;
+										}
+									}
+									if (found)
+										break;
+								}
+								val = Value::Int(next);
+							}
+							val.isConst = true;
+						}
+						if (val.type != ValueType::NOTYPE) {
+							if (!cls->staticFields.count(name))
+								cls->staticOrder.push_back(name);
 							cls->staticFields[name] = val;
+						}
 					}
 					DISPATCH();
 				}
@@ -809,18 +872,25 @@ void VM::run(Chunk &chunk) {
 						} else if (callee.type == ValueType::CLASS) {
 							Value instance = Value::Instance(callee);
 							auto *cls = static_cast<ClassObject *>(callee.ref.get());
-							if (cls->methods.count(magic_methods_to_string(
-									 Magic_Methods::__construct__))) {
-								Value initMethod =
-									cls->methods[magic_methods_to_string(
-														 Magic_Methods::__construct__)]
-										.func;
+							// the nearest __construct__ up the MRO: a subclass without one uses its parent's
+							const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+							ClassObject *ctorOwner = nullptr;
+							for (auto *ancestor : cls->mro)
+								if (ancestor->methods.count(ctorName)) {
+									ctorOwner = ancestor;
+									break;
+								}
+							if (ctorOwner) {
+								Value initMethod = ctorOwner->methods[ctorName].func;
 								vector<Value> args;
 								for (int i = 0; i < argCount; i++)
 									args.push_back(pop());
 								std::reverse(args.begin(), args.end());
 								stack.push_back(instance);
-								stack.push_back(callee);
+								Value ownerVal;
+								ownerVal.type = ValueType::CLASS;
+								ownerVal.ref = ctorOwner == cls ? callee.ref : std::shared_ptr<HeapObject>(ctorOwner, [](HeapObject *) {});
+								stack.push_back(ownerVal);
 								for (auto &a : args)
 									stack.push_back(a);
 								callSynced(initMethod, argCount + 2, line, col);
@@ -1150,7 +1220,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIndex = *ip++;
 						string name = currentChunk->constants[nameIndex].asString();
 						if (!globals->exists(name))
-							throw NameError("Undefined variable '" + name + "'", line, col);
+							throw undefinedName(name, globals.get(), line, col);
 						Var &v = globals->lookup(name);
 						Value *ptr = v.alias ? v.alias : &v.value;
 						if (!invokeUnaryDunder(*ptr, "__ref__", line, col)) {
@@ -2320,8 +2390,7 @@ void VM::run(Chunk &chunk) {
 						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get()) {
 							string name = currentChunk->constants[nameIndex].asString();
 							if (!globals->exists(name))
-								throw NameError("Undefined variable '" + name + "'", line,
-									col);
+								throw undefinedName(name, globals.get(), line, col);
 							slot = {&globals->lookup(name), g_envShape, globals.get()};
 						}
 						Var &v = *slot.var;
@@ -2393,8 +2462,7 @@ void VM::run(Chunk &chunk) {
 							val.__DEBUGGING__NAME__ = name;
 #endif
 						if (!globals->exists(name))
-							throw NameError("Undefined variable '" + name + "'", line,
-								col);
+							throw undefinedName(name, globals.get(), line, col);
 						Var &v = globals->lookup(name);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
@@ -2447,7 +2515,7 @@ void VM::run(Chunk &chunk) {
 							string targetName =
 								currentChunk->constants[*ip++].asString();
 							if (!globals->exists(targetName))
-								throw NameError("Undefined variable '" + targetName + "'", line, col);
+								throw undefinedName(targetName, globals.get(), line, col);
 							Var &targetVar = globals->lookup(targetName);
 							Var aliasVar;
 							aliasVar.alias =
@@ -2477,12 +2545,12 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIdx = *ip++;
 						string varName = currentChunk->constants[nameIdx].asString();
 						if (!globals->exists(varName))
-							throw NameError("Undefined variable '" + varName + "'", line, col);
+							throw undefinedName(varName, globals.get(), line, col);
 						OpCode subOp = static_cast<OpCode>(*ip++);
 						if (subOp == OpCode::OP_REF_VAR) {
 							string target = currentChunk->constants[*ip++].asString();
 							if (!globals->exists(target))
-								throw NameError("Undefined variable '" + target + "'", line, col);
+								throw undefinedName(target, globals.get(), line, col);
 							Var &targetVar = globals->lookup(target);
 							globals->vars[varName].alias =
 								targetVar.alias ? targetVar.alias : &targetVar.value;
@@ -3107,7 +3175,7 @@ void VM::run(Chunk &chunk) {
 										}
 									}
 									if (!foundStatic)
-										throw AttributeError("'" + startClass->name + "' object has no attribute '" + methodName + "'", line, col);
+										throw noAttribute("'" + startClass->name + "' object", methodName, startClass, receiver.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(receiver.ref.get()) : nullptr, line, col);
 								}
 
 								if (!shouldDispatch) {
@@ -3137,7 +3205,9 @@ void VM::run(Chunk &chunk) {
 
 									methodToCall = methodInfo->func;
 									objVal.type = ValueType::CLASS;
-									objVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+									// a native method sees the class it was called on (Color.names() lists Color, not Enum)
+									ClassObject *objClass = methodToCall.type == ValueType::NATIVE_FUNCTION && receiver.type != ValueType::SUPER ? startClass : methodOwner;
+									objVal.ref = std::shared_ptr<HeapObject>(objClass, [](HeapObject *) {});
 
 									vector<Value> args(argCount);
 									for (int i = argCount - 1; i >= 0; i--)
@@ -3221,204 +3291,23 @@ void VM::run(Chunk &chunk) {
 				OP(OP_THROW) : {
 					{
 						Value typeVal = pop();
-						Value msgVal = pop();
-						string t = typeVal.asString();
-						string m = msgVal.asString();
-						static const std::unordered_map<
-							std::string, std::function<void(string, int, int)>>
-							errorFactory = {
-								// Base Categories
-								{"InternalError",
-									[](string m, int l, int c) {
-										throw InternalError(m, l, c);
-									}},
-								{"ControlFlowError",
-									[](string m, int l, int c) {
-										throw ControlFlowError(m, l, c);
-									}},
-								{"ParseError",
-									[](string m, int l, int c) {
-										throw ParseError(m, l, c);
-									}},
-								{"RuntimeError",
-									[](string m, int l, int c) {
-										throw RuntimeError(m, l, c);
-									}},
-								{"Warning", [](string m, int l,
-													int c) { throw Warning(m, l, c); }},
-
-								// Runtime Errors
-								{"NameError",
-									[](string m, int l, int c) {
-										throw NameError(m, l, c);
-									}},
-								{"AttributeError",
-									[](string m, int l, int c) {
-										throw AttributeError(m, l, c);
-									}},
-								{"TypeError",
-									[](string m, int l, int c) {
-										throw TypeError(m, l, c);
-									}},
-								{"ArgumentError",
-									[](string m, int l, int c) {
-										throw ArgumentError(m, l, c);
-									}},
-								{"ValueError",
-									[](string m, int l, int c) {
-										throw ValueError(m, l, c);
-									}},
-								{"ConstError",
-									[](string m, int l, int c) {
-										throw ConstError(m, l, c);
-									}},
-								{"OwnershipError",
-									[](string m, int l, int c) {
-										throw OwnershipError(m, l, c);
-									}},
-								{"IndexError",
-									[](string m, int l, int c) {
-										throw IndexError(m, l, c);
-									}},
-								{"KeyError", [](string m, int l,
-													 int c) { throw KeyError(m, l, c); }},
-								{"RangeError",
-									[](string m, int l, int c) {
-										throw RangeError(m, l, c);
-									}},
-								{"AssertionError",
-									[](string m, int l, int c) {
-										throw AssertionError(m, l, c);
-									}},
-								{"RecursionError",
-									[](string m, int l, int c) {
-										throw RecursionError(m, l, c);
-									}},
-								{"ImportError",
-									[](string m, int l, int c) {
-										throw ImportError(m, l, c);
-									}},
-								{"IOError", [](string m, int l,
-													int c) { throw IOError(m, l, c); }},
-								{"MathError",
-									[](string m, int l, int c) {
-										throw MathError(m, l, c);
-									}},
-								{"CastError",
-									[](string m, int l, int c) {
-										throw CastError(m, l, c);
-									}},
-								{"IteratorError",
-									[](string m, int l, int c) {
-										throw IteratorError(m, l, c);
-									}},
-								{"TimeoutError",
-									[](string m, int l, int c) {
-										throw TimeoutError(m, l, c);
-									}},
-								{"MemoryError",
-									[](string m, int l, int c) {
-										throw MemoryError(m, l, c);
-									}},
-								{"SystemError",
-									[](string m, int l, int c) {
-										throw SystemError(m, l, c);
-									}},
-
-								// Specific Subtypes
-								{"EmptyContainerError",
-									[](string m, int l, int c) {
-										throw EmptyContainerError(m, l, c);
-									}},
-								{"MutationError",
-									[](string m, int l, int c) {
-										throw MutationError(m, l, c);
-									}},
-								{"ModuleNotFoundError",
-									[](string m, int l, int c) {
-										throw ModuleNotFoundError(m, l, c);
-									}},
-								{"CircularImportError",
-									[](string m, int l, int c) {
-										throw CircularImportError(m, l, c);
-									}},
-								{"InvalidImportError",
-									[](string m, int l, int c) {
-										throw InvalidImportError(m, l, c);
-									}},
-								{"FileNotFoundError",
-									[](string m, int l, int c) {
-										throw FileNotFoundError(m, l, c);
-									}},
-								{"PermissionError",
-									[](string m, int l, int c) {
-										throw PermissionError(m, l, c);
-									}},
-								{"EOFError", [](string m, int l,
-													 int c) { throw EOFError(m, l, c); }},
-								{"FileClosedError",
-									[](string m, int l, int c) {
-										throw FileClosedError(m, l, c);
-									}},
-								{"DivisionByZeroError",
-									[](string m, int l, int c) {
-										throw DivisionByZeroError(m, l, c);
-									}},
-								{"OverflowError",
-									[](string m, int l, int c) {
-										throw OverflowError(m, l, c);
-									}},
-								{"UnderflowError",
-									[](string m, int l, int c) {
-										throw UnderflowError(m, l, c);
-									}},
-								{"DomainError",
-									[](string m, int l, int c) {
-										throw DomainError(m, l, c);
-									}},
-								{"OSError", [](string m, int l,
-													int c) { throw OSError(m, l, c); }},
-								{"EnvironmentError",
-									[](string m, int l, int c) {
-										throw EnvironmentError(m, l, c);
-									}},
-								{"SignalError",
-									[](string m, int l, int c) {
-										throw SignalError(m, l, c);
-									}},
-								{"DeprecationWarning",
-									[](string m, int l,
-										int c) { throw DeprecationWarning(m, l, c); }},
-								{"RuntimeWarning",
-									[](string m, int l,
-										int c) { throw RuntimeWarning(m, l, c); }},
-								{"ImportWarning", [](string m, int l, int c) {
-									 throw ImportWarning(m, l, c);
-								 }}};
-						auto it = errorFactory.find(t);
-						if (it != errorFactory.end())
-							it->second(m, line, col);
-						else
-							throw LangError(t, m, -1, line, col);
+						Value thrown = pop();
+						// `throw ValueError, "msg"` names a built-in type; `throw expr` (type "") throws an error instance
+						if (typeVal.asString().empty())
+							throwErrorValue(thrown, line, col);
+						throw makeError(typeVal.asString(), thrown.type == ValueType::STRING ? thrown.asString() : valueToString(thrown), line, col);
 					}
 					DISPATCH();
 				}
 				OP(OP_CATCH) : {
 					{
 						uint8_t count = *ip++;
-						Value errorVal = stack.back();
+						const Value &errorVal = stack.back();
 						bool match = false;
-						if (errorVal.type == ValueType::ERROR) {
-							auto *errObj =
-								static_cast<ErrorObject *>(errorVal.ref.get());
-							for (int i = 0; i < count; i++) {
-								uint8_t typeIdx = *ip++;
-								if (match)
-									continue;
-								match = errorTypeMatches(errObj->errType, currentChunk->constants[typeIdx].asString());
-							}
-						} else
-							ip += count;
+						for (int i = 0; i < count; i++) {
+							uint8_t typeIdx = *ip++;
+							match = match || errorValueMatches(errorVal, currentChunk->constants[typeIdx].asString());
+						}
 						stack.push_back(Value::Bool(match));
 					}
 					DISPATCH();
@@ -3426,12 +3315,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_RETHROW) : {
 					{
 						Value errorVal = pop();
-						if (errorVal.type == ValueType::ERROR) {
-							auto *errObj =
-								static_cast<ErrorObject *>(errorVal.ref.get());
-							throw LangError(errObj->errType, errObj->message,
-								errObj->code, errObj->line, errObj->col);
-						}
+						throwErrorValue(errorVal, line, col);
 					}
 					DISPATCH();
 				}
@@ -3440,10 +3324,9 @@ void VM::run(Chunk &chunk) {
 					{
 						if (isHandlingError) {
 							isHandlingError = false;
-							auto *errObj =
-								static_cast<ErrorObject *>(pendingError.ref.get());
-							throw LangError(errObj->errType, errObj->message,
-								errObj->code, errObj->line, errObj->col);
+							Value err = pendingError;
+							pendingError = Value::NoType();
+							throwErrorValue(err, line, col);
 						}
 						if (isReturning) {
 							isReturning = false;
@@ -3744,7 +3627,7 @@ void VM::run(Chunk &chunk) {
 				throw UnexpectedTokenError("Unknown OpCode encountered", line, col);
 #endif
 			}
-		} catch (const LangError &e) {
+		} catch (LangError &e) {
 			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
 				std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
 			} else {
@@ -3753,9 +3636,16 @@ void VM::run(Chunk &chunk) {
 				while (handlerFrame > runBase && frames[handlerFrame].handlerStack.empty())
 					handlerFrame--;
 				if (frames[handlerFrame].handlerStack.empty()) {
-					// CTLE failures are expected; the compiler falls back to runtime evaluation
-					if (e.type != "IteratorError" && !isCTLE) {
-						std::cerr << "Uncaught " << e.type << ": " << e.message << "\n";
+					// escaping this run(): record the calls it passes through (innermost first) for the traceback
+					if (!isCTLE) {
+						for (size_t i = frames.size(); i-- > runBase;) {
+							const CallFrame &f = frames[i];
+							Chunk *fc = f.function ? f.function->chunk : &chunk;
+							const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
+							size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
+							int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
+							e.trace.push_back({f.function ? f.function->name : "", fl, fcol});
+						}
 					}
 					throw;
 				}
@@ -3766,9 +3656,7 @@ void VM::run(Chunk &chunk) {
 				stackLife->kill(h.stackDepth);
 				while ((int)stack.size() > h.stackDepth)
 					stack.pop_back();
-				auto errObj = std::make_shared<ErrorObject>(
-					e.type, e.message, e.code, e.line, e.col);
-				Value errVal = Value::Error(errObj);
+				Value errVal = errorInstance(e); // what `catch ... as name` binds
 				if (h.catchAddress != -1) {
 					stack.push_back(errVal);
 					Chunk *currentChunk =

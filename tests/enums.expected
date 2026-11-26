@@ -1,0 +1,15 @@
+0 1 10 11
+["RED", "GREEN", "BLUE", "CYAN"] [0, 1, 10, 11] 4
+BLUE 1 true false
+[("RED", 0), ("GREEN", 1), ("BLUE", 10), ("CYAN", 11)]
+12 ["RED", "GREEN", "BLUE", "CYAN", "PINK"]
+NO ["y", "n"]
+ConstError: Cannot assign to const field 'Color.RED'
+KeyError: Color has no member with value 99
+KeyError: Color has no member named 'PURPLE'
+RED
+GREEN
+BLUE
+CYAN
+Program finished successfully in X seconds with code 0
+rc=0

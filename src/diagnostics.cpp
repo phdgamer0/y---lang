@@ -1,0 +1,175 @@
+#include "ylang/diagnostics.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <unistd.h>
+
+namespace {
+bool useColor() {
+	static const bool on = isatty(fileno(stderr)) && !std::getenv("NO_COLOR");
+	return on;
+}
+string paint(const char *code, const string &s) {
+	return useColor() ? string("\033[") + code + "m" + s + "\033[0m" : s;
+}
+const char *RED = "1;31", *YELLOW = "1;33", *BLUE = "1;34", *CYAN = "1;36", *BOLD = "1", *DIM = "2";
+
+string sourceLine(const string &source, int line) {
+	if (line <= 0)
+		return "";
+	size_t start = 0;
+	for (int l = 1; l < line; l++) {
+		start = source.find('\n', start);
+		if (start == string::npos)
+			return "";
+		start++;
+	}
+	size_t end = source.find('\n', start);
+	string text = source.substr(start, end == string::npos ? string::npos : end - start);
+	if (!text.empty() && text.back() == '\r')
+		text.pop_back();
+	return text;
+}
+bool isWord(char c) { return std::isalnum((unsigned char)c) || c == '_'; }
+
+string location(const string &file, int line, int col) {
+	string s = file + ":" + std::to_string(line);
+	return col > 0 ? s + ":" + std::to_string(col) : s;
+}
+string callName(const string &fn) { return fn.empty() ? "<top level>" : fn + "()"; }
+} // namespace
+
+Diagnostic toDiagnostic(const LangError &e, bool runtime) {
+	Diagnostic d;
+	d.severity = e.type.size() >= 7 && e.type.compare(e.type.size() - 7, 7, "Warning") == 0 ? Severity::Warning : Severity::Error;
+	d.kind = e.type;
+	d.title = e.message;
+	d.line = e.line;
+	d.col = e.col;
+	d.label = e.label;
+	d.notes = e.notes;
+	d.helps = e.helps;
+	d.trace = e.trace;
+	d.code = e.code;
+	d.lineage = e.lineage;
+	d.runtime = runtime;
+	d.rethrown = e.rethrown;
+	return d;
+}
+
+void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &source, const string &fileName) {
+	bool err = d.severity == Severity::Error;
+	const char *color = err ? RED : YELLOW;
+	out << paint(color, err ? "error" : "warning") << paint(color, "[" + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
+
+	string text = sourceLine(source, d.line);
+	int width = (int)std::to_string(std::max(d.line, 1)).size();
+	string pad(width, ' ');
+	string where = d.line > 0 ? location(fileName, d.line, d.col) : fileName;
+	if (!d.trace.empty() && !d.trace[0].function.empty() && !d.rethrown)
+		where += "  in " + callName(d.trace[0].function);
+	out << pad << paint(BLUE, "--> ") << where << "\n";
+
+	if (!text.empty()) {
+		// tabs become one space each so the underline lines up whatever the terminal's tab width
+		std::replace(text.begin(), text.end(), '\t', ' ');
+		int idx = d.col > 0 ? d.col - 1 : (int)text.find_first_not_of(' ');
+		idx = std::clamp(idx, 0, (int)text.size());
+		while (idx > 0 && idx < (int)text.size() && isWord(text[idx]) && isWord(text[idx - 1]))
+			idx--; // land on the start of the word
+		for (size_t at = idx; !d.focus.empty() && (at = text.find(d.focus, at)) != string::npos; at++)
+			if ((at == 0 || !isWord(text[at - 1])) && (at + d.focus.size() >= text.size() || !isWord(text[at + d.focus.size()]))) {
+				idx = (int)at;
+				break;
+			}
+		int len = 1;
+		if (idx < (int)text.size() && isWord(text[idx]))
+			while (idx + len < (int)text.size() && isWord(text[idx + len]))
+				len++;
+		else if (idx < (int)text.size() && (text[idx] == '"' || text[idx] == '\'')) {
+			size_t close = text.find(text[idx], idx + 1);
+			len = close == string::npos ? (int)text.size() - idx : (int)(close - idx) + 1;
+		}
+		out << pad << paint(BLUE, " |") << "\n";
+		out << paint(BLUE, std::to_string(d.line) + " | ") << text << "\n";
+		out << pad << paint(BLUE, " | ") << string(idx, ' ') << paint(color, string(len, '^') + (d.label.empty() ? "" : " " + d.label)) << "\n";
+	}
+
+	auto line = [&](const char *what, const string &msg) {
+		out << pad << paint(BLUE, " = ") << paint(BOLD, what) << ": " << msg << "\n";
+	};
+	if (d.runtime && err) {
+		string chain; // a user-defined error: its ancestry; a built-in one: what it means
+		for (size_t i = 1; i < d.lineage.size(); i++)
+			chain += (i > 1 ? " -> " : "") + d.lineage[i];
+		const ErrorTypeInfo *info = findErrorType(d.kind);
+		string about = chain.empty() ? (info ? string(": ") + info->doc : "") : " inherits " + chain;
+		line("note", d.kind + " (code " + std::to_string(d.code) + ")" + about);
+	}
+	for (const auto &n : d.notes)
+		line("note", n);
+	for (const auto &h : d.helps)
+		line("help", h);
+	if (d.rethrown && !d.trace.empty() && d.trace[0].line > 0)
+		line("note", "caught and thrown again in " + callName(d.trace[0].function) + " at " + location(fileName, d.trace[0].line, d.trace[0].col));
+	size_t first = 1;
+	if (d.trace.size() > first && d.trace[first].line > 0) {
+		// callers, most recent first; a run of identical frames (deep recursion) prints once with a count
+		out << pad << paint(BLUE, " = ") << paint(BOLD, "called from") << ":\n";
+		for (size_t i = first; i < d.trace.size();) {
+			if (d.trace[i].line <= 0) { // the call that starts main() has no source line
+				i++;
+				continue;
+			}
+			size_t j = i;
+			while (j + 1 < d.trace.size() && d.trace[j + 1].function == d.trace[i].function && d.trace[j + 1].line == d.trace[i].line)
+				j++;
+			out << pad << "     " << callName(d.trace[i].function) << paint(DIM, " at " + location(fileName, d.trace[i].line, d.trace[i].col));
+			if (j > i)
+				out << paint(DIM, "  (x" + std::to_string(j - i + 1) + ")");
+			out << "\n";
+			i = j + 1;
+		}
+	}
+	out << "\n";
+}
+
+void renderSummary(std::ostream &out, const string &fileName, int errors, int warnings, bool aborted) {
+	auto plural = [](int n, const char *w) { return std::to_string(n) + " " + w + (n == 1 ? "" : "s"); };
+	if (errors > 0) {
+		string counts = plural(errors, "error") + (warnings ? ", " + plural(warnings, "warning") : "");
+		out << paint(RED, "error") << paint(BOLD, ": " + string(aborted ? "could not compile " : "") + fileName + " (" + counts + ")") << "\n";
+	} else if (warnings > 0)
+		out << paint(YELLOW, "warning") << paint(BOLD, ": " + fileName + " (" + plural(warnings, "warning") + ")") << "\n";
+}
+
+string closestMatch(const string &name, const std::vector<string> &candidates) {
+	// optimal string alignment distance: insert, delete, substitute, swap two neighbours; case-insensitive
+	auto distance = [](const string &a, const string &b) {
+		std::vector<std::vector<int>> d(a.size() + 1, std::vector<int>(b.size() + 1));
+		for (size_t i = 0; i <= a.size(); i++)
+			d[i][0] = (int)i;
+		for (size_t j = 0; j <= b.size(); j++)
+			d[0][j] = (int)j;
+		for (size_t i = 1; i <= a.size(); i++)
+			for (size_t j = 1; j <= b.size(); j++) {
+				int cost = std::tolower(a[i - 1]) != std::tolower(b[j - 1]);
+				d[i][j] = std::min({d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost});
+				if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+					d[i][j] = std::min(d[i][j], d[i - 2][j - 2] + 1);
+			}
+		return d[a.size()][b.size()];
+	};
+	string best;
+	int bestDist = (int)name.size() / 3 + 1; // about one typo per three letters
+	for (const auto &c : candidates) {
+		if (c == name || c.empty())
+			continue;
+		int dist = distance(name, c);
+		if (dist < bestDist) {
+			best = c;
+			bestDist = dist;
+		}
+	}
+	return best;
+}

@@ -326,6 +326,8 @@ struct AssertStmt : Stmt {
 struct CatchBlock {
 	vector<string> types;
 	vector<Stmt *> body;
+	string binding = ""; // `catch ValueError as e`: the local that holds the caught error
+	int line = 0, col = 0;
 };
 struct TryStmt : Stmt {
 	vector<Stmt *> tryBlock;
@@ -341,7 +343,7 @@ struct TryStmt : Stmt {
 			finallyBlock(f) {}
 };
 struct ThrowStmt : Stmt {
-	string errorType;
+	string errorType; // "" for `throw expr`: message is then the error instance itself
 	Expr *message;
 	ThrowStmt(string errorType, Expr *message)
 		 : Stmt(StmtType::THROW), errorType(errorType), message(message) {}

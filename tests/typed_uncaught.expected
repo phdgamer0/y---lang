@@ -1,7 +1,17 @@
-Uncaught TypeError: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
-Traceback (most recent call last): File typed_uncaught.Y, [line: 2 | col: 4]:
-   let bad: list()[int()] = [1, "oops"]
-    ^
-TypeError: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
+warning[unused-variable]: 'bad' is never read
+ --> typed_uncaught.Y:2:4
+  |
+2 |    let bad: list()[int()] = [1, "oops"]
+  |        ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: typed_uncaught.Y (1 warning)
+error[TypeError]: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
+ --> typed_uncaught.Y:2:4  in main()
+  |
+2 |    let bad: list()[int()] = [1, "oops"]
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
 Program crashed with exit code -3030000
 rc=1

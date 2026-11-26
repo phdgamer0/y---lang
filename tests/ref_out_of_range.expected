@@ -1,7 +1,9 @@
-Uncaught IndexError: List index out of range
-Traceback (most recent call last): File ref_out_of_range.Y, [line: 3 | col: 11]:
-   let q = @l[7]
-           ^
-IndexError: List index out of range
+error[IndexError]: List index out of range
+ --> ref_out_of_range.Y:3:12  in main()
+  |
+3 |    let q = @l[7]
+  |            ^
+  = note: IndexError (code -3080000): an index is out of range
+
 Program crashed with exit code -3080000
 rc=1

@@ -413,6 +413,7 @@ struct ClassObject : HeapObject {
 	vector<Value> parents;
 	vector<ClassObject *> mro;
 	unordered_map<string, Value> staticFields;
+	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
 	struct MethodInfo {
 		Value func;

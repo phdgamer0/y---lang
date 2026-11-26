@@ -1,7 +1,11 @@
-Uncaught OwnershipError: Cannot return a reference to a local variable
-Traceback (most recent call last): File return_ref_local.Y, [line: 3 | col: 4]:
-   return @z
-    ^
-OwnershipError: Cannot return a reference to a local variable
+error[OwnershipError]: Cannot return a reference to a local variable
+ --> return_ref_local.Y:3:4  in f()
+  |
+3 |    return @z
+  |    ^^^^^^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+  = called from:
+      main() at return_ref_local.Y:6:12
+
 Program crashed with exit code -3070000
 rc=1

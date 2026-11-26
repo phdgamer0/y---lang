@@ -116,6 +116,9 @@ void VM::gc_collect() {
 				markValue(v);
 			if (vm->globals)
 				markEnv(vm->globals.get());
+			for (auto &v : vm->pendingErrors)
+				markValue(v);
+			markBuiltinClasses(*vm);
 			for (auto &f : vm->frames) {
 				if (f.function)
 					markObject(f.function);
@@ -1116,89 +1119,6 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 }
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
-bool errorTypeMatches(const std::string &errType, const std::string &catchType) {
-	static const std::unordered_map<std::string, std::string>
-		parentMap = {// MathError Subtree
-			{"DivisionByZeroError", "MathError"},
-			{"OverflowError", "MathError"},
-			{"UnderflowError", "MathError"},
-			{"DomainError", "MathError"},
-			{"MathError", "RuntimeError"},
-	
-			// IOError Subtree
-			{"FileNotFoundError", "IOError"},
-			{"PermissionError", "IOError"},
-			{"EOFError", "IOError"},
-			{"FileClosedError", "IOError"},
-			{"IOError", "RuntimeError"},
-	
-			// ImportError Subtree
-			{"ModuleNotFoundError", "ImportError"},
-			{"CircularImportError", "ImportError"},
-			{"InvalidImportError", "ImportError"},
-			{"ImportError", "RuntimeError"},
-	
-			// ValueError/ConstError Subtrees
-			{"EmptyContainerError", "ValueError"},
-			{"ValueError", "RuntimeError"},
-			{"MutationError", "ConstError"},
-			{"ConstError", "RuntimeError"},
-	
-			// SystemError Subtree
-			{"OSError", "SystemError"},
-			{"EnvironmentError", "SystemError"},
-			{"SignalError", "SystemError"},
-			{"SystemError", "RuntimeError"},
-	
-			// ParseError Subtree
-			{"SyntaxError", "ParseError"},
-			{"IndentationError", "ParseError"},
-			{"UnexpectedTokenError", "ParseError"},
-			{"UnterminatedLiteralError", "ParseError"},
-			{"ParseError", "Error"},
-	
-			// ControlFlowError Subtree
-			{"ReturnSignal", "ControlFlowError"},
-			{"BreakSignal", "ControlFlowError"},
-			{"ContinueSignal", "ControlFlowError"},
-			{"ControlFlowError", "Error"},
-	
-			// Warning Subtree
-			{"DeprecationWarning", "Warning"},
-			{"RuntimeWarning", "Warning"},
-			{"ImportWarning", "Warning"},
-			{"Warning", "Error"},
-	
-			// Direct RuntimeError Children
-			{"NameError", "RuntimeError"},
-			{"AttributeError", "RuntimeError"},
-			{"TypeError", "RuntimeError"},
-			{"ArgumentError", "RuntimeError"},
-			{"OwnershipError", "RuntimeError"},
-			{"IndexError", "RuntimeError"},
-			{"KeyError", "RuntimeError"},
-			{"RangeError", "RuntimeError"},
-			{"AssertionError", "RuntimeError"},
-			{"RecursionError", "RuntimeError"},
-			{"CastError", "RuntimeError"},
-			{"IteratorError", "RuntimeError"},
-			{"TimeoutError", "RuntimeError"},
-			{"MemoryError", "RuntimeError"},
-	
-			// Roots
-			{"RuntimeError", "Error"},
-			{"InternalError", "Error"}};
-	if (catchType == "Error")
-		return true;
-	for (std::string cur = errType;;) {
-		if (cur == catchType)
-			return true;
-		auto it = parentMap.find(cur);
-		if (it == parentMap.end())
-			return false;
-		cur = it->second;
-	}
-}
 
 // base[index] without dunders: the VM's OP_GET_INDEX, also called by transpiled code
 Value indexValue(Value base, const Value &index, int line, int col) {

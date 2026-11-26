@@ -4,6 +4,7 @@
 #include "compiler.hpp"
 #include "parser.hpp"
 #include <algorithm>
+#include <deque>
 struct VM;
 inline std::vector<VM *> activeVMs;
 
@@ -19,6 +20,7 @@ struct VM {
 	std::function<Value(MethodCallExpr *)> methodResolver;
 	std::vector<CallFrame> frames;
 	std::shared_ptr<StackLife> stackLife; // lets references to locals see that the local died
+	std::deque<Value> pendingErrors;		  // one per active run(): the error a finally block is running for
 	std::unordered_set<std::string> importStack;
 	std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver;
 	CallFrame *frame;
@@ -97,4 +99,13 @@ bool valueFitsType(const Value &v, const TypeSpec &spec);
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col);
 bool errorTypeMatches(const std::string &errType, const std::string &catchType);
+
+// built-in classes (src/error_runtime.cpp): Error and its hierarchy, and Enum
+ClassObject *builtinClass(const string &name);
+void registerBuiltinClasses(Env &env);
+void markBuiltinClasses(VM &vm);
+bool classIsA(ClassObject *cls, const string &ancestor);
+Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
+bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
+[[noreturn]] void throwErrorValue(const Value &v, int line, int col);
 #endif // YLANG_VM_HPP

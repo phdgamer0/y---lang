@@ -244,8 +244,11 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 		os << indent << std::right << std::setw(4) << std::setfill('0') << i << std::setfill(' ') << "  " << opToMnemonic(op);
 		for (size_t k = 1; k <= n && i + k < code.size(); k++)
 			os << " " << (int)code[i + k];
-		if (i < chunk->lines.size())
+		if (i < chunk->lines.size()) {
 			os << " @" << chunk->lines[i];
+			if (i < chunk->columns.size() && chunk->columns[i] > 0)
+				os << ":" << chunk->columns[i]; // @line:col, so errors from .yb point at the same column
+		}
 		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
 			size_t off = (code[i + 1] << 8) | code[i + 2];
 			os << "  ; -> " << (op == OpCode::OP_LOOP ? i + 3 - off : i + 3 + off);
@@ -446,11 +449,14 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 			auto t = tokens(line);
 			if (t.size() < 2)
 				throw std::runtime_error("bad instruction line in .yb file: " + line);
-			int srcLine = 0;
+			int srcLine = 0, srcCol = 0;
 			std::vector<uint8_t> bytes = {static_cast<uint8_t>(mnemonicToOp(t[1]))};
 			for (size_t k = 2; k < t.size(); k++) {
 				if (t[k][0] == '@') {
+					size_t colon = t[k].find(':');
 					srcLine = std::stoi(t[k].substr(1));
+					if (colon != std::string::npos)
+						srcCol = std::stoi(t[k].substr(colon + 1));
 					continue;
 				}
 				int b = std::stoi(t[k]);
@@ -459,7 +465,7 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 				bytes.push_back((uint8_t)b);
 			}
 			for (uint8_t b : bytes)
-				chunk->write(b, srcLine, 0);
+				chunk->write(b, srcLine, srcCol);
 		}
 	}
 	return chunk;

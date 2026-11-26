@@ -23,8 +23,9 @@ cd "$work"
 # stable text: no timings, colors, CR or file extensions
 esc="$(printf '\033')" cr="$(printf '\r')" # literal chars: BSD sed (macOS) has no \x1b, \r or \b
 norm() { sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//; s/\.(ymm|ymc|yb)([^A-Za-z0-9_]|\$)/.Y\2/g"; }
-# drop traceback excerpts ("Traceback ... col: N]" + source line + caret), keep everything else
-no_trace() { awk '/^Traceback/ { if ($0 ~ /col:/) skip = 2; next } skip > 0 { skip--; next } { print }'; }
+# drop what only a run from source can print: quoted source lines ("12 | code", "   | ^^^") and lint
+# warnings (whole blocks up to their blank line, and the "warning: file (N warnings)" summary)
+no_trace() { awk '/^warning\[/ { skip = 1 } skip { if ($0 == "") skip = 0; next } /^warning: / { next } /^ *[0-9]* \|/ { next } { print }'; }
 to=""; command -v timeout >/dev/null && to="timeout 60" # macOS has no timeout by default
 run() { $to "$ymm" "$@" </dev/null 2>&1; echo "rc=$?"; }
 

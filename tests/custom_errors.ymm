@@ -1,0 +1,36 @@
+~ custom errors: classes inheriting any built-in error, `catch T as e`, codes, rethrow
+define class HttpError: inherits IOError: {
+   #public:
+      define function __construct__(msg, status):{
+         super().__construct__(msg, 4000 + status)
+         let self.status = status
+      }
+   #private:
+   #protected:
+}
+define class NotFound: inherits HttpError: {
+   #public:
+   #private:
+   #protected:
+}
+define class Plain: inherits ValueError: {
+   #public:
+   #private:
+   #protected:
+}
+define function fetch(p): {
+   if p === "/x": { throw NotFound("missing " + p, 404) }
+   throw Plain, "plain one"
+}
+define function main(): {
+   try: { fetch("/x") } catch IOError as e do: { print(e) print(e.message, e.code, e.status, e.line) }
+   try: { fetch("/y") } catch HttpError then do: { print("wrong") } catch ValueError as e do: { print("got", e, e.code) }
+   try: { let z = [1][5] } catch LookupError as e do: { print("lookup:", e.message, e.code) }
+   try: { try: { throw ValueError, "inner" } catch ValueError as e do: { throw e } } catch Error as e2 do: { print("rethrown keeps line:", e2, e2.line) }
+   try: { throw Plain() } catch Plain as p do: { print("empty:", p, p.code) }
+   try: { throw 5 } catch TypeError as e do: { print(e.message) }
+   try: { throw NotImplementedError, "later" } catch RuntimeError as e do: { print(e, e.code) }
+   try: { throw Error("root", 1) } catch Error as e do: { print(e, e.code) }
+   print(ValueError.code, Error.code, LookupError.code)
+   try: { fetch("/x") } finally do: { print("finally runs before it escapes") }
+}

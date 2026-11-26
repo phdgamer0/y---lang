@@ -1,3 +1,11 @@
+warning[unused-variable]: 'r' is never read
+  --> serialization_constants.Y:19:4
+   |
+19 |    let r = pick(@a)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning: serialization_constants.Y (1 warning)
 semi;colon "quoted" back\slash
 0.3
 123456789012345678901234567891
