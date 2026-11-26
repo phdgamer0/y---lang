@@ -91,6 +91,7 @@ set(CORE_SOURCES
     src/errors.cpp
     src/error_runtime.cpp
     src/diagnostics.cpp
+    src/reflection.cpp
     src/linter.cpp
     src/lexer.cpp
     src/ast.cpp

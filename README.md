@@ -326,7 +326,20 @@ Color.count()       ~ 4
 Color.RED = 5       ~ ConstError
 ```
 
-#### **4.7 Compiler Diagnostics**
+#### **4.7 Class Reflection**
+
+Every class and instance has these read-only properties. Each one is built fresh when read, so it is always current. Everything in it is const: writing to it throws `ConstError`. Use `$` for a mutable copy (`let mine = $obj.__function_names__`).
+
+| property | value |
+|---|---|
+| `__function_names__` | `{"public": [...], "private": [...], "protected": [...]}`: method names, inherited ones included (an override counts once) |
+| `__variable_names__` | `{"public": {"instance": [...], "class": [...]}, "private": {...}, "protected": {...}}` |
+| `__variable_pairs__` | the same layout, but each innermost value is a dict `name: value`. The values are const references to the real fields, so they show later changes without copying. `$` gives a detached snapshot. |
+| `__parents__` | the direct parent class names as a tuple of strings, e.g. `("Base",)` |
+
+Read on a class rather than an instance, `"instance"` is empty. Name lists are sorted.
+
+#### **4.8 Compiler Diagnostics**
 
 `ymm` reports every problem in a file at once. After a syntax error it skips to the next statement and keeps going. Each report quotes the line, underlines the spot, and adds notes and fixes where it can:
 

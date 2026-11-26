@@ -1,0 +1,103 @@
+// Read-only views of a class or instance: __function_names__, __variable_names__, __variable_pairs__, __parents__.
+// Everything is built on demand (so it is current when read) and marked const; `$` makes a mutable copy.
+#include "ylang/vm.hpp"
+#include <algorithm>
+
+namespace {
+const char *accessKey(AccessLevel a) {
+	return a == AccessLevel::PRIVATE ? "private" : a == AccessLevel::PROTECTED ? "protected" : "public";
+}
+// the access a field was declared with: the nearest class in the MRO that declares it, default public
+AccessLevel fieldAccess(ClassObject *cls, const string &name) {
+	for (auto *c : cls->mro) {
+		auto it = c->fieldAccess.find(name);
+		if (it != c->fieldAccess.end())
+			return it->second;
+	}
+	return AccessLevel::PUBLIC;
+}
+Value constant(Value v) {
+	v.isConst = true;
+	return v;
+}
+Value nameList(std::vector<string> names) {
+	std::sort(names.begin(), names.end());
+	std::vector<Value> out;
+	out.reserve(names.size());
+	for (auto &n : names)
+		out.push_back(Value::String(n, false, true));
+	return constant(Value::List(out, false, true));
+}
+Value constDict(std::unordered_map<Value, Value, ValueHash, ValueEqual> m) { return constant(Value::Dict(m)); }
+Value byAccess(const std::vector<string> (&groups)[3], Value (*make)(std::vector<string>)) {
+	std::unordered_map<Value, Value, ValueHash, ValueEqual> m;
+	for (int a = 0; a < 3; a++)
+		m[Value::String(accessKey((AccessLevel)a))] = make(groups[a]);
+	return constDict(m);
+}
+} // namespace
+
+bool reflectProperty(const Value &target, const string &name, Value &out) {
+	if (name != "__function_names__" && name != "__variable_names__" && name != "__variable_pairs__" && name != "__parents__")
+		return false;
+	Value obj = target;
+	while (obj.type == ValueType::REFERENCE && obj.get_ptr_safe())
+		obj = *obj.get_ptr_safe();
+	InstanceObject *inst = obj.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(obj.ref.get()) : nullptr;
+	ClassObject *cls = inst ? inst->klass : obj.type == ValueType::CLASS ? static_cast<ClassObject *>(obj.ref.get()) : nullptr;
+	if (!cls)
+		return false;
+
+	if (name == "__parents__") {
+		std::vector<Value> parents;
+		for (auto &p : cls->parents)
+			parents.push_back(Value::String(static_cast<ClassObject *>(p.ref.get())->name, false, true));
+		out = constant(Value::Tuple(parents));
+		return true;
+	}
+	if (name == "__function_names__") { // methods along the MRO; an override hides the inherited one
+		std::vector<string> groups[3];
+		std::unordered_set<string> seen;
+		for (auto *c : cls->mro)
+			for (auto &kv : c->methods)
+				if (seen.insert(kv.first).second)
+					groups[(int)kv.second.access].push_back(kv.first);
+		out = byAccess(groups, nameList);
+		return true;
+	}
+
+	// variables: {access: {"instance": ..., "class": ...}}; pairs hold const references, so values stay current
+	bool pairs = name == "__variable_pairs__";
+	std::unordered_map<Value, Value, ValueHash, ValueEqual> perAccess[3][2]; // [access][0 instance, 1 class]
+	std::vector<string> names[3][2];
+	auto add = [&](int which, const string &n, Value ref) {
+		int a = (int)fieldAccess(cls, n);
+		if (pairs)
+			perAccess[a][which][Value::String(n)] = constant(ref);
+		else
+			names[a][which].push_back(n);
+	};
+	if (inst) {
+		auto owner = std::static_pointer_cast<InstanceObject>(obj.ref);
+		for (auto &kv : inst->fields)
+			add(0, kv.first, pairs ? Value::FromExisting(std::make_shared<PropRefObject>(owner, kv.first), ValueType::REFERENCE) : Value());
+	}
+	std::unordered_set<string> seen;
+	for (auto *c : cls->mro)
+		for (auto &kv : c->staticFields)
+			if (seen.insert(kv.first).second) {
+				Value ref;
+				if (pairs) // the class owns the field; a non-owning handle is safe because cls keeps its MRO alive
+					ref = Value::Reference(&kv.second, c == cls && obj.type == ValueType::CLASS ? obj.ref : std::shared_ptr<HeapObject>(c, [](HeapObject *) {}));
+				add(1, kv.first, ref);
+			}
+	std::unordered_map<Value, Value, ValueHash, ValueEqual> result;
+	for (int a = 0; a < 3; a++) {
+		std::unordered_map<Value, Value, ValueHash, ValueEqual> split;
+		for (int w = 0; w < 2; w++)
+			split[Value::String(w ? "class" : "instance")] = pairs ? constDict(perAccess[a][w]) : nameList(names[a][w]);
+		result[Value::String(accessKey((AccessLevel)a))] = constDict(split);
+	}
+	out = constDict(result);
+	return true;
+}

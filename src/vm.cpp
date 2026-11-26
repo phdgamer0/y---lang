@@ -435,8 +435,13 @@ void VM::run(Chunk &chunk) {
 						// a property read off a const object is const too (same frame: not a getter call)
 						const bool objConst = isConstView(obj);
 						const size_t depthBefore = frames.size(), spBefore = stack.size();
+						Value reflected;
+						if (name[0] == '_' && reflectProperty(obj, name, reflected)) {
+							push(reflected);
+							DISPATCH();
+						}
 						if (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
-							 name == "__function_count__" || name == "__function_names__" || name == "__var_reverse_pairs__" ||
+							 name == "__function_count__" || name == "__var_reverse_pairs__" ||
 							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__") {
 							ClassObject *cls = nullptr;
 							InstanceObject *inst = nullptr;

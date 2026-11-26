@@ -1,0 +1,46 @@
+~ __function_names__, __variable_names__, __variable_pairs__, __parents__: const views, always current
+define class Base: {
+   #public:
+      let LIMIT = 10
+      define function __construct__(n):{ let self.n = n }
+      define function show():{ return self.n }
+   #private:
+      define function hidden():{ return 1 }
+   #protected:
+      define function helper():{ return 2 }
+}
+define class Child: inherits Base: {
+   #public:
+      define function __construct__(n):{
+         super().__construct__(n)
+         let private self.secret = "s"
+      }
+      define function show():{ return "child" }
+   #private:
+      let SALT = "x"
+   #protected:
+}
+define function main(): {
+   let c = Child(5)
+   let f = c.__function_names__
+   print(f["public"], f["private"], f["protected"])
+   let v = c.__variable_names__
+   print(v["public"]["instance"], v["public"]["class"], v["private"]["instance"], v["private"]["class"])
+   print(Child.__variable_names__["public"])
+   print(Child.__parents__, Base.__parents__)
+   let p = c.__variable_pairs__
+   let n = p["public"]["instance"]["n"]
+   print(n, p["public"]["class"]["LIMIT"], p["private"]["instance"]["secret"])
+   c.n = 42
+   print("current:", p["public"]["instance"]["n"])
+   try: { p["public"]["instance"]["n"] = 1 } catch ConstError do: { print("const pairs") }
+   try: { f["public"].append("x") } catch ConstError do: { print("const names") }
+   try: { c.__variable_names__["new"] = 1 } catch ConstError do: { print("const dict") }
+   try: { v["public"]["class"].append("x") } catch ConstError do: { print("const through a let copy") }
+   let mine = $f["public"]
+   mine.append("extra")
+   print(mine)
+   print(c.n)
+   c.added = 7
+   print("new field shows up:", c.__variable_names__["public"]["instance"])
+}

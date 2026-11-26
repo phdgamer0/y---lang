@@ -1,0 +1,15 @@
+["__construct__", "show"] ["hidden"] ["helper"]
+["n"] ["LIMIT"] ["secret"] ["SALT"]
+{"class" : ["LIMIT"], "instance" : []}
+("Base",) (,)
+5 10 s
+current: 42
+const pairs
+const names
+const dict
+const through a let copy
+["__construct__", "show", "extra"]
+42
+new field shows up: ["added", "n"]
+Program finished successfully in X seconds with code 0
+rc=0
