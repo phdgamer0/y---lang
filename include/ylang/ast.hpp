@@ -239,6 +239,7 @@ struct ForStmt : Stmt {
 };
 struct ForEachStmt : Stmt {
 	vector<string> loopVars;
+	vector<bool> isRef, isConst; // `for @const v in l`: per loop variable; default is a copy
 	vector<Expr *> collections;
 	vector<Stmt *> body;
 	ForEachStmt(vector<string> vars, vector<Expr *> cols, vector<Stmt *> b)

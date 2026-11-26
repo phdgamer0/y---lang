@@ -1,0 +1,20 @@
+[1, 2, 3]
+[10, 20, 30]
+const ref blocked 10
+const ref blocked 20
+const ref blocked 30
+const copy blocked
+const copy blocked
+const copy blocked
+[[1], [2]]
+[[1, 9], [2, 9]]
+const ref append blocked
+const ref append blocked
+[1, 2, 3, 4]
+<101, 102>
+[20, 40, 60]
+a 1
+1 x
+2 y
+Program finished successfully in X seconds with code 0
+rc=0

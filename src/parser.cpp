@@ -1309,7 +1309,8 @@ Stmt *Parser::parseStmt() {
 			else {
 				int look = 0;
 				while (tokens[pos + look].type == TokenType::IDENTIFIER ||
-						 tokens[pos + look].type == TokenType::COMMA) {
+						 tokens[pos + look].type == TokenType::COMMA || tokens[pos + look].type == TokenType::AT ||
+						 tokens[pos + look].type == TokenType::CONST) {
 					look++;
 				}
 				if (tokens[pos + look].type != TokenType::IN)
@@ -1317,10 +1318,24 @@ Stmt *Parser::parseStmt() {
 			}
 			if (!isCStyle) {
 				vector<string> loopVars;
+				vector<bool> refs, consts;
 				do {
+					bool r = false, c = false;
+					while (true) {
+						if (match(TokenType::AT))
+							r = true;
+						else if (match(TokenType::CONST))
+							c = true;
+						else
+							break;
+					}
 					consume(TokenType::IDENTIFIER, "Expected loop variable");
 					loopVars.push_back(tokens[pos - 1].value);
+					refs.push_back(r);
+					consts.push_back(c);
 				} while (match(TokenType::COMMA));
+				if (loopVars.size() > 7)
+					throw SyntaxError("A for loop takes at most 7 loop variables", t.line, t.col);
 				consume(TokenType::IN, "Expected 'in' after loop variables");
 				vector<Expr *> collections;
 				do {
@@ -1329,7 +1344,10 @@ Stmt *Parser::parseStmt() {
 				consume(TokenType::DO, "Expected 'do'");
 				consume(TokenType::COLON, "Expected ':'");
 				vector<Stmt *> body = parseBlock();
-				return setPos(new ForEachStmt(loopVars, collections, body), t);
+				auto *fe = new ForEachStmt(loopVars, collections, body);
+				fe->isRef = refs;
+				fe->isConst = consts;
+				return setPos(fe, t);
 			}
 			vector<Stmt *> inits;
 			if (!match(TokenType::OMIT)) {

@@ -2300,6 +2300,7 @@ void VM::run(Chunk &chunk) {
 						uint16_t offset = (jumpOffsetAddr[0] << 8) | jumpOffsetAddr[1];
 						ip += 2;
 						uint8_t count = *ip++;
+						uint8_t refMask = *ip++, constMask = *ip++;
 						Value &indexVal = stack.back();
 						long long stepCount = indexVal.asInt();
 						bool valid = true;
@@ -2314,7 +2315,10 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								nextValues.push_back(Value::Reference(&list->elements[stepCount], owner));
+								if (refMask & (1u << i)) // index-based: survives the list growing, reads NoType once the element is gone
+									nextValues.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(stream.ref), (int)stepCount), ValueType::REFERENCE));
+								else
+									nextValues.push_back(list->elements[stepCount]);
 							} else if (stream.type == ValueType::TUPLE) {
 								auto *tuple = static_cast<TupleObject *>(stream.ref.get());
 								if (stepCount >= (long long)tuple->elements.size()) {
@@ -2332,7 +2336,7 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								nextValues.push_back(Value::Reference(&list->elements[stepCount], owner));
+								nextValues.push_back(list->elements[stepCount]); // a snapshot: nothing to refer back to
 							} else if (stream.type == ValueType::STRING) {
 								string s = stream.asString();
 								if (stepCount >= (long long)s.length()) {
@@ -2346,7 +2350,10 @@ void VM::run(Chunk &chunk) {
 									valid = false;
 									break;
 								}
-								nextValues.push_back(Value::Reference(&vec->elements[stepCount], owner));
+								if (refMask & (1u << i))
+									nextValues.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)stepCount), ValueType::REFERENCE));
+								else
+									nextValues.push_back(vec->elements[stepCount]);
 							} else if (stream.type == ValueType::RANGE) {
 								auto *r = static_cast<RangeObject *>(stream.ref.get());
 								double current = r->start + (r->step * stepCount);
@@ -2419,8 +2426,18 @@ void VM::run(Chunk &chunk) {
 							}
 						}
 						if (valid) {
-							for (const auto &val : nextValues)
-								stack.push_back(val);
+							for (size_t i = 0; i < nextValues.size(); i++) {
+								Value &v = nextValues[i];
+								// `for v in l` binds a copy, like a plain parameter; `@v` aliases; comprehensions (0x80) only read
+								if (!(refMask & (1u << i)) && !(refMask & 0x80) && v.type != ValueType::REFERENCE) {
+									v = shallowCopy(v);
+									v.isLocked = false;
+									v.isConst = false;
+								}
+								if (constMask & (1u << i))
+									v.isConst = true;
+								stack.push_back(v);
+							}
 							stack[stack.size() - 1 - count].iVal++;
 						} else {
 							ip = jumpOffsetAddr + 2 + offset;

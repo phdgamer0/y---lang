@@ -61,9 +61,10 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_SET_PROPERTY:
 	case OpCode::OP_CHECK_TYPE:
 		return 2;
-	case OpCode::OP_FOR_ITER:
 	case OpCode::OP_INC_PROPERTY:
 		return 3;
+	case OpCode::OP_FOR_ITER: // jump(2) count refMask constMask
+		return 5;
 	case OpCode::OP_JUMP_IF_NOT_LT:
 	case OpCode::OP_TRY_ENTER:
 		return 4;

@@ -1047,6 +1047,15 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		chunk->write(0xff, fe->line, fe->col);
 		chunk->write(0xff, fe->line, fe->col);
 		chunk->write((uint8_t)streamCount, fe->line, fe->col);
+		uint8_t refMask = 0, constMask = 0; // bit i: loop variable i is a reference / const
+		for (size_t i = 0; i < fe->loopVars.size(); i++) {
+			if (i < fe->isRef.size() && fe->isRef[i])
+				refMask |= (uint8_t)(1u << i);
+			if (i < fe->isConst.size() && fe->isConst[i])
+				constMask |= (uint8_t)(1u << i);
+		}
+		chunk->write(refMask, fe->line, fe->col);
+		chunk->write(constMask, fe->line, fe->col);
 		beginScope();
 		int iterSlot = (int)locals.size() - 1;
 		if (scopeDepth > 0) {
@@ -1414,6 +1423,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 			chunk->write(0xff, comp->line, comp->col);
 			chunk->write(0xff, comp->line, comp->col);
 			chunk->write(1, comp->line, comp->col);
+			chunk->write(0x80, comp->line, comp->col); // share the element: the expression only reads it
+			chunk->write(0, comp->line, comp->col);
 			beginScope();
 			addLocal(comp->varName);
 			int filterJump = -1;
