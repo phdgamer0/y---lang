@@ -317,7 +317,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (gc_alloc_count > 50000) {
+			if (gc_alloc_count > 50000 && activeVMs.size() == 1) { // nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 				gc_alloc_count = 0;
 			}

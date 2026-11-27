@@ -127,17 +127,13 @@ void VM::gc_collect() {
 				markValue(f.singleCacheKey);
 			}
 		}
-		curr = gc_head;
-		while (curr) {
-			if (!curr->gc_marked) {
-				int old_count = gc_delete_count;
-				curr->breakCycles();
-				if (gc_delete_count != old_count) {
-					curr = gc_head;
-					continue;
-				}
-			}
-			curr = curr->gc_next;
+		gc_cursor = gc_head;
+		while (gc_cursor) {
+			HeapObject *c = gc_cursor;
+			if (!c->gc_marked)
+				c->breakCycles();
+			if (gc_cursor == c)
+				gc_cursor = c->gc_next;
 		}
 	}
 

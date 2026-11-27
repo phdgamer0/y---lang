@@ -86,6 +86,7 @@ struct Value {
 inline HeapObject *gc_head = nullptr;
 inline int gc_alloc_count = 0;
 inline int gc_delete_count = 0;
+inline HeapObject *gc_cursor = nullptr; // sweep position; ~HeapObject advances it so deleting the current node is safe
 
 struct HeapObject {
 	std::string name = "";
@@ -141,6 +142,8 @@ struct HeapObject {
 	}
 
 	virtual ~HeapObject() {
+		if (gc_cursor == this)
+			gc_cursor = gc_next;
 		if (gc_prev)
 			gc_prev->gc_next = gc_next;
 		if (gc_next)
@@ -162,7 +165,7 @@ struct ListObject : HeapObject {
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct RangeObject : HeapObject {
 	double start, end, step;
@@ -185,14 +188,14 @@ struct SetObject : HeapObject {
 	SetObject(const std::unordered_set<Value, ValueHash, ValueEqual> &e,
 		bool locked = false)
 		 : HeapObject(ValueType::SET, locked), elements(e) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct TupleObject : HeapObject {
 	std::vector<Value> elements;
 	TupleObject() : HeapObject(ValueType::TUPLE) {}
 	TupleObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::TUPLE, locked), elements(elems) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct DictObject : HeapObject {
 	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
@@ -201,13 +204,13 @@ struct DictObject : HeapObject {
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)
 		 : HeapObject(ValueType::DICT, locked), items(m) {}
-	void breakCycles() override { items.clear(); }
+	void breakCycles() override { auto t_ = std::move(items); }
 };
 struct PairedObject : HeapObject {
 	std::vector<std::pair<Value, Value>> pairs;
 	PairedObject(const std::vector<std::pair<Value, Value>> &p)
 		 : HeapObject(ValueType::PAIRED), pairs(p) {}
-	void breakCycles() override { pairs.clear(); }
+	void breakCycles() override { auto t_ = std::move(pairs); }
 };
 struct NativeFunctionObject : HeapObject {
 	NativeFunc func;
@@ -221,8 +224,8 @@ struct OverloadObject : HeapObject {
 		overloads.push_back(v);
 	}
 	void breakCycles() override {
-		overloads.clear();
-		signatureCache.clear();
+		auto a_ = std::move(overloads);
+		auto b_ = std::move(signatureCache);
 	}
 };
 struct FileObject : HeapObject {
@@ -256,7 +259,7 @@ struct VectorObject : HeapObject {
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	VectorObject(const vector<Value> &e)
 		 : HeapObject(ValueType::VECTOR), elements(e) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct BigIntObject : HeapObject {
 	bool isNegative;
@@ -426,17 +429,17 @@ struct ClassObject : HeapObject {
 	void computeMRO();
 	string toString() const { return "<class '" + name + "'>"; }
 	void breakCycles() override {
-		parents.clear();
+		auto a_ = std::move(parents);
+		auto b_ = std::move(staticFields);
+		auto c_ = std::move(methods);
 		mro.clear();
-		staticFields.clear();
-		methods.clear();
 	}
 };
 struct InstanceObject : HeapObject {
 	ClassObject *klass;
 	unordered_map<string, Value> fields;
 	InstanceObject(ClassObject *k) : HeapObject(ValueType::INSTANCE), klass(k) {}
-	void breakCycles() override { fields.clear(); }
+	void breakCycles() override { auto t_ = std::move(fields); }
 	string toString() const { return "<instance of '" + klass->name + "'>"; }
 };
 struct RefObject : HeapObject {
@@ -455,7 +458,7 @@ struct ListRefObject : RefObject {
 			return deadRefTarget(); // the element was removed
 		return &list->elements[index];
 	}
-	void breakCycles() override { list.reset(); }
+	void breakCycles() override { auto t_ = std::move(list); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackLife {
@@ -495,7 +498,7 @@ struct VarRefObject : RefObject {
 	VarRefObject(std::shared_ptr<Env> e, const std::string &n)
 		 : env(e), name(n) {}
 	Value *get_ptr() override;
-	void breakCycles() override { env.reset(); }
+	void breakCycles() override { auto t_ = std::move(env); }
 };
 struct PropRefObject : RefObject {
 	std::shared_ptr<InstanceObject> inst;
@@ -503,7 +506,7 @@ struct PropRefObject : RefObject {
 	PropRefObject(std::shared_ptr<InstanceObject> i, const std::string &n)
 		 : inst(i), name(n) {}
 	Value *get_ptr() override { return &inst->fields[name]; }
-	void breakCycles() override { inst.reset(); }
+	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {
 	std::shared_ptr<DictObject> dict;
@@ -511,7 +514,7 @@ struct DictRefObject : RefObject {
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k) {}
 	Value *get_ptr() override { return &dict->items[key]; }
-	void breakCycles() override { dict.reset(); }
+	void breakCycles() override { auto t_ = std::move(dict); }
 };
 struct SuperObject : HeapObject {
 	Value instance;
@@ -964,9 +967,9 @@ struct FunctionObject : HeapObject {
 			chunk(ch) {}
 	~FunctionObject();
 	void breakCycles() override {
-		closure = nullptr;
-		cache.clear();
-		singleArgCache.clear();
+		auto a_ = std::move(closure);
+		auto b_ = std::move(cache);
+		auto c_ = std::move(singleArgCache);
 	}
 };
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v) {
