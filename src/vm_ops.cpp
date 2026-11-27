@@ -150,6 +150,7 @@ std::unordered_map<InstanceObject *, unsigned long long> &destructibles() {
 	return *m;
 }
 unsigned long long destructSeq = 0;
+std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
 int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
 
 // run __destruct__ once on a live object; an error in it is shown as a Warning and goes no further
@@ -166,8 +167,13 @@ void runDestructor(const Value &self) {
 		try {
 			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
 			w.file = e.file;
-			std::cout.flush();
-			renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+			if (warningCaught(w)) { // a `catch Warning` is waiting: the VM raises it at its next safe point (a destructor cannot throw from here)
+				if (!pendingDestructorWarning)
+					pendingDestructorWarning = std::make_unique<LangError>(w), g_pendingWarning = true;
+			} else {
+				std::cout.flush();
+				renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+			}
 		} catch (...) {
 		}
 	} catch (...) {
@@ -181,6 +187,32 @@ Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
 	return v;
 }
 } // namespace
+
+// objects with a __clone__ meet it inside deepCopy too (nested in a list/dict/object, or a `$param`)
+static const bool cloneHookInstalled = [] {
+	instanceCloneHook = +[](const Value &v, Value &out) {
+		auto *inst = static_cast<InstanceObject *>(v.ref.get());
+		bool has = false;
+		for (auto *c : inst->klass->mro)
+			has = has || c->methods.count("__clone__");
+		if (!has || activeVMs.empty())
+			return false;
+		VM *vm = activeVMs.front();
+		auto r = tryCastDunder(v, "__clone__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+		out = r.second;
+		return r.first;
+	};
+	return true;
+}();
+
+void VM::raisePendingWarning() {
+	if (!pendingDestructorWarning)
+		return;
+	LangError w = *pendingDestructorWarning;
+	pendingDestructorWarning.reset();
+	g_pendingWarning = false;
+	throw w;
+}
 
 void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
 
@@ -461,8 +493,9 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		{ // common call: positional arguments that already fit; bind them where they lie on the stack
 			const auto &params = function->params;
-			bool fast = !function->isCached && (size_t)argCount == params.size();
 			const size_t base = stack.size() - argCount;
+			// a method read off its class (`let h = T.get`) and called as h(t): no `obj` was passed (see below)
+			bool fast = !function->isCached && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
@@ -502,6 +535,19 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		// Debugging: Verify we have params
 		// std::cout << "DEBUG: Call " << argCount << " args. Func expects " <<
 		// function->params.size() << "\n";
+		// `h = T.get` then `h(t)`: the first argument is `self`, `obj` is its class
+		if (function->owner && !providedArgs.empty()) {
+			const Value *self = &providedArgs[0];
+			if (self->type == ValueType::REFERENCE && self->get_ptr_safe())
+				self = self->get_ptr_safe();
+			if (self->type == ValueType::INSTANCE && (providedArgs.size() < 2 || providedArgs[1].type != ValueType::CLASS)) {
+				Value cls;
+				cls.type = ValueType::CLASS;
+				cls.ref = std::shared_ptr<HeapObject>(static_cast<InstanceObject *>(self->ref.get())->klass, [](HeapObject *) {});
+				providedArgs.insert(providedArgs.begin() + 1, cls);
+				argCount++;
+			}
+		}
 		vector<Value> finalArgs;
 		finalArgs.resize(function->params.size());
 		size_t argIndex = 0;
@@ -524,6 +570,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					Value *t = v.get_ptr_safe();
 					v = t ? *t : Value::NoType();
 				}
+				CloneDunderScope cloneScope;
 				return deepCopy(v);
 			}
 			if (p.mode == CopyMode::SHALLOW)
@@ -541,6 +588,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			else if (!coerceToType(v, p.type))
 				throw typeMismatch(p, v);
 		};
+		// methods carry the implicit `self` and `obj`; the messages count only what the caller writes
+		const size_t implicitParams = function->params.size() >= 2 && function->params[0].name == "self" && function->params[1].name == "obj" ? 2 : 0;
 		{ // keywords first: a repeated one, or one that names no parameter, is reported before anything is bound
 			bool hasKwargs = false;
 			for (const auto &p : function->params)
@@ -566,7 +615,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			Value argVal = Value::None();
 			if (p.isKwargs) {
 				if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i) + " but " + std::to_string(argCount) + " were given", line, col);
+					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
 				for (auto &pa : providedArgs) {
 					if (!isKwPack(pa))
@@ -661,7 +710,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		// leftovers: extra positional values, or keywords that matched nothing
 		if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size()) + " but " + std::to_string(argCount) + " were given", line, col);
+			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 		for (auto &pa : providedArgs)
 			if (isKwPack(pa))
 				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)

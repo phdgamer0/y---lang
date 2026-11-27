@@ -1,0 +1,34 @@
+~ a compile-time evaluated loop must not collect the real program's objects (Internal C++ Error: bad_function_call)
+let freed = []
+define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): { freed.append(self.name) }
+   #private:
+   #protected:
+}
+define function churn(): {
+   for i in 0...60000 do: { let _t = [i] }
+}
+define function churn_n(n): {
+   let i = 0
+   while i < n do: {
+      let _t = [i]
+      i += 1
+   }
+}
+define function main(): {
+   let a = Node("a")
+   let b = Node("b")
+   a.other = b
+   b.other = a
+   a = None
+   b = None
+   churn()
+   print("after churn")
+   churn_n(120000)
+   print("after real churn, freed:", freed)
+}

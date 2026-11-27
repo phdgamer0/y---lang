@@ -1,0 +1,18 @@
+caught at scope end: __destruct__ of Boom failed: ValueError: boom
+caught on delete: __destruct__ of Boom failed: ValueError: boom
+caught on return: __destruct__ of Boom failed: ValueError: boom
+warning[Warning]: __destruct__ of Boom failed: ValueError: boom
+ --> bugfix2_classes_errors.Y:4:41
+  |
+4 |       define function __destruct__(): { throw ValueError, "boom" }
+  |                                         ^^^^^
+
+uncaught warning: execution continues
+'__parents__' is a reserved name (it reads the class's reflection property) and cannot be a method of 'Bad'
+Method 'm' of 'Dup' is already defined with the same parameters
+'balance' is a field of Acct holding int(), not a callable
+cached: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+wide: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+19990
+Program finished successfully in X seconds with code 0
+rc=0

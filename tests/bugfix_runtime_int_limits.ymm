@@ -41,7 +41,7 @@ define function main(): {
    print(ret_ok())
    try: { print(ret_big()) } catch TypeError as e do: { print("return", e.message) }
    let c = Counter()
-   try: { c.grow() } catch ConstError as e do: { print("field", e.message) }
+   try: { c.grow() } catch TypeError as e do: { print("field", e.message) }
    ~ bigint() and int() | bigint()
    print(wide(92233720368547758070), wide(3))
    let both: int() | bigint() = 1

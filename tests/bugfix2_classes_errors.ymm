@@ -1,0 +1,66 @@
+~ destructor errors under catch Warning, reserved method names, duplicate overloads, field calls, recursion limits
+define class Boom: {
+   #public:
+      define function __destruct__(): { throw ValueError, "boom" }
+   #private:
+   #protected:
+}
+define class Acct: {
+   #public:
+      define function __construct__(): { let self.balance = 5 }
+   #private:
+   #protected:
+}
+define function f(): {
+   let _b = Boom()
+   return 1
+}
+define cached function d(n): {
+   if n == 0: { return 0 }
+   return 1 + d(n - 1)
+}
+define function wide(n): {
+   let _a = 1
+   let _b = 2
+   let _c = 3
+   let _d = 4
+   if n == 0: { return 0 }
+   return 1 + wide(n - 1)
+}
+define function main(): {
+   try: {
+      let _x = Boom()
+   } catch Warning as w do: { print("caught at scope end:", w.message) }
+   let y = Boom()
+   try: {
+      delete y
+   } catch Warning as w do: { print("caught on delete:", w.message) }
+   try: {
+      print(f())
+   } catch Warning as w do: { print("caught on return:", w.message) }
+   let z = Boom()
+   delete z
+   print("uncaught warning: execution continues")
+   try: {
+      define class Bad: {
+         #public:
+            define function __parents__(): { return 1 }
+         #private:
+         #protected:
+      }
+   } catch Error as e do: { print(e.message) }
+   try: {
+      define class Dup: {
+         #public:
+            define function m(a): { return 1 }
+            define function m(b): { return 2 }
+         #private:
+         #protected:
+      }
+   } catch Error as e do: { print(e.message) }
+   let a = Acct()
+   try: { a.balance() } catch TypeError as e do: { print(e.message) }
+   try: { print(d(30000)) } catch RecursionError as e do: { print("cached:", e.message) }
+   try: { print(wide(30000)) } catch RecursionError as e do: { print("wide:", e.message) }
+   print(wide(19990))
+}

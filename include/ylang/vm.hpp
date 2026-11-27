@@ -7,6 +7,7 @@
 #include <deque>
 struct VM;
 inline std::vector<VM *> activeVMs;
+inline bool g_pendingWarning = false; // a destructor failed under a `catch Warning`: VM::raisePendingWarning() throws it
 inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
 struct VM {
@@ -31,10 +32,14 @@ struct VM {
 	CallFrame *frame;
 	uint8_t *ip;
 	bool printOutput;
+	size_t stackLimit = 65000; // OP_CALL refuses to go deeper (the stack never reallocates: references point into it)
 	VM() {
 		activeVMs.push_back(this);
 		globals = std::make_shared<Env>();
-		stack.reserve(65536);
+		// the outermost VM runs the program: room for 20,000 nested calls with a few dozen locals each; nested VMs (dunders) stay small
+		const bool outermost = activeVMs.size() == 1;
+		stackLimit = outermost ? 520000 : 65000;
+		stack.reserve(outermost ? 524288 : 65536);
 		stackLife = std::make_shared<StackLife>(&stack);
 		frame = nullptr;
 		ip = nullptr;
@@ -68,6 +73,7 @@ struct VM {
 		if (env->parent)
 			markEnv(env->parent.get());
 	}
+	void raisePendingWarning();
 	void gc_collect();
 	void gcMarkRoots();                    // clears every mark, then marks what the program can still reach
 	void deleteInstance(const Value &v); // `delete x`: __destruct__ now, then every other reference to the object reads NoType

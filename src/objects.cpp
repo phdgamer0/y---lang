@@ -21,6 +21,8 @@ static bool isSharedMutable(const Value &e) {
 	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
+bool g_cloneDunders = false;
+bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	static thread_local int depth = 0;
@@ -86,6 +88,15 @@ Value deepCopy(const Value &v) {
 }
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
+	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
+	auto element = [&](const Value &x) {
+		Value c = deepCopyImpl(x, memo);
+		if (g_cloneDunders) {
+			c.isConst = false;
+			c.isLocked = false;
+		}
+		return c;
+	};
 	Value out;
 	if (v.type == ValueType::INT || v.type == ValueType::FLOAT ||
 		 v.type == ValueType::BOOL) {
@@ -99,8 +110,11 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 	case ValueType::TUPLE: {
 		std::vector<Value> copied;
 		for (const auto &el : static_cast<TupleObject *>(v.ref.get())->elements)
-			copied.push_back(deepCopy(el));
-		out = Value::Tuple(copied);
+			copied.push_back(element(el));
+		out = Value::Tuple(copied); // (marks every element const)
+		if (g_cloneDunders)
+			for (auto &el : static_cast<TupleObject *>(out.ref.get())->elements)
+				el.isConst = copied[&el - &static_cast<TupleObject *>(out.ref.get())->elements[0]].isConst;
 		break;
 	}
 	case ValueType::INSTANCE: {
@@ -108,6 +122,13 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		auto found = memo.find(old);
 		if (found != memo.end())
 			return found->second;
+		if (g_cloneDunders && instanceCloneHook) {
+			Value cloned;
+			if (instanceCloneHook(v, cloned)) {
+				memo[old] = cloned;
+				return cloned;
+			}
+		}
 		auto fresh = std::make_shared<InstanceObject>(old->klass);
 		out = v;
 		out.ref = fresh;
@@ -128,7 +149,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		memo[oldList] = out; // registered before the elements are copied: `l.append(l)` copies to a cycle
 		auto *fresh = static_cast<ListObject *>(out.ref.get());
 		for (const auto &el : oldList->elements)
-			fresh->elements.push_back(deepCopy(el));
+			fresh->elements.push_back(element(el));
 		break;
 	}
 	case ValueType::BIGINT: {
@@ -153,7 +174,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		memo[oldDict] = out; // a dict holding itself copies to a cycle
 		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		for (const auto &[key, val] : oldDict->items)
-			fresh->items[deepCopy(key)] = deepCopy(val);
+			fresh->items[deepCopy(key)] = element(val);
 		break;
 	}
 	case ValueType::VECTOR: {
@@ -325,9 +346,14 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << "<function" << (fname.empty() ? "" : " " + fname) << ">";
 		break;
 	}
-	case ValueType::NATIVE_FUNCTION:
-		std::cout << "<native function>";
+	case ValueType::NATIVE_FUNCTION: {
+		auto &held = static_cast<NativeFunctionObject *>(v.ref.get())->held;
+		if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION) // `obj.method` read without calling it
+			std::cout << "<bound method " << static_cast<InstanceObject *>(held[0].ref.get())->klass->name << "." << static_cast<FunctionObject *>(held[1].ref.get())->name << ">";
+		else
+			std::cout << "<native function>";
 		break;
+	}
 
 	case ValueType::INSTANCE:
 		std::cout << instanceText(v);
@@ -1863,6 +1889,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_POP_JUMP_IF_FALSE";
 	case OpCode::OP_INCDEC:
 		return "OP_INCDEC";
+	case OpCode::OP_JUMP_IF_NOT_OBJECT:
+		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:

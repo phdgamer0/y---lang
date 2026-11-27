@@ -398,9 +398,9 @@ Expr *Parser::parseUnary() {
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
 			Expr *right = parsePower();
-			return setPos(new BinExpr(setPos(new NumberExpr(0, false), opToken),
-								  right, TokenType::MINUS),
-				opToken);
+			auto *neg = new BinExpr(setPos(new NumberExpr(0, false), opToken), right, TokenType::MINUS);
+			neg->unary = true;
+			return setPos(neg, opToken);
 		}
 		if (match(TokenType::AT)) {
 			Token opToken = tokens[pos - 1];
@@ -927,8 +927,7 @@ Expr *Parser::parsePrimary() {
 							}
 							if (match(TokenType::AT))
 								mode = CopyMode::REF;
-							else if (match(TokenType::DOLLAR))
-								mode = CopyMode::DEEP;
+							// a leading `$` stays part of the expression (parseUnary): `f($p is p)` copies p only, not the comparison
 							Token argStart = peek();
 							Expr *arg = parseExpr();
 							if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
