@@ -811,7 +811,7 @@ struct Linter {
 			if (l->value && l->value->type == ExprType::METHOD_CALL) {
 				auto m = static_cast<MethodCallExpr *>(l->value);
 				static const std::unordered_set<string> inPlace = {"upper", "lower", "capitalize", "casefold", "strip", "lstrip", "rstrip", "center", "ljust", "rjust",
-					"reverse", "sort", "unique", "flatten", "rotate", "shuffle", "fill"};
+					"reverse", "sort", "unique", "flatten", "rotate", "shuffle", "fill", "compact", "dedup", "intersperse", "interleave", "sort_by", "title", "swapcase", "trim", "squeeze"};
 				if (m->object && m->object->type == ExprType::VAR && inPlace.count(m->method)) {
 					const string &recv = static_cast<VarExpr *>(m->object)->name;
 					if (recv != "self" && recv != "obj" && recv != l->name && !topClasses.count(recv))
