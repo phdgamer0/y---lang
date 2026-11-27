@@ -21,7 +21,7 @@ warning[undefined-name]: 'c' is not defined
 
 warning: refs_misc.Y (3 warnings)
 2
-[2, 2]
+[3, 2]
 7
 17
 20

@@ -36,11 +36,20 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 		Chunk bootChunk;
 		ByteCodeCompiler bootCompiler(&bootChunk);
 		int passedArgs = 0;
-		// main() with no params gets no argv
-		bool mainTakesArgs = !static_cast<FunctionObject *>(mainVal.ref.get())->params.empty();
-		for (size_t i = 1; mainTakesArgs && i < scriptArgs.size(); i++) {
-			bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
-			passedArgs++;
+		// main() gets nothing; main(*args) gets the script path and each word separately;
+		// main(args) gets ONE list holding only the words after the script path (empty when there are none)
+		auto &mainParams = static_cast<FunctionObject *>(mainVal.ref.get())->params;
+		if (!mainParams.empty() && mainParams[0].isVariadic) {
+			for (size_t i = 1; i < scriptArgs.size(); i++) {
+				bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
+				passedArgs++;
+			}
+		} else if (!mainParams.empty()) {
+			std::vector<Value> words;
+			for (size_t i = 2; i < scriptArgs.size(); i++)
+				words.push_back(Value::String(scriptArgs[i]));
+			bootCompiler.emitConstant(Value::List(words), 0, 0);
+			passedArgs = 1;
 		}
 		bootCompiler.emitIdentifier(OpCode::OP_GET_VAR, "main", 0, 0);
 		bootCompiler.emitByte(OpCode::OP_CALL, 0, 0);

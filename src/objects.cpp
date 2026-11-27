@@ -32,6 +32,10 @@ Value shallowCopy(const Value &v) {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
 		return Value::Dict(oldObj->items, v.ref->typeLocked);
 	}
+	case ValueType::VECTOR: {
+		auto *oldObj = static_cast<VectorObject *>(v.ref.get());
+		return Value::Vector(oldObj->elements);
+	}
 	default:
 		return v;
 	}
@@ -770,10 +774,20 @@ bool Value::isTruthy() const {
 	}
 	if (type == ValueType::NONE || type == ValueType::NOTYPE)
 		return false;
+	if (type == ValueType::REFERENCE) { // as truthy as the target (a dead reference is NoType: false)
+		Value *t = get_ptr_safe();
+		return t && t != this && t->isTruthy();
+	}
 	return true;
 }
 
 bool Value::strictEquals(const Value &other) const {
+	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
+		Value na = Value::NoType();
+		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
+		Value b = other.type == ValueType::REFERENCE ? (other.get_ptr_safe() && other.get_ptr_safe() != &other ? *other.get_ptr_safe() : na) : other;
+		return a.strictEquals(b);
+	}
 	if (type != other.type)
 		return false;
 	switch (type) {
@@ -852,6 +866,11 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	case ValueType::PAIRED:
 		return false;
+	case ValueType::FUNCTION:
+	case ValueType::NATIVE_FUNCTION:
+	case ValueType::OVERLOAD:
+	case ValueType::CLASS:
+		return ref.get() == other.ref.get(); // callables are equal only when they are the same object
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(ref.get());
 		auto *v2 = static_cast<VectorObject *>(other.ref.get());

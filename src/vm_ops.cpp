@@ -141,6 +141,46 @@ void VM::gc_collect() {
 		}
 	}
 
+// y-- spelling of a type, for error messages
+std::string typeSpecName(ValueType t) {
+	if (t == ValueType::CLASS) return "class";
+	return std::string(typeName(t)) + (t == ValueType::NONE || t == ValueType::NOTYPE ? "" : "()");
+}
+// How well a value of type `got` fits a parameter type `want`: -1 no, else a score (exact 10).
+int typeFitScore(ValueType want, ValueType got) {
+	if (want == ValueType::NOTYPE) return 2;
+	if (want == got) return 10;
+	if (want == ValueType::FLOAT && got == ValueType::INT) return 5;
+	if (want == ValueType::FLOAT && got == ValueType::BOOL) return 3;
+	if (want == ValueType::INT && got == ValueType::BIGINT) return 8;
+	if (want == ValueType::INT && got == ValueType::BOOL) return 4;
+	return -1;
+}
+// Convert `v` in place so it fits `want`; false if it cannot. Reference arguments stay references.
+bool coerceToType(Value &v, ValueType want) {
+	if (want == ValueType::NOTYPE || v.type == want || v.type == ValueType::OMIT_MARKER)
+		return true;
+	if (v.type == ValueType::REFERENCE) {
+		Value *t = v.get_ptr_safe();
+		return t && t->type == want;
+	}
+	if (want == ValueType::FLOAT && v.type == ValueType::INT)
+		v = Value::Float((double)v.asInt());
+	else if (want == ValueType::FLOAT && v.type == ValueType::BOOL)
+		v = Value::Float(v.bVal ? 1.0 : 0.0);
+	else if (want == ValueType::INT && v.type == ValueType::FLOAT)
+		v = Value::Int((long long)v.asFloat());
+	else if (want == ValueType::INT && v.type == ValueType::BOOL)
+		v = Value::Int(v.bVal ? 1 : 0);
+	else if (want == ValueType::INT && v.type == ValueType::BIGINT)
+		return true;
+	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
+		v = Value::BigInt(v.asInt());
+	else
+		return false;
+	return true;
+}
+
 void VM::callValue(Value callee, int argCount, int line, int col) {
 		FunctionObject *function = nullptr;
 		NativeFunctionObject *nativeObj = nullptr;
@@ -180,6 +220,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				FunctionObject *bestFunc = nullptr;
 				NativeFunctionObject *bestNative = nullptr;
 				int bestScore = -1;
+				bool tied = false;
 				for (int i = (int)ov->overloads.size() - 1; i >= 0; i--) {
 					Value candVal = ov->overloads[i];
 					if (candVal.type == ValueType::FUNCTION) {
@@ -221,24 +262,21 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 								typesMatch = false;
 								break;
 							}
-							if (p.type != ValueType::NOTYPE && checkType != p.type) {
-								if (p.type == ValueType::FLOAT && checkType == ValueType::INT) {
-									currentScore += 5;
-								} else {
-									typesMatch = false;
-									break;
-								}
-							} else if (p.type != ValueType::NOTYPE && checkType == p.type) {
-								currentScore += 10;
-							} else if (p.type == ValueType::NOTYPE) {
-								currentScore += 2;
+							int fit = typeFitScore(p.type, checkType);
+							if (fit < 0) {
+								typesMatch = false;
+								break;
 							}
+							currentScore += fit;
 							paramIdx++;
 						}
 						if (typesMatch && currentScore > bestScore) {
 							bestScore = currentScore;
 							bestFunc = candidate;
 							bestNative = nullptr;
+							tied = false;
+						} else if (typesMatch && currentScore == bestScore && bestFunc) {
+							tied = true;
 						}
 					} else if (candVal.type == ValueType::NATIVE_FUNCTION) {
 						if (0 > bestScore) {
@@ -248,6 +286,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						}
 					}
 				}
+				if (tied)
+					throw TypeError("Ambiguous call: more than one overload of '" + bestFunc->name + "' fits these arguments equally well", line, col);
 				if (bestFunc) {
 					function = bestFunc;
 					found = true;
@@ -320,33 +360,71 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		vector<Value> finalArgs;
 		finalArgs.resize(function->params.size());
 		size_t argIndex = 0;
-		std::vector<bool> consumed(providedArgs.size(), false);
+		std::unordered_set<std::string> usedKeys; // keyword names that bound a parameter or went into **kwargs
+		// look up a keyword argument by name (keywords arrive as PAIRED values)
+		auto findKeyword = [&](const std::string &name) -> Value * {
+			for (auto &pa : providedArgs) {
+				if (pa.type != ValueType::PAIRED)
+					continue;
+				for (auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+					if (entry.first.asString() == name)
+						return &entry.second;
+			}
+			return nullptr;
+		};
+		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
+		auto applyMode = [&](Value v, const ParamSpec &p) {
+			if (p.mode == CopyMode::DEEP) {
+				if (v.type == ValueType::REFERENCE) {
+					Value *t = v.get_ptr_safe();
+					v = t ? *t : Value::NoType();
+				}
+				return deepCopy(v);
+			}
+			if (p.mode == CopyMode::SHALLOW)
+				return shallowCopy(v);
+			return v;
+		};
+		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
+			ValueType got = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type;
+			return TypeError("Type mismatch for '" + p.name + "': expected " + typeSpecName(p.type) + ", got " + typeSpecName(got), line, col);
+		};
+		// *args / **kwargs elements are checked one by one
+		auto checkElement = [&](Value &v, const ParamSpec &p) {
+			if (p.spec)
+				enforceType(v, p.spec, "'" + p.name + "'", line, col);
+			else if (!coerceToType(v, p.type))
+				throw typeMismatch(p, v);
+		};
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
+				if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i) + " but " + std::to_string(argCount) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
-				while (argIndex < providedArgs.size()) {
-					Value v = providedArgs[argIndex];
-					if (v.type != ValueType::PAIRED)
-						throw SyntaxError("Positional argument after keyword args",
-							line, col);
-					auto *pairObj = static_cast<PairedObject *>(v.ref.get());
-					for (const auto &entry : pairObj->pairs) {
+				for (auto &pa : providedArgs) {
+					if (pa.type != ValueType::PAIRED)
+						continue;
+					for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
+						if (usedKeys.count(entry.first.asString()))
+							continue; // already bound a named parameter
 						Value key = entry.first;
 						Value val = entry.second;
 						if (p.mode == CopyMode::DEEP) {
 							key = deepCopy(key);
 							val = deepCopy(val);
 						}
+						checkElement(val, p);
 						dict->items[key] = val;
+						usedKeys.insert(entry.first.asString());
 					}
-					consumed[argIndex] = true;
-					argIndex++;
 				}
 				argVal = Value::Dict(dict->items);
 				if (p.isConst)
 					argVal.isConst = true;
+				finalArgs[i] = argVal;
+				continue;
 			} else if (p.isVariadic) {
 				vector<Value> tupleItems;
 				while (argIndex < providedArgs.size()) {
@@ -354,12 +432,16 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						break;
 					Value v = providedArgs[argIndex];
 					if (p.mode == CopyMode::DEEP)
-						v = deepCopy(v);
+						v = applyMode(v, p);
+					checkElement(v, p);
 					tupleItems.push_back(v);
-					consumed[argIndex] = true;
 					argIndex++;
 				}
 				argVal = Value::Tuple(tupleItems);
+				if (p.isConst)
+					argVal.isConst = true;
+				finalArgs[i] = argVal;
+				continue;
 			} else {
 				bool foundValue = false;
 				if (argIndex < providedArgs.size() &&
@@ -370,78 +452,33 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 								line); // <--- EXECUTE AST
 							foundValue = true;
 						} else
-							throw ArgumentError(
+							throw MissingArgumentError(
 								"Argument '" + p.name + "' cannot be omitted.", line,
 								col);
 					} else {
-						argVal = providedArgs[argIndex];
-						if (p.mode == CopyMode::DEEP)
-							argVal = deepCopy(argVal);
-						else if (p.mode == CopyMode::SHALLOW)
-							argVal = shallowCopy(argVal);
+						argVal = applyMode(providedArgs[argIndex], p);
 						foundValue = true;
 					}
-					consumed[argIndex] = true;
 					argIndex++;
+					if (findKeyword(p.name))
+						throw TooManyArgumentsError("Argument '" + p.name + "' given twice (by position and by keyword)", line, col);
 				}
 				if (!foundValue) {
-					for (size_t k = argIndex; k < providedArgs.size(); k++) {
-						if (!consumed[k] && providedArgs[k].type == ValueType::PAIRED) {
-							auto *pairObj = static_cast<PairedObject *>(providedArgs[k].ref.get());
-							for (const auto &entry : pairObj->pairs) {
-								if (entry.first.asString() == p.name) {
-									argVal = entry.second;
-									if (p.mode == CopyMode::DEEP)
-										argVal = deepCopy(argVal);
-									else if (p.mode == CopyMode::SHALLOW)
-										argVal = shallowCopy(argVal);
-									foundValue = true;
-									consumed[k] = true;
-									break;
-								}
-							}
-						}
-						if (foundValue)
-							break;
+					if (Value *kw = findKeyword(p.name)) {
+						argVal = applyMode(*kw, p);
+						usedKeys.insert(p.name);
+						foundValue = true;
 					}
 				}
 				if (!foundValue) {
 					if (p.defaultChunk != nullptr)
 						argVal = executeDefault(p.defaultChunk, line);
 					else
-						throw ArgumentError(
+						throw MissingArgumentError(
 							"Missing required argument '" + p.name + "'", line, col);
 				}
-				if (p.type != ValueType::NOTYPE && argVal.type != p.type) {
-					bool mismatch = true;
-					if (p.type == ValueType::FLOAT &&
-						 argVal.type == ValueType::INT) {
-						argVal = Value::Float((double)argVal.asInt());
-						mismatch = false;
-					} else if (p.type == ValueType::INT &&
-								  argVal.type == ValueType::FLOAT) {
-						argVal = Value::Int((long long)argVal.asFloat());
-						mismatch = false;
-					} else if (p.type == ValueType::INT &&
-								  argVal.type == ValueType::BIGINT) {
-						mismatch = false;
-					} else if (p.type == ValueType::BIGINT &&
-								  argVal.type == ValueType::INT) {
-						argVal = Value::BigInt(argVal.asInt());
-						mismatch = false;
-					} else if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr && argVal.get_ptr_safe()->type == p.type) {
-						mismatch = false;
-					} else if (argVal.type == ValueType::OMIT_MARKER) {
-						mismatch = false;
-					}
-					if (mismatch) {
-						throw TypeError("Type mismatch for '" + p.name +
-												 "'. Expected " +
-												 std::to_string((int)p.type) + " got " +
-												 std::to_string((int)argVal.type),
-							line, col);
-					}
-				}
+				if (!coerceToType(argVal, p.type))
+					throw typeMismatch(p, argVal);
 			}
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
@@ -457,6 +494,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				argVal.isLocked = true;
 			finalArgs[i] = argVal;
 		}
+		// leftovers: extra positional values, or keywords that matched nothing
+		if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size()) + " but " + std::to_string(argCount) + " were given", line, col);
+		for (auto &pa : providedArgs)
+			if (pa.type == ValueType::PAIRED)
+				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+					if (!usedKeys.count(entry.first.asString()))
+						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + function->name + "'", line, col);
 		if (function->isCached) {
 			if (finalArgs.size() == 1) {
 				if (function->singleArgCache.count(finalArgs[0])) {
@@ -468,11 +513,6 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					stack.push_back(function->cache[finalArgs]);
 					return;
 				}
-			}
-		}
-		for (size_t k = 0; k < providedArgs.size(); k++) {
-			if (!consumed[k]) {
-				throw ArgumentError("Too many arguments or unexpected keyword argument passed.", line, col);
 			}
 		}
 		if (frame)
