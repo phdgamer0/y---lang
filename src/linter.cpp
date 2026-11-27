@@ -816,8 +816,8 @@ struct Linter {
 					const string &recv = static_cast<VarExpr *>(m->object)->name;
 					if (recv != "self" && recv != "obj" && recv != l->name && !topClasses.count(recv))
 						addFix(warn("inplace-result", "'" + m->method + "' also changes '" + recv + "' itself", m->object->line, m->object->col,
-									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `$" + recv + "." + m->method + "(...)` works on a copy", "", recv),
-							m->object->line, m->object->col, recv, "$" + recv, "work on a copy: `$" + recv + "." + m->method + "(...)`");
+									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy", "", recv),
+							m->object->line, m->object->col, recv, "($" + recv + ")", "work on a copy: `($" + recv + ")." + m->method + "(...)`");
 				}
 			}
 			expr(l->value);

@@ -73,6 +73,31 @@ done
 if $to "$ymm" -h bugfix_diag_misc.ymm >/dev/null 2>&1; then
 	echo "FAIL driver: ymm -h file.ymm (without -c) should be refused"; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# ymm explain: codes, names and numeric codes all reach the same page; unknown ones fail with a suggestion
+for what in E0012 NameError 3010000 W0018 truthiness-comparison; do
+	if ! $to "$ymm" explain $what </dev/null 2>&1 | grep -q "^[EW][0-9][0-9][0-9][0-9]: "; then
+		echo "FAIL explain: ymm explain $what"; fail=$((fail + 1))
+	else pass=$((pass + 1)); fi
+done
+if $to "$ymm" explain NameErorr >/dev/null 2>&1 || ! $to "$ymm" explain NameErorr 2>&1 | grep -q "did you mean 'NameError'"; then
+	echo "FAIL explain: unknown name should fail with a suggestion"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# every error type and lint has a written explanation
+missing="$($to "$ymm" explain | grep -o "^  [EW][0-9]*" | while read -r code; do [ "$($to "$ymm" explain $code | wc -l)" -gt 5 ] || echo $code; done | tr '\n' ' ')"
+if [ -n "$missing" ]; then
+	echo "FAIL explain: no text for $missing"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# ymm fix: applies the suggestions, the result has none left and still runs the same
+fixdir="$(mktemp -d)"
+printf 'define function main(): {\n   let s = "abc"\n   let n = 2\n   let t = s.upper()\n   if n == 2 && n != 5: { println(s, t, f"done") }\n   let unused = 1\n}\n' > "$fixdir/f.ymm"
+$to "$ymm" fix --dry-run "$fixdir/f.ymm" >/dev/null 2>&1; cp "$fixdir/f.ymm" "$fixdir/dry.ymm"
+$to "$ymm" fix "$fixdir/f.ymm" >/dev/null 2>&1
+if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let s = "abc"\n   let n = 2\n   let t = ($s).upper()\n   if n === 2 & n !== 5: { println(s, t, "done") }\n   let _unused = 1\n}')" ] ||
+	! grep -q 'n == 2 &&' "$fixdir/dry.ymm" || [ "$($to "$ymm" fix "$fixdir/f.ymm")" != "f.ymm: nothing to fix" ] ||
+	[ "$($to "$ymm" "$fixdir/f.ymm" 2>&1 </dev/null | head -1)" != "abc ABC done" ]; then
+	echo "FAIL fix: unexpected result:"; cat "$fixdir/f.ymm"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+rm -rf "$fixdir"
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
 repl="$(printf 'let x = 5\nprint("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
