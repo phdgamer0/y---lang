@@ -1484,7 +1484,7 @@ void VM::run(Chunk &chunk) {
 							if (val.isConst)
 								stack.back().isConst = true;
 						} else
-							stack.push_back(val); // inline: VM::push is a call per local read
+							push(val);
 					}
 					DISPATCH();
 				}
