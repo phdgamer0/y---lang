@@ -3,6 +3,6 @@ define function main(): {
    try: {
       throw ValueError, "passes through"
    } catch IndexError as e do: {
-      print("never")
+      println("never")
    }
 }

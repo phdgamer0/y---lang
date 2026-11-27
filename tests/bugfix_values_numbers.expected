@@ -1,3 +1,60 @@
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:233:13
+    |
+233 |   println(1 // 0)
+    |             ^^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:250:13
+    |
+250 |   println(1 % 0)
+    |             ^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:267:13
+    |
+267 |   println(1 / 0)
+    |             ^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0020 chained-comparison]: a chained comparison does not test a range
+   --> bugfix_values_numbers.Y:288:16
+    |
+288 |  println(1 < 2 < 3, 3 > 2 > 1)
+    |                ^
+    = help: `a < b < c` is `(a < b) < c`: the true/false result of the first comparison is compared with c; write `a < b & b < c`
+
+warning[W0020 chained-comparison]: a chained comparison does not test a range
+   --> bugfix_values_numbers.Y:288:27
+    |
+288 |  println(1 < 2 < 3, 3 > 2 > 1)
+    |                           ^
+    = help: `a < b < c` is `(a < b) < c`: the true/false result of the first comparison is compared with c; write `a < b & b < c`
+
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:508:15
+    |
+508 |   println(big / 0)
+    |               ^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:525:15
+    |
+525 |   println(big // 0)
+    |               ^^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+   --> bugfix_values_numbers.Y:542:15
+    |
+542 |   println(big % 0)
+    |               ^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning: bugfix_values_numbers.Y (8 warnings)
 2.0 2.5 0.30000000000000004 0.3333333333333333 1.4142135623730951 1000000.0 0.00001
 2.5 2.0 x1.5 2.5 3.0
 [1.5, 2.0] (1.0, 2.5) {"k" : 2.0}

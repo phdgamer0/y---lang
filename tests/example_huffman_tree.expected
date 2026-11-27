@@ -1,3 +1,11 @@
+warning[W0033 inconsistent-return]: this `return` gives no value, but other returns of the function do
+   --> example_huffman_tree.Y:103:13
+    |
+103 |             return
+    |             ^^^^^^
+    = help: a bare return gives None to the caller; return a value on every path, or on none
+
+warning: example_huffman_tree.Y (1 warning)
 A 1100
 B 1101
 C 100

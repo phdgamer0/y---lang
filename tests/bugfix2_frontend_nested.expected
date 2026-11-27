@@ -1,7 +1,7 @@
-error[nested-function-clash]: nested function 'speak' has the same name as a global function
+error[W0043 nested-function-clash]: nested function 'speak' has the same name as a global function
  --> bugfix2_frontend_nested.Y:4:4
   |
-4 |    define function speak(n): { print(n) }
+4 |    define function speak(n): { println(n) }
   |                    ^^^^^
   = help: rename the nested function; the global one on line 2 would get an extra overload
 

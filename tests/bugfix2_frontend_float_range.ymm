@@ -2,8 +2,8 @@
 <<replace>> "A" with "B"
 <<replace>> "B" with "A"
 define function main(): {
-   print(1e400)
-   print(1e)
+   println(1e400)
+   println(1e)
    let x = A + 1
-   print(x)
+   println(x)
 }

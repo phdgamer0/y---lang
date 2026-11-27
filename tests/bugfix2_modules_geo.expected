@@ -1,4 +1,4 @@
-warning[missing-main]: this program has no main() function
+warning[W0012 missing-main]: this program has no main() function
  --> bugfix2_modules_geo.Y:2:1
   |
 2 | let const SIDES = 4

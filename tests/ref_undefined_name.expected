@@ -1,4 +1,4 @@
-warning[undefined-name]: 'zzz' is not defined
+warning[W0002 undefined-name]: 'zzz' is not defined
  --> ref_undefined_name.Y:5:9
   |
 5 |    inc(@zzz)
@@ -6,7 +6,7 @@ warning[undefined-name]: 'zzz' is not defined
   = help: define it with `let zzz = ...` before this line
 
 warning: ref_undefined_name.Y (1 warning)
-error[NameError]: Undefined variable 'zzz'
+error[E0013 NameError]: Undefined variable 'zzz'
  --> ref_undefined_name.Y:5:4  in main()
   |
 5 |    inc(@zzz)

@@ -1,4 +1,4 @@
-error[OwnershipError]: Cannot return a reference to a local variable
+error[E0029 OwnershipError]: Cannot return a reference to a local variable
  --> return_ref_local.Y:3:4  in f()
   |
 3 |    return @z

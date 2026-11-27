@@ -9,7 +9,7 @@ destruct in-dict
 dict entry deleted
 destruct deleted
 after delete, y is NoType and x is NoType
-warning[Warning]: __destruct__ of Boom failed: ValueError: boom in destructor
+warning[E0062 Warning]: __destruct__ of Boom failed: ValueError: boom in destructor
   --> bugfix_runtime_destructors.Y:24:10
    |
 24 |          throw ValueError, "boom in destructor"

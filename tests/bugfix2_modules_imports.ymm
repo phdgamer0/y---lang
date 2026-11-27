@@ -17,14 +17,14 @@ define function missing(): {
 }
 define function main(): {
    ~ importing a built-in module again is harmless, also inside functions
-   print(f(), g(), f())
+   println(f(), g(), f())
    ~ named const imports and the module dict are constants
-   print(SIDES, area(2, 3))
-   try: { SIDES = 5 } catch ConstError as e do: { print("ConstError", e.message) }
-   try: { bugfix2_modules_geo["count"] = 5 } catch ConstError as e do: { print("ConstError", e.message) }
-   try: { bugfix2_modules_geo.extra = 1 } catch ConstError as e do: { print("ConstError", e.message) }
-   try: { bugfix2_modules_geo = 1 } catch ConstError as e do: { print("ConstError", e.message) }
-   print(bugfix2_modules_geo["count"])
+   println(SIDES, area(2, 3))
+   try: { SIDES = 5 } catch ConstError as e do: { println("ConstError", e.message) }
+   try: { bugfix2_modules_geo["count"] = 5 } catch ConstError as e do: { println("ConstError", e.message) }
+   try: { bugfix2_modules_geo.extra = 1 } catch ConstError as e do: { println("ConstError", e.message) }
+   try: { bugfix2_modules_geo = 1 } catch ConstError as e do: { println("ConstError", e.message) }
+   println(bugfix2_modules_geo["count"])
    ~ a name the module does not export is an error even if the importer has that global
-   try: { missing() } catch InvalidImportError as e do: { print("InvalidImportError", e.message) }
+   try: { missing() } catch InvalidImportError as e do: { println("InvalidImportError", e.message) }
 }

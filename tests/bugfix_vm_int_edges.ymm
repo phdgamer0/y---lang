@@ -10,30 +10,30 @@ let mn = -9223372036854775807 - 1
 define function main(): {
    let c = Counter(mx - 1)
    c.n++
-   print(c.n)
+   println(c.n)
    c.n++
-   print(c.n)
+   println(c.n)
    c.n++
-   print(c.n)
+   println(c.n)
    c.n--
-   print(c.n)
+   println(c.n)
    let d = Counter(mn + 1)
    d.n--
-   print(d.n)
+   println(d.n)
    d.n--
-   print(d.n)
+   println(d.n)
    let l = [mx, mn]
    l[0]++
    l[1]--
-   print(l)
-   print(mx + 1, mn - 1, mx * 2, mn // -1, mn % -1)
-   print(<mx, 1> + <1, 1>, <mn, 1> - <1, 1>, <mx, mx>.dot(<mx, mx>))
-   print(sum([mx, 1]), sum([mn, -1]))
+   println(l)
+   println(mx + 1, mn - 1, mx * 2, mn // -1, mn % -1)
+   println(<mx, 1> + <1, 1>, <mn, 1> - <1, 1>, <mx, mx>.dot(<mx, mx>))
+   println(sum([mx, 1]), sum([mn, -1]))
    for v in [mx, mn] do: {
       switch v: {
-         case 1 then do: { print("one") }
+         case 1 then do: { println("one") }
          default do: {
-            print("default")
+            println("default")
             break
          }
       }

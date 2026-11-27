@@ -22,23 +22,23 @@ define function h(o: Vec | None): { return 2 }
 define function main(): {
    let c = Vec(5)
    ++c
-   print(c.n)
+   println(c.n)
    let d = 3
    --d
-   print(d)
-   print(f(Sub(1)), typeof(g(Vec(2))), h(None))
-   try: { f(Other()) } catch TypeError do: { print("other rejected") }
-   try: { h(3) } catch TypeError do: { print("h rejected") }
+   println(d)
+   println(f(Sub(1)), typeof(g(Vec(2))), h(None))
+   try: { f(Other()) } catch TypeError do: { println("other rejected") }
+   try: { h(3) } catch TypeError do: { println("h rejected") }
    let v: Vec = Sub(1)
-   try: { v = Other() } catch TypeError do: { print("assign rejected") }
-   print(5e-324, 1e-310, 1e-320)
+   try: { v = Other() } catch TypeError do: { println("assign rejected") }
+   println(5e-324, 1e-310, 1e-320)
    let x = 3.14159
    let w = 10
-   print(f"[{x:{w}}] [{x:{w}.2f}]")
-   print(bigint(5), typeof(bigint(5)))
+   println(f"[{x:{w}}] [{x:{w}.2f}]")
+   println(bigint(5), typeof(bigint(5)))
    let u, t: int = 1, 2
-   try: { u = "s" } catch TypeError do: { print("u typed") }
-   try: { t = "s" } catch TypeError do: { print("t typed") }
+   try: { u = "s" } catch TypeError do: { println("u typed") }
+   try: { t = "s" } catch TypeError do: { println("t typed") }
    let a: int(7), b: str("s")
-   print(a, b, v.n)
+   println(a, b, v.n)
 }

@@ -2,41 +2,41 @@
 define function main(): {
    xs : list()[int()] = [1, 2]
    xs.append(3)
-   try: { xs.append("x") } catch TypeError do: { print("append blocked") }
-   try: { xs[0] = "y" } catch TypeError do: { print("index write blocked") }
-   try: { xs.insert(0, 1.5) } catch TypeError do: { print("insert blocked") }
+   try: { xs.append("x") } catch TypeError do: { println("append blocked") }
+   try: { xs[0] = "y" } catch TypeError do: { println("index write blocked") }
+   try: { xs.insert(0, 1.5) } catch TypeError do: { println("insert blocked") }
    xs.extend([7, 8])
-   try: { xs.extend([9, "bad"]) } catch TypeError do: { print("extend blocked, nothing added") }
-   try: { xs = [1, "z"] } catch TypeError do: { print("reassign blocked") }
-   print(xs)
+   try: { xs.extend([9, "bad"]) } catch TypeError do: { println("extend blocked, nothing added") }
+   try: { xs = [1, "z"] } catch TypeError do: { println("reassign blocked") }
+   println(xs)
    n := 5
    n = 6
-   print(n)
+   println(n)
    let d: dict()[str(), int()] = {"a": 1}
    d["b"] = 2
-   try: { d["c"] = "no" } catch TypeError do: { print("dict value blocked") }
-   try: { d[3] = 3 } catch TypeError do: { print("dict key blocked") }
-   try: { d.update({"z": "no"}) } catch TypeError do: { print("dict update blocked") }
-   print(length(d))
+   try: { d["c"] = "no" } catch TypeError do: { println("dict value blocked") }
+   try: { d[3] = 3 } catch TypeError do: { println("dict key blocked") }
+   try: { d.update({"z": "no"}) } catch TypeError do: { println("dict update blocked") }
+   println(length(d))
    grid : list()[list()[int()]] = [[1], [2]]
    grid[1].append(5)
-   try: { grid[0].append("x") } catch TypeError do: { print("nested append blocked") }
-   try: { grid.append(["x"]) } catch TypeError do: { print("nested element blocked") }
-   print(grid)
+   try: { grid[0].append("x") } catch TypeError do: { println("nested append blocked") }
+   try: { grid.append(["x"]) } catch TypeError do: { println("nested element blocked") }
+   println(grid)
    let t: tuple()[int(), str()] = (1, "a")
-   print(t)
-   try: { let u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { print("tuple order checked") }
+   println(t)
+   try: { let u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
    let s: set()[int()] = {1, 2}
-   try: { s.add("q") } catch TypeError do: { print("set add blocked") }
+   try: { s.add("q") } catch TypeError do: { println("set add blocked") }
    let f: float() = 1
-   print(f + 0.5)
+   println(f + 0.5)
    mixed : list()[int(), str()] = [1, "a"]
    mixed.append("b")
    mixed.append(2)
-   try: { mixed.append(1.5) } catch TypeError do: { print("float not in int|str") }
-   print(mixed)
-   try: { let bad: list()[int()] = [1, "oops"] } catch TypeError do: { print("bad initial value") }
+   try: { mixed.append(1.5) } catch TypeError do: { println("float not in int|str") }
+   println(mixed)
+   try: { let bad: list()[int()] = [1, "oops"] } catch TypeError do: { println("bad initial value") }
    let alias = xs
    alias.append("copy is untyped")
-   print(length(xs))
+   println(length(xs))
 }

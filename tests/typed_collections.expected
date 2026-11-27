@@ -1,16 +1,20 @@
-warning[unused-variable]: 'u' is never read
+warning[W0001 unused-variable]: 'u' is never read
   --> typed_collections.Y:28:11
    |
-28 |    try: { let u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { print("tuple order checked") }
+28 |    try: { let u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
    |               ^
    = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+28 ~    try: { let _u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
 
-warning[unused-variable]: 'bad' is never read
+warning[W0001 unused-variable]: 'bad' is never read
   --> typed_collections.Y:38:11
    |
-38 |    try: { let bad: list()[int()] = [1, "oops"] } catch TypeError do: { print("bad initial value") }
+38 |    try: { let bad: list()[int()] = [1, "oops"] } catch TypeError do: { println("bad initial value") }
    |               ^^^
    = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_bad`
+38 ~    try: { let _bad: list()[int()] = [1, "oops"] } catch TypeError do: { println("bad initial value") }
 
 warning: typed_collections.Y (2 warnings)
 append blocked

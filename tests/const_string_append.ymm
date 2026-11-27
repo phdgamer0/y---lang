@@ -4,13 +4,13 @@ define function main():{
    try:{
       G += "b"
    } catch ConstError do:{
-      print("blocked G")
+      println("blocked G")
    }
    try:{
       L += "y"
    } catch ConstError do:{
-      print("blocked L")
+      println("blocked L")
    }
-   print(G)
-   print(L)
+   println(G)
+   println(L)
 }

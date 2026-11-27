@@ -1,5 +1,5 @@
 start
-error[ValueError]: from compiled
+error[E0023 ValueError]: from compiled
  --> bugfix_transpiler_files.Y:3:4  in fail()
   |
 3 |    throw ValueError, "from compiled"

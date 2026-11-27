@@ -5,53 +5,53 @@ import Math
 define function main(): {
 	~ ---- sorted / reversed
 	let xs = [3, 1, 2]
-	print(sorted(xs), xs, sorted(xs, true), sorted((5, 4)), sorted({3, 1, 2}), sorted("cab"), sorted(3...6), sorted([]), sorted(["b", "a"]))
-	print(reversed(xs), reversed((1, 2)), reversed("abc"), reversed(1...4), reversed([]))
-	try: { sorted(5) } catch TypeError as e do: { print(e.message) }
-	try: { sorted() } catch MissingArgumentError as e do: { print(e.message) }
-	try: { sorted(xs, 1) } catch TypeError as e do: { print(e.message) }
-	try: { reversed(None) } catch TypeError as e do: { print(e.message) }
+	println(sorted(xs), xs, sorted(xs, true), sorted((5, 4)), sorted({3, 1, 2}), sorted("cab"), sorted(3...6), sorted([]), sorted(["b", "a"]))
+	println(reversed(xs), reversed((1, 2)), reversed("abc"), reversed(1...4), reversed([]))
+	try: { sorted(5) } catch TypeError as e do: { println(e.message) }
+	try: { sorted() } catch MissingArgumentError as e do: { println(e.message) }
+	try: { sorted(xs, 1) } catch TypeError as e do: { println(e.message) }
+	try: { reversed(None) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- enumerate / zip
-	print(enumerate(["a", "b"]), enumerate("xy", 5), enumerate([]), enumerate(7...9))
-	print(zip([1, 2, 3], "ab"), zip([1], [2], [3]), zip((1, 2)), zip([], [1]))
-	try: { enumerate(3) } catch TypeError as e do: { print(e.message) }
-	try: { enumerate([1], "a") } catch TypeError as e do: { print(e.message) }
-	try: { zip() } catch MissingArgumentError as e do: { print(e.message) }
-	try: { zip([1], 2) } catch TypeError as e do: { print(e.message) }
+	println(enumerate(["a", "b"]), enumerate("xy", 5), enumerate([]), enumerate(7...9))
+	println(zip([1, 2, 3], "ab"), zip([1], [2], [3]), zip((1, 2)), zip([], [1]))
+	try: { enumerate(3) } catch TypeError as e do: { println(e.message) }
+	try: { enumerate([1], "a") } catch TypeError as e do: { println(e.message) }
+	try: { zip() } catch MissingArgumentError as e do: { println(e.message) }
+	try: { zip([1], 2) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- any / all
-	print(any([0, "", 3]), any([]), any([0, None]), all([1, "a"]), all([]), all([1, 0]), any((0, 0)), all({1}))
-	try: { any(5) } catch TypeError as e do: { print(e.message) }
-	try: { all() } catch MissingArgumentError as e do: { print(e.message) }
+	println(any([0, "", 3]), any([]), any([0, None]), all([1, "a"]), all([]), all([1, 0]), any((0, 0)), all({1}))
+	try: { any(5) } catch TypeError as e do: { println(e.message) }
+	try: { all() } catch MissingArgumentError as e do: { println(e.message) }
 
 	~ ---- abs / round / clamp / divmod
 	let big = 2 ** 70
-	print(abs(-5), abs(5), abs(-2.5), abs(0), abs(0 - big) === big, abs(big) === big)
-	try: { abs("x") } catch TypeError as e do: { print(e.message) }
-	print(round(2.5), round(-2.5), round(3.49), round(7), round(2.567, 2), round(2.5, 0), round(1234.5, -2), round(7, 2), round(0.0 - 0.5))
-	try: { round(Math.NAN) } catch ValueError as e do: { print(e.message) }
-	try: { round(2.5, 1.5) } catch TypeError as e do: { print(e.message) }
-	try: { round() } catch MissingArgumentError as e do: { print(e.message) }
-	print(clamp(15, 0, 10), clamp(-1, 0, 10), clamp(5, 0, 10), clamp(0.5, 0, 1), clamp(2.5, 0, 1))
-	try: { clamp(1, 5, 0) } catch ValueError as e do: { print(e.message) }
-	try: { clamp(1, 0) } catch MissingArgumentError as e do: { print(e.message) }
-	try: { clamp("a", 0, 1) } catch TypeError as e do: { print(e.message) }
-	print(divmod(17, 5), divmod(-17, 5), divmod(17, -5), divmod(-17, -5), divmod(5.5, 2), divmod(-5.5, 2), divmod(0, 3))
-	try: { divmod(1, 0) } catch MathError as e do: { print(e.message) }
-	try: { divmod(1.0, 0) } catch MathError as e do: { print(e.message) }
-	try: { divmod("a", 1) } catch TypeError as e do: { print(e.message) }
+	println(abs(-5), abs(5), abs(-2.5), abs(0), abs(0 - big) === big, abs(big) === big)
+	try: { abs("x") } catch TypeError as e do: { println(e.message) }
+	println(round(2.5), round(-2.5), round(3.49), round(7), round(2.567, 2), round(2.5, 0), round(1234.5, -2), round(7, 2), round(0.0 - 0.5))
+	try: { round(Math.NAN) } catch ValueError as e do: { println(e.message) }
+	try: { round(2.5, 1.5) } catch TypeError as e do: { println(e.message) }
+	try: { round() } catch MissingArgumentError as e do: { println(e.message) }
+	println(clamp(15, 0, 10), clamp(-1, 0, 10), clamp(5, 0, 10), clamp(0.5, 0, 1), clamp(2.5, 0, 1))
+	try: { clamp(1, 5, 0) } catch ValueError as e do: { println(e.message) }
+	try: { clamp(1, 0) } catch MissingArgumentError as e do: { println(e.message) }
+	try: { clamp("a", 0, 1) } catch TypeError as e do: { println(e.message) }
+	println(divmod(17, 5), divmod(-17, 5), divmod(17, -5), divmod(-17, -5), divmod(5.5, 2), divmod(-5.5, 2), divmod(0, 3))
+	try: { divmod(1, 0) } catch MathError as e do: { println(e.message) }
+	try: { divmod(1.0, 0) } catch MathError as e do: { println(e.message) }
+	try: { divmod("a", 1) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- chr / ord / repr
-	print(chr(65), chr(97), chr(48), chr(233), chr(8364), chr(128512), ord("A"), ord("a"), ord("é"), ord("€"), ord(chr(128512)))
-	print(chr(ord("x") + 1), length(chr(8364)))
-	try: { chr(-1) } catch ValueError as e do: { print(e.message) }
-	try: { chr(1114112) } catch ValueError as e do: { print(e.message) }
-	try: { chr(55296) } catch ValueError as e do: { print(e.message) }
-	try: { chr("a") } catch TypeError as e do: { print(e.message) }
-	try: { ord("") } catch ValueError as e do: { print(e.message) }
-	try: { ord("ab") } catch ValueError as e do: { print(e.message) }
-	try: { ord(65) } catch TypeError as e do: { print(e.message) }
-	print(repr("hi"), repr("a\"b\\c\nd\te"), repr(5), repr(2.5), repr([1, "a", [2]]), repr(None), repr(true), repr((1, "x")), repr({"k": "v"}))
-	print(length(repr("abc")))
+	println(chr(65), chr(97), chr(48), chr(233), chr(8364), chr(128512), ord("A"), ord("a"), ord("é"), ord("€"), ord(chr(128512)))
+	println(chr(ord("x") + 1), length(chr(8364)))
+	try: { chr(-1) } catch ValueError as e do: { println(e.message) }
+	try: { chr(1114112) } catch ValueError as e do: { println(e.message) }
+	try: { chr(55296) } catch ValueError as e do: { println(e.message) }
+	try: { chr("a") } catch TypeError as e do: { println(e.message) }
+	try: { ord("") } catch ValueError as e do: { println(e.message) }
+	try: { ord("ab") } catch ValueError as e do: { println(e.message) }
+	try: { ord(65) } catch TypeError as e do: { println(e.message) }
+	println(repr("hi"), repr("a\"b\\c\nd\te"), repr(5), repr(2.5), repr([1, "a", [2]]), repr(None), repr(true), repr((1, "x")), repr({"k": "v"}))
+	println(length(repr("abc")))
 }

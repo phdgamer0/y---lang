@@ -1,4 +1,4 @@
-error[SyntaxError]: Expected expression
+error[E0008 SyntaxError]: Expected expression
  --> bugfix_imports_mod_syntax.Y:3:9
   |
 3 | let x = = 2

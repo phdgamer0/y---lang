@@ -1,4 +1,4 @@
-warning[undefined-name]: 'SomeUnknownName' is not defined
+warning[W0002 undefined-name]: 'SomeUnknownName' is not defined
  --> bugfix2_frontend_unknown_throw.Y:2:33
   |
 2 | define function main(): { throw SomeUnknownName, "x" }
@@ -6,7 +6,7 @@ warning[undefined-name]: 'SomeUnknownName' is not defined
   = help: define it with `let SomeUnknownName = ...` before this line
 
 warning: bugfix2_frontend_unknown_throw.Y (1 warning)
-error[NameError]: Undefined variable 'SomeUnknownName'
+error[E0013 NameError]: Undefined variable 'SomeUnknownName'
  --> bugfix2_frontend_unknown_throw.Y:2:33  in main()
   |
 2 | define function main(): { throw SomeUnknownName, "x" }

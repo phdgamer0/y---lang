@@ -1,7 +1,7 @@
 ~ no-compile: two main() are a compile error (the program does not start)
 define function main(): {
-   print("first")
+   println("first")
 }
 define function main(): {
-   print("second")
+   println("second")
 }

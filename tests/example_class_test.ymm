@@ -97,5 +97,5 @@ define class NAME: {
 }
 define function main():{
    let n = NAME()
-   print(n.other_stuff)
+   println(n.other_stuff)
 }

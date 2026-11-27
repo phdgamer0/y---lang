@@ -50,23 +50,23 @@ define class Conn: {
    #protected:
 }
 define function take($c): { return c.name }
-define function boom(): { print("right side evaluated") return true }
+define function boom(): { println("right side evaluated") return true }
 define function main(): {
    let s = Sig(true)
-   print(s nand true, s nor false, true nand s, false nor s)
-   print(false nand boom(), true nor boom())
-   print(true nand true, false nor false)
-   print(-Both(), -OnlyR())
-   try: { print(-Plain()) } catch TypeError as e do: { print(e.message) }
-   try: { print(-"a") } catch TypeError as e do: { print(e.message) }
+   println(s nand true, s nor false, true nand s, false nor s)
+   println(false nand boom(), true nor boom())
+   println(true nand true, false nor false)
+   println(-Both(), -OnlyR())
+   try: { println(-Plain()) } catch TypeError as e do: { println(e.message) }
+   try: { println(-"a") } catch TypeError as e do: { println(e.message) }
    try: { let p = Plain()
-      p++ } catch TypeError as e do: { print(e.message) }
-   try: { print(Arity(1, 2)) } catch Error as e do: { print(e.message) }
-   try: { print(Arity(1) - Arity(2)) } catch Error as e do: { print(e.message) }
-   try: { print(Arity(1).two(1)) } catch Error as e do: { print(e.message) }
-   try: { print(Arity(1).two(1, 2, 3)) } catch Error as e do: { print(e.message) }
+      p++ } catch TypeError as e do: { println(e.message) }
+   try: { println(Arity(1, 2)) } catch Error as e do: { println(e.message) }
+   try: { println(Arity(1) - Arity(2)) } catch Error as e do: { println(e.message) }
+   try: { println(Arity(1).two(1)) } catch Error as e do: { println(e.message) }
+   try: { println(Arity(1).two(1, 2, 3)) } catch Error as e do: { println(e.message) }
    let t = Text()
-   print(string(t), f"{t}", t)
+   println(string(t), f"{t}", t)
    let c = Conn("solo")
-   print((take(c)), ($c).name, ($[c])[0].name, ($({"k": c}))["k"].name)
+   println((take(c)), ($c).name, ($[c])[0].name, ($({"k": c}))["k"].name)
 }

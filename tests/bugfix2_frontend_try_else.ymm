@@ -1,4 +1,4 @@
 ~ no-compile: else without a catch
 define function main(): {
-   try: { print(1) } else do: { print(2) }
+   try: { println(1) } else do: { println(2) }
 }

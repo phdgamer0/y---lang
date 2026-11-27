@@ -108,37 +108,37 @@ define class Color: inherits Enum: {
 }
 define function main(): {
    let a = Add()
-   print(a.add(1), a.add("s"), a.add(1.5), a.add([1]))
+   println(a.add(1), a.add("s"), a.add(1.5), a.add([1]))
    let o = Over()
-   print(o.m(1), o.m(2.5), o.m(K()))
-   try: { Plain(5) } catch TooManyArgumentsError as e do: { print(e.message) }
-   try: { Secret() } catch AccessError do: { print("private constructor") }
-   print(Secret.make().v)
-   try: { Guarded() } catch AccessError do: { print("protected constructor") }
-   print(GuardedKid().v)
+   println(o.m(1), o.m(2.5), o.m(K()))
+   try: { Plain(5) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { Secret() } catch AccessError do: { println("private constructor") }
+   println(Secret.make().v)
+   try: { Guarded() } catch AccessError do: { println("protected constructor") }
+   println(GuardedKid().v)
    let n = NoCtor()
-   print(n.items, n.tag)
+   println(n.items, n.tag)
    let k = Kid(3)
-   print(k.n, k.base_tag, k.kid_tag)
+   println(k.n, k.base_tag, k.kid_tag)
    let k2 = Kid(4)
-   print(k2.kid_tag)
+   println(k2.kid_tag)
    try: {
       define class C: inherits A, B: {
          #public:
          #protected:
          #private:
       }
-      print(C.__mro__)
-   } catch TypeError do: { print("inconsistent MRO") }
+      println(C.__mro__)
+   } catch TypeError do: { println("inconsistent MRO") }
    define class Diamond: inherits B, A: {
       #public:
       #protected:
       #private:
    }
-   print(Diamond.__mro__)
+   println(Diamond.__mro__)
    let g = T(5).get
-   print(g())
-   try: { print(T.get()) } catch AttributeError do: { print("needs an instance") }
-   try: { Color.PURPLE = 5 } catch ConstError do: { print("no new member") }
-   print(Color.names())
+   println(g())
+   try: { println(T.get()) } catch AttributeError do: { println("needs an instance") }
+   try: { Color.PURPLE = 5 } catch ConstError do: { println("no new member") }
+   println(Color.names())
 }

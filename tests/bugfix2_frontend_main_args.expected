@@ -1,7 +1,7 @@
-error[MissingArgumentError]: Missing required argument 'a'
+error[E0020 MissingArgumentError]: Missing required argument 'a'
  --> bugfix2_frontend_main_args.Y:2:1
   |
-2 | define function main(prog, a, b): { print(a) }
+2 | define function main(prog, a, b): { println(a) }
   | ^^^^^^
   = note: MissingArgumentError (code -3040100): a required argument was not passed
 

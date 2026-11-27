@@ -1,4 +1,4 @@
-error[CircularImportError]: Circular import detected: bugfix2_modules_even.Y
+error[E0042 CircularImportError]: Circular import detected: bugfix2_modules_even.Y
  --> bugfix2_modules_odd.Y:2
   |
 2 | import "bugfix2_modules_even.Y"

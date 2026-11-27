@@ -1,4 +1,4 @@
-error[ModuleNotFoundError]: Unknown module 'Mth'
+error[E0041 ModuleNotFoundError]: Unknown module 'Mth'
  --> bugfix_diag_import_typo.Y:1
   |
 1 | import Mth

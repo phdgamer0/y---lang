@@ -1,5 +1,5 @@
 ~ a method the value's type does not have: the message names the type
 define function main(): {
    let n = 5
-   print(n.rjust(3))
+   println(n.rjust(3))
 }

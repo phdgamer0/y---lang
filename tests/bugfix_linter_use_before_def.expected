@@ -1,4 +1,4 @@
-warning[use-before-definition]: 'make_table' is called before it is defined
+warning[W0007 use-before-definition]: 'make_table' is called before it is defined
  --> bugfix_linter_use_before_def.Y:2:13
   |
 2 | let table = make_table()
@@ -6,7 +6,7 @@ warning[use-before-definition]: 'make_table' is called before it is defined
   = help: functions are not hoisted: move `define function make_table` (line 3) above this line
 
 warning: bugfix_linter_use_before_def.Y (1 warning)
-error[NameError]: Undefined variable 'make_table'
+error[E0013 NameError]: Undefined variable 'make_table'
  --> bugfix_linter_use_before_def.Y:2:13
   |
 2 | let table = make_table()

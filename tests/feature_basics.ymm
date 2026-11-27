@@ -4,16 +4,16 @@ define function main(args): {
    let x = 5
    let y = 2.5
    let s = "hi"
-   print(add(x, 3))
-   print(fib(15))
-   print(x * y)
-   print(f"{s} there {x}")
+   println(add(x, 3))
+   println(fib(15))
+   println(x * y)
+   println(f"{s} there {x}")
    let i = 0
-   while i < 3 do: { print(i) i++ }
-   for let j = 0 if j < 3 then j++ do: { print(j*j) }
+   while i < 3 do: { println(i) i++ }
+   for let j = 0 if j < 3 then j++ do: { println(j*j) }
    do: { i-- } while i > 0
-   print(i)
-   print("big" if x > 3 else "small")
-   print(2 ** 10, 7 // 2, 7 % 3, 2**70)
-   print(x === 5 and not (y < 1))
+   println(i)
+   println("big" if x > 3 else "small")
+   println(2 ** 10, 7 // 2, 7 % 3, 2**70)
+   println(x === 5 and not (y < 1))
 }

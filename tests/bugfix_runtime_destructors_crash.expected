@@ -1,10 +1,10 @@
 destruct global
 destruct local
-error[IndexError]: List index out of range
-  --> bugfix_runtime_destructors_crash.Y:17:12  in main()
+error[E0031 IndexError]: List index out of range
+  --> bugfix_runtime_destructors_crash.Y:17:14  in main()
    |
-17 |    print(_l[5])
-   |            ^
+17 |    println(_l[5])
+   |              ^
    = note: IndexError (code -3080000): an index is out of range
 
 Program crashed: error code -3080000, process exit status 1

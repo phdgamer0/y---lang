@@ -4,10 +4,10 @@ define function rec(@n, k): { if k == 0: return n  n = n + k  return rec(@n, k-1
 define function dangling() -> @int(): { let z = 5 return z }
 define function main(*_): {
   let l = []
-  push(@l, 1) push(@l, 2) print(l)
-  let n = 0 print(rec(@n, 10)) print(n)
-  let r = dangling() print(r)
+  push(@l, 1) push(@l, 2) println(l)
+  let n = 0 println(rec(@n, 10)) println(n)
+  let r = dangling() println(r)
   let q = @n
-  print(q)
-  print(s)
+  println(q)
+  println(s)
 }

@@ -17,23 +17,23 @@ define function main(): {
    let const nest = [[1]]
    let const o = C()
    let w = [1]
-   try: { l.append(2) } catch ConstError do: { print("1 ok: append") }
-   try: { l[0] = 5 } catch ConstError do: { print("2 ok: index set") }
-   try: { d["k"] = 2 } catch ConstError do: { print("3 ok: dict set") }
-   try: { n += 1 } catch ConstError do: { print("4 ok: +=") }
-   try: { n++ } catch ConstError do: { print("5 ok: ++") }
-   try: { l[0]++ } catch ConstError do: { print("6 ok: index ++") }
-   try: { nest[0].append(2) } catch ConstError do: { print("7 ok: nested") }
-   try: { o.v = 5 } catch ConstError do: { print("8 ok: property") }
-   try: { g(@w) } catch ConstError do: { print("9 ok: @const param append") }
-   try: { h(w) } catch ConstError do: { print("10 ok: const copy param append") }
-   try: { gi(@w) } catch ConstError do: { print("11 ok: @const param index") }
-   try: { gg() } catch ConstError do: { print("12 ok: const global in function") }
-   try: { l.clear() } catch ConstError do: { print("13 ok: clear") }
-   try: { l.sort() } catch ConstError do: { print("14 ok: sort") }
-   try: { l.reverse() } catch ConstError do: { print("15 ok: reverse") }
-   try: { l.pop() } catch ConstError do: { print("16 ok: pop") }
-   try: { l += [3] } catch ConstError do: { print("17 ok: list +=") }
-   try: { let r = @l  r = [7] } catch ConstError do: { print("18 ok: ref to const") }
-   print(l, d, n, nest, o.v, w, G)
+   try: { l.append(2) } catch ConstError do: { println("1 ok: append") }
+   try: { l[0] = 5 } catch ConstError do: { println("2 ok: index set") }
+   try: { d["k"] = 2 } catch ConstError do: { println("3 ok: dict set") }
+   try: { n += 1 } catch ConstError do: { println("4 ok: +=") }
+   try: { n++ } catch ConstError do: { println("5 ok: ++") }
+   try: { l[0]++ } catch ConstError do: { println("6 ok: index ++") }
+   try: { nest[0].append(2) } catch ConstError do: { println("7 ok: nested") }
+   try: { o.v = 5 } catch ConstError do: { println("8 ok: property") }
+   try: { g(@w) } catch ConstError do: { println("9 ok: @const param append") }
+   try: { h(w) } catch ConstError do: { println("10 ok: const copy param append") }
+   try: { gi(@w) } catch ConstError do: { println("11 ok: @const param index") }
+   try: { gg() } catch ConstError do: { println("12 ok: const global in function") }
+   try: { l.clear() } catch ConstError do: { println("13 ok: clear") }
+   try: { l.sort() } catch ConstError do: { println("14 ok: sort") }
+   try: { l.reverse() } catch ConstError do: { println("15 ok: reverse") }
+   try: { l.pop() } catch ConstError do: { println("16 ok: pop") }
+   try: { l += [3] } catch ConstError do: { println("17 ok: list +=") }
+   try: { let r = @l  r = [7] } catch ConstError do: { println("18 ok: ref to const") }
+   println(l, d, n, nest, o.v, w, G)
 }

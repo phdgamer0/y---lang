@@ -7,15 +7,15 @@ import System
 import Random
 import Vector
 define function main():{
-   print(Math.Sqrt(16))
-   print(Math.Abs(-3))
-   print(Time.Now() > 0)
-   print(Regex.match("a+b", "aaab"))
-   print(Os.Exists("/nonexistent", "x"))
-   print(typeof(Random))
-   print(typeof(Os))
-   print(typeof(System))
-   print(<1,2> + <3,4>)
-   print(int("42") + 1)
-   print(length([1,2,3]))
+   println(Math.Sqrt(16))
+   println(Math.Abs(-3))
+   println(Time.Now() > 0)
+   println(Regex.match("a+b", "aaab"))
+   println(Os.Exists("/nonexistent", "x"))
+   println(typeof(Random))
+   println(typeof(Os))
+   println(typeof(System))
+   println(<1,2> + <3,4>)
+   println(int("42") + 1)
+   println(length([1,2,3]))
 }

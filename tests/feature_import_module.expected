@@ -1,8 +1,8 @@
-error[AttributeError]: 'Math' object has no attribute 'sqrt'
- --> feature_import_module.Y:3:14  in main()
+error[E0015 AttributeError]: 'Math' object has no attribute 'sqrt'
+ --> feature_import_module.Y:3:16  in main()
   |
-3 |    print(Math.sqrt(16))
-  |              ^
+3 |    println(Math.sqrt(16))
+  |                ^
   = note: AttributeError (code -3020000): an object has no such field or method
   = help: did you mean 'Sqrt'?
 

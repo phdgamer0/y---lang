@@ -1,24 +1,24 @@
 ~ no-compile: every function below holds exactly one syntax error that must be reported with a clear message
 <<replace>> "MA" with "MB"
 <<replace>> "MB" with "MA"
-print("statement at the top level")
+println("statement at the top level")
 define function f_macro(): {
-   print(MA)
+   println(MA)
 }
 define function f_paren(): {
-   print(f_macro(1, 2
+   println(f_macro(1, 2
 }
 define function f_semi(): {
    let a = 1; let b = 2
 }
 define function f_in(): {
-   print(1 in [1, 2])
+   println(1 in [1, 2])
 }
 define function f_else(): {
-   if true: { print(1) } else: { print(2) } else: { print(3) }
+   if true: { println(1) } else: { println(2) } else: { println(3) }
 }
 define function f_elif(): {
-   if true: { print(1) } elif: { print(2) }
+   if true: { println(1) } elif: { println(2) }
 }
 define function f_assign_call(): {
    max(1, 2) = 5
@@ -27,10 +27,10 @@ define function f_let_prop(): {
    let b.color = "red"
 }
 define function f_dup(a, a): {
-   print(a)
+   println(a)
 }
 define function f_kw(): {
-   print(f_dup(a = 1, 2))
+   println(f_dup(a = 1, 2))
 }
 define function f_hyphen(): {
    let my-var = 1
@@ -39,25 +39,25 @@ define function f_self(): {
    let self = 1
 }
 define function f_hex(): {
-   print(0x)
+   println(0x)
 }
 define function f_esc(): {
-   print("bad \xZZ escape")
+   println("bad \xZZ escape")
 }
 define function f_fstr_empty(): {
-   print(f"empty {} expression")
+   println(f"empty {} expression")
 }
 define function f_fstr_pos(): {
-   print(f"ok {1 + } here")
+   println(f"ok {1 + } here")
 }
 define function f_fstr_brace(): {
-   print(f"single } brace")
+   println(f"single } brace")
 }
 define function f_colon(): {
-   if true { print(1) }
+   if true { println(1) }
 }
 define function f_range(): {
-   print(3 is in 1...5)
+   println(3 is in 1...5)
 }
 define function f_ascii(): {
    let café = 1

@@ -13,21 +13,21 @@ define function churn(n): {
 }
 define function main(): {
    let bm = Node(1).bump
-   print(bm())
+   println(bm())
    for i in 0..30000 do: { churn(2) }
-   print(bm(), bm())
+   println(bm(), bm())
    let l = [1, 2]
    l.append(l)
    let c = $l
-   print(length(c), c[2] === c, c !== l)
+   println(length(c), c[2] === c, c !== l)
    let d = {"a" : 1}
    d["self"] = d
    let e = $d
-   print(length(e), e["self"] === e)
-   print(l === c, l === $l)
-   try: { l.flatten() } catch ValueError do: { print("flatten cycle") }
+   println(length(e), e["self"] === e)
+   println(l === c, l === $l)
+   try: { l.flatten() } catch ValueError do: { println("flatten cycle") }
    let n = Node(7)
    let s = {n}
-   print(length(s), n is in s)
-   print(Node(1).bump())
+   println(length(s), n is in s)
+   println(Node(1).bump())
 }

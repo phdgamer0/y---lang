@@ -1,7 +1,7 @@
-error[SyntaxError]: 'else' after 'try' needs at least one 'catch' block
+error[E0008 SyntaxError]: 'else' after 'try' needs at least one 'catch' block
  --> bugfix2_frontend_try_else.Y:3:4
   |
-3 |    try: { print(1) } else do: { print(2) }
+3 |    try: { println(1) } else do: { println(2) }
   |    ^^^
   = help: add `catch Error do: { ... }` after the try block
 

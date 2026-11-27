@@ -28,12 +28,12 @@ define function main(): {
    for i in 0..40000 do: {
       total += cycle(i) % 2
    }
-   print(total, Node.keep.v, held.items[0].v, r)
+   println(total, Node.keep.v, held.items[0].v, r)
    ~ map callbacks allocate while the result list only lives in the native
    let big = [0]
    for i in 0..60000 do: { big.append(i) }
    let m = big.map(define lambda function(x): { return [x, x + 1] })
    let bad = 0
    for p in m do: { if length(p) != 2: { bad += 1 } }
-   print(bad, m[5])
+   println(bad, m[5])
 }

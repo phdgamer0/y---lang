@@ -5,7 +5,7 @@ define class Res: {
          let self.n = n
       }
       define function __destruct__():{
-         print("destruct", self.n)
+         println("destruct", self.n)
       }
    #private:
    #protected:
@@ -14,5 +14,5 @@ let g = Res("global")
 define function main(): {
    let _local = Res("local")
    let _l = [1]
-   print(_l[5])
+   println(_l[5])
 }

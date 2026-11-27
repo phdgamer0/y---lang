@@ -1,3 +1,11 @@
+warning[W0025 unused-import]: 'Math' is imported but never used
+ --> bugfix2_modules_imports.Y:2:1
+  |
+2 | import Math
+  |        ^^^^
+  = help: remove the import, or use the name
+
+warning: bugfix2_modules_imports.Y (1 warning)
 2.0 3.0 2.0
 4 6
 ConstError Cannot assign to const variable 'SIDES'

@@ -12,18 +12,18 @@ define function main(): {
    let dir = Os.Cwd()
    Os.MkDir("bugfix2_io_dir")
    Os.Make("bugfix2_io_dir", "a.txt")
-   try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { print("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
-   try: { Os.Remove("bugfix2_io_dir") } catch IOError as e do: { print("IOError", Os.IsDir("bugfix2_io_dir")) }
+   try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
+   try: { Os.Remove("bugfix2_io_dir") } catch IOError as e do: { println("IOError", Os.IsDir("bugfix2_io_dir")) }
    let f = FileStream.Open("bugfix2_io_dir/a.txt")
-   try: { f.ReadLines("x") } catch TypeError as e do: { print("TypeError", e.message) }
-   try: { f.Write("a", "b") } catch TypeError as e do: { print("TypeError", e.message) }
+   try: { f.ReadLines("x") } catch TypeError as e do: { println("TypeError", e.message) }
+   try: { f.Write("a", "b") } catch TypeError as e do: { println("TypeError", e.message) }
    f.Write("a", true)
-   print(f.ReadLines(true))
+   println(f.ReadLines(true))
    f.Close()
    f.Close()
-   print(f.IsOpen())
+   println(f.IsOpen())
    Os.RmDir("bugfix2_io_dir", true)
-   try: { Regex.match("*", "x") } catch Error as e do: { print(e.message) }
+   try: { Regex.match("*", "x") } catch Error as e do: { println(e.message) }
    let q = Quiet()
-   print(q.line, q.col)
+   println(q.line, q.col)
 }

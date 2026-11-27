@@ -6,9 +6,9 @@ define function quiet(): {
    return 41
 }
 define function main(): {
-   print("start")
+   println("start")
    noisy()
-   print("middle", quiet() + 1)
+   println("middle", quiet() + 1)
    noisy()
-   print("end")
+   println("end")
 }

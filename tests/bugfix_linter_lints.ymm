@@ -20,7 +20,7 @@ define class Box: {
 }
 define function bare(): {
    return
-   print("never")
+   println("never")
 }
 define function branches(n): {
    if n > 0: {
@@ -28,7 +28,7 @@ define function branches(n): {
    } else: {
       throw ValueError, "no"
    }
-   print("never")
+   println("never")
 }
 define function countdown(): {
    let i = 3
@@ -49,13 +49,13 @@ define function takes(length, items): {
 }
 define function loops(x): {
    switch x: {
-      case 1 then do: { print("one") }
-      default do: { print("other") }
+      case 1 then do: { println("one") }
+      default do: { println("other") }
    }
 }
 define function loops_ok(x): {
    switch x: {
-      case 1 then do: { print("one") x = 0 }
+      case 1 then do: { println("one") x = 0 }
       default do: { break }
    }
 }
@@ -66,15 +66,15 @@ define function useless(n): {
    return n
 }
 define function solo(): {
-   if true: { print("always") }
+   if true: { println("always") }
 }
 define function catches(): {
-   try: { print(1) } catch ValueError then do: { print("v") } catch Both do: { print("both") }
+   try: { println(1) } catch ValueError then do: { println("v") } catch Both do: { println("both") }
 }
 define function main(args): {
    let b = Box([1, 2])
    let l = [1, 2]
    l[0] = l[0]
-   print(b.v, l, solo(), length(args))
+   println(b.v, l, solo(), length(args))
    return
 }

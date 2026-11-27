@@ -4,5 +4,5 @@ define function f() -> @int():{
 }
 define function main():{
    let r = f()
-   print(r)
+   println(r)
 }

@@ -54,7 +54,7 @@ define class Box: {
    #public:
       define function __construct__(v): { let self.v = v }
       define function __copy__(): {
-         print("copy hook")
+         println("copy hook")
          return Box(self.v)
       }
    #protected:
@@ -84,57 +84,57 @@ define class Eq: {
 }
 define function main(): {
    let n = N(5)
-   print(-n)
-   print(!!n)
-   print(n ^ n)
+   println(-n)
+   println(!!n)
+   println(n ^ n)
    n += 4
-   print(n)
+   println(n)
    let c = Counter()
    c++
    c++
-   print(c.n)
+   println(c.n)
    let p = Plain(1)
-   try: { print(p + 1) } catch TypeError as e do: { print(e.message) }
-   try: { print(5 * p) } catch TypeError do: { print("5 * p") }
-   try: { print(-p) } catch TypeError do: { print("-p") }
-   print("text " + p)
+   try: { println(p + 1) } catch TypeError as e do: { println(e.message) }
+   try: { println(5 * p) } catch TypeError do: { println("5 * p") }
+   try: { println(-p) } catch TypeError do: { println("-p") }
+   println("text " + p)
    let b = Bag()
-   print(2 is in b, 9 is in b, 2 is not in b, 9 is not in b)
+   println(2 is in b, 9 is in b, 2 is not in b, 9 is not in b)
    let g = Gap()
-   print(2 is in g, 9 is in g, 2 is not in g, 9 is not in g)
-   print(p)
-   print(string(p), f"{p}", string(n), f"{n}")
-   try: { print(Loud()) } catch ValueError do: { print("display error escapes") }
-   print(list(Row()))
+   println(2 is in g, 9 is in g, 2 is not in g, 9 is not in g)
+   println(p)
+   println(string(p), f"{p}", string(n), f"{n}")
+   try: { println(Loud()) } catch ValueError do: { println("display error escapes") }
+   println(list(Row()))
 
    let x = Box(1)
    let y = x
-   print(y.v)
+   println(y.v)
    let h = Holder()
    let h2 = $h
    h2.items.append(2)
-   print(h.items, h2.items, h is h2)
+   println(h.items, h2.items, h is h2)
    let t = (1, [2])
    let t2 = $t
-   print(t2, t is t2)
+   println(t2, t is t2)
    let objs = [Holder()]
    let objs2 = $objs
    objs2[0].items.append(9)
-   print(objs[0].items, objs2[0].items)
-   print(h.__class_name__, Holder.__class_name__)
-   try: { print((1).__parents__) } catch AttributeError do: { print("not an object") }
-   try: { print([1].__function_names__) } catch AttributeError do: { print("not an object either") }
+   println(objs[0].items, objs2[0].items)
+   println(h.__class_name__, Holder.__class_name__)
+   try: { println((1).__parents__) } catch AttributeError do: { println("not an object") }
+   try: { println([1].__function_names__) } catch AttributeError do: { println("not an object either") }
    let snap = $h.__variable_pairs__
    h.items.append(5)
-   print(snap["public"]["instance"]["items"], h.items)
-   print(Error, ValueError)
-   try: { throw ValueError } catch Error as e do: { print(e.message) }
-   try: { throw MyErr(3) } catch Error as e do: { print("[" + e.message + "]", e.code) }
+   println(snap["public"]["instance"]["items"], h.items)
+   println(Error, ValueError)
+   try: { throw ValueError } catch Error as e do: { println(e.message) }
+   try: { throw MyErr(3) } catch Error as e do: { println("[" + e.message + "]", e.code) }
    try: { let l = [1]
-      print(l[5]) } catch Error as e do: {
-      print(e is IndexError, e is LookupError, e is Error, e is ValueError, e is not ValueError)
-      print(e.__class_name__)
+      println(l[5]) } catch Error as e do: {
+      println(e is IndexError, e is LookupError, e is Error, e is ValueError, e is not ValueError)
+      println(e.__class_name__)
    }
    let q = Eq()
-   print(q.__var_pairs__, q.__var_values__)
+   println(q.__var_pairs__, q.__var_values__)
 }

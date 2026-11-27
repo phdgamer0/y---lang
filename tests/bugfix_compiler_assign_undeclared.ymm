@@ -1,5 +1,5 @@
 ~ no-compile: assigning to an undeclared name reports the name, not the value
 define function main(): {
    result = 5
-   print(result)
+   println(result)
 }

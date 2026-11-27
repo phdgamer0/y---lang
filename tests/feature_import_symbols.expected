@@ -1,4 +1,4 @@
-error[InvalidImportError]: Module 'Math' does not export 'sqrt'
+error[E0043 InvalidImportError]: Module 'Math' does not export 'sqrt'
  --> feature_import_symbols.Y:1
   |
 1 | import sqrt, pow from Math

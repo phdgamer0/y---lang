@@ -1,11 +1,11 @@
-warning[duplicate-case]: this case value already appears on line 83
+warning[W0017 duplicate-case]: this case value already appears on line 83
   --> bugfix_compiler_loops.Y:87:12
    |
 87 |       case 1 do: {
    |            ^
    = help: the first matching case wins, so this body never runs; remove it or change the value
 
-warning[duplicate-case]: this case value already appears on line 95
+warning[W0017 duplicate-case]: this case value already appears on line 95
   --> bugfix_compiler_loops.Y:99:12
    |
 99 |       case "a" do: {

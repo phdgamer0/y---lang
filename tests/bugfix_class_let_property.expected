@@ -1,4 +1,4 @@
-error[SyntaxError]: 'let b.color' only works inside a class body; to set a field of an existing object write 'b.color = ...'
+error[E0008 SyntaxError]: 'let b.color' only works inside a class body; to set a field of an existing object write 'b.color = ...'
  --> bugfix_class_let_property.Y:4:4
   |
 4 |    let b.color = "red"

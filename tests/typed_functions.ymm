@@ -9,7 +9,7 @@ define function pick(k: int()) -> list()[int(), str()]|list()[list()[int()]]: {
    if k === 2: { return [[1, 2], [3]] }
    return [1.5]
 }
-define function foo(f: int(1)|@const list()[@str()]): { print(f) }
+define function foo(f: int(1)|@const list()[@str()]): { println(f) }
 define function grow(f: int()|@list()[int()]): {
    if f === 3: { return }
    f.append(99)
@@ -17,11 +17,11 @@ define function grow(f: int()|@list()[int()]): {
 define function kind(xs: list()[int()]) -> string(): { return "ints" }
 define function kind(xs: list()[string()]) -> string(): { return "strings" }
 define function main(): {
-   print(total([1, 2, 3]))
-   try: { total([1, "x"]) } catch TypeError do: { print("param checked") }
-   print(pick(1))
-   print(pick(2))
-   try: { pick(3) } catch TypeError do: { print("return checked") }
+   println(total([1, 2, 3]))
+   try: { total([1, "x"]) } catch TypeError do: { println("param checked") }
+   println(pick(1))
+   println(pick(2))
+   try: { pick(3) } catch TypeError do: { println("return checked") }
    foo()
    foo(7)
    let a = "x"
@@ -29,14 +29,14 @@ define function main(): {
    let names = [@a, @b]
    foo(@names)
    let ints = [1, 2]
-   try: { foo(@ints) } catch TypeError do: { print("needs refs to strings") }
-   try: { foo("s") } catch TypeError do: { print("string is neither") }
+   try: { foo(@ints) } catch TypeError do: { println("needs refs to strings") }
+   try: { foo("s") } catch TypeError do: { println("string is neither") }
    let nums = [1]
    grow(@nums)
    grow(3)
-   print(nums)
+   println(nums)
    let bad = [1, "x"]
-   try: { grow(@bad) } catch TypeError do: { print("grow checked") }
-   print(kind([1, 2]))
-   print(kind(["a"]))
+   try: { grow(@bad) } catch TypeError do: { println("grow checked") }
+   println(kind([1, 2]))
+   println(kind(["a"]))
 }

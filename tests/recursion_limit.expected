@@ -1,4 +1,14 @@
-error[RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> recursion_limit.Y:1:30
+  |
+1 | define function d(n): { if n == 0: return 0 return 1 + d(n-1) }
+  |                              ^^
+  = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+1 ~ define function d(n): { if n === 0: return 0 return 1 + d(n-1) }
+
+warning: recursion_limit.Y (1 warning)
+error[E0035 RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
  --> recursion_limit.Y:1:56  in d()
   |
 1 | define function d(n): { if n == 0: return 0 return 1 + d(n-1) }
@@ -6,7 +16,7 @@ error[RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Ch
   = note: RecursionError (code -3120000): the call stack grew too deep
   = called from:
       d() at recursion_limit.Y:1:56  (x19997)
-      main() at recursion_limit.Y:3:7
+      main() at recursion_limit.Y:3:9
 
 Program crashed: error code -3120000, process exit status 1
 rc=1

@@ -1,3 +1,31 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix_compiler_ops.Y:57:18
+   |
+57 |    println(not 1 == 2)
+   |                  ^^
+   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+57 ~    println(not 1 === 2)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix_compiler_ops.Y:59:16
+   |
+59 |    println(!!1 == 0)
+   |                ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+59 ~    println(!!1 === 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix_compiler_ops.Y:62:21
+   |
+62 |    let flag = not 1 == 2
+   |                     ^^
+   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+62 ~    let flag = not 1 === 2
+
+warning: bugfix_compiler_ops.Y (3 warnings)
 0 &= 5 -> 0
 3 &= 5 -> 5
 0 |= 6 -> 6

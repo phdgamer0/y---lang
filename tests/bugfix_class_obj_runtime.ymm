@@ -49,27 +49,27 @@ define function main(): {
    let b = Base()
    let k = Kid()
    let k2 = Kid()
-   print(k2.kind)
+   println(k2.kind)
    let g = Grand()
-   print(Base.created, Kid.created, Grand.created)
-   print(b.count(), k.count(), g.count())
-   print(b.whoami(), k.whoami(), g.whoami())
-   print(Base.items, b.kind, k.kind, g.kind)
-   print(b.cls, k.cls)
+   println(Base.created, Kid.created, Grand.created)
+   println(b.count(), k.count(), g.count())
+   println(b.whoami(), k.whoami(), g.whoami())
+   println(Base.items, b.kind, k.kind, g.kind)
+   println(b.cls, k.cls)
    ~ private/protected checks use the defining class of the running code
-   print(k.peek(), g.peek())
-   try: { print(k.reach()) } catch AccessError do: { print("child cannot read parent private") }
+   println(k.peek(), g.peek())
+   try: { println(k.reach()) } catch AccessError do: { println("child cannot read parent private") }
    ~ class-level calls
-   print(Base.make(), Kid.make())
-   print(Kid.name_of(), Grand.whoami())
+   println(Base.make(), Kid.make())
+   println(Kid.name_of(), Grand.whoami())
    ~ super() and __super__
-   print(k.via_super(), k.reach_parent(), k.parent_made(), Kid.__super__.LABEL)
-   print(Grand.__mro__, Grand.__super__.LABEL)
-   try: { print(Base.__super__) } catch AttributeError as e do: { print("AttributeError", e.message) }
-   try: { print(Solo().up()) } catch AttributeError do: { print("no parent") }
+   println(k.via_super(), k.reach_parent(), k.parent_made(), Kid.__super__.LABEL)
+   println(Grand.__mro__, Grand.__super__.LABEL)
+   try: { println(Base.__super__) } catch AttributeError as e do: { println("AttributeError", e.message) }
+   try: { println(Solo().up()) } catch AttributeError do: { println("no parent") }
    ~ cached methods keep classes apart
-   print(b.memo(1), k.memo(1), g.memo(1), k.memo(1))
+   println(b.memo(1), k.memo(1), g.memo(1), k.memo(1))
    ~ bound methods
    let f = g.whoami
-   print(f())
+   println(f())
 }

@@ -1,3 +1,18 @@
+warning[W0024 unused-parameter]: parameter 'end' is never read
+  --> example_interpolation.Y:61:1
+   |
+61 | define function simpson(start:float(), end:float(), tb:dict()) -> float():{
+   |                                        ^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'start' is never read
+  --> example_interpolation.Y:61:1
+   |
+61 | define function simpson(start:float(), end:float(), tb:dict()) -> float():{
+   |                         ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: example_interpolation.Y (2 warnings)
 21.333333333333332
 20.25
 Program finished successfully in X seconds with code 0

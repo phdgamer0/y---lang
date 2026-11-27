@@ -1,4 +1,4 @@
-error[SyntaxError]: Expected expression after '+'
+error[E0008 SyntaxError]: Expected expression after '+'
  --> bugfix2_frontend_badmod.Y:2:12
   |
 2 | let x = 1 +

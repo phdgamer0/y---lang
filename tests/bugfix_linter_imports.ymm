@@ -7,18 +7,18 @@ define function root(n): {
 }
 define function guarded(): {
    try: {
-      print("guarded")
+      println("guarded")
    } catch AppError do: {
-      print("never")
+      println("never")
    }
 }
 define function main(): {
    define function one(): { return two() }
    define function two(): { return 2 }
-   print(one())
-   print(root(16))
-   print(vector(1, 2, 3))
+   println(one())
+   println(root(16))
+   println(vector(1, 2, 3))
    guarded()
    let i = 0
-   for i if i < 2 then i++ do: { print("i", i) }
+   for i if i < 2 then i++ do: { println("i", i) }
 }

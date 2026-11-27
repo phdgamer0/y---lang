@@ -3,5 +3,5 @@ define function add(a, b):{
 }
 define function main():{
    let x = 40
-   print(add(x, 2))
+   println(add(x, 2))
 }

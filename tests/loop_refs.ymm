@@ -2,31 +2,31 @@
 define function main(): {
    let l = [1, 2, 3]
    for v in l do: { v = v * 10 }
-   print(l)
+   println(l)
    for @v in l do: { v = v * 10 }
-   print(l)
+   println(l)
    for @const v in l do: {
-      try: { v = 0 } catch ConstError do: { print("const ref blocked", v) }
+      try: { v = 0 } catch ConstError do: { println("const ref blocked", v) }
    }
    for const v in l do: {
-      try: { v = 0 } catch ConstError do: { print("const copy blocked") }
+      try: { v = 0 } catch ConstError do: { println("const copy blocked") }
    }
    let rows = [[1], [2]]
    for r in rows do: { r.append(0) }
-   print(rows)
+   println(rows)
    for @r in rows do: { r.append(9) }
-   print(rows)
+   println(rows)
    for @const r in rows do: {
-      try: { r.append(5) } catch ConstError do: { print("const ref append blocked") }
+      try: { r.append(5) } catch ConstError do: { println("const ref append blocked") }
    }
    let grow = [1]
    for @g in grow do: { if g < 4: { grow.append(g + 1) } }
-   print(grow)
+   println(grow)
    let vec = <1, 2>
    for @e in vec do: { e = e + 100 }
-   print(vec)
-   print([x * 2 for x in l])
+   println(vec)
+   println([x * 2 for x in l])
    let d = {"a": 1}
-   for k, val in d do: { print(k, val) }
-   for a, b in [1, 2], ["x", "y"] do: { print(a, b) }
+   for k, val in d do: { println(k, val) }
+   for a, b in [1, 2], ["x", "y"] do: { println(a, b) }
 }

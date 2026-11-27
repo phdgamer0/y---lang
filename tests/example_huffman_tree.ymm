@@ -162,5 +162,5 @@ define function main():{
    
    let ht = huffmanize(frequencies)
    let codes = ht.GenerateCodes()
-   for k in ["A", "B", "C", "D", "E", "F"] do: { print(f"{k} {codes[k]}") }
+   for k in ["A", "B", "C", "D", "E", "F"] do: { println(f"{k} {codes[k]}") }
 }

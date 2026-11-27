@@ -8,7 +8,7 @@ second clause imp
 native caught
 outer got inner
 no handler:
-warning[DeprecationWarning]: old api
+warning[E0063 DeprecationWarning]: old api
  --> bugfix_runtime_warning_catch.Y:8:4
   |
 8 |    throw DeprecationWarning, "old api"
@@ -21,10 +21,10 @@ warning[MyWarn]: uncaught user warning
 12 |    throw MyWarn, "uncaught user warning"
    |    ^^^^^
 
-warning[Warning]: w
+warning[E0062 Warning]: w
   --> bugfix_runtime_warning_catch.Y:29:11
    |
-29 |    try: { throw Warning, "w" } catch ValueError do: { print("WRONG") }
+29 |    try: { throw Warning, "w" } catch ValueError do: { println("WRONG") }
    |           ^^^^^
 
 done

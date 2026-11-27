@@ -1,109 +1,125 @@
-warning[self-assignment]: 'self.v' is assigned to itself
+warning[W0006 self-assignment]: 'self.v' is assigned to itself
   --> bugfix_linter_lints.Y:16:17
    |
 16 |          self.v = self.v
    |                 ^
    = help: this does nothing; remove it or assign the value you meant
 
-warning[unreachable-code]: this code never runs
+warning[W0008 unreachable-code]: this code never runs
   --> bugfix_linter_lints.Y:23:4
    |
-23 |    print("never")
-   |    ^^^^^
+23 |    println("never")
+   |    ^^^^^^^
    = help: the 'return' on line 22 always leaves the block first
 
-warning[unreachable-code]: this code never runs
+warning[W0008 unreachable-code]: this code never runs
   --> bugfix_linter_lints.Y:31:4
    |
-31 |    print("never")
-   |    ^^^^^
+31 |    println("never")
+   |    ^^^^^^^
    = help: every branch of the if/else on line 26 returns, throws, breaks or continues
 
-warning[unreachable-code]: this code never runs
+warning[W0008 unreachable-code]: this code never runs
   --> bugfix_linter_lints.Y:38:7
    |
 38 |       i--
    |       ^
    = help: the 'continue' on line 37 always leaves the block first
 
-warning[redeclared-variable]: 'a' is declared again in the same scope
+warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
   --> bugfix_linter_lints.Y:43:4
    |
 43 |    let a = 2
    |        ^
    = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
 
-warning[shadowed-builtin]: 'pair' hides the built-in of the same name
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
   --> bugfix_linter_lints.Y:46:1
    |
 46 | define function pair(): { return 1 }
    |                 ^^^^
    = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
 
-warning[shadowed-builtin]: 'length' hides the built-in of the same name
+warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
   --> bugfix_linter_lints.Y:47:1
    |
 47 | define function takes(length, items): {
    |                       ^^^^^^
    = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
-warning[switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+warning[W0024 unused-parameter]: parameter 'items' is never read
+  --> bugfix_linter_lints.Y:47:1
+   |
+47 | define function takes(length, items): {
+   |                               ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
   --> bugfix_linter_lints.Y:52:12
    |
-52 |       case 1 then do: { print("one") }
+52 |       case 1 then do: { println("one") }
    |            ^
    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 
-warning[switch-without-exit]: this default body never leaves the switch or changes its value, so it repeats forever
+warning[W0010 switch-without-exit]: this default body never leaves the switch or changes its value, so it repeats forever
   --> bugfix_linter_lints.Y:53:21
    |
-53 |       default do: { print("other") }
-   |                     ^^^^^
+53 |       default do: { println("other") }
+   |                     ^^^^^^^
    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 
-warning[useless-expression]: this expression has no effect
+warning[W0016 useless-expression]: this expression has no effect
   --> bugfix_linter_lints.Y:63:4
    |
 63 |    n
    |    ^
    = help: naming a variable alone does nothing; did you mean to call it, or to assign it?
 
-warning[useless-expression]: this expression has no effect
+warning[W0016 useless-expression]: this expression has no effect
   --> bugfix_linter_lints.Y:64:4
    |
 64 |    n == 3
    |    ^
    = help: the result of this operation is never used; did you mean to assign it, or to compare in an if?
 
-warning[useless-expression]: this expression has no effect
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix_linter_lints.Y:64:6
+   |
+64 |    n == 3
+   |      ^^
+   = help: `x == 3` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+64 ~    n === 3
+
+warning[W0016 useless-expression]: this expression has no effect
   --> bugfix_linter_lints.Y:65:4
    |
 65 |    n + 1
    |    ^
    = help: the result of this operation is never used; did you mean to assign it, or to compare in an if?
 
-warning[constant-condition]: this if condition is always true
+warning[W0009 constant-condition]: this if condition is always true
   --> bugfix_linter_lints.Y:69:7
    |
-69 |    if true: { print("always") }
+69 |    if true: { println("always") }
    |       ^^^^
    = help: the condition does nothing; remove it and keep the body
 
-warning[unreachable-catch]: 'catch Both' can never run
-  --> bugfix_linter_lints.Y:72:63
+warning[W0014 unreachable-catch]: 'catch Both' can never run
+  --> bugfix_linter_lints.Y:72:67
    |
-72 |    try: { print(1) } catch ValueError then do: { print("v") } catch Both do: { print("both") }
-   |                                                                     ^^^^
+72 |    try: { println(1) } catch ValueError then do: { println("v") } catch Both do: { println("both") }
+   |                                                                         ^^^^
    = help: an earlier 'catch ValueError' already takes every Both; move this catch above it
 
-warning[self-assignment]: 'l[0]' is assigned to itself
+warning[W0006 self-assignment]: 'l[0]' is assigned to itself
   --> bugfix_linter_lints.Y:77:9
    |
 77 |    l[0] = l[0]
    |         ^
    = help: this does nothing; remove it or assign the value you meant
 
-warning: bugfix_linter_lints.Y (15 warnings)
+warning: bugfix_linter_lints.Y (17 warnings)
 always
 [1, 2] [1, 2] None 0
 Program finished successfully in X seconds with code 0

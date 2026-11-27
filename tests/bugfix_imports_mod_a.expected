@@ -1,9 +1,16 @@
-warning[missing-main]: this program has no main() function
+warning[W0012 missing-main]: this program has no main() function
  --> bugfix_imports_mod_a.Y:2:1
   |
 2 | import Math
   | ^^^^^^
   = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
 
-warning: bugfix_imports_mod_a.Y (1 warning)
+warning[W0030 division-by-zero]: division by zero
+  --> bugfix_imports_mod_a.Y:25:36
+   |
+25 | define function boom(): { return 1 / 0 }
+   |                                    ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning: bugfix_imports_mod_a.Y (2 warnings)
 rc=0

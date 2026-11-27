@@ -1,9 +1,9 @@
 4.0
-error[NameError]: Undefined variable 'Math'
- --> bugfix_imports_leak.Y:5:10  in main()
+error[E0013 NameError]: Undefined variable 'Math'
+ --> bugfix_imports_leak.Y:5:12  in main()
   |
-5 |    print(Math.Floor(2.5))
-  |          ^^^^
+5 |    println(Math.Floor(2.5))
+  |            ^^^^
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let Math = ...
 

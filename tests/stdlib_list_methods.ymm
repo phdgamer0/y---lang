@@ -13,140 +13,140 @@ define function main(): {
 	let small = define lambda function(x): { return x < 4 }
 
 	~ ---- first / last / take / drop
-	print(xs.first(), xs.last(), xs.take(3), xs.drop(5), xs.take(100), xs.drop(100), xs.take(0))
-	print(xs.take_while(small), xs.drop_while(small), xs.take_while(double), xs)
-	try: { [].first() } catch EmptyContainerError as e do: { print(e.message) }
-	try: { [].last() } catch EmptyContainerError as e do: { print(e.message) }
-	try: { xs.take(-1) } catch ValueError as e do: { print(e.message) }
-	try: { xs.take("a") } catch TypeError as e do: { print(e.message) }
-	try: { xs.take() } catch MissingArgumentError as e do: { print(e.message) }
-	try: { xs.take(1, 2) } catch TooManyArgumentsError as e do: { print(e.message) }
-	try: { xs.take_while(5) } catch TypeError as e do: { print(e.message) }
+	println(xs.first(), xs.last(), xs.take(3), xs.drop(5), xs.take(100), xs.drop(100), xs.take(0))
+	println(xs.take_while(small), xs.drop_while(small), xs.take_while(double), xs)
+	try: { [].first() } catch EmptyContainerError as e do: { println(e.message) }
+	try: { [].last() } catch EmptyContainerError as e do: { println(e.message) }
+	try: { xs.take(-1) } catch ValueError as e do: { println(e.message) }
+	try: { xs.take("a") } catch TypeError as e do: { println(e.message) }
+	try: { xs.take() } catch MissingArgumentError as e do: { println(e.message) }
+	try: { xs.take(1, 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+	try: { xs.take_while(5) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- windows / pairs / zip / enumerate
-	print([1, 2, 3, 4].windows(2), [1, 2, 3].windows(3), [1, 2].windows(3), [1, 2, 3, 4].pairs(), [1].pairs())
-	try: { xs.windows(0) } catch ValueError as e do: { print(e.message) }
-	print([1, 2, 3].zip(["a", "b", "c"]), [1, 2, 3].zip("ab"), [1, 2].zip([5, 6], (7, 8)), [1, 2, 3].zip(1...3))
-	try: { xs.zip(5) } catch TypeError as e do: { print(e.message) }
-	try: { xs.zip() } catch MissingArgumentError as e do: { print(e.message) }
-	print(["a", "b"].enumerate(), ["a", "b"].enumerate(10), [].enumerate())
+	println([1, 2, 3, 4].windows(2), [1, 2, 3].windows(3), [1, 2].windows(3), [1, 2, 3, 4].pairs(), [1].pairs())
+	try: { xs.windows(0) } catch ValueError as e do: { println(e.message) }
+	println([1, 2, 3].zip(["a", "b", "c"]), [1, 2, 3].zip("ab"), [1, 2].zip([5, 6], (7, 8)), [1, 2, 3].zip(1...3))
+	try: { xs.zip(5) } catch TypeError as e do: { println(e.message) }
+	try: { xs.zip() } catch MissingArgumentError as e do: { println(e.message) }
+	println(["a", "b"].enumerate(), ["a", "b"].enumerate(10), [].enumerate())
 
 	~ ---- min_by / max_by / sum_by / product
 	let words = ["pear", "fig", "banana", "kiwi"]
 	let len = define lambda function(w): { return length(w) }
-	print(words.min_by(len), words.max_by(len), xs.sum_by(sq), xs.sum_by(double), xs.product(), [].product(), [2.5, 2].product())
-	print([99999999999, 99999999999, 99999999999].product())
-	try: { [].min_by(len) } catch EmptyContainerError as e do: { print(e.message) }
-	try: { ["a"].product() } catch TypeError as e do: { print(e.message) }
-	try: { words.sum_by(define lambda function(w): { return w }) } catch TypeError as e do: { print(e.message) }
+	println(words.min_by(len), words.max_by(len), xs.sum_by(sq), xs.sum_by(double), xs.product(), [].product(), [2.5, 2].product())
+	println([99999999999, 99999999999, 99999999999].product())
+	try: { [].min_by(len) } catch EmptyContainerError as e do: { println(e.message) }
+	try: { ["a"].product() } catch TypeError as e do: { println(e.message) }
+	try: { words.sum_by(define lambda function(w): { return w }) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- group_by / count_by
 	let g = xs.group_by(is_even)
-	print(g[true], g[false], length(g))
+	println(g[true], g[false], length(g))
 	let c = words.count_by(len)
-	print(c[4], c[3], c[6])
+	println(c[4], c[3], c[6])
 
 	~ ---- find_index / find_last / any / all / none
-	print(xs.find_index(big), xs.find_index(define lambda function(x): { return x > 100 }), xs.find_last(small), xs.find_last(define lambda function(x): { return x > 100 }))
-	print(xs.any(big), xs.all(big), xs.none(big), [].any(), [].all(), [].none(), [0, None].any(), [1, "a"].all(), [0, 1].none())
-	print((1, 2, 3).any(is_even), (2, 4).all(is_even), (1, 3).none(is_even))
+	println(xs.find_index(big), xs.find_index(define lambda function(x): { return x > 100 }), xs.find_last(small), xs.find_last(define lambda function(x): { return x > 100 }))
+	println(xs.any(big), xs.all(big), xs.none(big), [].any(), [].all(), [].none(), [0, None].any(), [1, "a"].all(), [0, 1].none())
+	println((1, 2, 3).any(is_even), (2, 4).all(is_even), (1, 3).none(is_even))
 
 	~ ---- reduce / fold / scan / filter / each / flat_map
-	print(xs.reduce(add), xs.reduce(add, 100), [].reduce(add, 7), xs.fold(0, add), xs.scan(add, 0), [].scan(add, 0))
-	try: { [].reduce(add) } catch EmptyContainerError as e do: { print(e.message) }
-	try: { xs.fold(0) } catch MissingArgumentError as e do: { print(e.message) }
-	print(xs.filter(is_even), xs.filter(big), (1, 2, 3, 4).filter(is_even))
+	println(xs.reduce(add), xs.reduce(add, 100), [].reduce(add, 7), xs.fold(0, add), xs.scan(add, 0), [].scan(add, 0))
+	try: { [].reduce(add) } catch EmptyContainerError as e do: { println(e.message) }
+	try: { xs.fold(0) } catch MissingArgumentError as e do: { println(e.message) }
+	println(xs.filter(is_even), xs.filter(big), (1, 2, 3, 4).filter(is_even))
 	let rec = define lambda function(x): { seen.append(x * 10) }
-	print([1, 2, 3].each(rec), seen)
-	print([1, 2, 3].flat_map(define lambda function(x): { return [x, x] }), [1, 2].flat_map(define lambda function(x): { return x }), [1, 2].flat_map(define lambda function(x): { return (x, x + 10) }))
+	println([1, 2, 3].each(rec), seen)
+	println([1, 2, 3].flat_map(define lambda function(x): { return [x, x] }), [1, 2].flat_map(define lambda function(x): { return x }), [1, 2].flat_map(define lambda function(x): { return (x, x + 10) }))
 
 	~ ---- compact / dedup / intersperse / interleave
 	let k = [1, None, 2, None, 3]
-	print(k.compact())
+	println(k.compact())
 	let d = [1, 1, 2, 2, 2, 1, 3, 3]
-	print(d.dedup())
+	println(d.dedup())
 	let ip = [1, 2, 3]
-	print(ip.intersperse(0), [].intersperse(0), [5].intersperse(0))
+	println(ip.intersperse(0), [].intersperse(0), [5].intersperse(0))
 	let il = [1, 2, 3]
-	print(il.interleave(["a", "b"]), [1].interleave([2, 3, 4]))
+	println(il.interleave(["a", "b"]), [1].interleave([2, 3, 4]))
 	let const ro = [1, 2]
-	try: { ro.compact() } catch ConstError as e do: { print(e.message) }
-	try: { ro.dedup() } catch ConstError as e do: { print(e.message) }
+	try: { ro.compact() } catch ConstError as e do: { println(e.message) }
+	try: { ro.dedup() } catch ConstError as e do: { println(e.message) }
 
 	~ ---- swap / fill-like in place edits
 	let sw = [10, 20, 30, 40]
-	print(sw.swap(0, 3))
-	print(sw.swap(-1, -2))
-	try: { sw.swap(0, 9) } catch IndexError as e do: { print(e.message) }
-	try: { sw.swap(0) } catch MissingArgumentError as e do: { print(e.message) }
-	try: { sw.swap("a", 1) } catch TypeError as e do: { print(e.message) }
+	println(sw.swap(0, 3))
+	println(sw.swap(-1, -2))
+	try: { sw.swap(0, 9) } catch IndexError as e do: { println(e.message) }
+	try: { sw.swap(0) } catch MissingArgumentError as e do: { println(e.message) }
+	try: { sw.swap("a", 1) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- index_of_all / is_sorted / binary_search / insert_sorted / sort_by
-	print(xs.index_of_all(1), xs.index_of_all(7), xs.index_of_all(1.0))
-	print(xs.is_sorted(), [1, 2, 2, 3].is_sorted(), [].is_sorted(), [3, 2].is_sorted(), ["a", "b"].is_sorted())
+	println(xs.index_of_all(1), xs.index_of_all(7), xs.index_of_all(1.0))
+	println(xs.is_sorted(), [1, 2, 2, 3].is_sorted(), [].is_sorted(), [3, 2].is_sorted(), ["a", "b"].is_sorted())
 	let sorted_xs = [1, 3, 5, 7, 9]
-	print(sorted_xs.binary_search(7), sorted_xs.binary_search(1), sorted_xs.binary_search(9), sorted_xs.binary_search(4), [].binary_search(1))
-	print(sorted_xs.insert_sorted(4))
-	print(sorted_xs.insert_sorted(0))
-	print(sorted_xs.insert_sorted(10))
-	print(sorted_xs.insert_sorted(5))
+	println(sorted_xs.binary_search(7), sorted_xs.binary_search(1), sorted_xs.binary_search(9), sorted_xs.binary_search(4), [].binary_search(1))
+	println(sorted_xs.insert_sorted(4))
+	println(sorted_xs.insert_sorted(0))
+	println(sorted_xs.insert_sorted(10))
+	println(sorted_xs.insert_sorted(5))
 	let sb = ["pear", "fig", "banana", "kiwi"]
-	print(sb.sort_by(len))
-	print(sb.sort_by(len, true))
-	print(sb.sorted(), sb.sorted(true), sb.sorted_by(len), sb, [3, 1, 2].sorted(), (3, 1, 2).sorted(), (3, 1, 2).sorted_by(define lambda function(x): { return -x }))
-	try: { [1, "a"].sorted() } catch TypeError do: { print("TypeError") }
+	println(sb.sort_by(len))
+	println(sb.sort_by(len, true))
+	println(sb.sorted(), sb.sorted(true), sb.sorted_by(len), sb, [3, 1, 2].sorted(), (3, 1, 2).sorted(), (3, 1, 2).sorted_by(define lambda function(x): { return -x }))
+	try: { [1, "a"].sorted() } catch TypeError do: { println("TypeError") }
 
 	~ ---- statistics
 	let st = [2, 4, 4, 4, 5, 5, 7, 9]
-	print(st.median(), [1, 3, 2].median(), [1, 2, 3, 4].median(), [5].median(), [2.5, 1.5].median())
-	print(st.mode(), [1, 2, 2, 3, 3].mode(), ["a", "b", "b"].mode())
-	print(st.variance(), st.stddev(), [1, 2, 3, 4].variance())
-	try: { [].median() } catch EmptyContainerError as e do: { print(e.message) }
-	try: { [].mode() } catch EmptyContainerError as e do: { print(e.message) }
-	try: { ["a"].variance() } catch TypeError as e do: { print(e.message) }
-	print(st.cumsum(), [1.5, 2].cumsum(), [].cumsum(), st.diff(), [5].diff(), [10, 7, 12].diff())
-	print(xs.minmax(), ["b", "a", "c"].minmax(), [7].minmax())
-	try: { [].minmax() } catch EmptyContainerError as e do: { print(e.message) }
-	try: { ["a", 1].cumsum() } catch TypeError as e do: { print(e.message) }
+	println(st.median(), [1, 3, 2].median(), [1, 2, 3, 4].median(), [5].median(), [2.5, 1.5].median())
+	println(st.mode(), [1, 2, 2, 3, 3].mode(), ["a", "b", "b"].mode())
+	println(st.variance(), st.stddev(), [1, 2, 3, 4].variance())
+	try: { [].median() } catch EmptyContainerError as e do: { println(e.message) }
+	try: { [].mode() } catch EmptyContainerError as e do: { println(e.message) }
+	try: { ["a"].variance() } catch TypeError as e do: { println(e.message) }
+	println(st.cumsum(), [1.5, 2].cumsum(), [].cumsum(), st.diff(), [5].diff(), [10, 7, 12].diff())
+	println(xs.minmax(), ["b", "a", "c"].minmax(), [7].minmax())
+	try: { [].minmax() } catch EmptyContainerError as e do: { println(e.message) }
+	try: { ["a", 1].cumsum() } catch TypeError as e do: { println(e.message) }
 
 	~ ---- conversions
-	print(length([1, 2, 2].to_set()), [1, 2].to_tuple(), [[1, "a"], (2, "b")].to_dict()[2], [].to_dict(), (1, 2).to_list(), [1, 2].to_list())
-	try: { [1, 2].to_dict() } catch TypeError as e do: { print(e.message) }
-	try: { [[1, 2, 3]].to_dict() } catch ValueError as e do: { print(e.message) }
+	println(length([1, 2, 2].to_set()), [1, 2].to_tuple(), [[1, "a"], (2, "b")].to_dict()[2], [].to_dict(), (1, 2).to_list(), [1, 2].to_list())
+	try: { [1, 2].to_dict() } catch TypeError as e do: { println(e.message) }
+	try: { [[1, 2, 3]].to_dict() } catch ValueError as e do: { println(e.message) }
 	let orig = [1, [2, 3]]
 	let cp = orig.copy()
 	cp.append(4)
-	print(orig, cp, [].is_empty(), [0].is_empty(), (1, 2).copy())
+	println(orig, cp, [].is_empty(), [0].is_empty(), (1, 2).copy())
 
 	~ ---- starts_with / ends_with / contains
-	print(xs.starts_with([3, 1]), xs.starts_with([1]), xs.starts_with([]), xs.ends_with([2, 6]), xs.ends_with([6, 2]), [1].starts_with([1, 2]), xs.ends_with(100...0..-100))
-	print(xs.contains(9), xs.contains(7), xs.contains_all([1, 9]), xs.contains_all([1, 7]), xs.contains_any([7, 9]), xs.contains_any([7, 8]), xs.contains_all([]), xs.contains_any([]))
-	try: { xs.starts_with(5) } catch TypeError as e do: { print(e.message) }
+	println(xs.starts_with([3, 1]), xs.starts_with([1]), xs.starts_with([]), xs.ends_with([2, 6]), xs.ends_with([6, 2]), [1].starts_with([1, 2]), xs.ends_with(100...0..-100))
+	println(xs.contains(9), xs.contains(7), xs.contains_all([1, 9]), xs.contains_all([1, 7]), xs.contains_any([7, 9]), xs.contains_any([7, 8]), xs.contains_all([]), xs.contains_any([]))
+	try: { xs.starts_with(5) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- remove_all / remove_if / retain / repeat
 	let ra = [1, 2, 1, 3, 1]
-	print(ra.remove_all(1))
-	print(ra.remove_all(99))
+	println(ra.remove_all(1))
+	println(ra.remove_all(99))
 	let ri = [1, 2, 3, 4, 5, 6]
-	print(ri.remove_if(is_even))
+	println(ri.remove_if(is_even))
 	let rt = [1, 2, 3, 4, 5, 6]
-	print(rt.retain(is_even))
+	println(rt.retain(is_even))
 	let rp = [1, 2]
-	print(rp.repeat(3))
-	print(rp.repeat(0), [1].repeat(1))
-	try: { [1].repeat(-1) } catch ValueError as e do: { print(e.message) }
+	println(rp.repeat(3))
+	println(rp.repeat(0), [1].repeat(1))
+	try: { [1].repeat(-1) } catch ValueError as e do: { println(e.message) }
 
 	~ ---- transpose / reversed / tuple extras
-	print([[1, 2, 3], [4, 5, 6]].transpose(), [].transpose(), [[1], [2]].transpose(), [(1, 2), [3, 4]].transpose())
-	try: { [[1, 2], [3]].transpose() } catch ValueError as e do: { print(e.message) }
-	try: { [1, 2].transpose() } catch TypeError as e do: { print(e.message) }
-	print(xs.reversed(), xs, (1, 2, 3).reversed(), (1, 2, 3).reverse())
+	println([[1, 2, 3], [4, 5, 6]].transpose(), [].transpose(), [[1], [2]].transpose(), [(1, 2), [3, 4]].transpose())
+	try: { [[1, 2], [3]].transpose() } catch ValueError as e do: { println(e.message) }
+	try: { [1, 2].transpose() } catch TypeError as e do: { println(e.message) }
+	println(xs.reversed(), xs, (1, 2, 3).reversed(), (1, 2, 3).reverse())
 	let t = (3, 1, 2)
-	print(t.first(), t.last(), t.contains(1), t.contains(7), t.take(2), t.drop(2), t.min_by(define lambda function(v): { return -v }), t.sum_by(sq))
-	print(t.zip([7, 8, 9]), t.enumerate(), t.map(sq), t.filter(big), t.find(big), t.any(big), t.all(big), t.to_list(), t.index(2), t.count(1))
-	print(t.windows(2), t.pairs(), t.to_tuple(), t.is_empty(), t.median(), t.minmax(), t.cumsum(), t.group_by(is_even)[true])
-	try: { t.compact() } catch AttributeError as e do: { print(e.message) }
-	try: { t.sort_by(sq) } catch AttributeError as e do: { print(e.message) }
-	try: { t.frist() } catch AttributeError as e do: { print(e.message) }
-	try: { xs.fisrt() } catch AttributeError as e do: { print(e.message) }
+	println(t.first(), t.last(), t.contains(1), t.contains(7), t.take(2), t.drop(2), t.min_by(define lambda function(v): { return -v }), t.sum_by(sq))
+	println(t.zip([7, 8, 9]), t.enumerate(), t.map(sq), t.filter(big), t.find(big), t.any(big), t.all(big), t.to_list(), t.index(2), t.count(1))
+	println(t.windows(2), t.pairs(), t.to_tuple(), t.is_empty(), t.median(), t.minmax(), t.cumsum(), t.group_by(is_even)[true])
+	try: { t.compact() } catch AttributeError as e do: { println(e.message) }
+	try: { t.sort_by(sq) } catch AttributeError as e do: { println(e.message) }
+	try: { t.frist() } catch AttributeError as e do: { println(e.message) }
+	try: { xs.fisrt() } catch AttributeError as e do: { println(e.message) }
 }

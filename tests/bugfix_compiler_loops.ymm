@@ -3,35 +3,35 @@ define function break_keeps_stack(): {
    let before = "before"
    for j in [0, 1, 2, 3, 4] do: {
       if j === 2: break
-      print(j)
+      println(j)
    }
    let after = "after"
-   print(before, after)
+   println(before, after)
 }
 define function break_nested(): {
    for i in [0, 1, 2] do: {
       for j in [0, 1, 2] do: {
          if j === 2: break
-         print(i, j)
+         println(i, j)
       }
    }
 }
 define function break_then_zip(): {
    let l = [7, 8, 9]
    for v in l do: {
-      print(v)
+      println(v)
       break
    }
-   for a, b in [1, 2], [3, 4] do: { print(a, b) }
+   for a, b in [1, 2], [3, 4] do: { println(a, b) }
 }
 define function break_dict(): {
    let d = {"k": 1}
    let tag = "t"
    for k, v in d do: {
-      print(k, v)
+      println(k, v)
       break
    }
-   print(tag)
+   println(tag)
 }
 define function continue_in_switch(): {
    for i in range(4) do: {
@@ -40,15 +40,15 @@ define function continue_in_switch(): {
             continue
          }
          case 2 then do: {
-            print("two")
+            println("two")
             break
          }
          default do: {
-            print("default", i)
+            println("default", i)
             break
          }
       }
-      print("end", i)
+      println("end", i)
    }
    let n = 0
    while n < 4 do: {
@@ -58,7 +58,7 @@ define function continue_in_switch(): {
             continue
          }
          default do: {
-            print("w", n)
+            println("w", n)
             break
          }
       }
@@ -74,18 +74,18 @@ define function continue_in_switch(): {
             break
          }
       }
-      print("dw", m)
+      println("dw", m)
    } while m < 3
 }
 define function duplicate_cases(): {
    let n = 1
    switch n: {
       case 1 then do: {
-         print("first 1")
+         println("first 1")
          break
       }
       case 1 do: {
-         print("second 1")
+         println("second 1")
          break
       }
       default do: { break }
@@ -93,11 +93,11 @@ define function duplicate_cases(): {
    let s = "a"
    switch s: {
       case "a" then do: {
-         print("first a")
+         println("first a")
          break
       }
       case "a" do: {
-         print("second a")
+         println("second a")
          break
       }
       default do: { break }
@@ -111,9 +111,9 @@ define function do_while_locals(): {
       total += step
       k += 1
    } while k < 4
-   print(k, total)
+   println(k, total)
    let other = "other"
-   print(other)
+   println(other)
 }
 define function continue_for(): {
    let out = []
@@ -123,7 +123,7 @@ define function continue_for(): {
       if i === 4: break
       out.append(sq)
    }
-   print(out)
+   println(out)
 }
 define function main(): {
    break_keeps_stack()

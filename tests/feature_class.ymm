@@ -7,5 +7,5 @@ define class P: {
 }
 define function main(args): {
    let p = P(4)
-   print(p.get())
+   println(p.get())
 }

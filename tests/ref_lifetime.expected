@@ -1,16 +1,18 @@
-warning[constant-condition]: this if condition is always true
+warning[W0009 constant-condition]: this if condition is always true
   --> ref_lifetime.Y:23:7
    |
 23 |    if true: {
    |       ^^^^
    = help: the condition does nothing; remove it and keep the body
 
-warning[unused-variable]: 'reuse' is never read
+warning[W0001 unused-variable]: 'reuse' is never read
   --> ref_lifetime.Y:28:4
    |
 28 |    let reuse = 99
    |        ^^^^^
    = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_reuse`
+28 ~    let _reuse = 99
 
 warning: ref_lifetime.Y (2 warnings)
 [alive, 7]

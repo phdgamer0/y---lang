@@ -1,14 +1,14 @@
-warning[switch-without-exit]: no case or default body leaves this switch, so it repeats while a case matches
+warning[W0010 switch-without-exit]: no case or default body leaves this switch, so it repeats while a case matches
  --> bugfix2_frontend_misc.Y:7:4
   |
 7 |    switch pick(): {
   |    ^^^^^^
   = help: a switch matches again after each body: end a body with `break` or `return`
 
-warning[duplicate-case]: this case value already appears on line 8
+warning[W0017 duplicate-case]: this case value already appears on line 8
  --> bugfix2_frontend_misc.Y:9:12
   |
-9 |       case 1 then do: { print("uno") }
+9 |       case 1 then do: { println("uno") }
   |            ^
   = help: the first matching case wins, so this body never runs; remove it or change the value
 

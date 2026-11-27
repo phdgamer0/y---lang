@@ -4,48 +4,48 @@ import Math
 
 define function main(): {
 	~ ---- constants
-	print(Math.TAU, Math.E, Math.INF, Math.INF > 1e300, Math.NAN === Math.NAN, Math.TAU / Math.PI)
+	println(Math.TAU, Math.E, Math.INF, Math.INF > 1e300, Math.NAN === Math.NAN, Math.TAU / Math.PI)
 
 	~ ---- Gcd / Lcm / Factorial / IsPrime / Fib / Comb / Perm
-	print(Math.Gcd(12, 18), Math.Gcd(-12, 18), Math.Gcd(0, 5), Math.Gcd(0, 0), Math.Lcm(4, 6), Math.Lcm(0, 6), Math.Lcm(-4, 6))
-	print(Math.Factorial(0), Math.Factorial(1), Math.Factorial(10), Math.Factorial(25))
-	print(Math.IsPrime(2), Math.IsPrime(1), Math.IsPrime(0), Math.IsPrime(-3), Math.IsPrime(97), Math.IsPrime(561), Math.IsPrime(1000000007))
-	print(Math.Fib(0), Math.Fib(1), Math.Fib(2), Math.Fib(10), Math.Fib(50), Math.Fib(100))
-	print(Math.Comb(5, 2), Math.Comb(5, 0), Math.Comb(5, 5), Math.Comb(5, 6), Math.Comb(52, 5), Math.Comb(100, 50), Math.Comb(0, 0))
-	print(Math.Perm(5, 2), Math.Perm(5, 0), Math.Perm(5, 5), Math.Perm(5, 6), Math.Perm(20, 20), Math.Perm(30, 25))
-	try: { Math.Gcd(1.5, 2) } catch TypeError as e do: { print(e.message) }
-	try: { Math.Gcd(1) } catch MissingArgumentError as e do: { print(e.message) }
-	try: { Math.Gcd(1, 2, 3) } catch TooManyArgumentsError as e do: { print(e.message) }
-	try: { Math.Factorial(-1) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Factorial(100000) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Factorial("5") } catch TypeError as e do: { print(e.message) }
-	try: { Math.Fib(-2) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Comb(-1, 2) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Perm(5, -1) } catch ValueError as e do: { print(e.message) }
-	try: { Math.IsPrime(2.0) } catch TypeError as e do: { print(e.message) }
+	println(Math.Gcd(12, 18), Math.Gcd(-12, 18), Math.Gcd(0, 5), Math.Gcd(0, 0), Math.Lcm(4, 6), Math.Lcm(0, 6), Math.Lcm(-4, 6))
+	println(Math.Factorial(0), Math.Factorial(1), Math.Factorial(10), Math.Factorial(25))
+	println(Math.IsPrime(2), Math.IsPrime(1), Math.IsPrime(0), Math.IsPrime(-3), Math.IsPrime(97), Math.IsPrime(561), Math.IsPrime(1000000007))
+	println(Math.Fib(0), Math.Fib(1), Math.Fib(2), Math.Fib(10), Math.Fib(50), Math.Fib(100))
+	println(Math.Comb(5, 2), Math.Comb(5, 0), Math.Comb(5, 5), Math.Comb(5, 6), Math.Comb(52, 5), Math.Comb(100, 50), Math.Comb(0, 0))
+	println(Math.Perm(5, 2), Math.Perm(5, 0), Math.Perm(5, 5), Math.Perm(5, 6), Math.Perm(20, 20), Math.Perm(30, 25))
+	try: { Math.Gcd(1.5, 2) } catch TypeError as e do: { println(e.message) }
+	try: { Math.Gcd(1) } catch MissingArgumentError as e do: { println(e.message) }
+	try: { Math.Gcd(1, 2, 3) } catch TooManyArgumentsError as e do: { println(e.message) }
+	try: { Math.Factorial(-1) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Factorial(100000) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Factorial("5") } catch TypeError as e do: { println(e.message) }
+	try: { Math.Fib(-2) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Comb(-1, 2) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Perm(5, -1) } catch ValueError as e do: { println(e.message) }
+	try: { Math.IsPrime(2.0) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- Clamp / Lerp / Hypot / Exp / Sign / Trunc
-	print(Math.Clamp(15, 0, 10), Math.Clamp(-5, 0, 10), Math.Clamp(5, 0, 10), Math.Clamp(2.5, 0, 1), Math.Clamp(0.5, 0, 1))
-	try: { Math.Clamp(1, 5, 0) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Clamp("a", 0, 1) } catch TypeError as e do: { print(e.message) }
-	print(Math.Lerp(0, 10, 0.5), Math.Lerp(10, 20, 0), Math.Lerp(10, 20, 1), Math.Lerp(0, 10, 1.5), Math.Lerp(-1, 1, 0.25))
-	print(Math.Hypot(3, 4), Math.Hypot(5, 12), Math.Hypot(0, 0), Math.Hypot(-3, 4))
-	print(Math.Exp(0), Math.Exp(1) === Math.E, Math.Exp(-1) < 1)
-	print(Math.Sign(-9), Math.Sign(0), Math.Sign(2.5), Math.Sign(-0.1), Math.Trunc(2.9), Math.Trunc(-2.9), Math.Trunc(7), Math.Trunc(1e30))
-	try: { Math.Trunc(Math.NAN) } catch ValueError as e do: { print(e.message) }
-	try: { Math.Hypot(1) } catch MissingArgumentError as e do: { print(e.message) }
+	println(Math.Clamp(15, 0, 10), Math.Clamp(-5, 0, 10), Math.Clamp(5, 0, 10), Math.Clamp(2.5, 0, 1), Math.Clamp(0.5, 0, 1))
+	try: { Math.Clamp(1, 5, 0) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Clamp("a", 0, 1) } catch TypeError as e do: { println(e.message) }
+	println(Math.Lerp(0, 10, 0.5), Math.Lerp(10, 20, 0), Math.Lerp(10, 20, 1), Math.Lerp(0, 10, 1.5), Math.Lerp(-1, 1, 0.25))
+	println(Math.Hypot(3, 4), Math.Hypot(5, 12), Math.Hypot(0, 0), Math.Hypot(-3, 4))
+	println(Math.Exp(0), Math.Exp(1) === Math.E, Math.Exp(-1) < 1)
+	println(Math.Sign(-9), Math.Sign(0), Math.Sign(2.5), Math.Sign(-0.1), Math.Trunc(2.9), Math.Trunc(-2.9), Math.Trunc(7), Math.Trunc(1e30))
+	try: { Math.Trunc(Math.NAN) } catch ValueError as e do: { println(e.message) }
+	try: { Math.Hypot(1) } catch MissingArgumentError as e do: { println(e.message) }
 
 	~ ---- statistics
 	let data = [2, 4, 4, 4, 5, 5, 7, 9]
-	print(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data), Math.Product([1, 2, 3, 4]), Math.Product([]), Math.Product((2.5, 2)))
-	print(Math.Mean((1, 2)), Math.Mean({4}), Math.Mean(1...4), Math.Median([3, 1, 2]), Math.Median([1.5]), Math.Product([4000000000, 4000000000, 4000000000]))
-	try: { Math.Mean([]) } catch EmptyContainerError as e do: { print(e.message) }
-	try: { Math.Median([]) } catch EmptyContainerError as e do: { print(e.message) }
-	try: { Math.StdDev(["a"]) } catch TypeError as e do: { print(e.message) }
-	try: { Math.Variance(5) } catch TypeError as e do: { print(e.message) }
-	try: { Math.Product([1, "x"]) } catch TypeError as e do: { print(e.message) }
-	try: { Math.Mean() } catch MissingArgumentError as e do: { print(e.message) }
+	println(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data), Math.Product([1, 2, 3, 4]), Math.Product([]), Math.Product((2.5, 2)))
+	println(Math.Mean((1, 2)), Math.Mean({4}), Math.Mean(1...4), Math.Median([3, 1, 2]), Math.Median([1.5]), Math.Product([4000000000, 4000000000, 4000000000]))
+	try: { Math.Mean([]) } catch EmptyContainerError as e do: { println(e.message) }
+	try: { Math.Median([]) } catch EmptyContainerError as e do: { println(e.message) }
+	try: { Math.StdDev(["a"]) } catch TypeError as e do: { println(e.message) }
+	try: { Math.Variance(5) } catch TypeError as e do: { println(e.message) }
+	try: { Math.Product([1, "x"]) } catch TypeError as e do: { println(e.message) }
+	try: { Math.Mean() } catch MissingArgumentError as e do: { println(e.message) }
 
 	~ ---- the older functions keep working
-	print(Math.Sgn(-4), Math.Floor(2.5), Math.Log2(8), Math.Log10(1000), Math.Abs(-3))
+	println(Math.Sgn(-4), Math.Floor(2.5), Math.Log2(8), Math.Log10(1000), Math.Abs(-3))
 }

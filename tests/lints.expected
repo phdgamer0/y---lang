@@ -1,60 +1,62 @@
-warning[unreachable-code]: this code never runs
+warning[W0008 unreachable-code]: this code never runs
  --> lints.Y:4:4
   |
-4 |    print("never")
-  |    ^^^^^
+4 |    println("never")
+  |    ^^^^^^^
   = help: the 'return' on line 3 always leaves the block first
 
-warning[unused-variable]: 'unused' is never read
+warning[W0001 unused-variable]: 'unused' is never read
  --> lints.Y:7:4
   |
 7 |    let unused = 1
   |        ^^^^^^
   = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_unused`
+7 ~    let _unused = 1
 
-warning[self-assignment]: 'counter' is assigned to itself
+warning[W0006 self-assignment]: 'counter' is assigned to itself
   --> lints.Y:10:12
    |
 10 |    counter = counter
    |              ^^^^^^^
    = help: this does nothing; remove it or assign the value you meant
 
-warning[self-comparison]: 'counter' is compared with itself
+warning[W0005 self-comparison]: 'counter' is compared with itself
   --> lints.Y:11:15
    |
-11 |    if counter == counter: { print("same") }
+11 |    if counter == counter: { println("same") }
    |               ^^
    = help: the result never depends on the value; compare it with something else
 
-warning[constant-condition]: this if condition is always true
+warning[W0009 constant-condition]: this if condition is always true
   --> lints.Y:12:7
    |
-12 |    if true: { print("always") }
+12 |    if true: { println("always") }
    |       ^^^^
    = help: the condition does nothing; remove it and keep the body
 
-warning[unreachable-catch]: 'catch ValueError' can never run
-  --> lints.Y:13:79
+warning[W0014 unreachable-catch]: 'catch ValueError' can never run
+  --> lints.Y:13:81
    |
-13 |    try: { throw ValueError, "x" } catch RuntimeError then do: { print("rt") } catch ValueError do: { print("v") }
-   |                                                                                     ^^^^^^^^^^
+13 |    try: { throw ValueError, "x" } catch RuntimeError then do: { println("rt") } catch ValueError do: { println("v") }
+   |                                                                                       ^^^^^^^^^^
    = help: an earlier 'catch RuntimeError' already takes every ValueError; move this catch above it
 
-warning[unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
-  --> lints.Y:14:22
+warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
+  --> lints.Y:14:24
    |
-14 |    try: { print(1) } catch ZeroDivisionError do: { }
-   |                            ^^^^^^^^^^^^^^^^^
+14 |    try: { println(1) } catch ZeroDivisionError do: { }
+   |                              ^^^^^^^^^^^^^^^^^
    = help: did you mean 'DivisionByZeroError'?
 
-warning[empty-catch]: errors caught here are silently ignored
-  --> lints.Y:14:22
+warning[W0015 empty-catch]: errors caught here are silently ignored
+  --> lints.Y:14:24
    |
-14 |    try: { print(1) } catch ZeroDivisionError do: { }
-   |                      ^^^^^
-   = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { print(e) }
+14 |    try: { println(1) } catch ZeroDivisionError do: { }
+   |                        ^^^^^
+   = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
 
-warning[shadowed-builtin]: 'length' hides the built-in of the same name
+warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
   --> lints.Y:17:4
    |
 17 |    let length = 3

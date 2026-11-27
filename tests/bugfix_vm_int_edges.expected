@@ -1,7 +1,7 @@
-warning[switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
   --> bugfix_vm_int_edges.Y:34:15
    |
-34 |          case 1 then do: { print("one") }
+34 |          case 1 then do: { println("one") }
    |               ^
    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 

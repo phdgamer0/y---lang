@@ -58,24 +58,24 @@ define class Color: inherits Enum: {
    #private:
 }
 define function main(): {
-   print(B().up().__class_name__, C().up().__class_name__, C().via_alias().__class_name__)
+   println(B().up().__class_name__, C().up().__class_name__, C().via_alias().__class_name__)
    let b = Bank()
    b.reset()
-   try: { print(b.cash) } catch AccessError do: { print("still private") }
+   try: { println(b.cash) } catch AccessError do: { println("still private") }
    b.rate = 2
-   print(b.rate, typeof(b.rate))
-   try: { b.rate = "x" } catch TypeError as e do: { print(e.message) }
+   println(b.rate, typeof(b.rate))
+   try: { b.rate = "x" } catch TypeError as e do: { println(e.message) }
    let t = T(7)
    let g = t.get
-   print(typeof(g), g)
-   print(g())
+   println(typeof(g), g)
+   println(g())
    let h = T.get
-   print(h(t))
+   println(h(t))
    let tup = (N(1), N(2))
    let u = $tup
    u[0].n = -1
-   print(u[0].n, tup[0].n)
-   print(Sl()[1:2])
+   println(u[0].n, tup[0].n)
+   println(Sl()[1:2])
    let c = Color()
-   try: { c.PURPLE = 5 } catch ConstError as e do: { print(e.message) }
+   try: { c.PURPLE = 5 } catch ConstError as e do: { println(e.message) }
 }

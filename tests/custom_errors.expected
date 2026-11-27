@@ -1,9 +1,11 @@
-warning[unused-variable]: 'z' is never read
+warning[W0001 unused-variable]: 'z' is never read
   --> custom_errors.Y:28:11
    |
-28 |    try: { let z = [1][5] } catch LookupError as e do: { print("lookup:", e.message, e.code) }
+28 |    try: { let z = [1][5] } catch LookupError as e do: { println("lookup:", e.message, e.code) }
    |               ^
    = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+28 ~    try: { let _z = [1][5] } catch LookupError as e do: { println("lookup:", e.message, e.code) }
 
 warning: custom_errors.Y (1 warning)
 NotFound: missing /x

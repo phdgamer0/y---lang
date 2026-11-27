@@ -1,3 +1,18 @@
+warning[W0039 const-reassignment]: 'G' is const and cannot be assigned
+ --> const_string_append.Y:5:9
+  |
+5 |       G += "b"
+  |         ^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'L' is const and cannot be assigned
+  --> const_string_append.Y:10:9
+   |
+10 |       L += "y"
+   |         ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_string_append.Y (2 warnings)
 blocked G
 blocked L
 a

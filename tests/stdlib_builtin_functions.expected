@@ -1,3 +1,53 @@
+warning[W0023 unused-result]: the result of sorted() is thrown away
+  --> stdlib_builtin_functions.Y:10:9
+   |
+10 |  try: { sorted(5) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: sorted() only computes a value; store it (`let v = sorted(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of sorted() is thrown away
+  --> stdlib_builtin_functions.Y:11:9
+   |
+11 |  try: { sorted() } catch MissingArgumentError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: sorted() only computes a value; store it (`let v = sorted(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of sorted() is thrown away
+  --> stdlib_builtin_functions.Y:12:9
+   |
+12 |  try: { sorted(xs, 1) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: sorted() only computes a value; store it (`let v = sorted(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of abs() is thrown away
+  --> stdlib_builtin_functions.Y:31:9
+   |
+31 |  try: { abs("x") } catch TypeError as e do: { println(e.message) }
+   |         ^^^
+   = help: abs() only computes a value; store it (`let v = abs(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of round() is thrown away
+  --> stdlib_builtin_functions.Y:33:9
+   |
+33 |  try: { round(Math.NAN) } catch ValueError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: round() only computes a value; store it (`let v = round(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of round() is thrown away
+  --> stdlib_builtin_functions.Y:34:9
+   |
+34 |  try: { round(2.5, 1.5) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: round() only computes a value; store it (`let v = round(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of round() is thrown away
+  --> stdlib_builtin_functions.Y:35:9
+   |
+35 |  try: { round() } catch MissingArgumentError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: round() only computes a value; store it (`let v = round(...)`), print it, or remove the call
+
+warning: stdlib_builtin_functions.Y (7 warnings)
 [1, 2, 3] [3, 1, 2] [3, 2, 1] [4, 5] [1, 2, 3] ["a", "b", "c"] [3, 4, 5, 6] [] ["a", "b"]
 [2, 1, 3] [2, 1] ["c", "b", "a"] [4, 3, 2, 1] []
 sorted() needs an iterable (list, tuple, set, range, string), got int()

@@ -1,4 +1,4 @@
-error[AttributeError]: list() has no method 'apend'
+error[E0015 AttributeError]: list() has no method 'apend'
  --> bugfix_diag_method_typo.Y:4:10  in main()
   |
 4 |    items.apend(3)

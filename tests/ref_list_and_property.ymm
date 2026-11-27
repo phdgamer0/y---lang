@@ -15,10 +15,10 @@ define function inc(@x):{
 define function main():{
    let l = [1,2,3]
    inc(@l[1])
-   print(l)
+   println(l)
    let c = C()
    c.bump(@c.v)
-   print(c.v)
+   println(c.v)
    let q = @l[2]
-   print(q + 0)
+   println(q + 0)
 }

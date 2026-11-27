@@ -1,12 +1,12 @@
 start
-warning[Warning]: careful
+warning[E0062 Warning]: careful
  --> bugfix_compiler_warning_once.Y:3:4
   |
 3 |    throw Warning, "careful"
   |    ^^^^^
 
 middle 42
-warning[Warning]: careful
+warning[E0062 Warning]: careful
  --> bugfix_compiler_warning_once.Y:3:4
   |
 3 |    throw Warning, "careful"

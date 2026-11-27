@@ -1,19 +1,19 @@
-warning[undefined-name]: 'result' is not defined
+warning[W0002 undefined-name]: 'result' is not defined
  --> bugfix_compiler_assign_undeclared.Y:3:4
   |
 3 |    result = 5
   |    ^^^^^^ not found in this scope
   = help: define it with `let result = ...` before this line
 
-warning[undefined-name]: 'result' is not defined
- --> bugfix_compiler_assign_undeclared.Y:4:10
+warning[W0002 undefined-name]: 'result' is not defined
+ --> bugfix_compiler_assign_undeclared.Y:4:12
   |
-4 |    print(result)
-  |          ^^^^^^ not found in this scope
+4 |    println(result)
+  |            ^^^^^^ not found in this scope
   = help: define it with `let result = ...` before this line
 
 warning: bugfix_compiler_assign_undeclared.Y (2 warnings)
-error[NameError]: Undefined variable 'result'
+error[E0013 NameError]: Undefined variable 'result'
  --> bugfix_compiler_assign_undeclared.Y:3:4  in main()
   |
 3 |    result = 5

@@ -93,7 +93,7 @@ define function main():{
    }
    ~ Should output approx 21.333
    let result1 = simpson(0.0, 4.0, tb_one_third)
-   print(result1)
+   println(result1)
    let tb_three_eighths = {
       0.0: 0.0,
       1.0: 1.0,
@@ -103,5 +103,5 @@ define function main():{
 
    ~ Should output exactly 20.25
    let result2 = simpson(0.0, 3.0, tb_three_eighths)
-   print(result2)
+   println(result2)
 }

@@ -20,22 +20,22 @@ define function local_import(): {
 }
 define function main(): {
    ~ a named import still sees its module's globals, imports and sibling functions
-   print(twice(), peek(), bump(), peek())
-   print(circle(1) > 3.14)
-   print(Box(3).area2())
+   println(twice(), peek(), bump(), peek())
+   println(circle(1) > 3.14)
+   println(Box(3).area2())
    ~ the module's classes see the built-in Error classes
-   try: { fail() } catch NetError as e do: { print("caught", e.message) }
-   try: { fail() } catch Error do: { print("is an Error") }
+   try: { fail() } catch NetError as e do: { println("caught", e.message) }
+   try: { fail() } catch Error do: { println("is an Error") }
    ~ the dict form calls members and builds instances too
-   print(bugfix_imports_mod_a.twice(), bugfix_imports_mod_a.Box(4).area2())
-   try: { bugfix_imports_mod_a.boom() } catch DivisionByZeroError do: { print("div") }
+   println(bugfix_imports_mod_a.twice(), bugfix_imports_mod_a.Box(4).area2())
+   try: { bugfix_imports_mod_a.boom() } catch DivisionByZeroError do: { println("div") }
    ~ named import of one symbol leaves the rest of the module out
-   print(Sqrt(16))
-   print(local_import())
-   print(LIMIT)
+   println(Sqrt(16))
+   println(local_import())
+   println(LIMIT)
    ~ errors raised by import itself
-   try: { load_missing() } catch ModuleNotFoundError as e do: { print("ModuleNotFoundError", e.message, e.line > 0) }
-   try: { load_unknown() } catch ImportError as e do: { print("ImportError", e.message, e.line > 0) }
-   try: { load_cycle() } catch CircularImportError as e do: { print("CircularImportError", e.message) }
-   try: { load_syntax() } catch Error do: { print("syntax error in module") }
+   try: { load_missing() } catch ModuleNotFoundError as e do: { println("ModuleNotFoundError", e.message, e.line > 0) }
+   try: { load_unknown() } catch ImportError as e do: { println("ImportError", e.message, e.line > 0) }
+   try: { load_cycle() } catch CircularImportError as e do: { println("CircularImportError", e.message) }
+   try: { load_syntax() } catch Error do: { println("syntax error in module") }
 }

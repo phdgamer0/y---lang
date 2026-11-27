@@ -1,3 +1,13 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> ref_compare.Y:4:15
+  |
+4 |    let e = @a == 1
+  |               ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+4 ~    let e = @a === 1
+
+warning: ref_compare.Y (1 warning)
 3
 true
 true

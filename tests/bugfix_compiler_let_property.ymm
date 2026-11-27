@@ -7,5 +7,5 @@ define class Box: {
 define function main(): {
    let b = Box()
    let b.color = "red"
-   print(b.color)
+   println(b.color)
 }

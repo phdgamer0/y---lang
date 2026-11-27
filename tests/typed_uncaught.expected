@@ -1,12 +1,14 @@
-warning[unused-variable]: 'bad' is never read
+warning[W0001 unused-variable]: 'bad' is never read
  --> typed_uncaught.Y:2:4
   |
 2 |    let bad: list()[int()] = [1, "oops"]
   |        ^^^
   = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_bad`
+2 ~    let _bad: list()[int()] = [1, "oops"]
 
 warning: typed_uncaught.Y (1 warning)
-error[TypeError]: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
+error[E0017 TypeError]: Type mismatch for 'bad': expected list()[int()], got list()[int(), string()]
  --> typed_uncaught.Y:2:4  in main()
   |
 2 |    let bad: list()[int()] = [1, "oops"]

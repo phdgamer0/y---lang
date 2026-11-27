@@ -1,12 +1,14 @@
-warning[unused-variable]: 'e' is never read
+warning[W0001 unused-variable]: 'e' is never read
  --> bugfix_diag_passthrough.Y:5:6
   |
 5 |    } catch IndexError as e do: {
   |                          ^
   = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+5 ~    } catch IndexError as _e do: {
 
 warning: bugfix_diag_passthrough.Y (1 warning)
-error[ValueError]: passes through
+error[E0023 ValueError]: passes through
  --> bugfix_diag_passthrough.Y:4:7  in main()
   |
 4 |       throw ValueError, "passes through"

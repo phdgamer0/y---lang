@@ -5,7 +5,7 @@ define class Res: {
          let self.n = n
       }
       define function __destruct__():{
-         print("destruct", self.n)
+         println("destruct", self.n)
       }
    #private:
    #protected:
@@ -33,7 +33,7 @@ define class Node: {
          let self.other = None
       }
       define function __destruct__():{
-         print("node", self.n, "sees other", self.other.n)
+         println("node", self.n, "sees other", self.other.n)
       }
    #private:
    #protected:
@@ -44,7 +44,7 @@ define class Zombie: {
          let self.n = n
       }
       define function __destruct__():{
-         print("zombie destruct", self.n)
+         println("zombie destruct", self.n)
          keep.append(self)
       }
    #private:
@@ -54,29 +54,29 @@ let keep = []
 let gres = Res("global")
 define function scope():{
    let _a = Res("scope-local")
-   print("in scope")
+   println("in scope")
 }
 define function main(): {
    scope()
-   print("after scope")
+   println("after scope")
    let _r = Res("first")
    _r = Res("second")
-   print("reassigned")
+   println("reassigned")
    let lst = [Res("in-list-0"), Res("in-list-1")]
    lst.pop(0)
-   print("popped")
+   println("popped")
    let d = {"k": Res("in-dict")}
    delete d["k"]
-   print("dict entry deleted")
+   println("dict entry deleted")
    let x = Res("deleted")
    let y = x
    delete x
-   print("after delete, y is", y, "and x is", x)
+   println("after delete, y is", y, "and x is", x)
    let p = Plain()
    delete p
    let _b = Boom()
    _b = None
-   print("boom survived")
+   println("boom survived")
    let n1 = Node(1)
    let n2 = Node(2)
    n1.other = n2
@@ -84,13 +84,13 @@ define function main(): {
    n1 = None
    n2 = None
    for i in 0...60000 do: { let _tmp = [i] }
-   print("cycle collected")
+   println("cycle collected")
    let _z = Zombie("z")
    _z = None
-   print("zombie kept", keep[0].n)
+   println("zombie kept", keep[0].n)
    keep.clear()
-   print("zombie dropped, destructor does not run twice")
+   println("zombie dropped, destructor does not run twice")
    let _e1 = Res("exit-1")
    let _e2 = Res("exit-2")
-   print("end of main")
+   println("end of main")
 }

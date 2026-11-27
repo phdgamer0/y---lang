@@ -28,7 +28,7 @@ define function main(): {
    a = None
    b = None
    churn()
-   print("after churn")
+   println("after churn")
    churn_n(120000)
-   print("after real churn, freed:", freed)
+   println("after real churn, freed:", freed)
 }

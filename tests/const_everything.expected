@@ -1,3 +1,18 @@
+warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
+  --> const_everything.Y:23:13
+   |
+23 |    try: { n += 1 } catch ConstError do: { println("4 ok: +=") }
+   |             ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'l' is const and cannot be assigned
+  --> const_everything.Y:36:13
+   |
+36 |    try: { l += [3] } catch ConstError do: { println("17 ok: list +=") }
+   |             ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_everything.Y (2 warnings)
 1 ok: append
 2 ok: index set
 3 ok: dict set

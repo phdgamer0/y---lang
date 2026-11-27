@@ -22,63 +22,63 @@ define class Pt: {
 }
 define function spread(): {
    let xs = [2, 3]
-   print(add3(1, *xs))
-   print(add3(*xs, 9))
-   print(add3(*[1, 2, 3]))
-   print(add3(*(4, 5, 6)))
-   print(add3(1, *xs[0:1], 7))
-   print(kw(*[1]))
-   print(kw(1, **{"c": 9}))
-   print(kw(**{"a": 5, "b": 6}))
-   print(kw(*[1], **{"b": 7}))
-   print(kw(1, c = 8, **{"b": 4}))
-   print(rest(*xs, 4, **{"z": 1}))
-   print(rest(*[], **{}))
+   println(add3(1, *xs))
+   println(add3(*xs, 9))
+   println(add3(*[1, 2, 3]))
+   println(add3(*(4, 5, 6)))
+   println(add3(1, *xs[0:1], 7))
+   println(kw(*[1]))
+   println(kw(1, **{"c": 9}))
+   println(kw(**{"a": 5, "b": 6}))
+   println(kw(*[1], **{"b": 7}))
+   println(kw(1, c = 8, **{"b": 4}))
+   println(rest(*xs, 4, **{"z": 1}))
+   println(rest(*[], **{}))
    let f = define lambda function(a, b): { return a - b }
-   print(f(*[10, 3]))
+   println(f(*[10, 3]))
    let p = Pt(*[1, 2])
-   print(p.x, p.y)
+   println(p.x, p.y)
    let q = Pt(*[5], **{"y": 6})
-   print(q.x, q.y)
-   print(p.sum3(*[1, 1], 1))
-   print(p.sum3(*xs, **{"c": 10}))
-   print(max(*[3, 9, 4]))
-   print(min(*[3, 9, 4]))
+   println(q.x, q.y)
+   println(p.sum3(*[1, 1], 1))
+   println(p.sum3(*xs, **{"c": 10}))
+   println(max(*[3, 9, 4]))
+   println(min(*[3, 9, 4]))
    let s = {1}
-   print(add3(*s, 2, 3))
+   println(add3(*s, 2, 3))
    let g = [add3]
-   print(g[0](*xs, 1))
+   println(g[0](*xs, 1))
    try: {
       add3(*5)
    } catch TypeError as e do: {
-      print("TypeError:", e.message)
+      println("TypeError:", e.message)
    }
    try: {
       kw(**[1])
    } catch TypeError as e do: {
-      print("TypeError:", e.message)
+      println("TypeError:", e.message)
    }
    try: {
       kw(**{1: 2})
    } catch TypeError as e do: {
-      print("TypeError:", e.message)
+      println("TypeError:", e.message)
    }
 }
 define function comps(): {
    let a = [1, 2, 3]
    let b = [2, 3]
-   print([x * y for x in a for y in b if x !== y])
-   print([x * y for x in a if x > 1 for y in b])
-   print([x + y for x in a for y in b if x !== y if x + y > 3])
+   println([x * y for x in a for y in b if x !== y])
+   println([x * y for x in a if x > 1 for y in b])
+   println([x + y for x in a for y in b if x !== y if x + y > 3])
    let st = {x * y for x in a for y in b}
-   print(9 is in st, 5 is in st, 4 is in st)
+   println(9 is in st, 5 is in st, 4 is in st)
    let dd = {x: y for x in a for y in b if x < y}
-   print(dd[1], dd[2])
-   print((x * y for x in a for y in b if x !== y))
-   print([y for x in [[1, 2], [3], []] for y in x])
-   print([(x, y, z) for x in [1, 2] for y in [x, x + 1] for z in "ab" if y > 1])
-   print([x for x in a if x > 1 if x < 3])
-   print([x for x in range(4)])
+   println(dd[1], dd[2])
+   println((x * y for x in a for y in b if x !== y))
+   println([y for x in [[1, 2], [3], []] for y in x])
+   println([(x, y, z) for x in [1, 2] for y in [x, x + 1] for z in "ab" if y > 1])
+   println([x for x in a if x > 1 if x < 3])
+   println([x for x in range(4)])
 }
 define function main(): {
    spread()

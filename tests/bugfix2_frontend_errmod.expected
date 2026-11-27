@@ -1,4 +1,4 @@
-warning[missing-main]: this program has no main() function
+warning[W0012 missing-main]: this program has no main() function
  --> bugfix2_frontend_errmod.Y:2:1
   |
 2 | define class AppError: inherits Error: { #public: #private: #protected: }

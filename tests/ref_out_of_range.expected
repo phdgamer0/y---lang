@@ -1,4 +1,4 @@
-error[IndexError]: List index out of range
+error[E0031 IndexError]: List index out of range
  --> ref_out_of_range.Y:3:12  in main()
   |
 3 |    let q = @l[7]

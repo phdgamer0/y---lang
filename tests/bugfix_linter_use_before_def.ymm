@@ -2,5 +2,5 @@
 let table = make_table()
 define function make_table(): { return [1, 2, 3] }
 define function main(): {
-   print(table)
+   println(table)
 }

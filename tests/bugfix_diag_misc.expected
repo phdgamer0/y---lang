@@ -1,6 +1,6 @@
 list 0
 0 0
-warning[Warning]: careful now
+warning[E0062 Warning]: careful now
  --> bugfix_diag_misc.Y:6:4
   |
 6 |    throw Warning, "careful now"

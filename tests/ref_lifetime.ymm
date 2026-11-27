@@ -3,28 +3,28 @@ define function leak() -> list(): {
    let a = "alive"
    let b = 7
    let refs = [@a, @b]
-   print(refs)
+   println(refs)
    return refs
 }
 define function main(): {
    let r = leak()
-   print(r)
-   print(r[0])
+   println(r)
+   println(r[0])
    let l = [1, 2, 3]
    let q = @l[2]
    l.pop()
-   print(q)
+   println(q)
    q = 5
-   print(l)
+   println(l)
    let v = <1, 2>
    let e = @v[1]
-   print(e)
+   println(e)
    let keep = []
    if true: {
       let inner = 42
       keep.append(@inner)
-      print(keep)
+      println(keep)
    }
    let reuse = 99
-   print(keep)
+   println(keep)
 }

@@ -5,118 +5,118 @@ define function main(): {
 	let sq = "  padded \t\n"
 
 	~ ---- starts_with / ends_with / contains / find / rfind
-	print(s.startswith("Hello"), s.starts_with("World"), s.starts_with(""), s.ends_with("World"), s.ends_with("Hello"), s.ends_with(""), "a".ends_with("abc"))
-	print(s.contains("lo, W"), s.contains("xyz"), s.contains(""))
-	print(s.find("o"), s.find("o", 5), s.find("o", -3), s.find("zzz"), s.find("o", 100), s.rfind("o"), s.rfind("zzz"), s.find(""))
-	print(s.find(define lambda function(c): { return c === "W" }))
-	try: { s.starts_with(5) } catch TypeError as e do: { print(e.message) }
-	try: { s.contains() } catch MissingArgumentError as e do: { print(e.message) }
-	try: { s.rfind("a", 1) } catch TooManyArgumentsError as e do: { print(e.message) }
-	try: { s.find("a", "b") } catch TypeError as e do: { print(e.message) }
+	println(s.startswith("Hello"), s.starts_with("World"), s.starts_with(""), s.ends_with("World"), s.ends_with("Hello"), s.ends_with(""), "a".ends_with("abc"))
+	println(s.contains("lo, W"), s.contains("xyz"), s.contains(""))
+	println(s.find("o"), s.find("o", 5), s.find("o", -3), s.find("zzz"), s.find("o", 100), s.rfind("o"), s.rfind("zzz"), s.find(""))
+	println(s.find(define lambda function(c): { return c === "W" }))
+	try: { s.starts_with(5) } catch TypeError as e do: { println(e.message) }
+	try: { s.contains() } catch MissingArgumentError as e do: { println(e.message) }
+	try: { s.rfind("a", 1) } catch TooManyArgumentsError as e do: { println(e.message) }
+	try: { s.find("a", "b") } catch TypeError as e do: { println(e.message) }
 
 	~ ---- padding
 	let p = "ab"
-	print("ab".pad_left(5), "|", "ab".pad_left(5, "*"), "ab".pad_left(1), "ab".pad_right(5, "-"), "|", p)
-	print(p.pad_left(4), p)
+	println("ab".pad_left(5), "|", "ab".pad_left(5, "*"), "ab".pad_left(1), "ab".pad_right(5, "-"), "|", p)
+	println(p.pad_left(4), p)
 	let q = "7"
-	print(q.zfill(3), "-5".zfill(4), "+5".zfill(4), "12345".zfill(3))
+	println(q.zfill(3), "-5".zfill(4), "+5".zfill(4), "12345".zfill(3))
 	let r = "ab"
-	print(r.repeat(3), r.repeat(0) == "", "x".repeat(1))
-	try: { p.pad_left(5, "ab") } catch ValueError as e do: { print(e.message) }
-	try: { p.pad_left("a") } catch TypeError as e do: { print(e.message) }
-	try: { p.repeat(-2) } catch ValueError as e do: { print(e.message) }
+	println(r.repeat(3), r.repeat(0) == "", "x".repeat(1))
+	try: { p.pad_left(5, "ab") } catch ValueError as e do: { println(e.message) }
+	try: { p.pad_left("a") } catch TypeError as e do: { println(e.message) }
+	try: { p.repeat(-2) } catch ValueError as e do: { println(e.message) }
 	let const k = "const"
-	try: { k.pad_left(9) } catch ConstError as e do: { print(e.message) }
-	try: { k.title() } catch ConstError as e do: { print(e.message) }
+	try: { k.pad_left(9) } catch ConstError as e do: { println(e.message) }
+	try: { k.title() } catch ConstError as e do: { println(e.message) }
 
 	~ ---- character classes
-	print("123".isdigit(), "12a".is_digit(), "".isdigit(), "abc".is_alpha(), "ab1".is_alpha(), "ab1".is_alnum(), "ab_".is_alnum())
-	print(" \t".isspace(), "a ".is_space(), "".is_space(), "ABC".is_upper(), "AbC".is_upper(), "123".is_upper(), "abc".is_lower(), "aBc".is_lower())
-	print("12".isnumeric(), "-1.5".is_numeric(), "+.5".is_numeric(), "1.2.3".is_numeric(), "-".is_numeric(), "".is_numeric(), "1e5".is_numeric())
+	println("123".isdigit(), "12a".is_digit(), "".isdigit(), "abc".is_alpha(), "ab1".is_alpha(), "ab1".is_alnum(), "ab_".is_alnum())
+	println(" \t".isspace(), "a ".is_space(), "".is_space(), "ABC".is_upper(), "AbC".is_upper(), "123".is_upper(), "abc".is_lower(), "aBc".is_lower())
+	println("12".isnumeric(), "-1.5".is_numeric(), "+.5".is_numeric(), "1.2.3".is_numeric(), "-".is_numeric(), "".is_numeric(), "1e5".is_numeric())
 
 	~ ---- case
 	let t = "hello wORLD-foo bar_baz"
-	print("hello wORLD-foo bar_baz".title(), "|", "MiXeD".swapcase(), "|", t)
-	print(t.swapcase(), t)
+	println("hello wORLD-foo bar_baz".title(), "|", "MiXeD".swapcase(), "|", t)
+	println(t.swapcase(), t)
 
 	~ ---- trimming
 	let a1 = "  x  "
-	print("[" + "  x  ".trim() + "]", "[" + "  x  ".trim_left() + "]", "[" + "  x  ".trim_right() + "]", "[" + "xxhixx".trim("x") + "]", "[" + "--a--".trim_left("-") + "]", "[" + "--a--".trim_right("-") + "]")
-	print("[" + sq.trim() + "]")
-	try: { a1.trim(5) } catch TypeError as e do: { print(e.message) }
-	try: { a1.trim("a", "b") } catch TooManyArgumentsError as e do: { print(e.message) }
-	print("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") == "")
+	println("[" + "  x  ".trim() + "]", "[" + "  x  ".trim_left() + "]", "[" + "  x  ".trim_right() + "]", "[" + "xxhixx".trim("x") + "]", "[" + "--a--".trim_left("-") + "]", "[" + "--a--".trim_right("-") + "]")
+	println("[" + sq.trim() + "]")
+	try: { a1.trim(5) } catch TypeError as e do: { println(e.message) }
+	try: { a1.trim("a", "b") } catch TooManyArgumentsError as e do: { println(e.message) }
+	println("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") == "")
 
 	~ ---- replace
-	print("a-b-a".replace("a", "X"), "a-b-a".replace_first("a", "X"), "a-b-a".replace_last("a", "X"), "abc".replace_first("z", "X"), "abc".replace_last("z", "X"), "aaa".replace("aa", "b"), "abc".replace("b", ""))
-	try: { "abc".replace("", "x") } catch ValueError as e do: { print(e.message) }
-	try: { "abc".replace_first("a") } catch MissingArgumentError as e do: { print(e.message) }
+	println("a-b-a".replace("a", "X"), "a-b-a".replace_first("a", "X"), "a-b-a".replace_last("a", "X"), "abc".replace_first("z", "X"), "abc".replace_last("z", "X"), "aaa".replace("aa", "b"), "abc".replace("b", ""))
+	try: { "abc".replace("", "x") } catch ValueError as e do: { println(e.message) }
+	try: { "abc".replace_first("a") } catch MissingArgumentError as e do: { println(e.message) }
 
 	~ ---- lines / words / char codes
-	print("a\nb\r\nc\n".lines(), "one".lines(), "".lines(), "a\n\nb".lines(), "  the quick   fox ".words(), "".words())
-	print("AZaz".char_codes(), "".char_codes(), "hi".bytes())
+	println("a\nb\r\nc\n".lines(), "one".lines(), "".lines(), "a\n\nb".lines(), "  the quick   fox ".words(), "".words())
+	println("AZaz".char_codes(), "".char_codes(), "hi".bytes())
 
 	~ ---- insert / remove / truncate
 	let ins = "held"
-	print("held".insert(3, "l"), "abc".insert(0, ">"), "abc".insert(3, "<"), "abc".insert(-1, "_"))
-	try: { ins.insert(9, "x") } catch IndexError as e do: { print(e.message) }
+	println("held".insert(3, "l"), "abc".insert(0, ">"), "abc".insert(3, "<"), "abc".insert(-1, "_"))
+	try: { ins.insert(9, "x") } catch IndexError as e do: { println(e.message) }
 	let rm = "banana"
-	print(rm.remove("an"))
-	try: { rm.remove("zz") } catch ValueError as e do: { print(e.message) }
-	print("hello world".truncate(8), "hello world".truncate(8, "~"), "short".truncate(10), "hello".truncate(5), "hello".truncate(2), "hello".truncate(0), "hello world".truncate(5, ""))
-	try: { "abc".truncate(-1) } catch ValueError as e do: { print(e.message) }
+	println(rm.remove("an"))
+	try: { rm.remove("zz") } catch ValueError as e do: { println(e.message) }
+	println("hello world".truncate(8), "hello world".truncate(8, "~"), "short".truncate(10), "hello".truncate(5), "hello".truncate(2), "hello".truncate(0), "hello world".truncate(5, ""))
+	try: { "abc".truncate(-1) } catch ValueError as e do: { println(e.message) }
 
 	~ ---- wrap / indent / dedent / squeeze
-	print("the quick brown fox jumps over the lazy dog".wrap(15))
-	print("a verylongword b".wrap(4))
-	try: { "abc".wrap(0) } catch ValueError as e do: { print(e.message) }
-	print("a\nb\n\nc".indent(2))
-	print("x\ny".indent(1, "-"))
-	print("    one\n      two\n    three".dedent())
-	print("a   b \t\n c".squeeze() == "a b c", "  pad  ".squeeze() == " pad ")
+	println("the quick brown fox jumps over the lazy dog".wrap(15))
+	println("a verylongword b".wrap(4))
+	try: { "abc".wrap(0) } catch ValueError as e do: { println(e.message) }
+	println("a\nb\n\nc".indent(2))
+	println("x\ny".indent(1, "-"))
+	println("    one\n      two\n    three".dedent())
+	println("a   b \t\n c".squeeze() == "a b c", "  pad  ".squeeze() == " pad ")
 
 	~ ---- palindrome / common prefix / distance
-	print("racecar".is_palindrome(), "A man, a plan, a canal: Panama".is_palindrome(), "abc".is_palindrome(), "".is_palindrome(), "a".is_palindrome())
-	print("flower".common_prefix("flow"), "abc".common_prefix("xyz") == "", "same".common_prefix("same"))
-	print("kitten".levenshtein("sitting"), "".levenshtein("abc"), "abc".levenshtein("abc"), "abc".levenshtein(""))
-	try: { "a".levenshtein(5) } catch TypeError as e do: { print(e.message) }
+	println("racecar".is_palindrome(), "A man, a plan, a canal: Panama".is_palindrome(), "abc".is_palindrome(), "".is_palindrome(), "a".is_palindrome())
+	println("flower".common_prefix("flow"), "abc".common_prefix("xyz") == "", "same".common_prefix("same"))
+	println("kitten".levenshtein("sitting"), "".levenshtein("abc"), "abc".levenshtein("abc"), "abc".levenshtein(""))
+	try: { "a".levenshtein(5) } catch TypeError as e do: { println(e.message) }
 
 	~ ---- conversions
-	print("42".to_int(), "-7".to_int(), "ff".to_int(16), "101".to_int(2), "+3".to_int(), "99999999999999999999".to_int(), "3.5".to_float(), "-2".to_float(), "1e3".to_float())
-	try: { "4x".to_int() } catch ValueError as e do: { print(e.message) }
-	try: { "".to_int() } catch ValueError as e do: { print(e.message) }
-	try: { " 4".to_int() } catch ValueError as e do: { print(e.message) }
-	try: { "9".to_int(99) } catch ValueError as e do: { print(e.message) }
-	try: { "abc".to_float() } catch ValueError as e do: { print(e.message) }
-	try: { "".to_float() } catch ValueError as e do: { print(e.message) }
-	try: { "1.5".to_float(1) } catch TooManyArgumentsError as e do: { print(e.message) }
+	println("42".to_int(), "-7".to_int(), "ff".to_int(16), "101".to_int(2), "+3".to_int(), "99999999999999999999".to_int(), "3.5".to_float(), "-2".to_float(), "1e3".to_float())
+	try: { "4x".to_int() } catch ValueError as e do: { println(e.message) }
+	try: { "".to_int() } catch ValueError as e do: { println(e.message) }
+	try: { " 4".to_int() } catch ValueError as e do: { println(e.message) }
+	try: { "9".to_int(99) } catch ValueError as e do: { println(e.message) }
+	try: { "abc".to_float() } catch ValueError as e do: { println(e.message) }
+	try: { "".to_float() } catch ValueError as e do: { println(e.message) }
+	try: { "1.5".to_float(1) } catch TooManyArgumentsError as e do: { println(e.message) }
 
 	~ ---- between / before / after / partition / split_at
-	print("key=value".before("="), "key=value".after("="), "<b>bold</b>".between("<b>", "</b>"), "a(b)c".between("(", ")"), "x".before("y"), "x".after("y"), "x[".between("[", "]"))
-	print("a=b=c".partition("="), "abc".partition("="), "a=b=c".rpartition("="), "abc".rpartition("="), "abc".partition("abc"))
-	try: { "abc".partition("") } catch ValueError as e do: { print(e.message) }
-	try: { "abc".rpartition(5) } catch TypeError as e do: { print(e.message) }
-	print("hello".split_at(2), "hello".split_at(0), "hello".split_at(5), "hello".split_at(-1))
-	try: { "hello".split_at(6) } catch IndexError as e do: { print(e.message) }
-	try: { "hello".split_at(-6) } catch IndexError as e do: { print(e.message) }
+	println("key=value".before("="), "key=value".after("="), "<b>bold</b>".between("<b>", "</b>"), "a(b)c".between("(", ")"), "x".before("y"), "x".after("y"), "x[".between("[", "]"))
+	println("a=b=c".partition("="), "abc".partition("="), "a=b=c".rpartition("="), "abc".rpartition("="), "abc".partition("abc"))
+	try: { "abc".partition("") } catch ValueError as e do: { println(e.message) }
+	try: { "abc".rpartition(5) } catch TypeError as e do: { println(e.message) }
+	println("hello".split_at(2), "hello".split_at(0), "hello".split_at(5), "hello".split_at(-1))
+	try: { "hello".split_at(6) } catch IndexError as e do: { println(e.message) }
+	try: { "hello".split_at(-6) } catch IndexError as e do: { println(e.message) }
 
 	~ ---- naming styles / slug / escapes
-	print("helloWorld".snake_case(), "Hello World-foo".snake_case(), "HTTPServer2Go".snake_case(), "some_snake_case".camel_case(), "Hello World".camel_case(), "fooBarBaz".kebab_case(), "Foo  Bar".kebab_case())
-	print("  Hello, World! 2024 ".slug(), "---".slug() == "", "Already-Slugged".slug(), "snake_case".slug())
+	println("helloWorld".snake_case(), "Hello World-foo".snake_case(), "HTTPServer2Go".snake_case(), "some_snake_case".camel_case(), "Hello World".camel_case(), "fooBarBaz".kebab_case(), "Foo  Bar".kebab_case())
+	println("  Hello, World! 2024 ".slug(), "---".slug() == "", "Already-Slugged".slug(), "snake_case".slug())
 	let esc = "a\tb\n\"q\"\\"
-	print(esc.escape())
+	println(esc.escape())
 	let un = "a\\tb\\n\\\"q\\\" \\x41 \\q \\\\"
-	print(un.unescape())
-	print("plain".escape(), "plain".unescape())
+	println(un.unescape())
+	println("plain".escape(), "plain".unescape())
 
 	~ ---- receiver is changed in place and returned
 	let ip = "abc"
 	let same = ip.repeat(2)
 	same.append("!")
-	print(ip, same)
+	println(ip, same)
 	let copy = "abc"
 	let up = copy.pad_left(6, ".")
-	print(copy, up)
-	try: { "abc".frobnicate() } catch AttributeError as e do: { print(e.message) }
-	try: { "abc".pad_lef(3) } catch AttributeError as e do: { print(e.message) }
+	println(copy, up)
+	try: { "abc".frobnicate() } catch AttributeError as e do: { println(e.message) }
+	try: { "abc".pad_lef(3) } catch AttributeError as e do: { println(e.message) }
 }

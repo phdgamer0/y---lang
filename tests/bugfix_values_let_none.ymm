@@ -1,5 +1,5 @@
 ~ no-compile: None is a built-in value, "let None" is a syntax error
 define function main(): {
 	let None = 3
-	print(None)
+	println(None)
 }

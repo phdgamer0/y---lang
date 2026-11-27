@@ -22,14 +22,14 @@ define class Word: inherits Enum: {
    #protected:
 }
 define function main(): {
-   print(Color.RED, Color.GREEN, Color.BLUE, Color.CYAN)
-   print(Color.names(), Color.values(), Color.count())
-   print(Color.name(10), Color.value("GREEN"), Color.has(11), Color.has(12))
-   print(Color.items())
-   print(MoreColor.PINK, MoreColor.names())
-   print(Word.name("n"), Word.values())
-   try: { Color.RED = 5 } catch ConstError as e do: { print(e) }
-   try: { Color.name(99) } catch KeyError as e do: { print(e) }
-   try: { Color.value("PURPLE") } catch KeyError as e do: { print(e) }
-   for c in Color.values() do: { print(Color.name(c)) }
+   println(Color.RED, Color.GREEN, Color.BLUE, Color.CYAN)
+   println(Color.names(), Color.values(), Color.count())
+   println(Color.name(10), Color.value("GREEN"), Color.has(11), Color.has(12))
+   println(Color.items())
+   println(MoreColor.PINK, MoreColor.names())
+   println(Word.name("n"), Word.values())
+   try: { Color.RED = 5 } catch ConstError as e do: { println(e) }
+   try: { Color.name(99) } catch KeyError as e do: { println(e) }
+   try: { Color.value("PURPLE") } catch KeyError as e do: { println(e) }
+   for c in Color.values() do: { println(Color.name(c)) }
 }

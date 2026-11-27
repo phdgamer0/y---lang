@@ -1,15 +1,24 @@
-warning[undefined-name]: 's' is not defined
-  --> refs_functions.Y:12:9
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> refs_functions.Y:3:36
+  |
+3 | define function rec(@n, k): { if k == 0: return n  n = n + k  return rec(@n, k-1) }
+  |                                    ^^
+  = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+3 ~ define function rec(@n, k): { if k === 0: return n  n = n + k  return rec(@n, k-1) }
+
+warning[W0002 undefined-name]: 's' is not defined
+  --> refs_functions.Y:12:11
    |
-12 |   print(s)
-   |         ^ not found in this scope
+12 |   println(s)
+   |           ^ not found in this scope
    = help: define it with `let s = ...` before this line
 
-warning: refs_functions.Y (1 warning)
+warning: refs_functions.Y (2 warnings)
 [1, 2]
 55
 55
-error[OwnershipError]: Cannot return a reference to a local variable
+error[E0029 OwnershipError]: Cannot return a reference to a local variable
  --> refs_functions.Y:4:51  in dangling()
   |
 4 | define function dangling() -> @int(): { let z = 5 return z }

@@ -3,20 +3,20 @@ define function inc(@x): { x = x + 1 }
 define function main(*_): {
   let a = 1
   inc(@a)
-  print(a)
+  println(a)
   let l = [1,2]
   inc(l[0])
   inc(@l[0])
-  print(l)
+  println(l)
   ~ default arg + ref
   define function d(@x, y = 5): { x = x + y }
   d(@a)
-  print(a)
+  println(a)
   d(@a, 10)
-  print(a)
+  println(a)
   ~ loop
   for let i = 0 if i < 3 then i++ do: { inc(@a) }
-  print(a)
+  println(a)
   ~ closure
   define function mk(): {
     let c = 0
@@ -24,13 +24,13 @@ define function main(*_): {
     return f
   }
   let g = mk()
-  print(g()) print(g())
+  println(g()) println(g())
   ~ aliasing
   define function sw(@p, @q): { let t = p  p = q  q = t }
   let u = 1 let v = 2
   sw(@u, @u)
-  print(u)
-  sw(@u,@v) print(u, v)
+  println(u)
+  sw(@u,@v) println(u, v)
   ~ ref to temp
-  print(1)
+  println(1)
 }

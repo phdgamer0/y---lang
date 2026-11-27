@@ -1,3 +1,18 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
+  --> bugfix_lang_dictref_incdec.Y:55:9
+   |
+55 |       v = 0
+   |         ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+   --> bugfix_lang_dictref_incdec.Y:117:1
+    |
+117 | define function typed(a: int, b: list[int] | str) -> int: {
+    |                               ^
+    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: bugfix_lang_dictref_incdec.Y (2 warnings)
 10 20 30
 21
 10 21 30

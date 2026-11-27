@@ -13,43 +13,43 @@ define function main(): {
    let const objs = [[1], [2]]
    let cp = list(objs)
    cp[0].append(2)
-   print(objs, cp)
+   println(objs, cp)
    let a := 9223372036854775807
-   try: { a += 1 } catch TypeError as e do: { print(e.message) }
-   try: { a = a + 1 } catch TypeError as e do: { print(e.message) }
+   try: { a += 1 } catch TypeError as e do: { println(e.message) }
+   try: { a = a + 1 } catch TypeError as e do: { println(e.message) }
    let d = {"k": 1, "j": 2}
-   try: { delete d["zz"] } catch KeyError as e do: { print(e.message) }
+   try: { delete d["zz"] } catch KeyError as e do: { println(e.message) }
    let xs = [1, 2]
-   try: { delete xs[10] } catch IndexError as e do: { print(e.message) }
+   try: { delete xs[10] } catch IndexError as e do: { println(e.message) }
    let const cl = [1, 2]
-   try: { delete cl[0] } catch ConstError as e do: { print(e.message) }
+   try: { delete cl[0] } catch ConstError as e do: { println(e.message) }
    let tp = (1, 2)
-   try: { delete tp[0] } catch ConstError as e do: { print(e.message) }
+   try: { delete tp[0] } catch ConstError as e do: { println(e.message) }
    let o = P()
-   try: { delete o.missing } catch AttributeError as e do: { print(e.message) }
+   try: { delete o.missing } catch AttributeError as e do: { println(e.message) }
    let r = @d["k"]
    delete d["k"]
-   print(r)
+   println(r)
    d["k"] = 3
-   print(r, d)
+   println(r, d)
    let ys = [1, 2, 3]
    for @v in ys do: { v = v * 2 }
-   print(ys)
-   try: { for @v in d do: { print(v) } } catch OwnershipError as e do: { print(e.message) }
+   println(ys)
+   try: { for @v in d do: { println(v) } } catch OwnershipError as e do: { println(e.message) }
    for key, @v in d do: { v = v + 10 }
-   print(d)
-   try: { d.pop("zz") } catch KeyError as e do: { print(e.message) }
+   println(d)
+   try: { d.pop("zz") } catch KeyError as e do: { println(e.message) }
    let l = [1, 2, 3, 4, 5]
-   try: { l.resize(2) } catch Warning as w do: { print("caught", w.message) }
-   print(l)
+   try: { l.resize(2) } catch Warning as w do: { println("caught", w.message) }
+   println(l)
    let l2 = [1, 2, 3, 4, 5]
    l2.resize(2)
-   print(l2)
+   println(l2)
    l2.reserve(1)
-   try: { k(**{"a": 1}, a = 2) } catch TooManyArgumentsError as e do: { print(e.message) }
-   try: { k(1, a = 2) } catch TooManyArgumentsError as e do: { print(e.message) }
-   try: { box(1, depth = 3) } catch UnknownArgumentError as e do: { print(e.message) }
-   print(vector(1, 2, 3).cross(vector(2, 3, 4)))
-   try: { print(vector(1).cross(vector(2))) } catch ValueError as e do: { print(e.message) }
-   print(Math.Cbrt(27), Math.Cbrt(-8))
+   try: { k(**{"a": 1}, a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { k(1, a = 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { box(1, depth = 3) } catch UnknownArgumentError as e do: { println(e.message) }
+   println(vector(1, 2, 3).cross(vector(2, 3, 4)))
+   try: { println(vector(1).cross(vector(2))) } catch ValueError as e do: { println(e.message) }
+   println(Math.Cbrt(27), Math.Cbrt(-8))
 }

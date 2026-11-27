@@ -10,16 +10,16 @@ define class P: {
    #private:
 }
 define function main():{
-   print(Sqrt(16))
-   print(Time.Now() > 0)
+   println(Sqrt(16))
+   println(Time.Now() > 0)
    let p = P()
-   print(p.v)
+   println(p.v)
    for let i = 0 if i < 2 then i++ do:{
       let inner = i
-      print(inner)
+      println(inner)
    }
    later()
 }
 define function later():{
-   print("later")
+   println("later")
 }

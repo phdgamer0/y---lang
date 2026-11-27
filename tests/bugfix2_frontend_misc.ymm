@@ -5,9 +5,9 @@ define function fill3(@xs: list[int] | None): { xs.append(3) }
 define function pick(): { return 9 }
 define function never_called(): { 
    switch pick(): {
-      case 1 then do: { print("one") }
-      case 1 then do: { print("uno") }
-      default do: { print("other") }
+      case 1 then do: { println("one") }
+      case 1 then do: { println("uno") }
+      default do: { println("other") }
    }
 }
 define function main(): {
@@ -15,12 +15,12 @@ define function main(): {
    fill1(@a)
    fill2(@a)
    fill3(@a)
-   print(a)
+   println(a)
    let d = {1: 10, 2: 20}
-   print([k + v for k, v in d])
-   print({v: k for k, v in d if k > 1})
-   print([i * 100 + k + v for i in [1, 2] for k, v in d])
+   println([k + v for k, v in d])
+   println({v: k for k, v in d if k > 1})
+   println([i * 100 + k + v for i in [1, 2] for k, v in d])
    let n = 5
-   try: { print(n.foo) } catch AttributeError as e do: { print(e.message) }
-   try: { print(n.bas) } catch AttributeError as e do: { print(e.message) }
+   try: { println(n.foo) } catch AttributeError as e do: { println(e.message) }
+   try: { println(n.bas) } catch AttributeError as e do: { println(e.message) }
 }

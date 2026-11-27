@@ -2,5 +2,5 @@
 define function main(): {
    let total = 1
    totl = 5
-   print(total)
+   println(total)
 }

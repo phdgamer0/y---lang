@@ -30,17 +30,17 @@ define function wide(n): {
 define function main(): {
    try: {
       let _x = Boom()
-   } catch Warning as w do: { print("caught at scope end:", w.message) }
+   } catch Warning as w do: { println("caught at scope end:", w.message) }
    let y = Boom()
    try: {
       delete y
-   } catch Warning as w do: { print("caught on delete:", w.message) }
+   } catch Warning as w do: { println("caught on delete:", w.message) }
    try: {
-      print(f())
-   } catch Warning as w do: { print("caught on return:", w.message) }
+      println(f())
+   } catch Warning as w do: { println("caught on return:", w.message) }
    let z = Boom()
    delete z
-   print("uncaught warning: execution continues")
+   println("uncaught warning: execution continues")
    try: {
       define class Bad: {
          #public:
@@ -48,7 +48,7 @@ define function main(): {
          #private:
          #protected:
       }
-   } catch Error as e do: { print(e.message) }
+   } catch Error as e do: { println(e.message) }
    try: {
       define class Dup: {
          #public:
@@ -57,10 +57,10 @@ define function main(): {
          #private:
          #protected:
       }
-   } catch Error as e do: { print(e.message) }
+   } catch Error as e do: { println(e.message) }
    let a = Acct()
-   try: { a.balance() } catch TypeError as e do: { print(e.message) }
-   try: { print(d(30000)) } catch RecursionError as e do: { print("cached:", e.message) }
-   try: { print(wide(30000)) } catch RecursionError as e do: { print("wide:", e.message) }
-   print(wide(19990))
+   try: { a.balance() } catch TypeError as e do: { println(e.message) }
+   try: { println(d(30000)) } catch RecursionError as e do: { println("cached:", e.message) }
+   try: { println(wide(30000)) } catch RecursionError as e do: { println("wide:", e.message) }
+   println(wide(19990))
 }

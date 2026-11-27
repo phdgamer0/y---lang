@@ -1,12 +1,12 @@
 define function main(args): {
-   try: { throw ValueError, "bad" } catch ValueError do: { print("caught") } finally do: { print("fin") }
-   try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { print("div") }
-   try: { print(1) } catch RuntimeError do: { print("no") } else do: { print("else") }
+   try: { throw ValueError, "bad" } catch ValueError do: { println("caught") } finally do: { println("fin") }
+   try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
+   try: { println(1) } catch RuntimeError do: { println("no") } else do: { println("else") }
    assert 1 == 1
    switch 3: {
-     case 1 then do: { print("one") break }
-     case 3 then do: { print("three") break }
-     default do: { print("other") break }
+     case 1 then do: { println("one") break }
+     case 3 then do: { println("three") break }
+     default do: { println("other") break }
    }
-   switch "a": { case "b" then do: { print(1) break } case "a" do: { print("A") break } default do: { print("o") break } }
+   switch "a": { case "b" then do: { println(1) break } case "a" do: { println("A") break } default do: { println("o") break } }
 }

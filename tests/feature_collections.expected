@@ -1,3 +1,29 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> feature_collections.Y:24:30
+   |
+24 |    for r in 0...4 do: { if r == 1: { continue } if r == 3: { break } println(r) }
+   |                              ^^
+   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+24 ~    for r in 0...4 do: { if r === 1: { continue } if r == 3: { break } println(r) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> feature_collections.Y:24:54
+   |
+24 |    for r in 0...4 do: { if r == 1: { continue } if r == 3: { break } println(r) }
+   |                                                      ^^
+   = help: `x == 3` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+24 ~    for r in 0...4 do: { if r == 1: { continue } if r === 3: { break } println(r) }
+
+warning[W0029 duplicate-key]: element 2 appears twice in this literal
+  --> feature_collections.Y:25:24
+   |
+25 |    println(length({1,2,2}))
+   |                        ^
+   = help: a set keeps one copy; remove the repeat
+
+warning: feature_collections.Y (3 warnings)
 [1, 2, 3, 4]
 2
 1

@@ -1,18 +1,36 @@
-warning[unused-variable]: 'z' is never read
+warning[W0001 unused-variable]: 'z' is never read
  --> feature_exceptions.Y:3:11
   |
-3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { print("div") }
+3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
   |               ^
   = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_z`
+3 ~    try: { let _z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
 
-warning[unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
+warning[W0030 division-by-zero]: division by zero
+ --> feature_exceptions.Y:3:21
+  |
+3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
+  |                     ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
  --> feature_exceptions.Y:3:27
   |
-3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { print("div") }
+3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
   |                                 ^^^^^^^^^^^^^^^^^
   = help: did you mean 'DivisionByZeroError'?
 
-warning: feature_exceptions.Y (2 warnings)
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> feature_exceptions.Y:5:13
+  |
+5 |    assert 1 == 1
+  |             ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    assert 1 === 1
+
+warning: feature_exceptions.Y (4 warnings)
 caught
 fin
 div

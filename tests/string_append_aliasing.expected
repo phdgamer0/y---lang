@@ -1,9 +1,11 @@
-warning[unused-variable]: 'u' is never read
+warning[W0001 unused-variable]: 'u' is never read
  --> string_append_aliasing.Y:7:4
   |
 7 |    let u = s + "c"
   |        ^
   = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_u`
+7 ~    let _u = s + "c"
 
 warning: string_append_aliasing.Y (1 warning)
 a

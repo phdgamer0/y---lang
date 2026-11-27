@@ -3,6 +3,6 @@ define function fail(): {
    throw ValueError, "from compiled"
 }
 define function main(): {
-   print("start")
+   println("start")
    fail()
 }

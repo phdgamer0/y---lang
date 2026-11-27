@@ -1,8 +1,8 @@
-error[AttributeError]: int() has no method 'rjust'
- --> bugfix_diag_wrong_type_method.Y:4:12  in main()
+error[E0015 AttributeError]: int() has no method 'rjust'
+ --> bugfix_diag_wrong_type_method.Y:4:14  in main()
   |
-4 |    print(n.rjust(3))
-  |            ^^^^^
+4 |    println(n.rjust(3))
+  |              ^^^^^
   = note: AttributeError (code -3020000): an object has no such field or method
   = help: 'rjust' is a string method; this value is an int()
 

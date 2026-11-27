@@ -1,3 +1,18 @@
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> bugfix_compiler_try.Y:78:7
+   |
+78 |       return "swallowed"
+   |       ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> bugfix_compiler_try.Y:85:7
+   |
+85 |       return "from finally"
+   |       ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning: bugfix_compiler_try.Y (2 warnings)
 no_catch: finally
 no_catch escaped: boom
 no_match: finally

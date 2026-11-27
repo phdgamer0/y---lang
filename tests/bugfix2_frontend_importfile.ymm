@@ -1,5 +1,5 @@
 ~ importing a file: catching its error class raises no lint warning
 import "bugfix2_frontend_errmod.ymm"
 define function main(): {
-   try: { bugfix2_frontend_errmod.boom() } catch AppError do: { print("caught") }
+   try: { bugfix2_frontend_errmod.boom() } catch AppError do: { println("caught") }
 }

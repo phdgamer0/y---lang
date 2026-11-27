@@ -1,3 +1,67 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix2_values_core.Y:18:13
+   |
+18 |    for i in 5...1 do: { println("never") }
+   |             ^
+   = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 1, -1)
+
+warning[W0023 unused-result]: the result of range() is thrown away
+  --> bugfix2_values_core.Y:19:11
+   |
+19 |    try: { range(1,2,0) } catch ValueError as e do: { println(e.message) }
+   |           ^^^^^
+   = help: range() only computes a value; store it (`let v = range(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of range() is thrown away
+  --> bugfix2_values_core.Y:20:11
+   |
+20 |    try: { range("a") } catch TypeError as e do: { println(e.message) }
+   |           ^^^^^
+   = help: range() only computes a value; store it (`let v = range(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of range() is thrown away
+  --> bugfix2_values_core.Y:21:11
+   |
+21 |    try: { range(1,2,3,4) } catch TooManyArgumentsError as e do: { println(e.message) }
+   |           ^^^^^
+   = help: range() only computes a value; store it (`let v = range(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of length() is thrown away
+  --> bugfix2_values_core.Y:22:11
+   |
+22 |    try: { length() } catch MissingArgumentError as e do: { println(e.message) }
+   |           ^^^^^^
+   = help: length() only computes a value; store it (`let v = length(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of length() is thrown away
+  --> bugfix2_values_core.Y:23:11
+   |
+23 |    try: { length(5) } catch TypeError as e do: { println(e.message) }
+   |           ^^^^^^
+   = help: length() only computes a value; store it (`let v = length(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of string() is thrown away
+  --> bugfix2_values_core.Y:24:11
+   |
+24 |    try: { string(1, 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   |           ^^^^^^
+   = help: string() only computes a value; store it (`let v = string(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of int() is thrown away
+  --> bugfix2_values_core.Y:25:11
+   |
+25 |    try: { int(1, 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   |           ^^^
+   = help: int() only computes a value; store it (`let v = int(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of max() is thrown away
+  --> bugfix2_values_core.Y:30:11
+   |
+30 |    try: { max(a = 1) } catch UnknownArgumentError as e do: { println(e.message) }
+   |           ^^^
+   = help: max() only computes a value; store it (`let v = max(...)`), print it, or remove the call
+
+warning: bugfix2_values_core.Y (9 warnings)
 true false true true
 true true false true false false
 false false false false
@@ -21,7 +85,7 @@ string() takes at most 1 argument
 int() takes at most 1 argument
 input() takes at most 2 arguments
 pair 2 {2 : 4, 1 : 3}
-print() does not take keyword arguments
+println() does not take keyword arguments
 max() does not take keyword arguments
 ["a", "b", "c"] ["e", "l", "l"] ["e", "l"] ["l", "l", "o"]
 Program finished successfully in X seconds with code 0

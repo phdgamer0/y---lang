@@ -1,19 +1,19 @@
 ~ lint warnings: the program still runs
 define function helper(): {
    return 1
-   print("never")
+   println("never")
 }
 define function main(): {
    let unused = 1
    let _quiet = 2
    let counter = 0
    counter = counter
-   if counter == counter: { print("same") }
-   if true: { print("always") }
-   try: { throw ValueError, "x" } catch RuntimeError then do: { print("rt") } catch ValueError do: { print("v") }
-   try: { print(1) } catch ZeroDivisionError do: { }
+   if counter == counter: { println("same") }
+   if true: { println("always") }
+   try: { throw ValueError, "x" } catch RuntimeError then do: { println("rt") } catch ValueError do: { println("v") }
+   try: { println(1) } catch ZeroDivisionError do: { }
    let print2 = 1
-   print(helper(), print2)
+   println(helper(), print2)
    let length = 3
-   print(length)
+   println(length)
 }

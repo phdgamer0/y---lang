@@ -1,5 +1,5 @@
 ~ no-compile: module with syntax errors (imported by bugfix2_frontend_importbad)
 let x = 1 +
 let y = 2
-define function f(): { print(1
+define function f(): { println(1
 }

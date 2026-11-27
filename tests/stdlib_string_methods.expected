@@ -1,3 +1,58 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> stdlib_string_methods.Y:24:35
+   |
+24 |  println(r.repeat(3), r.repeat(0) == "", "x".repeat(1))
+   |                                   ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+24 ~  println(r.repeat(3), r.repeat(0) === "", "x".repeat(1))
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> stdlib_string_methods.Y:48:186
+   |
+48 |  println("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") == "")
+   |                                                                                                                                                                                          ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+48 ~  println("prefix_name".remove_prefix("prefix_"), "name.txt".remove_suffix(".txt"), "abc".remove_prefix("x"), "abc".remove_suffix("x"), "abc".remove_prefix(""), "aa".remove_suffix("aa") === "")
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> stdlib_string_methods.Y:76:35
+   |
+76 |  println("a   b \t\n c".squeeze() == "a b c", "  pad  ".squeeze() == " pad ")
+   |                                   ^^
+   = help: `x == "a b c"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+76 ~  println("a   b \t\n c".squeeze() === "a b c", "  pad  ".squeeze() == " pad ")
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> stdlib_string_methods.Y:76:67
+   |
+76 |  println("a   b \t\n c".squeeze() == "a b c", "  pad  ".squeeze() == " pad ")
+   |                                                                   ^^
+   = help: `x == " pad "` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+76 ~  println("a   b \t\n c".squeeze() == "a b c", "  pad  ".squeeze() === " pad ")
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> stdlib_string_methods.Y:80:69
+   |
+80 |  println("flower".common_prefix("flow"), "abc".common_prefix("xyz") == "", "same".common_prefix("same"))
+   |                                                                     ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+80 ~  println("flower".common_prefix("flow"), "abc".common_prefix("xyz") === "", "same".common_prefix("same"))
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+   --> stdlib_string_methods.Y:105:55
+    |
+105 |  println("  Hello, World! 2024 ".slug(), "---".slug() == "", "Already-Slugged".slug(), "snake_case".slug())
+    |                                                       ^^
+    = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+    = suggestion: compare the values with `===`
+105 ~  println("  Hello, World! 2024 ".slug(), "---".slug() === "", "Already-Slugged".slug(), "snake_case".slug())
+
+warning: stdlib_string_methods.Y (6 warnings)
 true false true true false true false
 true false true
 4 8 -1 -1 -1 8 -1 0

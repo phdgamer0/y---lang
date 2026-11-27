@@ -1,5 +1,5 @@
 ~ no main(): warned about (Main is not main); only the declarations run
 let greeting = "hello"
 define function Main(): {
-   print(greeting)
+   println(greeting)
 }

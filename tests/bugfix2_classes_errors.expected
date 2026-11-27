@@ -1,7 +1,26 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix2_classes_errors.Y:19:9
+   |
+19 |    if n == 0: { return 0 }
+   |         ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+19 ~    if n === 0: { return 0 }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bugfix2_classes_errors.Y:27:9
+   |
+27 |    if n == 0: { return 0 }
+   |         ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+27 ~    if n === 0: { return 0 }
+
+warning: bugfix2_classes_errors.Y (2 warnings)
 caught at scope end: __destruct__ of Boom failed: ValueError: boom
 caught on delete: __destruct__ of Boom failed: ValueError: boom
 caught on return: __destruct__ of Boom failed: ValueError: boom
-warning[Warning]: __destruct__ of Boom failed: ValueError: boom
+warning[E0062 Warning]: __destruct__ of Boom failed: ValueError: boom
  --> bugfix2_classes_errors.Y:4:41
   |
 4 |       define function __destruct__(): { throw ValueError, "boom" }

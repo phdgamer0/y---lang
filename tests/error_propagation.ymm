@@ -1,11 +1,11 @@
 ~ a try in the caller catches errors raised inside the functions it calls
 define function inner(): { throw ValueError, "inner" }
-define function middle(): { inner() print("not reached") }
+define function middle(): { inner() println("not reached") }
 define function typed() -> int(): { return "s" }
 define function main(): {
-   try: { inner() } catch ValueError do: { print("caught from callee") }
-   try: { middle() } catch ValueError do: { print("caught two frames up") }
-   try: { typed() } catch TypeError do: { print("caught return type") }
-   try: { middle() } catch TypeError then do: { print("wrong") } catch ValueError do: { print("second catch") }
-   print("end")
+   try: { inner() } catch ValueError do: { println("caught from callee") }
+   try: { middle() } catch ValueError do: { println("caught two frames up") }
+   try: { typed() } catch TypeError do: { println("caught return type") }
+   try: { middle() } catch TypeError then do: { println("wrong") } catch ValueError do: { println("second catch") }
+   println("end")
 }

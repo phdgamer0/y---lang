@@ -99,7 +99,7 @@ if [ "$(cat "$fixdir/f.ymm")" != "$(printf 'define function main(): {\n   let s 
 else pass=$((pass + 1)); fi
 rm -rf "$fixdir"
 # the REPL: no -> None after print, strings quoted, `x +` continues on the next line
-repl="$(printf 'let x = 5\nprint("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
+repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
@@ -160,7 +160,7 @@ if [ $update = 0 ]; then
 		cp bugfix_compiler_try.ymm ttry.ymm
 		"$ymm" -t ttry.ymm >/dev/null 2>&1 && [ -x ./ttry ] || chk "-t cannot build bugfix_compiler_try"
 		if [ -x ./ttry ]; then
-			diff <(./ttry 2>&1 </dev/null) <("$ymm" ttry.ymm 2>&1 </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
+			diff <(./ttry 2>/dev/null </dev/null) <("$ymm" ttry.ymm 2>/dev/null </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
 		fi
 	fi
 	# an error from a compiled file quotes the source line while the source is unchanged

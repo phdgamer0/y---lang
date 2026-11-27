@@ -1,2 +1,2 @@
 import sqrt, pow from Math
-define function main(args): { print(sqrt(16)) print(pow(2,3)) }
+define function main(args): { println(sqrt(16)) println(pow(2,3)) }

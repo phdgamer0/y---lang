@@ -1,4 +1,4 @@
 ~ no-compile: try needs a catch or a finally
 define function main(): {
-   try: { print(1) }
+   try: { println(1) }
 }

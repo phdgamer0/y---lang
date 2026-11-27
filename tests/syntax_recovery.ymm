@@ -7,8 +7,8 @@ defin function sub(a, b): {
    return a - b
 }
 define function main(): {
-   print(add(1, 2)))
+   println(add(1, 2)))
    let x = (1, 2
-   print("still checked")
+   println("still checked")
    let msg = "never closed
 }

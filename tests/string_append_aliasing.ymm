@@ -2,20 +2,20 @@ define function main():{
    let s = "a"
    let t = s
    s += "b"
-   print(t)
-   print(s)
+   println(t)
+   println(s)
    let u = s + "c"
-   print(s)
+   println(s)
    let l = ["x"]
    let m = l[0]
    l[0] += "y"
-   print(m)
-   print(l)
+   println(m)
+   println(l)
    s += s
-   print(s)
+   println(s)
    let d = {"k": "v"}
    let w = d["k"]
    w += "z"
-   print(d)
-   print(w)
+   println(d)
+   println(w)
 }

@@ -1,11 +1,11 @@
-error[UnterminatedLiteralError]: string is never closed
- --> bugfix_parser_unterminated.Y:4:10
+error[E0011 UnterminatedLiteralError]: string is never closed
+ --> bugfix_parser_unterminated.Y:4:12
   |
-4 |    print("never closed)
-  |          ^^^^^^^^^^^^^^
+4 |    println("never closed)
+  |            ^^^^^^^^^^^^^^
   = help: add the closing " at the end of the text
 
-error[SyntaxError]: Expected ')' to close the call
+error[E0008 SyntaxError]: Expected ')' to close the call
  --> bugfix_parser_unterminated.Y:5:1
   |
 5 | }

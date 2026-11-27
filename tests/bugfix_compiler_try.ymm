@@ -6,36 +6,36 @@ define function no_catch(): {
    try: {
       thrower()
    } finally do: {
-      print("no_catch: finally")
+      println("no_catch: finally")
    }
 }
 define function no_match(): {
    try: {
       thrower()
    } catch KeyError do: {
-      print("wrong catch")
+      println("wrong catch")
    } finally do: {
-      print("no_match: finally")
+      println("no_match: finally")
    }
 }
 define function catch_throws(): {
    try: {
       thrower()
    } catch ValueError do: {
-      print("catch_throws: handler")
+      println("catch_throws: handler")
       throw KeyError, "from the handler"
    } finally do: {
-      print("catch_throws: finally")
+      println("catch_throws: finally")
    }
 }
 define function catch_returns(): {
    try: {
       thrower()
    } catch ValueError do: {
-      print("catch_returns: handler")
+      println("catch_returns: handler")
       return 7
    } finally do: {
-      print("catch_returns: finally")
+      println("catch_returns: finally")
    }
    return 0
 }
@@ -45,30 +45,30 @@ define function try_returns(): {
       let inner = 2
       return local + inner
    } finally do: {
-      print("try_returns: finally sees", local)
+      println("try_returns: finally sees", local)
    }
 }
 define function else_runs(flag): {
    try: {
       if flag: { thrower() }
-      print("else_runs: body done")
+      println("else_runs: body done")
    } catch ValueError do: {
-      print("else_runs: caught")
+      println("else_runs: caught")
    } else do: {
-      print("else_runs: else")
+      println("else_runs: else")
    } finally do: {
-      print("else_runs: finally")
+      println("else_runs: finally")
    }
 }
 define function else_error(): {
    try: {
-      print("else_error: body")
+      println("else_error: body")
    } catch KeyError do: {
-      print("else_error: wrong catch")
+      println("else_error: wrong catch")
    } else do: {
       throw KeyError, "from else"
    } finally do: {
-      print("else_error: finally")
+      println("else_error: finally")
    }
 }
 define function return_in_finally(): {
@@ -90,10 +90,10 @@ define function two_levels(): {
       try: {
          return "inner value"
       } finally do: {
-         print("two_levels: inner finally")
+         println("two_levels: inner finally")
       }
    } finally do: {
-      print("two_levels: outer finally")
+      println("two_levels: outer finally")
    }
 }
 define function error_in_finally(): {
@@ -108,15 +108,15 @@ define function loop_break(): {
       try: {
          let tmp = v * 10
          if v === 2: break
-         print("loop_break: body", tmp)
+         println("loop_break: body", tmp)
       } catch ValueError do: {
-         print("stale handler")
+         println("stale handler")
       } finally do: {
-         print("loop_break: finally", v)
+         println("loop_break: finally", v)
       }
    }
    let after = "after"
-   print(after)
+   println(after)
 }
 define function loop_continue(): {
    let n = 0
@@ -124,9 +124,9 @@ define function loop_continue(): {
       n += 1
       try: {
          if n === 2: continue
-         print("loop_continue: body", n)
+         println("loop_continue: body", n)
       } finally do: {
-         print("loop_continue: finally", n)
+         println("loop_continue: finally", n)
       }
    }
 }
@@ -135,22 +135,22 @@ define function break_in_catch(): {
       try: {
          thrower()
       } catch ValueError do: {
-         print("break_in_catch: caught", v)
+         println("break_in_catch: caught", v)
          break
       } finally do: {
-         print("break_in_catch: finally", v)
+         println("break_in_catch: finally", v)
       }
    }
-   print("break_in_catch: done")
+   println("break_in_catch: done")
 }
 define function nested_loops(): {
    for i in [1, 2] do: {
       for j in [1, 2, 3] do: {
          try: {
             if j === 2: break
-            print("nested_loops", i, j)
+            println("nested_loops", i, j)
          } finally do: {
-            print("nested_loops: finally", i, j)
+            println("nested_loops: finally", i, j)
          }
       }
    }
@@ -163,12 +163,12 @@ define function switch_continue(): {
                continue
             }
             default do: {
-               print("switch_continue: body", i)
+               println("switch_continue: body", i)
                break
             }
          }
       } finally do: {
-         print("switch_continue: finally", i)
+         println("switch_continue: finally", i)
       }
    }
 }
@@ -182,21 +182,21 @@ define function once(): {
          count += 1
       }
    }
-   print("once:", count)
+   println("once:", count)
 }
 define function after_a_leak(): {
    for v in [1, 2] do: {
       try: {
          if v === 1: continue
       } catch ValueError do: {
-         print("stale handler")
+         println("stale handler")
       }
    }
-   print("before")
+   println("before")
    try: {
       thrower()
    } catch ValueError do: {
-      print("after_a_leak: only this handler runs")
+      println("after_a_leak: only this handler runs")
    }
 }
 define function run(name): {
@@ -207,21 +207,21 @@ define function run(name): {
       elif name === "error_in_finally": error_in_finally()
       elif name === "else_error": else_error()
    } catch Error as e do: {
-      print(name, "escaped:", e.message)
+      println(name, "escaped:", e.message)
    }
 }
 define function main(): {
    run("no_catch")
    run("no_match")
    run("catch_throws")
-   print("catch_returns ->", catch_returns())
-   print("try_returns ->", try_returns())
+   println("catch_returns ->", catch_returns())
+   println("try_returns ->", try_returns())
    else_runs(false)
    else_runs(true)
    run("else_error")
-   print("return_in_finally ->", return_in_finally())
-   print("finally_wins ->", finally_wins())
-   print("two_levels ->", two_levels())
+   println("return_in_finally ->", return_in_finally())
+   println("finally_wins ->", finally_wins())
+   println("two_levels ->", two_levels())
    run("error_in_finally")
    loop_break()
    loop_continue()
