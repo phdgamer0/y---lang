@@ -815,12 +815,16 @@ static void checkFlow(Chunk *c, int initDepth) {
 			need = 2; // the class stays below the value
 			break;
 		case OpCode::OP_LIST_APPEND: case OpCode::OP_SET_ADD: // the target sits below the comprehension's stream, index and loop variable
-			pops = 1;
-			need = 5;
+			pops = 1; // the operand says how far below the top (after the pop) the container sits
+			if (code[i + 1] == 0)
+				bad(i, "append target distance is zero");
+			need = 1 + code[i + 1];
 			break;
 		case OpCode::OP_DICT_SET:
 			pops = 2;
-			need = 6;
+			if (code[i + 1] == 0)
+				bad(i, "dict target distance is zero");
+			need = 2 + code[i + 1];
 			break;
 		case OpCode::OP_CALL: case OpCode::OP_INVOKE:
 			pops = code[i + n] + 1; // the argument count is the last operand
