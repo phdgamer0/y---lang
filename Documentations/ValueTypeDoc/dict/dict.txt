@@ -32,3 +32,35 @@ select(lambda) -> dict()
 reject(lambda) -> dict()
 partition(lambda) -> list([dict(), dict()])
 map(lambda) -> list()             - Returns a list of the mapped values.
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: WRITING (change the dict in place)
+────────────────────────────────────────────────────────────────────────────
+get_or_insert(key, value) -> any  - Returns the value for key, storing value first if key is missing.
+merge(other) -> dict()            - Copies every pair of other into the dict (other wins); returns the dict.
+merge_with(other, f) -> dict()    - Like merge, but a clashing key gets f(old, new).
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: QUERIES (return new values)
+────────────────────────────────────────────────────────────────────────────
+invert() -> dict()                - Swaps keys and values; if values repeat, one of their keys is kept.
+filter_keys(f) -> dict()          - Pairs whose key makes f(key) truthy.
+filter_values(f) -> dict()        - Pairs whose value makes f(value) truthy.
+map_keys(f) -> dict()             - Dict with every key replaced by f(key).
+map_values(f) -> dict()           - Dict with every value replaced by f(value).
+find_key(value) -> any/None       - A key holding value, or None (dict order is hash order).
+has_value(value) -> bool()        - True if some key holds value.
+has_key(key) -> bool()            - True if key is present.
+key_of_max() -> any               - Key of the largest value. EmptyContainerError if empty.
+key_of_min() -> any               - Key of the smallest value.
+sorted_keys([reverse=false]) -> list()
+                                  - The keys in order.
+sorted_by_value([reverse=false]) -> list()
+                                  - (key, value) tuples ordered by value.
+to_list() -> list()               - (key, value) tuples.
+any(f) -> bool()                  - True if f(key, value) is truthy for some pair.
+all(f) -> bool()                  - True if f(key, value) is truthy for every pair.
+count(f) -> int()                 - Number of pairs for which f(key, value) is truthy.
+is_empty() -> bool()              - True if the dict has no pairs.
+copy() -> dict()                  - Shallow copy.

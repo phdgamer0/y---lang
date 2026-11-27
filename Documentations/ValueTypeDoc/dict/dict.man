@@ -43,5 +43,70 @@ Filters the keys and returns a new dictionary containing only the matching key-v
 .TP
 \fBmap(lambda)\fR -> list()
 Maps the keys and returns a list of the mapped results.
+.SH "EXTENDED: WRITING (change the dict in place)"
+.TP
+\fBget_or_insert(key, value)\fR -> any
+Returns the value for key, storing value first if key is missing.
+.TP
+\fBmerge(other)\fR -> dict()
+Copies every pair of other into the dict (other wins); returns the dict.
+.TP
+\fBmerge_with(other, f)\fR -> dict()
+Like merge, but a clashing key gets f(old, new).
+.SH "EXTENDED: QUERIES (return new values)"
+.TP
+\fBinvert()\fR -> dict()
+Swaps keys and values; if values repeat, one of their keys is kept.
+.TP
+\fBfilter_keys(f)\fR -> dict()
+Pairs whose key makes f(key) truthy.
+.TP
+\fBfilter_values(f)\fR -> dict()
+Pairs whose value makes f(value) truthy.
+.TP
+\fBmap_keys(f)\fR -> dict()
+Dict with every key replaced by f(key).
+.TP
+\fBmap_values(f)\fR -> dict()
+Dict with every value replaced by f(value).
+.TP
+\fBfind_key(value)\fR -> any/None
+A key holding value, or None (dict order is hash order).
+.TP
+\fBhas_value(value)\fR -> bool()
+True if some key holds value.
+.TP
+\fBhas_key(key)\fR -> bool()
+True if key is present.
+.TP
+\fBkey_of_max()\fR -> any
+Key of the largest value. EmptyContainerError if empty.
+.TP
+\fBkey_of_min()\fR -> any
+Key of the smallest value.
+.TP
+\fBsorted_keys([reverse=false])\fR -> list()
+The keys in order.
+.TP
+\fBsorted_by_value([reverse=false])\fR -> list()
+(key, value) tuples ordered by value.
+.TP
+\fBto_list()\fR -> list()
+(key, value) tuples.
+.TP
+\fBany(f)\fR -> bool()
+True if f(key, value) is truthy for some pair.
+.TP
+\fBall(f)\fR -> bool()
+True if f(key, value) is truthy for every pair.
+.TP
+\fBcount(f)\fR -> int()
+Number of pairs for which f(key, value) is truthy.
+.TP
+\fBis_empty()\fR -> bool()
+True if the dict has no pairs.
+.TP
+\fBcopy()\fR -> dict()
+Shallow copy.
 .SH "SEE ALSO"
 list(3), set(3)

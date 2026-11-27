@@ -25,6 +25,12 @@ G_EARTH = 9.80665  (standard gravity, m/s\[u00B2])
 EPSILON_0 = 8.8541878128e-12  (vacuum permittivity, F/m)
 .TP
 PLANCK_H = 6.62607015e-34  (Planck constant, J\[u00B7]s)
+.TP
+TAU = 6.283185307179586  (2 pi)
+.TP
+INF = inf  (positive infinity)
+.TP
+NAN = nan  (not a number)
 .SH FUNCTIONS
 .SS Abs
 float()|int()|bigint() Abs(num)
@@ -137,5 +143,77 @@ Base-2 logarithm.  Raises \fBValueError\fR if num < 0.
 float() Log10(num)
 .br
 Base-10 logarithm.  Raises \fBValueError\fR if num < 0.
+.SS Gcd
+int() Gcd(a: int(), b: int())
+.br
+Greatest common divisor of a and b (always >= 0).  Errors: TypeError - if an argument is not an int.
+.SS Lcm
+int() Lcm(a: int(), b: int())
+.br
+Least common multiple (0 if either is 0). Returns a bigint on overflow.  Errors: TypeError - if an argument is not an int.
+.SS Factorial
+int() Factorial(n: int())
+.br
+n! computed exactly; the result becomes a bigint when it no longer fits.  Errors: ValueError - if n < 0 or n > 20000. TypeError - if n is not an int.
+.SS IsPrime
+bool() IsPrime(n: int())
+.br
+True if n is prime (deterministic Miller-Rabin for 64-bit ints).  Errors: TypeError - if n is not an int.
+.SS Clamp
+int()|float() Clamp(x: int()|float(), lo: int()|float(), hi: int()|float())
+.br
+Returns lo if x < lo, hi if x > hi, else x (the argument itself, keeping its type).  Errors: ValueError - if lo > hi. TypeError - if an argument is not a number.
+.SS Lerp
+float() Lerp(a: int()|float(), b: int()|float(), t: int()|float())
+.br
+Linear interpolation a + (b - a) * t. t is not limited to 0..1.  Errors: TypeError - if an argument is not a number.
+.SS Hypot
+float() Hypot(x: int()|float(), y: int()|float())
+.br
+sqrt(x*x + y*y) without intermediate overflow.  Errors: TypeError - if an argument is not a number.
+.SS Exp
+float() Exp(x: int()|float())
+.br
+e raised to the power x.  Errors: TypeError - if x is not a number.
+.SS Sign
+int() Sign(x: int()|float())
+.br
+-1, 0 or 1 according to the sign of x (same as Sgn).  Errors: TypeError - if x is not a number.
+.SS Trunc
+int() Trunc(x: int()|float())
+.br
+Rounds toward zero. A float outside the int range stays a float.  Errors: ValueError - if x is NaN or infinite.
+.SS Fib
+int() Fib(n: int())
+.br
+The n-th Fibonacci number (Fib(0) = 0, Fib(1) = 1); a bigint when large.  Errors: ValueError - if n < 0 or n > 100000.
+.SS Comb
+int() Comb(n: int(), k: int())
+.br
+Binomial coefficient n choose k, exact (0 when k > n).  Errors: ValueError - if n < 0, k < 0 or k > 20000.
+.SS Perm
+int() Perm(n: int(), k: int())
+.br
+Number of ordered selections n!/(n-k)!, exact (0 when k > n).  Errors: ValueError - if n < 0, k < 0 or k > 20000.
+.SS Mean
+float() Mean(values: list()|tuple()|set()|range())
+.br
+Arithmetic mean of the numbers.  Errors: EmptyContainerError - if there are no values. TypeError - if a value is not a number or values is not iterable.
+.SS Median
+float() Median(values: list()|tuple()|set()|range())
+.br
+Middle value; the mean of the two middle values for an even count. Always a float.  Errors: EmptyContainerError - if there are no values. TypeError - as for Mean.
+.SS Variance
+float() Variance(values: list()|tuple()|set()|range())
+.br
+Population variance (divides by the count).  Errors: EmptyContainerError - if there are no values. TypeError - as for Mean.
+.SS StdDev
+float() StdDev(values: list()|tuple()|set()|range())
+.br
+Population standard deviation.  Errors: EmptyContainerError - if there are no values. TypeError - as for Mean.
+.SS Product
+int()|float() Product(values: list()|tuple()|set()|range())
+.br
+Product of the numbers (1 for none); exact, a bigint on overflow.  Errors: TypeError - if a value is not a number or values is not iterable.
 .SH "SEE ALSO"
 Random(3)

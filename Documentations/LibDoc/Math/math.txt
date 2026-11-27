@@ -9,6 +9,9 @@ Constants exported by the Math module:
     G_EARTH     = 9.80665             (Standard gravity, m/s²)
     EPSILON_0   = 8.8541878128e-12    (Vacuum permittivity, F/m)
     PLANCK_H    = 6.62607015e-34      (Planck constant, J·s)
+    TAU         = 6.283185307179586   (2π)
+    INF         = inf                 (positive infinity)
+    NAN         = nan                 (not a number)
 
 All angle arguments and return values are in RADIANS unless otherwise noted.
 All functions accept int(), float(), bigint(), and bool() arguments; bool is
@@ -767,3 +770,321 @@ EXAMPLES
 
 SEE ALSO
     Log, Log2
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Gcd - Math module
+
+SYNOPSIS
+    int() Gcd(a: int(), b: int())
+
+DESCRIPTION
+    Greatest common divisor of a and b (always >= 0).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if an argument is not an int.
+
+EXAMPLES
+    Gcd(12, 18) -> 6
+    Gcd(0, 5)   -> 5
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Lcm - Math module
+
+SYNOPSIS
+    int() Lcm(a: int(), b: int())
+
+DESCRIPTION
+    Least common multiple (0 if either is 0). Returns a bigint on overflow.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if an argument is not an int.
+
+EXAMPLES
+    Lcm(4, 6) -> 12
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Factorial - Math module
+
+SYNOPSIS
+    int() Factorial(n: int())
+
+DESCRIPTION
+    n! computed exactly; the result becomes a bigint when it no longer fits.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if n < 0 or n > 20000.
+    TypeError  - if n is not an int.
+
+EXAMPLES
+    Factorial(5)  -> 120
+    Factorial(25) -> 15511210043330985984000000
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    IsPrime - Math module
+
+SYNOPSIS
+    bool() IsPrime(n: int())
+
+DESCRIPTION
+    True if n is prime (deterministic Miller-Rabin for 64-bit ints).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if n is not an int.
+
+EXAMPLES
+    IsPrime(97) -> true
+    IsPrime(1)  -> false
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Clamp - Math module
+
+SYNOPSIS
+    int()|float() Clamp(x: int()|float(), lo: int()|float(), hi: int()|float())
+
+DESCRIPTION
+    Returns lo if x < lo, hi if x > hi, else x (the argument itself, keeping its type).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if lo > hi.
+    TypeError  - if an argument is not a number.
+
+EXAMPLES
+    Clamp(15, 0, 10) -> 10
+    Clamp(0.5, 0, 1) -> 0.5
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Lerp - Math module
+
+SYNOPSIS
+    float() Lerp(a: int()|float(), b: int()|float(), t: int()|float())
+
+DESCRIPTION
+    Linear interpolation a + (b - a) * t. t is not limited to 0..1.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if an argument is not a number.
+
+EXAMPLES
+    Lerp(0, 10, 0.5) -> 5.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Hypot - Math module
+
+SYNOPSIS
+    float() Hypot(x: int()|float(), y: int()|float())
+
+DESCRIPTION
+    sqrt(x*x + y*y) without intermediate overflow.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if an argument is not a number.
+
+EXAMPLES
+    Hypot(3, 4) -> 5.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Exp - Math module
+
+SYNOPSIS
+    float() Exp(x: int()|float())
+
+DESCRIPTION
+    e raised to the power x.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if x is not a number.
+
+EXAMPLES
+    Exp(0) -> 1.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Sign - Math module
+
+SYNOPSIS
+    int() Sign(x: int()|float())
+
+DESCRIPTION
+    -1, 0 or 1 according to the sign of x (same as Sgn).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if x is not a number.
+
+EXAMPLES
+    Sign(-9) -> -1
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Trunc - Math module
+
+SYNOPSIS
+    int() Trunc(x: int()|float())
+
+DESCRIPTION
+    Rounds toward zero. A float outside the int range stays a float.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if x is NaN or infinite.
+
+EXAMPLES
+    Trunc(-2.9) -> -2
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Fib - Math module
+
+SYNOPSIS
+    int() Fib(n: int())
+
+DESCRIPTION
+    The n-th Fibonacci number (Fib(0) = 0, Fib(1) = 1); a bigint when large.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if n < 0 or n > 100000.
+
+EXAMPLES
+    Fib(10)  -> 55
+    Fib(100) -> 354224848179261915075
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Comb - Math module
+
+SYNOPSIS
+    int() Comb(n: int(), k: int())
+
+DESCRIPTION
+    Binomial coefficient n choose k, exact (0 when k > n).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if n < 0, k < 0 or k > 20000.
+
+EXAMPLES
+    Comb(5, 2) -> 10
+    Comb(52, 5) -> 2598960
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Perm - Math module
+
+SYNOPSIS
+    int() Perm(n: int(), k: int())
+
+DESCRIPTION
+    Number of ordered selections n!/(n-k)!, exact (0 when k > n).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    ValueError - if n < 0, k < 0 or k > 20000.
+
+EXAMPLES
+    Perm(5, 2) -> 20
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Mean - Math module
+
+SYNOPSIS
+    float() Mean(values: list()|tuple()|set()|range())
+
+DESCRIPTION
+    Arithmetic mean of the numbers.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    EmptyContainerError - if there are no values.
+    TypeError           - if a value is not a number or values is not iterable.
+
+EXAMPLES
+    Mean([2, 4]) -> 3.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Median - Math module
+
+SYNOPSIS
+    float() Median(values: list()|tuple()|set()|range())
+
+DESCRIPTION
+    Middle value; the mean of the two middle values for an even count. Always a float.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    EmptyContainerError - if there are no values.
+    TypeError           - as for Mean.
+
+EXAMPLES
+    Median([3, 1, 2]) -> 2.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Variance - Math module
+
+SYNOPSIS
+    float() Variance(values: list()|tuple()|set()|range())
+
+DESCRIPTION
+    Population variance (divides by the count).
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    EmptyContainerError - if there are no values.
+    TypeError           - as for Mean.
+
+EXAMPLES
+    Variance([2, 4, 4, 4, 5, 5, 7, 9]) -> 4.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    StdDev - Math module
+
+SYNOPSIS
+    float() StdDev(values: list()|tuple()|set()|range())
+
+DESCRIPTION
+    Population standard deviation.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    EmptyContainerError - if there are no values.
+    TypeError           - as for Mean.
+
+EXAMPLES
+    StdDev([2, 4, 4, 4, 5, 5, 7, 9]) -> 2.0
+
+────────────────────────────────────────────────────────────────────────────
+NAME
+    Product - Math module
+
+SYNOPSIS
+    int()|float() Product(values: list()|tuple()|set()|range())
+
+DESCRIPTION
+    Product of the numbers (1 for none); exact, a bigint on overflow.
+
+ERRORS
+    ArgumentError - if called with the wrong number of arguments.
+    TypeError - if a value is not a number or values is not iterable.
+
+EXAMPLES
+    Product([1, 2, 3, 4]) -> 24

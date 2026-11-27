@@ -74,3 +74,78 @@ select(lambda) -> string()
 reject(lambda) -> string()
 partition(lambda) -> list([string(), string()])
 map(lambda) -> string() (if lambda returns strings, else list)
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: SEARCHING (byte/ASCII based)
+────────────────────────────────────────────────────────────────────────────
+startswith(prefix) -> bool()      - True if the string begins with prefix. Also spelled starts_with.
+ends_with(suffix) -> bool()       - True if the string ends with suffix (same as endswith).
+contains(sub) -> bool()           - True if sub occurs in the string.
+find(sub[, start]) -> int()       - Index of the first sub at or after start, or -1. (find(lambda) still works.)
+rfind(sub) -> int()               - Index of the last sub, or -1.
+before(sub) -> string()/None      - Text before the first sub, or None if sub is absent.
+after(sub) -> string()/None       - Text after the first sub, or None if sub is absent.
+between(a, b) -> string()/None    - Text between the first a and the next b, or None.
+partition(sep) -> tuple()         - (before, sep, after) at the first sep; (s, "", "") if absent. (partition(lambda) still works.)
+rpartition(sep) -> tuple()        - Like partition at the last sep; ("", "", s) if absent.
+split_at(i) -> tuple()            - (s[:i], s[i:]); negative i counts from the end. IndexError if out of range.
+common_prefix(other) -> string()  - The longest shared prefix.
+levenshtein(other) -> int()       - Edit distance between the two strings.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: CHARACTER CLASSES (false for the empty string)
+────────────────────────────────────────────────────────────────────────────
+isdigit() -> bool()               - All characters are 0-9. Also spelled is_digit.
+is_alpha() -> bool()              - All characters are letters (same as isalpha).
+is_alnum() -> bool()              - All characters are letters or digits (same as isalnum).
+isspace() -> bool()               - All characters are whitespace. Also spelled is_space.
+is_upper() -> bool()              - Has a letter and no lowercase letter (same as isupper).
+is_lower() -> bool()              - Has a letter and no uppercase letter (same as islower).
+isnumeric() -> bool()             - Optional sign, digits and at most one dot ("-1.5"). Also spelled is_numeric.
+is_palindrome() -> bool()         - Reads the same backwards, ignoring case and non-alphanumerics.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: EDITING (change the string in place and return it)
+────────────────────────────────────────────────────────────────────────────
+pad_left(width[, fill=" "]) -> string()
+                                  - Pads on the left to width. fill must be one character.
+pad_right(width[, fill=" "]) -> string()
+                                  - Pads on the right to width.
+zfill(width) -> string()          - Pads with zeros on the left, after a sign.
+repeat(n) -> string()             - Repeats the string n times. ValueError if n < 0.
+title() -> string()               - Capitalises each word and lowercases the rest.
+swapcase() -> string()            - Swaps upper and lower case.
+trim([chars]) -> string()         - Strips whitespace (or the given characters) from both ends.
+trim_left([chars]) -> string()    - Strips from the left end.
+trim_right([chars]) -> string()   - Strips from the right end.
+remove_prefix(prefix) -> string() - Removes prefix if present.
+remove_suffix(suffix) -> string() - Removes suffix if present.
+replace(old, new) -> string()     - Replaces every old. ValueError if old is empty.
+replace_first(old, new) -> string()
+                                  - Replaces the first old.
+replace_last(old, new) -> string()
+                                  - Replaces the last old.
+insert(i, text) -> string()       - Inserts text before index i (negative counts from the end). IndexError if out of range.
+remove(sub) -> string()           - Removes the first sub. ValueError if absent.
+truncate(n[, ellipsis="..."]) -> string()
+                                  - Shortens to at most n characters, ending in the ellipsis.
+wrap(width) -> string()           - Re-flows the words into lines of at most width characters, joined by newlines.
+indent(n[, fill=" "]) -> string() - Prefixes every non-empty line with n copies of fill.
+dedent() -> string()              - Removes the leading whitespace shared by all non-blank lines.
+squeeze() -> string()             - Collapses runs of whitespace into one space.
+snake_case() -> string()          - "helloWorld" -> "hello_world".
+kebab_case() -> string()          - "helloWorld" -> "hello-world".
+camel_case() -> string()          - "hello_world" -> "helloWorld".
+slug() -> string()                - Lowercase words joined by "-", punctuation dropped.
+escape() -> string()              - Turns newline, tab, CR, quote and backslash into backslash escapes.
+unescape() -> string()            - Reverses escape(); also reads \0 and \xHH.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: SPLITTING & CONVERSION
+────────────────────────────────────────────────────────────────────────────
+lines() -> list()                 - Splits at \n or \r\n.
+words() -> list()                 - Splits at runs of whitespace.
+char_codes() -> list()            - The byte values as ints. Also spelled bytes().
+to_int([base=10]) -> int()        - Parses the whole string; ValueError if it is not a number. Large values become BigInt.
+to_float() -> float()             - Parses the whole string; ValueError otherwise.

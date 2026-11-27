@@ -34,3 +34,63 @@ select(lambda) -> tuple()
 reject(lambda) -> tuple()
 partition(lambda) -> list([tuple(), tuple()])
 map(lambda) -> tuple()
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: READ-ONLY QUERIES (tuples never change; a new tuple is returned where a sequence comes back)
+────────────────────────────────────────────────────────────────────────────
+first() -> any                    - First element. EmptyContainerError on an empty tuple.
+last() -> any                     - Last element. EmptyContainerError on an empty tuple.
+take(n) -> tuple()                - First n elements.
+drop(n) -> tuple()                - All but the first n elements.
+take_while(f) -> tuple()          - Leading elements for which f(x) is truthy.
+drop_while(f) -> tuple()          - Elements from the first one for which f(x) is falsy.
+windows(n) -> tuple()             - Overlapping sub-tuples of length n.
+pairs() -> tuple()                - Adjacent pairs as tuples.
+zip(other...) -> tuple()          - Tuples of corresponding elements, as long as the shortest iterable.
+enumerate([start=0]) -> tuple()   - (index, element) tuples.
+transpose() -> tuple()            - Swaps rows and columns of a tuple of equal-length lists/tuples.
+contains(x) -> bool()             - True if x is in the tuple.
+contains_all(items) -> bool()     - True if every item is in the tuple.
+contains_any(items) -> bool()     - True if some item is in the tuple.
+starts_with(prefix) -> bool()     - True if the tuple begins with the prefix elements.
+ends_with(suffix) -> bool()       - True if the tuple ends with the suffix elements.
+is_empty() -> bool()              - True if the tuple has no elements.
+is_sorted() -> bool()             - True if ascending.
+binary_search(x) -> int()         - Index of x in an ascending tuple, or -1.
+index_of_all(x) -> list()         - Every index at which x occurs.
+filter(f) -> tuple()              - Elements for which f(x) is truthy.
+each(f) -> tuple()                - Calls f(x) for every element and returns the tuple.
+flat_map(f) -> tuple()            - Maps with f and flattens one level.
+reduce(f[, init]) -> any          - Folds left with f(acc, x).
+fold(init, f) -> any              - Folds left from init.
+scan(f, init) -> tuple()          - Every intermediate accumulator.
+min_by(f) -> any                  - Element with the smallest f(x).
+max_by(f) -> any                  - Element with the largest f(x).
+sum_by(f) -> int()/float()        - Sum of f(x).
+group_by(f) -> dict()             - Dict from f(x) to the list of elements with that key.
+count_by(f) -> dict()             - Dict from f(x) to a count.
+find_index(f) -> int()            - Index of the first element with f(x) truthy, or -1.
+find_last(f) -> any/None          - Last element with f(x) truthy, or None.
+any([f]) -> bool()                - True if some element (or f(x)) is truthy.
+all([f]) -> bool()                - True if every element (or f(x)) is truthy.
+none([f]) -> bool()               - True if no element (or f(x)) is truthy.
+reverse() -> tuple()              - A reversed copy (the tuple is immutable).
+reversed() -> tuple()             - Same as reverse().
+sorted([reverse=false]) -> tuple()
+                                  - A sorted copy.
+sorted_by(f[, reverse=false]) -> tuple()
+                                  - A copy sorted by the key f(x).
+copy() -> tuple()                 - The tuple itself as a new tuple.
+median() -> int()/float()         - Middle value. Numbers only.
+mode() -> any                     - Most frequent element.
+variance() -> float()             - Population variance.
+stddev() -> float()               - Population standard deviation.
+product() -> int()/float()        - Product of the elements.
+cumsum() -> tuple()               - Running totals.
+diff() -> tuple()                 - Differences between neighbours.
+minmax() -> tuple()               - (smallest, largest).
+to_list() -> list()               - The elements as a list.
+to_set() -> set()                 - The elements as a set.
+to_tuple() -> tuple()             - The tuple itself as a new tuple.
+to_dict() -> dict()               - Builds a dict from a tuple of pairs.

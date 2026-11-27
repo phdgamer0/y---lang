@@ -77,5 +77,168 @@ Filters characters keeping those that return true/false, re-joining them into a 
 .TP
 \fBmap(lambda)\fR -> string()|list()
 Maps each character. Returns a string if all mapped elements are strings, otherwise a list.
+.SH "EXTENDED: SEARCHING (byte/ASCII based)"
+.TP
+\fBstartswith(prefix)\fR -> bool()
+True if the string begins with prefix. Also spelled starts_with.
+.TP
+\fBends_with(suffix)\fR -> bool()
+True if the string ends with suffix (same as endswith).
+.TP
+\fBcontains(sub)\fR -> bool()
+True if sub occurs in the string.
+.TP
+\fBfind(sub[, start])\fR -> int()
+Index of the first sub at or after start, or -1. (find(lambda) still works.)
+.TP
+\fBrfind(sub)\fR -> int()
+Index of the last sub, or -1.
+.TP
+\fBbefore(sub)\fR -> string()/None
+Text before the first sub, or None if sub is absent.
+.TP
+\fBafter(sub)\fR -> string()/None
+Text after the first sub, or None if sub is absent.
+.TP
+\fBbetween(a, b)\fR -> string()/None
+Text between the first a and the next b, or None.
+.TP
+\fBpartition(sep)\fR -> tuple()
+(before, sep, after) at the first sep; (s, "", "") if absent. (partition(lambda) still works.)
+.TP
+\fBrpartition(sep)\fR -> tuple()
+Like partition at the last sep; ("", "", s) if absent.
+.TP
+\fBsplit_at(i)\fR -> tuple()
+(s[:i], s[i:]); negative i counts from the end. IndexError if out of range.
+.TP
+\fBcommon_prefix(other)\fR -> string()
+The longest shared prefix.
+.TP
+\fBlevenshtein(other)\fR -> int()
+Edit distance between the two strings.
+.SH "EXTENDED: CHARACTER CLASSES (false for the empty string)"
+.TP
+\fBisdigit()\fR -> bool()
+All characters are 0-9. Also spelled is_digit.
+.TP
+\fBis_alpha()\fR -> bool()
+All characters are letters (same as isalpha).
+.TP
+\fBis_alnum()\fR -> bool()
+All characters are letters or digits (same as isalnum).
+.TP
+\fBisspace()\fR -> bool()
+All characters are whitespace. Also spelled is_space.
+.TP
+\fBis_upper()\fR -> bool()
+Has a letter and no lowercase letter (same as isupper).
+.TP
+\fBis_lower()\fR -> bool()
+Has a letter and no uppercase letter (same as islower).
+.TP
+\fBisnumeric()\fR -> bool()
+Optional sign, digits and at most one dot ("-1.5"). Also spelled is_numeric.
+.TP
+\fBis_palindrome()\fR -> bool()
+Reads the same backwards, ignoring case and non-alphanumerics.
+.SH "EXTENDED: EDITING (change the string in place and return it)"
+.TP
+\fBpad_left(width[, fill=" "])\fR -> string()
+Pads on the left to width. fill must be one character.
+.TP
+\fBpad_right(width[, fill=" "])\fR -> string()
+Pads on the right to width.
+.TP
+\fBzfill(width)\fR -> string()
+Pads with zeros on the left, after a sign.
+.TP
+\fBrepeat(n)\fR -> string()
+Repeats the string n times. ValueError if n < 0.
+.TP
+\fBtitle()\fR -> string()
+Capitalises each word and lowercases the rest.
+.TP
+\fBswapcase()\fR -> string()
+Swaps upper and lower case.
+.TP
+\fBtrim([chars])\fR -> string()
+Strips whitespace (or the given characters) from both ends.
+.TP
+\fBtrim_left([chars])\fR -> string()
+Strips from the left end.
+.TP
+\fBtrim_right([chars])\fR -> string()
+Strips from the right end.
+.TP
+\fBremove_prefix(prefix)\fR -> string()
+Removes prefix if present.
+.TP
+\fBremove_suffix(suffix)\fR -> string()
+Removes suffix if present.
+.TP
+\fBreplace(old, new)\fR -> string()
+Replaces every old. ValueError if old is empty.
+.TP
+\fBreplace_first(old, new)\fR -> string()
+Replaces the first old.
+.TP
+\fBreplace_last(old, new)\fR -> string()
+Replaces the last old.
+.TP
+\fBinsert(i, text)\fR -> string()
+Inserts text before index i (negative counts from the end). IndexError if out of range.
+.TP
+\fBremove(sub)\fR -> string()
+Removes the first sub. ValueError if absent.
+.TP
+\fBtruncate(n[, ellipsis="..."])\fR -> string()
+Shortens to at most n characters, ending in the ellipsis.
+.TP
+\fBwrap(width)\fR -> string()
+Re-flows the words into lines of at most width characters, joined by newlines.
+.TP
+\fBindent(n[, fill=" "])\fR -> string()
+Prefixes every non-empty line with n copies of fill.
+.TP
+\fBdedent()\fR -> string()
+Removes the leading whitespace shared by all non-blank lines.
+.TP
+\fBsqueeze()\fR -> string()
+Collapses runs of whitespace into one space.
+.TP
+\fBsnake_case()\fR -> string()
+"helloWorld" -> "hello_world".
+.TP
+\fBkebab_case()\fR -> string()
+"helloWorld" -> "hello-world".
+.TP
+\fBcamel_case()\fR -> string()
+"hello_world" -> "helloWorld".
+.TP
+\fBslug()\fR -> string()
+Lowercase words joined by "-", punctuation dropped.
+.TP
+\fBescape()\fR -> string()
+Turns newline, tab, CR, quote and backslash into backslash escapes.
+.TP
+\fBunescape()\fR -> string()
+Reverses escape(); also reads \\0 and \\xHH.
+.SH "EXTENDED: SPLITTING & CONVERSION"
+.TP
+\fBlines()\fR -> list()
+Splits at \\n or \\r\\n.
+.TP
+\fBwords()\fR -> list()
+Splits at runs of whitespace.
+.TP
+\fBchar_codes()\fR -> list()
+The byte values as ints. Also spelled bytes().
+.TP
+\fBto_int([base=10])\fR -> int()
+Parses the whole string; ValueError if it is not a number. Large values become BigInt.
+.TP
+\fBto_float()\fR -> float()
+Parses the whole string; ValueError otherwise.
 .SH "SEE ALSO"
 list(3), Math(3)

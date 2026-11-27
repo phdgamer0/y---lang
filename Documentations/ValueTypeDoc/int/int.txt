@@ -7,3 +7,46 @@ METHODS
 base(n) -> string()               - Converts the integer to a string representation in the specified base `n`.
                                     The base must be between 2 and 36 (inclusive).
                                     Negative numbers are prefixed with a minus sign.
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: BASICS (int() and float(); call them on a variable or a float literal)
+────────────────────────────────────────────────────────────────────────────
+abs() -> int()/float()            - Absolute value.
+sign() -> int()                   - -1, 0 or 1.
+clamp(lo, hi) -> int()/float()    - lo if below, hi if above, else the value. ValueError if lo > hi.
+is_between(lo, hi) -> bool()      - lo <= value <= hi.
+is_even() -> bool()               - Even int.
+is_odd() -> bool()                - Odd int.
+is_prime() -> bool()              - Prime int (deterministic for 64-bit values).
+is_nan() -> bool()                - True for NaN (false for ints).
+is_inf() -> bool()                - True for +/- infinity (false for ints).
+is_integer() -> bool()            - True for ints and floats without a fractional part.
+floor() -> int()                  - Round down (a float outside the int range stays a float).
+ceil() -> int()                   - Round up.
+trunc() -> int()                  - Round toward zero.
+round([digits]) -> int()/float()  - Rounds half away from zero. No digits gives an int; digits >= 0 on a float gives a float; negative digits round to tens, hundreds...
+sqrt() -> float()                 - Square root. MathError for negative numbers.
+pow(n) -> int()/float()           - Power; exact (BigInt) for int ** non-negative int.
+percent_of(n) -> float()          - value percent of n (50.percent_of(240) -> 120.0).
+lerp(a, b) -> float()             - Treats the value as t: a + (b - a) * t.
+degrees() -> float()              - Radians to degrees.
+radians() -> float()              - Degrees to radians.
+to_string([digits]) -> string()   - Decimal text; with digits, fixed-point with that many decimals.
+divmod(n) -> tuple()              - (floor division, remainder) with the sign of n. MathError if n is 0.
+times(f) -> int()                 - Calls f(i) for i = 0 .. value-1 and returns the value.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: INTEGER THEORY & BITS (int only)
+────────────────────────────────────────────────────────────────────────────
+gcd(n) -> int()                   - Greatest common divisor.
+lcm(n) -> int()                   - Least common multiple (BigInt on overflow).
+factorial() -> int()              - Factorial (BigInt when large). ValueError if negative or above 20000.
+digits() -> list()                - Decimal digits of the absolute value.
+digit_sum() -> int()              - Sum of the decimal digits.
+bit_count() -> int()              - Number of set bits. ValueError if negative.
+bit_length() -> int()             - Bits needed for the absolute value.
+to_binary() -> string()           - Base 2 text ("-101" for negatives).
+to_octal() -> string()            - Base 8 text.
+to_hex() -> string()              - Base 16 text, upper case.
+to_base(n) -> string()            - Text in base 2..36, upper case.
