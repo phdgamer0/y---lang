@@ -8,6 +8,8 @@
 #include "ylang/serialization.hpp"
 #include "ylang/transpiler.hpp"
 #include "ylang/vm.hpp"
+#include <cerrno>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -434,12 +436,23 @@ void runREPL() {
 	int openBraces = 0;
 	int openParens = 0;
 	int openBrackets = 0;
+	if (fcntl(0, F_GETFD) == -1) {
+		std::cerr << "ymm: no standard input, so the interactive shell cannot start (pass a file to run: ymm program.ymm)\n";
+		return;
+	}
+	int deadReads = 0;
 	while (true) {
 		std::string prompt = codeBuffer.empty() ? "\033[38;2;100;180;255m>>>\033[38;2;0m " : "\033[38;2;100;180;255m...\033[38;2;0m ";
+		errno = 0;
 		char const *c_line = rx.input(prompt);
 		if (!c_line)
 			break;
 		std::string line(c_line);
+		// input that can never arrive (closed or unreadable stdin, a background job): stop instead of prompting forever
+		if (line.empty() && (errno == EBADF || errno == EIO) && ++deadReads > 3)
+			break;
+		if (!line.empty())
+			deadReads = 0;
 		if (codeBuffer.empty()) {
 			if (line == "exit" || line == "quit") {
 				std::cout << "Exiting the interactive shell...\n";
