@@ -668,6 +668,17 @@ static void checkFlow(Chunk *c, int initDepth) {
 	std::vector<uint8_t> isStart(N + 1, 0);
 	for (size_t i = 0; i < N; i += 1 + operandBytes(code, i))
 		isStart[i] = 1;
+	// SPREAD_EXPAND rewrites the argument count of the CALL/INVOKE right after it, so the two are checked as one
+	// instruction and nothing else may enter the call
+	std::vector<uint8_t> fusedCall(N + 1, 0);
+	for (size_t i = 0; i < N; i += 1 + operandBytes(code, i))
+		if ((OpCode)code[i] == OpCode::OP_SPREAD_EXPAND) {
+			size_t call = i + 2;
+			OpCode want = i + 1 < N && code[i + 1] == 0 ? OpCode::OP_CALL : OpCode::OP_INVOKE;
+			if (i + 1 >= N || code[i + 1] > 1 || call >= N || (OpCode)code[call] != want || call + operandBytes(code, call) >= N)
+				bad(i, "SPREAD_EXPAND is not followed by its call");
+			fusedCall[call] = 1;
+		}
 	std::vector<int> depthAt(N, -1);
 	std::vector<size_t> work;
 	auto flow = [&](size_t from, long long to, int d) {
@@ -675,6 +686,8 @@ static void checkFlow(Chunk *c, int initDepth) {
 			bad(from, "execution leaves the code (jump target or fall-through past the end)");
 		if (!isStart[to])
 			bad(from, "jump into the middle of an instruction");
+		if (fusedCall[to])
+			bad(from, "jump into a spread call");
 		if (depthAt[to] < 0) {
 			depthAt[to] = d;
 			work.push_back(to);
@@ -767,8 +780,23 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pushes = 2;
 			break;
 		case OpCode::OP_UNPACK_DICT:
+		case OpCode::OP_UNPACK_DICT_REF:
 			pops = 1;
 			pushes = 2;
+			break;
+		case OpCode::OP_SPREAD_ARG: // [list, value] -> [list]
+			pops = 1;
+			need = 2;
+			break;
+		case OpCode::OP_INCDEC: // postfix keeps the old value under the new one
+			pops = pushes = 1;
+			need = (code[i + 1] & 2) ? 2 : 1;
+			break;
+		case OpCode::OP_SPREAD_EXPAND: // with its call: [list, callee] or [receiver, list] -> [result]
+			pops = 2;
+			pushes = 1;
+			falls = false;
+			extra.push_back({(long long)i + 2 + 1 + (long long)operandBytes(code, i + 2), d - 1});
 			break;
 		case OpCode::OP_BUILD_LIST: case OpCode::OP_BUILD_TUPLE: case OpCode::OP_BUILD_SET: case OpCode::OP_BUILD_DICT:
 		case OpCode::OP_BUILD_VECTOR: case OpCode::OP_BUILD_FSTRING:

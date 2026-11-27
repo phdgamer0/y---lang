@@ -321,9 +321,17 @@ struct Linter {
 
 	// ---- statements ----
 	// does control never reach the statement after this one? (return/break/continue/throw, or an if/else whose every branch does)
+	static std::unordered_set<string> &warningClasses() { // classes of the program that inherit Warning
+		static std::unordered_set<string> w;
+		return w;
+	}
 	static bool endsFlow(Stmt *s) {
-		if (s->type == StmtType::THROW) // a thrown Warning is printed and the code after it still runs
-			return !errorTypeMatches(static_cast<ThrowStmt *>(s)->errorType, "Warning");
+		if (s->type == StmtType::THROW) { // an uncaught Warning is printed and the code after it still runs
+			auto t = static_cast<ThrowStmt *>(s);
+			if (t->errorType.empty() && t->message && t->message->type == ExprType::CALL)
+				return !warningClasses().count(static_cast<CallExpr *>(t->message)->name);
+			return !errorTypeMatches(t->errorType, "Warning");
+		}
 		if (s->type == StmtType::IF) {
 			auto i = static_cast<IfStmt *>(s);
 			if (i->elseBody.empty() || !endsBlock(i->body) || !endsBlock(i->elseBody))
@@ -850,6 +858,10 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 		}
 	}
 	l.checkTopLevel(program);
+	Linter::warningClasses().clear();
+	for (auto &kv : l.classParent)
+		if (l.catches("Warning", kv.first))
+			Linter::warningClasses().insert(kv.first);
 	l.block(program, false);
 	return l.out;
 }

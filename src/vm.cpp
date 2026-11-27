@@ -3911,6 +3911,8 @@ void VM::run(Chunk &chunk) {
 						uint8_t kind = *ip++;
 						Value v = pop();
 						Value &listVal = stack.back();
+						if (listVal.type != ValueType::LIST)
+							throw InternalError("SPREAD_ARG without an argument list", line, col);
 						auto *list = static_cast<ListObject *>(listVal.ref.get());
 						if (kind == 0) {
 							list->elements.push_back(v);
@@ -3956,6 +3958,8 @@ void VM::run(Chunk &chunk) {
 						if (kind == 0)
 							callee = pop();
 						Value listVal = pop();
+						if (listVal.type != ValueType::LIST)
+							throw InternalError("SPREAD_EXPAND without an argument list", line, col);
 						auto *list = static_cast<ListObject *>(listVal.ref.get());
 						if (list->elements.size() > 255)
 							throw TooManyArgumentsError("Too many arguments in a call with '*' / '**' (" + std::to_string(list->elements.size()) + "; the limit is 255)", line, col);

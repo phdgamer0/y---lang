@@ -1344,7 +1344,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			if (b.iVal == 0)
 				throw std::runtime_error("Division by zero");
 			if (a.iVal == LLONG_MIN && b.iVal == -1)
-				return BigIntObject::div(Value::BigInt(a.iVal), b);
+				return Value::BigInt(std::string("9223372036854775808")); // the one int quotient that does not fit: 2^63
 			// floors like the float path (-7 // 2 == -4)
 			long long q = a.iVal / b.iVal, r = a.iVal - q * b.iVal;
 			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q);
