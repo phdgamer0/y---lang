@@ -14,11 +14,21 @@ void enableColors() {
 }
 
 
+// the inner containers of a const container are shared by a shallow copy: keep them const there too,
+// so the copy cannot be used to change what the const name still reaches
+static bool isSharedMutable(const Value &e) {
+	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
+}
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
 	case ValueType::LIST: {
 		auto *oldObj = static_cast<ListObject *>(v.ref.get());
-		return Value::List(oldObj->elements);
+		Value out = Value::List(oldObj->elements);
+		if (v.isConst)
+			for (auto &e : static_cast<ListObject *>(out.ref.get())->elements)
+				if (isSharedMutable(e))
+					e.isConst = true;
+		return out;
 	}
 	case ValueType::SET: {
 		auto *oldObj = static_cast<SetObject *>(v.ref.get());
@@ -30,7 +40,16 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
-		return Value::Dict(oldObj->items, v.ref->typeLocked);
+		Value out = Value::Dict(oldObj->items, v.ref->typeLocked);
+		if (v.isConst)
+			for (auto &kv : static_cast<DictObject *>(out.ref.get())->items)
+				if (isSharedMutable(kv.second))
+					kv.second.isConst = true;
+		return out;
+	}
+	case ValueType::VECTOR: {
+		auto *oldObj = static_cast<VectorObject *>(v.ref.get());
+		return Value::Vector(oldObj->elements);
 	}
 	case ValueType::STRING: // strings are mutable in place, so `let t = s` must not alias s
 		return Value::String(static_cast<StringObject *>(v.ref.get())->value);
@@ -757,10 +776,20 @@ bool Value::isTruthy() const {
 	}
 	if (type == ValueType::NONE || type == ValueType::NOTYPE)
 		return false;
+	if (type == ValueType::REFERENCE) { // as truthy as the target (a dead reference is NoType: false)
+		Value *t = get_ptr_safe();
+		return t && t != this && t->isTruthy();
+	}
 	return true;
 }
 
 bool Value::strictEquals(const Value &other) const {
+	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
+		Value na = Value::NoType();
+		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
+		Value b = other.type == ValueType::REFERENCE ? (other.get_ptr_safe() && other.get_ptr_safe() != &other ? *other.get_ptr_safe() : na) : other;
+		return a.strictEquals(b);
+	}
 	if (type != other.type)
 		return false;
 	switch (type) {
@@ -841,9 +870,9 @@ bool Value::strictEquals(const Value &other) const {
 		return false;
 	case ValueType::FUNCTION:
 	case ValueType::NATIVE_FUNCTION:
-	case ValueType::CLASS:
 	case ValueType::OVERLOAD:
-		return ref.get() == other.ref.get();
+	case ValueType::CLASS:
+		return ref.get() == other.ref.get(); // callables are equal only when they are the same object
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(ref.get());
 		auto *v2 = static_cast<VectorObject *>(other.ref.get());

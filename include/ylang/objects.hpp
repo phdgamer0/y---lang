@@ -164,8 +164,28 @@ struct StringObject : HeapObject {
 	StringObject(const string &v, bool locked = false)
 		 : HeapObject(ValueType::STRING, locked), value(v) {}
 };
+// A list's storage. `gen` changes whenever elements can vanish or shift, so a reference
+// made earlier (`@list[i]`) can tell it is dead instead of coming back to life when the list regrows.
+struct ElemVec : std::vector<Value> {
+	using Base = std::vector<Value>;
+	unsigned gen = 0;
+	ElemVec() = default;
+	ElemVec(const Base &v) : Base(v) {}
+	ElemVec(const ElemVec &o) : Base(o) {}
+	ElemVec &operator=(const ElemVec &o) { Base::operator=(o); gen++; return *this; }
+	ElemVec &operator=(const Base &v) { Base::operator=(v); gen++; return *this; }
+	ElemVec &operator=(Base &&v) { Base::operator=(std::move(v)); gen++; return *this; }
+	void pop_back() { Base::pop_back(); gen++; }
+	void clear() { Base::clear(); gen++; }
+	void resize(size_t n) { Base::resize(n); gen++; }
+	void resize(size_t n, const Value &v) { Base::resize(n, v); gen++; }
+	template <class... A> iterator erase(A &&...a) { gen++; return Base::erase(std::forward<A>(a)...); }
+	template <class... A> iterator insert(A &&...a) { gen++; return Base::insert(std::forward<A>(a)...); }
+	template <class... A> void assign(A &&...a) { gen++; Base::assign(std::forward<A>(a)...); }
+	void swap(Base &o) { gen++; Base::swap(o); }
+};
 struct ListObject : HeapObject {
-	std::vector<Value> elements;
+	ElemVec elements;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
@@ -473,11 +493,12 @@ Value *deadRefTarget();
 struct ListRefObject : RefObject {
 	std::shared_ptr<ListObject> list;
 	int index;
+	unsigned gen;
 	ListRefObject(std::shared_ptr<ListObject> l, int i)
-		 : list(l), index(i) {}
+		 : list(l), index(i), gen(l->elements.gen) {}
 	Value *get_ptr() override {
-		if (index < 0 || index >= (int)list->elements.size())
-			return deadRefTarget(); // the element was removed
+		if (!list || list->elements.gen != gen || index < 0 || index >= (int)list->elements.size())
+			return deadRefTarget(); // the element was removed (or the list shrank since: never revive)
 		return &list->elements[index];
 	}
 	void breakCycles() override { auto t_ = std::move(list); }
@@ -535,7 +556,12 @@ struct DictRefObject : RefObject {
 	Value key;
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k) {}
-	Value *get_ptr() override { return &dict->items[key]; }
+	Value *get_ptr() override {
+		if (!dict)
+			return deadRefTarget();
+		auto it = dict->items.find(key);
+		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
+	}
 	void breakCycles() override { auto t_ = std::move(dict); }
 };
 struct SuperObject : HeapObject {

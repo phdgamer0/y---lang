@@ -94,6 +94,9 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
 // declared types: throw TypeError unless v fits; returns the alternative it matched
+std::string typeSpecName(ValueType t);
+int typeFitScore(ValueType want, ValueType got);
+bool coerceToType(Value &v, ValueType want);
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col);
 bool valueFitsType(const Value &v, const TypeSpec &spec);
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector

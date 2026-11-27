@@ -395,7 +395,7 @@ Expr *Parser::parseUnary() {
 			if (!dynamic_cast<VarExpr *>(target) &&
 				 !dynamic_cast<IndexExpr *>(target) &&
 				 !dynamic_cast<GetExpr *>(target)) {
-				throw SyntaxError("Cannot take reference of non-lvalue",
+				throw OwnershipError("Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)",
 					opToken.line, opToken.col);
 			}
 			return setPos(new OwnershipExpr(CopyMode::REF, target), opToken);
@@ -1498,6 +1498,14 @@ Stmt *Parser::parseStmt() {
 					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' after function signature");
+			if (classDepth == 0) { // remember which parameters are `@x` so a plain call `f(n)` can bind a reference
+				auto &marks = gRefParams[fname];
+				if (marks.size() < params.size())
+					marks.resize(params.size());
+				for (size_t k = 0; k < params.size(); k++)
+					if (params[k].mode == CopyMode::REF && !params[k].isVariadic && !params[k].isKwargs)
+						marks[k] = true;
+			}
 			vector<Stmt *> body = parseBlock();
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->returnSpec = returnSpec;

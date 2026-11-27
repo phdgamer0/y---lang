@@ -1725,6 +1725,12 @@ void ByteCodeCompiler::compile(Expr *e) {
 				Expr *arg = c->args[i];
 				CopyMode mode =
 					(i < c->modes.size()) ? c->modes[i] : CopyMode::SHALLOW;
+				if (mode == CopyMode::SHALLOW && (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET) && resolveLocal(c->name) == -1) {
+					// the callee declared this parameter `@x`: bind a reference even though the call site has no `@`
+					auto declared = gRefParams.find(c->name);
+					if (declared != gRefParams.end() && i < declared->second.size() && declared->second[i])
+						mode = CopyMode::REF;
+				}
 
 				if (mode == CopyMode::DEEP) {
 					compile(arg);
@@ -1749,8 +1755,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 							c->col);
 					} else {
 						throw OwnershipError(
-							"Cannot take reference of this expression in call",
-							c->line, c->col);
+							"Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)",
+							arg->line ? arg->line : c->line, arg->line ? arg->col : c->col);
 					}
 				} else {
 					compile(arg);

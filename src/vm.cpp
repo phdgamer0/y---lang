@@ -283,10 +283,11 @@ void VM::run(Chunk &chunk) {
 				throw ConstError(
 					"Cannot assign to const variable via reference",
 					line, col);
-			if (target->isLocked && target->type != newVal.type) {
+			// slotVal.isLocked: a typed reference parameter (`@x: int()`) pins the target's type
+			if ((target->isLocked || slotVal.isLocked) && target->type != ValueType::NOTYPE && target->type != newVal.type) {
 				throw TypeError(
-					"Cannot change type of locked variable via "
-					"reference",
+					"Cannot change type of locked variable via reference: it holds " +
+						typeSpecName(target->type) + ", got " + typeSpecName(newVal.type),
 					line, col);
 			}
 			bool wasConst = target->isConst;
@@ -299,8 +300,8 @@ void VM::run(Chunk &chunk) {
 				throw ConstError("Cannot assign to const variable",
 					line, col);
 			if (slotVal.isLocked && slotVal.type != newVal.type) {
-				throw ConstError(
-					"Cannot change type of locked variable", line, col);
+				throw TypeError(
+					"Cannot change type of locked variable: it holds " + typeSpecName(slotVal.type) + ", got " + typeSpecName(newVal.type), line, col);
 			}
 			bool wasConst = slotVal.isConst;
 			bool wasLocked = slotVal.isLocked;
@@ -861,9 +862,13 @@ void VM::run(Chunk &chunk) {
 						gc_alloc_count = 0;
 					}
 					{
+						if (frames.size() >= 20000) // call depth, not slot count; the check below only guards the fixed value stack
+							throw RecursionError(
+								"Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.",
+								line, col);
 						if (stack.size() > 65000)
 							throw RecursionError(
-								"Stack Overflow Maximum call stack size exceeded.",
+								"Value stack exhausted: too many live values (deep recursion with many locals).",
 								line, col);
 						uint8_t argCount = *ip++;
 						Value callee = pop();
@@ -1258,8 +1263,14 @@ void VM::run(Chunk &chunk) {
 								throw IndexError("Vector index out of range", line, col);
 							stack.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(owner, (int)idx), ValueType::REFERENCE));
 							stack.back().isConst = base.isConst;
+						} else if (base.type == ValueType::DICT) {
+							auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
+							if (dictObj->items.find(index) == dictObj->items.end())
+								throw KeyError("Cannot take a reference to a missing dictionary key", line, col);
+							stack.push_back(Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE));
+							stack.back().isConst = base.isConst;
 						} else {
-							throw OwnershipError("Cannot take reference of this type", line, col);
+							throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
 						}
 					}
 					DISPATCH();
@@ -1286,7 +1297,7 @@ void VM::run(Chunk &chunk) {
 						else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
 							if (target->isLocked && r.type != target->type)
-								throw ConstError("Cannot change type of locked variable", line, col);
+								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 							bool c = target->isConst, l = target->isLocked;
 							*target = r;
 							target->isConst = c;
@@ -2366,6 +2377,27 @@ void VM::run(Chunk &chunk) {
 						if (val.type == ValueType::FUNCTION || val.type == ValueType::NATIVE_FUNCTION) {
 							if (globals->exists(name)) {
 								Value existing = globals->get(name);
+								if (val.type == ValueType::FUNCTION) { // same parameter list twice: silent replacement hides a mistake
+									auto sameSig = [&](const Value &o) {
+										if (o.type != ValueType::FUNCTION)
+											return false;
+										auto &a = static_cast<FunctionObject *>(o.ref.get())->params;
+										auto &b = static_cast<FunctionObject *>(val.ref.get())->params;
+										if (a.size() != b.size())
+											return false;
+										for (size_t k = 0; k < a.size(); k++)
+											if (a[k].type != b[k].type || a[k].isVariadic != b[k].isVariadic || a[k].isKwargs != b[k].isKwargs ||
+												 (a[k].spec ? a[k].spec->str() : "") != (b[k].spec ? b[k].spec->str() : ""))
+												return false;
+										return true;
+									};
+									bool dup = sameSig(existing);
+									if (existing.type == ValueType::OVERLOAD)
+										for (auto &o : static_cast<OverloadObject *>(existing.ref.get())->overloads)
+											dup = dup || sameSig(o);
+									if (dup)
+										throw NameError("Function '" + name + "' is already defined with the same parameters", line, col);
+								}
 								if (existing.type == ValueType::FUNCTION || existing.type == ValueType::NATIVE_FUNCTION) {
 									auto ovObj = std::make_shared<OverloadObject>(existing);
 									ovObj->overloads.push_back(val);
@@ -3408,7 +3440,7 @@ void VM::run(Chunk &chunk) {
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
 							Value v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
 							if (t->isLocked && v.type != t->type)
-								throw ConstError("Cannot change type of locked variable", line, col);
+								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 							bool c = t->isConst, l = t->isLocked;
 							*t = v;
 							t->isConst = c;
@@ -3449,6 +3481,14 @@ void VM::run(Chunk &chunk) {
 							throw RuntimeError("Cannot delete a non-reference value",
 								line, col);
 						Value *target = refVal.get_ptr_safe();
+						if (target->isConst || refVal.isConst)
+							throw ConstError("Cannot delete a const value", line, col);
+						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
+							if (dr->dict)
+								dr->dict->items.erase(dr->key);
+							stack.push_back(Value::None());
+							DISPATCH();
+						}
 						Value actualVal = *target;
 						*target = Value::NoType();
 						if (actualVal.type == ValueType::INSTANCE) {

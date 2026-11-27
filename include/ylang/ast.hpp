@@ -4,8 +4,11 @@
 #include "types.hpp"
 #include "lexer.hpp"
 #include "errors.hpp"
+#include <map>
 struct Value;
 struct Stmt;
+// plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
+inline std::map<std::string, std::vector<bool>> gRefParams;
 struct Expr {
 	ExprType type;
 	int line = 0;
