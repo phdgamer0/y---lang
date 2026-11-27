@@ -14,11 +14,21 @@ void enableColors() {
 }
 
 
+// the inner containers of a const container are shared by a shallow copy: keep them const there too,
+// so the copy cannot be used to change what the const name still reaches
+static bool isSharedMutable(const Value &e) {
+	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
+}
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
 	case ValueType::LIST: {
 		auto *oldObj = static_cast<ListObject *>(v.ref.get());
-		return Value::List(oldObj->elements);
+		Value out = Value::List(oldObj->elements);
+		if (v.isConst)
+			for (auto &e : static_cast<ListObject *>(out.ref.get())->elements)
+				if (isSharedMutable(e))
+					e.isConst = true;
+		return out;
 	}
 	case ValueType::SET: {
 		auto *oldObj = static_cast<SetObject *>(v.ref.get());
@@ -30,7 +40,12 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
-		return Value::Dict(oldObj->items, v.ref->typeLocked);
+		Value out = Value::Dict(oldObj->items, v.ref->typeLocked);
+		if (v.isConst)
+			for (auto &kv : static_cast<DictObject *>(out.ref.get())->items)
+				if (isSharedMutable(kv.second))
+					kv.second.isConst = true;
+		return out;
 	}
 	case ValueType::VECTOR: {
 		auto *oldObj = static_cast<VectorObject *>(v.ref.get());

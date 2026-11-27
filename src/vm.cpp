@@ -3451,6 +3451,14 @@ void VM::run(Chunk &chunk) {
 							throw RuntimeError("Cannot delete a non-reference value",
 								line, col);
 						Value *target = refVal.get_ptr_safe();
+						if (target->isConst || refVal.isConst)
+							throw ConstError("Cannot delete a const value", line, col);
+						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
+							if (dr->dict)
+								dr->dict->items.erase(dr->key);
+							stack.push_back(Value::None());
+							DISPATCH();
+						}
 						Value actualVal = *target;
 						*target = Value::NoType();
 						if (actualVal.type == ValueType::INSTANCE) {
