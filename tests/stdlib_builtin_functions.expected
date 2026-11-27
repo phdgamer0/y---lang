@@ -1,0 +1,42 @@
+[1, 2, 3] [3, 1, 2] [3, 2, 1] [4, 5] [1, 2, 3] ["a", "b", "c"] [3, 4, 5, 6] [] ["a", "b"]
+[2, 1, 3] [2, 1] ["c", "b", "a"] [4, 3, 2, 1] []
+sorted() needs an iterable (list, tuple, set, range, string), got int()
+sorted() is missing the argument 'items'
+sorted() needs a bool for 'reverse', got int()
+reversed() needs an iterable (list, tuple, set, range, string), got None
+[(0, "a"), (1, "b")] [(5, "x"), (6, "y")] [] [(0, 7), (1, 8), (2, 9)]
+[(1, "a"), (2, "b")] [(1, 2, 3)] [(1,), (2,)] []
+enumerate() needs an iterable (list, tuple, set, range, string), got int()
+enumerate() needs an integer for 'start', got string()
+zip() needs at least one iterable
+zip() needs an iterable (list, tuple, set, range, string), got int()
+true false false true true false false true
+any() needs an iterable (list, tuple, set, range, string), got int()
+all() is missing the argument 'items'
+5 5 2.5 0 true true
+abs() needs a number, got string()
+3 -3 3 7 2.57 3.0 1200 7 -1
+round() needs a finite number
+round() needs an integer for 'digits', got float()
+round() is missing the argument 'x'
+10 0 5 0.5 1
+clamp() needs lo <= hi, got 5 and 0
+clamp() is missing the argument 'hi'
+clamp() needs a number for 'x', got string()
+(3, 2) (-4, 3) (-4, -3) (3, -2) (2.0, 1.5) (-3.0, 0.5) (0, 0)
+divmod() by zero
+divmod() by zero
+divmod() needs a number for 'a', got string()
+A a 0 é € 😀 65 97 233 8364 128512
+y 3
+chr() needs a code point between 0 and 1114111 (not a surrogate), got -1
+chr() needs a code point between 0 and 1114111 (not a surrogate), got 1114112
+chr() needs a code point between 0 and 1114111 (not a surrogate), got 55296
+chr() needs an integer for 'code', got string()
+ord() needs a string of exactly one character, got 0 bytes
+ord() needs a string of exactly one character, got 2 bytes
+ord() needs a string for 'ch', got int()
+"hi" "a\"b\\c\nd\te" 5 2.5 [1, "a", [2]] None true (1, "x") {"k" : "v"}
+5
+Program finished successfully in X seconds with code 0
+rc=0

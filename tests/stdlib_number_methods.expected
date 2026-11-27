@@ -1,0 +1,64 @@
+7 12 2.5 3.75 1180591620717411303424 true -1 1 -1 1 -1
+0 0
+9 0 2.5 12 3.0 -8
+int.clamp() needs lo <= hi, got 9 and 0
+int.clamp() needs a number for 'lo', got string()
+int.clamp() takes 2 arguments, got 1
+true false true true true
+int.is_between() takes 2 arguments, got 1
+true false false true true false true true true
+float.is_even() needs an int, got float()
+[false, false, true, true, false, true, false, true, true, true, false]
+false true false
+true false false true false false true
+false true true false false
+2 3 2 3 -4 -3 -3 -4 12 12 12
+1 -1 2 3
+3.14 3.0 3.1416 12 2.5 0
+1235000 1234570 0 -3.8
+float.floor() needs a finite number
+float.ceil() needs a finite number
+float.round() needs an int for 'digits', got string()
+float.floor() takes 0 arguments, got 1
+4.0 1.5811388300841898 0.0
+int.sqrt() of a negative number: -7
+1024 1 1267650600228229401496703205376 0.5 6.25 1.4142135623730951 -343 1000000000000000000 10000000000000000000
+int.pow() needs a number for 'n', got string()
+int.pow() exponent too large: 1000000
+6 144 48 0 7 21 48 18
+9223372040037250500
+float.gcd() needs an int, got float()
+int.gcd() needs an int for 'n', got float()
+int.gcd() takes 1 argument, got 0
+1 120 2432902008176640000 51090942171709440000 265252859812191058636308480000000
+int.factorial() needs n >= 0, got -7
+float.factorial() needs an int, got float()
+(2, 2) (-4, 1) (-3, -3) (3, -1) (0, 0)
+divmod by zero
+int.divmod() needs an int for 'n', got float()
+[9, 0, 2, 1, 0] [7] [0] 12 7 70 22
+float.digits() needs an int, got float()
+8 0 2 8 0 4 3
+int.bit_count() needs n >= 0, got -7
+11111111 1100 -111 0 FF -7 14 73 11111111 524001
+int.to_base() base must be between 2 and 36, got 1
+int.to_base() base must be between 2 and 36, got 37
+float.to_hex() needs an int, got float()
+int.to_binary() needs an int that fits in 64 bits, got a big int
+3 [0, 1, 2]
+[0, 1, 2]
+[0, 1, 2]
+int.times() needs a function or lambda, got int()
+float.times() needs an int, got float()
+15.0 5.0 0.0 12.0
+float.lerp() takes 2 arguments, got 1
+12 2.5 -7 1180591620717411303424 3.14 12.00 2 -3.8 0.000
+int.to_string() digits must be between 0 and 100, got -1
+int.to_string() needs an int for 'digits', got string()
+true 180.0 0.0 90.0
+120.0 6.0 5.0 0.0
+int.percent_of() needs a number for 'n', got string()
+float() has no method 'frobnicate'
+float() has no method 'sqroot'
+Program finished successfully in X seconds with code 0
+rc=0

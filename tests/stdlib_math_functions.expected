@@ -1,0 +1,37 @@
+6.283185307179586 2.718281828459045 inf true false 2.0
+6 6 5 0 12 0 12
+1 1 3628800 15511210043330985984000000
+true false false false true false true
+0 1 1 55 12586269025 354224848179261915075
+10 1 1 0 2598960 100891344545564193334812497256 1
+20 1 120 0 2432902008176640000 2210440498434925488635904000000
+Math.Gcd() needs an int for 'a', got float()
+Math.Gcd() is missing the argument 'b'
+Math.Gcd() takes at most 2 arguments, got 3
+Math.Factorial() needs 0 <= n <= 20000, got -1
+Math.Factorial() needs 0 <= n <= 20000, got 100000
+Math.Factorial() needs an int for 'n', got string()
+Math.Fib() needs 0 <= n <= 100000, got -2
+Math.Comb() needs n >= 0 and k >= 0, got -1 and 2
+Math.Perm() needs n >= 0 and k >= 0, got 5 and -1
+Math.IsPrime() needs an int for 'n', got float()
+10 0 5 1 0.5
+Math.Clamp() needs lo <= hi, got 5 and 0
+Math.Clamp() needs a number for 'x', got string()
+5.0 10.0 20.0 15.0 -0.5
+5.0 13.0 0.0 5.0
+1.0 true true
+-1 0 1 -1 2 -2 7 1e+30
+Math.Trunc() needs a finite number
+Math.Hypot() is missing the argument 'y'
+5.0 4.5 4.0 2.0 24 1 5.0
+1.5 4.0 2.5 2.0 1.5 64000000000000000000000000000
+Math.Mean() needs at least one number
+Math.Median() needs at least one number
+Math.StdDev() needs a number, got string()
+Math.Variance() needs an iterable (list, tuple, set, range, string), got int()
+Math.Product() needs a number, got string()
+Math.Mean() is missing the argument 'values'
+-1 2 3.0 3.0 3
+Program finished successfully in X seconds with code 0
+rc=0

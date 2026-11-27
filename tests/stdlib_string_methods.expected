@@ -1,0 +1,86 @@
+true false true true false true false
+true false true
+4 8 -1 -1 -1 8 -1 0
+W
+string.starts_with() needs a string for 'prefix', got int()
+string.contains() takes 1 argument, got 0
+string.rfind() takes 1 argument, got 2
+string.find() needs an int for 'start', got string()
+   ab | ***ab ab ab--- | ab
+  ab   ab
+007 -005 +005 12345
+ true x
+string.pad_left() fill must be one character, got 2
+string.pad_left() needs an int for 'width', got string()
+string.repeat() needs n >= 0, got -2
+Cannot call mutating method 'pad_left' on const object
+Cannot call mutating method 'title' on const object
+true false false true false true false
+true false false true false false true false
+true true true false false false false
+Hello World-Foo Bar_Baz | mIxEd | hello wORLD-foo bar_baz
+HELLO World-FOO BAR_BAZ HELLO World-FOO BAR_BAZ
+[x] [x  ] [  x] [hi] [a--] [--a]
+[padded]
+string.trim() needs a string for 'chars', got int()
+string.trim() takes at most 1 argument, got 2
+name name abc abc abc true
+X-b-X X-b-a a-b-X abc abc ba ac
+string.replace() cannot replace an empty string
+string.replace_first() takes 2 arguments, got 1
+["a", "b", "c"] ["one"] [] ["a", "", "b"] ["the", "quick", "fox"] []
+[65, 90, 97, 122] [] [104, 105]
+helld >abc abc< ab_c
+string.insert() index 9 is out of range for a string of 4
+bana
+string.remove(sub): "zz" not in string
+hello... hello w~ short hello ..  hello
+string.truncate() needs n >= 0, got -1
+the quick brown
+fox jumps over
+the lazy dog
+a
+verylongword
+b
+string.wrap() needs width > 0, got 0
+  a
+  b
+
+  c
+-x
+-y
+one
+  two
+three
+true true
+true true false true true
+flow true same
+3 3 0 3
+string.levenshtein() needs a string for 'other', got int()
+42 -7 255 5 3 99999999999999999999 3.5 -2.0 1000.0
+cannot convert "4x" to an int
+cannot convert "" to an int
+cannot convert " 4" to an int
+string.to_int() base must be between 2 and 36, got 99
+cannot convert "abc" to a float
+cannot convert "" to a float
+string.to_float() takes 0 arguments, got 1
+key value bold b None None None
+("a", "=", "b=c") ("abc", "", "") ("a=b", "=", "c") ("", "", "abc") ("", "abc", "")
+string.partition() needs a non-empty separator
+string.rpartition() needs a string for 'sep', got int()
+("he", "llo") ("", "hello") ("hello", "") ("hell", "o")
+string.split_at() index 6 is out of range for a string of 5
+string.split_at() index -6 is out of range for a string of 5
+hello_world hello_world_foo http_server2_go someSnakeCase helloWorld foo-bar-baz foo-bar
+hello-world-2024 true already-slugged snake-case
+a\tb\n\"q\"\\
+a	b
+"q" A \q \
+plain plain
+abcabc abcabc!
+...abc ...abc
+string() has no method 'frobnicate'
+string() has no method 'pad_lef'
+Program finished successfully in X seconds with code 0
+rc=0
