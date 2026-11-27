@@ -1,0 +1,6 @@
+~ assigning to a name that was never declared; the error and the lint both underline the name
+define function main(): {
+   let total = 1
+   totl = 5
+   print(total)
+}

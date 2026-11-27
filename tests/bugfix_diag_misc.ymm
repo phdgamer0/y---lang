@@ -1,0 +1,12 @@
+~ main(args) gets a list; a Warning is rendered like other diagnostics; never-thrown errors have a line; throwing a class names it
+define function main(args): {
+   print(typeof(args), length(args))
+   let e = IndexError("made by hand")
+   print(e.line, e.col)
+   throw Warning, "careful now"
+   try: {
+      throw ValueError
+   } catch TypeError as t do: {
+      print(t.message)
+   }
+}

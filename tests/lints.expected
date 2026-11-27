@@ -23,7 +23,7 @@ warning[self-comparison]: 'counter' is compared with itself
   --> lints.Y:11:15
    |
 11 |    if counter == counter: { print("same") }
-   |               ^
+   |               ^^
    = help: the result never depends on the value; compare it with something else
 
 warning[constant-condition]: this if condition is always true
@@ -31,7 +31,7 @@ warning[constant-condition]: this if condition is always true
    |
 12 |    if true: { print("always") }
    |       ^^^^
-   = help: the other branches never run; remove the condition or the dead branches
+   = help: the condition does nothing; remove it and keep the body
 
 warning[unreachable-catch]: 'catch ValueError' can never run
   --> lints.Y:13:79

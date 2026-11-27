@@ -1,0 +1,80 @@
+~ lint warnings: the program still runs
+define class Other: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class Both: inherits Other, ValueError: {
+   #public:
+   #private:
+   #protected:
+}
+define class Box: {
+   #public:
+      define function __construct__(v): {
+         let self.v = v
+         self.v = self.v
+      }
+   #private:
+   #protected:
+}
+define function bare(): {
+   return
+   print("never")
+}
+define function branches(n): {
+   if n > 0: {
+      return 1
+   } else {
+      throw ValueError, "no"
+   }
+   print("never")
+}
+define function countdown(): {
+   let i = 3
+   while i > 0 do: {
+      i--
+      continue
+      i--
+   }
+}
+define function twice(): {
+   let a = 1
+   let a = 2
+   return a
+}
+define function pair(): { return 1 }
+define function takes(length, items): {
+   return length
+}
+define function loops(x): {
+   switch x: {
+      case 1 then do: { print("one") }
+      default do: { print("other") }
+   }
+}
+define function loops_ok(x): {
+   switch x: {
+      case 1 then do: { print("one") x = 0 }
+      default do: { break }
+   }
+}
+define function useless(n): {
+   n
+   n == 3
+   n + 1
+   return n
+}
+define function solo(): {
+   if true: { print("always") }
+}
+define function catches(): {
+   try: { print(1) } catch ValueError then do: { print("v") } catch Both do: { print("both") }
+}
+define function main(args): {
+   let b = Box([1, 2])
+   let l = [1, 2]
+   l[0] = l[0]
+   print(b.v, l, solo(), length(args))
+   return
+}

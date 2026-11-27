@@ -3,7 +3,7 @@ warning[constant-condition]: this if condition is always true
    |
 23 |    if true: {
    |       ^^^^
-   = help: the other branches never run; remove the condition or the dead branches
+   = help: the condition does nothing; remove it and keep the body
 
 warning[unused-variable]: 'reuse' is never read
   --> ref_lifetime.Y:28:4

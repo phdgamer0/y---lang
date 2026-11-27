@@ -13,6 +13,18 @@
 #include <sstream>
 #include <string>
 
+static const char *VERSION_TEXT = "y-- 1.0.0";
+static void printUsage(std::ostream &out) {
+	out << VERSION_TEXT << "\n\n"
+		 << "usage: ymm                          start the interactive shell\n"
+		 << "       ymm file.ymm [args...]       run a program\n"
+		 << "       ymm -c file.ymm              compile to file.ymc (in the current directory)\n"
+		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
+		 << "       ymm -t file.ymm              transpile to C++ and build a native executable\n"
+		 << "       ymm file.ymc|file.yb         run a compiled program\n"
+		 << "       ymm -h, --help               show this help\n"
+		 << "       ymm --version                show the version\n";
+}
 void ymm_highlighter(std::string const &input, replxx::Replxx::colors_t &colors);
 void runREPL();
 struct ASTCleaner {
@@ -32,16 +44,29 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 	if (!vm.globals->exists("main"))
 		return;
 	Value mainVal = vm.globals->get("main");
-	if (mainVal.type == ValueType::FUNCTION) {
+	// two `main`s with the same parameters are overloads: neither can be picked, and nothing would run
+	if (mainVal.type != ValueType::FUNCTION)
+		throw RuntimeError("'main' is not a single function", 0, 0)
+			.help("define exactly one `define function main(): { ... }`; a second main (or `let main`) replaces or clashes with the first");
+	{
 		Chunk bootChunk;
 		ByteCodeCompiler bootCompiler(&bootChunk);
 		int passedArgs = 0;
 		// main() with no params gets no argv
-		bool mainTakesArgs = !static_cast<FunctionObject *>(mainVal.ref.get())->params.empty();
-		for (size_t i = 1; mainTakesArgs && i < scriptArgs.size(); i++) {
-			bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
-			passedArgs++;
-		}
+		auto &mainParams = static_cast<FunctionObject *>(mainVal.ref.get())->params;
+		bool mainTakesArgs = !mainParams.empty();
+		if (mainParams.size() == 1 && !mainParams[0].isVariadic && !mainParams[0].isKwargs) {
+			// main(args): one list of the words after the script path
+			std::vector<Value> words;
+			for (size_t i = 2; i < scriptArgs.size(); i++)
+				words.push_back(Value::String(scriptArgs[i]));
+			bootCompiler.emitConstant(Value::List(words), 0, 0);
+			passedArgs = 1;
+		} else
+			for (size_t i = 1; mainTakesArgs && i < scriptArgs.size(); i++) { // main(*args): the script path, then the words
+				bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
+				passedArgs++;
+			}
 		bootCompiler.emitIdentifier(OpCode::OP_GET_VAR, "main", 0, 0);
 		bootCompiler.emitByte(OpCode::OP_CALL, 0, 0);
 		bootCompiler.chunk->write((uint8_t)passedArgs, 0, 0);
@@ -77,6 +102,14 @@ int main(int argc, char *argv[]) {
 	// flags only before the script path; everything after it belongs to the script
 	for (int i = 1; i < argc; i++) {
 		std::string arg = argv[i];
+		if (scriptArgs.empty() && (arg == "--help" || (arg == "-h" && argc == 2))) {
+			printUsage(std::cout);
+			return 0;
+		}
+		if (scriptArgs.empty() && arg == "--version") {
+			std::cout << VERSION_TEXT << "\n";
+			return 0;
+		}
 		if (scriptArgs.empty() && (arg == "-c" || arg == "--compile")) {
 			compileOnly = true;
 		} else if (scriptArgs.empty() && (arg == "-h" || arg == "--humanreadable")) {
@@ -90,7 +123,7 @@ int main(int argc, char *argv[]) {
 
 	if (scriptArgs.empty()) {
 		std::cerr << "FATAL ERROR: No input file provided.\n";
-		std::cerr << "Usage: ymm [-c [-h]] <file.ymm|file.ymc|file.yb> [args...]\n";
+		std::cerr << "Usage: ymm [-c [-h]] <file.ymm|file.ymc|file.yb> [args...]   (ymm --help for more)\n";
 		return 1;
 	}
 	if (humanReadable && !compileOnly) {
@@ -124,6 +157,10 @@ int main(int argc, char *argv[]) {
 	enableColors();
 
 	std::string code; // source text, for error context (empty for .ymc/.yb)
+	// a compiled file has no name of its own in its line numbers: they belong to the source it came from
+	if (ext == ".ymc" || ext == ".yb")
+		n = p.stem().string() + ".ymm";
+	diagSourceName = n;
 	try {
 		if (ext == ".ymc" || ext == ".yb") {
 			std::unique_ptr<Chunk> chunk(ext == ".ymc" ? loadChunk(file) : loadAssembly(file));
@@ -139,6 +176,7 @@ int main(int argc, char *argv[]) {
 		std::stringstream ss;
 		ss << file.rdbuf();
 		code = ss.str();
+		diagSourceText = code;
 		lexErrors.clear();
 		auto tokens = tokenize(code);
 		Parser parser(tokens);
@@ -163,6 +201,7 @@ int main(int argc, char *argv[]) {
 			for (auto &w : lintProgram(program, known))
 				diags.push_back(std::move(w));
 		}
+		int moreErrors = parser.droppedErrors;
 		auto report = [&](bool aborted) {
 			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
 				return a.line != b.line ? a.line < b.line : a.col < b.col;
@@ -171,6 +210,11 @@ int main(int argc, char *argv[]) {
 			for (const auto &d : diags) {
 				renderDiagnostic(std::cerr, d, code, n);
 				(d.severity == Severity::Error ? errs : warns)++;
+			}
+			if (moreErrors > 0) {
+				std::cerr << "... and " << moreErrors << " more syntax error" << (moreErrors == 1 ? "" : "s") << " not shown\n\n";
+				errs += moreErrors;
+				moreErrors = 0;
 			}
 			renderSummary(std::cerr, n, errs, warns, aborted);
 			diags.clear();
@@ -296,7 +340,7 @@ int main(int argc, char *argv[]) {
 	} catch (const LangError &e) {
 		std::cout.flush(); // the program's own output first, then the error
 		renderDiagnostic(std::cerr, toDiagnostic(e, true), code, n);
-		std::cerr << "Program crashed with exit code " << e.code << "\n";
+		std::cerr << "Program crashed: error code " << e.code << ", process exit status 1\n";
 		return 1; // e.code doesn't fit an 8-bit process exit status
 	} catch (const std::exception &e) {
 		std::cerr << "Internal C++ Error: " << e.what() << "\n";
@@ -307,7 +351,7 @@ int main(int argc, char *argv[]) {
 void runREPL() {
 	std::cout << "y-- 1.0.0 Interactive Shell\n";
 	std::cout << "Type 'exit' to quit.\n";
-	std::cout << "Type 'ts' to toggle output supression.\n";
+	std::cout << "Type 'ts' to toggle output suppression.\n";
 	std::cout << "Type 'clear' to clear the screen.\n";
 	VM vm;
 	vm.printOutput = true;
@@ -337,7 +381,7 @@ void runREPL() {
 			}
 			if (line == "ts") {
 				vm.printOutput = !vm.printOutput;
-				std::cout << (vm.printOutput ? "output supression disabled" : "output supression enabled") << "\n";
+				std::cout << (vm.printOutput ? "output suppression disabled" : "output suppression enabled") << "\n";
 				rx.history_add(line);
 				continue;
 			}
@@ -384,6 +428,15 @@ void runREPL() {
 			std::vector<LangError> syntax = lexErrors;
 			syntax.insert(syntax.end(), parser.errors.begin(), parser.errors.end());
 			if (!syntax.empty()) {
+				// `x +` or `x = `: the input just stops early, so wait for the rest (an empty line gives up)
+				bool atEnd = !line.empty();
+				size_t lastLen = line.find_last_not_of(" \t\r");
+				lastLen = lastLen == std::string::npos ? 0 : lastLen + 1;
+				int lines = (int)std::count(codeBuffer.begin(), codeBuffer.end(), '\n');
+				for (const auto &e : syntax) // the error sits after the last character typed
+					atEnd = atEnd && ((e.line == lines && (size_t)e.col > lastLen) || e.message.find("end of file") != std::string::npos);
+				if (atEnd)
+					continue;
 				for (const auto &e : syntax)
 					renderDiagnostic(std::cerr, toDiagnostic(e, false), codeBuffer, "<input>");
 				codeBuffer = "";

@@ -7,5 +7,5 @@ error[OwnershipError]: Cannot return a reference to a local variable
   = called from:
       main() at return_ref_local.Y:6:12
 
-Program crashed with exit code -3070000
+Program crashed: error code -3070000, process exit status 1
 rc=1

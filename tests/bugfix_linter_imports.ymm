@@ -1,0 +1,24 @@
+~ lint-clean: names that come from imports and nested functions defined further down
+import AppError from "bugfix_linter_errmod.ymm"
+import Vector
+define function root(n): {
+   import Sqrt from Math
+   return Sqrt(n)
+}
+define function guarded(): {
+   try: {
+      print("guarded")
+   } catch AppError do: {
+      print("never")
+   }
+}
+define function main(): {
+   define function one(): { return two() }
+   define function two(): { return 2 }
+   print(one())
+   print(root(16))
+   print(vector(1, 2, 3))
+   guarded()
+   let i = 0
+   for i if i < 2 then i++ do: { print("i", i) }
+}

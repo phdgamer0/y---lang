@@ -64,6 +64,21 @@ for f in *.ymm; do
 	if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 done
 
+# driver flags that need no file: --version, --help, -h alone; -h without -c is still refused
+for flags in "--version" "--help" "-h"; do
+	if ! $to "$ymm" $flags </dev/null 2>&1 | grep -q "^y-- "; then
+		echo "FAIL driver: ymm $flags does not print the version"; fail=$((fail + 1))
+	else pass=$((pass + 1)); fi
+done
+if $to "$ymm" -h bugfix_diag_misc.ymm >/dev/null 2>&1; then
+	echo "FAIL driver: ymm -h file.ymm (without -c) should be refused"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# the REPL: no -> None after print, strings quoted, `x +` continues on the next line
+repl="$(printf 'let x = 5\nprint("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
+if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
+	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+
 [ $update = 1 ] && echo "updated expected output for $pass tests"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 #include "ylang/objects.hpp"
 
 Interpreter::Interpreter() {
@@ -2680,7 +2681,14 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	}
 
 	if (!handle) {
-		throw ImportError("Unknown module '" + lib + "'", 0, 0);
+		std::vector<std::string> known;
+		for (auto &kv : this->modules)
+			known.push_back(kv.first);
+		ImportError err("Unknown module '" + lib + "'", 0, 0); // the VM adds the position of the import
+		std::string guess = closestMatch(lib, known);
+		if (!guess.empty())
+			err.help("did you mean '" + guess + "'?");
+		throw err;
 	}
 
 	typedef void (*LoadModuleFunc)(std::shared_ptr<Env>, const std::vector<std::string> &);

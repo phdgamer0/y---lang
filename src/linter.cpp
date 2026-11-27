@@ -7,7 +7,9 @@ namespace {
 struct Linter {
 	std::vector<Diagnostic> out;
 	std::unordered_set<string> globals, builtins;
-	std::unordered_map<string, string> classParent; // first parent of each class in the program
+	std::unordered_map<string, std::vector<string>> classParent; // parents of each class in the program
+	std::unordered_map<string, int> funcLine;				// top-level functions: where each is defined
+	std::unordered_set<string> letGlobals;				// top-level `let` names seen so far (for redeclarations)
 	bool dynamicNames = false;							// `import *`: names can appear from anywhere
 
 	struct Decl {
@@ -16,6 +18,7 @@ struct Linter {
 		bool report = true; // false for globals, parameters and loop variables
 		bool isRef = false; // `let q = @x`: storing into q writes x, so a store counts as a use
 		bool isFunc = false; // nested functions stay callable from other nested functions (and themselves)
+		bool isLet = false;	// declared by a `let` statement (a second one in the same scope is a redeclaration)
 	};
 	std::vector<std::unordered_map<string, Decl>> scopes;
 
@@ -33,16 +36,31 @@ struct Linter {
 		out.push_back(std::move(d));
 	}
 
-	void declare(const string &name, int line, int col, bool report) {
+	// shadow: also check names that are never reported as unused (functions, parameters, globals)
+	void declare(const string &name, int line, int col, bool report, bool shadow = false, bool isLet = false) {
 		if (name.find('.') != string::npos)
 			return; // self.x / obj.x are fields
-		if (!scopes.empty() && builtins.count(name) && report)
+		if (builtins.count(name) && (report || shadow) && line > 0)
 			warn("shadowed-builtin", "'" + name + "' hides the built-in of the same name", line, col,
 				"rename it; while it exists, calls to the built-in '" + name + "' reach this variable instead", "", name);
+		if (isLet && line > 0) {
+			bool again = scopes.empty() ? !letGlobals.insert(name).second : scopes.back().count(name) && scopes.back()[name].isLet;
+			if (again)
+				warn("redeclared-variable", "'" + name + "' is declared again in the same scope", line, col,
+					"the second `let` replaces the first; assign with `" + name + " = ...` instead, or use another name", "", name);
+		}
 		if (scopes.empty())
 			globals.insert(name);
-		else
+		else {
 			scopes.back()[name] = {line, col, false, report && name[0] != '_'};
+			scopes.back()[name].isLet = isLet;
+		}
+	}
+	bool lookedUp(const string &name) {
+		for (auto &s : scopes)
+			if (s.count(name))
+				return true;
+		return false;
 	}
 	void pushScope() { scopes.emplace_back(); }
 	void popScope() {
@@ -80,6 +98,82 @@ struct Linter {
 		return a && b && a->type == ExprType::VAR && b->type == ExprType::VAR &&
 				 static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
 	}
+	// the same name, field or constant-indexed element written twice: x, self.x, b[0], d["k"]
+	static bool sameTarget(Expr *a, Expr *b) {
+		if (!a || !b || a->type != b->type)
+			return false;
+		switch (a->type) {
+		case ExprType::VAR:
+			return static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
+		case ExprType::GET:
+			return static_cast<GetExpr *>(a)->name == static_cast<GetExpr *>(b)->name && sameTarget(static_cast<GetExpr *>(a)->object, static_cast<GetExpr *>(b)->object);
+		case ExprType::INDEX: {
+			auto x = static_cast<IndexExpr *>(a), y = static_cast<IndexExpr *>(b);
+			return sameTarget(x->base, y->base) && sameTarget(x->index, y->index);
+		}
+		case ExprType::NUMBER:
+			return static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val;
+		case ExprType::STRING:
+			return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
+		default:
+			return false;
+		}
+	}
+	static string targetText(Expr *e) {
+		switch (e->type) {
+		case ExprType::VAR:
+			return static_cast<VarExpr *>(e)->name;
+		case ExprType::GET:
+			return targetText(static_cast<GetExpr *>(e)->object) + "." + static_cast<GetExpr *>(e)->name;
+		case ExprType::INDEX:
+			return targetText(static_cast<IndexExpr *>(e)->base) + "[" + targetText(static_cast<IndexExpr *>(e)->index) + "]";
+		case ExprType::NUMBER:
+			return static_cast<NumberExpr *>(e)->raw.empty() ? "n" : static_cast<NumberExpr *>(e)->raw;
+		case ExprType::STRING:
+			return "\"" + static_cast<StringExpr *>(e)->val + "\"";
+		default:
+			return "?";
+		}
+	}
+	// the leftmost token of an expression: where a statement visibly starts (`i--` starts at i, not at --)
+	static void startOf(Expr *e, int &line, int &col) {
+		while (e) {
+			if (e->line > 0 && (e->line < line || (e->line == line && e->col < col))) {
+				line = e->line;
+				col = e->col;
+			}
+			switch (e->type) {
+			case ExprType::BINARY: e = static_cast<BinExpr *>(e)->left; break;
+			case ExprType::INC_DEC: e = static_cast<IncDecExpr *>(e)->expr; break;
+			case ExprType::METHOD_CALL: e = static_cast<MethodCallExpr *>(e)->object; break;
+			case ExprType::INDEX: e = static_cast<IndexExpr *>(e)->base; break;
+			case ExprType::GET: e = static_cast<GetExpr *>(e)->object; break;
+			default: return;
+			}
+		}
+	}
+	// an expression with no effect: evaluating it and dropping the result does nothing
+	static bool pure(Expr *e) {
+		if (!e)
+			return true;
+		switch (e->type) {
+		case ExprType::VAR: case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL:
+			return true;
+		case ExprType::BINARY:
+			return pure(static_cast<BinExpr *>(e)->left) && pure(static_cast<BinExpr *>(e)->right);
+		case ExprType::GET:
+			return pure(static_cast<GetExpr *>(e)->object);
+		case ExprType::INDEX:
+			return pure(static_cast<IndexExpr *>(e)->base) && pure(static_cast<IndexExpr *>(e)->index);
+		case ExprType::LIST:
+			for (auto x : static_cast<ListExpr *>(e)->elements)
+				if (!pure(x))
+					return false;
+			return true;
+		default:
+			return false;
+		}
+	}
 	void expr(Expr *e) {
 		if (!e)
 			return;
@@ -111,6 +205,12 @@ struct Linter {
 		}
 		case ExprType::CALL: {
 			auto c = static_cast<CallExpr *>(e);
+			if (scopes.empty()) { // a top-level initialiser runs before the functions further down exist
+				auto f = funcLine.find(c->name);
+				if (f != funcLine.end() && f->second > e->line)
+					warn("use-before-definition", "'" + c->name + "' is called before it is defined", e->line, e->col,
+						"functions are not hoisted: move `define function " + c->name + "` (line " + std::to_string(f->second) + ") above this line", "", c->name);
+			}
 			use(c->name, e->line, e->col);
 			for (auto a : c->args)
 				expr(a);
@@ -196,7 +296,7 @@ struct Linter {
 			break;
 		case ExprType::LAMBDA: {
 			auto l = static_cast<LambdaExpr *>(e);
-			function(l->params, l->body);
+			function(l->params, l->body, e->line, e->col);
 			break;
 		}
 		default:
@@ -205,14 +305,37 @@ struct Linter {
 	}
 
 	// ---- statements ----
+	// does control never reach the statement after this one? (return/break/continue/throw, or an if/else whose every branch does)
 	static bool endsFlow(Stmt *s) {
 		if (s->type == StmtType::THROW) // a thrown Warning is printed and the code after it still runs
 			return !errorTypeMatches(static_cast<ThrowStmt *>(s)->errorType, "Warning");
+		if (s->type == StmtType::IF) {
+			auto i = static_cast<IfStmt *>(s);
+			if (i->elseBody.empty() || !endsBlock(i->body) || !endsBlock(i->elseBody))
+				return false;
+			for (auto &el : i->elifs)
+				if (!endsBlock(el.second))
+					return false;
+			return true;
+		}
 		return s->type == StmtType::RETURN || s->type == StmtType::BREAK || s->type == StmtType::CONTINUE;
+	}
+	static bool endsBlock(const std::vector<Stmt *> &body) {
+		for (auto s : body)
+			if (s && endsFlow(s))
+				return true;
+		return false;
 	}
 	void block(const std::vector<Stmt *> &body, bool scoped = true) {
 		if (scoped)
 			pushScope();
+		if (!scopes.empty()) // nested functions can call each other whatever the order
+			for (auto s : body)
+				if (s && s->type == StmtType::FUNC && !scopes.back().count(static_cast<FuncStmt *>(s)->name)) {
+					Decl d{s->line, s->col, true, false};
+					d.isFunc = true;
+					scopes.back()[static_cast<FuncStmt *>(s)->name] = d;
+				}
 		for (size_t i = 0; i < body.size(); i++) {
 			if (!body[i])
 				continue;
@@ -220,9 +343,14 @@ struct Linter {
 			if (endsFlow(body[i]) && i + 1 < body.size() && body[i + 1]) {
 				const char *what = body[i]->type == StmtType::RETURN ? "return" : body[i]->type == StmtType::THROW ? "throw"
 																							  : body[i]->type == StmtType::BREAK	 ? "break"
+																							  : body[i]->type == StmtType::IF		 ? "if"
 																																				 : "continue";
-				warn("unreachable-code", "this code never runs", body[i + 1]->line, body[i + 1]->col,
-					string("the '") + what + "' on line " + std::to_string(body[i]->line) + " always leaves the block first");
+				int ul = body[i + 1]->line, uc = body[i + 1]->col;
+				if (body[i + 1]->type == StmtType::EXPR)
+					startOf(static_cast<ExprStmt *>(body[i + 1])->expr, ul, uc);
+				warn("unreachable-code", "this code never runs", ul, uc,
+					body[i]->type == StmtType::IF ? "every branch of the if/else on line " + std::to_string(body[i]->line) + " returns, throws, breaks or continues"
+															: string("the '") + what + "' on line " + std::to_string(body[i]->line) + " always leaves the block first");
 				for (size_t j = i + 1; j < body.size(); j++)
 					if (body[j])
 						stmt(body[j]); // still check it, but report unreachability once
@@ -232,7 +360,7 @@ struct Linter {
 		if (scoped)
 			popScope();
 	}
-	void function(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body) {
+	void function(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, int line, int col) {
 		// functions and lambdas see globals, not the locals of the function around them (no closures)
 		auto outer = std::move(scopes);
 		scopes.clear();
@@ -243,17 +371,18 @@ struct Linter {
 					scopes.back()[kv.first] = {kv.second.line, kv.second.col, true, false, false, true};
 		for (auto &p : params) {
 			expr(p.defaultValue);
-			declare(p.name, 0, 0, false);
+			declare(p.name, line, col, false, true);
 		}
 		block(body, false);
 		popScope();
 		scopes = std::move(outer);
 	}
-	void condition(Expr *c, const char *keyword) {
+	void condition(Expr *c, const char *keyword, bool otherBranches = true) {
 		if (c && (c->type == ExprType::BOOL || c->type == ExprType::NUMBER)) {
 			bool truthy = c->type == ExprType::BOOL ? static_cast<BoolExpr *>(c)->value : static_cast<NumberExpr *>(c)->val != 0;
 			warn("constant-condition", string("this ") + keyword + " condition is always " + (truthy ? "true" : "false"), c->line, c->col,
-				truthy ? "the other branches never run; remove the condition or the dead branches" : "the body never runs; remove it or fix the condition");
+				truthy ? (otherBranches ? "the other branches never run; remove the condition or the dead branches" : "the condition does nothing; remove it and keep the body")
+						 : "the body never runs; remove it or fix the condition");
 		}
 		expr(c);
 	}
@@ -265,20 +394,169 @@ struct Linter {
 				return true;
 			auto p = classParent.find(cur);
 			if (p != classParent.end()) {
-				cur = p->second;
-				continue;
+				for (auto &parent : p->second)
+					if (catches(earlier, parent))
+						return true;
+				return false;
 			}
 			const ErrorTypeInfo *info = findErrorType(cur);
 			cur = info ? info->parent : "";
 		}
 		return false;
 	}
+	static string libShortName(string lib) {
+		size_t slash = lib.find_last_of("/\\");
+		if (slash != string::npos)
+			lib = lib.substr(slash + 1);
+		if (lib.size() > 4 && lib.compare(lib.size() - 4, 4, ".ymm") == 0)
+			lib = lib.substr(0, lib.size() - 4);
+		return lib;
+	}
+	// ---- switch: a case body re-evaluates the switch value, so it must leave or change that value ----
+	static Expr *rootOf(Expr *e) {
+		while (e) {
+			if (e->type == ExprType::GET) e = static_cast<GetExpr *>(e)->object;
+			else if (e->type == ExprType::INDEX) e = static_cast<IndexExpr *>(e)->base;
+			else if (e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
+			else break;
+		}
+		return e;
+	}
+	static void collectNames(Expr *e, std::unordered_set<string> &names, bool &hasCall) {
+		if (!e)
+			return;
+		switch (e->type) {
+		case ExprType::VAR: names.insert(static_cast<VarExpr *>(e)->name); break;
+		case ExprType::CALL: hasCall = true; break;
+		case ExprType::METHOD_CALL: {
+			auto m = static_cast<MethodCallExpr *>(e);
+			collectNames(m->object, names, hasCall);
+			for (auto a : m->args) collectNames(a, names, hasCall);
+			break;
+		}
+		case ExprType::BINARY:
+			collectNames(static_cast<BinExpr *>(e)->left, names, hasCall);
+			collectNames(static_cast<BinExpr *>(e)->right, names, hasCall);
+			break;
+		case ExprType::GET: collectNames(static_cast<GetExpr *>(e)->object, names, hasCall); break;
+		case ExprType::INDEX:
+			collectNames(static_cast<IndexExpr *>(e)->base, names, hasCall);
+			collectNames(static_cast<IndexExpr *>(e)->index, names, hasCall);
+			break;
+		default: break;
+		}
+	}
+	// does the body leave the switch, or touch a variable the switch value is made of?
+	static bool exitsOrChanges(const std::vector<Stmt *> &body, const std::unordered_set<string> &names, bool callsChange) {
+		auto touches = [&](Expr *t) { Expr *r = rootOf(t); return r && r->type == ExprType::VAR && names.count(static_cast<VarExpr *>(r)->name); };
+		for (auto s : body) {
+			if (!s)
+				continue;
+			switch (s->type) {
+			case StmtType::RETURN: case StmtType::BREAK: case StmtType::THROW: return true;
+			case StmtType::LET: if (names.count(static_cast<LetStmt *>(s)->name)) return true; break;
+			case StmtType::ASSIGN: if (touches(static_cast<AssignStmt *>(s)->target)) return true; break;
+			case StmtType::MULTI_ASSIGN: for (auto t : static_cast<MultiAssignStmt *>(s)->targets) if (touches(t)) return true; break;
+			case StmtType::DELETE: if (touches(static_cast<DeleteStmt *>(s)->target)) return true; break;
+			case StmtType::EXPR: {
+				Expr *x = static_cast<ExprStmt *>(s)->expr;
+				if (x && x->type == ExprType::INC_DEC && touches(static_cast<IncDecExpr *>(x)->expr)) return true;
+				if (x && x->type == ExprType::METHOD_CALL && touches(static_cast<MethodCallExpr *>(x)->object)) return true; // list.pop(), s.append(..) change it in place
+				if (x && x->type == ExprType::CALL) { // a call changes the value only through its arguments (or when the value is global)
+					if (callsChange) return true;
+					std::unordered_set<string> used;
+					bool inner = false;
+					for (auto a : static_cast<CallExpr *>(x)->args) collectNames(a, used, inner);
+					for (auto &n : used) if (names.count(n)) return true;
+				}
+				break;
+			}
+			case StmtType::IF: {
+				auto i = static_cast<IfStmt *>(s);
+				if (exitsOrChanges(i->body, names, callsChange) || exitsOrChanges(i->elseBody, names, callsChange)) return true;
+				for (auto &el : i->elifs) if (exitsOrChanges(el.second, names, callsChange)) return true;
+				break;
+			}
+			case StmtType::WHILE: if (exitsOrChanges(static_cast<WhileStmt *>(s)->body, names, callsChange)) return true; break;
+			case StmtType::DO_WHILE: if (exitsOrChanges(static_cast<DoWhileStmt *>(s)->body, names, callsChange)) return true; break;
+			case StmtType::FOR: if (exitsOrChanges(static_cast<ForStmt *>(s)->body, names, callsChange)) return true; break;
+			case StmtType::FOR_EACH: if (exitsOrChanges(static_cast<ForEachStmt *>(s)->body, names, callsChange)) return true; break;
+			case StmtType::TRY: {
+				auto t = static_cast<TryStmt *>(s);
+				if (exitsOrChanges(t->tryBlock, names, callsChange) || exitsOrChanges(t->elseBlock, names, callsChange) || exitsOrChanges(t->finallyBlock, names, callsChange)) return true;
+				for (auto &c : t->catches) if (exitsOrChanges(c.body, names, callsChange)) return true;
+				break;
+			}
+			default: break;
+			}
+		}
+		return false;
+	}
+	void switchExit(SwitchStmt *sw, const std::vector<Stmt *> &body, int line, int col, const char *what) {
+		std::unordered_set<string> names;
+		bool hasCall = false;
+		collectNames(sw->target, names, hasCall);
+		bool global = false; // a global may be changed by any function that is called
+		for (auto &n : names)
+			global = global || !lookedUp(n);
+		if (hasCall || names.empty() || exitsOrChanges(body, names, global))
+			return;
+		warn("switch-without-exit", string("this ") + what + " body never leaves the switch or changes its value, so it repeats forever", line, col,
+			"a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on");
+	}
+	static string signature(const FuncStmt *f) {
+		string sig;
+		for (auto &p : f->params)
+			sig += p.name + (p.isVariadic ? "*" : "") + (p.isKwargs ? "**" : "") + ":" + std::to_string((int)p.type) + (p.spec ? p.spec->str() : string()) + ",";
+		return sig;
+	}
+	// declarations that make the file's meaning unclear: no main, two mains, one name defined twice
+	void checkTopLevel(const std::vector<Stmt *> &program) {
+		bool hasMain = false;
+		string wrongCase;
+		Stmt *anchor = nullptr; // where the warning points: the misspelt main, else the first declaration
+		std::unordered_map<string, int> seen; // name + signature -> first line
+		for (Stmt *s : program) {
+			if (!s)
+				continue;
+			string key;
+			if (s->type == StmtType::FUNC) {
+				auto f = static_cast<FuncStmt *>(s);
+				if (f->name == "main")
+					hasMain = true;
+				else if (f->name == "Main" || f->name == "MAIN") {
+					wrongCase = f->name;
+					anchor = s;
+				}
+				funcLine.emplace(f->name, s->line);
+				key = "f " + f->name + "(" + signature(f) + ")";
+			} else if (s->type == StmtType::CLASS)
+				key = "c " + static_cast<ClassStmt *>(s)->name;
+			if (key.empty())
+				continue;
+			auto it = seen.find(key);
+			if (it == seen.end()) {
+				seen[key] = s->line;
+				continue;
+			}
+			string name = s->type == StmtType::FUNC ? static_cast<FuncStmt *>(s)->name : static_cast<ClassStmt *>(s)->name;
+			warn("duplicate-definition", "'" + name + "' is defined twice" + (s->type == StmtType::FUNC ? " with the same parameters" : ""), s->line, s->col,
+				"the earlier definition on line " + std::to_string(it->second) + " is silently replaced" + (name == "main" ? "; a program has one main()" : "; remove one or rename it"), "", name);
+		}
+		for (Stmt *s : program)
+			if (s && !anchor)
+				anchor = s;
+		if (!hasMain)
+			warn("missing-main", "this program has no main() function", anchor ? anchor->line : 1, anchor ? anchor->col : 1,
+				wrongCase.empty() ? "the program runs `define function main(): { ... }`; without it only the top-level declarations are executed"
+										: "'" + wrongCase + "' is not 'main': the name is lower case", "", wrongCase.empty() ? "" : wrongCase);
+	}
 	void stmt(Stmt *s) {
 		switch (s->type) {
 		case StmtType::LET: {
 			auto l = static_cast<LetStmt *>(s);
 			expr(l->value);
-			declare(l->name, s->line, s->col, true);
+			declare(l->name, s->line, s->col, true, false, true);
 			if (l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF && !scopes.empty()) {
 				auto d = scopes.back().find(l->name);
 				if (d != scopes.back().end())
@@ -296,9 +574,9 @@ struct Linter {
 		}
 		case StmtType::ASSIGN: {
 			auto a = static_cast<AssignStmt *>(s);
-			if (a->op == TokenType::ASSIGN && sameVar(a->target, a->value))
-				warn("self-assignment", "'" + static_cast<VarExpr *>(a->target)->name + "' is assigned to itself", s->line, s->col,
-					"this does nothing; remove it or assign the value you meant", "", static_cast<VarExpr *>(a->target)->name);
+			if (a->op == TokenType::ASSIGN && sameTarget(a->target, a->value) && (a->target->type == ExprType::VAR || a->target->type == ExprType::GET || a->target->type == ExprType::INDEX))
+				warn("self-assignment", "'" + targetText(a->target) + "' is assigned to itself", s->line, s->col,
+					"this does nothing; remove it or assign the value you meant", "", a->target->type == ExprType::VAR ? targetText(a->target) : "");
 			expr(a->value);
 			if (a->target && a->target->type == ExprType::VAR) {
 				// a plain store is not a read: x = 1 alone still leaves x unused
@@ -331,15 +609,15 @@ struct Linter {
 		}
 		case StmtType::FUNC: {
 			auto f = static_cast<FuncStmt *>(s);
-			declare(f->name, s->line, s->col, false);
+			declare(f->name, s->line, s->col, false, true);
 			if (!scopes.empty())
 				scopes.back()[f->name].isFunc = true;
-			function(f->params, f->body);
+			function(f->params, f->body, s->line, s->col);
 			break;
 		}
 		case StmtType::CLASS: {
 			auto c = static_cast<ClassStmt *>(s);
-			declare(c->name, s->line, s->col, false);
+			declare(c->name, s->line, s->col, false, true);
 			for (auto &p : c->parents)
 				use(p, s->line, s->col);
 			pushScope();
@@ -354,10 +632,10 @@ struct Linter {
 		}
 		case StmtType::IF: {
 			auto i = static_cast<IfStmt *>(s);
-			condition(i->condition, "if");
+			condition(i->condition, "if", !i->elifs.empty() || !i->elseBody.empty());
 			block(i->body);
 			for (auto &el : i->elifs) {
-				condition(el.first, "elif");
+				condition(el.first, "elif", true);
 				block(el.second);
 			}
 			block(i->elseBody);
@@ -383,7 +661,9 @@ struct Linter {
 			auto f = static_cast<ForStmt *>(s);
 			pushScope();
 			for (auto st : f->inits)
-				if (st) {
+				if (st && st->type == StmtType::EXPR) // `for i if ...` reuses an existing variable: not a useless statement
+					expr(static_cast<ExprStmt *>(st)->expr);
+				else if (st) {
 					stmt(st);
 					if (st->type == StmtType::LET)
 						scopes.back()[static_cast<LetStmt *>(st)->name].report = false;
@@ -413,8 +693,11 @@ struct Linter {
 			for (auto &c : sw->cases) {
 				expr(c.value);
 				block(c.body);
+				switchExit(sw, c.body, c.value ? c.value->line : s->line, c.value ? c.value->col : s->col, "case");
 			}
 			block(sw->defaultBody);
+			if (!sw->defaultBody.empty())
+				switchExit(sw, sw->defaultBody, sw->defaultBody[0]->line, sw->defaultBody[0]->col, "default");
 			break;
 		}
 		case StmtType::TRY: {
@@ -423,7 +706,7 @@ struct Linter {
 			std::vector<string> seen;
 			for (auto &c : t->catches) {
 				for (auto &type : c.types) {
-					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames) {
+					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !globals.count(type) && !lookedUp(type)) {
 						std::vector<string> names;
 						for (auto &info : builtinErrorTypes())
 							names.push_back(info.name);
@@ -460,9 +743,35 @@ struct Linter {
 		case StmtType::RETURN:
 			expr(static_cast<ReturnStmt *>(s)->value);
 			break;
-		case StmtType::EXPR:
-			expr(static_cast<ExprStmt *>(s)->expr);
+		case StmtType::EXPR: {
+			Expr *x = static_cast<ExprStmt *>(s)->expr;
+			if (x && pure(x)) {
+				int ul = x->line, uc = x->col;
+				startOf(x, ul, uc);
+				string help = "an expression statement is evaluated and thrown away; use its value, or remove it";
+				if (x->type == ExprType::VAR) {
+					const string &n = static_cast<VarExpr *>(x)->name;
+					string kw = n == "retrun" || n == "reutrn" ? "return" : "";
+					help = kw.empty() ? "naming a variable alone does nothing; did you mean to call it, or to assign it?" : "'" + n + "' is not a keyword; did you mean 'return'?";
+				} else if (x->type == ExprType::BINARY)
+					help = "the result of this operation is never used; did you mean to assign it, or to compare in an if?";
+				warn("useless-expression", "this expression has no effect", ul, uc, help);
+			}
+			expr(x);
 			break;
+		}
+		case StmtType::IMPORT: {
+			auto im = static_cast<ImportStmt *>(s);
+			if (scopes.empty())
+				break; // top-level imports were collected up front
+			for (auto &sym : im->symbols)
+				declare(sym, s->line, s->col, false);
+			string lib = libShortName(im->libName);
+			declare(lib, s->line, s->col, false);
+			if (lib == "Vector")
+				declare("vector", s->line, s->col, false);
+			break;
+		}
 		case StmtType::ASSERT: {
 			auto a = static_cast<AssertStmt *>(s);
 			expr(a->condition);
@@ -505,7 +814,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			auto c = static_cast<ClassStmt *>(s);
 			l.globals.insert(c->name);
 			if (!c->parents.empty())
-				l.classParent[c->name] = c->parents[0];
+				l.classParent[c->name] = c->parents;
 		} else if (s->type == StmtType::IMPORT) {
 			auto im = static_cast<ImportStmt *>(s);
 			for (auto &sym : im->symbols) {
@@ -513,16 +822,14 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 					l.dynamicNames = true;
 				l.globals.insert(sym);
 			}
-			string lib = im->libName;
-			size_t slash = lib.find_last_of("/\\");
-			if (slash != string::npos)
-				lib = lib.substr(slash + 1);
-			if (lib.size() > 4 && lib.compare(lib.size() - 4, 4, ".ymm") == 0)
-				lib = lib.substr(0, lib.size() - 4);
+			string lib = Linter::libShortName(im->libName);
+			if (lib == "Vector")
+				l.globals.insert("vector"); // `import Vector` also brings the vector() constructor
 			l.globals.insert(lib);
 			l.globals.insert(im->libName);
 		}
 	}
+	l.checkTopLevel(program);
 	l.block(program, false);
 	return l.out;
 }

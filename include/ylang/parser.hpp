@@ -12,6 +12,7 @@ class Parser {
  public:
 	bool isReplMode = false;
 	vector<LangError> errors; // syntax errors recovered from, in source order
+	int droppedErrors = 0;	 // errors past the cap of 100, not recorded
 	void synchronize(bool inBlock = false, size_t stmtStart = SIZE_MAX);
 	Stmt *parseStmtRecovering(bool inBlock = false);
 

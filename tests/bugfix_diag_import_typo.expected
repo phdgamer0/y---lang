@@ -1,0 +1,10 @@
+error[ImportError]: Unknown module 'Mth'
+ --> bugfix_diag_import_typo.Y:1
+  |
+1 | import Mth
+  | ^^^^^^
+  = note: ImportError (code -3200000): a module could not be imported
+  = help: did you mean 'Math'?
+
+Program crashed: error code -3200000, process exit status 1
+rc=1

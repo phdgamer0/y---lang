@@ -636,7 +636,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			emitByte(OpCode::OP_SET_LOCAL_POP, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);
 		} else {
-			emitIdentifier(OpCode::OP_SET_VAR, v->name, as->line, as->col);
+			emitIdentifier(OpCode::OP_SET_VAR, v->name, v->line ? v->line : as->line, v->line ? v->col : as->col);
 			emitByte(OpCode::OP_POP, as->line, as->col);
 		}
 		break;
