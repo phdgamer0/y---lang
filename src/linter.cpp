@@ -1126,7 +1126,7 @@ struct Linter {
 				}
 				if (c.body.empty())
 					warn("empty-catch", "errors caught here are silently ignored", c.line, c.col,
-						"handle the error, or at least print it: catch " + c.types[0] + " as e do: { print(e) }");
+						"handle the error, or at least print it: catch " + c.types[0] + " as e do: { println(e) }");
 				pushScope();
 				if (!c.binding.empty())
 					declare(c.binding, c.line, c.col, true);

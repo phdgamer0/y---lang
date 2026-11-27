@@ -44,7 +44,7 @@ define class GridBox: {
          let self.is_visited := false
       }
       
-      ~ MAGIC METHOD: __display__ dictates what prints when you call print(gridbox)
+      ~ MAGIC METHOD: __display__ dictates what prints when you call println(gridbox)
       define function __display__():{
          ~ f-strings embed variables directly using {}
          return f"pos: {self.pos}\nnibs: {self.nibs}\nbroken walls: {self.brokenWalls}"

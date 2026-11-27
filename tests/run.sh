@@ -123,7 +123,7 @@ if [ $update = 0 ]; then
 	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
 	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
 	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
-	printf 'define class Box: {\n   #public:\n   #private:\n   #protected:\n}\ndefine function main(): { print(Box()) }\n' > tclass.ymm
+	printf 'define class Box: {\n   #public:\n   #private:\n   #protected:\n}\ndefine function main(): { println(Box()) }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
 	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile class definition" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a class program: rc=$rc"
 	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
@@ -150,7 +150,7 @@ if [ $update = 0 ]; then
 	done
 	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"
 	# a handcrafted bad file: a stack underflow is caught by the verifier
-	printf 'define function main(): {\n let x = 1\n print(x + 2)\n}\n' > vf.ymm
+	printf 'define function main(): {\n let x = 1\n println(x + 2)\n}\n' > vf.ymm
 	"$ymm" -c -h vf.ymm >/dev/null 2>&1
 	sed 's/CONSTANT 0 @2:10/POP @2:10/' vf.yb > vfbad.yb
 	out="$("$ymm" vfbad.yb 2>&1 </dev/null)"; rc=$?

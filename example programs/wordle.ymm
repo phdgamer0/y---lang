@@ -38,7 +38,7 @@ define function Draw_chances(max_chances:int(), Word:string(), place_holder:stri
 	bot_edge = '╚' + ('═══╩' * (columns - 1)) + '═══╝'
 	
 	let row_content_filled = '║'
-	print(top_edge)
+	println(top_edge)
 	
 	for i in range(max_chances) do:{
 	    ~ RANGE OPERATOR: The '..' operator generates an inline sequence between bounds.
@@ -55,11 +55,11 @@ define function Draw_chances(max_chances:int(), Word:string(), place_holder:stri
 			~ F-STRINGS: Variables inside curly braces {} are evaluated directly into the string.
 			row_content_filled += f" {ch} ║"
 		}
-		print(row_content_filled)
-		if i < max_chances - 1: print(mid_edge)
+		println(row_content_filled)
+		if i < max_chances - 1: println(mid_edge)
 		row_content_filled = '║'
 	}
-	print(bot_edge)
+	println(bot_edge)
 }
 
 define function main():{
@@ -91,7 +91,7 @@ define function main():{
 		  constructor so we don't accidentally mutate the original list. 
 		  Then we use .difference() for hyper-fast set subtraction!
 		`
-		print(f"unused letters: {all_words.difference(set($all_guesses))}")
+		println(f"unused letters: {all_words.difference(set($all_guesses))}")
 		
 		~ INPUT CASTING: The second argument of input() forces the user's input to be cast to a string.
 		inp = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string()).lower()
@@ -100,8 +100,8 @@ define function main():{
 		while inp !== "q" and (length(inp) !== 5 or not inp.isalpha() or inp is not in words) do:{
 			Console(CLEAR_COMMAND)
 			Draw_chances(6, word)
-			print(f"unused letters: {all_words.difference(set($all_guesses))}")
-			print("Wrong input try again")
+			println(f"unused letters: {all_words.difference(set($all_guesses))}")
+			println("Wrong input try again")
 			inp = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string()).lower()
 			
 			~ CONTROL FLOW: 'continue' skips to the next iteration of the while loop.
@@ -116,11 +116,11 @@ define function main():{
 		Draw_chances(6, word)
 		
 		if inp === word:{
-			print(f"{Color('YOU WON!', 'green')} the word was {word}")
+			println(f"{Color('YOU WON!', 'green')} the word was {word}")
 			gameOver = true
 		}
 		elif chances === 0:{
-			print(f"{Color('YOU LOST!', 'red')} the word was {word}")
+			println(f"{Color('YOU LOST!', 'red')} the word was {word}")
 			gameOver = true
 		}
 		

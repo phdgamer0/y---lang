@@ -257,7 +257,7 @@ define class Grid:{
          
          if self.remaining_blocks <= MINE_COUNT:{
             self.trigger_win_screen()
-            print('YOU WON!')
+            println('YOU WON!')
          }
          
          let Mpos = GetMousePosition()
@@ -271,7 +271,7 @@ define class Grid:{
                if block.isFlagged: {return}
                elif block.isMine: {
                   self.trigger_lose_screen()
-                  print("YOU LOST!")
+                  println("YOU LOST!")
                } 
                else: self.chained_reveal(current_coord) 
             }

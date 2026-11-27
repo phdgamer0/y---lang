@@ -12,9 +12,9 @@ define function fib(n): {
 
 define function main(): {
    let squares = [i * i for i in range(10)]
-   print(squares)
-   try: { print(squares[20]) } catch IndexError as e do: { print("caught:", e.message) }
-   print(fib(20))
+   println(squares)
+   try: { println(squares[20]) } catch IndexError as e do: { println("caught:", e.message) }
+   println(fib(20))
 }
 ```
 
@@ -78,11 +78,15 @@ ymm -c program.ymm          # compile to bytecode: program.ymc
 ymm -c -h program.ymm       # compile to readable bytecode: program.yb
 ymm program.ymc             # run compiled bytecode (.ymc or .yb)
 ymm -t program.ymm          # transpile to C++ and build a native binary
+ymm fix program.ymm         # apply the suggestions of the diagnostics (--dry-run to preview)
+ymm explain E0012           # explain an error code, error type or lint; no argument lists them all
 ```
 
 A program needs a `main()` function. Only declarations (functions, classes, variables, imports) may sit outside it.
 
-`ymm` reports every syntax error in a file in one run, along with lint warnings (unused variables, unreachable code, misspelled names, and so on). Runtime errors show where they happened and the calls that led there.
+`ymm` reports every syntax error in a file in one run, along with lint warnings (unused variables, unreachable code, misspelled names, and so on). Runtime errors show where they happened and the calls that led there. Every error type and lint has a code (`E0012`, `W0018`); `ymm explain <code>` describes it with an example and a fix. Diagnostics that know the correction show it as a `suggestion`, and `ymm fix` applies those to the file.
+
+`print(...)` writes its arguments and stays on the line; `println(...)` ends the line.
 
 `-t` writes `program.cpp` next to the source and builds it with the CMake tree that `ymm` was built from. It needs that source tree, so it does not work with the prebuilt binaries. It does not cover the whole language yet.
 

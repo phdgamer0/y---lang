@@ -161,5 +161,5 @@ define function main():{
    }
    
    let ht = huffmanize(frequencies)
-   print(ht.GenerateCodes())
+   println(ht.GenerateCodes())
 }
