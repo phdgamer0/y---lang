@@ -466,7 +466,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
-				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP || a.type == ValueType::PAIRED ||
+				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP || isKwPack(a) ||
 					 a.type == ValueType::OMIT_MARKER || (p.type != ValueType::NOTYPE && a.type != p.type))
 					fast = false;
 			}
@@ -509,7 +509,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		// look up a keyword argument by name (keywords arrive as PAIRED values)
 		auto findKeyword = [&](const std::string &name) -> Value * {
 			for (auto &pa : providedArgs) {
-				if (pa.type != ValueType::PAIRED)
+				if (!isKwPack(pa))
 					continue;
 				for (auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
 					if (entry.first.asString() == name)
@@ -545,11 +545,11 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
-				if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+				if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
 					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i) + " but " + std::to_string(argCount) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
 				for (auto &pa : providedArgs) {
-					if (pa.type != ValueType::PAIRED)
+					if (!isKwPack(pa))
 						continue;
 					for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
 						if (usedKeys.count(entry.first.asString()))
@@ -573,7 +573,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			} else if (p.isVariadic) {
 				vector<Value> tupleItems;
 				while (argIndex < providedArgs.size()) {
-					if (providedArgs[argIndex].type == ValueType::PAIRED)
+					if (isKwPack(providedArgs[argIndex]))
 						break;
 					Value v = providedArgs[argIndex];
 					if (p.mode == CopyMode::DEEP)
@@ -590,7 +590,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			} else {
 				bool foundValue = false;
 				if (argIndex < providedArgs.size() &&
-					 providedArgs[argIndex].type != ValueType::PAIRED) {
+					 !isKwPack(providedArgs[argIndex])) {
 					if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
 						if (p.defaultChunk != nullptr) {
 							argVal = executeDefault(p.defaultChunk,
@@ -640,10 +640,10 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			finalArgs[i] = argVal;
 		}
 		// leftovers: extra positional values, or keywords that matched nothing
-		if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+		if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
 			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size()) + " but " + std::to_string(argCount) + " were given", line, col);
 		for (auto &pa : providedArgs)
-			if (pa.type == ValueType::PAIRED)
+			if (isKwPack(pa))
 				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
 					if (!usedKeys.count(entry.first.asString()))
 						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + function->name + "'", line, col);
@@ -883,13 +883,9 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	case ValueType::TUPLE: {
 		auto *t1 = static_cast<TupleObject *>(a.ref.get());
 		auto *t2 = static_cast<TupleObject *>(b.ref.get());
-		if (t1->elements.empty() && t2->elements.empty())
-			return false;
-		if (t1->elements.empty())
-			return true;
-		if (t2->elements.empty())
-			return false;
-		return lessValue(t1->elements[0], t2->elements[0], globals, methodResolver, importResolver);
+		return std::lexicographical_compare(
+			t1->elements.begin(), t1->elements.end(), t2->elements.begin(), t2->elements.end(),
+			[&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
 	}
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -1029,6 +1025,23 @@ void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
 	if (numeric(a) && numeric(b))
 		return;
 	throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), line, col);
+}
+
+// sets order by inclusion: mode 0 `<` proper subset, 1 `<=`, 2 `>`, 3 `>=`; false when the operands are not both sets
+bool setOrder(const Value &a0, const Value &b0, int mode, bool &res) {
+	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+	if (a.type != ValueType::SET || b.type != ValueType::SET)
+		return false;
+	const auto &x = static_cast<SetObject *>(a.ref.get())->elements;
+	const auto &y = static_cast<SetObject *>(b.ref.get())->elements;
+	const auto &small = mode < 2 ? x : y;
+	const auto &big = mode < 2 ? y : x;
+	bool sub = small.size() <= big.size();
+	for (auto it = small.begin(); sub && it != small.end(); ++it)
+		sub = big.count(*it) > 0;
+	res = sub && (mode == 0 || mode == 2 ? small.size() < big.size() : true);
+	return true;
 }
 
 // -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
@@ -1454,6 +1467,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
 		}
 		if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
+			if (a.asFloat() == 0.0 && b.asFloat() < 0)
+				throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
 		} else if (isIntLike(a) && isIntLike(b)) {
 			if (a.type == ValueType::INT && b.type == ValueType::INT) {
@@ -1533,6 +1548,15 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 			throw RuntimeError("Dead-end reference", line, col);
 		base = *(base.get_ptr_safe());
 	}
+	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
+		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
+		auto *r = static_cast<RangeObject *>(index.ref.get());
+		if (r->isFloat || !r->isValid || r->step <= 0)
+			throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
+		long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
+		long long hi = (long long)r->end + (r->endInclusive ? 1 : 0);
+		return indexValue(base, Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)r->step)), line, col);
+	}
 	auto getSliceIndices = [&](size_t rawLen) -> std::vector<long long> {
 		auto *s = static_cast<SliceObject *>(index.ref.get());
 		long long len = (long long)rawLen;
@@ -1603,7 +1627,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newList->elements.push_back(list->elements[i]);
 				return (Value::List(newList->elements));
 			} else {
-				if (!index.isNumber())
+				if (!index.isNumber() || index.type == ValueType::FLOAT)
 					throw TypeError("List index must be int or slice",
 						line, col);
 				long long idx = index.asInt();
@@ -1630,7 +1654,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(vec->elements[i]);
 				return (Value::Vector(newElems));
 			} else {
-				if (!index.isNumber())
+				if (!index.isNumber() || index.type == ValueType::FLOAT)
 					throw TypeError(
 						"Vector index must be int or slice", line,
 						col);
@@ -1656,7 +1680,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(tuple->elements[i]);
 				return (Value::Tuple(newElems));
 			} else {
-				if (!index.isNumber())
+				if (!index.isNumber() || index.type == ValueType::FLOAT)
 					throw TypeError(
 						"Tuple index must be int or slice", line,
 						col);
@@ -1690,7 +1714,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newStr += s[i];
 				return (Value::String(newStr));
 			} else {
-				if (!index.isNumber())
+				if (!index.isNumber() || index.type == ValueType::FLOAT)
 					throw TypeError(
 						"String index must be int or slice", line,
 						col);
@@ -1719,7 +1743,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					picked.push_back(elem(i));
 				return Value::List(picked);
 			}
-			if (!index.isNumber())
+			if (!index.isNumber() || index.type == ValueType::FLOAT)
 				throw TypeError("Range index must be int or slice", line, col);
 			long long idx = index.asInt();
 			if (idx < 0)

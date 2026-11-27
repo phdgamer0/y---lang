@@ -263,7 +263,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 	case ValueType::TUPLE: {
 		auto *t = static_cast<TupleObject *>(v.ref.get());
 		if (t->elements.empty()) {
-			std::cout << "(,)";
+			std::cout << "()";
 			break;
 		}
 		std::cout << "(";
@@ -772,12 +772,8 @@ Value Value::Range(double s, double e, double st, bool si, bool ei, bool f, bool
 			isInvalid = true;
 	}
 	if (isInvalid) {
-		s = 0;
-		e = 0;
-		st = 1;
-		si = false;
-		ei = false;
-		f = false;
+		if (st == 0)
+			st = 1; // bounds stay for printing; isValid=false makes every consumer treat it as empty
 	}
 	Value x;
 	x.type = ValueType::RANGE;
@@ -1318,8 +1314,6 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::RANGE: {
 		auto *r = static_cast<RangeObject *>(v.ref.get());
-		if (!r->isValid)
-			return "(...)";
 		string s = "";
 		auto fmt = [&](double d) {
 			return r->isFloat ? formatNumber(d) : std::to_string((long long)d);
@@ -1333,7 +1327,7 @@ std::string valueToString(const Value &v, int line, int col) {
 	case ValueType::TUPLE: {
 		auto *list = static_cast<TupleObject *>(v.ref.get());
 		if (list->elements.empty())
-			return "(,)";
+			return "()";
 		string str = "(";
 		for (size_t i = 0; i < list->elements.size(); i++) {
 			str += nestedToString(list->elements[i], line, col);

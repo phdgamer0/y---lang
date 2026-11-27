@@ -241,6 +241,7 @@ struct DictObject : HeapObject {
 };
 struct PairedObject : HeapObject {
 	std::vector<std::pair<Value, Value>> pairs;
+	bool plain = false; // made by pair(): an ordinary value, not a keyword-argument pack
 	PairedObject(const std::vector<std::pair<Value, Value>> &p)
 		 : HeapObject(ValueType::PAIRED), pairs(p) {}
 	void breakCycles() override { auto t_ = std::move(pairs); }
@@ -733,6 +734,7 @@ inline Value Value::Paired(const std::vector<std::pair<Value, Value>> &p) {
 	x.ref = std::make_shared<PairedObject>(p);
 	return x;
 }
+inline bool isKwPack(const Value &v) { return v.type == ValueType::PAIRED && !static_cast<PairedObject *>(v.ref.get())->plain; }
 inline Value Value::Native(NativeFunc f) {
 	Value x;
 	x.type = ValueType::NATIVE_FUNCTION;

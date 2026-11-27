@@ -1,7 +1,7 @@
 ["__construct__", "show"] ["hidden"] ["helper"]
 ["n"] ["LIMIT"] ["secret"] ["SALT"]
 {"class" : ["LIMIT"], "instance" : []}
-("Base",) (,)
+("Base",) ()
 5 10 s
 current: 42
 const pairs
