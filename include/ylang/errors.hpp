@@ -26,6 +26,7 @@ struct LangError : public std::exception {
 	// diagnostics: how many columns the caret underlines, a label under it, and extra lines
 	int length = 1;
 	string label;
+	string kindDoc; // replaces the built-in type's usual description in the crash note
 	std::vector<string> notes; // "= note: ..."
 	std::vector<string> helps; // "= help: ..."
 	// a user-defined error (an instance of a class inheriting Error): the instance and its class chain

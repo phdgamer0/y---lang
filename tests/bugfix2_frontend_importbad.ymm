@@ -1,0 +1,3 @@
+~ an imported module goes through the strict parse and the error names its file
+import "bugfix2_frontend_badmod.ymm"
+define function main(): { print(1) }

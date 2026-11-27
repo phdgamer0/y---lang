@@ -1,0 +1,18 @@
+warning[undefined-name]: 'SomeUnknownName' is not defined
+ --> bugfix2_frontend_unknown_throw.Y:2:33
+  |
+2 | define function main(): { throw SomeUnknownName, "x" }
+  |                                 ^^^^^^^^^^^^^^^ not found in this scope
+  = help: define it with `let SomeUnknownName = ...` before this line
+
+warning: bugfix2_frontend_unknown_throw.Y (1 warning)
+error[NameError]: Undefined variable 'SomeUnknownName'
+ --> bugfix2_frontend_unknown_throw.Y:2:33  in main()
+  |
+2 | define function main(): { throw SomeUnknownName, "x" }
+  |                                 ^^^^^^^^^^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let SomeUnknownName = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

@@ -1,0 +1,9 @@
+error[SyntaxError]: 'try' needs at least one 'catch' or a 'finally' block
+ --> bugfix2_frontend_try_bare.Y:3:4
+  |
+3 |    try: { print(1) }
+  |    ^^^
+  = help: add `catch Error do: { ... }` after the try block
+
+error: could not compile bugfix2_frontend_try_bare.Y (1 error)
+rc=1

@@ -1,0 +1,2 @@
+~ a built-in error thrown by the VM keeps its gloss
+define function main(): { throw SomeUnknownName, "x" }

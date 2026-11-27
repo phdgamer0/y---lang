@@ -61,6 +61,7 @@ Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 	d.trace = e.trace;
 	d.code = e.code;
 	d.lineage = e.lineage;
+	d.kindDoc = e.kindDoc;
 	d.runtime = runtime;
 	d.rethrown = e.rethrown;
 	d.file = e.file;
@@ -137,7 +138,8 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 		for (size_t i = 1; i < d.lineage.size(); i++)
 			chain += (i > 1 ? " -> " : "") + d.lineage[i];
 		const ErrorTypeInfo *info = findErrorType(d.kind);
-		string about = chain.empty() ? (info ? string(": ") + info->doc : "") : " inherits " + chain;
+		// a built-in type always shows what it means; only a user-defined one shows the classes it inherits
+		string about = info ? ": " + (d.kindDoc.empty() ? string(info->doc) : d.kindDoc) : (chain.empty() ? "" : " inherits " + chain);
 		line("note", d.kind + " (code " + std::to_string(d.code) + ")" + about);
 	}
 	for (const auto &n : d.notes)

@@ -84,7 +84,17 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 		bootCompiler.emitByte(OpCode::OP_POP, 0, 0);
 		bootCompiler.emitByte(OpCode::OP_NOTYPE, 0, 0);
 		bootCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
-		vm.run(bootChunk);
+		try {
+			vm.run(bootChunk);
+		} catch (LangError &e) {
+			// binding main's parameters fails before any line runs: point at the main definition (its last emitted op)
+			auto *mainFn = static_cast<FunctionObject *>(mainVal.ref.get());
+			if (e.line == 0 && mainFn->chunk && !mainFn->chunk->lines.empty()) {
+				e.line = mainFn->chunk->lines.back();
+				e.col = mainFn->chunk->columns.back();
+			}
+			throw;
+		}
 	}
 	runExitDestructors(); // before the "finished" line
 	std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;

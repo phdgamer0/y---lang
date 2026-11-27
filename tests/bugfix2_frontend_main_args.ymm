@@ -1,0 +1,2 @@
+~ main with too few words: the error points at the main definition
+define function main(prog, a, b): { print(a) }

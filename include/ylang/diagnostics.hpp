@@ -21,6 +21,7 @@ struct Diagnostic {
 	std::vector<TraceEntry> trace; // runtime errors: the calls the error passed through, innermost first
 	long long code = 0;				 // runtime errors: the error code
 	std::vector<string> lineage;	 // user-defined errors: their class chain
+	string kindDoc; // replaces the built-in type's description in the note
 	bool runtime = false;
 	string file; // module file the error is in ("" for the main program)
 	bool rethrown = false; // trace[0] is where it was rethrown, not where it happened

@@ -552,6 +552,10 @@ Expr *Parser::parseFString() {
 void Parser::parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest) {
 	consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
 	varName = tokens[pos - 1].value;
+	if (match(TokenType::COMMA)) { // `for k, v in d`: stored as "k,v" (dictionary entries)
+		consume(TokenType::IDENTIFIER, "Expected variable name after ','");
+		varName += "," + tokens[pos - 1].value;
+	}
 	consume(TokenType::IN, "Expected 'in'");
 	iterable = parseExpr();
 	while (true) {
@@ -568,6 +572,10 @@ void Parser::parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, v
 			CompClause c;
 			consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
 			c.var = tokens[pos - 1].value;
+			if (match(TokenType::COMMA)) {
+				consume(TokenType::IDENTIFIER, "Expected variable name after ','");
+				c.var += "," + tokens[pos - 1].value;
+			}
 			consume(TokenType::IN, "Expected 'in'");
 			c.iterable = parseExpr();
 			rest.push_back(c);
@@ -1792,17 +1800,23 @@ Stmt *Parser::parseStmt() {
 				error("Expected another 'catch' block after 'then do'.");
 			}
 			vector<Stmt *> elseBody;
+			bool hasElse = false, hasFinally = false;
 			if (match(TokenType::ELSE)) {
+				hasElse = true;
 				consume(TokenType::DO, "Expected 'do' after else");
 				consume(TokenType::COLON, "Expected ':'");
 				elseBody = parseBlock();
 			}
 			vector<Stmt *> finallyBody;
 			if (match(TokenType::FINALLY)) {
+				hasFinally = true;
 				consume(TokenType::DO, "Expected 'do' after finally");
 				consume(TokenType::COLON, "Expected ':'");
 				finallyBody = parseBlock();
 			}
+			if (catches.empty() && (!hasFinally || hasElse))
+				throw SyntaxError(hasElse ? "'else' after 'try' needs at least one 'catch' block" : "'try' needs at least one 'catch' or a 'finally' block", t.line, t.col)
+					.help("add `catch Error do: { ... }` after the try block");
 			return setPos(new TryStmt(tryBody, catches, elseBody, finallyBody), t);
 		}
 		if (match(TokenType::THROW)) {

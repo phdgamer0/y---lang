@@ -1,4 +1,4 @@
-~ two main(): warned about, and the run stops instead of silently doing nothing
+~ no-compile: two main() are a compile error (the program does not start)
 define function main(): {
    print("first")
 }

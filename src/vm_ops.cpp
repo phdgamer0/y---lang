@@ -456,7 +456,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		if (nativeObj) {
 			vector<Value> args(stack.end() - argCount, stack.end());
 			stack.erase(stack.end() - argCount, stack.end());
-			stack.push_back(nativeObj->func(args, line, 0));
+			stack.push_back(nativeObj->func(args, line, col));
 			return;
 		}
 		{ // common call: positional arguments that already fit; bind them where they lie on the stack
@@ -628,7 +628,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
 				// in `int()|@list()` only the @ alternative aliases; the others get their own copy
-				if (!alt->isRef && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
+				if (!alt->isRef && p.mode != CopyMode::REF && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
 					argVal = shallowCopy(*argVal.get_ptr_safe());
 				if (alt->isConst)
 					argVal.isConst = true;

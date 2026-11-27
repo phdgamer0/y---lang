@@ -1,0 +1,6 @@
+~ no-compile: a nested function may not share a global function's name
+define function speak(): { print(1) }
+define function main(): {
+   define function speak(n): { print(n) }
+   speak(3)
+}

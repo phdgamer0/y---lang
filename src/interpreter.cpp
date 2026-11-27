@@ -2696,6 +2696,8 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		string near = closestMatch(lib, names);
 		if (!near.empty())
 			err.help("did you mean '" + near + "'?");
+		else if (!lib.empty() && isupper((unsigned char)lib[0]))
+			err.help("the library '" + lib + "' is not installed; install it with `yenv install " + lib + "`, or to import a file name it with its extension: import \"" + lib + ".ymm\"");
 		else
 			err.help("to import a file, name it with its extension: import \"" + lib + ".ymm\"");
 		throw err;

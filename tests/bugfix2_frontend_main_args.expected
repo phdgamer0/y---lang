@@ -1,0 +1,9 @@
+error[MissingArgumentError]: Missing required argument 'a'
+ --> bugfix2_frontend_main_args.Y:2:1
+  |
+2 | define function main(prog, a, b): { print(a) }
+  | ^^^^^^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+
+Program crashed: error code -3040100, process exit status 1
+rc=1

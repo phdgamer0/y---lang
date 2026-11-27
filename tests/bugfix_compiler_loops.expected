@@ -1,3 +1,18 @@
+warning[duplicate-case]: this case value already appears on line 83
+  --> bugfix_compiler_loops.Y:87:12
+   |
+87 |       case 1 do: {
+   |            ^
+   = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[duplicate-case]: this case value already appears on line 95
+  --> bugfix_compiler_loops.Y:99:12
+   |
+99 |       case "a" do: {
+   |            ^^^
+   = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning: bugfix_compiler_loops.Y (2 warnings)
 0
 1
 before after
