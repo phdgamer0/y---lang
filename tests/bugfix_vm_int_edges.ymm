@@ -1,0 +1,41 @@
+~ integer edges at the 64-bit limits: no wrapping, no undefined behaviour (checked under UBSan); ++ / -- on a BigInt property
+define class Counter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+let mx = 9223372036854775806 + 1
+let mn = -9223372036854775807 - 1
+define function main(): {
+   let c = Counter(mx - 1)
+   c.n++
+   print(c.n)
+   c.n++
+   print(c.n)
+   c.n++
+   print(c.n)
+   c.n--
+   print(c.n)
+   let d = Counter(mn + 1)
+   d.n--
+   print(d.n)
+   d.n--
+   print(d.n)
+   let l = [mx, mn]
+   l[0]++
+   l[1]--
+   print(l)
+   print(mx + 1, mn - 1, mx * 2, mn // -1, mn % -1)
+   print(<mx, 1> + <1, 1>, <mn, 1> - <1, 1>, <mx, mx>.dot(<mx, mx>))
+   print(sum([mx, 1]), sum([mn, -1]))
+   for v in [mx, mn] do: {
+      switch v: {
+         case 1 then do: { print("one") }
+         default do: {
+            print("default")
+            break
+         }
+      }
+   }
+}

@@ -1,4 +1,5 @@
 #include "ylang/objects.hpp"
+#include <set>
 
 void enableColors() {
 #ifdef _WIN32
@@ -120,10 +121,14 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		break;
 	case ValueType::LIST: {
 		auto *oldList = static_cast<ListObject *>(v.ref.get());
-		std::vector<Value> copied;
+		auto found = memo.find(oldList);
+		if (found != memo.end())
+			return found->second;
+		out = Value::List(std::vector<Value>{});
+		memo[oldList] = out; // registered before the elements are copied: `l.append(l)` copies to a cycle
+		auto *fresh = static_cast<ListObject *>(out.ref.get());
 		for (const auto &el : oldList->elements)
-			copied.push_back(deepCopy(el));
-		out = Value::List(copied);
+			fresh->elements.push_back(deepCopy(el));
 		break;
 	}
 	case ValueType::BIGINT: {
@@ -141,10 +146,14 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 	}
 	case ValueType::DICT: {
 		auto *oldDict = static_cast<DictObject *>(v.ref.get());
-		std::unordered_map<Value, Value, ValueHash, ValueEqual> copied;
+		auto found = memo.find(oldDict);
+		if (found != memo.end())
+			return found->second;
+		out = Value::Dict({}, v.ref->typeLocked);
+		memo[oldDict] = out; // a dict holding itself copies to a cycle
+		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		for (const auto &[key, val] : oldDict->items)
-			copied[deepCopy(key)] = deepCopy(val);
-		out = Value::Dict(copied, v.ref->typeLocked);
+			fresh->items[deepCopy(key)] = deepCopy(val);
 		break;
 	}
 	case ValueType::VECTOR: {
@@ -839,6 +848,26 @@ bool Value::isTruthy() const {
 	return true;
 }
 
+// container pairs being compared right now: meeting the same pair again (a list holding itself) counts as equal instead of recursing forever
+namespace {
+struct EqGuard {
+	static std::set<std::pair<const void *, const void *>> &active() {
+		static thread_local std::set<std::pair<const void *, const void *>> s;
+		return s;
+	}
+	std::pair<const void *, const void *> key;
+	bool owns = false;
+	bool enter(const void *a, const void *b) {
+		key = {a, b};
+		return owns = active().insert(key).second;
+	}
+	~EqGuard() {
+		if (owns)
+			active().erase(key);
+	}
+};
+} // namespace
+
 bool Value::strictEquals(const Value &other) const {
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
 		Value na = Value::NoType();
@@ -848,6 +877,9 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	if (type != other.type)
 		return false;
+	EqGuard guard;
+	if ((type == ValueType::LIST || type == ValueType::TUPLE || type == ValueType::DICT || type == ValueType::INSTANCE) && !guard.enter(ref.get(), other.ref.get()))
+		return true;
 	switch (type) {
 	case ValueType::INT:
 		return iVal == other.iVal;
@@ -961,6 +993,14 @@ bool Value::strictEquals(const Value &other) const {
 }
 
 std::size_t ValueHash::operator()(const Value &v) const {
+	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
+	static thread_local int depth = 0;
+	struct DepthGuard {
+		DepthGuard() { ++depth; }
+		~DepthGuard() { --depth; }
+	} depthGuard;
+	if (depth > 32)
+		return 0;
 	size_t seed = 0;
 	auto hash_combine = [&](size_t hash) {
 		seed ^= hash + 0x9e3779b9 + (seed << 6) + (seed >> 2);

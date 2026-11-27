@@ -1,0 +1,10 @@
+2
+3 4
+3 true false
+2 true
+true true
+flatten cycle
+1 true
+2
+Program finished successfully in X seconds with code 0
+rc=0
