@@ -150,6 +150,7 @@ std::unordered_map<InstanceObject *, unsigned long long> &destructibles() {
 	return *m;
 }
 unsigned long long destructSeq = 0;
+std::unique_ptr<LangError> pendingDestructorWarning; // a destructor's error that a `catch Warning` will take
 int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
 
 // run __destruct__ once on a live object; an error in it is shown as a Warning and goes no further
@@ -166,8 +167,13 @@ void runDestructor(const Value &self) {
 		try {
 			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
 			w.file = e.file;
-			std::cout.flush();
-			renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+			if (warningCaught(w)) { // a `catch Warning` is waiting: the VM raises it at its next safe point (a destructor cannot throw from here)
+				if (!pendingDestructorWarning)
+					pendingDestructorWarning = std::make_unique<LangError>(w), g_pendingWarning = true;
+			} else {
+				std::cout.flush();
+				renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+			}
 		} catch (...) {
 		}
 	} catch (...) {
@@ -198,6 +204,15 @@ static const bool cloneHookInstalled = [] {
 	};
 	return true;
 }();
+
+void VM::raisePendingWarning() {
+	if (!pendingDestructorWarning)
+		return;
+	LangError w = *pendingDestructorWarning;
+	pendingDestructorWarning.reset();
+	g_pendingWarning = false;
+	throw w;
+}
 
 void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
 

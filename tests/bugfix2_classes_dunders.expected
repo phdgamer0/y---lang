@@ -1,0 +1,15 @@
+nand dunder nor dunder r_nand dunder r_nor dunder
+true false
+false true
+negative r_minus 0
+Unsupported operand type for unary -: Plain
+Unsupported operand type for unary -: string()
+Unsupported operand type for ++ (or += 1): Plain
+Too many arguments: '__construct__' takes 1 but 2 were given
+Too many arguments: '__minus__' takes 0 but 1 were given
+Missing required argument 'y'
+Too many arguments: 'two' takes 2 but 3 were given
+display display display
+solo-copy solo-copy solo-copy solo-copy
+Program finished successfully in X seconds with code 0
+rc=0

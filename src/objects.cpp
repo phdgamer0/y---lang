@@ -88,6 +88,15 @@ Value deepCopy(const Value &v) {
 }
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
+	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
+	auto element = [&](const Value &x) {
+		Value c = deepCopyImpl(x, memo);
+		if (g_cloneDunders) {
+			c.isConst = false;
+			c.isLocked = false;
+		}
+		return c;
+	};
 	Value out;
 	if (v.type == ValueType::INT || v.type == ValueType::FLOAT ||
 		 v.type == ValueType::BOOL) {
@@ -101,8 +110,11 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 	case ValueType::TUPLE: {
 		std::vector<Value> copied;
 		for (const auto &el : static_cast<TupleObject *>(v.ref.get())->elements)
-			copied.push_back(deepCopy(el));
-		out = Value::Tuple(copied);
+			copied.push_back(element(el));
+		out = Value::Tuple(copied); // (marks every element const)
+		if (g_cloneDunders)
+			for (auto &el : static_cast<TupleObject *>(out.ref.get())->elements)
+				el.isConst = copied[&el - &static_cast<TupleObject *>(out.ref.get())->elements[0]].isConst;
 		break;
 	}
 	case ValueType::INSTANCE: {
@@ -137,7 +149,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		memo[oldList] = out; // registered before the elements are copied: `l.append(l)` copies to a cycle
 		auto *fresh = static_cast<ListObject *>(out.ref.get());
 		for (const auto &el : oldList->elements)
-			fresh->elements.push_back(deepCopy(el));
+			fresh->elements.push_back(element(el));
 		break;
 	}
 	case ValueType::BIGINT: {
@@ -162,7 +174,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		memo[oldDict] = out; // a dict holding itself copies to a cycle
 		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		for (const auto &[key, val] : oldDict->items)
-			fresh->items[deepCopy(key)] = deepCopy(val);
+			fresh->items[deepCopy(key)] = element(val);
 		break;
 	}
 	case ValueType::VECTOR: {

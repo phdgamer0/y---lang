@@ -902,8 +902,7 @@ Expr *Parser::parsePrimary() {
 							}
 							if (match(TokenType::AT))
 								mode = CopyMode::REF;
-							else if (match(TokenType::DOLLAR))
-								mode = CopyMode::DEEP;
+							// a leading `$` stays part of the expression (parseUnary): `f($p is p)` copies p only, not the comparison
 							Token argStart = peek();
 							Expr *arg = parseExpr();
 							if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {

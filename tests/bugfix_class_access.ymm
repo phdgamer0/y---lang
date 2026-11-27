@@ -83,11 +83,11 @@ define function main(): {
    try: { print(Locked.SECRET) } catch AccessError do: { print("static private") }
    let l = Locked()
    try: { l.fixed = 9 } catch ConstError do: { print("const field") }
-   try: { l.tied = "x" } catch ConstError do: { print("locked field") }
+   try: { l.tied = "x" } catch TypeError do: { print("locked field") }
    l.tied = 2
-   try: { l.name = 5 } catch ConstError do: { print("typed field") }
+   try: { l.name = 5 } catch TypeError do: { print("typed field") }
    try: { Locked.LIMIT = 1 } catch ConstError do: { print("const static") }
-   try: { Locked.STAT = "x" } catch ConstError do: { print("locked static") }
+   try: { Locked.STAT = "x" } catch TypeError do: { print("locked static") }
    print(l.fixed, l.tied, l.name, Locked.LIMIT, Locked.STAT)
    try: { l.fixed += 1 } catch ConstError do: { print("const field +=") }
 }

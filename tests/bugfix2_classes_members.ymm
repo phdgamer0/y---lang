@@ -1,0 +1,81 @@
+~ __super__ of the real class, field access/type rules, bound methods, enum instances, tuple copies, slices in __at__
+define class A: {
+   #public:
+      define function __construct__(): { let self.x = 1 }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      define function up(): { return obj.__super__ }
+      define function via_alias(): {
+         let c = obj
+         return c.__super__
+      }
+   #private:
+   #protected:
+}
+define class C: inherits B: {
+   #public:
+   #private:
+   #protected:
+}
+define class Bank: {
+   #public:
+      define function __construct__(): {
+         let private self.cash = 5
+         let self.rate: float = 1.5
+      }
+      define function reset(): { let self.cash = 0 }
+      define function balance(): { return 1 }
+   #private:
+   #protected:
+}
+define class T: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function get(): { return self.n }
+   #private:
+   #protected:
+}
+define class N: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+define class Sl: {
+   #public:
+      define function __at__(k): { return typeof(k) }
+   #private:
+   #protected:
+}
+define class Color: inherits Enum: {
+   #public:
+      let RED = 0
+      let GREEN = 1
+   #protected:
+   #private:
+}
+define function main(): {
+   print(B().up().__class_name__, C().up().__class_name__, C().via_alias().__class_name__)
+   let b = Bank()
+   b.reset()
+   try: { print(b.cash) } catch AccessError do: { print("still private") }
+   b.rate = 2
+   print(b.rate, typeof(b.rate))
+   try: { b.rate = "x" } catch TypeError as e do: { print(e.message) }
+   let t = T(7)
+   let g = t.get
+   print(typeof(g), g)
+   print(g())
+   let h = T.get
+   print(h(t))
+   let tup = (N(1), N(2))
+   let u = $tup
+   u[0].n = -1
+   print(u[0].n, tup[0].n)
+   print(Sl()[1:2])
+   let c = Color()
+   try: { c.PURPLE = 5 } catch ConstError as e do: { print(e.message) }
+}
