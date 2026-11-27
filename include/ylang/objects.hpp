@@ -415,15 +415,18 @@ struct ClassObject : HeapObject {
 	unordered_map<string, Value> staticFields;
 	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
+	unordered_map<std::string, uint8_t> fieldFlags; // per declared field: 1 const, 2 locked to its type
 	struct MethodInfo {
 		Value func;
 		AccessLevel access;
 	};
 	unordered_map<string, MethodInfo> methods;
+	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
+	bool inheritsFieldInit = false; // an ancestor has one
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
 	}
-	void computeMRO();
+	bool computeMRO(); // false: the parents' orders contradict each other (mro is left as just this class)
 	string toString() const { return "<class '" + name + "'>"; }
 	void breakCycles() override {
 		parents.clear();
@@ -765,6 +768,8 @@ struct VectorEqual {
 	}
 };
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v);
+// how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
+extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 Value shallowCopy(const Value &val);
 Value deepCopy(const Value &val);
 Value applyCopy(const Value &v, CopyMode mode);
@@ -1048,10 +1053,8 @@ enum class Magic_Methods : uint8_t {
 			  4. UNARY & STATE MODIFIERS
 	================================================================
 	*/
-	__positive__,	// (was __pos__)    +x
 	__negative__,	// (was __neg__)    -x
 	__increment__, // (was __inc__)    x++
-	__decrement__, // (was __dec__)    x--
 	__invert__,		// (was __not__)    ~x (Bitwise not)
 
 	/*
@@ -1061,10 +1064,6 @@ enum class Magic_Methods : uint8_t {
 	================================================================
 	*/
 	// Standard            // Reverse
-	__and__,
-	__r_and__, // (was __and__)
-	__or__,
-	__r_or__, // (was __or__)
 	__xor__,
 	__r_xor__, // (was __xor__)
 	__nand__,
@@ -1074,15 +1073,16 @@ enum class Magic_Methods : uint8_t {
 	__nxor__,
 	__r_nxor__, // (was __nxor__)
 
-	/*
-	================================================================
-			  5.5 inplace assignment for bitwise operators
-			  Explicit naming to separate Boolean logic from Bitwise logic
-	================================================================
-	*/
-	__and_equals__, // (was __iand__)    obj1 &= obj2
-	__or_equals__,	 // (was __ior__)     obj1 |= obj2
-	__xor_equals__, // (was __ixor__)    obj1 ^= obj2
+	__bit_and__, // `&&`  (the bitwise family; `&&=` etc. use the plain forms too)
+	__r_bit_and__,
+	__bit_or__, // `||`
+	__r_bit_or__,
+	__bit_xor__, // `^^`
+	__r_bit_xor__,
+	__bit_shl__, // `<<`
+	__r_bit_shl__,
+	__bit_shr__, // `>>`
+	__r_bit_shr__,
 
 	/*
 	================================================================
@@ -1111,9 +1111,6 @@ enum class Magic_Methods : uint8_t {
 	__call__,			// () operator to call like a function
 	__has__,				// (was __contains__) if x is in obj
 	__lacks__,			// if x is not in obj
-	__missing__,		// if obj is not in x
-	__not__missing__, // (was __getattr__) if obj is not in x
-	__assign__,			// (was __setattr__) Called when setting a property
 
 	/*
 	================================================================
@@ -1399,6 +1396,7 @@ struct Interpreter {
 	std::unordered_set<string> importStack;
 	Interpreter();
 	Value nativePrint(const vector<Value> &args, int l, int c);
+	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
 	void registerIoModules();
 	void registerTimeModule();

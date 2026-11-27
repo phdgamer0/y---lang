@@ -164,7 +164,8 @@ void Interpreter::registerBuiltins() {
 		case ValueType::LIST:
 			return Value::String(valueToString(v));
 		case ValueType::BIGINT:
-			return Value::String(valueToString(v));
+		case ValueType::INSTANCE:
+			return Value::String(valueToString(v)); // __display__, else <Class instance>
 		default:
 			return Value::String("");
 		}
@@ -225,6 +226,11 @@ void Interpreter::registerBuiltins() {
 			if (dunder.first)
 				return dunder.second;
 			Value src = dunder.second;
+			if (src.type == ValueType::INSTANCE) {
+				auto walked = traverseToList(src, this->env, mRes, iRes, l, c);
+				if (walked.first)
+					return walked.second;
+			}
 			if (src.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(src.ref.get());
 				vector<Value> elems;

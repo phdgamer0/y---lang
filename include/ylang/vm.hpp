@@ -89,6 +89,10 @@ struct VM {
 };
 
 std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
+// only classes and objects have the reflection properties (__parents__, __mro__, ...)
+bool isReflectionName(const std::string &name);
+// list(obj) for an object with __traverse__ (a list/tuple/string, or an iterator object driven through __advance__(step))
+std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver, int l, int c);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 

@@ -1,0 +1,144 @@
+~ overloads, constructors, field initialisers, MRO, bound methods, enums
+define class Add: {
+   #public:
+      define function add(a: int()): { return "int" }
+      define function add(a: string()): { return "string" }
+      define function add(a: float()): { return "float" }
+      define function add(a: list()): { return "list" }
+   #protected:
+   #private:
+}
+define class K: {
+   #public:
+   #protected:
+   #private:
+}
+define class Over: {
+   #public:
+      define function m(o: int()): { return "int" }
+      define function m(o: float()): { return "float" }
+      define function m(o: object()): { return "object" }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function hello(): { return "hi" }
+   #protected:
+   #private:
+}
+define class Secret: {
+   #public:
+      define function make(): { return Secret() }
+   #private:
+      define function __construct__(): { let public self.v = 1 }
+   #protected:
+}
+define class Guarded: {
+   #public:
+   #protected:
+      define function __construct__(): { let public self.v = 1 }
+   #private:
+}
+define class GuardedKid: inherits Guarded: {
+   #public:
+      define function __construct__(): { super().__construct__() }
+   #protected:
+   #private:
+}
+define class NoCtor: {
+   #public:
+      let self.items = []
+      let self.tag = "t"
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      let self.base_tag = "b"
+      define function __construct__(n): { let self.n = n }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      let self.kid_tag = "k"
+   #protected:
+   #private:
+}
+define class P: {
+   #public:
+      define function fx(): { return "P" }
+   #protected:
+   #private:
+}
+define class X: {
+   #public:
+   #protected:
+   #private:
+}
+define class Y: {
+   #public:
+   #protected:
+   #private:
+}
+define class A: {
+   #public:
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+   #protected:
+   #private:
+}
+define class T: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function get(): { return self.v }
+   #protected:
+   #private:
+}
+define class Color: inherits Enum: {
+   #public:
+      let RED = 0
+      let GREEN = 1
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Add()
+   print(a.add(1), a.add("s"), a.add(1.5), a.add([1]))
+   let o = Over()
+   print(o.m(1), o.m(2.5), o.m(K()))
+   try: { Plain(5) } catch TooManyArgumentsError as e do: { print(e.message) }
+   try: { Secret() } catch AccessError do: { print("private constructor") }
+   print(Secret.make().v)
+   try: { Guarded() } catch AccessError do: { print("protected constructor") }
+   print(GuardedKid().v)
+   let n = NoCtor()
+   print(n.items, n.tag)
+   let k = Kid(3)
+   print(k.n, k.base_tag, k.kid_tag)
+   let k2 = Kid(4)
+   print(k2.kid_tag)
+   try: {
+      define class C: inherits A, B: {
+         #public:
+         #protected:
+         #private:
+      }
+      print(C.__mro__)
+   } catch TypeError do: { print("inconsistent MRO") }
+   define class Diamond: inherits B, A: {
+      #public:
+      #protected:
+      #private:
+   }
+   print(Diamond.__mro__)
+   let g = T(5).get
+   print(g())
+   try: { print(T.get()) } catch AttributeError do: { print("needs an instance") }
+   try: { Color.PURPLE = 5 } catch ConstError do: { print("no new member") }
+   print(Color.names())
+}

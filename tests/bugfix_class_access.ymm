@@ -1,0 +1,93 @@
+~ field access is fixed at declaration; const, := and typed fields are enforced; AccessError
+define class Wallet: {
+   #public:
+      define function __construct__(cash): { let private self.cash = cash }
+      define function spend(n): { self.cash -= n }
+      define function balance(): { return self.cash }
+   #protected:
+   #private:
+}
+define class Base: {
+   #public:
+      define function __construct__(): {
+         let protected self.p = 1
+         let private self.q = 2
+      }
+      define function get_p(): { return self.p }
+      define function get_q(): { return self.q }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__(): { super().__construct__() }
+      define function kid_p(): { return self.p }
+   #protected:
+   #private:
+}
+define class Sections: {
+   #public:
+      define function __construct__(): { self.setup() }
+      define function peek(): { return self.hidden + self.guarded }
+   #protected:
+      define function setup(): { let self.guarded = 7
+         self.more() }
+   #private:
+      define function more(): { let self.hidden = 5 }
+}
+define class Body: {
+   #public:
+      let self.open = 1
+   #protected:
+      let self.guarded = 2
+   #private:
+      let self.hidden = 3
+}
+define class Locked: {
+   #public:
+      define function __construct__(): {
+         let const self.fixed = 3
+         let self.tied := 1
+         let self.name: string() = "n"
+      }
+      let const LIMIT = 10
+      let STAT := 1
+   #protected:
+   #private:
+      let SECRET = 99
+}
+define function main(): {
+   let w = Wallet(10)
+   try: { print(w.cash) } catch AccessError as e do: { print("before:", e.message) }
+   w.spend(3)
+   print(w.balance())
+   try: { print(w.cash) } catch AccessError do: { print("after: still private") }
+   try: { w.cash = 1000 } catch AccessError do: { print("write blocked") }
+   try: { print(w.cash) } catch Error as e do: { print("class:", e.message) }
+
+   let k = Kid()
+   print(k.get_p(), k.get_q(), k.kid_p())
+   try: { print(k.p) } catch AccessError do: { print("protected from outside") }
+   try: { print(k.q) } catch AccessError do: { print("private from outside") }
+
+   let s = Sections()
+   try: { print(s.guarded) } catch AccessError do: { print("method-declared protected") }
+   try: { s.setup() } catch AccessError do: { print("protected method") }
+   try: { s.more() } catch AccessError do: { print("private method") }
+   print(s.peek())
+   let b = Body()
+   print(b.open)
+   try: { print(b.guarded) } catch AccessError do: { print("body protected") }
+   try: { print(b.hidden) } catch AccessError do: { print("body private") }
+
+   try: { print(Locked.SECRET) } catch AccessError do: { print("static private") }
+   let l = Locked()
+   try: { l.fixed = 9 } catch ConstError do: { print("const field") }
+   try: { l.tied = "x" } catch ConstError do: { print("locked field") }
+   l.tied = 2
+   try: { l.name = 5 } catch ConstError do: { print("typed field") }
+   try: { Locked.LIMIT = 1 } catch ConstError do: { print("const static") }
+   try: { Locked.STAT = "x" } catch ConstError do: { print("locked static") }
+   print(l.fixed, l.tied, l.name, Locked.LIMIT, Locked.STAT)
+   try: { l.fixed += 1 } catch ConstError do: { print("const field +=") }
+}

@@ -1077,11 +1077,13 @@ Stmt *Parser::parseStmt() {
 			vector<Expr *> values;
 			vector<std::shared_ptr<TypeSpec>> specs;
 			bool isLocked = false;
+			bool tagged = false;
 			do {
 				bool isConst = false;
 				AccessLevel access = AccessLevel::PUBLIC;
 				while (peek().type == TokenType::CONST || peek().type == TokenType::PUBLIC ||
 						 peek().type == TokenType::PRIVATE || peek().type == TokenType::PROTECTED) {
+					tagged = tagged || peek().type != TokenType::CONST;
 					if (match(TokenType::CONST))
 						isConst = true;
 					else if (match(TokenType::PRIVATE))
@@ -1141,6 +1143,7 @@ Stmt *Parser::parseStmt() {
 			if (names.size() == 1) {
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
+				let->accessExplicit = tagged;
 				return setPos(let, t);
 			}
 			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);

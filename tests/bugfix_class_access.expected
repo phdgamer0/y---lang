@@ -1,0 +1,25 @@
+before: Cannot access private field 'cash' of 'Wallet'
+7
+after: still private
+write blocked
+class: Cannot access private field 'cash' of 'Wallet'
+1 2 1
+protected from outside
+private from outside
+method-declared protected
+protected method
+private method
+12
+1
+body protected
+body private
+static private
+const field
+locked field
+typed field
+const static
+locked static
+3 2 n 10 1
+const field +=
+Program finished successfully in X seconds with code 0
+rc=0
