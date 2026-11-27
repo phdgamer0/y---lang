@@ -1476,6 +1476,7 @@ std::string magic_methods_to_string(Magic_Methods Magic_method) {
 		"__modulo_eq__",
 		"__negative__",
 		"__increment__",
+		"__decrement__",
 		"__invert__",
 		"__xor__",
 		"__r_xor__",
@@ -1809,6 +1810,14 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_ARITH_LOCAL";
 	case OpCode::OP_POP_JUMP_IF_FALSE:
 		return "OP_POP_JUMP_IF_FALSE";
+	case OpCode::OP_INCDEC:
+		return "OP_INCDEC";
+	case OpCode::OP_UNPACK_DICT_REF:
+		return "OP_UNPACK_DICT_REF";
+	case OpCode::OP_SPREAD_ARG:
+		return "OP_SPREAD_ARG";
+	case OpCode::OP_SPREAD_EXPAND:
+		return "OP_SPREAD_EXPAND";
 	default:
 		return "UNKNOWN";
 	}

@@ -1152,6 +1152,7 @@ enum class Magic_Methods : uint8_t {
 	*/
 	__negative__,	// (was __neg__)    -x
 	__increment__, // (was __inc__)    x++
+	__decrement__, //                  x--
 	__invert__,		// (was __not__)    ~x (Bitwise not)
 
 	/*
@@ -1396,7 +1397,11 @@ enum class OpCode : uint8_t {
 	OP_CHECK_TYPE, // specIdx nameIdx: the value on top must fit chunk->typeSpecs[specIdx]
 	OP_SET_LOCAL_POP, // slot: an assignment statement (SET_LOCAL + POP)
 	OP_ARITH_LOCAL, // slot kind: local (+=|-=|*=) top, for a local whose type is fixed (:= or declared)
-	OP_POP_JUMP_IF_FALSE // hi lo: test, pop, jump (an if/while condition)
+	OP_POP_JUMP_IF_FALSE, // hi lo: test, pop, jump (an if/while condition)
+	OP_SPREAD_ARG, // kind: stack [list, v] -> [list]: 0 append v, 1 append every element of v (`*v`), 2 append the key/value pairs of dict v as keyword arguments (`**v`)
+	OP_SPREAD_EXPAND, // kind (0: call, list below the callee; 1: invoke, list on top): pushes the list's elements and writes their number into the argument count of the CALL / INVOKE that follows
+	OP_UNPACK_DICT_REF, // like UNPACK_DICT, but the values list holds a reference to each entry (`for k, @v in d`)
+	OP_INCDEC // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

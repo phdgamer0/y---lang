@@ -1491,6 +1491,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	case ExprType::COMPREHENSION: {
 		// same as the VM: iterate the stream, bind the variable in a fresh scope, filter, collect
 		auto c = static_cast<CompExpr *>(e);
+		if (!c->rest.empty())
+			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
 		std::string iter = "__y_to_vector(transpiled_vm.prepareIterable(__y_val(" + transpileExpr(c->iterable) + "), 0, 0))";

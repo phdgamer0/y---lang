@@ -1,0 +1,6 @@
+~ no-compile: !!= is not an operator
+define function main(): {
+   let a = 5
+   a !!= 0
+   print(a)
+}

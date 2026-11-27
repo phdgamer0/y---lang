@@ -50,6 +50,7 @@ class Parser {
 	Expr *parseUnary();
 	Expr *parseFString();
 	Expr *parsePrimary();
+	void parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest);
 	Stmt *parseForStep();
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true);
 	ValueType typeNameToValueType(const string &t, const Token &at);

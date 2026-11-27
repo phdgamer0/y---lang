@@ -8,7 +8,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_POP_JUMP_IF_FALSE; i++)
+		for (int i = 0; i <= (int)OpCode::OP_INCDEC; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -39,6 +39,9 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_GET_VAR:
 	case OpCode::OP_IMPORT:
 	case OpCode::OP_INC_LOCAL:
+	case OpCode::OP_INCDEC:
+	case OpCode::OP_SPREAD_ARG:
+	case OpCode::OP_SPREAD_EXPAND:
 	case OpCode::OP_LIST_APPEND:
 	case OpCode::OP_METHOD:
 	case OpCode::OP_REF_LOCAL:
@@ -653,7 +656,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth) {
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if (code[i] > (uint8_t)OpCode::OP_POP_JUMP_IF_FALSE)
+		if (code[i] > (uint8_t)OpCode::OP_INCDEC)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);

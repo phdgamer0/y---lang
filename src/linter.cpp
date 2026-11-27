@@ -223,6 +223,9 @@ struct Linter {
 		case ExprType::INC_DEC:
 			expr(static_cast<IncDecExpr *>(e)->expr);
 			break;
+		case ExprType::SPREAD:
+			expr(static_cast<SpreadExpr *>(e)->expr);
+			break;
 		case ExprType::OWNERSHIP:
 			expr(static_cast<OwnershipExpr *>(e)->expr);
 			break;
@@ -242,9 +245,17 @@ struct Linter {
 			expr(c->iterable);
 			pushScope();
 			declare(c->varName, e->line, e->col, false);
+			expr(c->filter);
+			for (auto &cl : c->rest) {
+				if (cl.var.empty())
+					expr(cl.cond);
+				else {
+					expr(cl.iterable);
+					declare(cl.var, e->line, e->col, false);
+				}
+			}
 			expr(c->expression);
 			expr(c->valueExpr);
-			expr(c->filter);
 			popScope();
 			break;
 		}
