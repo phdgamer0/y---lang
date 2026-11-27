@@ -436,7 +436,10 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 		if (line.empty())
 			continue;
 		if (line == ".nullchunk") {
+			bool started = inConst || inCode || !chunk->typeSpecs.empty();
 			delete chunk;
+			if (started) // only a whole chunk can be absent; the rest of this one would be read as something else
+				throw std::runtime_error("corrupt .yb file: '.nullchunk' inside a chunk");
 			return nullptr;
 		}
 		if (line == ".endchunk")
