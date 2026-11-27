@@ -7,6 +7,7 @@
 #include <deque>
 struct VM;
 inline std::vector<VM *> activeVMs;
+inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
 struct VM {
 	VM(const VM &) = delete;
@@ -44,6 +45,10 @@ struct VM {
 	}
 	void markObject(HeapObject *obj);
 	void markValue(Value &v, int depth = 0) {
+		if (gcKillTarget && v.ref.get() == gcKillTarget) { // `delete`: a surviving reference to the destroyed object
+			v = Value::NoType();
+			return;
+		}
 		if (v.ref)
 			markObject(v.ref.get());
 		if (v.type == ValueType::REFERENCE && depth < 100) {
@@ -64,6 +69,8 @@ struct VM {
 			markEnv(env->parent.get());
 	}
 	void gc_collect();
+	void gcMarkRoots();                    // clears every mark, then marks what the program can still reach
+	void deleteInstance(const Value &v); // `delete x`: __destruct__ now, then every other reference to the object reads NoType
 	void run(Chunk &chunk);
 
  public:

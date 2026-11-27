@@ -50,7 +50,7 @@ string diagSourceName = "<input>", diagSourceText;
 
 Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 	Diagnostic d;
-	d.severity = e.type.size() >= 7 && e.type.compare(e.type.size() - 7, 7, "Warning") == 0 ? Severity::Warning : Severity::Error;
+	d.severity = isWarningError(e) ? Severity::Warning : Severity::Error;
 	d.kind = e.type;
 	d.title = e.message;
 	d.line = e.line;

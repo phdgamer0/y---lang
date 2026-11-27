@@ -1,0 +1,32 @@
+caught plain
+caught old api
+finally runs
+error-catch old api
+parent rt
+user mine
+second clause imp
+native caught
+outer got inner
+no handler:
+warning[DeprecationWarning]: old api
+ --> bugfix_runtime_warning_catch.Y:8:4
+  |
+8 |    throw DeprecationWarning, "old api"
+  |    ^^^^^
+
+after throw in raiser
+warning[MyWarn]: uncaught user warning
+  --> bugfix_runtime_warning_catch.Y:12:4
+   |
+12 |    throw MyWarn, "uncaught user warning"
+   |    ^^^^^
+
+warning[Warning]: w
+  --> bugfix_runtime_warning_catch.Y:29:11
+   |
+29 |    try: { throw Warning, "w" } catch ValueError do: { print("WRONG") }
+   |           ^^^^^
+
+done
+Program finished successfully in X seconds with code 0
+rc=0

@@ -343,7 +343,7 @@ void VM::run(Chunk &chunk) {
 		if (fl & 1)
 			throw ConstError("Cannot assign to const field '" + what + "'", line, col);
 		if ((fl & 2) && old && old->type != ValueType::NOTYPE && old->type != val.type)
-			throw ConstError("Cannot change type of locked field '" + what + "'", line, col);
+			throw ConstError("Cannot change type of locked field '" + what + "': it holds " + typeSpecName(old->type) + ", got " + typeSpecName(val.type), line, col);
 	};
 	// `let g = obj.method`: a function that remembers its object
 	auto bindMethod = [&](const Value &self, ClassObject *owner, const Value &func) -> Value {
@@ -488,7 +488,7 @@ void VM::run(Chunk &chunk) {
 			if (slotVal.isConst)
 				throw ConstError("Cannot assign to const variable",
 					line, col);
-			if (slotVal.isLocked && slotVal.type != newVal.type) {
+			if (slotVal.isLocked && slotVal.type != newVal.type && !(slotVal.type == ValueType::BIGINT && newVal.type == ValueType::INT)) {
 				throw TypeError(
 					"Cannot change type of locked variable: it holds " + typeSpecName(slotVal.type) + ", got " + typeSpecName(newVal.type), line, col);
 			}
@@ -656,6 +656,9 @@ void VM::run(Chunk &chunk) {
 								userDefined = userDefined || c->methods.count(name) || c->staticFields.count(name);
 							if (!userDefined && reflectProperty(obj, name, reflected)) { // a member of that name in the class shadows the built-in view
 								push(reflected);
+								reflected = Value::NoType(); // release by hand: DISPATCH() skips destructors
+								target = Value::NoType();
+								obj = Value::NoType();
 								DISPATCH();
 							}
 						}
@@ -2467,8 +2470,11 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col))
+						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col)) {
+							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
+							b = Value::NoType();
 							DISPATCH();
+						}
 						stack.push_back(Value::Bool(a.isTruthy() != b.isTruthy()));
 					}
 					DISPATCH();
@@ -2477,8 +2483,11 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (invokeBinaryDunder(a, b, "__nxor__", "__r_nxor__", line, col))
+						if (invokeBinaryDunder(a, b, "__nxor__", "__r_nxor__", line, col)) {
+							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
+							b = Value::NoType();
 							DISPATCH();
+						}
 						stack.push_back(Value::Bool(a.isTruthy() == b.isTruthy()));
 					}
 					DISPATCH();
@@ -2487,8 +2496,11 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (invokeBinaryDunder(a, b, "__nand__", "__r_nand__", line, col))
+						if (invokeBinaryDunder(a, b, "__nand__", "__r_nand__", line, col)) {
+							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
+							b = Value::NoType();
 							DISPATCH();
+						}
 						stack.push_back(Value::Bool(!(a.isTruthy() && b.isTruthy())));
 					}
 					DISPATCH();
@@ -2497,8 +2509,11 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (invokeBinaryDunder(a, b, "__nor__", "__r_nor__", line, col))
+						if (invokeBinaryDunder(a, b, "__nor__", "__r_nor__", line, col)) {
+							a = Value::NoType(); // (a computed goto out of this block skips the destructors: release the locals by hand)
+							b = Value::NoType();
 							DISPATCH();
+						}
 						stack.push_back(Value::Bool(!(a.isTruthy() || b.isTruthy())));
 					}
 					DISPATCH();
@@ -2514,8 +2529,10 @@ void VM::run(Chunk &chunk) {
 					{
 						Value v = pop();
 						if (v.type == ValueType::INSTANCE) {
-							if (invokeUnaryDunder(v, "__invert__", line, col))
+							if (invokeUnaryDunder(v, "__invert__", line, col)) {
+								v = Value::NoType();
 								DISPATCH();
+							}
 							throw TypeError("Unsupported operand type for !!: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __invert__ in the class");
 						}
@@ -2535,8 +2552,10 @@ void VM::run(Chunk &chunk) {
 						if (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 							v = *v.get_ptr_safe();
 						if (v.type == ValueType::INSTANCE) {
-							if (invokeUnaryDunder(v, "__negative__", line, col))
+							if (invokeUnaryDunder(v, "__negative__", line, col)) {
+								v = Value::NoType();
 								DISPATCH();
+							}
 							throw TypeError("Unsupported operand type for unary -: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __negative__ in the class");
 						}
@@ -3256,10 +3275,8 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
-							stack.push_back(v);
-							DISPATCH();
-						}
-						if (!invokeUnaryDunder(v, "__copy__", line, col)) {
+							stack.push_back(std::move(v)); // (no DISPATCH() here: a computed goto out of this block would skip v's destructor and leak the object)
+						} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
 							if (v.type == ValueType::INSTANCE ||
 								 v.type == ValueType::CLASS ||
 								 v.type == ValueType::REFERENCE) {
@@ -3409,6 +3426,9 @@ void VM::run(Chunk &chunk) {
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);
+									val = Value::NoType(); // release by hand: DISPATCH() skips destructors
+									index = Value::NoType();
+									base = Value::NoType();
 									DISPATCH();
 								}
 								if (!index.isNumber())
@@ -3694,6 +3714,7 @@ void VM::run(Chunk &chunk) {
 						int catchOffset = (cHi << 8) | cLo;
 						int finallyOffset = (fHi << 8) | fLo;
 						ExceptionHandler h;
+						h.chunk = currentChunk;
 						h.stackDepth = stack.size();
 						int currentOffset = (int)(ip - 4 - currentChunk->code.data());
 						h.catchAddress = currentOffset + catchOffset;
@@ -3843,35 +3864,14 @@ void VM::run(Chunk &chunk) {
 							if (dr->dict)
 								dr->dict->items.erase(dr->key);
 							stack.push_back(Value::None());
+							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
 							DISPATCH();
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();
-						if (actualVal.type == ValueType::INSTANCE) {
-							auto *instance =
-								static_cast<InstanceObject *>(actualVal.ref.get());
-							ClassObject *cls = instance->klass;
-							ClassObject::MethodInfo *delMethod = nullptr;
-							for (auto *ancestor : cls->mro) {
-								if (ancestor->methods.count("__destruct__")) {
-									delMethod = &ancestor->methods["__destruct__"];
-									break;
-								}
-							}
-							if (delMethod) {
-								stack.push_back(actualVal);
-								Value objVal;
-								objVal.type = ValueType::CLASS;
-								objVal.ref = std::shared_ptr<HeapObject>(
-									cls, [](HeapObject *) {});
-								stack.push_back(objVal);
-								callSynced(delMethod->func, 2, line, col);
-							} else {
-								stack.push_back(Value::None());
-							}
-						} else {
-							stack.push_back(Value::None());
-						}
+						if (actualVal.type == ValueType::INSTANCE)
+							deleteInstance(actualVal); // __destruct__ now, other references die
+						stack.push_back(Value::None());
 					}
 					DISPATCH();
 				}
@@ -3930,9 +3930,6 @@ void VM::run(Chunk &chunk) {
 													  result.type == ValueType::FLOAT) {
 											result = Value::Int((long long)result.asFloat());
 											converted = true;
-										} else if (func->returnType == ValueType::INT &&
-													  result.type == ValueType::BIGINT) {
-											converted = true;
 										} else if (func->returnType == ValueType::BIGINT &&
 													  result.type == ValueType::INT) {
 											result = Value::BigInt(result.asInt());
@@ -3974,7 +3971,7 @@ void VM::run(Chunk &chunk) {
 											default:
 												break;
 											}
-											if (!typeName.empty() && globals->exists(typeName)) {
+											if (!typeName.empty() && globals->exists(typeName) && !(func->returnType == ValueType::INT && result.type == ValueType::BIGINT)) { // int() never takes a BigInt
 												Value ctor = globals->get(typeName);
 												vector<Value> args;
 												if (result.type != ValueType::NONE &&
@@ -4012,9 +4009,9 @@ void VM::run(Chunk &chunk) {
 										}
 										if (!converted && result.type != ValueType::NONE) {
 											throw TypeError(
-												"Return type mismatch. Expected " +
-													std::to_string((int)func->returnType) +
-													" Got " + std::to_string((int)result.type),
+												"Return type mismatch in '" + func->name + "': expected " +
+													typeSpecName(func->returnType) +
+													", got " + typeSpecName(result.type),
 												line, col);
 										}
 									}
@@ -4067,7 +4064,7 @@ void VM::run(Chunk &chunk) {
 				e.line = line;
 				e.col = col;
 			}
-			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
+			if (isWarningError(e) && !warningCaught(e)) { // a warning no try catches: shown, and the code after the throw runs
 				if (isCTLE)
 					throw; // not folded: the real run prints it, once
 				std::cout.flush();

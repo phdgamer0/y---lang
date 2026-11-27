@@ -40,6 +40,16 @@ LangError makeError(const string &type, const string &message, int line, int col
 	return LangError(info ? type : "Error", message, info ? info->code : -1000000, line, col);
 }
 
+bool errorTypeMatches(const std::string &errType, const std::string &catchType);
+bool isWarningError(const LangError &e) {
+	if (errorTypeMatches(e.type, "Warning") && e.type != "Error")
+		return true;
+	for (const auto &n : e.lineage)
+		if (n == "Warning")
+			return true;
+	return false;
+}
+
 bool errorTypeMatches(const std::string &errType, const std::string &catchType) {
 	if (catchType == "Error")
 		return true;

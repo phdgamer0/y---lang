@@ -30,7 +30,7 @@ define function main(args): {
   try: { two(1, 2, c = 3) } catch UnknownArgumentError do: { print("unknown keyword") }
   try: { two(1, 2, c = 3) } catch ArgumentError do: { print("still an ArgumentError") }
   print(ov(1), ov(2.5), ov("s"), ov(true))
-  print(ov(2 ** 70))
+  try: { print(ov(2 ** 70)) } catch TypeError do: { print("no int() for a BigInt") }
   try: { amb(1, 2) } catch TypeError do: { print("ambiguous") }
   let f = two
   let g = two

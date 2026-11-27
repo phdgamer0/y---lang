@@ -12,7 +12,7 @@ too many
 unknown keyword
 still an ArgumentError
 int float string int
-int
+no int() for a BigInt
 ambiguous
 true false
 Program finished successfully in X seconds with code 0

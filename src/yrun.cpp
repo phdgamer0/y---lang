@@ -40,9 +40,18 @@ struct ASTCleaner {
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
 static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scriptArgs) {
 	auto start = std::chrono::steady_clock::now();
+	// an error escaping the program still gets the survivors destroyed (the VM is still alive here)
+	struct CrashGuard {
+		~CrashGuard() {
+			if (std::uncaught_exceptions())
+				runExitDestructors();
+		}
+	} crashGuard;
 	vm.run(chunk);
-	if (!vm.globals->exists("main"))
+	if (!vm.globals->exists("main")) {
+		runExitDestructors();
 		return;
+	}
 	Value mainVal = vm.globals->get("main");
 	// two `main`s with the same parameters are overloads: neither can be picked, and nothing would run
 	if (mainVal.type != ValueType::FUNCTION)
@@ -75,6 +84,7 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 		bootCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
 		vm.run(bootChunk);
 	}
+	runExitDestructors(); // before the "finished" line
 	std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
 	std::cout << "Program finished successfully in " << elapsed.count() << " seconds with code 0\n";
 	vm.globals->clear();

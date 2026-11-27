@@ -470,6 +470,16 @@ struct ClassObject : HeapObject {
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
 	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
+	int8_t destructState = -1;      // -1 unknown, 0/1: does the class or an ancestor define __destruct__ (cached on first instance)
+	bool hasDestructor() {
+		if (destructState < 0) {
+			destructState = 0;
+			for (auto *c : mro)
+				if (c->methods.count("__destruct__"))
+					destructState = 1;
+		}
+		return destructState == 1;
+	}
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
 	}
@@ -482,10 +492,20 @@ struct ClassObject : HeapObject {
 		mro.clear();
 	}
 };
-struct InstanceObject : HeapObject {
+struct InstanceObject;
+void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
+struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
 	unordered_map<string, Value> fields;
-	InstanceObject(ClassObject *k) : HeapObject(ValueType::INSTANCE), klass(k) {}
+	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
+	bool destructed = false;
+	InstanceObject(ClassObject *k, bool track = true) : HeapObject(ValueType::INSTANCE), klass(k) {
+		if (track && k->hasDestructor()) {
+			needsDestruct = true;
+			registerDestructible(this);
+		}
+	}
+	~InstanceObject() override; // runs __destruct__ on a copy of the fields (src/vm_ops.cpp)
 	void breakCycles() override { auto t_ = std::move(fields); }
 	string toString() const { return "<instance of '" + klass->name + "'>"; }
 };
@@ -610,7 +630,15 @@ inline Value Value::BigInt(std::vector<uint32_t> chunks, bool isNegative) {
 	v.ref = std::make_shared<BigIntObject>(chunks, isNegative);
 	return v;
 }
+// the result of BigInt arithmetic: a value that fits 64 bits is a plain int again (so `big - big` can go into an int() variable)
 inline Value Value::BigInt(std::shared_ptr<BigIntObject> obj) {
+	if (obj->chunks.size() <= 2) {
+		uint64_t mag = obj->chunks[0] | (obj->chunks.size() > 1 ? (uint64_t)obj->chunks[1] << 32 : 0);
+		if (!obj->isNegative && mag <= (uint64_t)INT64_MAX)
+			return Value::Int((long long)mag);
+		if (obj->isNegative && mag <= (uint64_t)INT64_MAX + 1)
+			return Value::Int((long long)(0 - mag));
+	}
 	Value v;
 	v.type = ValueType::BIGINT;
 	v.ref = obj;
@@ -1466,6 +1494,7 @@ struct Local {
 	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked
 };
 struct ExceptionHandler {
+	Chunk *chunk = nullptr; // where catchAddress points: a thrown Warning looks ahead at the OP_CATCH list there
 	int catchAddress;
 	int finallyAddress;
 	int stackDepth;
@@ -1487,7 +1516,9 @@ struct OperandTypeError : std::runtime_error {
 };
 [[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col);
 void requireOrderable(const Value &a, const Value &b, int line, int col);
-void printWarning(const LangError &w); // a Warning is printed and execution continues
+void printWarning(const LangError &w); // a Warning: thrown if an enclosing try catches it, else printed and execution continues
+void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
+bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
 long long rangeLength(const RangeObject *r);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
