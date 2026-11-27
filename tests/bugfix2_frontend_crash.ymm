@@ -1,0 +1,4 @@
+~ a built-in error crash shows what it means and points at the failing call
+define function main(): {
+   print(int("x1"))
+}

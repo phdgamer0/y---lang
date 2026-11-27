@@ -880,14 +880,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	case StmtType::MULTI_LET: {
 		auto m = static_cast<MultiLetStmt *>(s);
 		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
-		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || !specAt(i)); }; // a typed name without a value is not locked yet
+		vector<char> hasDef(m->values.size(), 0); // `let x: int(7), y: str("s")`: the declared default is the value
+		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || hasDef[i] || !specAt(i)); }; // a typed name without a value is not locked yet
 		for (size_t i = 0; i < m->values.size(); i++) {
 			Expr *val = m->values[i];
 			if (val)
 				compileWithMode(val, val->line, val->col);
+			else if (specAt(i) && compileSpecDefault(specAt(i).get(), m->line, m->col))
+				hasDef[i] = 1;
 			else
 				emitByte(OpCode::OP_NOTYPE, m->line, m->col);
-			if (val && specAt(i))
+			if ((val || hasDef[i]) && specAt(i))
 				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
 			if (scopeDepth > 0 && (m->isConsts[i] || lockAt(i))) { // a local's flags are set on its value, right after it is computed
 				emitByte(OpCode::OP_SET_FLAGS, m->line, m->col);
@@ -1881,9 +1884,13 @@ void ByteCodeCompiler::compile(Expr *e) {
 				}
 				const CompClause &cl = clauses[ci];
 				if (!cl.var.empty()) {
+					size_t comma = cl.var.find(','); // `for k, v in d`: the dictionary's entries, as in the loop statement
+					bool two = comma != string::npos;
 					compile(cl.iterable);
-					emitByte(OpCode::OP_TO_STREAM, comp->line, comp->col);
+					emitByte(two ? OpCode::OP_UNPACK_DICT : OpCode::OP_TO_STREAM, comp->line, comp->col);
 					addLocal("");
+					if (two)
+						addLocal("");
 					emitConstant(Value::Int(0), comp->line, comp->col);
 					addLocal("");
 					int startAddr = (int)chunk->code.size();
@@ -1891,19 +1898,23 @@ void ByteCodeCompiler::compile(Expr *e) {
 					int exitJump = (int)chunk->code.size();
 					chunk->write(0xff, comp->line, comp->col);
 					chunk->write(0xff, comp->line, comp->col);
-					chunk->write(1, comp->line, comp->col);
+					chunk->write(two ? 2 : 1, comp->line, comp->col);
 					chunk->write(0x80, comp->line, comp->col); // share the element: the expression only reads it
 					chunk->write(0, comp->line, comp->col);
 					beginScope();
-					addLocal(cl.var);
+					if (two) {
+						addLocal(cl.var.substr(0, comma));
+						addLocal(cl.var.substr(comma + 1));
+					} else
+						addLocal(cl.var);
 					emitClause(ci + 1);
 					endScope(comp->line, comp->col);
 					emitLoop(startAddr, comp->line, comp->col);
 					patchJump(exitJump);
-					emitByte(OpCode::OP_POP, comp->line, comp->col);
-					emitByte(OpCode::OP_POP, comp->line, comp->col);
-					locals.pop_back();
-					locals.pop_back();
+					for (int k = 0; k < (two ? 3 : 2); k++) {
+						emitByte(OpCode::OP_POP, comp->line, comp->col);
+						locals.pop_back();
+					}
 				} else {
 					compile(cl.cond);
 					int filterJump = emitJump(OpCode::OP_JUMP_IF_FALSE, comp->line, comp->col);

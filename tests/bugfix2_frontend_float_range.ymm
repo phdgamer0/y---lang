@@ -1,0 +1,9 @@
+~ no-compile: a float literal out of range, a malformed number and a recursive macro are compile errors
+<<replace>> "A" with "B"
+<<replace>> "B" with "A"
+define function main(): {
+   print(1e400)
+   print(1e)
+   let x = A + 1
+   print(x)
+}

@@ -892,6 +892,16 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 
+								if (!foundItem && (obj.type == ValueType::INT || obj.type == ValueType::FLOAT || obj.type == ValueType::BOOL || obj.type == ValueType::BIGINT) &&
+									 name != "base" && name != "adress") { // numbers have no fields and only these two methods
+									LangError err = AttributeError(string(typeName(obj.type)) + "() has no attribute '" + name + "'", line, col);
+									string guess = closestMatch(name, {"base", "adress"});
+									if (!guess.empty())
+										err.help("did you mean '" + guess + "'?");
+									else
+										err.help("numbers have no fields or methods besides base()");
+									throw err;
+								}
 								if (!foundItem) {
 									Value boundObj = obj;
 									std::string boundName = name;
@@ -1203,7 +1213,7 @@ void VM::run(Chunk &chunk) {
 							stack.erase(stack.end() - argCount, stack.end());
 							auto native =
 								static_cast<NativeFunctionObject *>(callee.ref.get());
-							Value result = native->func(args, line, 0);
+							Value result = native->func(args, line, col);
 							stack.push_back(result);
 						} else if (callee.type == ValueType::CLASS) {
 							Value instance = Value::Instance(callee);
@@ -1332,13 +1342,24 @@ void VM::run(Chunk &chunk) {
 									auto prevModule = currentLoadingModule;
 									currentLoadingModule = info; // functions compiled now remember this module
 									try {
+										lexErrors.clear();
 										auto tokens = tokenize(info->source);
 										Parser parser(tokens);
 										ByteCodeCompiler moduleCompiler(moduleChunk);
-										while (!parser.isAtEnd()) {
-											Stmt *stmt = parser.parseStmt();
-											moduleCompiler.compileStmt(stmt);
+										// the same strict parse as the main file: any lexer or syntax error stops the import
+										vector<Stmt *> moduleStmts;
+										while (!parser.isAtEnd())
+											if (Stmt *stmt = parser.parseStmtRecovering())
+												moduleStmts.push_back(stmt);
+										if (!lexErrors.empty()) {
+											LangError first = lexErrors.front();
+											lexErrors.clear();
+											throw first;
 										}
+										if (!parser.errors.empty())
+											throw parser.errors.front();
+										for (Stmt *stmt : moduleStmts)
+											moduleCompiler.compileStmt(stmt);
 										moduleCompiler.emitByte(OpCode::OP_NONE, 0, 0);
 										moduleCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
 									} catch (...) {
@@ -2859,7 +2880,11 @@ void VM::run(Chunk &chunk) {
 										for (auto &o : static_cast<OverloadObject *>(existing.ref.get())->overloads)
 											dup = dup || sameSig(o);
 									if (dup)
-										throw NameError("Function '" + name + "' is already defined with the same parameters", line, col);
+									{
+										NameError dupErr("Function '" + name + "' is already defined with the same parameters", line, col);
+										dupErr.kindDoc = "a function was defined twice with the same parameters";
+										throw dupErr;
+									}
 								}
 								if (existing.type == ValueType::FUNCTION || existing.type == ValueType::NATIVE_FUNCTION) {
 									auto ovObj = std::make_shared<OverloadObject>(existing);

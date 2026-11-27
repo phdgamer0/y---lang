@@ -1,0 +1,9 @@
+error[SyntaxError]: Expected expression after '+'
+ --> bugfix2_frontend_badmod.Y:2:12
+  |
+2 | let x = 1 +
+  |            ^
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+
+Program crashed: error code -2000100, process exit status 1
+rc=1

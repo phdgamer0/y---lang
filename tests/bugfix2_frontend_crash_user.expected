@@ -1,0 +1,9 @@
+error[AppError]: boom
+ --> bugfix2_frontend_crash_user.Y:4:4  in main()
+  |
+4 |    throw AppError, "boom"
+  |    ^^^^^
+  = note: AppError (code -1000000) inherits Error
+
+Program crashed: error code -1000000, process exit status 1
+rc=1

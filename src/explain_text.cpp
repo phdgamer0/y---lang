@@ -2369,6 +2369,31 @@ Correct the branch, or drop the condition:
         println(r)
     }
 )TXT"},
+		{"nested-function-clash", R"TXT(A function defined inside another function has the same name as a function
+defined at the top level of the file. A nested function is local to the function around
+it, so the two cannot be overloads of each other, and a call by that name would be
+unclear to the reader. ymm reports this as an error and the program does not start.
+(A duplicate top-level definition is reported as duplicate-definition, W0011.)
+
+Example:
+    define function speak(): { return "global" }
+    define function main(): {
+        define function speak(n): { return n }
+        println(speak(1))
+    }
+
+ymm says: nested function 'speak' has the same name as a global function
+
+How to fix:
+Give the nested function its own name, or move it to the top level, where functions
+with different parameters are overloads:
+    define function speak(): { return "global" }
+    define function speak(n): { return n }
+    define function main(): {
+        println(speak(1), speak())
+    }
+Methods of a class are not affected: a method may share its name with a function.
+)TXT"},
 		{"negative-step-range", R"TXT(A literal range whose bounds make it empty: `5..1` goes from 5 up to 1 and has no
 elements, so a loop over it never runs. `..` excludes the end, `...` includes it.
 

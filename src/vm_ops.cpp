@@ -456,7 +456,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		if (nativeObj) {
 			vector<Value> args(stack.end() - argCount, stack.end());
 			stack.erase(stack.end() - argCount, stack.end());
-			stack.push_back(nativeObj->func(args, line, 0));
+			stack.push_back(nativeObj->func(args, line, col));
 			return;
 		}
 		{ // common call: positional arguments that already fit; bind them where they lie on the stack
@@ -532,7 +532,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		};
 		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
 			ValueType got = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type;
-			return TypeError("Type mismatch for '" + p.name + "': expected " + typeSpecName(p.type) + ", got " + typeSpecName(got), line, col);
+			return TypeError("Type mismatch for '" + p.name + "': expected " + (p.spec && !p.spec->className.empty() ? p.spec->str() : typeSpecName(p.type)) + ", got " + typeSpecName(got), line, col);
 		};
 		// *args / **kwargs elements are checked one by one
 		auto checkElement = [&](Value &v, const ParamSpec &p) {
@@ -648,7 +648,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
 				// in `int()|@list()` only the @ alternative aliases; the others get their own copy
-				if (!alt->isRef && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
+				if (!alt->isRef && p.mode != CopyMode::REF && argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe())
 					argVal = shallowCopy(*argVal.get_ptr_safe());
 				if (alt->isConst)
 					argVal.isConst = true;
@@ -1826,6 +1826,17 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 	}
 	if (!baseFits(x.type, a.base))
 		return nullptr;
+	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors
+		auto *k = x.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(x.ref.get())->klass : nullptr;
+		bool ok = false;
+		if (k)
+			for (auto *m : k->mro)
+				ok = ok || m->name == a.className;
+		if (k && k->name == a.className)
+			ok = true;
+		if (!ok)
+			return nullptr;
+	}
 	if (a.args.empty())
 		return &a;
 	switch (x.type) {

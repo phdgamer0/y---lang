@@ -2,12 +2,19 @@
 #ifndef YLANG_PARSER_HPP
 #define YLANG_PARSER_HPP
 #include "ast.hpp"
+#include <set>
 class Parser {
 	vector<Token> &tokens;
 	size_t pos = 0;
 	bool allowGT = true;
 	int classDepth = 0;
 	int scopeDepth = 0;
+	std::set<string> classNames; // `define class X` seen anywhere in the tokens: X is usable as a type
+
+ public:
+	bool anyClassType = false; // loading saved type text: any unknown name is a class
+
+ private:
 
  public:
 	bool isReplMode = false;

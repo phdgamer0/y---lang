@@ -1,0 +1,26 @@
+~ frontend: two-variable comprehension, @ parameters with element types, number attributes, try forms, lints
+define function fill1(@xs: list()[int()]): { xs.append(1) }
+define function fill2(@xs: list[int]): { xs.append(2) }
+define function fill3(@xs: list[int] | None): { xs.append(3) }
+define function pick(): { return 9 }
+define function never_called(): { 
+   switch pick(): {
+      case 1 then do: { print("one") }
+      case 1 then do: { print("uno") }
+      default do: { print("other") }
+   }
+}
+define function main(): {
+   let a = []
+   fill1(@a)
+   fill2(@a)
+   fill3(@a)
+   print(a)
+   let d = {1: 10, 2: 20}
+   print([k + v for k, v in d])
+   print({v: k for k, v in d if k > 1})
+   print([i * 100 + k + v for i in [1, 2] for k, v in d])
+   let n = 5
+   try: { print(n.foo) } catch AttributeError as e do: { print(e.message) }
+   try: { print(n.bas) } catch AttributeError as e do: { print(e.message) }
+}

@@ -1,0 +1,5 @@
+~ a user-defined error crash shows its inheritance chain
+define class AppError: inherits Error: { #public: #private: #protected: }
+define function main(): {
+   throw AppError, "boom"
+}

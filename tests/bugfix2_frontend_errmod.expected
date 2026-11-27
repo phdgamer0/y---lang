@@ -1,0 +1,9 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix2_frontend_errmod.Y:2:1
+  |
+2 | define class AppError: inherits Error: { #public: #private: #protected: }
+  | ^^^^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: bugfix2_frontend_errmod.Y (1 warning)
+rc=0

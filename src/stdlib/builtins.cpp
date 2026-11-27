@@ -230,7 +230,7 @@ void Interpreter::registerBuiltins() {
 		return Value::None();
 	}),
 		false);
-	env->set("int", Value::Native([this](const vector<Value> &args, int l, int c) {
+	NativeFunc intFn = [this](const vector<Value> &args, int l, int c) {
 		checkArgs("int", args, 0, 1, l, c);
 		if (args.empty())
 			return Value::Int(0);
@@ -277,6 +277,14 @@ void Interpreter::registerBuiltins() {
 		}
 		throw TypeError("Cannot cast '" + valueToString(v) + "' to int", l,
 			c);
+	};
+	env->set("int", Value::Native(intFn), false);
+	env->set("bigint", Value::Native([intFn](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("bigint", args, l, c);
+		Value v = intFn(args, l, c); // same conversions as int(), then widened
+		if (v.type == ValueType::INT)
+			return Value::BigInt(std::make_shared<BigIntObject>(BigIntObject(v.asInt())));
+		return v;
 	}),
 		false);
 	env->set("float", Value::Native([this](const vector<Value> &args, int l, int c) {

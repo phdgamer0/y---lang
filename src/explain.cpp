@@ -47,6 +47,7 @@ const std::vector<LintInfo> &lintTable() {
 		{"loop-variable-reassigned", "the loop variable of a for-each is overwritten in the body"},
 		{"identical-branches", "both branches of a ternary are the same expression"},
 		{"negative-step-range", "a literal range whose bounds make it empty"},
+		{"nested-function-clash", "a nested function has the name of a global function"},
 	};
 	return table;
 }

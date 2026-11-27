@@ -9,8 +9,11 @@ struct Linter {
 	std::vector<Diagnostic> out;
 	std::unordered_set<string> globals, builtins;
 	std::unordered_map<string, std::vector<string>> classParent; // parents of each class in the program
+	int funcDepth = 0;		// inside a function body: a `define function` here is a nested function
+	bool methodNext = false; // the next statement is a class member
 	std::unordered_map<string, int> funcLine;				// top-level functions: where each is defined
 	std::unordered_set<string> letGlobals;				// top-level `let` names seen so far (for redeclarations)
+	bool fileImport = false; // `import "f.ymm"`: its error classes are unknown to the linter
 	bool dynamicNames = false;							// `import *`: names can appear from anywhere
 	std::unordered_set<string> importedNames;		// `import X from "file.ymm"`: could be an error class the linter cannot see
 	std::unordered_set<string> topClasses;				// classes of the program (Class.sort() is not a collection method)
@@ -440,14 +443,20 @@ struct Linter {
 			auto c = static_cast<CompExpr *>(e);
 			expr(c->iterable);
 			pushScope();
-			declare(c->varName, e->line, e->col, false);
+			for (size_t b = 0, cm; b != string::npos; b = cm == string::npos ? cm : cm + 1) { // "k,v": two loop variables
+				cm = c->varName.find(',', b);
+				declare(c->varName.substr(b, cm == string::npos ? cm : cm - b), e->line, e->col, false);
+			}
 			expr(c->filter);
 			for (auto &cl : c->rest) {
 				if (cl.var.empty())
 					expr(cl.cond);
 				else {
 					expr(cl.iterable);
-					declare(cl.var, e->line, e->col, false);
+					for (size_t b = 0, cm; b != string::npos; b = cm == string::npos ? cm : cm + 1) {
+						cm = cl.var.find(',', b);
+						declare(cl.var.substr(b, cm == string::npos ? cm : cm - b), e->line, e->col, false);
+					}
 				}
 			}
 			expr(c->expression);
@@ -621,7 +630,9 @@ struct Linter {
 		if (bare && valued)
 			warn("inconsistent-return", "this `return` gives no value, but other returns of the function do", bare->line, bare->col,
 				"a bare return gives None to the caller; return a value on every path, or on none");
+		funcDepth++;
 		block(body, false);
+		funcDepth--;
 		popScope();
 		scopes = std::move(outer);
 	}
@@ -793,8 +804,13 @@ struct Linter {
 				continue;
 			}
 			string name = s->type == StmtType::FUNC ? static_cast<FuncStmt *>(s)->name : static_cast<ClassStmt *>(s)->name;
-			warn("duplicate-definition", "'" + name + "' is defined twice" + (s->type == StmtType::FUNC ? " with the same parameters" : ""), s->line, s->col,
-				"the earlier definition on line " + std::to_string(it->second) + " is silently replaced" + (name == "main" ? "; a program has one main()" : "; remove one or rename it"), "", name);
+			bool isFunc = s->type == StmtType::FUNC;
+			warn("duplicate-definition", "'" + name + "' is defined twice" + (isFunc ? " with the same parameters" : ""), s->line, s->col,
+				isFunc ? "the earlier definition is on line " + std::to_string(it->second) + (name == "main" ? "; a program has one main()" : "; remove one, or give the two different parameters (an overload)")
+						 : "the earlier definition on line " + std::to_string(it->second) + " is silently replaced; remove one or rename it",
+				"", name);
+			if (isFunc) // the program would stop with a NameError on startup anyway
+				out.back().severity = Severity::Error;
 		}
 		for (Stmt *s : program)
 			if (s && !anchor)
@@ -839,7 +855,7 @@ struct Linter {
 			for (auto v : ml->values)
 				expr(v);
 			for (auto &n : ml->names)
-				declare(n, s->line, s->col, true);
+				declare(n, s->line, s->col, true, false, true);
 			break;
 		}
 		case StmtType::ASSIGN: {
@@ -896,6 +912,13 @@ struct Linter {
 		}
 		case StmtType::FUNC: {
 			auto f = static_cast<FuncStmt *>(s);
+			bool isMethod = methodNext;
+			methodNext = false;
+			if (!isMethod && funcDepth > 0 && funcLine.count(f->name)) {
+				warn("nested-function-clash", "nested function '" + f->name + "' has the same name as a global function", s->line, s->col,
+					"rename the nested function; the global one on line " + std::to_string(funcLine[f->name]) + " would get an extra overload", "", f->name);
+				out.back().severity = Severity::Error;
+			}
 			declare(f->name, s->line, s->col, false, true);
 			if (!scopes.empty())
 				scopes.back()[f->name].isFunc = true;
@@ -932,8 +955,11 @@ struct Linter {
 				for (auto *st : *body)
 					if (st && st->type == StmtType::LET) // static fields are read as Class.name, never bare
 						expr(static_cast<LetStmt *>(st)->value);
-					else if (st)
+					else if (st) {
+						methodNext = true; // a method may share a global function's name
 						stmt(st);
+						methodNext = false;
+					}
 			popScope();
 			break;
 		}
@@ -1025,6 +1051,41 @@ struct Linter {
 		case StmtType::SWITCH: {
 			auto sw = static_cast<SwitchStmt *>(s);
 			expr(sw->target);
+			{ // two arms with the same literal: the second can never run
+				std::vector<std::pair<int, string>> seenVals;
+				for (auto &c : sw->cases) {
+					string key;
+					if (c.value && c.value->type == ExprType::NUMBER)
+						key = "n" + std::to_string(static_cast<NumberExpr *>(c.value)->val);
+					else if (c.value && c.value->type == ExprType::STRING)
+						key = "s" + static_cast<StringExpr *>(c.value)->val;
+					else if (c.value && c.value->type == ExprType::BOOL)
+						key = static_cast<BoolExpr *>(c.value)->value ? "bt" : "bf";
+					if (key.empty())
+						continue;
+					bool dup = false;
+					for (auto &sv : seenVals)
+						if (sv.second == key) {
+							warn("duplicate-case", "this case value already appears on line " + std::to_string(sv.first), c.value->line, c.value->col,
+								"the first matching case wins, so this body never runs; remove it or change the value");
+							dup = true;
+							break;
+						}
+					if (!dup)
+						seenVals.push_back({c.value->line, key});
+				}
+			}
+			std::unordered_set<string> tn;
+			bool targetCall = false;
+			collectNames(sw->target, tn, targetCall);
+			if (targetCall && !sw->cases.empty()) { // a call is evaluated again each time: only leaving the switch stops it
+				bool leaves = exitsOrChanges(sw->defaultBody, {}, false);
+				for (auto &c : sw->cases)
+					leaves = leaves || exitsOrChanges(c.body, {}, false);
+				if (!leaves)
+					warn("switch-without-exit", "no case or default body leaves this switch, so it repeats while a case matches", s->line, s->col,
+						"a switch matches again after each body: end a body with `break` or `return`");
+			}
 			for (auto &c : sw->cases) {
 				expr(c.value);
 				block(c.body);
@@ -1043,7 +1104,7 @@ struct Linter {
 				for (auto &type : c.types) {
 					if (importUse.count(type))
 						importUse[type].used = true;
-					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !importedNames.count(type) && !globals.count(type) && !lookedUp(type)) {
+					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !fileImport && !importedNames.count(type) && !globals.count(type) && !lookedUp(type)) {
 						std::vector<string> names;
 						for (auto &info : builtinErrorTypes())
 							names.push_back(info.name);
@@ -1118,6 +1179,8 @@ struct Linter {
 				importedNames.insert(sym);
 				declare(sym, s->line, s->col, false);
 			}
+			if (im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0)
+				fileImport = true; // `import "f.ymm"`: its error classes can be caught by name
 			string lib = libShortName(im->libName);
 			declare(lib, s->line, s->col, false);
 			if (lib == "Vector")
@@ -1183,6 +1246,8 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 				l.importedNames.insert(sym);
 				l.globals.insert(sym);
 			}
+			if (im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0)
+				l.fileImport = true;
 			string lib = Linter::libShortName(im->libName);
 			static const std::unordered_set<string> pureModules = {"Math", "Random", "Time", "System", "Os", "Regex", "Serial", "FileStream", "Vector"};
 			if (pureModules.count(im->libName)) { // other modules may be imported for what loading them does

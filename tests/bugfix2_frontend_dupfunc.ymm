@@ -1,0 +1,4 @@
+~ no-compile: a function defined twice with the same parameters is a compile error
+define function speak(): { print(1) }
+define function speak(): { print(2) }
+define function main(): { speak() }

@@ -1,0 +1,9 @@
+error[duplicate-definition]: 'speak' is defined twice with the same parameters
+ --> bugfix2_frontend_dupfunc.Y:3:1
+  |
+3 | define function speak(): { print(2) }
+  |                 ^^^^^
+  = help: the earlier definition is on line 2; remove one, or give the two different parameters (an overload)
+
+error: could not compile bugfix2_frontend_dupfunc.Y (1 error)
+rc=1
