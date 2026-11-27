@@ -25,7 +25,7 @@ Removes the first occurrence of \fBval\fR. Throws ValueError if not found.
 Removes all elements from the list.
 .TP
 \fBextend(iterable)\fR -> list()
-Appends all elements from another list, set, or range.
+Appends all elements from another list, set, tuple, vector or range (in place).
 .SH "SEARCHING & SORTING"
 .TP
 \fBcount(val)\fR -> int()
@@ -49,7 +49,7 @@ Performs mathematical aggregations on numeric lists. min() and max() work on str
 .SH "UTILITIES"
 .TP
 \fBflatten()\fR -> list()
-Recursively flattens nested lists.
+Recursively flattens nested lists, in place.
 .TP
 \fBchunk(size)\fR -> list()
 Splits the list into smaller sub-lists of \fBsize\fR.
@@ -58,7 +58,7 @@ Splits the list into smaller sub-lists of \fBsize\fR.
 Rotates elements by \fBn\fR positions.
 .TP
 \fBunique()\fR -> list()
-Removes duplicates.
+Removes duplicates, in place (keeps the first of each).
 .TP
 \fBjoin([sep=""])\fR -> string()
 Joins elements into a string.

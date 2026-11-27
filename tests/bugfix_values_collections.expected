@@ -6,11 +6,11 @@ ABC abcd abc
 DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
 [1, 2, 3]
 [1, 2, 3, NoType, NoType]
-RuntimeWarning: Redundant reserve() call: the requested capacity is already allocated.
+RuntimeWarning: reserve() has no effect: the container already has at least the requested capacity
 [1, 2, 3, NoType, NoType]
 DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
 abc
-RuntimeWarning: Redundant reserve() call: the requested capacity is already allocated.
+RuntimeWarning: reserve() has no effect: the container already has at least the requested capacity
 abc 3
 true false true false
 true true false true

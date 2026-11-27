@@ -139,13 +139,13 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			compile(idx->base);
 			compile(idx->index);
 			emitByte(OpCode::OP_INVOKE, delStmt->line, delStmt->col);
-			chunk->write((uint8_t)chunk->addConstant(Value::String("pop")), delStmt->line, delStmt->col);
+			chunk->write((uint8_t)chunk->addConstant(Value::String("__delete__")), delStmt->line, delStmt->col);
 			chunk->write((uint8_t)1, delStmt->line, delStmt->col);
 			emitByte(OpCode::OP_POP, delStmt->line, delStmt->col);
 			break;
 		} else if (auto get = dynamic_cast<GetExpr *>(delStmt->target)) {
 			compile(get->object);
-			emitIdentifier(OpCode::OP_REF_PROPERTY, get->name, delStmt->line, delStmt->col);
+			emitIdentifier(OpCode::OP_REF_PROPERTY, "\x01" + get->name, delStmt->line, delStmt->col); // \x01: the field must exist
 		}
 		/*else if (auto own = dynamic_cast<OwnershipExpr*>(delStmt->target))
 		{ compile(own->expr); emitByte(OpCode::OP_)
@@ -1124,8 +1124,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			compile(fe->collections[0]);
 			emitByte(dictRefValues ? OpCode::OP_UNPACK_DICT_REF : OpCode::OP_UNPACK_DICT, fe->line, fe->col);
 		} else {
-			for (auto col : fe->collections) {
+			for (size_t ci = 0; ci < fe->collections.size(); ci++) {
+				auto col = fe->collections[ci];
 				compile(col);
+				if (ci < fe->isRef.size() && fe->isRef[ci]) { // `for @v in d` is refused at run time when the collection is a dict
+					emitIdentifier(OpCode::OP_GET_VAR, "__forref_check", fe->line, fe->col);
+					emitByte(OpCode::OP_CALL, fe->line, fe->col);
+					chunk->write((uint8_t)1, fe->line, fe->col);
+				}
 				emitByte(OpCode::OP_TO_STREAM, fe->line, fe->col);
 				pushTemp();
 			}

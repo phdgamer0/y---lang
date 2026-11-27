@@ -17,14 +17,13 @@ sort([reverse_sort=false, modify_original=true, custom_lambda=None]) -> string()
 TRANSFORMATIONS & FORMATTING
 ────────────────────────────────────────────────────────────────────────────
 
-base(n) -> string()               - (Works if string parses as number? No, base is for int/float, but sometimes used).
 capitalize([modify_original=true]) -> string()
                                   - Capitalizes the first character of the string.
 casefold([modify_original=true]) -> string()
                                   - Returns a lowercase string suitable for caseless comparisons.
 center(width, [fillchar=' ', modify_original=true]) -> string()
                                   - Centers the string within the given width using fillchar.
-chars([start=0, end=-1]) -> list() - Returns a list of characters (substrings of length 1).
+chars([start=0, end=length]) -> list() - Returns a list of characters (substrings of length 1); a negative end counts from the end and is exclusive, as in slices.
 ljust(width, [fillchar=' ', modify_original=true]) -> string()
                                   - Left-justifies the string in a field of given width.
 lower([modify_original=true]) -> string()

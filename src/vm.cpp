@@ -37,7 +37,7 @@ static std::string replRepr(const Value &v) {
 	case ValueType::LIST: return "[" + join(static_cast<ListObject *>(v.ref.get())->elements) + "]";
 	case ValueType::TUPLE: {
 		auto &e = static_cast<TupleObject *>(v.ref.get())->elements;
-		return e.empty() ? "(,)" : "(" + join(e) + (e.size() == 1 ? ",)" : ")");
+		return e.empty() ? "()" : "(" + join(e) + (e.size() == 1 ? ",)" : ")");
 	}
 	default: return valueToString(v);
 	}
@@ -511,6 +511,8 @@ void VM::run(Chunk &chunk) {
 				throw ConstError("Cannot assign to const variable",
 					line, col);
 			if (slotVal.isLocked && slotVal.type != newVal.type && !(slotVal.type == ValueType::BIGINT && newVal.type == ValueType::INT)) {
+				if (slotVal.type == ValueType::INT && newVal.type == ValueType::BIGINT)
+					throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 				throw TypeError(
 					"Cannot change type of locked variable: it holds " + typeSpecName(slotVal.type) + ", got " + typeSpecName(newVal.type), line, col);
 			}
@@ -942,6 +944,9 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
+						const bool mustExist = !name.empty() && name[0] == '\x01'; // `delete obj.f` marks the name
+						if (mustExist)
+							name.erase(0, 1);
 						Value obj = pop();
 						const bool refConst = isConstView(obj);
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
@@ -957,6 +962,8 @@ void VM::run(Chunk &chunk) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
 							if (instance->fields.find(name) == instance->fields.end()) {
+								if (mustExist)
+									throw AttributeError("Cannot delete '" + name + "': " + instance->klass->name + " has no field '" + name + "'", line, col);
 								instance->fields[name] = Value::None();
 							}
 							stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
@@ -1634,6 +1641,7 @@ void VM::run(Chunk &chunk) {
 						std::shared_ptr<HeapObject> owner = base.ref;
 						if (base.type == ValueType::LIST) {
 							auto *list = static_cast<ListObject *>(base.ref.get());
+							if (index.type == ValueType::FLOAT) throw TypeError("List index must be an integer", line, col);
 							long long idx = index.asInt();
 							if (idx < 0)
 								idx += (long long)list->elements.size();
@@ -2364,7 +2372,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater__", "__less__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result = lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 2, result)) result = lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2394,7 +2402,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 3, result)) result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2424,7 +2432,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less__", "__greater__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result = lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 0, result)) result = lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2454,7 +2462,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 1, result)) result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2616,6 +2624,8 @@ void VM::run(Chunk &chunk) {
 						}
 						if (v.type == ValueType::INT) {
 							stack.push_back(Value::Int(~v.iVal));
+						} else if (v.type == ValueType::BOOL) {
+							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
 							throw std::runtime_error("Bitwise NOT on BigInt is not supported");
 						} else {
@@ -2695,7 +2705,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
 										found = true;
 										break;
 									}
@@ -2750,7 +2760,7 @@ void VM::run(Chunk &chunk) {
 								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
 																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
 								for (const auto &item : els) {
-									if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
+									if (item.strictEquals(lhs) || (rhs.type == ValueType::VECTOR && item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
 										found = true;
 										break;
 									}
@@ -3544,7 +3554,7 @@ void VM::run(Chunk &chunk) {
 									base = Value::NoType();
 									DISPATCH();
 								}
-								if (!index.isNumber())
+								if (!index.isNumber() || index.type == ValueType::FLOAT)
 									throw TypeError("List index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -3566,7 +3576,7 @@ void VM::run(Chunk &chunk) {
 								dict->items[index] = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
-								if (!index.isNumber())
+								if (!index.isNumber() || index.type == ValueType::FLOAT)
 									throw TypeError("String index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -3578,7 +3588,7 @@ void VM::run(Chunk &chunk) {
 								str->value[idx] = val.asString()[0];
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());
-								if (!index.isNumber())
+								if (!index.isNumber() || index.type == ValueType::FLOAT)
 									throw TypeError("Vector index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -4068,7 +4078,7 @@ void VM::run(Chunk &chunk) {
 							throw ConstError("Cannot delete a const value", line, col);
 						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
 							if (dr->dict)
-								dr->dict->items.erase(dr->key);
+								{ dr->dict->items.erase(dr->key); ++dr->dict->gen; }
 							stack.push_back(Value::None());
 							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
 							DISPATCH();

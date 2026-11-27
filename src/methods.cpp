@@ -111,6 +111,32 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// 	targetPtr = temp;
 	// 	return Value::None();
 	// }
+	if (m->method == "__delete__") { // `delete x[i]`: the element or key goes away
+		string kind = string(typeName(target.type)) + "()";
+		if (target.isConst || isConstView)
+			error("Cannot delete from a const " + kind, "ConstError");
+		Value key = eval(m->args[0]);
+		if (target.type == ValueType::LIST) {
+			auto &elems = static_cast<ListObject *>(target.ref.get())->elements;
+			if (key.type != ValueType::INT)
+				error("delete needs an integer list index", "TypeError");
+			long long idx = key.asInt(), n = (long long)elems.size();
+			if (idx < 0)
+				idx += n;
+			if (idx < 0 || idx >= n)
+				error("Cannot delete index " + valueToString(key) + ": the list has " + std::to_string(n) + " elements", "IndexError");
+			elems.erase(elems.begin() + idx);
+			return Value::None();
+		}
+		if (target.type == ValueType::DICT) {
+			auto *d = static_cast<DictObject *>(target.ref.get());
+			if (!d->items.erase(key))
+				error("Cannot delete key " + valueToString(key) + ": it is not in the dictionary", "KeyError");
+			++d->gen;
+			return Value::None();
+		}
+		error("Cannot delete an element of a " + kind + (target.type == ValueType::TUPLE || target.type == ValueType::RANGE || target.type == ValueType::STRING ? " (it cannot change)" : ""), target.type == ValueType::TUPLE ? "ConstError" : "TypeError");
+	}
 	if (m->method == "adress") {
 		if (!m->args.empty())
 			error("adress() takes no arguments", "ArgumentError");
@@ -280,7 +306,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() <= val->elements.capacity())
-				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
+				return warnAndReturn(RuntimeWarning("reserve() has no effect: the container already has at least the requested capacity", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
 		}
@@ -294,7 +320,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
 			if (v.asInt() <= val->value.capacity())
-				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
+				return warnAndReturn(RuntimeWarning("reserve() has no effect: the container already has at least the requested capacity", m->line, m->col));
 			val->value.reserve(v.asInt());
 			break;
 		}
@@ -322,20 +348,22 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
-			if (v.asInt() < (long long)val->elements.size())
-				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
+			bool shrinks = v.asInt() < (long long)val->elements.size();
 			if (v.asInt() > (long long)val->elements.size())
 				checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
 			val->elements.resize(v.asInt());
+			if (shrinks) // warn after the work: a caught Warning must not undo the shrink
+				return warnAndReturn(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			break;
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
-			if (v.asInt() < (long long)val->value.size())
-				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
+			bool shrinks = v.asInt() < (long long)val->value.size();
 			val->value.resize(v.asInt());
+			if (shrinks)
+				return warnAndReturn(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			break;
 		}
 		default: {
@@ -627,7 +655,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "chars") {
 			auto *str = static_cast<StringObject *>(target.ref.get());
 			int start = 0;
-			int end = -1;
+			int end = INT_MAX;
 			if (m->args.size() >= 1)
 				start = eval(m->args[0]).asInt();
 			if (m->args.size() >= 2)
@@ -954,7 +982,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					error("split() delimiter must be a string", "TypeError");
 				delimiter = delimVal.asString();
 			}
-			vector<string> parts = split(target.asString(), delimiter);
+			vector<string> parts = delimiter.empty() ? chars(target.asString()) : split(target.asString(), delimiter);
 			vector<Value> resultList;
 			resultList.reserve(parts.size());
 			for (const auto &part : parts)
@@ -1745,6 +1773,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "clear") {
 			checkConst();
 			d->items.clear();
+			++d->gen;
 			return Value::None();
 		}
 		if (m->method == "update") {
@@ -1772,14 +1801,16 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				auto it = d->items.begin();
 				Value val = it->second;
 				d->items.erase(it);
+				++d->gen;
 				return val;
 			} else {
 				Value key = eval(m->args[0]);
 				auto it = d->items.find(key);
 				if (it == d->items.end())
-					error("KeyError: " + valueToString(key), "KeyError");
+					error("Key " + valueToString(key) + " is not in the dictionary", "KeyError");
 				Value val = it->second;
 				d->items.erase(it);
+				++d->gen;
 				return val;
 			}
 		}
@@ -2165,8 +2196,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					return BigIntObject::sub(a, b);
 				return Value::Float(a.asFloat() - b.asFloat());
 			};
-			if (dim == 1)
-				return Value::Int(0);
+			if (dim < 2)
+				error("The cross product is only defined for 2D and 3D vectors", "ValueError");
 			else if (dim == 2) {
 				Value term1 = safeMul(v->elements[0], v2->elements[1]);
 				Value term2 = safeMul(v->elements[1], v2->elements[0]);

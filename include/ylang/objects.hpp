@@ -232,6 +232,7 @@ struct TupleObject : HeapObject {
 struct DictObject : HeapObject {
 	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
+	unsigned gen = 0;						  // bumped when a key is removed: references to the old entries stay dead
 	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
@@ -241,6 +242,7 @@ struct DictObject : HeapObject {
 };
 struct PairedObject : HeapObject {
 	std::vector<std::pair<Value, Value>> pairs;
+	bool plain = false; // made by pair(): an ordinary value, not a keyword-argument pack
 	PairedObject(const std::vector<std::pair<Value, Value>> &p)
 		 : HeapObject(ValueType::PAIRED), pairs(p) {}
 	void breakCycles() override { auto t_ = std::move(pairs); }
@@ -591,10 +593,11 @@ struct PropRefObject : RefObject {
 struct DictRefObject : RefObject {
 	std::shared_ptr<DictObject> dict;
 	Value key;
+	unsigned gen;
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
-		 : dict(d), key(k) {}
+		 : dict(d), key(k), gen(d ? d->gen : 0) {}
 	Value *get_ptr() override {
-		if (!dict)
+		if (!dict || dict->gen != gen)
 			return deadRefTarget();
 		auto it = dict->items.find(key);
 		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
@@ -733,6 +736,7 @@ inline Value Value::Paired(const std::vector<std::pair<Value, Value>> &p) {
 	x.ref = std::make_shared<PairedObject>(p);
 	return x;
 }
+inline bool isKwPack(const Value &v) { return v.type == ValueType::PAIRED && !static_cast<PairedObject *>(v.ref.get())->plain; }
 inline Value Value::Native(NativeFunc f) {
 	Value x;
 	x.type = ValueType::NATIVE_FUNCTION;

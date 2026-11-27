@@ -207,24 +207,30 @@ static bool parseWholeFloat(const std::string &text, double &out) {
 // keyword arguments (`f(a = 1)`) reach natives as pair objects; built-ins take none
 static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c) {
 	for (const auto &a : args)
-		if (a.type == ValueType::PAIRED)
-			throw ArgumentError(std::string(fn) + "() does not take keyword arguments", l, c);
+		if (isKwPack(a))
+			throw UnknownArgumentError(std::string(fn) + "() does not take keyword arguments", l, c);
+}
+
+// keyword check plus arity: Missing/TooManyArgumentsError (hi < 0 means no upper limit)
+static void checkArgs(const char *fn, const vector<Value> &args, size_t lo, long hi, int l, int c) {
+	rejectKeywordArgs(fn, args, l, c);
+	if (args.size() < lo)
+		throw MissingArgumentError(std::string(fn) + "() needs " + (lo == 1 ? "an argument" : std::to_string(lo) + " arguments"), l, c);
+	if (hi >= 0 && args.size() > (size_t)hi)
+		throw TooManyArgumentsError(std::string(fn) + "() takes at most " + std::to_string(hi) + (hi == 1 ? " argument" : " arguments"), l, c);
 }
 
 void Interpreter::registerBuiltins() {
 
 	// ========= CASTING ==========
 	env->set("exit", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("exit", args, l, c);
-		if (args.size() > 1) {
-			throw ArgumentError("exit() takes 1 or 0 argumnet, (exit code)", l, c);
-		}
+		checkArgs("exit", args, 0, 1, l, c);
 		exit(args.empty() ? 0 : args[0].asInt());
 		return Value::None();
 	}),
 		false);
 	env->set("int", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("int", args, l, c);
+		checkArgs("int", args, 0, 1, l, c);
 		if (args.empty())
 			return Value::Int(0);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -245,6 +251,10 @@ void Interpreter::registerBuiltins() {
 			return Value::Int(v.asBool() ? 1 : 0);
 		if (v.type == ValueType::FLOAT) {
 			double d = v.asFloat();
+			if (std::isnan(d))
+				throw ValueError("Cannot convert nan to int", l, c);
+			if (std::isinf(d))
+				throw OverflowError("Cannot convert " + std::string(d < 0 ? "-inf" : "inf") + " to int", l, c);
 			if (d >= (double)LLONG_MIN && d <= (double)LLONG_MAX)
 				return Value::Int((long long)d);
 			std::ostringstream ss;
@@ -269,7 +279,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("float", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("float", args, l, c);
+		checkArgs("float", args, 0, 1, l, c);
 		if (args.empty())
 			return Value::Float(0.0, false);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -305,7 +315,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("bool", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("bool", args, l, c);
+		checkArgs("bool", args, 0, 1, l, c);
 		if (args.empty())
 			return Value::Bool(false);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -324,7 +334,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("string", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("string", args, l, c);
+		checkArgs("string", args, 0, 1, l, c);
 		if (args.empty())
 			return Value::String("");
 		auto mRes = [this](MethodCallExpr *m) {
@@ -364,7 +374,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	// ======== CONSTRUCTOR ========
 	env->set("range", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("range", args, l, c);
+		checkArgs("range", args, 0, 3, l, c);
 		if (args.empty())
 			return Value::Range(0, 0, 1, false, false, false);
 		std::vector<Value> safeArgs = args;
@@ -382,6 +392,9 @@ void Interpreter::registerBuiltins() {
 			if (safeArgs[0].type == ValueType::RANGE)
 				return safeArgs[0];
 		}
+		for (const auto &a : safeArgs)
+			if (a.type != ValueType::INT && a.type != ValueType::FLOAT && a.type != ValueType::BOOL && a.type != ValueType::BIGINT)
+				throw TypeError("range() arguments must be numbers, got " + std::string(typeName(a.type)) + "()", l, c);
 		double start = 0, end = 0, step = 1;
 		bool isFloat = false;
 		auto checkFloat = [&](const Value &v) {
@@ -401,10 +414,13 @@ void Interpreter::registerBuiltins() {
 			checkFloat(safeArgs[2]);
 			step = safeArgs[2].asFloat();
 		}
+		if (step == 0)
+			throw ValueError("range() step must not be zero", l, c);
 		return Value::Range(start, end, step, true, false, isFloat);
 	}),
 		false);
 	env->set("list", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("list", args, l, c);
 		if (args.empty())
 			return Value::List({});
 		if (args.size() == 1) {
@@ -454,8 +470,14 @@ void Interpreter::registerBuiltins() {
 				return Value::List(static_cast<TupleObject *>(src.ref.get())->elements);
 			if (src.type == ValueType::VECTOR)
 				return Value::List(static_cast<VectorObject *>(src.ref.get())->elements);
-			if (src.type == ValueType::LIST)
+			if (src.type == ValueType::LIST) {
+				if (src.isConst) { // inner containers of a const list must not become writable through the copy
+					Value cp = deepCopy(src);
+					cp.isConst = false;
+					return cp;
+				}
 				return Value::List(static_cast<ListObject *>(src.ref.get())->elements);
+			}
 			if (src.type == ValueType::STRING) {
 				std::vector<Value> chars;
 				for (char ch : src.asString())
@@ -477,6 +499,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("set", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("set", args, l, c);
 		std::unordered_set<Value, ValueHash, ValueEqual> elems;
 		if (args.empty())
 			return Value::Set({});
@@ -534,6 +557,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("tuple", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("tuple", args, l, c);
 		if (args.empty())
 			return Value::Tuple({});
 		if (args.size() == 1) {
@@ -637,9 +661,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	// ======= INTROSPECTION =======
 	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("typeof", args, l, c);
-		if (args.size() != 1)
-			throw ArgumentError("typeof() takes exactly one argument", l, c);
+		checkArgs("typeof", args, 1, 1, l, c);
 		switch (args[0].type) {
 		case ValueType::NOTYPE:
 			return Value::String("NoType");
@@ -691,27 +713,17 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("isLocked", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("isLocked", args, l, c);
-		if (args.size() != 1)
-			throw ArgumentError("isLocked() takes exactly one argument",
-				l, c);
+		checkArgs("isLocked", args, 1, 1, l, c);
 		return Value::Bool(args[0].isLocked);
 	}),
 		false);
 	env->set("isConst", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("isConst", args, l, c);
-		if (args.size() != 1)
-			throw ArgumentError("isConst() takes exactly one argument", l,
-				c);
+		checkArgs("isConst", args, 1, 1, l, c);
 		return Value::Bool(args[0].isConst);
 	}),
 		false);
 	env->set("length", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("length", args, l, c);
-		if (args.empty())
-			return Value::Int(0);
-		if (args.size() > 1)
-			throw ArgumentError("length() takes exactly one argument", l, c);
+		checkArgs("length", args, 1, 1, l, c);
 		auto mRes = [this](MethodCallExpr *m) { return this->Resolve_methods(m); };
 		auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 			this->resolveImport(lib, sym, targetEnv);
@@ -737,15 +749,17 @@ void Interpreter::registerBuiltins() {
 		} else if (v.type == ValueType::DICT) {
 			auto *d = static_cast<DictObject *>(v.ref.get());
 			return Value::Int(d->items.size());
+		} else if (v.type == ValueType::PAIRED) {
+			return Value::Int(static_cast<PairedObject *>(v.ref.get())->pairs.size());
 		} else if (v.type == ValueType::RANGE) {
 				return Value::Int(rangeLength(static_cast<RangeObject *>(v.ref.get())));
 		} else {
-			throw TypeError("Object of type " + valueToString(v) + " has no length", l, c);
+			throw TypeError("Object of type " + std::string(typeName(v.type)) + " has no length", l, c);
 		}
 	}),
 		false);
 	env->set("sum", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("sum", args, l, c);
+		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
 		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
 		std::function<void(const Value &)> add = [&](const Value &v) {
@@ -791,9 +805,18 @@ void Interpreter::registerBuiltins() {
 		return total;
 	}),
 		false);
+	env->set("__forref_check", Value::Native([](const vector<Value> &args, int l, int c) {
+		const Value *v = &args[0];
+		while (v->type == ValueType::REFERENCE && v->get_ptr_safe())
+			v = v->get_ptr_safe();
+		if (v->type == ValueType::DICT)
+			throw OwnershipError("Cannot loop over the keys of a dictionary by reference", l, c)
+				.help("a single loop variable gets the keys, which cannot be changed in place; write `for k, @v in d` to change the values");
+		return args[0];
+	}),
+		false);
 	env->set("pair", Value::Native([this](const vector<Value> &args, int l, int c) {
-		if (args.size() != 2)
-			throw ArgumentError("pair() takes exactly two arguments (keys, values)", l, c);
+		checkArgs("pair", args, 2, 2, l, c);
 		auto extract = [&](Value v) -> vector<Value> {
 			if (v.type == ValueType::LIST)
 				return static_cast<ListObject *>(v.ref.get())->elements;
@@ -850,7 +873,9 @@ void Interpreter::registerBuiltins() {
 		for (size_t i = 0; i < count; i++) {
 			finalPairs.push_back({uniqueKeys[i], vals[i]});
 		}
-		return Value::Paired(finalPairs);
+		Value pv = Value::Paired(finalPairs);
+		static_cast<PairedObject *>(pv.ref.get())->plain = true;
+		return pv;
 	}),
 		false);
 	env->set("__format__", Value::Native([](const vector<Value> &args, int l, int c) {
@@ -860,9 +885,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("swap", Value::Native([this](const vector<Value> &args, int l, int c) {
-		rejectKeywordArgs("swap", args, l, c);
-		if (args.size() != 2)
-			throw ArgumentError("swap() takes exactly two arguments", l, c);
+		checkArgs("swap", args, 2, 2, l, c);
 		if (args[0].type != ValueType::REFERENCE ||
 			 args[1].type != ValueType::REFERENCE) {
 			throw TypeError("swap requires references. use swap(@a, @b)", l, c);
@@ -882,6 +905,8 @@ void Interpreter::registerBuiltins() {
 	// max(a, b, ...) or max(collection); `wantMax` picks the direction
 	auto extremum = [this](const char *fn, bool wantMax, const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs(fn, args, l, c);
+		if (args.empty())
+			throw MissingArgumentError(std::string(fn) + "() takes a collection or at least 2 arguments", l, c);
 		vector<Value> items;
 		if (args.size() == 1) {
 			Value src = args[0];
@@ -939,14 +964,17 @@ void Interpreter::registerBuiltins() {
 	// ============ I/O ============
 	// print leaves the cursor on the line; println ends it
 	env->set("print", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("print", args, l, c);
 		return this->nativePrint(args, l, c, false);
 	}),
 		false);
 	env->set("println", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("println", args, l, c);
 		return this->nativePrint(args, l, c, true);
 	}),
 		false);
 	env->set("input", Value::Native([this](const vector<Value> &args, int l, int c) {
+		checkArgs("input", args, 0, 2, l, c);
 		string prompt = "";
 		if (!args.empty())
 			prompt = valueToString(args[0]);
@@ -969,7 +997,11 @@ void Interpreter::registerBuiltins() {
 						throw ValueError("Could not convert input '" + line + "' to float", l, c);
 					return Value::Float(d);
 				} else if (targetType == ValueType::BOOL)
+				{
+					if (line != "true" && line != "false")
+						throw ValueError("Could not convert input '" + line + "' to bool (expected true or false)", l, c);
 					return Value::Bool(line == "true");
+				}
 				else if (targetType == ValueType::LIST || targetType == ValueType::SET || targetType == ValueType::RANGE)
 					throw TypeError("Complex type input not fully supported yet", l, c);
 			}

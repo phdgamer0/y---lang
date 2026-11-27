@@ -1,4 +1,5 @@
 #pragma once
+#include <climits>
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -20,7 +21,7 @@ inline string capitalize(const string &s) {
 	return res;
 }
 
-inline std::vector<std::string> chars(const std::string &s, int begin = 0, int end = -1) {
+inline std::vector<std::string> chars(const std::string &s, int begin = 0, int end = INT_MAX) {
 	std::vector<std::string> result;
 	int len = (int)s.length();
 
@@ -36,11 +37,8 @@ inline std::vector<std::string> chars(const std::string &s, int begin = 0, int e
 		return result; // Start is out of bounds
 
 	// 2. Handle End
-	// Special case: -1 as 'end' defaults to the actual end of the string
-	if (end == -1)
-		end = len;
-	// Handle other negative end indices (e.g. chars(s, 0, -2) removes last 2 chars)
-	else if (end < 0)
+	// a negative end counts from the end and is exclusive, as in slices: chars(s, 0, -1) drops the last char
+	if (end < 0)
 		end += len;
 
 	// Clamp End
