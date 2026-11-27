@@ -97,7 +97,9 @@ static Value callMethodNested(const std::shared_ptr<Env> &g, const std::function
 	};
 	Value cv;
 	cv.type = ValueType::CLASS;
-	cv.ref = std::shared_ptr<HeapObject>(owner, [](HeapObject *) {});
+	// `obj` is the class of the object the method runs on, not the class that defines it
+	ClassObject *objCls = self.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(self.ref.get())->klass : self.type == ValueType::CLASS ? static_cast<ClassObject *>(self.ref.get()) : owner;
+	cv.ref = std::shared_ptr<HeapObject>(objCls, [](HeapObject *) {});
 	pushConst(self);
 	pushConst(cv);
 	for (auto &a : args)
@@ -564,8 +566,9 @@ void VM::run(Chunk &chunk) {
 				OP(OP_SUPER) : {
 					{
 						Value self = stack[frame->basePointer];
-						if (self.type != ValueType::INSTANCE)
-							throw RuntimeError("super() must be called on an instance",
+						Value objSlot = stack[frame->basePointer + 1];
+						if (self.type != ValueType::INSTANCE && objSlot.type != ValueType::CLASS) // a class-level call has no instance: super() starts from the class it was called on
+							throw RuntimeError("super() must be called inside a method",
 								line, col);
 						FunctionObject *currentFunc = frame->function;
 						if (!currentFunc || !currentFunc->owner) {
@@ -574,8 +577,7 @@ void VM::run(Chunk &chunk) {
 								line, col);
 						}
 						ClassObject *definingClass = currentFunc->owner;
-						auto *instance = static_cast<InstanceObject *>(self.ref.get());
-						ClassObject *trueClass = instance->klass;
+						ClassObject *trueClass = self.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(self.ref.get())->klass : static_cast<ClassObject *>(objSlot.ref.get());
 						ClassObject *superTarget = nullptr;
 						bool foundDefining = false;
 						for (auto *ancestor : trueClass->mro) {
@@ -592,7 +594,7 @@ void VM::run(Chunk &chunk) {
 								line, col);
 						Value v;
 						v.type = ValueType::SUPER;
-						v.ref = make_shared<SuperObject>(self, superTarget);
+						v.ref = make_shared<SuperObject>(self, superTarget, trueClass);
 						stack.push_back(v);
 					}
 					DISPATCH();
@@ -643,6 +645,29 @@ void VM::run(Chunk &chunk) {
 						const size_t depthBefore = frames.size(), spBefore = stack.size();
 						Value reflected;
 						bool userDefined = false;
+						if (name[0] == '_' && name == "__super__") { // the parent class after the running method's class in the MRO of obj (outside a method: the first parent)
+							Value target = obj;
+							while (target.type == ValueType::REFERENCE && target.get_ptr_safe())
+								target = *target.get_ptr_safe();
+							ClassObject *rc = target.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(target.ref.get())->klass : target.type == ValueType::CLASS ? static_cast<ClassObject *>(target.ref.get()) : nullptr;
+							if (!rc)
+								throw AttributeError("Only classes and objects have '__super__'", line, col);
+							ClassObject *parent = nullptr;
+							ClassObject *def = frame->function ? frame->function->owner : nullptr;
+							auto at = def ? std::find(rc->mro.begin(), rc->mro.end(), def) : rc->mro.end();
+							if (at != rc->mro.end())
+								parent = at + 1 != rc->mro.end() ? *(at + 1) : nullptr;
+							else if (rc->mro.size() > 1)
+								parent = rc->mro[1];
+							if (!parent)
+								throw AttributeError("Class '" + (at != rc->mro.end() ? def->name : rc->name) + "' has no parent class", line, col)
+									.help("__super__ is the next class in the MRO; the root class has none");
+							Value pv;
+							pv.type = ValueType::CLASS;
+							pv.ref = std::shared_ptr<HeapObject>(parent, [](HeapObject *) {});
+							push(pv);
+							DISPATCH();
+						}
 						if (name[0] == '_' && isReflectionName(name)) {
 							Value target = obj;
 							while (target.type == ValueType::REFERENCE && target.get_ptr_safe())
@@ -1172,7 +1197,7 @@ void VM::run(Chunk &chunk) {
 								stack.push_back(instance);
 								Value ownerVal;
 								ownerVal.type = ValueType::CLASS;
-								ownerVal.ref = ctorOwner == cls ? callee.ref : std::shared_ptr<HeapObject>(ctorOwner, [](HeapObject *) {});
+								ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
 								stack.push_back(ownerVal);
 								for (auto &a : args)
 									stack.push_back(a);
@@ -1197,7 +1222,7 @@ void VM::run(Chunk &chunk) {
 							if (callMethod) {
 								Value classObjVal;
 								classObjVal.type = ValueType::CLASS;
-								classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+								classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
 								vector<Value> args;
 								for (int i = 0; i < argCount; i++)
 									args.push_back(pop());
@@ -3070,7 +3095,7 @@ void VM::run(Chunk &chunk) {
 								if (advMethod) {
 									Value classObjVal;
 									classObjVal.type = ValueType::CLASS;
-									classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+									classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
 									VM tempVM;
 									tempVM.globals = this->globals;
 									tempVM.methodResolver = this->methodResolver;
@@ -3344,7 +3369,7 @@ void VM::run(Chunk &chunk) {
 								dunderFound = true;
 								Value classObjVal;
 								classObjVal.type = ValueType::CLASS;
-								classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+								classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
 								if (putMethod->func.type == ValueType::NATIVE_FUNCTION) {
 									auto *nat = static_cast<NativeFunctionObject *>(putMethod->func.ref.get());
 									std::vector<Value> args = {base, classObjVal, index, val};
@@ -3628,7 +3653,8 @@ void VM::run(Chunk &chunk) {
 									methodToCall = methodInfo->func;
 									objVal.type = ValueType::CLASS;
 									// a native method sees the class it was called on (Color.names() lists Color, not Enum)
-									ClassObject *objClass = methodToCall.type == ValueType::NATIVE_FUNCTION && receiver.type != ValueType::SUPER ? startClass : methodOwner;
+									// obj: the class the call was made on (the instance's real class for super())
+									ClassObject *objClass = receiver.type == ValueType::SUPER ? static_cast<SuperObject *>(receiver.ref.get())->objClass : startClass;
 									objVal.ref = std::shared_ptr<HeapObject>(objClass, [](HeapObject *) {});
 
 									vector<Value> args(argCount);

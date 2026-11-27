@@ -2743,7 +2743,7 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 	tempChunk.write((uint8_t)selfIdx, l, c);
 	Value objVal;
 	objVal.type = ValueType::CLASS;
-	objVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+	objVal.ref = std::shared_ptr<HeapObject>(instance->klass, [](HeapObject *) {});
 	int objIdx = tempChunk.addConstant(objVal);
 	tempChunk.write(OpCode::OP_CONSTANT, l, c);
 	tempChunk.write((uint8_t)objIdx, l, c);
