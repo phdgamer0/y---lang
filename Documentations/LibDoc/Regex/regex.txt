@@ -9,7 +9,7 @@ The subject argument to all functions may be either:
 
 Import examples:
     import Regex
-    from Regex import match, search, find_all, replace
+    import match, search, find_all, replace from Regex
 
 ────────────────────────────────────────────────────────────────────────────
 NAME

@@ -1,4 +1,6 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
+#include <cstring>
 #include "objects.hpp"
 #include "types.hpp"
 
@@ -8,6 +10,24 @@
 #else
 #include <dlfcn.h>
 #endif
+
+// method names per receiver type, for "did you mean" on a typo
+// shortcut: copied from the dispatch below; add a name here when a method is added
+static const std::vector<string> &methodNames(const string &kind) {
+	static const std::map<string, std::vector<string>> names = {
+		{"string", {"ascii", "capitalize", "chars", "casefold", "center", "count", "endswith", "index", "isalnum", "isalpha", "isdecimal", "islower", "isupper", "ljust", "lower", "lstrip", "rstrip", "rjust", "strip", "split", "upper", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
+		{"range", {"min", "max", "step"}},
+		{"list", {"get", "count", "index", "insert", "pop", "remove", "clear", "extend", "sum", "min", "max", "average", "shuffle", "sample", "flatten", "chunk", "rotate", "unique", "join", "fill", "MaxHeapify", "MinHeapify", "MaxHeapPop", "MinHeapPop", "MaxHeapPush", "MinHeapPush", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
+		{"set", {"add", "remove", "discard", "pop", "clear", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "join"}},
+		{"tuple", {"count", "index", "join", "sum", "min", "max", "average", "sample"}},
+		{"dict", {"get", "get_default", "clear", "update", "pop", "keys", "values", "items"}},
+		{"file", {"IsOpen", "Write", "Clear", "Read", "ReadLines", "Close"}},
+		{"vector", {"dimension", "magnitude", "vector_reversal", "expand", "shrink", "unitVec", "projectOnto", "dot", "cross"}},
+	};
+	static const std::vector<string> none;
+	auto it = names.find(kind);
+	return it == names.end() ? none : it->second;
+}
 
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto error = [&](const string &msg, const string &type = "RuntimeError") {
@@ -27,7 +47,16 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw EmptyContainerError(msg, m->line, m->col);
 		if (type == "AttributeError")
 			throw AttributeError(msg, m->line, m->col);
+		if (type == "MathError")
+			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
+	};
+	auto noMethod = [&](const char *kind) {
+		LangError e = AttributeError(string(kind) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
+		string guess = closestMatch(m->method, methodNames(kind));
+		if (!guess.empty())
+			e.help("did you mean '" + guess + "'?");
+		throw e;
 	};
 	Value *targetPtr = nullptr;
 	Value tempVal;
@@ -55,6 +84,17 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw RuntimeError("Dead-end reference", m->line, m->col);
 		target = *(target.get_ptr_safe());
 	}
+	if (target.type == ValueType::STRING && static_cast<StringObject *>(target.ref.get())->literal) {
+		bool wasConst = target.isConst, wasLocked = target.isLocked;
+		target = Value::String(static_cast<StringObject *>(target.ref.get())->value);
+		target.isConst = wasConst;
+		target.isLocked = wasLocked;
+	}
+	// a Warning must not abort the method: it is printed and the call carries on
+	auto warnAndReturn = [&](const LangError &w) {
+		printWarning(w);
+		return Value::None();
+	};
 	auto checkConst = [&]() {
 		if (target.isConst || isConstView) {
 			error(
@@ -240,28 +280,28 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() <= val->elements.capacity())
-				throw RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
 		}
 		case ValueType::SET: {
 			auto *val = static_cast<SetObject *>(target.ref.get());
 			if (v.asInt() <= static_cast<long>(val->elements.bucket_count() * val->elements.max_load_factor()))
-				throw RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
 			if (v.asInt() <= val->value.capacity())
-				throw RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
 			val->value.reserve(v.asInt());
 			break;
 		}
 		case ValueType::DICT: {
 			auto *val = static_cast<DictObject *>(target.ref.get());
 			if (v.asInt() <= static_cast<long>(val->items.bucket_count() * val->items.max_load_factor()))
-				throw RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->items.reserve(v.asInt());
 			break;
 		}
@@ -280,8 +320,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		switch (target.type) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
-			if (v.asInt() < val->elements.size())
-				throw DeprecationWarning("Using a value smaller than the length of the conainer might cause loss of data...", m->line, m->col);
+			if (v.asInt() < 0)
+				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() < (long long)val->elements.size())
+				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			if (v.asInt() > (long long)val->elements.size())
 				checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
 			val->elements.resize(v.asInt());
@@ -289,8 +331,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
-			if (v.asInt() < val->value.size())
-				throw DeprecationWarning("Using a value smaller than the length of the conainer might cause loss of data...", m->line, m->col);
+			if (v.asInt() < 0)
+				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() < (long long)val->value.size())
+				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			val->value.resize(v.asInt());
 			break;
 		}
@@ -491,7 +535,14 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "find")
 			return Value::None();
 		auto reconstruct = [&](const vector<Value> &src) -> Value {
-			if (target.type == ValueType::LIST || target.type == ValueType::DICT)
+			if (target.type == ValueType::DICT) {
+				std::unordered_map<Value, Value, ValueHash, ValueEqual> kept;
+				auto *srcDict = static_cast<DictObject *>(target.ref.get());
+				for (auto &k : src)
+					kept[k] = srcDict->items.at(k);
+				return Value::Dict(kept);
+			}
+			if (target.type == ValueType::LIST)
 				return Value::List(src);
 			if (target.type == ValueType::TUPLE)
 				return Value::Tuple(src);
@@ -676,7 +727,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.empty() || m->args.size() > 1)
 				error("index() needs one argument", "ArgumentError");
 			auto *str = static_cast<StringObject *>(target.ref.get());
-			return Value::Int(index(str->value, eval(m->args[0]).asString()));
+			int found = index(str->value, eval(m->args[0]).asString());
+			if (found < 0)
+				error("substring not found", "ValueError");
+			return Value::Int(found);
 		}
 		if (m->method == "isalnum") {
 			if (!m->args.empty())
@@ -885,6 +939,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "split") {
 			string delimiter = " ";
+			if (m->args.empty()) {
+				vector<Value> words;
+				std::istringstream in(target.asString());
+				for (string w; in >> w;)
+					words.push_back(Value::String(w));
+				return Value::List(words);
+			}
 			if (!m->args.empty()) {
 				if (m->args.size() > 1)
 					error("split() expects at most 1 argument", "ArgumentError");
@@ -918,7 +979,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::String(result);
 		}
-		error("Object '" + m->method + "' is not a string method", "AttributeError");
+		noMethod("string");
 	}
 	// ---------- RANGE METHODS ----------
 	if (target.type == ValueType::RANGE) {
@@ -926,26 +987,23 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (!m->args.empty())
 				error("min() does not accept arguments", "ArgumentError");
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
-			if (!rang->isValid)
+			if (!rang->isValid || rangeLength(rang) == 0)
 				error("min() arg is an empty range", "ValueError");
-			return Value::Int(
-				rang->step < 0
-					? (rang->endInclusive ? rang->end : rang->end - rang->step)
-					: (rang->startInclusive ? rang->start
-													: rang->start + rang->step));
+			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
+			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double lo = std::min(first, last);
+			return rang->isFloat ? Value::Float(lo) : Value::Int((long long)lo);
 		}
 		if (m->method == "max") {
 			if (!m->args.empty())
 				error("max() does not accept arguments", "ArgumentError");
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
-			if (!rang->isValid)
+			if (!rang->isValid || rangeLength(rang) == 0)
 				error("max() arg is an empty range", "ValueError");
-
-			return Value::Int(
-				rang->step < 0
-					? (rang->startInclusive ? rang->start
-													: rang->start + rang->step)
-					: (rang->endInclusive ? rang->end : rang->end - rang->step));
+			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
+			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double hi = std::max(first, last);
+			return rang->isFloat ? Value::Float(hi) : Value::Int((long long)hi);
 		}
 		if (m->method == "step") {
 			if (!m->args.empty())
@@ -955,8 +1013,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("step() arg is an empty range", "ValueError");
 			return Value::Int(rang->step);
 		}
-		error("Object '" + m->method + "' is not a range method",
-			"AttributeError");
+		noMethod("range");
 	}
 	// ---------------- LIST METHODS ----------------
 	if (target.type == ValueType::LIST) {
@@ -1007,6 +1064,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ArgumentError");
 			int idx = eval(m->args[0]).asInt();
 			Value val = eval(m->args[1]);
+			if (idx < 0)
+				idx += (int)elems.size();
 			if (idx < 0 || idx > (int)elems.size())
 				error("Index out of bounds", "IndexError");
 			checkElementWrite(target, val, m->line, m->col);
@@ -1022,6 +1081,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			int idx = elems.size() - 1;
 			if (!m->args.empty())
 				idx = eval(m->args[0]).asInt();
+			if (idx < 0)
+				idx += (int)elems.size();
 			if (idx < 0 || idx >= (int)elems.size())
 				error("pop index out of bounds", "IndexError");
 			Value val = elems[idx];
@@ -1064,6 +1125,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			} else if (other.type == ValueType::SET) {
 				auto *o = static_cast<SetObject *>(other.ref.get());
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
+			} else if (other.type == ValueType::TUPLE) {
+				auto *o = static_cast<TupleObject *>(other.ref.get());
+				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
+			} else if (other.type == ValueType::VECTOR) {
+				auto *o = static_cast<VectorObject *>(other.ref.get());
+				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
 			} else if (other.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(other.ref.get());
 				double current = r->start;
@@ -1077,7 +1144,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					current += r->step;
 				}
 			} else
-				error("extend() requires an iterable (list, set, or range)", "TypeError");
+				error("extend() requires an iterable (list, tuple, set, vector, or range)", "TypeError");
 			for (size_t k = before; k < elems.size(); k++)
 				checkElementWrite(target, elems[k], m->line, m->col);
 			undo.done = true;
@@ -1174,11 +1241,15 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			vector<Value> flatResult;
 			std::function<void(const vector<Value> &)> recursiveFlatten;
+			std::unordered_set<const void *> onPath{&elems}; // lists being flattened right now: meeting one again is a cycle
 			recursiveFlatten = [&](const vector<Value> &currentElems) {
 				for (const auto &el : currentElems) {
 					if (el.type == ValueType::LIST) {
 						auto *sub = static_cast<ListObject *>(el.ref.get());
+						if (!onPath.insert(&sub->elements).second)
+							error("Cannot flatten a list that contains itself", "ValueError");
 						recursiveFlatten(sub->elements);
+						onPath.erase(&sub->elements);
 					} else
 						flatResult.push_back(el);
 				}
@@ -1207,7 +1278,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "rotate") {
 			checkConst();
 			if (elems.empty())
-				return Value::None();
+				return target;
 			int n = eval(m->args[0]).asInt();
 			n %= (int)elems.size();
 			if (n < 0)
@@ -1333,7 +1404,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				[&](const Value &a, const Value &b) { return lessValue(b, a, this->env, mRes, iRes); });
 			return target;
 		}
-		error("Object '" + m->method + "' is not a list method", "AttributeError");
+		noMethod("list");
 	}
 	//--------- SET METHODS ----------
 	if (target.type == ValueType::SET) {
@@ -1514,7 +1585,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::String(res);
 		}
-		error("Object '" + m->method + "' is not a set method", "AttributeError");
+		noMethod("set");
 	}
 	//-------- TUPLE METHODS ---------
 	if (target.type == ValueType::TUPLE) {
@@ -1634,8 +1705,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			result.resize(k);
 			return Value::Tuple(result);
 		}
-		error("Object '" + m->method + "' is not a tuple method",
-			"AttributeError");
+		noMethod("tuple");
 	}
 	// -------- DICTIONARY METHODS ---------
 	if (target.type == ValueType::DICT) {
@@ -1748,8 +1818,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return this->call(callee, callArgs, modes, m->line, m->col);
 		}
-		error("Object '" + m->method + "' is not a dict method",
-			"AttributeError");
+		noMethod("dict");
 	}
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
@@ -1770,11 +1839,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			bool replace = false;
 			if (m->args.size() == 2)
 				replace = eval(m->args[1]).asBool();
-			f->stream.clear();
 			if (replace)
-				f->stream.seekp(0, std::ios::beg);
-			else
-				f->stream.seekp(0, std::ios::end);
+				f->Reset(); // replace means the old contents go, not just the first bytes
+			f->stream.clear();
+			f->stream.seekp(0, std::ios::end);
 			if (!(f->stream << msg))
 				throw PermissionError("Failed to write to file", m->line, m->col);
 			f->stream.flush();
@@ -1782,7 +1850,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "Clear") {
 			if (!m->args.empty())
-				error("Clear() expects no arguments", "Arguments");
+				error("Clear() expects no arguments", "ArgumentError");
 			f->Reset();
 			return Value::None();
 		}
@@ -1808,7 +1876,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			while (std::getline(f->stream, line)) {
 				if (!line.empty() && line.back() == '\r')
 					line.pop_back();
-				if (includeN)
+				if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
 					line += "\n";
 				lines.push_back(Value::String(line));
 			}
@@ -1821,8 +1889,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::None();
 		}
-		error("Object '" + m->method + "' is not a file method",
-			"AttributeError");
+		noMethod("file");
 	}
 	//-------- VECTOR METHODS --------
 	if (target.type == ValueType::VECTOR) {
@@ -1851,7 +1918,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					sq = Value::Float(d.asFloat() * d.asFloat());
 				if (sum.type == ValueType::INT && sq.type == ValueType::INT) {
-					long long r = sum.iVal + sq.iVal;
+					long long r = wrapAdd(sum.iVal, sq.iVal);
 					bool ovf = ((sum.iVal ^ r) & (sq.iVal ^ r)) < 0;
 					if (ovf)
 						sum = BigIntObject::add(Value::BigInt(sum.iVal),
@@ -1912,7 +1979,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					sq = Value::Float(d.asFloat() * d.asFloat());
 				if (sum.type == ValueType::INT && sq.type == ValueType::INT) {
-					long long r = sum.iVal + sq.iVal;
+					long long r = wrapAdd(sum.iVal, sq.iVal);
 					bool ovf = ((sum.iVal ^ r) & (sq.iVal ^ r)) < 0;
 					if (ovf)
 						sum = BigIntObject::add(Value::BigInt(sum.iVal),
@@ -1964,7 +2031,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					prod = Value::Float(valU.asFloat() * valV.asFloat());
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal),
@@ -2040,7 +2107,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					prod = Value::Float(x.asFloat() * y.asFloat());
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal),
@@ -2080,7 +2147,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			};
 			auto safeSub = [](const Value &a, const Value &b) -> Value {
 				if (a.type == ValueType::INT && b.type == ValueType::INT) {
-					long long r = a.iVal - b.iVal;
+					long long r = wrapSub(a.iVal, b.iVal);
 					bool ovf = ((a.iVal ^ b.iVal) & (a.iVal ^ r)) < 0;
 					if (ovf)
 						return BigIntObject::sub(Value::BigInt(a.iVal),
@@ -2096,8 +2163,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			else if (dim == 2) {
 				Value term1 = safeMul(v->elements[0], v2->elements[1]);
 				Value term2 = safeMul(v->elements[1], v2->elements[0]);
-				std::vector<Value> res = {safeSub(term1, term2)};
-				return Value::Vector(res);
+				return safeSub(term1, term2); // 2D cross product is the scalar z component
 			} else if (dim == 3) {
 				Value x = safeSub(safeMul(v->elements[1], v2->elements[2]),
 					safeMul(v->elements[2], v2->elements[1]));
@@ -2112,9 +2178,18 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ValueError");
 			}
 		}
-		error("Object '" + m->method + "' is not a vector method",
-			"AttributeError");
+		noMethod("vector");
 	}
-	error("Type has no attribute '" + m->method + "'", "AttributeError");
+	{
+		LangError e = AttributeError(string(typeName(target.type)) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
+		for (const char *kind : {"string", "list", "dict", "set", "tuple", "range", "vector", "file"})
+			for (auto &name : methodNames(kind))
+				if (name == m->method) {
+					e.help("'" + name + "' is a " + kind + " method; this value is " + (std::strchr("aeiou", typeName(target.type)[0]) ? "an " : "a ") + typeName(target.type) + "()");
+					throw e;
+				}
+		e.help("values of this type have no methods");
+		throw e;
+	}
 	return Value::None();
 }

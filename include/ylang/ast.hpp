@@ -4,8 +4,11 @@
 #include "types.hpp"
 #include "lexer.hpp"
 #include "errors.hpp"
+#include <map>
 struct Value;
 struct Stmt;
+// plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
+inline std::map<std::string, std::vector<bool>> gRefParams;
 struct Expr {
 	ExprType type;
 	int line = 0;
@@ -41,11 +44,18 @@ struct IncDecExpr : Expr {
 	IncDecExpr(Expr *e, bool isInc, bool isPref)
 		 : Expr(ExprType::INC_DEC), expr(e), isIncrement(isInc), isPrefix(isPref) {}
 };
+// `*xs` / `**d` as a call argument: expands the elements / the key-value pairs into the call
+struct SpreadExpr : Expr {
+	Expr *expr;
+	bool isDict;
+	SpreadExpr(Expr *e, bool d) : Expr(ExprType::SPREAD), expr(e), isDict(d) {}
+};
 struct CallExpr : Expr {
 	string name;
 	vector<Expr *> args;
 	vector<CopyMode> modes;
 	Value *cachedFunc = nullptr;
+	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}
 };
@@ -73,6 +83,12 @@ struct FStringExpr : Expr {
 	vector<Expr *> parts;
 	FStringExpr(vector<Expr *> p) : Expr(ExprType::FSTRING), parts(p) {}
 };
+// a further `for v in it` (var non-empty) or `if cond` (var empty) of a comprehension, after the first for/if
+struct CompClause {
+	string var;
+	Expr *iterable = nullptr;
+	Expr *cond = nullptr;
+};
 struct CompExpr : Expr {
 	Expr *expression;
 	Expr *valueExpr;
@@ -80,6 +96,7 @@ struct CompExpr : Expr {
 	Expr *iterable;
 	Expr *filter;
 	TokenType typeToken;
+	vector<CompClause> rest; // clauses after `for varName in iterable [if filter]`, in source order
 	CompExpr(Expr *e, Expr *v, string n, Expr *i, Expr *f, TokenType t)
 		 : Expr(ExprType::COMPREHENSION),
 			expression(e),
@@ -251,6 +268,7 @@ struct LetStmt : Stmt {
 	bool isConst;
 	bool isLocked;
 	AccessLevel access;
+	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}

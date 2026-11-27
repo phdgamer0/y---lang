@@ -1,0 +1,4 @@
+import Mth
+define function main(): {
+  print(1)
+}

@@ -1,0 +1,18 @@
+int string float list
+int float object
+'Plain' has no __construct__, so it takes no arguments (got 1)
+private constructor
+1
+protected constructor
+1
+[] t
+3 b k
+k
+inconsistent MRO
+["Diamond", "B", "A"]
+5
+needs an instance
+no new member
+["RED", "GREEN"]
+Program finished successfully in X seconds with code 0
+rc=0

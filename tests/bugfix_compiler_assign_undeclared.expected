@@ -1,0 +1,25 @@
+warning[undefined-name]: 'result' is not defined
+ --> bugfix_compiler_assign_undeclared.Y:3:4
+  |
+3 |    result = 5
+  |    ^^^^^^ not found in this scope
+  = help: define it with `let result = ...` before this line
+
+warning[undefined-name]: 'result' is not defined
+ --> bugfix_compiler_assign_undeclared.Y:4:10
+  |
+4 |    print(result)
+  |          ^^^^^^ not found in this scope
+  = help: define it with `let result = ...` before this line
+
+warning: bugfix_compiler_assign_undeclared.Y (2 warnings)
+error[NameError]: Undefined variable 'result'
+ --> bugfix_compiler_assign_undeclared.Y:3:4  in main()
+  |
+3 |    result = 5
+  |    ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let result = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

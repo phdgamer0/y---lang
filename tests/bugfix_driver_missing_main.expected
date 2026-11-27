@@ -1,0 +1,9 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix_driver_missing_main.Y:3:1
+  |
+3 | define function Main(): {
+  |                 ^^^^
+  = help: 'Main' is not 'main': the name is lower case
+
+warning: bugfix_driver_missing_main.Y (1 warning)
+rc=0

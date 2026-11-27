@@ -1,0 +1,10 @@
+error[ModuleNotFoundError]: Unknown module 'Mth'
+ --> bugfix_diag_import_typo.Y:1
+  |
+1 | import Mth
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: did you mean 'Math'?
+
+Program crashed: error code -3200100, process exit status 1
+rc=1

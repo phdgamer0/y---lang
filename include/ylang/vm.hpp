@@ -7,6 +7,7 @@
 #include <deque>
 struct VM;
 inline std::vector<VM *> activeVMs;
+inline HeapObject *gcKillTarget = nullptr; // set only while `delete` sweeps the program for references to the deleted object
 
 struct VM {
 	VM(const VM &) = delete;
@@ -15,8 +16,12 @@ struct VM {
 	VM &operator=(VM &&) = delete;
 	int ctleTicks = 0;
 	bool isCTLE = false;
+	int runBaseOverride = -1; // >= 0: the next run() puts its locals at this stack index (a default-value chunk reads earlier parameters)
 	std::vector<Value> stack;
 	std::shared_ptr<Env> globals;
+	string moduleDir; // directory of the module this VM runs ("" for the main program)
+	std::vector<std::shared_ptr<Env>> globalsStack; // the globals of callers, one per frame with switchedGlobals
+	std::shared_ptr<Env> homeGlobals; // the main program's globals, once a module has been imported
 	std::function<Value(MethodCallExpr *)> methodResolver;
 	std::vector<CallFrame> frames;
 	std::shared_ptr<StackLife> stackLife; // lets references to locals see that the local died
@@ -40,6 +45,10 @@ struct VM {
 	}
 	void markObject(HeapObject *obj);
 	void markValue(Value &v, int depth = 0) {
+		if (gcKillTarget && v.ref.get() == gcKillTarget) { // `delete`: a surviving reference to the destroyed object
+			v = Value::NoType();
+			return;
+		}
 		if (v.ref)
 			markObject(v.ref.get());
 		if (v.type == ValueType::REFERENCE && depth < 100) {
@@ -60,6 +69,8 @@ struct VM {
 			markEnv(env->parent.get());
 	}
 	void gc_collect();
+	void gcMarkRoots();                    // clears every mark, then marks what the program can still reach
+	void deleteInstance(const Value &v); // `delete x`: __destruct__ now, then every other reference to the object reads NoType
 	void run(Chunk &chunk);
 
  public:
@@ -67,12 +78,17 @@ struct VM {
 
  private:
 	void callValue(Value callee, int argCount, int line, int col);
-	Value executeDefault(Chunk *defaultChunk, int line) {
+	// `prior`: the parameters before this one, already bound; the default expression sees them as its first locals
+	Value executeDefault(Chunk *defaultChunk, int line, const std::vector<Value> &prior = {}) {
 		if (!defaultChunk)
 			return Value::None();
 		VM tempVM;
 		tempVM.globals = this->globals;
 		tempVM.methodResolver = this->methodResolver;
+		if (!prior.empty()) {
+			tempVM.stack = prior;
+			tempVM.runBaseOverride = 0;
+		}
 		tempVM.run(*defaultChunk);
 		if (tempVM.stack.empty())
 			return Value::None();
@@ -89,11 +105,19 @@ struct VM {
 };
 
 std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
+// only classes and objects have the reflection properties (__parents__, __mro__, ...)
+bool isReflectionName(const std::string &name);
+void initErrorFields(InstanceObject *inst);
+// list(obj) for an object with __traverse__ (a list/tuple/string, or an iterator object driven through __advance__(step))
+std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver, int l, int c);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);
 // declared types: throw TypeError unless v fits; returns the alternative it matched
+std::string typeSpecName(ValueType t);
+int typeFitScore(ValueType want, ValueType got);
+bool coerceToType(Value &v, ValueType want);
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col);
 bool valueFitsType(const Value &v, const TypeSpec &spec);
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
@@ -107,7 +131,8 @@ void markBuiltinClasses(VM &vm);
 bool classIsA(ClassObject *cls, const string &ancestor);
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
 bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
-[[noreturn]] void throwErrorValue(const Value &v, int line, int col);
+// passThrough: the error only travels on (no catch matched / a finally ended), it was not caught and thrown again
+[[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);
 #endif // YLANG_VM_HPP

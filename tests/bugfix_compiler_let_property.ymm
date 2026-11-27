@@ -1,0 +1,11 @@
+~ no-compile: `let` declares variables; a property outside a class is assigned
+define class Box: {
+   #public:
+   #private:
+   #protected:
+}
+define function main(): {
+   let b = Box()
+   let b.color = "red"
+   print(b.color)
+}

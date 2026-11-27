@@ -1,0 +1,14 @@
+~ a Warning thrown by a function the compiler evaluates at compile time is reported once, when the call runs
+define function noisy(): {
+   throw Warning, "careful"
+}
+define function quiet(): {
+   return 41
+}
+define function main(): {
+   print("start")
+   noisy()
+   print("middle", quiet() + 1)
+   noisy()
+   print("end")
+}

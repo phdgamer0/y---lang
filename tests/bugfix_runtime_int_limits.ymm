@@ -1,0 +1,54 @@
+~ int() is limited to machine integers like :=; untyped ints still grow into BigInt; bigint() allows both; 64-bit literals are ints
+define function sq(x: int()): { return x * x }
+define function bump(x: int()): { x = x + 1 return x }
+define function wide(x: bigint()): { return x * x }
+define function ret_ok() -> int(): { return 9223372036854775807 }
+define function ret_big() -> int(): {
+   let big = 9223372036854775807
+   return big + 1
+}
+define class Counter: {
+   #public:
+      define function __construct__():{
+         let self.f: int() = 9223372036854775807
+      }
+      define function grow():{ self.f = self.f + 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   ~ literals that fit 64 bits are plain ints (a :=-locked int accepts them), larger ones are BigInt
+   let a := 9223372036854775807
+   print(a, -9223372036854775808, 18446744073709551615)
+   try: { a = a + 1 } catch TypeError as e do: { print(":=", e.message) }
+   ~ untyped values still grow
+   let u = 9223372036854775807
+   u = u + 1
+   print(u, u - 1, u - u)
+   ~ typed declarations
+   let t: int() = 9223372036854775807
+   try: { t = t + 1 } catch TypeError as e do: { print("assign", e.message) }
+   try: { t += 1 } catch TypeError as e do: { print("compound", e.message) }
+   try: { t = t * 2 } catch TypeError as e do: { print("times", e.message) }
+   try: { let w: int() = 92233720368547758070 print(w) } catch TypeError as e do: { print("big value", e.message) }
+   let fits: int() = u - u + 5
+   print(fits)
+   ~ parameters, returns, fields
+   print(sq(3037000499))
+   print(sq(3037000500)) ~ the product is an untyped result: it grows
+   try: { print(sq(92233720368547758070)) } catch TypeError as e do: { print("param value", e.message) }
+   try: { print(bump(9223372036854775807)) } catch TypeError as e do: { print("param grow", e.message) }
+   print(ret_ok())
+   try: { print(ret_big()) } catch TypeError as e do: { print("return", e.message) }
+   let c = Counter()
+   try: { c.grow() } catch ConstError as e do: { print("field", e.message) }
+   ~ bigint() and int() | bigint()
+   print(wide(92233720368547758070), wide(3))
+   let both: int() | bigint() = 1
+   both = 9223372036854775807
+   both = both + 1
+   print(both)
+   let b: bigint() = 5
+   b = b * 92233720368547758070
+   print(b)
+}

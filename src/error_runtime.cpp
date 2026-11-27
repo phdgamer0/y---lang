@@ -39,6 +39,8 @@ void setupError(ClassObject *err) {
 		if (msg.type != ValueType::STRING)
 			msg = Value::String(valueToString(msg));
 		self->fields["message"] = msg;
+		self->fields["line"] = Value::Int(0); // set when the error is thrown
+		self->fields["col"] = Value::Int(0);
 		if (args.size() > 3) {
 			if (args[3].type != ValueType::INT)
 				throw TypeError("an error code must be an int, got " + valueToString(args[3]), l, c);
@@ -151,6 +153,7 @@ struct Registry {
 				obj->computeMRO();
 			} else
 				setupError(obj);
+			obj->isErrorClass = true;
 			obj->staticFields["code"] = Value::Int(info.code, false, true);
 			obj->staticOrder.push_back("code");
 			classes[info.name] = cls;
@@ -167,6 +170,12 @@ Registry &registry() {
 	return r;
 }
 } // namespace
+
+// a fresh error object has an empty message and its class's code even if its constructor never calls super().__construct__
+void initErrorFields(InstanceObject *inst) {
+	inst->fields["message"] = Value::String("");
+	inst->fields["code"] = Value::Int(defaultCode(inst->klass));
+}
 
 ClassObject *builtinClass(const string &name) {
 	auto &r = registry();
@@ -222,15 +231,16 @@ bool errorValueMatches(const Value &err, const string &catchType) {
 	return false;
 }
 
-void throwErrorValue(const Value &v, int line, int col) {
+void throwErrorValue(const Value &v, int line, int col, bool passThrough) {
 	if (v.type == ValueType::ERROR) {
 		auto *e = static_cast<ErrorObject *>(v.ref.get());
 		throw LangError(e->errType, e->message, e->code, e->line, e->col);
 	}
 	InstanceObject *inst = asInstance(v);
 	if (!inst || !classIsA(inst->klass, "Error")) {
-		throw TypeError("only errors can be thrown, got " + valueToString(v), line, col)
-			.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")`");
+		string what = v.type == ValueType::CLASS ? "the class " + static_cast<ClassObject *>(v.ref.get())->name : valueToString(v);
+		throw TypeError("only errors can be thrown, got " + what, line, col)
+			.help("throw an instance of a class that inherits Error, e.g. `throw ValueError(\"bad input\")` or `throw ValueError, \"bad input\"`");
 	}
 	// a rethrown error keeps where it first happened
 	bool rethrown = false;
@@ -248,7 +258,7 @@ void throwErrorValue(const Value &v, int line, int col) {
 	long long code = codeIt != inst->fields.end() && codeIt->second.type == ValueType::INT ? codeIt->second.iVal : defaultCode(inst->klass);
 	LangError err(inst->klass->name, fieldText(inst, "message"), code, l, c);
 	err.payload = v.ref;
-	err.rethrown = rethrown;
+	err.rethrown = rethrown && !passThrough;
 	for (auto *c2 : inst->klass->mro)
 		err.lineage.push_back(c2->name);
 	throw err;

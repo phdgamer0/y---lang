@@ -1,0 +1,11 @@
+destruct global
+destruct local
+error[IndexError]: List index out of range
+  --> bugfix_runtime_destructors_crash.Y:17:12  in main()
+   |
+17 |    print(_l[5])
+   |            ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

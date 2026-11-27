@@ -1,0 +1,58 @@
+import Os
+import FileStream
+import System
+import Time
+import Random
+import Regex
+import Math
+define function main(): {
+   ~ wrong argument counts and types are errors a program can catch, never crashes
+   try: { Os.IsDir() } catch MissingArgumentError as e do: { print("missing:", e.message) }
+   try: { Os.IsDir(5) } catch TypeError as e do: { print("type:", e.message) }
+   try: { Os.IsDir("a", "b") } catch TooManyArgumentsError as e do: { print("many:", e.message) }
+   try: { Os.FileSize() } catch MissingArgumentError do: { print("FileSize()") }
+   try: { Os.Copy("only one") } catch MissingArgumentError do: { print("Copy()") }
+   try: { Os.SetEnv("A") } catch MissingArgumentError do: { print("SetEnv()") }
+   try: { Os.Direct("echo") } catch MissingArgumentError do: { print("Direct()") }
+   try: { System.Color("text") } catch MissingArgumentError do: { print("Color()") }
+   try: { Random.RandFloat(1) } catch TooManyArgumentsError as e do: { print("many:", e.message) }
+   try: { Random.Sample([1, 2]) } catch MissingArgumentError do: { print("Sample()") }
+   try: { Time.Sleep() } catch MissingArgumentError as e do: { print("missing:", e.message) }
+   try: { Time.Format(0) } catch MissingArgumentError do: { print("Format()") }
+   try: { Regex.match("a") } catch MissingArgumentError as e do: { print("missing:", e.message) }
+   try: { Regex.match(5, "a") } catch TypeError do: { print("Regex type") }
+   try: { Math.Sqrt() } catch MissingArgumentError as e do: { print("missing:", e.message) }
+   try: { Math.Sqrt(1, 2) } catch TooManyArgumentsError do: { print("Sqrt(1, 2)") }
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { print(e.message) }
+   try: { Math.ConvertToBase(12, 10, 2) } catch TypeError do: { print("ConvertToBase(12, ...)") }
+   print(Math.ConvertToBase("ff", 16, 2))
+   ~ failing file-system calls raise catchable errors
+   try: { Os.FileSize("/no/such/file") } catch FileNotFoundError do: { print("FileSize: FileNotFoundError") }
+   try: { Os.Remove("/no/such/file") } catch FileNotFoundError do: { print("Remove: FileNotFoundError") }
+   try: { Os.Make("/no/such/dir", "x") } catch FileNotFoundError do: { print("Make: FileNotFoundError") }
+   try: { Os.RmDir("/no/such/dir") } catch FileNotFoundError do: { print("RmDir: FileNotFoundError") }
+   try: { Os.Copy("/no/such/file", "x") } catch FileNotFoundError do: { print("Copy: FileNotFoundError") }
+   try: { Os.Rename("/no/such/file", "x") } catch FileNotFoundError do: { print("Rename: FileNotFoundError") }
+   try: { Os.ListNames("/no/such/dir") } catch FileNotFoundError do: { print("ListNames: FileNotFoundError") }
+   print(Os.IsDir("/no/such/dir"), Os.IsFile("/no/such/file"))
+   ~ Console returns the exit status
+   print(Os.Console("exit 3"), Os.Console("exit 0"))
+   ~ unknown colour is an error
+   try: { System.Color("a", "pink") } catch ValueError as e do: { print("color:", e.message) }
+   print(length(System.Color("a", "red")) === 10)
+   ~ Time.Sleep takes fractions
+   Time.Sleep(0.5)
+   print(Time.Format(15552000, "%Y") === "1970")
+   ~ FileStream.Write(text, true) replaces the whole file
+   let name = "bugfix_stdlib_args.tmp"
+   Os.Make(".", name)
+   let f = FileStream.Open(name)
+   f.Write("hello world")
+   f.Write("hi", true)
+   print(f.Read())
+   f.Write("\nsecond")
+   print(f.ReadLines(true))
+   print(f.ReadLines())
+   f.Close()
+   Os.Remove(name)
+}

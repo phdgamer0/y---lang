@@ -1,0 +1,3 @@
+~ helper module for bugfix_imports.ymm: imports mod_b, which imports it back
+import "bugfix_imports_mod_b.ymm"
+define function c_value(): { return 2 }

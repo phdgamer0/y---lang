@@ -12,7 +12,7 @@ unitVec() -> vector()             - Returns a normalized version of the vector (
 LINEAR ALGEBRA
 ────────────────────────────────────────────────────────────────────────────
 dot(other_vec) -> int()/float()   - Computes the dot product of this vector and another vector of the same dimension.
-cross(other_vec) -> vector()      - Computes the cross product of this vector and another vector.
+cross(other_vec) -> vector()      - Cross product of two 3D vectors. For two 2D vectors it returns the scalar z component (x1*y2 - y1*x2).
                                     Only defined for 2D and 3D vectors (throws on others). Returns 0 for 1D.
 projectOnto(other_vec) -> vector()
                                   - Projects this vector onto another vector of the same dimension.

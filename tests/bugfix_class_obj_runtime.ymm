@@ -1,0 +1,75 @@
+~ obj is the class the method was called on, not the class that defines it
+define class Base: {
+   #public:
+      let obj.created = 0
+      let obj.items = []
+      let obj.LABEL = "base"
+      define function __construct__(): {
+         obj.created += 1
+         obj.items.append(obj.name_of())
+         let self.kind = obj.name_of()
+         let self.cls = obj.LABEL
+      }
+      define function name_of(): { return "Base" }
+      define function count(): { return obj.created }
+      define function whoami(): { return obj.name_of() }
+      define function peek(): { return self.secret + obj.hidden() }
+      define function make(): { return obj.LABEL }
+      define cached function memo(x): { return obj.name_of() + f"{x}" }
+   #protected:
+   #private:
+      let self.secret = 41
+      define function hidden(): { return 1 }
+}
+define class Kid: inherits Base: {
+   #public:
+      let obj.LABEL = "kid"
+      define function name_of(): { return "Kid" }
+      define function reach(): { return self.secret }
+      define function parent_made(): { return obj.__super__.LABEL }
+      define function reach_parent(): { return obj.__super__.created }
+      define function via_super(): { return super().count() }
+      define function make(): { return super().make() + "+" + obj.LABEL }
+   #protected:
+   #private:
+}
+define class Grand: inherits Kid: {
+   #public:
+      define function name_of(): { return "Grand" }
+   #protected:
+   #private:
+}
+define class Solo: {
+   #public:
+      define function up(): { return obj.__super__ }
+   #protected:
+   #private:
+}
+define function main(): {
+   let b = Base()
+   let k = Kid()
+   let k2 = Kid()
+   print(k2.kind)
+   let g = Grand()
+   print(Base.created, Kid.created, Grand.created)
+   print(b.count(), k.count(), g.count())
+   print(b.whoami(), k.whoami(), g.whoami())
+   print(Base.items, b.kind, k.kind, g.kind)
+   print(b.cls, k.cls)
+   ~ private/protected checks use the defining class of the running code
+   print(k.peek(), g.peek())
+   try: { print(k.reach()) } catch AccessError do: { print("child cannot read parent private") }
+   ~ class-level calls
+   print(Base.make(), Kid.make())
+   print(Kid.name_of(), Grand.whoami())
+   ~ super() and __super__
+   print(k.via_super(), k.reach_parent(), k.parent_made(), Kid.__super__.LABEL)
+   print(Grand.__mro__, Grand.__super__.LABEL)
+   try: { print(Base.__super__) } catch AttributeError as e do: { print("AttributeError", e.message) }
+   try: { print(Solo().up()) } catch AttributeError do: { print("no parent") }
+   ~ cached methods keep classes apart
+   print(b.memo(1), k.memo(1), g.memo(1), k.memo(1))
+   ~ bound methods
+   let f = g.whoami
+   print(f())
+}

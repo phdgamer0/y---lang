@@ -1,0 +1,45 @@
+~ calls: references, type locks, const holes
+define function typed_ref(@x: int()): { x = "s" }
+define function grow(): { let a := 3000000000 * 3000000000 + 223372036854775806  a += 1  a += 1 }
+define function main(): {
+  ~ a dead element reference reads as NoType and stays dead when the list grows again
+  let l = [1, 2, 3]
+  let q = @l[2]
+  l.pop()
+  print(typeof(q))
+  try: { print(q + 1) } catch TypeError do: { print("a dead reference is NoType: no arithmetic") }
+  l.append(9)
+  print(typeof(q))
+  let r = [@l[0]]
+  l.pop()
+  l.pop()
+  print(r[0] == 1, r[0] == 0, r[0] === None)
+  ~ references into a dictionary
+  let d = {"a": 1}
+  let rd = @d["a"]
+  rd = 5
+  print(d)
+  delete d["a"]
+  print(d, typeof(rd))
+  ~ a vector copy is its own vector
+  let v1 = <1, 2, 3>
+  let v2 = v1
+  v2[0] = 9
+  print(v1, v2)
+  ~ const: no way around it through a copy or delete
+  let const grid = [1, [2, 3]]
+  let copy = grid
+  copy[0] = 7
+  print(copy, grid)
+  try: { copy[1].append(4) } catch ConstError do: { print("inner list of a const copy is protected") }
+  try: { delete grid } catch ConstError do: { print("cannot delete a const") }
+  let fresh = $grid
+  fresh[1].append(4)
+  print(fresh, grid)
+  ~ a locked int never becomes a BigInt
+  try: { grow() } catch TypeError do: { print("locked int overflow is a TypeError") }
+  let k := 1
+  try: { k = "x" } catch TypeError do: { print("TypeError") }
+  try: { typed_ref(@k) } catch TypeError do: { print("typed reference parameter") }
+  print(k)
+}

@@ -64,6 +64,85 @@ for f in *.ymm; do
 	if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
 done
 
+# driver flags that need no file: --version, --help, -h alone; -h without -c is still refused
+for flags in "--version" "--help" "-h"; do
+	if ! $to "$ymm" $flags </dev/null 2>&1 | grep -q "^y-- "; then
+		echo "FAIL driver: ymm $flags does not print the version"; fail=$((fail + 1))
+	else pass=$((pass + 1)); fi
+done
+if $to "$ymm" -h bugfix_diag_misc.ymm >/dev/null 2>&1; then
+	echo "FAIL driver: ymm -h file.ymm (without -c) should be refused"; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# the REPL: no -> None after print, strings quoted, `x +` continues on the next line
+repl="$(printf 'let x = 5\nprint("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 | tail -n +5)"
+if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
+	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
+else pass=$((pass + 1)); fi
+# compiled-file robustness: header checks, truncated files, -t refusing what it cannot build
+if [ $update = 0 ]; then
+	fails=0
+	chk() { echo "FAIL compiled-files: $1"; fails=$((fails + 1)); }
+	f=bugfix_transpiler_files
+	"$ymm" -c $f.ymm >/dev/null 2>&1 && "$ymm" -c -h $f.ymm >/dev/null 2>&1 || chk "cannot compile"
+	size=$(wc -c < $f.ymc)
+	for cut in 0 3 7 20 $((size / 3)) $((size / 2)) $((size - 1)); do
+		head -c "$cut" $f.ymc > cut.ymc
+		out="$($to "$ymm" cut.ymc 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load cut.ymc"; } || chk "truncated .ymc ($cut bytes) rc=$rc: $out"
+	done
+	printf 'no header at all' > old.ymc
+	"$ymm" old.ymc 2>&1 | grep -q "missing header" || chk "headerless .ymc accepted"
+	{ printf 'YMC\032'; printf '\143\0\0\0'; } > ver.ymc
+	"$ymm" ver.ymc 2>&1 | grep -q "version 99" || chk "wrong .ymc version accepted"
+	grep -v '^\.version' $f.yb > nov.yb
+	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
+	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
+	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
+	printf 'define class Box: {\n   #public:\n   #private:\n   #protected:\n}\ndefine function main(): { print(Box()) }\n' > tclass.ymm
+	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
+	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile class definition" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a class program: rc=$rc"
+	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
+	# the long version of this is scripts/fuzz_compiled.py
+	crashes=0 runs=0
+	RANDOM=20240607
+	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections; do
+		"$ymm" -c $t.ymm >/dev/null 2>&1 && "$ymm" -c -h $t.ymm >/dev/null 2>&1 || chk "cannot compile $t"
+		size=$(wc -c < $t.ymc)
+		for n in $(seq 1 60); do
+			cp $t.ymc mut.ymc
+			for k in 1 2 3; do
+				[ $((RANDOM % 3)) = 0 ] || [ $k = 1 ] || continue
+				printf "$(printf '\\%03o' $((RANDOM % 256)))" | dd of=mut.ymc bs=1 seek=$(( (RANDOM * 32768 + RANDOM) % size )) conv=notrunc 2>/dev/null
+			done
+			[ $((n % 10)) = 0 ] && head -c $(( (RANDOM * 32768 + RANDOM) % size )) mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
+			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.ymc "crash_${t}_$n.ymc"; }
+			lines=$(wc -l < $t.yb)
+			sed "$(( RANDOM % lines + 1 ))s/[0-9][0-9]*/$((RANDOM % 70000))/" $t.yb > mut.yb
+			$to "$ymm" mut.yb >/dev/null 2>&1 </dev/null; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.yb "crash_${t}_$n.yb"; }
+		done
+	done
+	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"
+	# a handcrafted bad file: a stack underflow is caught by the verifier
+	printf 'define function main(): {\n let x = 1\n print(x + 2)\n}\n' > vf.ymm
+	"$ymm" -c -h vf.ymm >/dev/null 2>&1
+	sed 's/CONSTANT 0 @2:10/POP @2:10/' vf.yb > vfbad.yb
+	out="$("$ymm" vfbad.yb 2>&1 </dev/null)"; rc=$?
+	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfbad.yb: corrupt bytecode"; } || chk "stack underflow in a .yb not refused: rc=$rc $out"
+	# the transpiler runs `finally` for return/break/continue too, with the VM's output
+	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then
+		cp bugfix_compiler_try.ymm ttry.ymm
+		"$ymm" -t ttry.ymm >/dev/null 2>&1 && [ -x ./ttry ] || chk "-t cannot build bugfix_compiler_try"
+		if [ -x ./ttry ]; then
+			diff <(./ttry 2>&1 </dev/null) <("$ymm" ttry.ymm 2>&1 </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
+		fi
+	fi
+	# an error from a compiled file quotes the source line while the source is unchanged
+	"$ymm" $f.ymc 2>&1 </dev/null | grep -q "^[0-9 ]*| .*throw" || chk "no source line quoted from .ymc"
+	pass=$((pass + 1)); fail=$((fail + fails))
+fi
+
 [ $update = 1 ] && echo "updated expected output for $pass tests"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

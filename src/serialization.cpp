@@ -1,4 +1,81 @@
 #include "ylang/serialization.hpp"
+#include <cstring>
+#include <stdexcept>
+
+// ---- bounds-checked reading: a short or corrupt file raises runtime_error, never reads past the end ----
+[[noreturn]] static void corrupt(const char *what) { throw std::runtime_error(std::string("corrupt or truncated file (") + what + ")"); }
+
+static uint64_t bytesLeft(std::istream &is) {
+	auto here = is.tellg();
+	if (here == std::streampos(-1))
+		return 0;
+	is.seekg(0, std::ios::end);
+	auto end = is.tellg();
+	is.seekg(here);
+	return end > here ? (uint64_t)(end - here) : 0;
+}
+static void rd(std::istream &is, void *dst, size_t n, const char *what = "unexpected end of file") {
+	is.read(static_cast<char *>(dst), n);
+	if ((size_t)is.gcount() != n)
+		corrupt(what);
+}
+template <class T> static T rdv(std::istream &is) {
+	T v;
+	rd(is, &v, sizeof v);
+	return v;
+}
+// a count read from the file must fit in what is left (each item takes at least itemBytes)
+static uint32_t rdCount(std::istream &is, uint64_t itemBytes, const char *what) {
+	uint32_t n = rdv<uint32_t>(is);
+	if ((uint64_t)n * itemBytes > bytesLeft(is))
+		corrupt(what);
+	return n;
+}
+static int &loadDepth() {
+	static int d = 0;
+	return d;
+}
+struct DepthGuard {
+	DepthGuard() {
+		if (++loadDepth() > 200)
+			corrupt("constants nested too deeply");
+	}
+	~DepthGuard() { --loadDepth(); }
+};
+
+static const char YMC_MAGIC[4] = {'Y', 'M', 'C', '\x1a'};
+
+uint64_t hashSource(const std::string &text) {
+	uint64_t h = 1469598103934665603ULL;
+	for (unsigned char c : text)
+		h = (h ^ c) * 1099511628211ULL;
+	return h;
+}
+
+void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src) {
+	os.write(YMC_MAGIC, 4);
+	uint32_t version = YMC_FORMAT_VERSION;
+	os.write(reinterpret_cast<const char *>(&version), sizeof version);
+	saveString(src.path, os);
+	os.write(reinterpret_cast<const char *>(&src.size), sizeof src.size);
+	os.write(reinterpret_cast<const char *>(&src.hash), sizeof src.hash);
+	saveChunk(chunk, os);
+}
+
+Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
+	char magic[4] = {0, 0, 0, 0};
+	is.read(magic, 4);
+	if (is.gcount() != 4 || std::memcmp(magic, YMC_MAGIC, 4) != 0)
+		throw std::runtime_error("not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`");
+	uint32_t version = rdv<uint32_t>(is);
+	if (version != YMC_FORMAT_VERSION)
+		throw std::runtime_error("compiled with bytecode format version " + std::to_string(version) + " but this ymm reads version " + std::to_string(YMC_FORMAT_VERSION) + ": recompile it from the .ymm source with `ymm -c`");
+	src.path = loadString(is);
+	src.size = rdv<uint64_t>(is);
+	src.hash = rdv<uint64_t>(is);
+	std::unique_ptr<Chunk> chunk(loadChunk(is));
+	return chunk.release();
+}
 
 void saveString(const std::string &str, std::ostream &os) {
 	uint32_t len = str.length();
@@ -9,12 +86,11 @@ void saveString(const std::string &str, std::ostream &os) {
 }
 
 std::string loadString(std::istream &is) {
-	uint32_t len = 0;
-	is.read(reinterpret_cast<char *>(&len), sizeof(len));
+	uint32_t len = rdCount(is, 1, "string longer than the file");
 	if (len == 0)
 		return "";
 	std::string str(len, '\0');
-	is.read(&str[0], len);
+	rd(is, &str[0], len);
 	return str;
 }
 
@@ -59,40 +135,33 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 }
 
 Chunk *loadChunk(std::istream &is) {
-	uint32_t codeSize = 0;
-	is.read(reinterpret_cast<char *>(&codeSize), sizeof(codeSize));
-
-	Chunk *chunk = new Chunk();
+	DepthGuard depth;
+	std::unique_ptr<Chunk> chunk(new Chunk());
+	uint32_t codeSize = rdCount(is, 1, "code size");
 	if (codeSize > 0) {
 		chunk->code.resize(codeSize);
-		is.read(reinterpret_cast<char *>(chunk->code.data()), codeSize);
+		rd(is, chunk->code.data(), codeSize);
 	}
-
-	uint32_t constSize = 0;
-	is.read(reinterpret_cast<char *>(&constSize), sizeof(constSize));
+	uint32_t constSize = rdCount(is, 2, "constant count");
 	for (uint32_t i = 0; i < constSize; ++i) {
 		chunk->constants.push_back(loadValue(is));
+		Chunk::markLiteral(chunk->constants.back());
 	}
 
-	uint32_t linesSize = 0;
-	is.read(reinterpret_cast<char *>(&linesSize), sizeof(linesSize));
+	uint32_t linesSize = rdCount(is, sizeof(int), "line table size");
 	if (linesSize > 0) {
 		chunk->lines.resize(linesSize);
-		is.read(reinterpret_cast<char *>(chunk->lines.data()), linesSize * sizeof(int));
+		rd(is, chunk->lines.data(), linesSize * sizeof(int));
 	}
-
-	uint32_t colsSize = 0;
-	is.read(reinterpret_cast<char *>(&colsSize), sizeof(colsSize));
+	uint32_t colsSize = rdCount(is, sizeof(int), "column table size");
 	if (colsSize > 0) {
 		chunk->columns.resize(colsSize);
-		is.read(reinterpret_cast<char *>(chunk->columns.data()), colsSize * sizeof(int));
+		rd(is, chunk->columns.data(), colsSize * sizeof(int));
 	}
-
-	uint32_t specCount = 0;
-	is.read(reinterpret_cast<char *>(&specCount), sizeof(specCount));
+	uint32_t specCount = rdCount(is, 4, "type spec count");
 	for (uint32_t i = 0; i < specCount; ++i)
 		chunk->typeSpecs.push_back(loadSpec(is));
-	return chunk;
+	return chunk.release();
 }
 
 void saveFunction(FunctionObject *func, std::ostream &os) {
@@ -132,52 +201,38 @@ void saveFunction(FunctionObject *func, std::ostream &os) {
 }
 
 FunctionObject *loadFunction(std::istream &is) {
-	uint32_t numParams = 0;
-	is.read(reinterpret_cast<char *>(&numParams), sizeof(numParams));
+	uint32_t numParams = rdCount(is, 8, "parameter count");
 	std::vector<ParamSpec> params;
 	for (uint32_t i = 0; i < numParams; ++i) {
 		ParamSpec p;
 		p.name = loadString(is);
-		is.read(reinterpret_cast<char *>(&p.mode), sizeof(p.mode));
-		is.read(reinterpret_cast<char *>(&p.type), sizeof(p.type));
-		is.read(reinterpret_cast<char *>(&p.isConst), sizeof(p.isConst));
-		is.read(reinterpret_cast<char *>(&p.isVariadic), sizeof(p.isVariadic));
-		is.read(reinterpret_cast<char *>(&p.isKwargs), sizeof(p.isKwargs));
+		rd(is, &p.mode, sizeof(p.mode));
+		rd(is, &p.type, sizeof(p.type));
+		rd(is, &p.isConst, sizeof(p.isConst));
+		rd(is, &p.isVariadic, sizeof(p.isVariadic));
+		rd(is, &p.isKwargs, sizeof(p.isKwargs));
 		p.spec = loadSpec(is);
-		bool hasDefault = false;
-		is.read(reinterpret_cast<char *>(&hasDefault), sizeof(hasDefault));
-		if (hasDefault)
-			p.defaultChunk = loadChunk(is);
-		else
-			p.defaultChunk = nullptr;
+		bool hasDefault = rdv<bool>(is);
+		p.defaultChunk = hasDefault ? loadChunk(is) : nullptr;
 		p.defaultValue = nullptr;
 		params.push_back(p);
 	}
 
-	ValueType returnType;
-	is.read(reinterpret_cast<char *>(&returnType), sizeof(returnType));
+	ValueType returnType = rdv<ValueType>(is);
 	std::shared_ptr<TypeSpec> returnSpec = loadSpec(is);
 
-	uint32_t numRetChunks = 0;
-	is.read(reinterpret_cast<char *>(&numRetChunks), sizeof(numRetChunks));
+	uint32_t numRetChunks = rdCount(is, 4, "return chunk count");
 	std::vector<Chunk *> defaultRetChunks;
-	for (uint32_t i = 0; i < numRetChunks; ++i) {
+	for (uint32_t i = 0; i < numRetChunks; ++i)
 		defaultRetChunks.push_back(loadChunk(is));
-	}
 
-	bool returnsConst;
-	is.read(reinterpret_cast<char *>(&returnsConst), sizeof(returnsConst));
-	bool isCached;
-	is.read(reinterpret_cast<char *>(&isCached), sizeof(isCached));
-	bool returnsRef = false;
-	is.read(reinterpret_cast<char *>(&returnsRef), sizeof(returnsRef));
+	bool returnsConst = rdv<bool>(is);
+	bool isCached = rdv<bool>(is);
+	bool returnsRef = rdv<bool>(is);
 	std::string name = loadString(is);
 
-	bool hasChunk = false;
-	is.read(reinterpret_cast<char *>(&hasChunk), sizeof(hasChunk));
-	Chunk *chunk = nullptr;
-	if (hasChunk)
-		chunk = loadChunk(is);
+	bool hasChunk = rdv<bool>(is);
+	Chunk *chunk = hasChunk ? loadChunk(is) : nullptr;
 
 	FunctionObject *func = new FunctionObject(params, returnType, std::vector<Expr *>(), returnsConst, std::vector<Stmt *>(), nullptr, isCached, chunk, returnsRef);
 	func->defaultRetChunks = defaultRetChunks;
@@ -256,38 +311,33 @@ void saveValues(const std::vector<Value> &vals, std::ostream &os) {
 }
 
 std::vector<Value> loadValues(std::istream &is) {
-	uint32_t n = 0;
-	is.read(reinterpret_cast<char *>(&n), sizeof(n));
+	uint32_t n = rdCount(is, 2, "element count");
 	std::vector<Value> vals;
-	for (uint32_t i = 0; i < n && is; i++)
+	for (uint32_t i = 0; i < n; i++)
 		vals.push_back(loadValue(is));
 	return vals;
 }
 
 Value loadValue(std::istream &is) {
-	uint8_t typeByte;
-	is.read(reinterpret_cast<char *>(&typeByte), sizeof(typeByte));
+	DepthGuard depth;
+	uint8_t typeByte = rdv<uint8_t>(is);
 	ValueType type = static_cast<ValueType>(typeByte);
-	bool isConst;
-	is.read(reinterpret_cast<char *>(&isConst), sizeof(isConst));
+	bool isConst = rdv<bool>(is);
 
 	Value v;
 	switch (type) {
 	case ValueType::INT: {
-		long long i;
-		is.read(reinterpret_cast<char *>(&i), sizeof(i));
+		long long i = rdv<long long>(is);
 		v = Value::Int(i);
 		break;
 	}
 	case ValueType::FLOAT: {
-		double d;
-		is.read(reinterpret_cast<char *>(&d), sizeof(d));
+		double d = rdv<double>(is);
 		v = Value::Float(d);
 		break;
 	}
 	case ValueType::BOOL: {
-		bool b;
-		is.read(reinterpret_cast<char *>(&b), sizeof(b));
+		bool b = rdv<bool>(is);
 		v = Value::Bool(b);
 		break;
 	}
@@ -311,12 +361,11 @@ Value loadValue(std::istream &is) {
 		v.type = ValueType::OMIT_MARKER;
 		break;
 	case ValueType::BIGINT: {
-		bool neg = false;
-		uint32_t n = 0;
-		is.read(reinterpret_cast<char *>(&neg), sizeof(neg));
-		is.read(reinterpret_cast<char *>(&n), sizeof(n));
+		bool neg = rdv<bool>(is);
+		uint32_t n = rdCount(is, sizeof(uint32_t), "big integer size");
 		std::vector<uint32_t> chunks(n);
-		is.read(reinterpret_cast<char *>(chunks.data()), n * sizeof(uint32_t));
+		if (n)
+			rd(is, chunks.data(), n * sizeof(uint32_t));
 		v = Value::BigInt(chunks, neg);
 		break;
 	}

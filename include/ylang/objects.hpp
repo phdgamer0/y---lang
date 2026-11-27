@@ -1,6 +1,10 @@
 #pragma once
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include "ast.hpp"
 #include "errors.hpp"
 #include "lexer.hpp"
@@ -13,6 +17,10 @@ struct BigIntObject;
 struct ErrorObject;
 struct ClassObject;
 struct InstanceObject;
+// two's-complement wrap without signed-overflow UB; callers detect overflow from the sign bits and promote to BigInt
+inline long long wrapAdd(long long a, long long b) { return (long long)((unsigned long long)a + (unsigned long long)b); }
+inline long long wrapSub(long long a, long long b) { return (long long)((unsigned long long)a - (unsigned long long)b); }
+inline long long wrapMul(long long a, long long b) { return (long long)((unsigned long long)a * (unsigned long long)b); }
 using NativeFunc = std::function<Value(const std::vector<Value> &, int, int)>;
 using Inspector = std::function<std::string(const Value &)>;
 struct ValueHash {
@@ -86,6 +94,7 @@ struct Value {
 inline HeapObject *gc_head = nullptr;
 inline int gc_alloc_count = 0;
 inline int gc_delete_count = 0;
+inline HeapObject *gc_cursor = nullptr; // sweep position; ~HeapObject advances it so deleting the current node is safe
 
 struct HeapObject {
 	std::string name = "";
@@ -141,6 +150,8 @@ struct HeapObject {
 	}
 
 	virtual ~HeapObject() {
+		if (gc_cursor == this)
+			gc_cursor = gc_next;
 		if (gc_prev)
 			gc_prev->gc_next = gc_next;
 		if (gc_next)
@@ -153,16 +164,37 @@ struct HeapObject {
 };
 struct StringObject : HeapObject {
 	string value;
+	bool literal = false; // lives in a constant pool: in-place methods must work on a copy
 	StringObject(const string &v, bool locked = false)
 		 : HeapObject(ValueType::STRING, locked), value(v) {}
 };
+// A list's storage. `gen` changes whenever elements can vanish or shift, so a reference
+// made earlier (`@list[i]`) can tell it is dead instead of coming back to life when the list regrows.
+struct ElemVec : std::vector<Value> {
+	using Base = std::vector<Value>;
+	unsigned gen = 0;
+	ElemVec() = default;
+	ElemVec(const Base &v) : Base(v) {}
+	ElemVec(const ElemVec &o) : Base(o) {}
+	ElemVec &operator=(const ElemVec &o) { Base::operator=(o); gen++; return *this; }
+	ElemVec &operator=(const Base &v) { Base::operator=(v); gen++; return *this; }
+	ElemVec &operator=(Base &&v) { Base::operator=(std::move(v)); gen++; return *this; }
+	void pop_back() { Base::pop_back(); gen++; }
+	void clear() { Base::clear(); gen++; }
+	void resize(size_t n) { Base::resize(n); gen++; }
+	void resize(size_t n, const Value &v) { Base::resize(n, v); gen++; }
+	template <class... A> iterator erase(A &&...a) { gen++; return Base::erase(std::forward<A>(a)...); }
+	template <class... A> iterator insert(A &&...a) { gen++; return Base::insert(std::forward<A>(a)...); }
+	template <class... A> void assign(A &&...a) { gen++; Base::assign(std::forward<A>(a)...); }
+	void swap(Base &o) { gen++; Base::swap(o); }
+};
 struct ListObject : HeapObject {
-	std::vector<Value> elements;
+	ElemVec elements;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct RangeObject : HeapObject {
 	double start, end, step;
@@ -185,34 +217,40 @@ struct SetObject : HeapObject {
 	SetObject(const std::unordered_set<Value, ValueHash, ValueEqual> &e,
 		bool locked = false)
 		 : HeapObject(ValueType::SET, locked), elements(e) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct TupleObject : HeapObject {
 	std::vector<Value> elements;
 	TupleObject() : HeapObject(ValueType::TUPLE) {}
 	TupleObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::TUPLE, locked), elements(elems) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct DictObject : HeapObject {
 	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
+	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)
 		 : HeapObject(ValueType::DICT, locked), items(m) {}
-	void breakCycles() override { items.clear(); }
+	void breakCycles() override { auto t_ = std::move(items); }
 };
 struct PairedObject : HeapObject {
 	std::vector<std::pair<Value, Value>> pairs;
 	PairedObject(const std::vector<std::pair<Value, Value>> &p)
 		 : HeapObject(ValueType::PAIRED), pairs(p) {}
-	void breakCycles() override { pairs.clear(); }
+	void breakCycles() override { auto t_ = std::move(pairs); }
 };
 struct NativeFunctionObject : HeapObject {
 	NativeFunc func;
+	std::vector<Value> held; // values the closure in `func` captures (a bound method's object): the GC cannot see inside a std::function
 	NativeFunctionObject(NativeFunc f)
 		 : HeapObject(ValueType::NATIVE_FUNCTION), func(f) {}
+	void breakCycles() override {
+		auto f_ = std::move(func);
+		auto h_ = std::move(held);
+	}
 };
 struct OverloadObject : HeapObject {
 	std::vector<Value> overloads;
@@ -221,8 +259,8 @@ struct OverloadObject : HeapObject {
 		overloads.push_back(v);
 	}
 	void breakCycles() override {
-		overloads.clear();
-		signatureCache.clear();
+		auto a_ = std::move(overloads);
+		auto b_ = std::move(signatureCache);
 	}
 };
 struct FileObject : HeapObject {
@@ -256,7 +294,7 @@ struct VectorObject : HeapObject {
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	VectorObject(const vector<Value> &e)
 		 : HeapObject(ValueType::VECTOR), elements(e) {}
-	void breakCycles() override { elements.clear(); }
+	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct BigIntObject : HeapObject {
 	bool isNegative;
@@ -393,6 +431,23 @@ struct BigIntObject : HeapObject {
 		return Value::BigInt(std::make_shared<BigIntObject>(*ba >> b.asInt()));
 	}
 	static Value pow(Value a, Value b);
+	double toDouble() const {
+		// correctly rounded: top 64 bits plus a sticky bit, then one hardware rounding
+		size_t n = chunks.size();
+		long long bits = (long long)(n - 1) * 32 + (32 - __builtin_clz(chunks.back() ? chunks.back() : 1));
+		auto bit = [&](long long i) { return (chunks[i / 32] >> (i % 32)) & 1u; };
+		int shift = bits > 64 ? (int)(bits - 64) : 0;
+		unsigned long long top = 0;
+		for (int k = 63; k >= 0; k--)
+			top = (top << 1) | (shift + k < bits ? bit(shift + k) : 0);
+		for (long long i = 0; i < shift && !(top & 1); i++)
+			if (bit(i)) {
+				top |= 1;
+				break;
+			}
+		double d = std::ldexp((double)top, shift);
+		return isNegative ? -d : d;
+	}
 };
 struct ErrorObject : HeapObject {
 	string message;
@@ -415,28 +470,52 @@ struct ClassObject : HeapObject {
 	unordered_map<string, Value> staticFields;
 	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
+	unordered_map<std::string, uint8_t> fieldFlags; // per declared field: 1 const, 2 locked to its type
 	struct MethodInfo {
 		Value func;
 		AccessLevel access;
 	};
 	unordered_map<string, MethodInfo> methods;
+	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
+	bool inheritsFieldInit = false; // an ancestor has one
+	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
+	int8_t destructState = -1;      // -1 unknown, 0/1: does the class or an ancestor define __destruct__ (cached on first instance)
+	bool hasDestructor() {
+		if (destructState < 0) {
+			destructState = 0;
+			for (auto *c : mro)
+				if (c->methods.count("__destruct__"))
+					destructState = 1;
+		}
+		return destructState == 1;
+	}
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
 	}
-	void computeMRO();
+	bool computeMRO(); // false: the parents' orders contradict each other (mro is left as just this class)
 	string toString() const { return "<class '" + name + "'>"; }
 	void breakCycles() override {
-		parents.clear();
+		auto a_ = std::move(parents);
+		auto b_ = std::move(staticFields);
+		auto c_ = std::move(methods);
 		mro.clear();
-		staticFields.clear();
-		methods.clear();
 	}
 };
-struct InstanceObject : HeapObject {
+struct InstanceObject;
+void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
+struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
 	unordered_map<string, Value> fields;
-	InstanceObject(ClassObject *k) : HeapObject(ValueType::INSTANCE), klass(k) {}
-	void breakCycles() override { fields.clear(); }
+	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
+	bool destructed = false;
+	InstanceObject(ClassObject *k, bool track = true) : HeapObject(ValueType::INSTANCE), klass(k) {
+		if (track && k->hasDestructor()) {
+			needsDestruct = true;
+			registerDestructible(this);
+		}
+	}
+	~InstanceObject() override; // runs __destruct__ on a copy of the fields (src/vm_ops.cpp)
+	void breakCycles() override { auto t_ = std::move(fields); }
 	string toString() const { return "<instance of '" + klass->name + "'>"; }
 };
 struct RefObject : HeapObject {
@@ -448,14 +527,15 @@ Value *deadRefTarget();
 struct ListRefObject : RefObject {
 	std::shared_ptr<ListObject> list;
 	int index;
+	unsigned gen;
 	ListRefObject(std::shared_ptr<ListObject> l, int i)
-		 : list(l), index(i) {}
+		 : list(l), index(i), gen(l->elements.gen) {}
 	Value *get_ptr() override {
-		if (index < 0 || index >= (int)list->elements.size())
-			return deadRefTarget(); // the element was removed
+		if (!list || list->elements.gen != gen || index < 0 || index >= (int)list->elements.size())
+			return deadRefTarget(); // the element was removed (or the list shrank since: never revive)
 		return &list->elements[index];
 	}
-	void breakCycles() override { list.reset(); }
+	void breakCycles() override { auto t_ = std::move(list); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackLife {
@@ -495,7 +575,7 @@ struct VarRefObject : RefObject {
 	VarRefObject(std::shared_ptr<Env> e, const std::string &n)
 		 : env(e), name(n) {}
 	Value *get_ptr() override;
-	void breakCycles() override { env.reset(); }
+	void breakCycles() override { auto t_ = std::move(env); }
 };
 struct PropRefObject : RefObject {
 	std::shared_ptr<InstanceObject> inst;
@@ -503,21 +583,27 @@ struct PropRefObject : RefObject {
 	PropRefObject(std::shared_ptr<InstanceObject> i, const std::string &n)
 		 : inst(i), name(n) {}
 	Value *get_ptr() override { return &inst->fields[name]; }
-	void breakCycles() override { inst.reset(); }
+	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {
 	std::shared_ptr<DictObject> dict;
 	Value key;
 	DictRefObject(std::shared_ptr<DictObject> d, const Value &k)
 		 : dict(d), key(k) {}
-	Value *get_ptr() override { return &dict->items[key]; }
-	void breakCycles() override { dict.reset(); }
+	Value *get_ptr() override {
+		if (!dict)
+			return deadRefTarget();
+		auto it = dict->items.find(key);
+		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
+	}
+	void breakCycles() override { auto t_ = std::move(dict); }
 };
 struct SuperObject : HeapObject {
 	Value instance;
 	ClassObject *startClass;
-	SuperObject(Value inst, ClassObject *start)
-		 : HeapObject(ValueType::SUPER), instance(inst), startClass(start) {}
+	ClassObject *objClass; // the real class of the object (or the class the method was called on): what `obj` is in the parent's method
+	SuperObject(Value inst, ClassObject *start, ClassObject *real = nullptr)
+		 : HeapObject(ValueType::SUPER), instance(inst), startClass(start), objClass(real) {}
 	string toString() const { return "<super: " + startClass->name + ">"; }
 };
 inline Value Value::Reference(Value *p, std::shared_ptr<HeapObject> owner) {
@@ -554,7 +640,15 @@ inline Value Value::BigInt(std::vector<uint32_t> chunks, bool isNegative) {
 	v.ref = std::make_shared<BigIntObject>(chunks, isNegative);
 	return v;
 }
+// the result of BigInt arithmetic: a value that fits 64 bits is a plain int again (so `big - big` can go into an int() variable)
 inline Value Value::BigInt(std::shared_ptr<BigIntObject> obj) {
+	if (obj->chunks.size() <= 2) {
+		uint64_t mag = obj->chunks[0] | (obj->chunks.size() > 1 ? (uint64_t)obj->chunks[1] << 32 : 0);
+		if (!obj->isNegative && mag <= (uint64_t)INT64_MAX)
+			return Value::Int((long long)mag);
+		if (obj->isNegative && mag <= (uint64_t)INT64_MAX + 1)
+			return Value::Int((long long)(0 - mag));
+	}
 	Value v;
 	v.type = ValueType::BIGINT;
 	v.ref = obj;
@@ -709,6 +803,8 @@ inline double Value::asFloat() const {
 		return (double)iVal;
 	if (type == ValueType::BOOL)
 		return bVal ? 1.0 : 0.0;
+	if (type == ValueType::BIGINT)
+		return static_cast<BigIntObject *>(ref.get())->toDouble();
 	return 0.0;
 }
 inline bool Value::asBool() const {
@@ -765,6 +861,8 @@ struct VectorEqual {
 	}
 };
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v);
+// how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
+extern std::function<bool(const Value &, std::string &)> instanceTextHook;
 Value shallowCopy(const Value &val);
 Value deepCopy(const Value &val);
 Value applyCopy(const Value &v, CopyMode mode);
@@ -895,12 +993,43 @@ static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	return (uint32_t)remainder;
 }
 std::string bigIntToString(BigIntObject *big);
+// shortest text that reads back as the same double; whole numbers keep a ".0" (2.0 -> "2.0")
 static inline std::string formatNumber(double val) {
-	std::string s = std::to_string(val);
-	s.erase(s.find_last_not_of('0') + 1, std::string::npos);
-	if (s.back() == '.')
-		s.pop_back();
-	return s;
+	if (std::isnan(val))
+		return "nan";
+	if (std::isinf(val))
+		return val < 0 ? "-inf" : "inf";
+	char buf[40];
+	int prec = 1;
+	for (; prec < 17; prec++) {
+		snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
+		if (strtod(buf, nullptr) == val)
+			break;
+	}
+	snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
+	std::string t = buf;
+	std::string sign = t[0] == '-' ? "-" : "";
+	if (!sign.empty())
+		t.erase(0, 1);
+	size_t ep = t.find('e');
+	int e10 = std::atoi(t.c_str() + ep + 1);
+	std::string digits = t.substr(0, ep);
+	digits.erase(std::remove(digits.begin(), digits.end(), '.'), digits.end());
+	std::string out;
+	if (e10 >= -5 && e10 < 16) {
+		if (e10 >= 0) {
+			if ((int)digits.size() <= e10 + 1)
+				out = digits + std::string(e10 + 1 - digits.size(), '0') + ".0";
+			else
+				out = digits.substr(0, e10 + 1) + "." + digits.substr(e10 + 1);
+		} else
+			out = "0." + std::string(-e10 - 1, '0') + digits;
+	} else {
+		out = digits.substr(0, 1) + (digits.size() > 1 ? "." + digits.substr(1) : "") + "e" + (e10 < 0 ? "-" : "+");
+		std::string ex = std::to_string(std::abs(e10));
+		out += (ex.size() < 2 ? "0" : "") + ex;
+	}
+	return sign + out;
 }
 static inline std::string ptr_to_string(void *p) {
 	std::ostringstream oss;
@@ -934,7 +1063,17 @@ struct FuncVal {
 	FuncVal(FuncStmt *s) : stmt(s) {}
 };
 struct Chunk;
+// a module loaded from a .ymm file: its globals, and where its code came from (for diagnostics)
+struct ModuleInfo {
+	std::shared_ptr<Env> env;
+	string file, absPath, source;
+};
+inline std::shared_ptr<Env> builtinEnv; // print, Error, ...: what every module's globals sit on top of
+inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module is being compiled
+inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
+inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
+	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
 	vector<ParamSpec> params;
 	ValueType returnType;
 	std::shared_ptr<TypeSpec> returnSpec; // `-> list()[int()]|...`
@@ -964,9 +1103,9 @@ struct FunctionObject : HeapObject {
 			chunk(ch) {}
 	~FunctionObject();
 	void breakCycles() override {
-		closure = nullptr;
-		cache.clear();
-		singleArgCache.clear();
+		auto a_ = std::move(closure);
+		auto b_ = std::move(cache);
+		auto c_ = std::move(singleArgCache);
 	}
 };
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v) {
@@ -1048,10 +1187,9 @@ enum class Magic_Methods : uint8_t {
 			  4. UNARY & STATE MODIFIERS
 	================================================================
 	*/
-	__positive__,	// (was __pos__)    +x
 	__negative__,	// (was __neg__)    -x
 	__increment__, // (was __inc__)    x++
-	__decrement__, // (was __dec__)    x--
+	__decrement__, //                  x--
 	__invert__,		// (was __not__)    ~x (Bitwise not)
 
 	/*
@@ -1061,10 +1199,6 @@ enum class Magic_Methods : uint8_t {
 	================================================================
 	*/
 	// Standard            // Reverse
-	__and__,
-	__r_and__, // (was __and__)
-	__or__,
-	__r_or__, // (was __or__)
 	__xor__,
 	__r_xor__, // (was __xor__)
 	__nand__,
@@ -1074,15 +1208,16 @@ enum class Magic_Methods : uint8_t {
 	__nxor__,
 	__r_nxor__, // (was __nxor__)
 
-	/*
-	================================================================
-			  5.5 inplace assignment for bitwise operators
-			  Explicit naming to separate Boolean logic from Bitwise logic
-	================================================================
-	*/
-	__and_equals__, // (was __iand__)    obj1 &= obj2
-	__or_equals__,	 // (was __ior__)     obj1 |= obj2
-	__xor_equals__, // (was __ixor__)    obj1 ^= obj2
+	__bit_and__, // `&&`  (the bitwise family; `&&=` etc. use the plain forms too)
+	__r_bit_and__,
+	__bit_or__, // `||`
+	__r_bit_or__,
+	__bit_xor__, // `^^`
+	__r_bit_xor__,
+	__bit_shl__, // `<<`
+	__r_bit_shl__,
+	__bit_shr__, // `>>`
+	__r_bit_shr__,
 
 	/*
 	================================================================
@@ -1111,9 +1246,6 @@ enum class Magic_Methods : uint8_t {
 	__call__,			// () operator to call like a function
 	__has__,				// (was __contains__) if x is in obj
 	__lacks__,			// if x is not in obj
-	__missing__,		// if obj is not in x
-	__not__missing__, // (was __getattr__) if obj is not in x
-	__assign__,			// (was __setattr__) Called when setting a property
 
 	/*
 	================================================================
@@ -1302,7 +1434,11 @@ enum class OpCode : uint8_t {
 	OP_CHECK_TYPE, // specIdx nameIdx: the value on top must fit chunk->typeSpecs[specIdx]
 	OP_SET_LOCAL_POP, // slot: an assignment statement (SET_LOCAL + POP)
 	OP_ARITH_LOCAL, // slot kind: local (+=|-=|*=) top, for a local whose type is fixed (:= or declared)
-	OP_POP_JUMP_IF_FALSE // hi lo: test, pop, jump (an if/while condition)
+	OP_POP_JUMP_IF_FALSE, // hi lo: test, pop, jump (an if/while condition)
+	OP_SPREAD_ARG, // kind: stack [list, v] -> [list]: 0 append v, 1 append every element of v (`*v`), 2 append the key/value pairs of dict v as keyword arguments (`**v`)
+	OP_SPREAD_EXPAND, // kind (0: call, list below the callee; 1: invoke, list on top): pushes the list's elements and writes their number into the argument count of the CALL / INVOKE that follows
+	OP_UNPACK_DICT_REF, // like UNPACK_DICT, but the values list holds a reference to each entry (`for k, @v in d`)
+	OP_INCDEC // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
@@ -1325,12 +1461,17 @@ struct Chunk {
 	void write(OpCode op, int line, int col) {
 		write(static_cast<uint8_t>(op), line, col);
 	}
+	static void markLiteral(const Value &v) {
+		if (v.type == ValueType::STRING && v.ref)
+			static_cast<StringObject *>(v.ref.get())->literal = true;
+	}
 	int addConstant(Value v) {
 		for (size_t i = 0; i < constants.size(); i++) {
 			if (constants[i].strictEquals(v)) {
 				return static_cast<int>(i);
 			}
 		}
+		markLiteral(v);
 		constants.push_back(v);
 		return static_cast<int>(constants.size() - 1);
 	}
@@ -1355,6 +1496,7 @@ struct LoopContext {
 	bool isForEach;
 	int startLocalCount;
 	int iteratorSlot;
+	bool isSwitch = false; // `continue` skips switches and continues the enclosing loop
 };
 struct Local {
 	string name;
@@ -1367,6 +1509,7 @@ struct Local {
 	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked
 };
 struct ExceptionHandler {
+	Chunk *chunk = nullptr; // where catchAddress points: a thrown Warning looks ahead at the OP_CATCH list there
 	int catchAddress;
 	int finallyAddress;
 	int stackDepth;
@@ -1377,10 +1520,21 @@ struct CallFrame {
 	FunctionObject *function;
 	uint8_t *ip;
 	int basePointer;
+	bool switchedGlobals = false; // the call switched into another module's globals; the caller's are on VM::globalsStack
 	vector<Value> cacheKey;
 	Value singleCacheKey = Value::NoType();
 	vector<ExceptionHandler> handlerStack;
 };
+// an operator applied to operand types it does not support (the VM turns it into a TypeError)
+struct OperandTypeError : std::runtime_error {
+	using std::runtime_error::runtime_error;
+};
+[[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col);
+void requireOrderable(const Value &a, const Value &b, int line, int col);
+void printWarning(const LangError &w); // a Warning: thrown if an enclosing try catches it, else printed and execution continues
+void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
+bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
+long long rangeLength(const RangeObject *r);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
 struct Interpreter {
@@ -1399,6 +1553,7 @@ struct Interpreter {
 	std::unordered_set<string> importStack;
 	Interpreter();
 	Value nativePrint(const vector<Value> &args, int l, int c);
+	bool runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c);
 	void registerStdLib();
 	void registerIoModules();
 	void registerTimeModule();

@@ -202,7 +202,8 @@ enum class ExprType {
 	VECTOR,
 	OMIT_MARKER_EXPR,
 	GET,
-	INC_DEC
+	INC_DEC,
+	SPREAD
 };
 enum class StmtType {
 	ASSIGN,

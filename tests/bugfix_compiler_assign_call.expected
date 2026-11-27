@@ -1,0 +1,8 @@
+error[SyntaxError]: Cannot assign to a function call; the left side of '=' must be a variable, an index or a field
+ --> bugfix_compiler_assign_call.Y:8:4
+  |
+8 |    largest(x, y) = 5
+  |    ^^^^^^^
+
+error: could not compile bugfix_compiler_assign_call.Y (1 error)
+rc=1

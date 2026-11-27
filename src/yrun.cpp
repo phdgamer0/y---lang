@@ -13,6 +13,18 @@
 #include <sstream>
 #include <string>
 
+static const char *VERSION_TEXT = "y-- 1.0.0";
+static void printUsage(std::ostream &out) {
+	out << VERSION_TEXT << "\n\n"
+		 << "usage: ymm                          start the interactive shell\n"
+		 << "       ymm file.ymm [args...]       run a program\n"
+		 << "       ymm -c file.ymm              compile to file.ymc (in the current directory)\n"
+		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
+		 << "       ymm -t file.ymm              transpile to C++ and build a native executable\n"
+		 << "       ymm file.ymc|file.yb         run a compiled program\n"
+		 << "       ymm -h, --help               show this help\n"
+		 << "       ymm --version                show the version\n";
+}
 void ymm_highlighter(std::string const &input, replxx::Replxx::colors_t &colors);
 void runREPL();
 struct ASTCleaner {
@@ -28,19 +40,41 @@ struct ASTCleaner {
 // Runs the top-level code, then main() if the program defines one. Shared by .ymm, .ymc and .yb.
 static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scriptArgs) {
 	auto start = std::chrono::steady_clock::now();
+	// an error escaping the program still gets the survivors destroyed (the VM is still alive here)
+	struct CrashGuard {
+		~CrashGuard() {
+			if (std::uncaught_exceptions())
+				runExitDestructors();
+		}
+	} crashGuard;
 	vm.run(chunk);
-	if (!vm.globals->exists("main"))
+	if (!vm.globals->exists("main")) {
+		runExitDestructors();
 		return;
+	}
 	Value mainVal = vm.globals->get("main");
-	if (mainVal.type == ValueType::FUNCTION) {
+	// two `main`s with the same parameters are overloads: neither can be picked, and nothing would run
+	if (mainVal.type != ValueType::FUNCTION)
+		throw RuntimeError("'main' is not a single function", 0, 0)
+			.help("define exactly one `define function main(): { ... }`; a second main (or `let main`) replaces or clashes with the first");
+	{
 		Chunk bootChunk;
 		ByteCodeCompiler bootCompiler(&bootChunk);
 		int passedArgs = 0;
-		// main() with no params gets no argv
-		bool mainTakesArgs = !static_cast<FunctionObject *>(mainVal.ref.get())->params.empty();
-		for (size_t i = 1; mainTakesArgs && i < scriptArgs.size(); i++) {
-			bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
-			passedArgs++;
+		// main() gets nothing; main(*args) gets the script path and each word separately;
+		// main(args) gets ONE list holding only the words after the script path (empty when there are none)
+		auto &mainParams = static_cast<FunctionObject *>(mainVal.ref.get())->params;
+		if (!mainParams.empty() && mainParams[0].isVariadic) {
+			for (size_t i = 1; i < scriptArgs.size(); i++) {
+				bootCompiler.emitConstant(Value::String(scriptArgs[i]), 0, 0);
+				passedArgs++;
+			}
+		} else if (!mainParams.empty()) {
+			std::vector<Value> words;
+			for (size_t i = 2; i < scriptArgs.size(); i++)
+				words.push_back(Value::String(scriptArgs[i]));
+			bootCompiler.emitConstant(Value::List(words), 0, 0);
+			passedArgs = 1;
 		}
 		bootCompiler.emitIdentifier(OpCode::OP_GET_VAR, "main", 0, 0);
 		bootCompiler.emitByte(OpCode::OP_CALL, 0, 0);
@@ -50,6 +84,7 @@ static void runProgram(Chunk &chunk, VM &vm, const std::vector<std::string> &scr
 		bootCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
 		vm.run(bootChunk);
 	}
+	runExitDestructors(); // before the "finished" line
 	std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - start;
 	std::cout << "Program finished successfully in " << elapsed.count() << " seconds with code 0\n";
 	vm.globals->clear();
@@ -77,6 +112,14 @@ int main(int argc, char *argv[]) {
 	// flags only before the script path; everything after it belongs to the script
 	for (int i = 1; i < argc; i++) {
 		std::string arg = argv[i];
+		if (scriptArgs.empty() && (arg == "--help" || (arg == "-h" && argc == 2))) {
+			printUsage(std::cout);
+			return 0;
+		}
+		if (scriptArgs.empty() && arg == "--version") {
+			std::cout << VERSION_TEXT << "\n";
+			return 0;
+		}
 		if (scriptArgs.empty() && (arg == "-c" || arg == "--compile")) {
 			compileOnly = true;
 		} else if (scriptArgs.empty() && (arg == "-h" || arg == "--humanreadable")) {
@@ -90,7 +133,7 @@ int main(int argc, char *argv[]) {
 
 	if (scriptArgs.empty()) {
 		std::cerr << "FATAL ERROR: No input file provided.\n";
-		std::cerr << "Usage: ymm [-c [-h]] <file.ymm|file.ymc|file.yb> [args...]\n";
+		std::cerr << "Usage: ymm [-c [-h]] <file.ymm|file.ymc|file.yb> [args...]   (ymm --help for more)\n";
 		return 1;
 	}
 	if (humanReadable && !compileOnly) {
@@ -110,7 +153,7 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	if ((compileOnly || transpileToCpp) && ext != ".ymm") {
-		std::cerr << "FATAL ERROR: -c compiles .ymm source files; " << n << " is already compiled.\n";
+		std::cerr << "FATAL ERROR: " << (transpileToCpp ? "-t transpiles" : "-c compiles") << " .ymm source files; " << n << " is already compiled.\n";
 		return 1;
 	}
 
@@ -124,11 +167,44 @@ int main(int argc, char *argv[]) {
 	enableColors();
 
 	std::string code; // source text, for error context (empty for .ymc/.yb)
+	// a compiled file has no name of its own in its line numbers: they belong to the source it came from
+	if (ext == ".ymc" || ext == ".yb")
+		n = p.stem().string() + ".ymm";
+	diagSourceName = n;
 	try {
 		if (ext == ".ymc" || ext == ".yb") {
-			std::unique_ptr<Chunk> chunk(ext == ".ymc" ? loadChunk(file) : loadAssembly(file));
-			if (!chunk)
-				throw std::runtime_error("cannot read " + n);
+			std::unique_ptr<Chunk> chunk;
+			CompiledSource from;
+			try {
+				chunk.reset(ext == ".ymc" ? loadCompiled(file, from) : loadAssembly(file, &from));
+				if (chunk)
+					verifyChunk(chunk.get());
+			} catch (const std::invalid_argument &) {
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": corrupt or truncated file (a number is missing or malformed)\n";
+				return 1;
+			} catch (const std::out_of_range &) {
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": corrupt file (a number is out of range)\n";
+				return 1;
+			} catch (const std::exception &e) {
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": " << e.what() << "\n";
+				return 1;
+			}
+			if (!chunk) {
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": no code in file\n";
+				return 1;
+			}
+			// quote source lines in errors while the .ymm it was compiled from is still there and unchanged
+			if (!from.path.empty()) {
+				std::ifstream srcFile(from.path, std::ios::binary);
+				if (srcFile) {
+					std::stringstream text;
+					text << srcFile.rdbuf();
+					if (text.str().size() == from.size && hashSource(text.str()) == from.hash) {
+						code = text.str();
+						n = std::filesystem::path(from.path).filename().string();
+					}
+				}
+			}
 			VM vm;
 			Interpreter interp;
 			setupVM(vm, interp);
@@ -139,6 +215,7 @@ int main(int argc, char *argv[]) {
 		std::stringstream ss;
 		ss << file.rdbuf();
 		code = ss.str();
+		diagSourceText = code;
 		lexErrors.clear();
 		auto tokens = tokenize(code);
 		Parser parser(tokens);
@@ -163,6 +240,7 @@ int main(int argc, char *argv[]) {
 			for (auto &w : lintProgram(program, known))
 				diags.push_back(std::move(w));
 		}
+		int moreErrors = parser.droppedErrors;
 		auto report = [&](bool aborted) {
 			std::stable_sort(diags.begin(), diags.end(), [](const Diagnostic &a, const Diagnostic &b) {
 				return a.line != b.line ? a.line < b.line : a.col < b.col;
@@ -171,6 +249,11 @@ int main(int argc, char *argv[]) {
 			for (const auto &d : diags) {
 				renderDiagnostic(std::cerr, d, code, n);
 				(d.severity == Severity::Error ? errs : warns)++;
+			}
+			if (moreErrors > 0) {
+				std::cerr << "... and " << moreErrors << " more syntax error" << (moreErrors == 1 ? "" : "s") << " not shown\n\n";
+				errs += moreErrors;
+				moreErrors = 0;
 			}
 			renderSummary(std::cerr, n, errs, warns, aborted);
 			diags.clear();
@@ -228,6 +311,7 @@ int main(int argc, char *argv[]) {
 				}
 			}
 		}
+		compiler.scanAssignments(program);
 		// a compile error in one top-level statement does not hide errors in the others
 		for (Stmt *stmt : program) {
 			size_t localCount = compiler.locals.size();
@@ -239,6 +323,7 @@ int main(int argc, char *argv[]) {
 				compiler.locals.erase(compiler.locals.begin() + localCount, compiler.locals.end());
 				compiler.scopeDepth = depth;
 				compiler.loopStack.clear();
+				compiler.tryStack.clear();
 			}
 		}
 		if (report(true) > 0)
@@ -250,12 +335,33 @@ int main(int argc, char *argv[]) {
 
 		if (transpileToCpp) {
 			CppTranspiler transpiler(&chunk);
+			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
 			transpiler.generateConstants();
 			transpiler.prePass(program);
 			for (Stmt *stmt : program)
 				transpiler.transpileStmt(stmt);
+			if (!transpiler.unsupported.empty()) {
+				// nothing is written or built: a program that would fail at run time is refused now
+				for (const auto &u : transpiler.unsupported) {
+					Diagnostic d;
+					d.kind = "unsupported";
+					d.title = "`ymm -t` cannot transpile " + u.what;
+					d.line = u.line;
+					d.col = u.col;
+					d.helps.push_back("run it with `ymm " + n + "` (the VM supports every construct), or remove this construct");
+					renderDiagnostic(std::cerr, d, code, n);
+				}
+				std::cerr << "error: could not transpile " << n << " (" << transpiler.unsupported.size() << (transpiler.unsupported.size() == 1 ? " unsupported construct)\n" : " unsupported constructs)\n");
+				return 1;
+			}
 			std::string cppOut = transpiler.finalize(p.stem().string());
 			std::filesystem::path outCpp = p.parent_path() / (p.stem().string() + ".cpp");
+			std::filesystem::path outBinPath = p.parent_path() / p.stem();
+			if (std::filesystem::is_directory(outBinPath)) {
+				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";
+				return 1;
+			}
+			std::cout << "Writing " << outCpp.string() << " and executable " << outBinPath.string() << " (files with these names are replaced)\n";
 			std::ofstream(outCpp) << cppOut; // kept for the user to read
 			// the cached transpiled_bin target always builds this one file
 			// shortcut: paths are baked in at build time, so -t needs ymm's source/build tree to still exist
@@ -277,10 +383,14 @@ int main(int argc, char *argv[]) {
 			std::string outPath = p.stem().string() + (humanReadable ? ".yb" : ".ymc");
 			// serialize fully before touching the file so a failure leaves no half-written output
 			std::ostringstream buf(humanReadable ? std::ios::out : std::ios::out | std::ios::binary);
+			CompiledSource from;
+			from.path = std::filesystem::absolute(p).string();
+			from.size = code.size();
+			from.hash = hashSource(code);
 			if (humanReadable)
-				saveAssembly(&chunk, buf);
+				saveAssembly(&chunk, buf, &from);
 			else
-				saveChunk(&chunk, buf);
+				saveCompiled(&chunk, buf, from);
 			std::ofstream outFile(outPath, humanReadable ? std::ios::out : std::ios::binary);
 			outFile << buf.str();
 			if (!outFile) {
@@ -296,7 +406,7 @@ int main(int argc, char *argv[]) {
 	} catch (const LangError &e) {
 		std::cout.flush(); // the program's own output first, then the error
 		renderDiagnostic(std::cerr, toDiagnostic(e, true), code, n);
-		std::cerr << "Program crashed with exit code " << e.code << "\n";
+		std::cerr << "Program crashed: error code " << e.code << ", process exit status 1\n";
 		return 1; // e.code doesn't fit an 8-bit process exit status
 	} catch (const std::exception &e) {
 		std::cerr << "Internal C++ Error: " << e.what() << "\n";
@@ -307,7 +417,7 @@ int main(int argc, char *argv[]) {
 void runREPL() {
 	std::cout << "y-- 1.0.0 Interactive Shell\n";
 	std::cout << "Type 'exit' to quit.\n";
-	std::cout << "Type 'ts' to toggle output supression.\n";
+	std::cout << "Type 'ts' to toggle output suppression.\n";
 	std::cout << "Type 'clear' to clear the screen.\n";
 	VM vm;
 	vm.printOutput = true;
@@ -337,7 +447,7 @@ void runREPL() {
 			}
 			if (line == "ts") {
 				vm.printOutput = !vm.printOutput;
-				std::cout << (vm.printOutput ? "output supression disabled" : "output supression enabled") << "\n";
+				std::cout << (vm.printOutput ? "output suppression disabled" : "output suppression enabled") << "\n";
 				rx.history_add(line);
 				continue;
 			}
@@ -384,6 +494,15 @@ void runREPL() {
 			std::vector<LangError> syntax = lexErrors;
 			syntax.insert(syntax.end(), parser.errors.begin(), parser.errors.end());
 			if (!syntax.empty()) {
+				// `x +` or `x = `: the input just stops early, so wait for the rest (an empty line gives up)
+				bool atEnd = !line.empty();
+				size_t lastLen = line.find_last_not_of(" \t\r");
+				lastLen = lastLen == std::string::npos ? 0 : lastLen + 1;
+				int lines = (int)std::count(codeBuffer.begin(), codeBuffer.end(), '\n');
+				for (const auto &e : syntax) // the error sits after the last character typed
+					atEnd = atEnd && ((e.line == lines && (size_t)e.col > lastLen) || e.message.find("end of file") != std::string::npos);
+				if (atEnd)
+					continue;
 				for (const auto &e : syntax)
 					renderDiagnostic(std::cerr, toDiagnostic(e, false), codeBuffer, "<input>");
 				codeBuffer = "";

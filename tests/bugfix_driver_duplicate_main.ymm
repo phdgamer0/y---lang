@@ -1,0 +1,7 @@
+~ two main(): warned about, and the run stops instead of silently doing nothing
+define function main(): {
+   print("first")
+}
+define function main(): {
+   print("second")
+}

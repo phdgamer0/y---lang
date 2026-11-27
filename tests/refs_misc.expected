@@ -21,7 +21,7 @@ warning[undefined-name]: 'c' is not defined
 
 warning: refs_misc.Y (3 warnings)
 2
-[2, 2]
+[3, 2]
 7
 17
 20
@@ -35,5 +35,5 @@ error[NameError]: Undefined variable 'c'
    = called from:
        main() at refs_misc.Y:27:9
 
-Program crashed with exit code -3010000
+Program crashed: error code -3010000, process exit status 1
 rc=1

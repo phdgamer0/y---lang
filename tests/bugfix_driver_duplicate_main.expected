@@ -1,0 +1,17 @@
+warning[duplicate-definition]: 'main' is defined twice with the same parameters
+ --> bugfix_driver_duplicate_main.Y:5:1
+  |
+5 | define function main(): {
+  |                 ^^^^
+  = help: the earlier definition on line 2 is silently replaced; a program has one main()
+
+warning: bugfix_driver_duplicate_main.Y (1 warning)
+error[NameError]: Function 'main' is already defined with the same parameters
+ --> bugfix_driver_duplicate_main.Y:5:1
+  |
+5 | define function main(): {
+  | ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

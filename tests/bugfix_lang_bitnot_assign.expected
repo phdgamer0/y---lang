@@ -1,0 +1,8 @@
+error[SyntaxError]: '!!=' is not an operator: write 'a = !!a' instead
+ --> bugfix_lang_bitnot_assign.Y:4:6
+  |
+4 |    a !!= 0
+  |      ^^^ found '!!='
+
+error: could not compile bugfix_lang_bitnot_assign.Y (1 error)
+rc=1

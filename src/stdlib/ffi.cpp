@@ -11,9 +11,13 @@
 
 void Interpreter::registerFfi() {
 	env->set("cppCompile", Value::Native([this](const vector<Value> &args, int l, int c) {
-		if (args.size() < 3 || args[0].type != ValueType::STRING || args[2].type != ValueType::DICT) {
-			throw TypeError("cppCompile expects (String code, Value return_type, Dict args, String path_to_cpp_compile)", l, c);
-		}
+		const char *usage = "cppCompile(code: string(), return_type, args: dict(), [header_path: string()])";
+		if (args.size() < 3)
+			throw MissingArgumentError("cppCompile() needs at least 3 arguments: code, return type and an args dict", l, c).help(string("usage: ") + usage);
+		if (args.size() > 4)
+			throw TooManyArgumentsError("cppCompile() takes at most 4 arguments, got " + std::to_string(args.size()), l, c).help(string("usage: ") + usage);
+		if (args[0].type != ValueType::STRING || args[2].type != ValueType::DICT || (args.size() == 4 && args[3].type != ValueType::STRING))
+			throw TypeError("cppCompile() expects a string of C++ code, a return type value, a dict of arguments and optionally the header path", l, c).help(string("usage: ") + usage);
 		std::string raw_user_code = args[0].asString();
 		std::string includes = "";
 		std::string logic = "";
@@ -81,8 +85,38 @@ void Interpreter::registerFfi() {
 		} else {
 			// --- NOT CACHED: MUST COMPILE ---
 			std::stringstream cpp;
-			cpp << "#include <" << args[3].asString() << ">\n";
-			cpp << "#include <string>\\n";
+			// the header that declares Value: the 4th argument, or the project's own include/ylang/objects.hpp found next to the binary or in ~/.yenv
+			// (the hand-kept value_for_cpp_compile.h copy drifts from the real Value layout and crashes the compiled code)
+			std::string headerPath = args.size() == 4 ? args[3].asString() : "";
+			std::string includeRoot;
+			if (headerPath.empty()) {
+				std::vector<std::filesystem::path> roots;
+				std::error_code ec;
+#ifndef _WIN32
+				auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
+				if (!ec)
+					for (auto d = exe.parent_path(); d.has_parent_path() && roots.size() < 4; d = d.parent_path())
+						roots.push_back(d);
+#endif
+				if (const char *home = getenv("HOME"))
+					roots.push_back(std::filesystem::path(home) / ".yenv");
+				roots.push_back(std::filesystem::current_path());
+				for (auto &r : roots)
+					if (std::filesystem::exists(r / "include/ylang/objects.hpp", ec)) {
+						includeRoot = (r / "include").string();
+						break;
+					}
+				if (includeRoot.empty())
+					throw FileNotFoundError("cppCompile() cannot find the y-- headers (include/ylang/objects.hpp)", l, c).help("pass the path of a header that declares Value as the 4th argument");
+				headerPath = "ylang/objects.hpp";
+			}
+			if (!includeRoot.empty())
+				cpp << "#include <" << headerPath << ">\n";
+			else if (std::filesystem::exists(headerPath))
+				cpp << "#include \"" << std::filesystem::absolute(headerPath).string() << "\"\n";
+			else
+				cpp << "#include <" << headerPath << ">\n";
+			cpp << "#include <string>\n";
 			cpp << "#include <type_traits>\n\n";
 			cpp << includes << "\n";
 			// 1. Unpackers: y-- Value -> Raw C++ (Using Struct Specialization for safe recursion)
@@ -211,7 +245,7 @@ void Interpreter::registerFfi() {
 #else
 			std::string cpp_file = "/tmp/y_macro_" + hash_str + ".cpp";
 			std::string lib_file = "/tmp/y_macro_" + hash_str + ".so";
-			std::string cmd = "g++ -std=c++17 -shared -fPIC -O3 -fopenmp " + debug_flag + "-I\"" + current_dir + "\" " + cpp_file + " -o " + lib_file + " -lraylib 2>&1";
+			std::string cmd = "g++ -std=c++17 -shared -fPIC -O3 -fopenmp " + debug_flag + "-I\"" + current_dir + "\" " + (includeRoot.empty() ? "" : "-I\"" + includeRoot + "\" ") + cpp_file + " -o " + lib_file + " " + (includes.find("raylib") != std::string::npos ? "-lraylib " : "") + "2>&1";
 #endif
 			std::ofstream out(cpp_file);
 			out << cpp.str();

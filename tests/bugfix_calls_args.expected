@@ -1,0 +1,19 @@
+[]
+100
+[1, 9]
+[1, 9]
+(1, 2)
+TypeError: *nums elements are checked
+1 7 {:}
+1 2 {"z" : 5}
+given twice
+missing
+too many
+unknown keyword
+still an ArgumentError
+int float string int
+no int() for a BigInt
+ambiguous
+true false
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,139 @@
+~ compound assignment, constant folding, calls on expressions, defaults and comprehension slots
+define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus_eq__(k): {
+         self.n = self.n + k
+         return self
+      }
+      define function __minus_eq__(k): {
+         self.n = self.n - k
+         return self
+      }
+   #private:
+   #protected:
+}
+define function logical_assign(): {
+   let a = 0
+   a &= 5
+   print("0 &= 5 ->", a)
+   a = 3
+   a &= 5
+   print("3 &= 5 ->", a)
+   a = 0
+   a |= 6
+   print("0 |= 6 ->", a)
+   a = 6
+   a |= 1
+   print("6 |= 1 ->", a)
+   a = true
+   a ^= true
+   print("true ^= true ->", a)
+   a = true
+   a ^= false
+   print("true ^= false ->", a)
+   let d = {"k": 0}
+   d["k"] |= 9
+   print(d)
+   let l = [1, 0]
+   l[0] &= l[1]
+   print(l)
+}
+define function objects_increment(): {
+   let a = Acc(1)
+   a += 1
+   print(a.n)
+   a += 2
+   print(a.n)
+   a -= 1
+   print(a.n)
+   let i = 1
+   i += 1
+   i++
+   print(i)
+}
+define function not_literals(): {
+   print(not 1 + 1)
+   print(not 1 == 2)
+   print(1 + not 1)
+   print(!!1 == 0)
+   print(not 0 and 1)
+   print(!!5, !!0)
+   let flag = not 1 == 2
+   print(flag)
+}
+define function bigint_fold(): {
+   let a = 2 ** 70
+   let b = 2 ** 71
+   print(a < b, a > b, a <= b, a >= b)
+   print(2 ** 70 < 2 ** 71, 2 ** 70 > 2 ** 71, 2 ** 70 <= 2 ** 70, 2 ** 71 >= 2 ** 72)
+   print(2 ** 70 > 5, 5 < 2 ** 70, 2 ** 70 < 5)
+}
+define function twice(x): {
+   return x * 2
+}
+define function call_expressions(): {
+   let fns = [twice, define lambda function(x): { return x + 100 }]
+   print(fns[0](4), fns[1](4))
+   let table = {"k": twice}
+   print(table["k"](9))
+   print((define lambda function(x): { return x * x })(7))
+   print((twice)(5))
+   print(twice(twice(3)))
+}
+define function greet(): {
+   return "hello"
+}
+define function shout(): {
+   return "HELLO"
+}
+define function show(): {
+   print(greet())
+}
+define function reassign_function(): {
+   show()
+   greet = shout
+   show()
+   print(greet())
+}
+define function defaults(a, b = a + 1, c = a + b): {
+   return [a, b, c]
+}
+define function typed_defaults(): {
+   let a: int()
+   print(a, typeof(a))
+   a = 5
+   print(a)
+   let b: int(5)
+   print(b)
+   let c: string("hi")
+   print(c)
+   let l: list(1, 2, 3)
+   print(l)
+   try: { b = "no" } catch TypeError do: { print("b stays an int") }
+   let x, y := 1, "s"
+   try: { x = "a" } catch Error do: { print("x is locked") }
+   print(x, y)
+   let const p, q = 1, 2
+   try: { p = 5 } catch ConstError do: { print("p is const") }
+   print(p, q)
+}
+define function comprehension_slots(): {
+   print([i for i in 0...3], [i for i in range(0, 3)])
+   print([i for i in range(0, 3)], [i for i in 0...3])
+   print([x for x in (1, 2, 3)], [x for x in [5, 6]], length([k for k in 0..4]))
+   print({"a": [i for i in 0..2], "b": [i for i in 0..3]})
+   let t = ([i * 2 for i in 0..2], [i * 3 for i in 0..2])
+   print(t)
+}
+define function main(): {
+   logical_assign()
+   objects_increment()
+   not_literals()
+   bigint_fold()
+   call_expressions()
+   reassign_function()
+   print(defaults(1), defaults(1, 5), defaults(1, 5, 0))
+   typed_defaults()
+   comprehension_slots()
+}

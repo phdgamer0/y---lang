@@ -1,0 +1,11 @@
+4.0
+error[NameError]: Undefined variable 'Math'
+ --> bugfix_imports_leak.Y:5:10  in main()
+  |
+5 |    print(Math.Floor(2.5))
+  |          ^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let Math = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

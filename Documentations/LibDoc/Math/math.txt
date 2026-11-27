@@ -17,7 +17,7 @@ which may return INFINITY for values exceeding double range.
 
 Import examples:
     import Math
-    from Math import Sin, Cos, PI
+    import Sin, Cos, PI from Math
 
 ────────────────────────────────────────────────────────────────────────────
 NAME

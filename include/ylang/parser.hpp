@@ -12,6 +12,7 @@ class Parser {
  public:
 	bool isReplMode = false;
 	vector<LangError> errors; // syntax errors recovered from, in source order
+	int droppedErrors = 0;	 // errors past the cap of 100, not recorded
 	void synchronize(bool inBlock = false, size_t stmtStart = SIZE_MAX);
 	Stmt *parseStmtRecovering(bool inBlock = false);
 
@@ -49,6 +50,7 @@ class Parser {
 	Expr *parseUnary();
 	Expr *parseFString();
 	Expr *parsePrimary();
+	void parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest);
 	Stmt *parseForStep();
 	std::shared_ptr<TypeSpec> parseTypeSpec(bool topLevel = true);
 	ValueType typeNameToValueType(const string &t, const Token &at);

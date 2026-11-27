@@ -1,0 +1,8 @@
+~ compiled files quote the source line of an uncaught error (see the compiled-file checks in run.sh)
+define function fail(): {
+   throw ValueError, "from compiled"
+}
+define function main(): {
+   print("start")
+   fail()
+}

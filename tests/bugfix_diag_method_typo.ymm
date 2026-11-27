@@ -1,0 +1,5 @@
+~ a mistyped built-in method: column on the method name and a "did you mean"
+define function main(): {
+   let items = [1, 2]
+   items.apend(3)
+}

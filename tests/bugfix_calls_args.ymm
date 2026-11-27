@@ -1,0 +1,38 @@
+~ calls: reference parameters, deep-copy parameters, keywords, arity errors, overloads
+define function setref(a, @x): { x = 100 }
+define function addto(@xs): { xs.append(9) }
+define function wipe($xs): { xs.clear() }
+define function typed_sum(*nums: int()): { return nums }
+define function kw(a, b = 2, **extra): { print(a, b, extra) }
+define function two(a, b): { return a + b }
+define function ov(x: int()): { return "int" }
+define function ov(x: float()): { return "float" }
+define function ov(x: string()): { return "string" }
+define function amb(a: int(), b): { return 1 }
+define function amb(a, b: int()): { return 2 }
+define function main(args): {
+  print(args)
+  let n = 1
+  setref(0, n)
+  print(n)
+  let l = [1]
+  addto(l)
+  print(l)
+  wipe(@l)
+  print(l)
+  print(typed_sum(1, 2))
+  try: { typed_sum(1, "x") } catch TypeError do: { print("TypeError: *nums elements are checked") }
+  kw(1, b = 7)
+  kw(1, z = 5)
+  try: { kw(1, a = 2) } catch TooManyArgumentsError do: { print("given twice") }
+  try: { two(1) } catch MissingArgumentError do: { print("missing") }
+  try: { two(1, 2, 3) } catch TooManyArgumentsError do: { print("too many") }
+  try: { two(1, 2, c = 3) } catch UnknownArgumentError do: { print("unknown keyword") }
+  try: { two(1, 2, c = 3) } catch ArgumentError do: { print("still an ArgumentError") }
+  print(ov(1), ov(2.5), ov("s"), ov(true))
+  try: { print(ov(2 ** 70)) } catch TypeError do: { print("no int() for a BigInt") }
+  try: { amb(1, 2) } catch TypeError do: { print("ambiguous") }
+  let f = two
+  let g = two
+  print(f === g, f === ov)
+}

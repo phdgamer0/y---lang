@@ -1,0 +1,147 @@
+~ for k, @v in dict writes back; x++ / x-- inside expressions call the object magic methods; type specs without ()
+define class Counter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __increment__(): {
+         self.n = self.n + 1
+         print("__increment__")
+      }
+      define function __decrement__(): {
+         self.n = self.n - 1
+         print("__decrement__")
+      }
+   #private:
+   #protected:
+}
+define class PlusEq: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus_eq__(k): {
+         self.n = self.n + k
+         print("__plus_eq__")
+      }
+      define function __minus_eq__(k): {
+         self.n = self.n - k
+         print("__minus_eq__")
+      }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(k): {
+         print("__plus__")
+         return Plain(self.n + k)
+      }
+      define function __minus__(k): {
+         print("__minus__")
+         return Plain(self.n - k)
+      }
+   #private:
+   #protected:
+}
+define function dict_loops(): {
+   let d = {"a": 1, "b": 2, "c": 3}
+   for k, @v in d do: {
+      v = v * 10
+   }
+   print(d["a"], d["b"], d["c"])
+   for k, @v in d do: {
+      if k === "b": { v += 1 }
+   }
+   print(d["b"])
+   for k, v in d do: {
+      v = 0
+   }
+   print(d["a"], d["b"], d["c"])
+   try: {
+      for k, @const v in d do: {
+         v = 5
+      }
+   } catch ConstError do: {
+      print("ConstError")
+   }
+   for k, @const v in d do: {
+      print(k, v)
+      break
+   }
+   let l = [1, 2, 3]
+   for @v in l do: {
+      v = v + 1
+   }
+   print(l)
+}
+define function incdec_expr(): {
+   let c = Counter(5)
+   let r = ++c
+   print(c.n, r.n)
+   let s = c++
+   print(c.n, s.n)
+   let t = --c
+   print(c.n, t.n)
+   let u = c--
+   print(c.n, u.n)
+   c++
+   c--
+   c -= 1
+   print(c.n)
+   let p = PlusEq(1)
+   let q = ++p
+   print(p.n, q.n)
+   let q2 = p--
+   print(p.n, q2.n)
+   p -= 1
+   p++
+   print(p.n)
+   let a = Plain(1)
+   let b = ++a
+   print(a.n, b.n)
+   let b2 = a--
+   print(a.n, b2.n)
+   a -= 1
+   a++
+   print(a.n)
+   let i = 5
+   let j = i++ + ++i
+   print(i, j)
+   let k = i-- - --i
+   print(i, k)
+   let f = 1.5
+   print(f++, f, --f)
+   let big = 9223372036854775807
+   print(++big > 9223372036854775807)
+   let o = {"n": 1}
+   print(o["n"]++, ++o["n"], o["n"])
+}
+define function typed(a: int, b: list[int] | str) -> int: {
+   return a
+}
+define function typed_ref(a: @int) -> @int: {
+   return a
+}
+define function typed_default(a: int = 3) -> int: {
+   return a
+}
+define function types(): {
+   let x: int = 1
+   let l: list[int] = [1, 2]
+   y: str = "hello"
+   let c: const list[str] = ["a"]
+   let m: dict[str, int] = {"k": 1}
+   z: int() = 7
+   w: int(8) = 9
+   print(x, l, y, c, m, z, w)
+   let n = 4
+   print(typed(1, "s"), typed(2, [3]), typed_ref(n), typed_default(), typed_default(5))
+   try: {
+      x = "no"
+   } catch Error do: {
+      print("type error")
+   }
+}
+define function main(): {
+   dict_loops()
+   incdec_expr()
+   types()
+}

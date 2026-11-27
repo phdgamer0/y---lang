@@ -1,0 +1,17 @@
+start
+warning[Warning]: careful
+ --> bugfix_compiler_warning_once.Y:3:4
+  |
+3 |    throw Warning, "careful"
+  |    ^^^^^
+
+middle 42
+warning[Warning]: careful
+ --> bugfix_compiler_warning_once.Y:3:4
+  |
+3 |    throw Warning, "careful"
+  |    ^^^^^
+
+end
+Program finished successfully in X seconds with code 0
+rc=0

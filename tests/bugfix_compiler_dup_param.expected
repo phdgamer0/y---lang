@@ -1,0 +1,8 @@
+error[SyntaxError]: Duplicate parameter name 'a'
+ --> bugfix_compiler_dup_param.Y:2:28
+  |
+2 | define function pair_of(a, a): {
+  |                            ^
+
+error: could not compile bugfix_compiler_dup_param.Y (1 error)
+rc=1

@@ -8,7 +8,7 @@ methods documented in ValueTypeDoc/vector/vector.txt.
 
 Import examples:
     import Vector
-    from Vector import vector
+    import vector from Vector
 
 ────────────────────────────────────────────────────────────────────────────
 NAME

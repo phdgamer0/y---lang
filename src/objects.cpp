@@ -1,4 +1,5 @@
 #include "ylang/objects.hpp"
+#include <set>
 
 void enableColors() {
 #ifdef _WIN32
@@ -14,11 +15,39 @@ void enableColors() {
 }
 
 
+// the inner containers of a const container are shared by a shallow copy: keep them const there too,
+// so the copy cannot be used to change what the const name still reaches
+static bool isSharedMutable(const Value &e) {
+	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
+}
+std::function<bool(const Value &, std::string &)> instanceTextHook;
+static std::string instanceText(const Value &v) {
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	static thread_local int depth = 0;
+	std::string out;
+	if (instanceTextHook) {
+		if (depth > 100)
+			throw RecursionError("__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0);
+		struct Guard {
+			Guard() { depth++; }
+			~Guard() { depth--; }
+		} guard;
+		if (instanceTextHook(v, out))
+			return out;
+	}
+	return "<" + inst->klass->name + " instance>";
+}
+
 Value shallowCopy(const Value &v) {
 	switch (v.type) {
 	case ValueType::LIST: {
 		auto *oldObj = static_cast<ListObject *>(v.ref.get());
-		return Value::List(oldObj->elements);
+		Value out = Value::List(oldObj->elements);
+		if (v.isConst)
+			for (auto &e : static_cast<ListObject *>(out.ref.get())->elements)
+				if (isSharedMutable(e))
+					e.isConst = true;
+		return out;
 	}
 	case ValueType::SET: {
 		auto *oldObj = static_cast<SetObject *>(v.ref.get());
@@ -30,30 +59,76 @@ Value shallowCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
-		return Value::Dict(oldObj->items, v.ref->typeLocked);
+		Value out = Value::Dict(oldObj->items, v.ref->typeLocked);
+		if (v.isConst)
+			for (auto &kv : static_cast<DictObject *>(out.ref.get())->items)
+				if (isSharedMutable(kv.second))
+					kv.second.isConst = true;
+		return out;
 	}
+	case ValueType::VECTOR: {
+		auto *oldObj = static_cast<VectorObject *>(v.ref.get());
+		return Value::Vector(oldObj->elements);
+	}
+	case ValueType::STRING: // strings are mutable in place, so `let t = s` must not alias s
+		return Value::String(static_cast<StringObject *>(v.ref.get())->value);
 	default:
 		return v;
 	}
 }
 
 
+// instances already copied by this deepCopy call: a cycle (node.next = node) copies to a cycle
+static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo);
 Value deepCopy(const Value &v) {
+	std::unordered_map<const HeapObject *, Value> memo;
+	return deepCopyImpl(v, memo);
+}
+static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
+	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
 	Value out;
 	if (v.type == ValueType::INT || v.type == ValueType::FLOAT ||
 		 v.type == ValueType::BOOL) {
 		return v;
 	}
 	switch (v.type) {
+	case ValueType::REFERENCE: // a copy holds the value, not a handle on the original
+		if (Value *target = v.get_ptr_safe())
+			return deepCopy(*target);
+		return v;
+	case ValueType::TUPLE: {
+		std::vector<Value> copied;
+		for (const auto &el : static_cast<TupleObject *>(v.ref.get())->elements)
+			copied.push_back(deepCopy(el));
+		out = Value::Tuple(copied);
+		break;
+	}
+	case ValueType::INSTANCE: {
+		auto *old = static_cast<InstanceObject *>(v.ref.get());
+		auto found = memo.find(old);
+		if (found != memo.end())
+			return found->second;
+		auto fresh = std::make_shared<InstanceObject>(old->klass);
+		out = v;
+		out.ref = fresh;
+		memo[old] = out;
+		for (const auto &kv : old->fields)
+			fresh->fields[kv.first] = deepCopy(kv.second);
+		break;
+	}
 	case ValueType::STRING:
 		out = Value::String(static_cast<StringObject *>(v.ref.get())->value);
 		break;
 	case ValueType::LIST: {
 		auto *oldList = static_cast<ListObject *>(v.ref.get());
-		std::vector<Value> copied;
+		auto found = memo.find(oldList);
+		if (found != memo.end())
+			return found->second;
+		out = Value::List(std::vector<Value>{});
+		memo[oldList] = out; // registered before the elements are copied: `l.append(l)` copies to a cycle
+		auto *fresh = static_cast<ListObject *>(out.ref.get());
 		for (const auto &el : oldList->elements)
-			copied.push_back(deepCopy(el));
-		out = Value::List(copied);
+			fresh->elements.push_back(deepCopy(el));
 		break;
 	}
 	case ValueType::BIGINT: {
@@ -71,10 +146,14 @@ Value deepCopy(const Value &v) {
 	}
 	case ValueType::DICT: {
 		auto *oldDict = static_cast<DictObject *>(v.ref.get());
-		std::unordered_map<Value, Value, ValueHash, ValueEqual> copied;
+		auto found = memo.find(oldDict);
+		if (found != memo.end())
+			return found->second;
+		out = Value::Dict({}, v.ref->typeLocked);
+		memo[oldDict] = out; // a dict holding itself copies to a cycle
+		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		for (const auto &[key, val] : oldDict->items)
-			copied[deepCopy(key)] = deepCopy(val);
-		out = Value::Dict(copied, v.ref->typeLocked);
+			fresh->items[deepCopy(key)] = deepCopy(val);
 		break;
 	}
 	case ValueType::VECTOR: {
@@ -129,7 +208,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << v.asInt();
 		break;
 	case ValueType::FLOAT:
-		std::cout << v.asFloat();
+		std::cout << formatNumber(v.asFloat());
 		break;
 	case ValueType::BOOL:
 		std::cout << (v.asBool() ? "true" : "false");
@@ -141,10 +220,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << "NoType";
 		break;
 	case ValueType::CLASS:
-		std::cout << "class: ";
-#ifdef VM_DEBUG_MODE
-		std::cout << v.__DEBUGGING__NAME__;
-#endif
+		std::cout << static_cast<ClassObject *>(v.ref.get())->toString();
 		break;
 	case ValueType::STRING:
 		if (quoteStrings)
@@ -164,22 +240,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		break;
 	}
 	case ValueType::RANGE: {
-		auto *r = static_cast<RangeObject *>(v.ref.get());
-		if (!r->isValid) {
-			std::cout << "(...)";
-			break;
-		}
-		std::cout << (r->startInclusive ? "[" : "(")
-					 << (r->isFloat ? std::to_string(r->start)
-										 : std::to_string((long long)r->start))
-					 << ".."
-					 << (r->isFloat ? std::to_string(r->end)
-										 : std::to_string((long long)r->end));
-		if (r->step != 1)
-			std::cout << ".."
-						 << (r->isFloat ? std::to_string(r->step)
-											 : std::to_string((long long)r->step));
-		std::cout << (r->endInclusive ? "]" : ")");
+		std::cout << valueToString(v);
 		break;
 	}
 	case ValueType::SET: {
@@ -259,13 +320,20 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << valueToString(*(v.get_ptr_safe()));
 		break;
 	}
+	case ValueType::FUNCTION: {
+		const string &fname = static_cast<FunctionObject *>(v.ref.get())->name;
+		std::cout << "<function" << (fname.empty() ? "" : " " + fname) << ">";
+		break;
+	}
+	case ValueType::NATIVE_FUNCTION:
+		std::cout << "<native function>";
+		break;
 
+	case ValueType::INSTANCE:
+		std::cout << instanceText(v);
+		break;
 	default:
-		std::cout << "<"
-					 << (v.type == ValueType::INSTANCE
-								 ? static_cast<InstanceObject *>(v.ref.get())->name
-								 : "")
-					 << "Object at " << v.ref << ">";
+		std::cout << "<Object at " << v.ref << ">";
 		break;
 	}
 }
@@ -278,18 +346,15 @@ void printValue(const Value &v) {
 
 
 BigIntObject::BigIntObject(long long n) : HeapObject(ValueType::BIGINT) {
-		if (n < 0) {
-			isNegative = true;
-			n = -n;
-		} else
-			isNegative = false;
-		if (n == 0)
-			chunks.push_back(0);
-		while (n > 0) {
-			chunks.push_back((uint32_t)(n & 0xFFFFFFFF));
-			n >>= 32;
-		}
+	isNegative = n < 0;
+	unsigned long long mag = isNegative ? 0ULL - (unsigned long long)n : (unsigned long long)n; // -n overflows for the smallest int
+	if (mag == 0)
+		chunks.push_back(0);
+	while (mag > 0) {
+		chunks.push_back((uint32_t)(mag & 0xFFFFFFFF));
+		mag >>= 32;
 	}
+}
 
 bool BigIntObject::operator<(const BigIntObject &other) const {
 		if (isNegative != other.isNegative)
@@ -600,7 +665,7 @@ Value BigIntObject::pow(Value a, Value b) {
 		return Value::BigInt(std::make_shared<BigIntObject>(res));
 	}
 
-void ClassObject::computeMRO() {
+bool ClassObject::computeMRO() {
 		mro.clear();
 		mro.push_back(this);
 		std::vector<std::vector<ClassObject *>> lists;
@@ -644,13 +709,16 @@ void ClassObject::computeMRO() {
 					break;
 				}
 			}
-			if (!candidate)
-				break;
+			if (!candidate) { // the parents' orders contradict each other
+				mro.assign(1, this);
+				return false;
+			}
 			mro.push_back(candidate);
 			for (size_t i = 0; i < lists.size(); i++)
 				if (lists[i].front() == candidate)
 					lists[i].erase(lists[i].begin());
 		}
+		return true;
 	}
 
 Value Value::BigInt(const std::string &str) {
@@ -770,12 +838,63 @@ bool Value::isTruthy() const {
 	}
 	if (type == ValueType::NONE || type == ValueType::NOTYPE)
 		return false;
+	if (type == ValueType::REFERENCE) { // as truthy as the target (a dead reference is NoType: false)
+		Value *t = get_ptr_safe();
+		return t && t != this && t->isTruthy();
+	}
 	return true;
 }
 
+// container pairs being compared right now: meeting the same pair again (a list holding itself) counts as equal instead of recursing forever
+namespace {
+struct EqGuard {
+	static std::set<std::pair<const void *, const void *>> &active() {
+		static thread_local std::set<std::pair<const void *, const void *>> s;
+		return s;
+	}
+	std::pair<const void *, const void *> key;
+	bool owns = false;
+	bool enter(const void *a, const void *b) {
+		key = {a, b};
+		return owns = active().insert(key).second;
+	}
+	~EqGuard() {
+		if (owns)
+			active().erase(key);
+	}
+};
+} // namespace
+
 bool Value::strictEquals(const Value &other) const {
+	// two different containers that contain themselves would recurse until the native stack is gone
+	static thread_local int eqDepth = 0;
+	struct EqDepth {
+		bool on;
+		EqDepth(bool o) : on(o) {
+			if (on && ++eqDepth > 1000) {
+				eqDepth--;
+				on = false;
+				throw RuntimeError("Cannot compare values nested this deeply (does a container contain itself?)", 0, 0);
+			}
+		}
+		~EqDepth() {
+			if (on)
+				eqDepth--;
+		}
+	} eqGuard(type > ValueType::BOOL && type != ValueType::BIGINT);
+	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
+		Value na = Value::NoType();
+		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
+		Value b = other.type == ValueType::REFERENCE ? (other.get_ptr_safe() && other.get_ptr_safe() != &other ? *other.get_ptr_safe() : na) : other;
+		return a.strictEquals(b);
+	}
 	if (type != other.type)
 		return false;
+	if (ref && ref == other.ref && (type == ValueType::LIST || type == ValueType::SET || type == ValueType::DICT || type == ValueType::TUPLE || type == ValueType::VECTOR)) // one container is equal to itself (also when it contains itself)
+		return true;
+	EqGuard guard;
+	if ((type == ValueType::LIST || type == ValueType::TUPLE || type == ValueType::DICT || type == ValueType::INSTANCE) && !guard.enter(ref.get(), other.ref.get()))
+		return true;
 	switch (type) {
 	case ValueType::INT:
 		return iVal == other.iVal;
@@ -852,13 +971,18 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	case ValueType::PAIRED:
 		return false;
+	case ValueType::FUNCTION:
+	case ValueType::NATIVE_FUNCTION:
+	case ValueType::OVERLOAD:
+	case ValueType::CLASS:
+		return ref.get() == other.ref.get(); // callables are equal only when they are the same object
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(ref.get());
 		auto *v2 = static_cast<VectorObject *>(other.ref.get());
 		if (v1->elements.size() != v2->elements.size())
 			return false;
 		for (size_t i = 0; i < v1->elements.size(); i++) {
-			if (std::abs(v1->elements[i].asInt() - v2->elements[i].asInt()) >
+			if (std::abs(v1->elements[i].asFloat() - v2->elements[i].asFloat()) >
 				 1e-9)
 				return false;
 		}
@@ -884,6 +1008,14 @@ bool Value::strictEquals(const Value &other) const {
 }
 
 std::size_t ValueHash::operator()(const Value &v) const {
+	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
+	static thread_local int depth = 0;
+	struct DepthGuard {
+		DepthGuard() { ++depth; }
+		~DepthGuard() { --depth; }
+	} depthGuard;
+	if (depth > 32)
+		return 0;
 	size_t seed = 0;
 	auto hash_combine = [&](size_t hash) {
 		seed ^= hash + 0x9e3779b9 + (seed << 6) + (seed >> 2);
@@ -1125,6 +1257,13 @@ std::string bigIntToString(BigIntObject *big) {
 	return final_res;
 }
 
+// element text inside a container: strings are quoted, exactly like print shows them
+static std::string nestedToString(const Value &v, int line, int col) {
+	if (v.type == ValueType::STRING)
+		return "\"" + v.asString() + "\"";
+	return valueToString(v, line, col);
+}
+
 std::string valueToString(const Value &v, int line, int col) {
 	switch (v.type) {
 	case ValueType::BOOL:
@@ -1144,19 +1283,21 @@ std::string valueToString(const Value &v, int line, int col) {
 	case ValueType::NATIVE_FUNCTION:
 		return "<native_function>";
 	case ValueType::CLASS:
-		return "<class>";
+		return static_cast<ClassObject *>(v.ref.get())->toString();
 	case ValueType::INSTANCE:
-		return "<class-instance>";
+		return instanceText(v);
 	case ValueType::ERROR: {
 		auto *err = static_cast<ErrorObject *>(v.ref.get());
 		return "<Error: " + err->errType + ": " + err->message + ">";
 	}
 	case ValueType::SET: {
 		auto *s = static_cast<SetObject *>(v.ref.get());
+		if (s->elements.empty())
+			return "{,}";
 		string str = "{";
 		size_t i = 0;
 		for (const auto &key : s->elements) {
-			str += valueToString(key, line, col);
+			str += nestedToString(key, line, col);
 			if (i + 1 < s->elements.size())
 				str += ", ";
 			i++;
@@ -1168,7 +1309,7 @@ std::string valueToString(const Value &v, int line, int col) {
 		auto *s = static_cast<ListObject *>(v.ref.get());
 		string str = "[";
 		for (size_t i = 0; i < s->elements.size(); i++) {
-			str += valueToString(s->elements[i], line, col);
+			str += nestedToString(s->elements[i], line, col);
 			if (i + 1 < s->elements.size())
 				str += ", ";
 		}
@@ -1180,19 +1321,13 @@ std::string valueToString(const Value &v, int line, int col) {
 		if (!r->isValid)
 			return "(...)";
 		string s = "";
-		auto fmt = [](double d, bool isF) {
-			return isF ? std::to_string(d) : std::to_string((long long)d);
+		auto fmt = [&](double d) {
+			return r->isFloat ? formatNumber(d) : std::to_string((long long)d);
 		};
-		if (r->start > r->end) {
-			s += (r->endInclusive ? "[" : "(") + fmt(r->end, r->isFloat);
-			s += ", " + fmt(r->start, r->isFloat) +
-				  (r->startInclusive ? "]" : ")");
-		} else {
-			s += (r->startInclusive ? "[" : "(") + fmt(r->start, r->isFloat);
-			s += ", " + fmt(r->end, r->isFloat) + (r->endInclusive ? "]" : ")");
-		}
+		s += (r->startInclusive ? "[" : "(") + fmt(r->start) + ".." + fmt(r->end);
 		if (r->step != 1)
-			s += ".." + fmt(r->step, r->isFloat);
+			s += ".." + fmt(r->step);
+		s += r->endInclusive ? "]" : ")";
 		return s;
 	}
 	case ValueType::TUPLE: {
@@ -1201,7 +1336,7 @@ std::string valueToString(const Value &v, int line, int col) {
 			return "(,)";
 		string str = "(";
 		for (size_t i = 0; i < list->elements.size(); i++) {
-			str += valueToString(list->elements[i], line, col);
+			str += nestedToString(list->elements[i], line, col);
 			if (i + 1 < list->elements.size())
 				str += ", ";
 			else if (list->elements.size() == 1)
@@ -1212,11 +1347,13 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::DICT: {
 		auto *d = static_cast<DictObject *>(v.ref.get());
+		if (d->items.empty())
+			return "{:}";
 		string s = "{";
 		size_t count = 0;
 		for (const auto &[key, val] : d->items) {
-			s += valueToString(key, line, col) + ": " +
-				  valueToString(val, line, col);
+			s += nestedToString(key, line, col) + " : " +
+				  nestedToString(val, line, col);
 			if (count++ < d->items.size() - 1)
 				s += ", ";
 		}
@@ -1361,256 +1498,97 @@ std::string PrintStackForDebug(const std::vector<Value> &stack) {
 }
 
 std::string magic_methods_to_string(Magic_Methods Magic_method) {
-	switch (Magic_method) {
-	case Magic_Methods::__construct__: // creates the object and returns the
-												  // instance
-		return "__construct__";
-	case Magic_Methods::__destruct__: // deletes the instance and returns
-												 // None
-		return "__destruct__";
-	case Magic_Methods::__copy__: // shallowley copies the instance
-		return "__copy__";
-	case Magic_Methods::__clone__: // deeply copies the instance
-		return "__clone__";
-	case Magic_Methods::__ref__: // creates an alias to the instance
-		return "__ref__";
-	case Magic_Methods::__mro__: // returns a list of meethod resolution
-										  // order
-		return "__mro__";
-	case Magic_Methods::__display__: // called by the print() function
-		return "__display__";
-	case Magic_Methods::__inspect__: // used for debugging and printing
-												// nested objects
-		return "__inspect__";
-	case Magic_Methods::__plus__: // + operator overload for normal addition
-											// obj1 + obj2
-		return "__plus__";
-	case Magic_Methods::__r_plus__: // + opertaor overload for reverse
-											  // addition obj2 + obj1
-		return "__r_plus__";
-	case Magic_Methods::__minus__: // - operator overload for normal
-											 // subtraction obj1 - obj2
-		return "__minus__";
-	case Magic_Methods::__r_minus__: // - operator overload for reverse
-												// subtraction obj2 - obj1
-		return "__r_minus__";
-	case Magic_Methods::__times__: // * operator overload for normal
-											 // multiplication obj1 * obj2
-		return "__times__";
-	case Magic_Methods::__r_times__: // * operator overload for reverse
-												// multiplication obj2 * obj1
-		return "__r_times__";
-	case Magic_Methods::__divide__: // / operator overload for normal
-											  // division obj1 / obj2
-		return "__divide__";
-	case Magic_Methods::__r_divide__: // / operator overload for reverse
-												 // division obj2 / obj1
-		return "__r_divide__";
-	case Magic_Methods::__int_divide__: // // operator overload for integer
-													// division obj1 // obj2
-		return "__int_divide__";
-	case Magic_Methods::__r_int_divide__: // // operator overload for reverse
-													  // integre division obj2 // obj1
-		return "__r_int_divide__";
-	case Magic_Methods::__power__: // ** operator overload for normal
-											 // exponentiation obj1 ** obj2
-		return "__power__";
-	case Magic_Methods::__r_power__: // ** operator overload for reverse
-												// exponentiation obj2 ** obj1
-		return "__r_power__";
-	case Magic_Methods::__modulo__: // % operator overlaod for normal
-											  // modulation obj1 % obj2
-		return "__modulo__";
-	case Magic_Methods::__r_modulo__: // % operator overload for reverse
-												 // modulation obj2 % obj1
-		return "__r_modulo__";
-	case Magic_Methods::__plus_eq__: // += operator overload for addition
-												// assignment obj1 += obj2
-		return "__plus_eq__";
-	case Magic_Methods::__minus_eq__: // -= operator overload for subtraction
-												 // assignment obj1 -= obj2
-		return "__minus_eq__";
-	case Magic_Methods::__times_eq__: // *= operator overload for
-												 // multiplication assignment obj1 *=
-												 // obj2
-		return "__times_eq__";
-	case Magic_Methods::__divide_eq__: // /= operator overload for division
-												  // assignment obj1 /= obj2
-		return "__divide_eq__";
-	case Magic_Methods::__int_divide_eq__: // //= operator overload for
-														// integer division assignment
-														// obj1 //= obj2
-		return "__int_divide_eq__";
-	case Magic_Methods::__power_eq__: // **= operator overload for
-												 // exponentiation assignment obj1 **=
-												 // obj2
-		return "__power_eq__";
-	case Magic_Methods::__modulo_eq__: // %= operator overload for modulation
-												  // assignment obj1 %= obj2
-		return "__modulo_eq__";
-	case Magic_Methods::__positive__: // + operator overload for unary
-												 // positive +obj
-		return "__positive__";
-	case Magic_Methods::__negative__: // - operator overload for unary
-												 // negative -obj
-		return "__negative__";
-	case Magic_Methods::__increment__: // ++ operator overload for unary
-												  // increment obj++
-		return "__increment__";
-	case Magic_Methods::__decrement__: // -- operator overload for unary
-												  // decrement obj--
-		return "__decrement__";
-	case Magic_Methods::__invert__: // ~ operator overload for unary bitwise
-											  // not ~obj
-		return "__invert__";
-	case Magic_Methods::__and__: // and operator overload for normal
-										  // bitwise and obj1 and obj2
-		return "__bit_and__";
-	case Magic_Methods::__r_and__: // and operator overload for reverse
-											 // bitwise and obj2 and obj1
-		return "__r_bit_and__";
-	case Magic_Methods::__or__: // or operator overload for normal
-										 // bitwise or obj1 or obj2
-		return "__bit_or__";
-	case Magic_Methods::__r_or__: // or operator overload for reverse
-											// bitwise or obj2 or obj1
-		return "__r_bit_or__";
-	case Magic_Methods::__xor__: // xor operator overload for normal
-										  // bitwise xor obj1 xor obj2
-		return "__bit_xor__";
-	case Magic_Methods::__r_xor__: // xor operator overload for reverse
-											 // bitwise xor obj2 xor obj1
-		return "__r_bit_xor__";
-	case Magic_Methods::__nand__: // nand operator overload for normal
-											// bitwise nand obj1 nand obj2
-		return "__bit_nand__";
-	case Magic_Methods::__r_nand__: // nand operator overload for reverse
-											  // bitwise nand obj2 nand obj1
-		return "__r_bit_nand__";
-	case Magic_Methods::__nor__: // nor operator overload for normal
-										  // bitwise nor obj1 nor obj2
-		return "__bit_nor__";
-	case Magic_Methods::__r_nor__: // nor operator overload for reverse
-											 // bitwise nor obj2 nor obj1
-		return "__r_bit_nor__";
-	case Magic_Methods::__nxor__: // nxor operator overload for normal
-											// bitwise nxor obj1 nxor obj2
-		return "__bit_nxor__";
-	case Magic_Methods::__r_nxor__: // nxor operator overload for reverse
-											  // bitwise nxor obj2 nxor obj1
-		return "__r_bit_nxor__";
-	case Magic_Methods::__and_equals__: // &= operator overload for bitwise
-													// and assignment obj1 &= obj2
-		return "__and_equals__";
-	case Magic_Methods::__or_equals__: // |= operator overload for bitwise or
-												  // assignment obj1 |= obj2
-		return "__or_equals__";
-	case Magic_Methods::__xor_equals__: // ^= operator overload for bitwise
-													// xor assignment obj1 ^= obj2
-		return "__xor_equals__";
-	case Magic_Methods::__equals__: // == operator overload for equality obj1
-											  // == obj2
-		return "__equals__";
-	case Magic_Methods::__differs__: // != operator overload for inequality
-												// obj1 != obj2
-		return "__differs__";
-	case Magic_Methods::__identical__: // === operator overload for strict
-												  // equality obj1 === obj2
-		return "__identical__";
-	case Magic_Methods::__distinct__: // !== operator overload for strict
-												 // inequality obj1 !== obj2
-		return "__distinct__";
-	case Magic_Methods::__less__: // < operator overload for less than obj1 <
-											// obj2
-		return "__less__";
-	case Magic_Methods::__less_eq__: // <= operator overload for less than or
-												// equal to obj1 <= obj2
-		return "__less_eq__";
-	case Magic_Methods::__greater__: // > operator overload for greater than
-												// obj1 > obj2
-		return "__greater__";
-	case Magic_Methods::__greater_eq__: // >= operator overload for greater
-													// than or equal to obj1 >= obj2
-		return "__greater_eq__";
-	case Magic_Methods::__count__: // length() operator overload for counting
-											 // items in a container length(obj)
-		return "__count__";
-	case Magic_Methods::__at__: // [] operator overload for getting an item
-										 // from a container obj[key]
-		return "__at__";
-	case Magic_Methods::__put__: // [] operator overload for setting an item
-										  // in a container obj[key] = val
-		return "__put__";
-	case Magic_Methods::__has__: // is in operator overload for checking if a
-										  // container has an item if x is in obj
-		return "__has__";
-	case Magic_Methods::__missing__: // is not in operator overload for
-												// checking if a container is missing an
-												// item if x is not in obj
-		return "__missing__";
-	case Magic_Methods::__assign__: // . operator overload for setting an
-											  // attribute obj.attr = val
-		return "__assign__";
-	case Magic_Methods::__traverse__: // iter() operator overload for getting
-												 // an iterator from a container
-												 // iter(obj)
-		return "__traverse__";
-	case Magic_Methods::__advance__: // next() operator overload for
-												// advancing an iterator to the next
-												// item next(obj)
-		return "__advance__";
-	case Magic_Methods::__to_int__: // int() operator overload for converting
-											  // an object to an integer int(obj)
-		return "__to_int__";
-	case Magic_Methods::__to_string__: // string() operator overload for
-												  // converting an object to a string
-												  // string(obj)
-		return "__to_string__";
-	case Magic_Methods::__to_bool__: // bool() operator overload for
-												// converting an object to a boolean
-												// bool(obj)
-		return "__to_bool__";
-	case Magic_Methods::__to_list__: // list() operator overload for
-												// converting an object to a list
-												// list(obj)
-		return "__to_list__";
-	case Magic_Methods::__to_set__: // set() operator overload for converting
-											  // an object to a set set(obj)
-		return "__to_set__";
-	case Magic_Methods::__to_dict__: // dict() operator overload for
-												// converting an object to a dictionary
-												// dict(obj)
-		return "__to_dict__";
-	case Magic_Methods::__to_tuple__: // tuple() operator overload for
-												 // converting an object to a tuple
-												 // tuple(obj)
-		return "__to_tuple__";
-	case Magic_Methods::__to_vector__: // vector() operator overload for
-												  // converting an object to a vector
-												  // vector(obj)
-		return "__to_vector__";
-	case Magic_Methods::__var_count__: // returns the number of variables in
-												  // the class
-		return "__var_count__";
-	case Magic_Methods::__var_names__: // returns a list of variable names in
-												  // the class
-		return "__var_names__";
-	case Magic_Methods::__function_count__: // returns the number of
-														 // functions in the class
-		return "__function_count__";
-	case Magic_Methods::__function_names__: // returns a list of function
-														 // names in the class
-		return "__function_names__";
-	case Magic_Methods::__all_count__: // returns the total number of
-												  // variables and functions in the
-												  // class
-		return "__all_count__";
-	case Magic_Methods::__all_names__: // returns a list of all variable and
-												  // function names in the class
-		return "__all_names__";
-	default: // Should never happen, but just in case
-		return "_";
-	}
+	// in the order of the Magic_Methods enum: the name the VM looks a method up by is the enumerator's own name
+	static const char *const names[] = {
+		"__construct__",
+		"__destruct__",
+		"__copy__",
+		"__clone__",
+		"__ref__",
+		"__mro__",
+		"__display__",
+		"__inspect__",
+		"__plus__",
+		"__r_plus__",
+		"__minus__",
+		"__r_minus__",
+		"__times__",
+		"__r_times__",
+		"__divide__",
+		"__r_divide__",
+		"__int_divide__",
+		"__r_int_divide__",
+		"__power__",
+		"__r_power__",
+		"__modulo__",
+		"__r_modulo__",
+		"__plus_eq__",
+		"__minus_eq__",
+		"__times_eq__",
+		"__divide_eq__",
+		"__int_divide_eq__",
+		"__power_eq__",
+		"__modulo_eq__",
+		"__negative__",
+		"__increment__",
+		"__decrement__",
+		"__invert__",
+		"__xor__",
+		"__r_xor__",
+		"__nand__",
+		"__r_nand__",
+		"__nor__",
+		"__r_nor__",
+		"__nxor__",
+		"__r_nxor__",
+		"__bit_and__",
+		"__r_bit_and__",
+		"__bit_or__",
+		"__r_bit_or__",
+		"__bit_xor__",
+		"__r_bit_xor__",
+		"__bit_shl__",
+		"__r_bit_shl__",
+		"__bit_shr__",
+		"__r_bit_shr__",
+		"__equals__",
+		"__differs__",
+		"__identical__",
+		"__distinct__",
+		"__less__",
+		"__less_eq__",
+		"__greater__",
+		"__greater_eq__",
+		"__count__",
+		"__at__",
+		"__put__",
+		"__call__",
+		"__has__",
+		"__lacks__",
+		"__traverse__",
+		"__advance__",
+		"__to_int__",
+		"__to_float__",
+		"__to_string__",
+		"__to_bool__",
+		"__to_list__",
+		"__to_set__",
+		"__to_dict__",
+		"__to_tuple__",
+		"__to_vector__",
+		"__to_range__",
+		"__var_count__",
+		"__var_names__",
+		"__var_values__",
+		"__var_pairs__",
+		"__var_reverse_pairs__",
+		"__function_count__",
+		"__function_names__",
+		"__all_count__",
+		"__all_names__",
+	};
+	size_t i = (size_t)Magic_method;
+	return i < sizeof(names) / sizeof(names[0]) ? names[i] : "_";
 }
 
 std::string OpCodeToString(OpCode num) {
@@ -1887,6 +1865,14 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_ARITH_LOCAL";
 	case OpCode::OP_POP_JUMP_IF_FALSE:
 		return "OP_POP_JUMP_IF_FALSE";
+	case OpCode::OP_INCDEC:
+		return "OP_INCDEC";
+	case OpCode::OP_UNPACK_DICT_REF:
+		return "OP_UNPACK_DICT_REF";
+	case OpCode::OP_SPREAD_ARG:
+		return "OP_SPREAD_ARG";
+	case OpCode::OP_SPREAD_EXPAND:
+		return "OP_SPREAD_EXPAND";
 	default:
 		return "UNKNOWN";
 	}

@@ -12,9 +12,8 @@
 define class Node: {
    #public:
       
-   #private:
       define function __construct__(data = None, left = None, right = None):{
-         ~ INLINE VISIBILITY: Even though we are inside a #private block, 
+         ~ INLINE VISIBILITY: Even if this block were #private, 
          ~ declaring 'let public' explicitly overrides the block's visibility 
          ~ for these specific instance variables, making them accessible outside!
          let public self.data = data
@@ -22,6 +21,7 @@ define class Node: {
          let public self.right = right
       }
       
+   #private:
       ~ MAGIC METHOD (__less__): 
       ~ By defining how to compare two nodes with '<', the built-in 
       ~ MinHeap methods can automatically sort these custom objects!

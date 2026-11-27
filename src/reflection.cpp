@@ -37,8 +37,14 @@ Value byAccess(const std::vector<string> (&groups)[3], Value (*make)(std::vector
 }
 } // namespace
 
+bool isReflectionName(const string &name) {
+	static const std::unordered_set<string> names = {"__function_names__", "__variable_names__", "__variable_pairs__", "__parents__", "__class_name__", "__mro__", "__var_count__", "__var_names__",
+		"__var_values__", "__var_pairs__", "__var_reverse_pairs__", "__function_count__", "__all_count__", "__all_names__"};
+	return names.count(name) > 0;
+}
+
 bool reflectProperty(const Value &target, const string &name, Value &out) {
-	if (name != "__function_names__" && name != "__variable_names__" && name != "__variable_pairs__" && name != "__parents__")
+	if (name != "__function_names__" && name != "__variable_names__" && name != "__variable_pairs__" && name != "__parents__" && name != "__class_name__")
 		return false;
 	Value obj = target;
 	while (obj.type == ValueType::REFERENCE && obj.get_ptr_safe())
@@ -48,6 +54,10 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 	if (!cls)
 		return false;
 
+	if (name == "__class_name__") {
+		out = Value::String(cls->name, false, true);
+		return true;
+	}
 	if (name == "__parents__") {
 		std::vector<Value> parents;
 		for (auto &p : cls->parents)
@@ -60,7 +70,7 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 		std::unordered_set<string> seen;
 		for (auto *c : cls->mro)
 			for (auto &kv : c->methods)
-				if (seen.insert(kv.first).second)
+				if (kv.first != "__fields__" && seen.insert(kv.first).second)
 					groups[(int)kv.second.access].push_back(kv.first);
 		out = byAccess(groups, nameList);
 		return true;

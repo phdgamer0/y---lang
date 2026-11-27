@@ -4,6 +4,7 @@
 
 #include "ast.hpp"
 #include "objects.hpp"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,19 @@ struct CppTranspiler {
 	int varCounter = 0;
 	int loopIdCounter = 0;
 	std::vector<std::pair<int, bool>> loopStack;
+	// try statements with a finally block that are open around the statement being transpiled (innermost last):
+	// return/break/continue run their finally code inline; `flag` says it already ran, so an error from it does not run it again
+	struct TryCtx {
+		const std::vector<Stmt *> *finallyBody;
+		std::string flag;
+		size_t loopDepth, switchDepth;
+	};
+	std::vector<TryCtx> tryStack;
+	std::vector<size_t> switchLoops; // per open switch: how many loops were open around it (a `break` there leaves the switch)
+	bool wrappingReturn = false;
+	void emitFinallyBlock(const std::vector<Stmt *> &body);
+	std::string unwindTries(size_t keep, bool (*stop)(const TryCtx &, size_t, size_t), size_t a, size_t b);
+	void wrapReturn(size_t start);
 	std::string output = "";
 
 	std::vector<std::unordered_map<std::string, ConstSymbol>> constScopes;
@@ -141,6 +155,12 @@ struct CppTranspiler {
 	std::string transpileExpr(Expr *e);
 	std::string transpileCond(Expr *e);
 	void transpileStmt(Stmt *s);
+
+	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built
+	struct Unsupported { std::string what; int line, col; };
+	std::vector<Unsupported> unsupported;
+	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
+	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 
 	// Constant Pooling
 	void generateConstants();

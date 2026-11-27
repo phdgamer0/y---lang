@@ -20,7 +20,7 @@ Returns a normalized copy of the vector (scaled so its magnitude is exactly 1). 
 Returns the dot product (scalar product) of this vector and \fBother_vec\fR. Throws ValueError if dimensions do not match.
 .TP
 \fBcross(other_vec)\fR -> vector()
-Returns the cross product of this vector and \fBother_vec\fR. Only defined for vectors of dimension 2 or 3. Throws ValueError otherwise.
+Returns the cross product of this vector and \fBother_vec\fR. Only defined for vectors of dimension 2 or 3 (two 2D vectors give the scalar z component). Throws ValueError otherwise.
 .TP
 \fBprojectOnto(other_vec)\fR -> vector()
 Calculates the vector projection of this vector onto \fBother_vec\fR. Throws MathError if \fBother_vec\fR is the zero vector.

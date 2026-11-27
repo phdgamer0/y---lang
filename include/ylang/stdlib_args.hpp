@@ -1,0 +1,80 @@
+#pragma once
+#ifndef YLANG_STDLIB_ARGS_HPP
+#define YLANG_STDLIB_ARGS_HPP
+// Argument checks for the native standard-library functions (Os, Time, Random, ...).
+// A spec lists the parameters: "path:s, ?recursive:b". Types: s string, i integer, n number, b bool, a anything;
+// a leading `?` makes the parameter optional. A wrong count or type throws instead of reading past args.
+#include "errors.hpp"
+#include "objects.hpp"
+
+struct NativeParam {
+	std::string name;
+	char type;
+	bool optional;
+};
+
+inline std::string nativeTypeName(const Value &v) {
+	switch (v.type) {
+	case ValueType::INT: return "int()";
+	case ValueType::FLOAT: return "float()";
+	case ValueType::BOOL: return "bool()";
+	case ValueType::STRING: return "string()";
+	case ValueType::LIST: return "list()";
+	case ValueType::TUPLE: return "tuple()";
+	case ValueType::SET: return "set()";
+	case ValueType::DICT: return "dict()";
+	case ValueType::NONE: return "None";
+	case ValueType::FUNCTION:
+	case ValueType::NATIVE_FUNCTION: return "function";
+	default: return "a value of another type";
+	}
+}
+
+// wraps f so that the arguments are checked against spec first
+inline NativeFunc guardNative(const std::string &fn, const std::string &spec, NativeFunc f) {
+	auto params = std::make_shared<std::vector<NativeParam>>();
+	std::string usage;
+	size_t at = 0;
+	while (at < spec.size()) {
+		size_t end = spec.find(',', at);
+		std::string item = spec.substr(at, end == std::string::npos ? std::string::npos : end - at);
+		at = end == std::string::npos ? spec.size() : end + 1;
+		size_t b = item.find_first_not_of(' ');
+		if (b == std::string::npos)
+			continue;
+		item = item.substr(b);
+		bool optional = item[0] == '?';
+		if (optional)
+			item = item.substr(1);
+		size_t colon = item.find(':');
+		params->push_back({item.substr(0, colon), item[colon + 1], optional});
+		usage += (usage.empty() ? "" : ", ") + std::string(optional ? "[" : "") + params->back().name + (optional ? "]" : "");
+	}
+	return [=](const std::vector<Value> &args, int l, int c) {
+		for (size_t i = 0; i < params->size(); i++) {
+			const NativeParam &p = (*params)[i];
+			if (i >= args.size()) {
+				if (p.optional)
+					break;
+				throw MissingArgumentError(fn + "() is missing the argument '" + p.name + "'", l, c).help("usage: " + fn + "(" + usage + ")");
+			}
+			const Value &a = args[i];
+			bool ok = true;
+			const char *want = "a value";
+			switch (p.type) {
+			case 's': ok = a.type == ValueType::STRING; want = "a string"; break;
+			case 'i': ok = a.type == ValueType::INT; want = "an integer"; break;
+			case 'n': ok = a.type == ValueType::INT || a.type == ValueType::FLOAT; want = "a number"; break;
+			case 'b': ok = a.type == ValueType::BOOL; want = "a bool"; break;
+			default: break;
+			}
+			if (!ok)
+				throw TypeError(fn + "() needs " + want + " for '" + p.name + "', got " + nativeTypeName(a), l, c).help("usage: " + fn + "(" + usage + ")");
+		}
+		if (args.size() > params->size())
+			throw TooManyArgumentsError(fn + "() takes " + (params->empty() ? std::string("no arguments") : "at most " + std::to_string(params->size()) + " argument" + (params->size() == 1 ? "" : "s")) + ", got " + std::to_string(args.size()), l, c)
+				.help("usage: " + fn + "(" + usage + ")");
+		return f(args, l, c);
+	};
+}
+#endif

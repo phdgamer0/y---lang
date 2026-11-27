@@ -1,0 +1,7 @@
+~ no-compile: a parameter name may be used once
+define function pair_of(a, a): {
+   return a
+}
+define function main(): {
+   print(pair_of(1, 2))
+}

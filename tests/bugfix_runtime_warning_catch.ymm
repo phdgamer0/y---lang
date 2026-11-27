@@ -1,0 +1,31 @@
+~ warnings are catchable; with no matching handler they print and execution continues
+define class MyWarn: inherits Warning: {
+   #public:
+   #private:
+   #protected:
+}
+define function raiser(): {
+   throw DeprecationWarning, "old api"
+   print("after throw in raiser")
+}
+define function usr(): {
+   throw MyWarn, "uncaught user warning"
+}
+define function deep(): {
+   try: { raiser() } finally do: { print("finally runs") }
+}
+define function main(): {
+   try: { throw Warning, "plain" } catch Warning as w do: { print("caught", w.message) }
+   try: { raiser() } catch DeprecationWarning as w do: { print("caught", w.message) }
+   try: { deep() } catch Error as e do: { print("error-catch", e.message) }
+   try: { throw RuntimeWarning, "rt" } catch Warning as w do: { print("parent", w.message) }
+   try: { throw MyWarn, "mine" } catch MyWarn as w do: { print("user", w.message) }
+   try: { throw ImportWarning, "imp" } catch ValueError then do: { print("WRONG") } catch ImportWarning as w do: { print("second clause", w.message) }
+   try: { let l = [1, 2, 3] l.reserve(1) } catch Warning do: { print("native caught") }
+   try: { try: { throw Warning, "inner" } catch ValueError do: { print("WRONG") } } catch Warning as w do: { print("outer got", w.message) }
+   print("no handler:")
+   raiser()
+   usr()
+   try: { throw Warning, "w" } catch ValueError do: { print("WRONG") }
+   print("done")
+}

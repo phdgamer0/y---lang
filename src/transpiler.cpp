@@ -449,6 +449,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		}
 		case ExprType::CALL: {
 			auto c = static_cast<CallExpr *>(e);
+			if (c->callee)
+				walkE(c->callee);
 			escape(c->name); // a local called by name (a lambda) is looked up in current_env
 			for (size_t i = 0; i < c->args.size(); i++) {
 				walkE(c->args[i]);
@@ -668,11 +670,14 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			auto t = static_cast<TryStmt *>(s);
 			walkBlock(t->tryBlock);
 			for (auto &c : t->catches) {
-				sc.push_back({{"e", -1}});
+				sc.push_back({});
+				if (!c.binding.empty())
+					sc.back()[c.binding] = -1;
 				walkBlock(c.body);
 				sc.pop_back();
 			}
-			walkBlock(t->finallyBlock); // elseBlock is not transpiled
+			walkBlock(t->elseBlock);
+			walkBlock(t->finallyBlock);
 			break;
 		}
 		case StmtType::RETURN: {
@@ -987,6 +992,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
+		if (call->callee)
+			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
 		auto it = userFunctions.find(call->name);
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;
@@ -1261,6 +1268,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		auto oldNativeScopes = nativeScopes;
 		auto oldEnvScopes = envScopeStack; // the lambda has its own Env
 		envScopeStack.clear();
+		auto oldTries = std::move(tryStack); // a return in the body leaves this function, not the tries around its definition
+		tryStack.clear();
 		funcDepth++;
 		currentFuncReturnsConst = lambda->returnsConst;
 		currentFuncReturnsRef = lambda->returnsRef;
@@ -1288,6 +1297,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		currentFuncDefaultRet = oldDefaultRet;
 		nativeScopes = oldNativeScopes;
 		envScopeStack = oldEnvScopes;
+		tryStack = std::move(oldTries);
 		funcDepth--;
 
 		lambdaStr += bodyOutput;
@@ -1484,6 +1494,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	case ExprType::COMPREHENSION: {
 		// same as the VM: iterate the stream, bind the variable in a fresh scope, filter, collect
 		auto c = static_cast<CompExpr *>(e);
+		if (!c->rest.empty())
+			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
 		std::string iter = "__y_to_vector(transpiled_vm.prepareIterable(__y_val(" + transpileExpr(c->iterable) + "), 0, 0))";
@@ -1513,7 +1525,13 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		s += "return Value::String(_res); })()";
 		return s;
 	}
+	case ExprType::GET: {
+		// only the fields of a caught error (`e.message`) exist without classes
+		auto g = static_cast<GetExpr *>(e);
+		return "__y_get_field(__y_val(" + transpileExpr(g->object) + "), " + cppStr(g->name) + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+	}
 	default:
+		unsupportedAt("this expression", e->line, e->col);
 		return "Value::None() /* Unimplemented Expr */";
 	}
 }
@@ -1568,9 +1586,68 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 	return "__y_is_truthy(" + transpileExpr(e) + ")";
 }
 
+// the code of a finally block, in its own scope
+void CppTranspiler::emitFinallyBlock(const std::vector<Stmt *> &body) {
+	output += "    {\n";
+	output += beginScope("env_restorer");
+	for (auto stmt : body)
+		transpileStmt(stmt);
+	endScope(true);
+	output += "    }\n";
+}
+
+// The finally code of the open tries (innermost first) while `go(ctx, a, b)` holds, as C++ text: each is marked as run before its
+// code (an error from it must not run it a second time). The finally code is transpiled with only the tries outside its own open.
+std::string CppTranspiler::unwindTries(size_t, bool (*go)(const TryCtx &, size_t, size_t), size_t a, size_t b) {
+	std::string code, saved = output;
+	auto savedTries = tryStack;
+	output = "";
+	for (size_t k = tryStack.size(); k-- > 0 && go(savedTries[k], a, b);) {
+		output += "    " + savedTries[k].flag + " = true;\n";
+		tryStack.resize(k);
+		emitFinallyBlock(*savedTries[k].finallyBody);
+	}
+	code = output;
+	output = saved;
+	tryStack = savedTries;
+	return code;
+}
+
+// `return` inside a try with finally: the value is computed first, then the finally code of every open try runs, then it returns
+void CppTranspiler::wrapReturn(size_t start) {
+	std::string text = output.substr(start);
+	output.resize(start);
+	std::string unwind = unwindTries(0, [](const TryCtx &, size_t, size_t) { return true; }, 0, 0);
+	size_t p;
+	if (text.find("throw OwnershipError") != std::string::npos) {
+		output += text;
+	} else if (currentFuncNativeReturnType == "void") {
+		p = text.rfind("return;");
+		output += p == std::string::npos ? text : text.substr(0, p) + unwind + text.substr(p);
+	} else if ((p = text.find("return _retVal;")) != std::string::npos) {
+		output += text.substr(0, p) + unwind + text.substr(p);
+	} else if ((p = text.find("return ")) != std::string::npos && text.find_first_not_of(' ') == p) {
+		std::string expr = text.substr(p + 7, text.rfind(';') - p - 7), rv = getUniqueVar("_retv");
+		if (currentFuncNativeReturnType.find('&') != std::string::npos) // a reference result is read after the finally code
+			output += unwind + text;
+		else
+			output += "    { " + currentFuncNativeReturnType + " " + rv + " = " + expr + ";\n" + unwind + "    return " + rv + "; }\n";
+	} else {
+		output += text;
+	}
+}
+
 void CppTranspiler::transpileStmt(Stmt *s) {
 	if (!s)
 		return;
+	if (s->type == StmtType::RETURN && !tryStack.empty() && !wrappingReturn) {
+		size_t start = output.size();
+		wrappingReturn = true;
+		transpileStmt(s);
+		wrappingReturn = false;
+		wrapReturn(start);
+		return;
+	}
 
 	switch (s->type) {
 	case StmtType::LET: {
@@ -2025,10 +2102,15 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 
 	case StmtType::BREAK: {
+		// a break leaves the innermost switch or loop; only the tries opened inside it are left
+		bool inSwitch = !switchLoops.empty() && switchLoops.back() == loopStack.size();
+		output += unwindTries(0, [](const TryCtx &t, size_t sd, size_t ld) { return sd != (size_t)-1 ? t.switchDepth >= sd : t.loopDepth >= ld; },
+			inSwitch ? switchLoops.size() : (size_t)-1, loopStack.size());
 		output += "    break;\n";
 		break;
 	}
 	case StmtType::CONTINUE: {
+		output += unwindTries(0, [](const TryCtx &t, size_t, size_t ld) { return t.loopDepth >= ld; }, (size_t)-1, loopStack.size());
 		output += "    continue;\n";
 		break;
 	}
@@ -2109,6 +2191,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	case StmtType::SWITCH: {
 		auto sw = static_cast<SwitchStmt *>(s);
 		string targetStr = transpileExpr(sw->target);
+		switchLoops.push_back(loopStack.size());
 		output += "    switch(0) { case 0: {\n";
 		output += "        Value __switch_target = __y_val(" + targetStr + ");\n";
 		bool firstCase = true;
@@ -2139,6 +2222,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "        }\n";
 		}
 		output += "    } break; }\n";
+		switchLoops.pop_back();
 		break;
 	}
 	case StmtType::ASSERT: {
@@ -2154,11 +2238,25 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::THROW: {
 		auto tstmt = static_cast<ThrowStmt *>(s);
-		output += "    throw " + tstmt->errorType + "(__y_val(" + transpileExpr(tstmt->message) + ").asString(), 0, 0);\n";
+		std::string pos = std::to_string(tstmt->line) + ", " + std::to_string(tstmt->col);
+		if (tstmt->errorType.empty())
+			output += "    __y_throw_value(__y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
+		else
+			output += "    __y_throw_typed(" + cppStr(tstmt->errorType) + ", __y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
 		break;
 	}
 	case StmtType::TRY: {
 		auto tstmt = static_cast<TryStmt *>(s);
+		bool hasFinally = !tstmt->finallyBlock.empty(), hasElse = !tstmt->elseBlock.empty();
+		std::string okVar = getUniqueVar("_try_ok");
+		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
+		std::string finFlag = getUniqueVar("_fin_done");
+		if (hasFinally) {
+			output += "    bool " + finFlag + " = false;\n    try {\n";
+			tryStack.push_back({&tstmt->finallyBlock, finFlag, loopStack.size(), switchLoops.size()});
+		}
+		if (hasElse)
+			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
 		output += beginScope("env_restorer");
 		for (auto stmt : tstmt->tryBlock)
@@ -2167,17 +2265,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "    }\n";
 		if (!tstmt->catches.empty()) {
 			output += "    catch (...) {\n";
+			if (hasElse)
+				output += "        " + okVar + " = false;\n";
 			output += "        LangError _err = __y_current_error();\n";
+			output += "        Value _errv = errorInstance(_err);\n";
 			bool first = true;
 			for (const auto &catchBlock : tstmt->catches) {
 				std::string cond;
 				for (const auto &t : catchBlock.types)
-					cond += (cond.empty() ? "" : " || ") + std::string("errorTypeMatches(_err.type, ") + cppStr(t) + ")";
+					cond += (cond.empty() ? "" : " || ") + std::string("errorValueMatches(_errv, ") + cppStr(t) + ")";
 				output += std::string(first ? "        if (" : "        else if (") + (cond.empty() ? "true" : cond) + ") {\n";
 				first = false;
 				output += beginScope("env_restorer");
-				shadowWithEnv("e");
-				output += "        current_env->set(\"e\", Value::String(_err.what()), false, false);\n";
+				if (!catchBlock.binding.empty()) {
+					shadowWithEnv(catchBlock.binding);
+					output += "        current_env->set(" + cppStr(catchBlock.binding) + ", _errv, false, false);\n";
+				}
 				for (auto stmt : catchBlock.body)
 					transpileStmt(stmt);
 				endScope(true);
@@ -2188,14 +2291,20 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		} else {
 			output += "    catch (...) { throw; }\n"; // C++ needs a handler; finally-only try
 		}
-		if (!tstmt->finallyBlock.empty()) {
-			output += "    // NOTE: C++ doesn't have finally block natively for try/catch, using RAII or scope exit in future.\n";
-			output += "    {\n";
+		if (hasElse) {
+			output += "    if (" + okVar + ") {\n";
 			output += beginScope("env_restorer");
-			for (auto stmt : tstmt->finallyBlock)
+			for (auto stmt : tstmt->elseBlock)
 				transpileStmt(stmt);
 			endScope(true);
 			output += "    }\n";
+		}
+		if (hasFinally) {
+			tryStack.pop_back(); // the finally code is outside its own try
+			output += "    } catch (...) {\n    if (!" + finFlag + ") {\n    " + finFlag + " = true;\n";
+			emitFinallyBlock(tstmt->finallyBlock);
+			output += "    }\n    throw;\n    }\n";
+			emitFinallyBlock(tstmt->finallyBlock);
 		}
 		break;
 	}
@@ -2281,6 +2390,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncReturnsConst = func->returnsConst;
 		currentFuncReturnsRef = func->returnsRef;
 		currentFuncNativeReturnType = info.returnTypeStr;
+		auto oldTries = std::move(tryStack);
+		tryStack.clear();
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
 
 		std::string saved_output = output;
@@ -2331,6 +2442,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		constScopes.pop_back();
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
+		tryStack = std::move(oldTries);
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 
@@ -2407,7 +2519,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		break;
 	}
+	case StmtType::CLASS:
+		unsupportedAt("class definition", s->line, s->col);
+		break;
+	case StmtType::IMPORT: {
+		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
+		auto imp = static_cast<ImportStmt *>(s);
+		if (!isBuiltinModule || !isBuiltinModule(imp->libName))
+			unsupportedAt("import of '" + imp->libName + "' (only built-in modules)", s->line, s->col);
+		output += "    // import " + imp->libName + ": built-in module\n";
+		break;
+	}
+	case StmtType::DELETE:
+		unsupportedAt("delete", s->line, s->col);
+		break;
 	default:
+		unsupportedAt("this statement", s->line, s->col);
 		output += "    // Unimplemented Stmt type: " + to_string((int)s->type) + "\n";
 		break;
 	}
@@ -2428,6 +2555,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 
 	ss << "int main(int argc, char* argv[]) {\n";
 	ss << "    __y_stack_init((char *)__builtin_frame_address(0));\n";
+	ss << "    __y_script_name = " << cppStr(scriptName + ".ymm") << ";\n";
 	ss << "    try {\n";
 	ss << "    Interpreter transpiled_interp;\n";
 	ss << "    y_transpile_globals = transpiled_interp.env;\n";

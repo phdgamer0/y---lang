@@ -1,0 +1,5 @@
+import boom from "bugfix_imports_mod_a.ymm"
+define function main(): {
+   print("before")
+   boom()
+}

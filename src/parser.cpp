@@ -1,4 +1,20 @@
 #include "ylang/parser.hpp"
+#include <set>
+
+// the left side of an assignment must be something that can hold a value
+static void checkAssignTarget(Expr *e, int line, int col) {
+	if (dynamic_cast<VarExpr *>(e) || dynamic_cast<IndexExpr *>(e) || dynamic_cast<GetExpr *>(e) ||
+		 dynamic_cast<OwnershipExpr *>(e))
+		return;
+	string why = "Cannot assign to this expression; the left side of '=' must be a variable, an index or a field";
+	if (dynamic_cast<CallExpr *>(e) || dynamic_cast<MethodCallExpr *>(e))
+		why = "Cannot assign to a function call; the left side of '=' must be a variable, an index or a field";
+	else if (auto b = dynamic_cast<BinExpr *>(e)) {
+		if (b->op == TokenType::MINUS && dynamic_cast<VarExpr *>(b->left))
+			why += ". Names cannot contain '-': write 'my_var' instead of 'my-var'";
+	}
+	throw SyntaxError(why, line, col);
+}
 
 #include "ylang/diagnostics.hpp"
 
@@ -76,6 +92,8 @@ Stmt *Parser::parseStmtRecovering(bool inBlock) {
 		bool sameLine = !errors.empty() && errors.back().line == e.line;
 		if (!sameLine && errors.size() < 100)
 			errors.push_back(e); // one error per line: the rest are usually echoes of the first
+		else if (!sameLine)
+			droppedErrors++;
 		synchronize(inBlock, start);
 		if (pos == start && !isAtEnd()) { // the statement could not even begin: drop its first token
 			advance();
@@ -175,8 +193,15 @@ Expr *Parser::parseRange() {
 			 peek().type == TokenType::DOT_DOT_DOT) {
 			start = new NumberExpr(0, false);
 			startImplied = true;
-		} else
+		} else {
+			size_t startPos = pos;
 			start = parseOr();
+			auto *cmp = dynamic_cast<BinExpr *>(start);
+			if (cmp && (cmp->op == TokenType::IS_IN || cmp->op == TokenType::IS_NOT_IN) &&
+				 tokens[startPos].type != TokenType::LPAREN &&
+				 (peek().type == TokenType::DOT_DOT || peek().type == TokenType::DOT_DOT_DOT))
+				error("A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' binds looser than 'is in'");
+		}
 		if (peek().type == TokenType::DOT_DOT ||
 			 peek().type == TokenType::DOT_DOT_DOT) {
 			Token opToken = advance();
@@ -306,9 +331,11 @@ Expr *Parser::parseCompare() {
 				opToken = advance();
 				op = opToken.type;
 			}
-			Expr *right = parseAdd();
+			Expr *right = parseShift();
 			left = setPos(new BinExpr(left, right, op), opToken);
 		}
+		if (peek().type == TokenType::IN)
+			error("'in' cannot be used on its own; write 'is in' to test membership (and 'is not in' for the opposite)");
 		return left;
 	}
 
@@ -340,7 +367,7 @@ Expr *Parser::parseMul() {
 				 peek().type == TokenType::FLOOR_DIV ||
 				 peek().type == TokenType::MOD) {
 			Token opToken = advance();
-			Expr *right = parseUnary();
+			Expr *right = parsePower();
 			left = setPos(new BinExpr(left, right, opToken.type), opToken);
 		}
 		return left;
@@ -359,7 +386,7 @@ Expr *Parser::parsePower() {
 Expr *Parser::parseUnary() {
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
-			Expr *right = parseUnary();
+			Expr *right = parsePower();
 			return setPos(new BinExpr(setPos(new NumberExpr(0, false), opToken),
 								  right, TokenType::MINUS),
 				opToken);
@@ -370,7 +397,7 @@ Expr *Parser::parseUnary() {
 			if (!dynamic_cast<VarExpr *>(target) &&
 				 !dynamic_cast<IndexExpr *>(target) &&
 				 !dynamic_cast<GetExpr *>(target)) {
-				throw SyntaxError("Cannot take reference of non-lvalue",
+				throw OwnershipError("Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)",
 					opToken.line, opToken.col);
 			}
 			return setPos(new OwnershipExpr(CopyMode::REF, target), opToken);
@@ -382,6 +409,8 @@ Expr *Parser::parseUnary() {
 		}
 		if (match(TokenType::NOT)) {
 			Token opToken = tokens[pos - 1];
+			if (peek().type == TokenType::IN)
+				error("'not in' is not an operator; write 'is not in' to test that something is missing");
 			Expr *right = parseUnary();
 			return setPos(new BinExpr(nullptr, right, TokenType::NOT), opToken);
 		}
@@ -405,38 +434,135 @@ Expr *Parser::parseUnary() {
 
 Expr *Parser::parseFString() {
 		Token t = tokens[pos - 1];
-		string raw = t.value;
+		const string &raw = t.value;
+		auto posAt = [&](size_t idx) -> std::pair<int, int> {
+			if (idx < t.map.size())
+				return t.map[idx];
+			return {t.line, t.col};
+		};
 		vector<Expr *> parts;
-		string buffer = "";
-		for (size_t i = 0; i < raw.length(); i++) {
-			if (raw[i] == '{') {
-				if (!buffer.empty()) {
-					parts.push_back(setPos(new StringExpr(buffer), t));
-					buffer = "";
-				}
-				string code = "";
-				int depth = 1;
+		string buffer;
+		size_t n = raw.size();
+		for (size_t i = 0; i < n; i++) {
+			char ch = raw[i];
+			if (ch == '{' && i + 1 < n && raw[i + 1] == '{') { // {{ is a literal brace
+				buffer += '{';
 				i++;
-				while (i < raw.length() && depth > 0) {
-					if (raw[i] == '{')
-						depth++;
-					if (raw[i] == '}')
-						depth--;
-					if (depth > 0)
-						code += raw[i];
+				continue;
+			}
+			if (ch == '}') {
+				if (i + 1 < n && raw[i + 1] == '}') {
+					buffer += '}';
 					i++;
+					continue;
 				}
-				i--;
-				auto subTokens = tokenize(code);
-				Parser subParser(subTokens);
-				parts.push_back(subParser.parseExpr());
-			} else
-				buffer += raw[i];
+				auto pp = posAt(i);
+				throw SyntaxError("Single '}' in f-string; write '}}' for a literal brace", pp.first, pp.second);
+			}
+			if (ch != '{') {
+				buffer += ch;
+				continue;
+			}
+			if (!buffer.empty()) {
+				parts.push_back(setPos(new StringExpr(buffer), t));
+				buffer.clear();
+			}
+			auto open = posAt(i);
+			size_t start = i + 1, j = start;
+			int depth = 1;
+			long specAt = -1; // top-level ':' that starts the format spec
+			while (j < n) {
+				char cj = raw[j];
+				if (cj == '"' || cj == '\'') { // a string literal inside the expression
+					size_t k = j + 1;
+					while (k < n && raw[k] != cj) {
+						if (raw[k] == '\\' && k + 1 < n)
+							k++;
+						k++;
+					}
+					j = k + 1;
+					continue;
+				}
+				if (cj == '(' || cj == '[' || cj == '{')
+					depth++;
+				else if (cj == ')' || cj == ']' || cj == '}') {
+					depth--;
+					if (depth == 0)
+						break;
+				} else if (cj == ':' && depth == 1 && specAt < 0)
+					specAt = (long)j;
+				j++;
+			}
+			if (j >= n)
+				throw SyntaxError("Unterminated '{' in f-string (a literal brace is written '{{')", open.first, open.second);
+			size_t exprEnd = specAt >= 0 ? (size_t)specAt : j;
+			string code = raw.substr(start, exprEnd - start);
+			string spec = specAt >= 0 ? raw.substr(specAt + 1, j - specAt - 1) : "";
+			if (code.find_first_not_of(" \t\r\n") == string::npos)
+				throw SyntaxError("Empty expression in f-string; put a value inside '{}' or write '{{}}' for literal braces", open.first, open.second);
+			size_t lexBefore = lexErrors.size();
+			auto subTokens = tokenize(code);
+			auto base = posAt(start);
+			for (size_t k = lexBefore; k < lexErrors.size(); k++) { // lexer errors inside the expression too
+				bool firstLine = lexErrors[k].line == 1;
+				lexErrors[k].line = base.first + lexErrors[k].line - 1;
+				if (firstLine)
+					lexErrors[k].col += base.second - 1;
+			}
+			for (auto &tk : subTokens) { // report positions in the real file, not inside the sub-lexer
+				bool firstLine = tk.line == 1;
+				tk.line = base.first + tk.line - 1;
+				if (firstLine)
+					tk.col += base.second - 1;
+			}
+			Parser subParser(subTokens);
+			Expr *e = subParser.parseExpr();
+			if (!subParser.isAtEnd()) {
+				Token &bad = subParser.peek();
+				throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
+					bad.line, bad.col);
+			}
+			if (!spec.empty()) {
+				vector<Expr *> args{e, setPos(new StringExpr(spec), t)};
+				vector<CopyMode> modes(2, CopyMode::SHALLOW);
+				Token at{TokenType::IDENTIFIER, "", open.first, open.second};
+				e = setPos(new CallExpr("__format__", args, modes), at);
+			}
+			parts.push_back(e);
+			i = j;
 		}
 		if (!buffer.empty())
 			parts.push_back(setPos(new StringExpr(buffer), t));
 		return setPos(new FStringExpr(parts), t);
 	}
+
+// after `for`: `v in it [if c]`, then any number of further `for v in it` / `if c`, up to the closing bracket
+void Parser::parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest) {
+	consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
+	varName = tokens[pos - 1].value;
+	consume(TokenType::IN, "Expected 'in'");
+	iterable = parseExpr();
+	while (true) {
+		if (match(TokenType::IF)) {
+			Expr *cond = parseExpr();
+			if (!filter && rest.empty())
+				filter = cond;
+			else {
+				CompClause c;
+				c.cond = cond;
+				rest.push_back(c);
+			}
+		} else if (match(TokenType::FOR)) {
+			CompClause c;
+			consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
+			c.var = tokens[pos - 1].value;
+			consume(TokenType::IN, "Expected 'in'");
+			c.iterable = parseExpr();
+			rest.push_back(c);
+		} else
+			break;
+	}
+}
 
 Expr *Parser::parsePrimary() {
 		Expr *expr = nullptr;
@@ -448,6 +574,8 @@ Expr *Parser::parsePrimary() {
 				isCached = true;
 			}
 			if (match(TokenType::LAMBDA)) {
+				if (match(TokenType::CACHED))
+					isCached = true;
 				consume(TokenType::FUNCTION, "Expected 'function' after 'lambda'");
 				isLambda = true;
 			} else {
@@ -461,6 +589,7 @@ Expr *Parser::parsePrimary() {
 			bool seenDefault = false;
 			bool seenVariadic = false;
 			bool seenKwargs = false;
+			std::set<string> paramNames;
 			if (peek().type != TokenType::RPAREN) {
 				do {
 					CopyMode mode = CopyMode::SHALLOW;
@@ -501,6 +630,8 @@ Expr *Parser::parsePrimary() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					if (!paramNames.insert(pname).second)
+						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
@@ -578,7 +709,7 @@ Expr *Parser::parsePrimary() {
 		}
 		if (match(TokenType::NUMBER)) {
 			string v = tokens[pos - 1].value;
-			bool isFloat = v.find('.') != string::npos;
+			bool isFloat = v.find_first_of(".eE") != string::npos;
 			double parsedVal = 0.0;
 			try {
 				parsedVal = std::stod(v);
@@ -602,22 +733,21 @@ Expr *Parser::parsePrimary() {
 				if (match(TokenType::COMMA)) {
 					consume(TokenType::RPAREN, "Expected ')' to close empty tuple");
 					expr = setPos(new TupleExpr({}), paren);
-				} else {
+					} else if (match(TokenType::RPAREN)) {
+						expr = setPos(new TupleExpr({}), paren);
+					} else {
 					Expr *e = parseExpr();
 					if (match(TokenType::FOR)) {
-						consume(TokenType::IDENTIFIER,
-							"Expected variable name after 'for'");
-						string varName = tokens[pos - 1].value;
-						consume(TokenType::IN, "Expected 'in'");
-						Expr *iterable = parseExpr();
-						Expr *filter = nullptr;
-						if (match(TokenType::IF))
-							filter = parseExpr();
+						string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 						consume(TokenType::RPAREN,
 							"Expected ')' to close comprehension");
-						expr = setPos(new CompExpr(e, nullptr, varName, iterable, filter,
-											  TokenType::LPAREN),
-							paren);
+						auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
+											  TokenType::LPAREN);
+						comp->rest = rest;
+						expr = setPos(comp, paren);
 					} else if (match(TokenType::COMMA)) {
 						vector<Expr *> tupleElems;
 						tupleElems.push_back(e);
@@ -653,19 +783,16 @@ Expr *Parser::parsePrimary() {
 				if (match(TokenType::COLON)) {
 					Expr *val = parseExpr();
 					if (match(TokenType::FOR)) {
-						consume(TokenType::IDENTIFIER,
-							"Expected variable name after 'for'");
-						string varName = tokens[pos - 1].value;
-						consume(TokenType::IN, "Expected 'in'");
-						Expr *iterable = parseExpr();
-						Expr *filter = nullptr;
-						if (match(TokenType::IF))
-							filter = parseExpr();
+						string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 						consume(TokenType::RBRACE,
 							"Expected '}' to close dict comprehension");
-						expr = setPos(new CompExpr(first, val, varName, iterable,
-											  filter, TokenType::LBRACE),
-							brace);
+						auto *comp = new CompExpr(first, val, varName, iterable,
+											  filter, TokenType::LBRACE);
+						comp->rest = rest;
+						expr = setPos(comp, brace);
 					} else {
 						vector<std::pair<Expr *, Expr *>> items;
 						items.push_back({first, val});
@@ -681,19 +808,16 @@ Expr *Parser::parsePrimary() {
 						expr = setPos(new DictExpr(items), brace);
 					}
 				} else if (match(TokenType::FOR)) {
-					consume(TokenType::IDENTIFIER,
-						"Expected variable name after 'for'");
-					string varName = tokens[pos - 1].value;
-					consume(TokenType::IN, "Expected 'in'");
-					Expr *iterable = parseExpr();
-					Expr *filter = nullptr;
-					if (match(TokenType::IF))
-						filter = parseExpr();
+					string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 					consume(TokenType::RBRACE,
 						"Expected '}' to close set comprehension");
-					expr = setPos(new CompExpr(first, nullptr, varName, iterable,
-										  filter, TokenType::LBRACE),
-						brace);
+					auto *comp = new CompExpr(first, nullptr, varName, iterable,
+										  filter, TokenType::LBRACE);
+						comp->rest = rest;
+						expr = setPos(comp, brace);
 				} else {
 					vector<Expr *> elems;
 					elems.push_back(first);
@@ -711,19 +835,16 @@ Expr *Parser::parsePrimary() {
 			} else {
 				Expr *first = parseExpr();
 				if (match(TokenType::FOR)) {
-					consume(TokenType::IDENTIFIER,
-						"Expected variable name after 'for'");
-					string varName = tokens[pos - 1].value;
-					consume(TokenType::IN, "Expected 'in'");
-					Expr *iterable = parseExpr();
-					Expr *filter = nullptr;
-					if (match(TokenType::IF))
-						filter = parseExpr();
+					string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 					consume(TokenType::RBRACKET,
 						"Expected ']' to close list comprehension");
-					expr = setPos(new CompExpr(first, nullptr, varName, iterable,
-										  filter, TokenType::LBRACKET),
-						bracket);
+					auto *comp = new CompExpr(first, nullptr, varName, iterable,
+										  filter, TokenType::LBRACKET);
+						comp->rest = rest;
+						expr = setPos(comp, bracket);
 				} else {
 					vector<Expr *> elems;
 					elems.push_back(first);
@@ -765,34 +886,47 @@ Expr *Parser::parsePrimary() {
 			if (match(TokenType::LPAREN)) {
 				vector<Expr *> args;
 				vector<CopyMode> modes;
-				if (peek().type != TokenType::RPAREN) {
-					do {
-						CopyMode mode = CopyMode::SHALLOW;
-						if (match(TokenType::AT))
-							mode = CopyMode::REF;
-						else if (match(TokenType::DOLLAR))
-							mode = CopyMode::DEEP;
-						Expr *arg = parseExpr();
-						if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
-							Expr *val = parseExpr();
+					bool seenKeyword = false;
+					if (peek().type != TokenType::RPAREN) {
+						do {
+							CopyMode mode = CopyMode::SHALLOW;
+							if (peek().type == TokenType::STAR || peek().type == TokenType::POW) { // f(*list), f(**dict)
+								Token st = advance();
+								bool isDict = st.type == TokenType::POW;
+								if (seenKeyword && !isDict)
+									throw SyntaxError("'*' argument cannot follow a keyword argument", st.line, st.col);
+								seenKeyword |= isDict;
+								args.push_back(setPos(new SpreadExpr(parseExpr(), isDict), st));
+								modes.push_back(mode);
+								continue;
+							}
+							if (match(TokenType::AT))
+								mode = CopyMode::REF;
+							else if (match(TokenType::DOLLAR))
+								mode = CopyMode::DEEP;
+							Token argStart = peek();
+							Expr *arg = parseExpr();
+							if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
+								seenKeyword = true;
+								Expr *val = parseExpr();
 							if (auto v = dynamic_cast<VarExpr *>(arg)) {
 								arg = setPos(new StringExpr(v->name), tokens[pos - 2]);
 							}
 							arg = setPos(new BinExpr(arg, val, TokenType::COLON),
-								tokens[pos - 2]);
-						}
-						args.push_back(arg);
-						modes.push_back(mode);
-					} while (match(TokenType::COMMA));
-				}
-				match(TokenType::RPAREN);
+									tokens[pos - 2]);
+							} else if (seenKeyword)
+								throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
+							args.push_back(arg);
+							modes.push_back(mode);
+						} while (match(TokenType::COMMA));
+					}
+					consume(TokenType::RPAREN, "Expected ')' to close the call");
 				if (auto v = dynamic_cast<VarExpr *>(expr))
 					expr = setPos(new CallExpr(v->name, args, modes), startTok);
 				else {
-					Token t = tokens[pos - 1];
-					throw TypeError(
-						"Expression is not callable (must be a variable name)",
-						t.line, t.col);
+					auto *call = new CallExpr("", args, modes);
+					call->callee = expr;
+					expr = setPos(call, startTok);
 				}
 			} else if (match(TokenType::LBRACKET)) {
 				Token bracket = tokens[pos - 1];
@@ -835,20 +969,33 @@ Expr *Parser::parsePrimary() {
 				string method = tokens[pos - 1].value;
 				if (match(TokenType::LPAREN)) {
 					vector<Expr *> args;
-					if (peek().type != TokenType::RPAREN)
-						do {
-							Expr *arg = parseExpr();
-							if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
-								Token op = tokens[pos - 1];
+						bool seenKeyword = false;
+						if (peek().type != TokenType::RPAREN)
+							do {
+								Token argStart = peek();
+								if (argStart.type == TokenType::STAR || argStart.type == TokenType::POW) { // obj.m(*list), obj.m(**dict)
+									Token st = advance();
+									bool isDict = st.type == TokenType::POW;
+									if (seenKeyword && !isDict)
+										throw SyntaxError("'*' argument cannot follow a keyword argument", st.line, st.col);
+									seenKeyword |= isDict;
+									args.push_back(setPos(new SpreadExpr(parseExpr(), isDict), st));
+									continue;
+								}
+								Expr *arg = parseExpr();
+								if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
+									seenKeyword = true;
+									Token op = tokens[pos - 1];
 								Expr *val = parseExpr();
 								if (auto v = dynamic_cast<VarExpr *>(arg)) {
 									arg = setPos(new StringExpr(v->name), op);
 								}
 								arg = setPos(new BinExpr(arg, val, TokenType::COLON), op);
-							}
-							args.push_back(arg);
-						} while (match(TokenType::COMMA));
-					match(TokenType::RPAREN);
+								} else if (seenKeyword)
+									throw SyntaxError("Positional argument cannot follow a keyword argument", argStart.line, argStart.col);
+								args.push_back(arg);
+							} while (match(TokenType::COMMA));
+						consume(TokenType::RPAREN, "Expected ')' to close the call");
 					expr = setPos(new MethodCallExpr(expr, method, args), dot);
 				} else
 					expr = setPos(new GetExpr(expr, method), dot);
@@ -866,7 +1013,7 @@ Expr *Parser::parsePrimary() {
 
 ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 	static const std::unordered_map<string, ValueType> names = {
-		{"int", ValueType::INT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
+		{"int", ValueType::INT}, {"bigint", ValueType::BIGINT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
 		{"string", ValueType::STRING}, {"str", ValueType::STRING}, {"list", ValueType::LIST},
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
 		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR},
@@ -938,12 +1085,16 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 }
 
 Stmt *Parser::parseForStep() {
+		Token firstTok = peek();
 		Expr *e = parseExpr();
 		if (match(TokenType::ASSIGN) || match(TokenType::COLON_EQ)) {
 			Token op = tokens[pos - 1];
+			checkAssignTarget(e, firstTok.line, firstTok.col);
 			Expr *val = parseExpr();
 			return setPos(new AssignStmt(e, TokenType::ASSIGN, val), op);
 		}
+		if (peek().type == TokenType::BITWISE_NOT_EQ)
+			error("'!!=' is not an operator: write 'a = !!a' instead");
 		TokenType type = peek().type;
 		if (type == TokenType::PLUS_EQ || type == TokenType::MINUS_EQ ||
 			 type == TokenType::STAR_EQ || type == TokenType::DIV_EQ ||
@@ -951,9 +1102,10 @@ Stmt *Parser::parseForStep() {
 			 type == TokenType::FLOOR_DIV_EQ || type == TokenType::AND_EQ ||
 			 type == TokenType::OR_EQ || type == TokenType::XOR_EQ ||
 			 type == TokenType::BITWISE_AND_EQ || type == TokenType::BITWISE_OR_EQ ||
-			 type == TokenType::BITWISE_XOR_EQ || type == TokenType::BITWISE_NOT_EQ ||
+			 type == TokenType::BITWISE_XOR_EQ ||
 			 type == TokenType::BITWISE_SHL_EQ || type == TokenType::BITWISE_SHR_EQ) {
 			Token op = advance();
+			checkAssignTarget(e, firstTok.line, firstTok.col);
 			Expr *val = parseExpr();
 			return setPos(new AssignStmt(e, type, val), op);
 		}
@@ -983,14 +1135,23 @@ Stmt *Parser::parseStmt() {
 			TokenType n1 = tokens[pos + 1].type, n2 = tokens[pos + 2].type;
 			bool typed = n1 == TokenType::COLON &&
 							 (n2 == TokenType::AT || n2 == TokenType::CONST || n2 == TokenType::FUNCTION || n2 == TokenType::LAMBDA ||
-							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && tokens[pos + 3].type == TokenType::LPAREN));
+							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && (tokens[pos + 3].type == TokenType::LPAREN || tokens[pos + 3].type == TokenType::LBRACKET || tokens[pos + 3].type == TokenType::ASSIGN || tokens[pos + 3].type == TokenType::OR)));
 			if (n1 == TokenType::COLON_EQ || typed)
 				tokens.insert(tokens.begin() + pos, Token{TokenType::LET, "let", peek().line, peek().col});
 		}
+		if (peek().type == TokenType::ELSE)
+			error("'else' without a matching 'if' (an if-statement can have only one 'else', and it must come last)");
+		if (peek().type == TokenType::ELSE_IF)
+			error("'elif' without a matching 'if' (an 'elif' must directly follow an 'if' or another 'elif')");
 		if (!isReplMode && scopeDepth == 0 && classDepth == 0 && !isAtEnd()) {
 			TokenType t = peek().type;
 			if (t != TokenType::IMPORT && t != TokenType::LET && t != TokenType::DEFINE && t != TokenType::CLASS) {
-				error("Executable statements (loops, functions, logic) are not allowed at the global scope.");
+				string hint;
+				if (t == TokenType::FROM)
+					hint = " (to import names write 'import Sin, Cos from Math')";
+				else if (t == TokenType::CONST)
+					hint = " (a global constant is written 'let const NAME = value')";
+				error("Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()" + hint);
 			}
 		}
 		if (match(TokenType::SWITCH)) {
@@ -1077,11 +1238,13 @@ Stmt *Parser::parseStmt() {
 			vector<Expr *> values;
 			vector<std::shared_ptr<TypeSpec>> specs;
 			bool isLocked = false;
+			bool tagged = false;
 			do {
 				bool isConst = false;
 				AccessLevel access = AccessLevel::PUBLIC;
 				while (peek().type == TokenType::CONST || peek().type == TokenType::PUBLIC ||
 						 peek().type == TokenType::PRIVATE || peek().type == TokenType::PROTECTED) {
+					tagged = tagged || peek().type != TokenType::CONST;
 					if (match(TokenType::CONST))
 						isConst = true;
 					else if (match(TokenType::PRIVATE))
@@ -1098,13 +1261,16 @@ Stmt *Parser::parseStmt() {
 					consume(TokenType::IDENTIFIER, "Expected property name after '.'");
 					string prop = tokens[pos - 1].value;
 					if (classDepth == 0) {
-						if (name == "self" || name == "obj") {
-							throw SyntaxError("Cannot use '" + name + "' outside of a class definition.", t.line, t.col);
-						}
+						throw SyntaxError("'let " + name + "." + prop + "' only works inside a class body; to set a field of an existing object write '" +
+												name + "." + prop + " = ...'",
+							t.line, t.col);
 					}
+					if (name != "self" && name != "obj")
+						throw SyntaxError("'let' declares variables, not properties of '" + name + "'", t.line, t.col)
+							.help("assign the property instead: " + name + "." + prop + " = ...");
 					name += "." + prop;
 				} else if (classDepth == 0 && (name == "self" || name == "obj")) {
-					throw SyntaxError("'" + name + "' is a reserved keyword inside classes.", t.line, t.col);
+					throw SyntaxError("'" + name + "' is reserved: it names the current object inside class methods, so it cannot be used as a variable name", t.line, t.col);
 				}
 				std::shared_ptr<TypeSpec> lspec = nullptr;
 				if (peek().type == TokenType::COLON && pos + 1 < tokens.size() && tokens[pos + 1].type != TokenType::ASSIGN) {
@@ -1120,7 +1286,10 @@ Stmt *Parser::parseStmt() {
 				accesses.push_back(access);
 			} while (match(TokenType::COMMA));
 			bool hasAssign = false;
-			if (match(TokenType::COLON_EQ)) {
+				if (peek().type == TokenType::MINUS && peek().line == tokens[pos - 1].line && pos + 1 < tokens.size() &&
+					 tokens[pos + 1].type == TokenType::IDENTIFIER)
+					error("Variable names cannot contain '-': write 'my_var' instead of 'my-var'");
+				if (match(TokenType::COLON_EQ)) {
 				isLocked = true;
 				hasAssign = true;
 			} else if (match(TokenType::ASSIGN)) {
@@ -1141,6 +1310,7 @@ Stmt *Parser::parseStmt() {
 			if (names.size() == 1) {
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
+				let->accessExplicit = tagged;
 				return setPos(let, t);
 			}
 			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);
@@ -1151,7 +1321,7 @@ Stmt *Parser::parseStmt() {
 			Token t = tokens[pos - 1];
 			Expr *value = nullptr;
 			TokenType next = peek().type;
-			if (next != TokenType::RBRACE && next != TokenType::LET &&
+			if (peek().line == t.line && next != TokenType::RBRACE && next != TokenType::LET &&
 				 next != TokenType::IF && next != TokenType::FOR &&
 				 next != TokenType::WHILE && next != TokenType::DO &&
 				 next != TokenType::BREAK && next != TokenType::CONTINUE &&
@@ -1268,6 +1438,7 @@ Stmt *Parser::parseStmt() {
 			bool seenDefault = false;
 			bool seenVariadic = false;
 			bool seenKwargs = false;
+			std::set<string> paramNames;
 			if (peek().type != TokenType::RPAREN) {
 				do {
 					CopyMode mode = CopyMode::SHALLOW;
@@ -1307,6 +1478,8 @@ Stmt *Parser::parseStmt() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					if (!paramNames.insert(pname).second)
+						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
@@ -1369,6 +1542,14 @@ Stmt *Parser::parseStmt() {
 					returnSpec = rspec;
 			}
 			consume(TokenType::COLON, "Expected ':' after function signature");
+			if (classDepth == 0) { // remember which parameters are `@x` so a plain call `f(n)` can bind a reference
+				auto &marks = gRefParams[fname];
+				if (marks.size() < params.size())
+					marks.resize(params.size());
+				for (size_t k = 0; k < params.size(); k++)
+					if (params[k].mode == CopyMode::REF && !params[k].isVariadic && !params[k].isKwargs)
+						marks[k] = true;
+			}
 			vector<Stmt *> body = parseBlock();
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->returnSpec = returnSpec;
@@ -1526,18 +1707,23 @@ Stmt *Parser::parseStmt() {
 		}
 		if (match(TokenType::IF)) {
 			Token t = tokens[pos - 1];
+			if (peek().type == TokenType::COLON)
+				error("'if' needs a condition before ':'");
 			Expr *cond = parseExpr();
-			match(TokenType::COLON);
+			consume(TokenType::COLON, "Expected ':' after the if condition");
 			vector<Stmt *> body = parseBlock();
 			vector<std::pair<Expr *, vector<Stmt *>>> elifs;
 			while (match(TokenType::ELSE_IF)) {
+				if (peek().type == TokenType::COLON)
+					error("'elif' needs a condition before ':'");
 				Expr *ec = parseExpr();
-				match(TokenType::COLON);
+				consume(TokenType::COLON, "Expected ':' after the elif condition");
 				elifs.push_back({ec, parseBlock()});
 			}
 			vector<Stmt *> elseBody;
 			if (match(TokenType::ELSE)) {
-				match(TokenType::COLON);
+				if (peek().type != TokenType::IF) // 'else if' is still accepted without a colon
+					consume(TokenType::COLON, "Expected ':' after 'else'");
 				elseBody = parseBlock();
 			}
 			return setPos(new IfStmt{cond, body, elifs, elseBody}, t);
@@ -1611,13 +1797,20 @@ Stmt *Parser::parseStmt() {
 			Expr *err = parseExpr();
 			return setPos(new ThrowStmt("", err), t);
 		}
+		Token firstTok = peek();
 		Expr *e = parseExpr();
 		if (match(TokenType::COMMA)) {
 			Token t = tokens[pos - 1];
+			checkAssignTarget(e, firstTok.line, firstTok.col);
+			if (!dynamic_cast<VarExpr *>(e))
+				throw SyntaxError("Multiple assignment only works with plain variable names", firstTok.line, firstTok.col);
 			vector<Expr *> targets;
 			targets.push_back(e);
 			do {
+				Token tt = peek();
 				targets.push_back(parseExpr());
+				if (!dynamic_cast<VarExpr *>(targets.back()))
+					throw SyntaxError("Multiple assignment only works with plain variable names", tt.line, tt.col);
 			} while (match(TokenType::COMMA));
 			consume(TokenType::ASSIGN, "Expected '=' in multi-assignment");
 			vector<Expr *> values;
@@ -1629,6 +1822,8 @@ Stmt *Parser::parseStmt() {
 					t.line, t.col);
 			return setPos(new MultiAssignStmt(targets, values), t);
 		}
+		if (peek().type == TokenType::BITWISE_NOT_EQ)
+			error("'!!=' is not an operator: write 'a = !!a' instead");
 		if (match(TokenType::COLON_EQ) || match(TokenType::ASSIGN) || match(TokenType::PLUS_EQ) ||
 			 match(TokenType::MINUS_EQ) || match(TokenType::STAR_EQ) ||
 			 match(TokenType::DIV_EQ) || match(TokenType::MOD_EQ) ||
@@ -1636,9 +1831,10 @@ Stmt *Parser::parseStmt() {
 			 match(TokenType::AND_EQ) || match(TokenType::OR_EQ) ||
 			 match(TokenType::XOR_EQ) || match(TokenType::BITWISE_AND_EQ) ||
 			 match(TokenType::BITWISE_OR_EQ) || match(TokenType::BITWISE_XOR_EQ) ||
-			 match(TokenType::BITWISE_NOT_EQ) || match(TokenType::BITWISE_SHL_EQ) ||
+			 match(TokenType::BITWISE_SHL_EQ) ||
 			 match(TokenType::BITWISE_SHR_EQ)) {
 			Token op = tokens[pos - 1];
+			checkAssignTarget(e, firstTok.line, firstTok.col);
 			Expr *rhs = parseExpr();
 			if (op.type == TokenType::COLON_EQ)
 				op.type = TokenType::ASSIGN;
@@ -1715,7 +1911,7 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
-	out += typeName(base) + string("()");
+	out += (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)

@@ -1,0 +1,10 @@
+error[AttributeError]: list() has no method 'apend'
+ --> bugfix_diag_method_typo.Y:4:10  in main()
+  |
+4 |    items.apend(3)
+  |          ^^^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: did you mean 'append'?
+
+Program crashed: error code -3020000, process exit status 1
+rc=1

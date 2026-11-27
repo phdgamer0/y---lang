@@ -1,0 +1,18 @@
+warning[undefined-name]: 'totl' is not defined
+ --> bugfix_diag_assign_undeclared.Y:4:4
+  |
+4 |    totl = 5
+  |    ^^^^ not found in this scope
+  = help: did you mean 'total'?
+
+warning: bugfix_diag_assign_undeclared.Y (1 warning)
+error[NameError]: Undefined variable 'totl'
+ --> bugfix_diag_assign_undeclared.Y:4:4  in main()
+  |
+4 |    totl = 5
+  |    ^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let totl = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

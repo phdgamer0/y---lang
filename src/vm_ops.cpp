@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 
 void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
@@ -72,11 +73,18 @@ void VM::markObject(HeapObject *obj) {
 				markValue(kv.second);
 			break;
 		}
+		case ValueType::NATIVE_FUNCTION: {
+			for (auto &v : static_cast<NativeFunctionObject *>(obj)->held)
+				markValue(v);
+			break;
+		}
 		case ValueType::SUPER: {
 			auto *s = static_cast<SuperObject *>(obj);
 			markValue(s->instance);
 			if (s->startClass)
 				markObject(s->startClass);
+			if (s->objClass)
+				markObject(s->objClass);
 			break;
 		}
 		case ValueType::OVERLOAD: {
@@ -105,7 +113,7 @@ void VM::markObject(HeapObject *obj) {
 		}
 	}
 
-void VM::gc_collect() {
+void VM::gcMarkRoots() {
 		HeapObject *curr = gc_head;
 		while (curr) {
 			curr->gc_marked = false;
@@ -119,6 +127,11 @@ void VM::gc_collect() {
 			for (auto &v : vm->pendingErrors)
 				markValue(v);
 			markBuiltinClasses(*vm);
+			for (auto &m : loadedModules)
+				markEnv(m->env.get());
+			for (auto &g : vm->globalsStack)
+				markEnv(g.get());
+			markEnv(vm->homeGlobals.get());
 			for (auto &f : vm->frames) {
 				if (f.function)
 					markObject(f.function);
@@ -127,23 +140,193 @@ void VM::gc_collect() {
 				markValue(f.singleCacheKey);
 			}
 		}
-		curr = gc_head;
-		while (curr) {
-			if (!curr->gc_marked) {
-				int old_count = gc_delete_count;
-				curr->breakCycles();
-				if (gc_delete_count != old_count) {
-					curr = gc_head;
-					continue;
-				}
+	}
+
+namespace {
+// Destructors. An instance of a class with __destruct__ is tracked here (oldest first by sequence number) so the exit pass
+// can find the survivors. Leaked on purpose: it must outlive static destruction.
+std::unordered_map<InstanceObject *, unsigned long long> &destructibles() {
+	static auto *m = new std::unordered_map<InstanceObject *, unsigned long long>;
+	return *m;
+}
+unsigned long long destructSeq = 0;
+int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
+
+// run __destruct__ once on a live object; an error in it is shown as a Warning and goes no further
+void runDestructor(const Value &self) {
+	auto *inst = static_cast<InstanceObject *>(self.ref.get());
+	inst->destructed = true; // before the call: it can never run twice, even if the destructor resurrects the object
+	if (activeVMs.empty())
+		return;
+	VM *vm = activeVMs.front();
+	destructorDepth++;
+	try {
+		tryCastDunder(self, "__destruct__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+	} catch (LangError &e) {
+		try {
+			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
+			w.file = e.file;
+			std::cout.flush();
+			renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+		} catch (...) {
+		}
+	} catch (...) {
+	}
+	destructorDepth--;
+}
+Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
+	Value v;
+	v.type = ValueType::INSTANCE;
+	v.ref = sp;
+	return v;
+}
+} // namespace
+
+void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
+
+// the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
+// runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
+InstanceObject::~InstanceObject() {
+	if (!needsDestruct)
+		return;
+	destructibles().erase(this);
+	if (destructed)
+		return;
+	auto stand = std::make_shared<InstanceObject>(klass, false);
+	stand->fields = std::move(fields);
+	runDestructor(instanceValue(stand));
+}
+
+void runExitDestructors() {
+	for (int round = 0; round < 100; round++) { // a destructor may create more destructible objects: they get their turn too
+		std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> live;
+		for (auto &kv : destructibles())
+			if (!kv.first->destructed)
+				if (auto sp = kv.first->weak_from_this().lock())
+					live.emplace_back(kv.second, sp);
+		if (live.empty())
+			return;
+		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+		for (auto &entry : live)
+			if (!entry.second->destructed)
+				runDestructor(instanceValue(entry.second));
+	}
+}
+
+void VM::deleteInstance(const Value &v) {
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	if (inst->needsDestruct && !inst->destructed)
+		runDestructor(v);
+	// the caller's copy is one reference; any more are other variables/elements/fields: find them and make them NoType
+	if (v.ref.use_count() > 1 && destructorDepth == 0) {
+		gcKillTarget = inst;
+		gcMarkRoots();
+		gcKillTarget = nullptr;
+	}
+}
+
+void VM::gc_collect() {
+		gcMarkRoots();
+		// objects about to be freed as unreachable garbage: every destructor runs first, while all of them are still whole
+		// (a destructor may reach a sibling in the same cycle); then whatever they made reachable again is marked and kept
+		std::vector<Value> doomed;
+		for (HeapObject *c = gc_head; c; c = c->gc_next)
+			if (!c->gc_marked && c->type == ValueType::INSTANCE) {
+				auto *inst = static_cast<InstanceObject *>(c);
+				if (inst->needsDestruct && !inst->destructed)
+					if (auto sp = inst->weak_from_this().lock())
+						doomed.push_back(instanceValue(sp));
 			}
-			curr = curr->gc_next;
+		if (!doomed.empty()) {
+			for (size_t i = doomed.size(); i-- > 0;) // gc_head is the newest object: run oldest first
+				if (!static_cast<InstanceObject *>(doomed[i].ref.get())->destructed)
+					runDestructor(doomed[i]);
+			doomed.clear();
+			gcMarkRoots();
+		}
+		gc_cursor = gc_head;
+		while (gc_cursor) {
+			HeapObject *c = gc_cursor;
+			if (!c->gc_marked)
+				c->breakCycles();
+			if (gc_cursor == c)
+				gc_cursor = c->gc_next;
 		}
 	}
+
+// y-- spelling of a type, for error messages
+std::string typeSpecName(ValueType t) {
+	if (t == ValueType::CLASS) return "class";
+	if (t == ValueType::BIGINT) return "bigint()";
+	return std::string(typeName(t)) + (t == ValueType::NONE || t == ValueType::NOTYPE ? "" : "()");
+}
+// How well a value of type `got` fits a parameter type `want`: -1 no, else a score (exact 10).
+int typeFitScore(ValueType want, ValueType got) {
+	if (want == ValueType::NOTYPE) return 2;
+	if (want == got) return 10;
+	if (want == ValueType::FLOAT && got == ValueType::INT) return 5;
+	if (want == ValueType::FLOAT && got == ValueType::BOOL) return 3;
+	if (want == ValueType::BIGINT && got == ValueType::INT) return 5;
+	if (want == ValueType::INT && got == ValueType::BOOL) return 4;
+	return -1;
+}
+// Convert `v` in place so it fits `want`; false if it cannot. Reference arguments stay references.
+bool coerceToType(Value &v, ValueType want) {
+	if (want == ValueType::NOTYPE || v.type == want || v.type == ValueType::OMIT_MARKER)
+		return true;
+	if (v.type == ValueType::REFERENCE) {
+		Value *t = v.get_ptr_safe();
+		return t && t->type == want;
+	}
+	if (want == ValueType::FLOAT && v.type == ValueType::INT)
+		v = Value::Float((double)v.asInt());
+	else if (want == ValueType::FLOAT && v.type == ValueType::BOOL)
+		v = Value::Float(v.bVal ? 1.0 : 0.0);
+	else if (want == ValueType::INT && v.type == ValueType::FLOAT)
+		v = Value::Int((long long)v.asFloat());
+	else if (want == ValueType::INT && v.type == ValueType::BOOL)
+		v = Value::Int(v.bVal ? 1 : 0);
+	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
+		v = Value::BigInt(v.asInt());
+	else
+		return false;
+	return true;
+}
+// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
+static inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
+	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
+	if (want && want != vm.globals) {
+		nf.switchedGlobals = true;
+		vm.globalsStack.push_back(std::move(vm.globals));
+		vm.globals = want;
+	}
+}
 
 void VM::callValue(Value callee, int argCount, int line, int col) {
 		FunctionObject *function = nullptr;
 		NativeFunctionObject *nativeObj = nullptr;
+		if (callee.type == ValueType::CLASS) { // reached through a module's dict (`mod.Box(1)`); OP_CALL builds instances inline
+			Value instance = Value::Instance(callee);
+			auto *cls = static_cast<ClassObject *>(callee.ref.get());
+			const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+			ClassObject *ctorOwner = nullptr;
+			for (auto *ancestor : cls->mro)
+				if (ancestor->methods.count(ctorName)) {
+					ctorOwner = ancestor;
+					break;
+				}
+			if (!ctorOwner) {
+				stack.resize(stack.size() - argCount);
+				stack.push_back(instance);
+				return;
+			}
+			Value ownerVal;
+			ownerVal.type = ValueType::CLASS;
+			ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
+			stack.insert(stack.end() - argCount, {instance, ownerVal});
+			callValue(ctorOwner->methods[ctorName].func, argCount + 2, line, col);
+			return;
+		}
 		if (callee.type == ValueType::FUNCTION) {
 			function = static_cast<FunctionObject *>(callee.ref.get());
 		} else if (callee.type == ValueType::NATIVE_FUNCTION) {
@@ -180,6 +363,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				FunctionObject *bestFunc = nullptr;
 				NativeFunctionObject *bestNative = nullptr;
 				int bestScore = -1;
+				bool tied = false;
 				for (int i = (int)ov->overloads.size() - 1; i >= 0; i--) {
 					Value candVal = ov->overloads[i];
 					if (candVal.type == ValueType::FUNCTION) {
@@ -221,24 +405,21 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 								typesMatch = false;
 								break;
 							}
-							if (p.type != ValueType::NOTYPE && checkType != p.type) {
-								if (p.type == ValueType::FLOAT && checkType == ValueType::INT) {
-									currentScore += 5;
-								} else {
-									typesMatch = false;
-									break;
-								}
-							} else if (p.type != ValueType::NOTYPE && checkType == p.type) {
-								currentScore += 10;
-							} else if (p.type == ValueType::NOTYPE) {
-								currentScore += 2;
+							int fit = typeFitScore(p.type, checkType);
+							if (fit < 0) {
+								typesMatch = false;
+								break;
 							}
+							currentScore += fit;
 							paramIdx++;
 						}
 						if (typesMatch && currentScore > bestScore) {
 							bestScore = currentScore;
 							bestFunc = candidate;
 							bestNative = nullptr;
+							tied = false;
+						} else if (typesMatch && currentScore == bestScore && bestFunc) {
+							tied = true;
 						}
 					} else if (candVal.type == ValueType::NATIVE_FUNCTION) {
 						if (0 > bestScore) {
@@ -248,6 +429,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						}
 					}
 				}
+				if (tied)
+					throw TypeError("Ambiguous call: more than one overload of '" + bestFunc->name + "' fits these arguments equally well", line, col);
 				if (bestFunc) {
 					function = bestFunc;
 					found = true;
@@ -304,6 +487,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				nf.function = function;
 				nf.ip = function->chunk->code.data();
 				nf.basePointer = (int)base;
+				if (anyModuleLoaded)
+					switchGlobals(*this, function, nf);
 				frames.push_back(std::move(nf));
 				frame = &frames.back();
 				ip = frame->ip;
@@ -320,33 +505,71 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		vector<Value> finalArgs;
 		finalArgs.resize(function->params.size());
 		size_t argIndex = 0;
-		std::vector<bool> consumed(providedArgs.size(), false);
+		std::unordered_set<std::string> usedKeys; // keyword names that bound a parameter or went into **kwargs
+		// look up a keyword argument by name (keywords arrive as PAIRED values)
+		auto findKeyword = [&](const std::string &name) -> Value * {
+			for (auto &pa : providedArgs) {
+				if (pa.type != ValueType::PAIRED)
+					continue;
+				for (auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+					if (entry.first.asString() == name)
+						return &entry.second;
+			}
+			return nullptr;
+		};
+		// apply the copy mode to a bound argument; `$` always copies (even if the caller passed `@arg`)
+		auto applyMode = [&](Value v, const ParamSpec &p) {
+			if (p.mode == CopyMode::DEEP) {
+				if (v.type == ValueType::REFERENCE) {
+					Value *t = v.get_ptr_safe();
+					v = t ? *t : Value::NoType();
+				}
+				return deepCopy(v);
+			}
+			if (p.mode == CopyMode::SHALLOW)
+				return shallowCopy(v);
+			return v;
+		};
+		auto typeMismatch = [&](const ParamSpec &p, const Value &v) {
+			ValueType got = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type;
+			return TypeError("Type mismatch for '" + p.name + "': expected " + typeSpecName(p.type) + ", got " + typeSpecName(got), line, col);
+		};
+		// *args / **kwargs elements are checked one by one
+		auto checkElement = [&](Value &v, const ParamSpec &p) {
+			if (p.spec)
+				enforceType(v, p.spec, "'" + p.name + "'", line, col);
+			else if (!coerceToType(v, p.type))
+				throw typeMismatch(p, v);
+		};
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
+				if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i) + " but " + std::to_string(argCount) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
-				while (argIndex < providedArgs.size()) {
-					Value v = providedArgs[argIndex];
-					if (v.type != ValueType::PAIRED)
-						throw SyntaxError("Positional argument after keyword args",
-							line, col);
-					auto *pairObj = static_cast<PairedObject *>(v.ref.get());
-					for (const auto &entry : pairObj->pairs) {
+				for (auto &pa : providedArgs) {
+					if (pa.type != ValueType::PAIRED)
+						continue;
+					for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
+						if (usedKeys.count(entry.first.asString()))
+							continue; // already bound a named parameter
 						Value key = entry.first;
 						Value val = entry.second;
 						if (p.mode == CopyMode::DEEP) {
 							key = deepCopy(key);
 							val = deepCopy(val);
 						}
+						checkElement(val, p);
 						dict->items[key] = val;
+						usedKeys.insert(entry.first.asString());
 					}
-					consumed[argIndex] = true;
-					argIndex++;
 				}
 				argVal = Value::Dict(dict->items);
 				if (p.isConst)
 					argVal.isConst = true;
+				finalArgs[i] = argVal;
+				continue;
 			} else if (p.isVariadic) {
 				vector<Value> tupleItems;
 				while (argIndex < providedArgs.size()) {
@@ -354,12 +577,16 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						break;
 					Value v = providedArgs[argIndex];
 					if (p.mode == CopyMode::DEEP)
-						v = deepCopy(v);
+						v = applyMode(v, p);
+					checkElement(v, p);
 					tupleItems.push_back(v);
-					consumed[argIndex] = true;
 					argIndex++;
 				}
 				argVal = Value::Tuple(tupleItems);
+				if (p.isConst)
+					argVal.isConst = true;
+				finalArgs[i] = argVal;
+				continue;
 			} else {
 				bool foundValue = false;
 				if (argIndex < providedArgs.size() &&
@@ -367,81 +594,36 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
 						if (p.defaultChunk != nullptr) {
 							argVal = executeDefault(p.defaultChunk,
-								line); // <--- EXECUTE AST
+								line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 							foundValue = true;
 						} else
-							throw ArgumentError(
+							throw MissingArgumentError(
 								"Argument '" + p.name + "' cannot be omitted.", line,
 								col);
 					} else {
-						argVal = providedArgs[argIndex];
-						if (p.mode == CopyMode::DEEP)
-							argVal = deepCopy(argVal);
-						else if (p.mode == CopyMode::SHALLOW)
-							argVal = shallowCopy(argVal);
+						argVal = applyMode(providedArgs[argIndex], p);
 						foundValue = true;
 					}
-					consumed[argIndex] = true;
 					argIndex++;
+					if (findKeyword(p.name))
+						throw TooManyArgumentsError("Argument '" + p.name + "' given twice (by position and by keyword)", line, col);
 				}
 				if (!foundValue) {
-					for (size_t k = argIndex; k < providedArgs.size(); k++) {
-						if (!consumed[k] && providedArgs[k].type == ValueType::PAIRED) {
-							auto *pairObj = static_cast<PairedObject *>(providedArgs[k].ref.get());
-							for (const auto &entry : pairObj->pairs) {
-								if (entry.first.asString() == p.name) {
-									argVal = entry.second;
-									if (p.mode == CopyMode::DEEP)
-										argVal = deepCopy(argVal);
-									else if (p.mode == CopyMode::SHALLOW)
-										argVal = shallowCopy(argVal);
-									foundValue = true;
-									consumed[k] = true;
-									break;
-								}
-							}
-						}
-						if (foundValue)
-							break;
+					if (Value *kw = findKeyword(p.name)) {
+						argVal = applyMode(*kw, p);
+						usedKeys.insert(p.name);
+						foundValue = true;
 					}
 				}
 				if (!foundValue) {
 					if (p.defaultChunk != nullptr)
-						argVal = executeDefault(p.defaultChunk, line);
+						argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 					else
-						throw ArgumentError(
+						throw MissingArgumentError(
 							"Missing required argument '" + p.name + "'", line, col);
 				}
-				if (p.type != ValueType::NOTYPE && argVal.type != p.type) {
-					bool mismatch = true;
-					if (p.type == ValueType::FLOAT &&
-						 argVal.type == ValueType::INT) {
-						argVal = Value::Float((double)argVal.asInt());
-						mismatch = false;
-					} else if (p.type == ValueType::INT &&
-								  argVal.type == ValueType::FLOAT) {
-						argVal = Value::Int((long long)argVal.asFloat());
-						mismatch = false;
-					} else if (p.type == ValueType::INT &&
-								  argVal.type == ValueType::BIGINT) {
-						mismatch = false;
-					} else if (p.type == ValueType::BIGINT &&
-								  argVal.type == ValueType::INT) {
-						argVal = Value::BigInt(argVal.asInt());
-						mismatch = false;
-					} else if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr && argVal.get_ptr_safe()->type == p.type) {
-						mismatch = false;
-					} else if (argVal.type == ValueType::OMIT_MARKER) {
-						mismatch = false;
-					}
-					if (mismatch) {
-						throw TypeError("Type mismatch for '" + p.name +
-												 "'. Expected " +
-												 std::to_string((int)p.type) + " got " +
-												 std::to_string((int)argVal.type),
-							line, col);
-					}
-				}
+				if (!coerceToType(argVal, p.type))
+					throw typeMismatch(p, argVal);
 			}
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
 				const TypeSpec *alt = enforceType(argVal, p.spec, "'" + p.name + "'", line, col);
@@ -457,6 +639,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				argVal.isLocked = true;
 			finalArgs[i] = argVal;
 		}
+		// leftovers: extra positional values, or keywords that matched nothing
+		if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
+			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size()) + " but " + std::to_string(argCount) + " were given", line, col);
+		for (auto &pa : providedArgs)
+			if (pa.type == ValueType::PAIRED)
+				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
+					if (!usedKeys.count(entry.first.asString()))
+						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + function->name + "'", line, col);
 		if (function->isCached) {
 			if (finalArgs.size() == 1) {
 				if (function->singleArgCache.count(finalArgs[0])) {
@@ -468,11 +658,6 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					stack.push_back(function->cache[finalArgs]);
 					return;
 				}
-			}
-		}
-		for (size_t k = 0; k < providedArgs.size(); k++) {
-			if (!consumed[k]) {
-				throw ArgumentError("Too many arguments or unexpected keyword argument passed.", line, col);
 			}
 		}
 		if (frame)
@@ -490,6 +675,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		for (const auto &v : finalArgs)
 			stack.push_back(v);
+		if (anyModuleLoaded)
+			switchGlobals(*this, function, newFrame);
 		frames.push_back(newFrame);
 		frame = &frames.back();
 		ip = frame->ip;
@@ -541,7 +728,7 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 		if (dunderMethod) {
 			Value classObjVal;
 			classObjVal.type = ValueType::CLASS;
-			classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+			classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
 
 			if (dunderMethod->func.type == ValueType::NATIVE_FUNCTION) {
 				auto *nat = static_cast<NativeFunctionObject *>(dunderMethod->func.ref.get());
@@ -612,7 +799,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 		if (lessMethod) {
 			Value classObjVal;
 			classObjVal.type = ValueType::CLASS;
-			classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+			classObjVal.ref = std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
 
 			// PATH A: Native C++ Dunder
 			if (lessMethod->func.type == ValueType::NATIVE_FUNCTION) {
@@ -666,8 +853,8 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 		}
 	}
 	if (a.type != b.type) {
-		bool aIsNum = (a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT);
-		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT);
+		bool aIsNum = (a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT || a.type == ValueType::BOOL);
+		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT || b.type == ValueType::BOOL);
 		if (aIsNum && bIsNum) {
 			if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
 				return a.asFloat() < b.asFloat();
@@ -753,13 +940,169 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	}
 }
 
-Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
+// y-- name of a value's type, for error messages
+static std::string opTypeName(const Value &v) {
+	switch (v.type) {
+	case ValueType::INT: case ValueType::BIGINT: return "int()";
+	case ValueType::FLOAT: return "float()";
+	case ValueType::BOOL: return "bool()";
+	case ValueType::STRING: return "string()";
+	case ValueType::LIST: return "list()";
+	case ValueType::DICT: return "dict()";
+	case ValueType::SET: return "set()";
+	case ValueType::TUPLE: return "tuple()";
+	case ValueType::RANGE: return "range()";
+	case ValueType::VECTOR: return "vector()";
+	case ValueType::NONE: return "None";
+	case ValueType::NOTYPE: return "NoType";
+	case ValueType::INSTANCE: return "object()";
+	case ValueType::FUNCTION: case ValueType::NATIVE_FUNCTION: return "function";
+	default: return "this type";
+	}
+}
+
+[[noreturn]] void throwOperandError(const std::string &what, const Value &a, const Value &b) {
+	throw OperandTypeError("Unsupported operand types for " + what + ": " + opTypeName(a) + " and " + opTypeName(b));
+}
+
+[[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col) {
+	if (dynamic_cast<const OperandTypeError *>(&e))
+		throw TypeError(e.what(), line, col);
+	std::string msg = e.what();
+	if (msg.find("zero") != std::string::npos)
+		throw DivisionByZeroError(msg, line, col);
+	if (msg.find("Memory") != std::string::npos || msg.find("too large") != std::string::npos)
+		throw MemoryError(msg, line, col);
+	throw ValueError(msg, line, col);
+}
+
+// peek at the OP_CATCH chain a handler jumps to (OP_CATCH n types.. OP_JUMP_IF_FALSE hi lo ... OP_POP, next OP_CATCH ...)
+bool warningCaught(const LangError &w) {
+	Value err = errorInstance(w);
+	for (VM *vm : activeVMs)
+		for (const CallFrame &f : vm->frames)
+			for (const ExceptionHandler &h : f.handlerStack) {
+				if (!h.chunk || h.catchAddress < 0)
+					continue;
+				const uint8_t *p = h.chunk->code.data() + h.catchAddress;
+				while (*p == (uint8_t)OpCode::OP_CATCH) {
+					int n = p[1];
+					for (int i = 0; i < n; i++)
+						if (errorValueMatches(err, h.chunk->constants[p[2 + i]].asString()))
+							return true;
+					p += 2 + n; // now at OP_JUMP_IF_FALSE
+					p += 3 + ((p[1] << 8) | p[2]) + 1; // its target is the OP_POP before the next catch
+				}
+			}
+	return false;
+}
+
+void printWarning(const LangError &w) {
+	if (warningCaught(w))
+		throw w;
+	std::cerr << "\033[1;36m" << w.type << ": " << w.message << "\033[0m\n";
+}
+
+long long rangeLength(const RangeObject *r) {
+	if (r->step == 0)
+		return 0;
+	double s = r->start;
+	if (!r->startInclusive)
+		s += r->step;
+	long long count = 0;
+	if (r->step > 0 && r->end > s)
+		count = r->endInclusive ? (long long)floor((r->end - s) / r->step) + 1 : (long long)ceil((r->end - s) / r->step);
+	else if (r->step < 0 && r->end < s)
+		count = r->endInclusive ? (long long)floor((s - r->end) / -r->step) + 1 : (long long)ceil((s - r->end) / -r->step);
+	else if (r->endInclusive && r->end == s)
+		count = 1;
+	return count < 0 ? 0 : count;
+}
+
+// < <= > >= between unrelated types (a string and a number, None and a list ...) is an error, not "false"
+void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
+	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+	if (a.type == b.type || a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE)
+		return;
+	auto numeric = [](const Value &v) { return v.isNumber() || v.type == ValueType::BOOL; };
+	if (numeric(a) && numeric(b))
+		return;
+	throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), line, col);
+}
+
+// -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
+static int numCompare(const Value &a, const Value &b) {
+	if (a.type == ValueType::INT && b.type == ValueType::INT)
+		return a.iVal < b.iVal ? -1 : (a.iVal > b.iVal ? 1 : 0);
+	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		double x = a.asFloat(), y = b.asFloat();
+		if (std::isnan(x) || std::isnan(y))
+			return 2;
+		return x < y ? -1 : (x > y ? 1 : 0);
+	}
+	BigIntObject tx(0), ty(0);
+	const BigIntObject *bx = a.type == ValueType::BIGINT ? static_cast<BigIntObject *>(a.ref.get()) : &(tx = BigIntObject(a.asInt()));
+	const BigIntObject *by = b.type == ValueType::BIGINT ? static_cast<BigIntObject *>(b.ref.get()) : &(ty = BigIntObject(b.asInt()));
+	return *bx < *by ? -1 : (*by < *bx ? 1 : 0);
+}
+
+static bool isIntLike(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; }
+
+Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
+	const Value *pa = &a0, *pb = &b0;
 	// operands like `@a + 1`: operate on the referenced value, not the reference
-	if (a.type == ValueType::REFERENCE && a.get_ptr_safe())
-		return EvaluateConstBinary(op, *a.get_ptr_safe(), b);
-	if (b.type == ValueType::REFERENCE && b.get_ptr_safe())
-		return EvaluateConstBinary(op, a, *b.get_ptr_safe());
+	if (a0.type == ValueType::REFERENCE && a0.get_ptr_safe())
+		return EvaluateConstBinary(op, *a0.get_ptr_safe(), b0);
+	if (b0.type == ValueType::REFERENCE && b0.get_ptr_safe())
+		return EvaluateConstBinary(op, a0, *b0.get_ptr_safe());
+	// bool counts as the int 0 / 1 in arithmetic, bitwise and ordering ("a" + true stays text)
+	Value ia, ib;
+	if ((a0.type == ValueType::BOOL || b0.type == ValueType::BOOL) && op != TokenType::EQ && op != TokenType::NEQ &&
+		 op != TokenType::STRICT_EQ && op != TokenType::STRICT_NEQ && op != TokenType::AND && op != TokenType::OR &&
+		 !(op == TokenType::PLUS && (a0.type == ValueType::STRING || b0.type == ValueType::STRING))) {
+		ia = a0.type == ValueType::BOOL ? Value::Int(a0.asBool() ? 1 : 0) : a0;
+		ib = b0.type == ValueType::BOOL ? Value::Int(b0.asBool() ? 1 : 0) : b0;
+		pa = &ia;
+		pb = &ib;
+	}
+	const Value &a = *pa;
+	const Value &b = *pb;
+	// sets: + and || union, - difference, && intersection, ^^ symmetric difference (all give a new set)
+	if (a.type == ValueType::SET && b.type == ValueType::SET &&
+		 (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR)) {
+		const auto &x = static_cast<SetObject *>(a.ref.get())->elements;
+		const auto &y = static_cast<SetObject *>(b.ref.get())->elements;
+		std::unordered_set<Value, ValueHash, ValueEqual> out;
+		if (op == TokenType::PLUS || op == TokenType::BITWISE_OR) {
+			out = x;
+			out.insert(y.begin(), y.end());
+		} else if (op == TokenType::MINUS) {
+			for (const auto &v : x)
+				if (!y.count(v))
+					out.insert(v);
+		} else if (op == TokenType::BITWISE_AND) {
+			for (const auto &v : x)
+				if (y.count(v))
+					out.insert(v);
+		} else {
+			for (const auto &v : x)
+				if (!y.count(v))
+					out.insert(v);
+			for (const auto &v : y)
+				if (!x.count(v))
+					out.insert(v);
+		}
+		return Value::Set(out);
+	}
 	if (op == TokenType::PLUS) {
+		if (a.type == ValueType::TUPLE && b.type == ValueType::TUPLE) {
+			const auto &x = static_cast<TupleObject *>(a.ref.get())->elements;
+			const auto &y = static_cast<TupleObject *>(b.ref.get())->elements;
+			std::vector<Value> out(x);
+			out.insert(out.end(), y.begin(), y.end());
+			return Value::Tuple(out);
+		}
 		if (a.type == ValueType::LIST && b.type == ValueType::LIST) {
 			// new list; elements are shared like any other list copy
 			const auto &x = static_cast<ListObject *>(a.ref.get())->elements;
@@ -771,7 +1114,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			return Value::List(out);
 		}
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			long long res = a.iVal + b.iVal;
+			long long res = wrapAdd(a.iVal, b.iVal);
 			bool overflow = ((a.iVal ^ res) & (b.iVal ^ res)) < 0;
 			if (overflow)
 				return BigIntObject::add(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
@@ -779,9 +1122,9 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				return Value::Int(res);
 		} else if (a.type == ValueType::STRING || b.type == ValueType::STRING) {
 			return Value::String(valueToString(a) + valueToString(b));
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() + b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::add(a, b);
 		} else if (a.type == ValueType::VECTOR && b.type == ValueType::VECTOR) {
 			auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -794,7 +1137,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				Value x = v1->elements[i];
 				Value y = v2->elements[i];
 				if (x.type == ValueType::INT && y.type == ValueType::INT) {
-					long long r = x.iVal + y.iVal;
+					long long r = wrapAdd(x.iVal, y.iVal);
 					bool ovf = ((x.iVal ^ r) & (y.iVal ^ r)) < 0;
 					if (ovf)
 						res.push_back(BigIntObject::add(Value::BigInt(x.iVal), Value::BigInt(y.iVal)));
@@ -807,20 +1150,28 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				}
 			}
 			return Value::Vector(res);
-		} else if (a.isNumber() || b.isNumber()) {
+		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() + b.asFloat());
 		}
+		throwOperandError("+", a, b);
 	} else if (op == TokenType::MINUS) {
+		if (a.type == ValueType::INT && a.iVal == 0 && b.type == ValueType::VECTOR) {
+			// the parser turns unary `-v` into `0 - v`: negate every component
+			std::vector<Value> res;
+			for (const auto &el : static_cast<VectorObject *>(b.ref.get())->elements)
+				res.push_back(EvaluateConstBinary(TokenType::MINUS, a, el));
+			return Value::Vector(res);
+		}
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			long long res = a.iVal - b.iVal;
+			long long res = wrapSub(a.iVal, b.iVal);
 			bool overflow = ((a.iVal ^ b.iVal) & (a.iVal ^ res)) < 0;
 			if (overflow)
 				return BigIntObject::sub(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
 			else
 				return Value::Int(res);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() - b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::sub(a, b);
 		} else if (a.type == ValueType::VECTOR && b.type == ValueType::VECTOR) {
 			auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -833,7 +1184,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				Value x = v1->elements[i];
 				Value y = v2->elements[i];
 				if (x.type == ValueType::INT && y.type == ValueType::INT) {
-					long long r = x.iVal - y.iVal;
+					long long r = wrapSub(x.iVal, y.iVal);
 					bool ovf = ((x.iVal ^ y.iVal) & (x.iVal ^ r)) < 0;
 					if (ovf)
 						res.push_back(BigIntObject::sub(Value::BigInt(x.iVal), Value::BigInt(y.iVal)));
@@ -846,13 +1197,14 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				}
 			}
 			return Value::Vector(res);
-		} else if (a.isNumber() || b.isNumber()) {
+		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() - b.asFloat());
 		}
+		throwOperandError("-", a, b);
 	} else if (op == TokenType::SLASH) {
 		if (a.type == ValueType::VECTOR) {
 			if (!b.isNumber())
-				throw std::runtime_error("Vector can only be divided by a number");
+				throw OperandTypeError("Vector can only be divided by a number");
 			double s = b.asFloat();
 			if (s == 0.0)
 				throw std::runtime_error("Vector division by zero");
@@ -864,13 +1216,32 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			}
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
-			throw std::runtime_error("Cannot divide by a vector");
+			throw OperandTypeError("Cannot divide by a vector");
 		} else if (a.isNumber() && b.isNumber()) {
-			double db = b.asFloat();
+			double da = a.asFloat(), db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
-			return Value::Float(a.asFloat() / db);
+			if (isIntLike(a) && isIntLike(b) && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
+				// exact quotient scaled to >= 64 bits plus a sticky bit, so the double is correctly rounded
+				BigIntObject tx(0), ty(0);
+				const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+				const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+				auto bitLen = [](const BigIntObject &v) { return (long long)(v.chunks.size() - 1) * 32 + (32 - __builtin_clz(v.chunks.back() ? v.chunks.back() : 1)); };
+				long long shift = std::max(0LL, 66 - (bitLen(bx) - bitLen(by)));
+				BigIntObject num = bx;
+				num.isNegative = false;
+				BigIntObject den = by;
+				den.isNegative = false;
+				auto qr = (num << shift).divMod(den);
+				BigIntObject q = (qr.first << 1);
+				if (!(qr.second.chunks.size() == 1 && qr.second.chunks[0] == 0))
+					q.chunks[0] |= 1;
+				double d = std::ldexp(q.toDouble(), -(int)(shift + 1));
+				return Value::Float(bx.isNegative != by.isNegative ? -d : d);
+			}
+			return Value::Float(da / db);
 		}
+		throwOperandError("/", a, b);
 	} else if (op == TokenType::STAR) {
 		if (a.type == ValueType::STRING && b.type == ValueType::INT) {
 			std::string res = "";
@@ -906,7 +1277,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 					prod = Value::Float(x.asFloat() * y.asFloat());
 				}
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal), Value::BigInt(prod.iVal));
@@ -946,17 +1317,18 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				return BigIntObject::mul(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
 			else
 				return Value::Int(res);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() * b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::mul(a, b);
 		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() * b.asFloat());
 		}
+		throwOperandError("*", a, b);
 	} else if (op == TokenType::FLOOR_DIV) {
 		if (a.type == ValueType::VECTOR) {
 			if (!b.isNumber())
-				throw std::runtime_error("Vector can only be floor-divided by a number");
+				throw OperandTypeError("Vector can only be floor-divided by a number");
 			if (b.asFloat() == 0.0)
 				throw std::runtime_error("Vector floor division by zero");
 			auto *v = static_cast<VectorObject *>(a.ref.get());
@@ -972,43 +1344,72 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			}
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
-			throw std::runtime_error("Cannot floor-divide by a vector");
+			throw OperandTypeError("Cannot floor-divide by a vector");
 		} else if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			if (b.iVal == 0)
 				throw std::runtime_error("Division by zero");
-			return Value::Int(a.iVal / b.iVal);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+			if (a.iVal == LLONG_MIN && b.iVal == -1)
+				return Value::BigInt(std::string("9223372036854775808")); // the one int quotient that does not fit: 2^63
+			// floors like the float path (-7 // 2 == -4)
+			long long q = a.iVal / b.iVal, r = wrapSub(a.iVal, wrapMul(q, b.iVal));
+			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q);
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
 			return Value::Int((long long)std::floor(a.asFloat() / db));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			if (b.asFloat() == 0.0)
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::INT && b.iVal == 0)
 				throw std::runtime_error("Division by zero");
-			return BigIntObject::div(a, b);
+			BigIntObject tx(0), ty(0);
+			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			auto qr = bx.divMod(by);
+			if (!(qr.second.chunks.size() == 1 && qr.second.chunks[0] == 0) && qr.second.isNegative != by.isNegative)
+				qr.first = qr.first - BigIntObject(1);
+			return Value::BigInt(std::make_shared<BigIntObject>(qr.first));
 		} else if (a.isNumber() && b.isNumber()) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
 			return Value::Int((long long)std::floor(a.asFloat() / db));
 		}
+		throwOperandError("//", a, b);
 	} else if (op == TokenType::MOD) {
+		// the result takes the sign of the divisor, matching floor division
+		auto floorMod = [](double x, double y) {
+			double r = std::fmod(x, y);
+			return (r != 0 && ((r < 0) != (y < 0))) ? r + y : r;
+		};
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			if (b.iVal == 0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Int(a.iVal % b.iVal);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+			if (b.iVal == -1)
+				return Value::Int(0);
+			long long r = a.iVal % b.iVal;
+			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? r + b.iVal : r);
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Float(std::fmod(a.asFloat(), db));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			return BigIntObject::mod(a, b);
+			return Value::Float(floorMod(a.asFloat(), db));
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::INT && b.iVal == 0)
+				throw std::runtime_error("Modulo by zero");
+			BigIntObject tx(0), ty(0);
+			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			auto qr = bx.divMod(by);
+			BigIntObject r = qr.second;
+			if (!(r.chunks.size() == 1 && r.chunks[0] == 0) && r.isNegative != by.isNegative)
+				r = r + by;
+			return Value::BigInt(std::make_shared<BigIntObject>(r));
 		} else if (a.isNumber() && b.isNumber()) {
 			if (b.asFloat() == 0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Float(std::fmod(a.asFloat(), b.asFloat()));
+			return Value::Float(floorMod(a.asFloat(), b.asFloat()));
 		}
+		throwOperandError("%", a, b);
 	} else if (op == TokenType::BITWISE_AND) {
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Int(a.iVal & b.iVal);
@@ -1046,21 +1447,21 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
 			return BigIntObject::bit_shr(a, b);
 	} else if (op == TokenType::POW) {
-		if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		if (isIntLike(a) && b.type == ValueType::INT && b.iVal < 0) {
+			// a negative exponent has no integer result: 2 ** -1 == 0.5
+			if (a.type == ValueType::INT && a.iVal == 0)
+				throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			return BigIntObject::pow(a, b);
-		} else if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			if (b.iVal < 0) {
-				if (a.iVal == 0)
-					throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
-				// integer semantics: 1 ** -n == 1, (-1) ** -n == +-1, anything else truncates to 0
-				if (a.iVal == 1)
-					return Value::Int(1);
-				if (a.iVal == -1)
-					return Value::Int((b.iVal & 1) ? -1 : 1);
-				return Value::Int(0);
-			}
+		}
+		if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
+			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (a.type == ValueType::INT && b.type == ValueType::INT) {
+				// fall through to the exact int loop below
+			} else
+				return BigIntObject::pow(a, b);
+		}
+		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			// exact exponentiation by squaring; std::pow is a double and is wrong above 2^53
 			long long r = 1, base = a.iVal, e = b.iVal;
 			while (e) {
@@ -1074,34 +1475,39 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
 		}
+		throwOperandError("**", a, b);
 	} else if (op == TokenType::LT) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal < b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() < b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == -1);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) < valueToString(b));
+		throwOperandError("<", a, b);
 	} else if (op == TokenType::LTE) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal <= b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() <= b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == -1 || c == 0);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) <= valueToString(b));
+		throwOperandError("<=", a, b);
 	} else if (op == TokenType::GT) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal > b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() > b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == 1);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) > valueToString(b));
+		throwOperandError(">", a, b);
 	} else if (op == TokenType::GTE) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal >= b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() >= b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == 1 || c == 0);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) >= valueToString(b));
+		throwOperandError(">=", a, b);
 	} else if (op == TokenType::EQ) {
 		return Value::Bool(a.looseEquals(b));
 	} else if (op == TokenType::NEQ) {
@@ -1115,7 +1521,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 	} else if (op == TokenType::OR) {
 		return Value::Bool(a.isTruthy() || b.isTruthy());
 	}
-	throw std::runtime_error("Unsupported operand types for this operator");
+	throw OperandTypeError("Unsupported operand types for this operator: " + opTypeName(a) + " and " + opTypeName(b));
 }
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
@@ -1300,33 +1706,27 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 		}
 		case ValueType::RANGE: {
 			auto *rng = static_cast<RangeObject *>(base.ref.get());
+			long long len = rangeLength(rng);
+			double first = rng->start + (rng->startInclusive ? 0 : rng->step);
+			auto elem = [&](long long i) {
+				double val = first + i * rng->step;
+				return rng->isFloat ? Value::Float(val) : Value::Int((long long)val);
+			};
+			if (index.type == ValueType::SLICE) {
+				// slicing a range gives a list of the selected values
+				std::vector<Value> picked;
+				for (long long i : getSliceIndices(len))
+					picked.push_back(elem(i));
+				return Value::List(picked);
+			}
 			if (!index.isNumber())
-				throw TypeError("Range index must be a number", line,
-					col);
+				throw TypeError("Range index must be int or slice", line, col);
 			long long idx = index.asInt();
-			long long len =
-				(long long)((rng->end - rng->start) / rng->step);
-			if (!rng->endInclusive) {
-				if ((rng->step > 0 && rng->end > rng->start) ||
-					 (rng->step < 0 && rng->end < rng->start))
-					len = (long long)ceil((rng->end - rng->start) /
-												 rng->step);
-				else
-					len = 0;
-			} else
-				len++;
 			if (idx < 0)
-				throw IndexError("Range index cannot be negative",
-					line, col);
-			double val = rng->start + (idx * rng->step);
-			if (rng->step > 0 && val >= rng->end &&
-				 !rng->endInclusive)
-				throw IndexError("Range index out of range", line,
-					col);
-			return (rng->isFloat
-									 ? Value::Float(val)
-									 : Value::Int((long long)val));
-			break;
+				idx += len;
+			if (idx < 0 || idx >= len)
+				throw IndexError("Range index out of range", line, col);
+			return elem(idx);
 		}
 		default:
 			throw TypeError("Object is not subscriptable", line, col);
@@ -1340,8 +1740,8 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 static bool baseFits(ValueType have, ValueType want) {
 	if (want == ValueType::NOTYPE || have == want)
 		return true;
-	if (want == ValueType::INT)
-		return have == ValueType::BIGINT;
+	if (want == ValueType::BIGINT) // int() is limited to machine integers: only bigint() takes a BigInt
+		return have == ValueType::INT;
 	if (want == ValueType::FLOAT) // an int is accepted where a float is declared, as for params
 		return have == ValueType::INT || have == ValueType::BIGINT;
 	if (want == ValueType::FUNCTION)
@@ -1427,7 +1827,7 @@ static string describeValue(const Value &v, int depth = 0) {
 		prefix = "@";
 		x = *x.get_ptr_safe();
 	}
-	string out = prefix + typeName(x.type) + "()";
+	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : typeName(x.type)) + "()";
 	const vector<Value> *seq = nullptr;
 	vector<Value> tmp;
 	if (x.type == ValueType::LIST)

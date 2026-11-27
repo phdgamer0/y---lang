@@ -6,7 +6,7 @@ PURPOSE: File I/O — open files for reading and writing.  A FileStream object
 
 Import examples:
     import FileStream
-    from FileStream import Open, SafeOpen
+    import Open, SafeOpen from FileStream
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
