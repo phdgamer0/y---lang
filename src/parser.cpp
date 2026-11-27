@@ -130,7 +130,11 @@ Token Parser::consume(TokenType type, const string &message) {
 		error(message);
 	}
 
-Parser::Parser(vector<Token> &t) : tokens(t) {}
+Parser::Parser(vector<Token> &t) : tokens(t) {
+	for (size_t i = 0; i + 1 < tokens.size(); i++)
+		if (tokens[i].type == TokenType::CLASS && tokens[i + 1].type == TokenType::IDENTIFIER)
+			classNames.insert(tokens[i + 1].value);
+}
 
 bool Parser::isAtEnd() { return peek().type == TokenType::END; }
 
@@ -523,7 +527,15 @@ Expr *Parser::parseFString() {
 					bad.line, bad.col);
 			}
 			if (!spec.empty()) {
-				vector<Expr *> args{e, setPos(new StringExpr(spec), t)};
+				Expr *specExpr = setPos(new StringExpr(spec), t);
+				if (spec.find('{') != string::npos) { // nested fields: {x:{w}.{p}f} builds the spec at run time
+					Token ft{TokenType::FSTRING, spec, open.first, open.second};
+					vector<Token> ftoks{ft};
+					Parser sp(ftoks);
+					sp.pos = 1;
+					specExpr = sp.parseFString();
+				}
+				vector<Expr *> args{e, specExpr};
 				vector<CopyMode> modes(2, CopyMode::SHALLOW);
 				Token at{TokenType::IDENTIFIER, "", open.first, open.second};
 				e = setPos(new CallExpr("__format__", args, modes), at);
@@ -711,11 +723,7 @@ Expr *Parser::parsePrimary() {
 			string v = tokens[pos - 1].value;
 			bool isFloat = v.find_first_of(".eE") != string::npos;
 			double parsedVal = 0.0;
-			try {
-				parsedVal = std::stod(v);
-			} catch (...) {
-				// Too large for double, will be handled by BigInt logic later
-			}
+			parsedVal = std::strtod(v.c_str(), nullptr); // stod would throw on denormals; huge ints are re-read as BigInt
 			expr = setPos(new NumberExpr(parsedVal, isFloat, v), tokens[pos - 1]);
 		} else if (match(TokenType::STRING)) {
 			expr = setPos(new StringExpr(tokens[pos - 1].value), tokens[pos - 1]);
@@ -883,7 +891,9 @@ Expr *Parser::parsePrimary() {
 				error("Expected expression");
 		}
 		while (true) {
-			if (match(TokenType::LPAREN)) {
+			// a call or ++/-- on the next line starts a new statement
+			bool sameLine = pos == 0 || peek().line == tokens[pos - 1].line;
+			if (sameLine && match(TokenType::LPAREN)) {
 				vector<Expr *> args;
 				vector<CopyMode> modes;
 					bool seenKeyword = false;
@@ -999,10 +1009,10 @@ Expr *Parser::parsePrimary() {
 					expr = setPos(new MethodCallExpr(expr, method, args), dot);
 				} else
 					expr = setPos(new GetExpr(expr, method), dot);
-			} else if (match(TokenType::PLUS_PLUS)) {
+			} else if (sameLine && match(TokenType::PLUS_PLUS)) {
 				Token opToken = tokens[pos - 1];
 				expr = setPos(new IncDecExpr(expr, true, false), opToken);
-			} else if (match(TokenType::MINUS_MINUS)) {
+			} else if (sameLine && match(TokenType::MINUS_MINUS)) {
 				Token opToken = tokens[pos - 1];
 				expr = setPos(new IncDecExpr(expr, false, false), opToken);
 			} else
@@ -1050,7 +1060,14 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 			consume(TokenType::IDENTIFIER, "Expected type name");
 			t = tokens[pos - 1].value;
 		}
-		a->base = typeNameToValueType(t, nameTok);
+		try {
+			a->base = typeNameToValueType(t, nameTok);
+		} catch (SyntaxError &) {
+			if (!anyClassType && !classNames.count(t) && !isupper((unsigned char)t[0]))
+				throw;
+			a->base = ValueType::INSTANCE; // a class name
+			a->className = t;
+		}
 		bool hasParens = match(TokenType::LPAREN); // lambdas allowed `-> int` without ()
 		if (hasParens && peek().type != TokenType::RPAREN) {
 			do {
@@ -1072,6 +1089,9 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 				a->args.push_back(parseTypeSpec(false));
 			} while (match(TokenType::COMMA));
 			consume(TokenType::RBRACKET, "Expected ']' after element types");
+			if (peek().type == TokenType::LPAREN && peek().line == tokens[pos - 1].line)
+				throw SyntaxError("a default value goes before the element types", peek().line, peek().col)
+					.help("write " + t + "(...)[...] instead of " + t + "[...](...)");
 			if (a->base == ValueType::DICT && a->args.size() != 2)
 				throw SyntaxError("dict()[K, V] takes a key type and a value type", nameTok.line, nameTok.col);
 		}
@@ -1285,6 +1305,9 @@ Stmt *Parser::parseStmt() {
 				consts.push_back(isConst);
 				accesses.push_back(access);
 			} while (match(TokenType::COMMA));
+			for (size_t k = names.size(); k-- > 0;) // `let u, v: int`: the type covers the untyped names before it
+				if (!specs[k] && k + 1 < specs.size() && specs[k + 1])
+					specs[k] = specs[k + 1];
 			bool hasAssign = false;
 				if (peek().type == TokenType::MINUS && peek().line == tokens[pos - 1].line && pos + 1 < tokens.size() &&
 					 tokens[pos + 1].type == TokenType::IDENTIFIER)
@@ -1369,6 +1392,7 @@ Stmt *Parser::parseStmt() {
 			}
 			consume(TokenType::LBRACE, "Expected '{' to open class body");
 			classDepth++;
+			size_t errorsBefore = errors.size(); // an error inside the body already explains missing blocks
 			vector<Stmt *> publicBody;
 			vector<Stmt *> privateBody;
 			vector<Stmt *> protectedBody;
@@ -1412,7 +1436,7 @@ Stmt *Parser::parseStmt() {
 			}
 			consume(TokenType::RBRACE, "Expected '}' to close class body");
 			classDepth--;
-			if (!seenPublic || !seenPrivate || !seenProtected) {
+			if ((!seenPublic || !seenPrivate || !seenProtected) && errors.size() == errorsBefore) {
 				throw SyntaxError(
 					"Class definition must contain #public, #private, and "
 					"#protected "
@@ -1911,7 +1935,7 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
-	out += (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
+	out += (!className.empty() ? className : base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)
@@ -1924,5 +1948,6 @@ string TypeSpec::str() const {
 std::shared_ptr<TypeSpec> parseTypeSpecText(const string &text) {
 	vector<Token> toks = tokenize(text);
 	Parser p(toks);
+	p.anyClassType = true;
 	return p.parseTypeSpec();
 }

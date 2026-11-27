@@ -592,7 +592,7 @@ struct Linter {
 			for (auto v : ml->values)
 				expr(v);
 			for (auto &n : ml->names)
-				declare(n, s->line, s->col, true);
+				declare(n, s->line, s->col, true, false, true);
 			break;
 		}
 		case StmtType::ASSIGN: {

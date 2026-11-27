@@ -1,0 +1,23 @@
+error[SyntaxError]: float literal out of range
+ --> bugfix2_frontend_float_range.Y:5:10
+  |
+5 |    print(1e400)
+  |          ^^^^^
+  = help: the largest float is about 1.8e308
+
+error[SyntaxError]: malformed number '1e'
+ --> bugfix2_frontend_float_range.Y:6:10
+  |
+6 |    print(1e)
+  |          ^^
+  = help: an exponent needs digits, as in 1e3 or 2.5e-3
+
+error[SyntaxError]: recursive <<replace>> macro: A -> B -> A
+ --> bugfix2_frontend_float_range.Y:7:12
+  |
+7 |    let x = A + 1
+  |            ^
+  = help: a macro cannot expand to itself, directly or through other macros
+
+error: could not compile bugfix2_frontend_float_range.Y (3 errors)
+rc=1

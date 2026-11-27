@@ -878,14 +878,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	case StmtType::MULTI_LET: {
 		auto m = static_cast<MultiLetStmt *>(s);
 		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
-		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || !specAt(i)); }; // a typed name without a value is not locked yet
+		vector<char> hasDef(m->values.size(), 0); // `let x: int(7), y: str("s")`: the declared default is the value
+		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || hasDef[i] || !specAt(i)); }; // a typed name without a value is not locked yet
 		for (size_t i = 0; i < m->values.size(); i++) {
 			Expr *val = m->values[i];
 			if (val)
 				compileWithMode(val, val->line, val->col);
+			else if (specAt(i) && compileSpecDefault(specAt(i).get(), m->line, m->col))
+				hasDef[i] = 1;
 			else
 				emitByte(OpCode::OP_NOTYPE, m->line, m->col);
-			if (val && specAt(i))
+			if ((val || hasDef[i]) && specAt(i))
 				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
 			if (scopeDepth > 0 && (m->isConsts[i] || lockAt(i))) { // a local's flags are set on its value, right after it is computed
 				emitByte(OpCode::OP_SET_FLAGS, m->line, m->col);

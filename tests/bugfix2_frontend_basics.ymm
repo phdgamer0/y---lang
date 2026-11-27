@@ -1,0 +1,44 @@
+~ frontend: prefix ++ at line start, class names as types, denormal floats, nested format specs, bigint(), multi let
+define class Vec: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __increment__(): { self.n += 1 }
+   #private:
+   #protected:
+}
+define class Sub: inherits Vec: {
+   #public:
+   #private:
+   #protected:
+}
+define class Other: {
+   #public:
+   #private:
+   #protected:
+}
+define function f(o: Vec): { return 1 }
+define function g(o: Vec) -> Vec: { return o }
+define function h(o: Vec | None): { return 2 }
+define function main(): {
+   let c = Vec(5)
+   ++c
+   print(c.n)
+   let d = 3
+   --d
+   print(d)
+   print(f(Sub(1)), typeof(g(Vec(2))), h(None))
+   try: { f(Other()) } catch TypeError do: { print("other rejected") }
+   try: { h(3) } catch TypeError do: { print("h rejected") }
+   let v: Vec = Sub(1)
+   try: { v = Other() } catch TypeError do: { print("assign rejected") }
+   print(5e-324, 1e-310, 1e-320)
+   let x = 3.14159
+   let w = 10
+   print(f"[{x:{w}}] [{x:{w}.2f}]")
+   print(bigint(5), typeof(bigint(5)))
+   let u, t: int = 1, 2
+   try: { u = "s" } catch TypeError do: { print("u typed") }
+   try: { t = "s" } catch TypeError do: { print("t typed") }
+   let a: int(7), b: str("s")
+   print(a, b, v.n)
+}

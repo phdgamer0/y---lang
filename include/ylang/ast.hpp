@@ -137,7 +137,8 @@ struct TypeSpec {
 	vector<Expr *> defaults;
 	vector<std::shared_ptr<TypeSpec>> args;
 	vector<std::shared_ptr<TypeSpec>> alts;
-	bool isPlain() const { return alts.empty() && args.empty(); } // fits the old single ValueType (+ @/const flags)
+	string className; // base is INSTANCE: only instances of this class (or a subclass) fit
+	bool isPlain() const { return alts.empty() && args.empty() && className.empty(); } // fits the old single ValueType (+ @/const flags)
 	bool hasRef() const;
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 };

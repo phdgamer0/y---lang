@@ -1,5 +1,7 @@
 #include "ylang/lexer.hpp"
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 
 TokenType keywordType(const string &w) {
 	if (w == "let")
@@ -412,6 +414,7 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 						chain += m + " -> ";
 					lexErrors.push_back(SyntaxError("recursive <<replace>> macro: " + chain + word, line, startCol)
 												  .help("a macro cannot expand to itself, directly or through other macros"));
+					tokens.push_back({TokenType::NUMBER, "0", line, startCol}); // placeholder: no cascade of parse errors
 					continue;
 				}
 				expandingMacros.push_back(word);
@@ -503,6 +506,26 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					i = j;
 					isFloat = true;
 				}
+			}
+			if (i < code.size() && (code[i] == 'e' || code[i] == 'E')) { // `1e`, `2e+`: an exponent with no digits
+				size_t j = i + 1;
+				if (j < code.size() && (code[j] == '+' || code[j] == '-'))
+					j++;
+				if (!(j < code.size() && (isalnum((unsigned char)code[j]) || code[j] == '_'))) {
+					string bad = num + code.substr(i, j - i);
+					lexErrors.push_back(SyntaxError("malformed number '" + bad + "'", line, startCol)
+												  .help("an exponent needs digits, as in 1e3 or 2.5e-3"));
+					col += (int)(j - i);
+					i = j;
+					tokens.push_back({TokenType::NUMBER, "0", line, startCol});
+					continue;
+				}
+			}
+			if (isFloat && std::isinf(std::strtod(num.c_str(), nullptr))) {
+				lexErrors.push_back(SyntaxError("float literal out of range", line, startCol)
+											  .help("the largest float is about 1.8e308"));
+				tokens.push_back({TokenType::NUMBER, "0.0", line, startCol});
+				continue;
 			}
 			if (i < code.size() && (code[i] == 'f' || code[i] == 'F') &&
 				 !(i + 1 < code.size() && (isalnum((unsigned char)code[i + 1]) || code[i + 1] == '_'))) {
