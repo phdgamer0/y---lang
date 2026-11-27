@@ -8,7 +8,7 @@ std::string opToMnemonic(OpCode op) {
 OpCode mnemonicToOp(const std::string &mn) {
 	static const std::unordered_map<std::string, OpCode> table = [] {
 		std::unordered_map<std::string, OpCode> t;
-		for (int i = 0; i <= (int)OpCode::OP_INCDEC; i++)
+		for (int i = 0; i <= (int)OpCode::OP_JUMP_IF_NOT_OBJECT; i++)
 			t[opToMnemonic((OpCode)i)] = (OpCode)i;
 		return t;
 	}();
@@ -61,6 +61,7 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_INVOKE:
 	case OpCode::OP_JUMP:
 	case OpCode::OP_JUMP_IF_FALSE:
+	case OpCode::OP_JUMP_IF_NOT_OBJECT:
 	case OpCode::OP_LOOP:
 	case OpCode::OP_SET_PROPERTY:
 	case OpCode::OP_CHECK_TYPE:
@@ -252,7 +253,7 @@ void saveChunkAssembly(Chunk *chunk, std::ostream &os, AssemblyState &state, std
 			if (i < chunk->columns.size() && chunk->columns[i] > 0)
 				os << ":" << chunk->columns[i]; // @line:col, so errors from .yb point at the same column
 		}
-		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
+		if (n >= 2 && (op == OpCode::OP_JUMP || op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT || op == OpCode::OP_POP_JUMP_IF_FALSE || op == OpCode::OP_LOOP)) {
 			size_t off = (code[i + 1] << 8) | code[i + 2];
 			os << "  ; -> " << (op == OpCode::OP_LOOP ? i + 3 - off : i + 3 + off);
 		} else if (n >= 1 && (op == OpCode::OP_CONSTANT || op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_DEFINE_VAR ||
@@ -731,7 +732,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pops = 1;
 			break;
 		case OpCode::OP_SET_VAR: case OpCode::OP_SET_FLAGS: case OpCode::OP_DEBUG_NAME: case OpCode::OP_CHECK_TYPE:
-		case OpCode::OP_JUMP_IF_FALSE: case OpCode::OP_SWITCH_TABLE:
+		case OpCode::OP_JUMP_IF_FALSE: case OpCode::OP_JUMP_IF_NOT_OBJECT: case OpCode::OP_SWITCH_TABLE:
 			need = 1;
 			break;
 		case OpCode::OP_SET_LOCAL:
@@ -885,7 +886,7 @@ static void checkFlow(Chunk *c, int initDepth) {
 		}
 		if (op == OpCode::OP_JUMP_IF_NOT_LT)
 			extra.push_back({next + u16(i + 3), d});
-		if (op == OpCode::OP_JUMP_IF_FALSE)
+		if (op == OpCode::OP_JUMP_IF_FALSE || op == OpCode::OP_JUMP_IF_NOT_OBJECT)
 			extra.push_back({(long long)i + 3 + u16(i + 1), d});
 		if (op == OpCode::OP_SWITCH_TABLE)
 			for (size_t k = 0; k < code[i + 2]; k++)
@@ -924,7 +925,7 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initD
 	if (c->lines.size() != code.size() || c->columns.size() != code.size())
 		throw std::runtime_error("corrupt bytecode: line table does not match the code");
 	for (size_t i = 0; i < code.size();) {
-		if (code[i] > (uint8_t)OpCode::OP_INCDEC)
+		if (code[i] > (uint8_t)OpCode::OP_JUMP_IF_NOT_OBJECT)
 			bad(i, "unknown instruction " + std::to_string((int)code[i]));
 		OpCode op = (OpCode)code[i];
 		size_t n = operandBytes(code, i);

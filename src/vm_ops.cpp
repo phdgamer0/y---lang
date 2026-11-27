@@ -182,6 +182,23 @@ Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
 }
 } // namespace
 
+// objects with a __clone__ meet it inside deepCopy too (nested in a list/dict/object, or a `$param`)
+static const bool cloneHookInstalled = [] {
+	instanceCloneHook = +[](const Value &v, Value &out) {
+		auto *inst = static_cast<InstanceObject *>(v.ref.get());
+		bool has = false;
+		for (auto *c : inst->klass->mro)
+			has = has || c->methods.count("__clone__");
+		if (!has || activeVMs.empty())
+			return false;
+		VM *vm = activeVMs.front();
+		auto r = tryCastDunder(v, "__clone__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+		out = r.second;
+		return r.first;
+	};
+	return true;
+}();
+
 void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
 
 // the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
@@ -461,8 +478,9 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		{ // common call: positional arguments that already fit; bind them where they lie on the stack
 			const auto &params = function->params;
-			bool fast = !function->isCached && (size_t)argCount == params.size();
 			const size_t base = stack.size() - argCount;
+			// a method read off its class (`let h = T.get`) and called as h(t): no `obj` was passed (see below)
+			bool fast = !function->isCached && (size_t)argCount == params.size() && (!function->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS);
 			for (size_t i = 0; fast && i < params.size(); i++) {
 				const ParamSpec &p = params[i];
 				const Value &a = stack[base + i];
@@ -502,6 +520,19 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		// Debugging: Verify we have params
 		// std::cout << "DEBUG: Call " << argCount << " args. Func expects " <<
 		// function->params.size() << "\n";
+		// `h = T.get` then `h(t)`: the first argument is `self`, `obj` is its class
+		if (function->owner && !providedArgs.empty()) {
+			const Value *self = &providedArgs[0];
+			if (self->type == ValueType::REFERENCE && self->get_ptr_safe())
+				self = self->get_ptr_safe();
+			if (self->type == ValueType::INSTANCE && (providedArgs.size() < 2 || providedArgs[1].type != ValueType::CLASS)) {
+				Value cls;
+				cls.type = ValueType::CLASS;
+				cls.ref = std::shared_ptr<HeapObject>(static_cast<InstanceObject *>(self->ref.get())->klass, [](HeapObject *) {});
+				providedArgs.insert(providedArgs.begin() + 1, cls);
+				argCount++;
+			}
+		}
 		vector<Value> finalArgs;
 		finalArgs.resize(function->params.size());
 		size_t argIndex = 0;
@@ -524,6 +555,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					Value *t = v.get_ptr_safe();
 					v = t ? *t : Value::NoType();
 				}
+				CloneDunderScope cloneScope;
 				return deepCopy(v);
 			}
 			if (p.mode == CopyMode::SHALLOW)
@@ -541,12 +573,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			else if (!coerceToType(v, p.type))
 				throw typeMismatch(p, v);
 		};
+		// methods carry the implicit `self` and `obj`; the messages count only what the caller writes
+		const size_t implicitParams = function->params.size() >= 2 && function->params[0].name == "self" && function->params[1].name == "obj" ? 2 : 0;
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
 				if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
-					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i) + " but " + std::to_string(argCount) + " were given", line, col);
+					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
 				for (auto &pa : providedArgs) {
 					if (pa.type != ValueType::PAIRED)
@@ -641,7 +675,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		// leftovers: extra positional values, or keywords that matched nothing
 		if (argIndex < providedArgs.size() && providedArgs[argIndex].type != ValueType::PAIRED)
-			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size()) + " but " + std::to_string(argCount) + " were given", line, col);
+			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 		for (auto &pa : providedArgs)
 			if (pa.type == ValueType::PAIRED)
 				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)

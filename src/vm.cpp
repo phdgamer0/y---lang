@@ -255,7 +255,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC};
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_JUMP_IF_NOT_OBJECT};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -384,21 +384,6 @@ void VM::run(Chunk &chunk) {
 			return false;
 		if (binaryDunderSlow(a, b, leftOp, rightOp, line, col))
 			return true;
-		if (std::string_view(leftOp) == "__minus__" && a.type == ValueType::INT && a.iVal == 0 && b.type == ValueType::INSTANCE) { // `-obj` is parsed as `0 - obj`
-			ClassObject *clsB = static_cast<InstanceObject *>(b.ref.get())->klass;
-			for (auto *ancestor : clsB->mro) {
-				auto it = ancestor->methods.find("__negative__");
-				if (it == ancestor->methods.end())
-					continue;
-				stack.push_back(b);
-				Value objVal;
-				objVal.type = ValueType::CLASS;
-				objVal.ref = std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
-				stack.push_back(objVal);
-				callSynced(it->second.func, 2, line, col);
-				return true;
-			}
-		}
 		refuseOperands(a, b, std::string_view(leftOp), line, col);
 		return false;
 	};
@@ -427,7 +412,8 @@ void VM::run(Chunk &chunk) {
 			if (!invokeInplaceDunder(v, one, inc ? "__increment__" : "__decrement__", line, col, true) &&
 				 !invokeInplaceDunder(v, one, inc ? "__plus_eq__" : "__minus_eq__", line, col) &&
 				 !invokeInplaceDunder(v, one, inc ? "__plus__" : "__minus__", line, col))
-				refuseOperands(v, one, inc ? "__plus__" : "__minus__", line, col);
+				throw TypeError(string("Unsupported operand type for ") + (inc ? "++" : "--") + ": " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
+					.help(string("define ") + (inc ? "__increment__" : "__decrement__") + " (or __plus__/__minus__) in the class");
 			return;
 		}
 		try {
@@ -530,7 +516,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (gc_alloc_count > 50000 && activeVMs.size() == 1) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
+			if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 				gc_alloc_count = 0;
 			}
@@ -1176,7 +1162,7 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
-					if (gc_alloc_count > 50000 && activeVMs.size() == 1) {
+					if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 						gc_collect();
 						gc_alloc_count = 0;
 					}
@@ -2611,7 +2597,7 @@ void VM::run(Chunk &chunk) {
 						if (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 							v = *v.get_ptr_safe();
 						if (v.type == ValueType::INSTANCE) {
-							if (invokeUnaryDunder(v, "__negative__", line, col)) {
+							if (invokeUnaryDunder(v, "__negative__", line, col) || binaryDunderSlow(Value::Int(0), v, "__minus__", "__r_minus__", line, col)) { // __r_minus__(0) is the fallback
 								v = Value::NoType();
 								DISPATCH();
 							}
@@ -2646,11 +2632,11 @@ void VM::run(Chunk &chunk) {
 							}
 							stack.push_back(Value::Vector(res));
 						} else if (v.type == ValueType::FLOAT) {
-							stack.push_back(Value::Float(-v.fVal));
+							stack.push_back(Value::Float(0.0 - v.fVal)); // like 0 - x: -0.0 stays 0.0
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
 						} else
-							throw TypeError("Unsupported operand type for unary -: " + valueToString(v) + " is not a number", line, col);
+							throw TypeError("Unsupported operand type for unary -: " + string(typeName(v.type)) + "()", line, col);
 					}
 					DISPATCH();
 				}
@@ -2770,7 +2756,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t lo = *ip++;
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
-						if (gc_alloc_count > 50000 && activeVMs.size() == 1) {
+						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
 							gc_alloc_count = 0;
 						}
@@ -2897,6 +2883,15 @@ void VM::run(Chunk &chunk) {
 						if (!truthy) {
 							ip += offset;
 						}
+					}
+					DISPATCH();
+				}
+				OP(OP_JUMP_IF_NOT_OBJECT) : {
+					{
+						uint8_t hi = *ip++;
+						uint8_t lo = *ip++;
+						if (stack.back().type != ValueType::INSTANCE)
+							ip += (hi << 8) | lo;
 					}
 					DISPATCH();
 				}
@@ -3389,6 +3384,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value v = pop();
 						if (!invokeUnaryDunder(v, "__clone__", line, col)) {
+							CloneDunderScope cloneScope;
 							Value res = deepCopy(v);
 							res.isConst = false;
 							res.isLocked = false;
@@ -3698,6 +3694,16 @@ void VM::run(Chunk &chunk) {
 								auto *inst = static_cast<InstanceObject *>(receiver.ref.get());
 								if (inst->fields.count(methodName)) {
 									Value dynamicMethod = inst->fields[methodName];
+									{
+										Value shown = dynamicMethod.type == ValueType::REFERENCE && dynamicMethod.get_ptr_safe() ? *dynamicMethod.get_ptr_safe() : dynamicMethod;
+										switch (shown.type) {
+										case ValueType::FUNCTION: case ValueType::NATIVE_FUNCTION: case ValueType::OVERLOAD: case ValueType::CLASS: case ValueType::INSTANCE: case ValueType::SUPER:
+											break;
+										default:
+											throw TypeError("'" + methodName + "' is a field of " + inst->klass->name + " holding " + typeSpecName(shown.type) + ", not a callable", line, col)
+												.help("a field and a method share one name space; fields are read without ()");
+										}
+									}
 									vector<Value> args(argCount);
 									for (int i = argCount - 1; i >= 0; i--)
 										args[i] = pop();

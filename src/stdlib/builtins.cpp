@@ -333,7 +333,9 @@ void Interpreter::registerBuiltins() {
 		auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 			this->resolveImport(lib, sym, targetEnv);
 		};
-		auto dunder = tryCastDunder(args[0], "__to_string__", l, c, this->env, mRes, iRes);
+		auto dunder = tryCastDunder(args[0], "__display__", l, c, this->env, mRes, iRes); // same order as print and f-strings
+		if (!dunder.first)
+			dunder = tryCastDunder(args[0], "__to_string__", l, c, this->env, mRes, iRes);
 		if (dunder.first)
 			return dunder.second; // The dunder handled it!
 		Value v = dunder.second;
@@ -666,7 +668,13 @@ void Interpreter::registerBuiltins() {
 		case ValueType::VECTOR:
 			return Value::String("vector");
 		case ValueType::NATIVE_FUNCTION:
+			if (!static_cast<NativeFunctionObject *>(args[0].ref.get())->held.empty())
+				return Value::String("bound method"); // `let g = obj.method`
 			return Value::String("native function");
+		case ValueType::SLICE:
+			return Value::String("slice");
+		case ValueType::OVERLOAD:
+			return Value::String("function");
 		case ValueType::FILE:
 			return Value::String("file");
 		case ValueType::PAIRED:

@@ -387,9 +387,9 @@ Expr *Parser::parseUnary() {
 		if (match(TokenType::MINUS)) {
 			Token opToken = tokens[pos - 1];
 			Expr *right = parsePower();
-			return setPos(new BinExpr(setPos(new NumberExpr(0, false), opToken),
-								  right, TokenType::MINUS),
-				opToken);
+			auto *neg = new BinExpr(setPos(new NumberExpr(0, false), opToken), right, TokenType::MINUS);
+			neg->unary = true;
+			return setPos(neg, opToken);
 		}
 		if (match(TokenType::AT)) {
 			Token opToken = tokens[pos - 1];

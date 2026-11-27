@@ -866,6 +866,14 @@ struct VectorEqual {
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v);
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
+// `$x` / `$param`: while g_cloneDunders is set, deepCopy hands every object that has a __clone__ to the hook (installed by the VM) and uses its result
+extern bool g_cloneDunders;
+extern bool (*instanceCloneHook)(const Value &, Value &); // a plain pointer: constant-initialised, so a static initialiser elsewhere can set it
+struct CloneDunderScope {
+	bool saved = g_cloneDunders;
+	CloneDunderScope() { g_cloneDunders = true; }
+	~CloneDunderScope() { g_cloneDunders = saved; }
+};
 Value shallowCopy(const Value &val);
 Value deepCopy(const Value &val);
 Value applyCopy(const Value &v, CopyMode mode);
@@ -1441,7 +1449,8 @@ enum class OpCode : uint8_t {
 	OP_SPREAD_ARG, // kind: stack [list, v] -> [list]: 0 append v, 1 append every element of v (`*v`), 2 append the key/value pairs of dict v as keyword arguments (`**v`)
 	OP_SPREAD_EXPAND, // kind (0: call, list below the callee; 1: invoke, list on top): pushes the list's elements and writes their number into the argument count of the CALL / INVOKE that follows
 	OP_UNPACK_DICT_REF, // like UNPACK_DICT, but the values list holds a reference to each entry (`for k, @v in d`)
-	OP_INCDEC // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
+	OP_INCDEC, // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
+	OP_JUMP_IF_NOT_OBJECT // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {

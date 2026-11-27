@@ -2378,6 +2378,11 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 			emitConstant(foldedResult, b->line, b->col);
 			return;
 		}
+		if (b->op == TokenType::MINUS && b->unary) {
+			compile(b->right);
+			emitByte(OpCode::OP_NEGATE, b->line, b->col);
+			return;
+		}
 		ValueType lt = tryExtractType(b->left);
 		ValueType rt = tryExtractType(b->right);
 		// the FAST_* ops trust these guesses blindly (a BigInt or a coerced param breaks them); the generic ops
@@ -2495,28 +2500,30 @@ void ByteCodeCompiler::compileLogical(BinExpr *l) {
 			emitByte(OpCode::OP_POP, l->line, l->col); // Pop left if it was false
 			compile(l->right);
 			patchJump(endJump);
-		} else if (l->op == TokenType::NAND) {
+		} else if (l->op == TokenType::NAND || l->op == TokenType::NOR) {
+			// plain values short-circuit (nand stops on a falsy left, nor on a truthy one); an instance on the left always
+			// evaluates the right operand so __nand__/__nor__ get both. OP_NAND/OP_NOR also try __r_nand__/__r_nor__.
+			bool isNand = l->op == TokenType::NAND;
+			OpCode op = isNand ? OpCode::OP_NAND : OpCode::OP_NOR;
 			compile(l->left);
-			int shortCircuitJump = emitJump(OpCode::OP_JUMP_IF_FALSE, l->line, l->col);
-			emitByte(OpCode::OP_POP, l->line, l->col);
+			int plainJump = emitJump(OpCode::OP_JUMP_IF_NOT_OBJECT, l->line, l->col);
+			int evalJump = emitJump(OpCode::OP_JUMP, l->line, l->col);
+			patchJump(plainJump);
+			int stopJump = -1;
+			if (isNand) {
+				stopJump = emitJump(OpCode::OP_JUMP_IF_FALSE, l->line, l->col);
+			} else {
+				int toEval = emitJump(OpCode::OP_JUMP_IF_FALSE, l->line, l->col);
+				stopJump = emitJump(OpCode::OP_JUMP, l->line, l->col);
+				patchJump(toEval);
+			}
+			patchJump(evalJump);
 			compile(l->right);
-			emitByte(OpCode::OP_NOT, l->line, l->col);
+			emitByte(op, l->line, l->col);
 			int endJump = emitJump(OpCode::OP_JUMP, l->line, l->col);
-			patchJump(shortCircuitJump);
+			patchJump(stopJump);
 			emitByte(OpCode::OP_POP, l->line, l->col);
-			emitByte(OpCode::OP_TRUE, l->line, l->col);
-			patchJump(endJump);
-		} else if (l->op == TokenType::NOR) {
-			compile(l->left);
-			int evalRightJump = emitJump(OpCode::OP_JUMP_IF_FALSE, l->line, l->col);
-			emitByte(OpCode::OP_POP, l->line, l->col);
-			emitByte(OpCode::OP_FALSE, l->line, l->col);
-			int endJump = emitJump(OpCode::OP_JUMP, l->line, l->col);
-			patchJump(evalRightJump);
-			emitByte(OpCode::OP_POP, l->line, l->col);
-			compile(l->right);
-			emitByte(OpCode::OP_NOT, l->line, l->col);
-
+			emitByte(isNand ? OpCode::OP_TRUE : OpCode::OP_FALSE, l->line, l->col);
 			patchJump(endJump);
 		}
 	}

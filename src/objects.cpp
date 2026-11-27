@@ -21,6 +21,8 @@ static bool isSharedMutable(const Value &e) {
 	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
+bool g_cloneDunders = false;
+bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	static thread_local int depth = 0;
@@ -108,6 +110,13 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		auto found = memo.find(old);
 		if (found != memo.end())
 			return found->second;
+		if (g_cloneDunders && instanceCloneHook) {
+			Value cloned;
+			if (instanceCloneHook(v, cloned)) {
+				memo[old] = cloned;
+				return cloned;
+			}
+		}
 		auto fresh = std::make_shared<InstanceObject>(old->klass);
 		out = v;
 		out.ref = fresh;
@@ -325,9 +334,14 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << "<function" << (fname.empty() ? "" : " " + fname) << ">";
 		break;
 	}
-	case ValueType::NATIVE_FUNCTION:
-		std::cout << "<native function>";
+	case ValueType::NATIVE_FUNCTION: {
+		auto &held = static_cast<NativeFunctionObject *>(v.ref.get())->held;
+		if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION) // `obj.method` read without calling it
+			std::cout << "<bound method " << static_cast<InstanceObject *>(held[0].ref.get())->klass->name << "." << static_cast<FunctionObject *>(held[1].ref.get())->name << ">";
+		else
+			std::cout << "<native function>";
 		break;
+	}
 
 	case ValueType::INSTANCE:
 		std::cout << instanceText(v);
@@ -1867,6 +1881,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_POP_JUMP_IF_FALSE";
 	case OpCode::OP_INCDEC:
 		return "OP_INCDEC";
+	case OpCode::OP_JUMP_IF_NOT_OBJECT:
+		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_UNPACK_DICT_REF:
 		return "OP_UNPACK_DICT_REF";
 	case OpCode::OP_SPREAD_ARG:
