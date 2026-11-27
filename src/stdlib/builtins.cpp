@@ -1,6 +1,8 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include <cmath>
+#include <cstdio>
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -8,6 +10,161 @@
 #else
 #include <dlfcn.h>
 #endif
+
+
+// f"{value:spec}": [[fill]align][sign][#][0][width][,][.precision][type]
+static string applyFormatSpec(const Value &v, const string &spec, int l, int c) {
+	auto bad = [&](const string &why) {
+		throw FormatError("Invalid format specifier '" + spec + "': " + why, l, c);
+	};
+	size_t i = 0, n = spec.size();
+	char fill = ' ', align = 0, sign = '-', type = 0;
+	bool zero = false, group = false, alt = false;
+	int width = 0, prec = -1;
+	auto isAlign = [](char ch) { return ch == '<' || ch == '>' || ch == '^' || ch == '='; };
+	if (n >= 2 && isAlign(spec[1])) {
+		fill = spec[0];
+		align = spec[1];
+		i = 2;
+	} else if (n >= 1 && isAlign(spec[0])) {
+		align = spec[0];
+		i = 1;
+	}
+	if (i < n && (spec[i] == '+' || spec[i] == '-' || spec[i] == ' '))
+		sign = spec[i++];
+	if (i < n && spec[i] == '#') {
+		alt = true;
+		i++;
+	}
+	if (i < n && spec[i] == '0') {
+		zero = true;
+		i++;
+	}
+	while (i < n && isdigit((unsigned char)spec[i]))
+		width = width * 10 + (spec[i++] - '0');
+	if (i < n && spec[i] == ',') {
+		group = true;
+		i++;
+	}
+	if (i < n && spec[i] == '.') {
+		i++;
+		if (i >= n || !isdigit((unsigned char)spec[i]))
+			bad("a precision needs digits after '.'");
+		prec = 0;
+		while (i < n && isdigit((unsigned char)spec[i]))
+			prec = prec * 10 + (spec[i++] - '0');
+	}
+	if (i < n)
+		type = spec[i++];
+	if (i < n)
+		bad(string("unexpected '") + spec[i] + "'");
+	if (width > 10000 || prec > 1000)
+		bad("width or precision is too large");
+
+	bool isInt = v.type == ValueType::INT || v.type == ValueType::BIGINT;
+	bool isFloat = v.type == ValueType::FLOAT;
+	string body;
+	if (!isInt && !isFloat) { // text (and anything else that prints as text)
+		if (type != 0 && type != 's')
+			bad(string("format code '") + type + "' needs a number, not a " + (v.type == ValueType::STRING ? "string" : "non-number value"));
+		if (sign != '-' || group || alt || zero)
+			bad("sign, '#', '0' and ',' only apply to numbers");
+		body = v.type == ValueType::STRING ? v.asString() : valueToString(v);
+		if (prec >= 0 && (size_t)prec < body.size())
+			body.resize(prec);
+		if (!align)
+			align = '<';
+	} else {
+		bool neg = false;
+		string digits, suffix, prefix;
+		if (isInt) {
+			if (type == 0 || type == 'd' || type == 'x' || type == 'X' || type == 'o' || type == 'b') {
+				if (prec >= 0)
+					bad("precision is not allowed for integers");
+				string txt = v.type == ValueType::INT ? std::to_string(v.asInt()) : valueToString(v);
+				neg = !txt.empty() && txt[0] == '-';
+				if (neg)
+					txt.erase(0, 1);
+				if (type == 0 || type == 'd')
+					digits = txt;
+				else {
+					if (v.type != ValueType::INT)
+						bad(string("format code '") + type + "' is not supported for integers this large");
+					unsigned long long mag = v.asInt() < 0 ? 0ULL - (unsigned long long)v.asInt() : (unsigned long long)v.asInt();
+					int base = type == 'o' ? 8 : (type == 'b' ? 2 : 16);
+					if (mag == 0)
+						digits = "0";
+					while (mag) {
+						int d = (int)(mag % base);
+						digits.insert(digits.begin(), (char)(d < 10 ? '0' + d : (type == 'X' ? 'A' : 'a') + d - 10));
+						mag /= base;
+					}
+					if (alt)
+						prefix = type == 'o' ? "0o" : (type == 'b' ? "0b" : (type == 'X' ? "0X" : "0x"));
+				}
+			} else if (type == 'f' || type == 'F' || type == 'e' || type == 'E' || type == 'g' || type == 'G' || type == '%') {
+				if (v.type != ValueType::INT)
+					bad("format code needs a float or a smaller integer");
+				return applyFormatSpec(Value::Float((double)v.asInt()), spec, l, c);
+			} else
+				bad(string("format code '") + type + "' cannot be used with an integer");
+		} else {
+			double x = v.asFloat();
+			if (type == 0 || type == 'f' || type == 'F' || type == 'e' || type == 'E' || type == 'g' || type == 'G' || type == '%') {
+				neg = std::signbit(x) && !std::isnan(x);
+				double ax = std::fabs(x);
+				char buf[1100];
+				if (type == 0 && prec < 0) {
+					string txt = valueToString(Value::Float(ax));
+					digits = txt;
+				} else {
+					char fc = type == 0 ? 'g' : (type == '%' ? 'f' : type);
+					string f = string("%.*") + fc;
+					snprintf(buf, sizeof buf, f.c_str(), prec < 0 ? 6 : prec, type == '%' ? ax * 100 : ax);
+					digits = buf;
+					if (type == '%')
+						suffix = "%";
+				}
+			} else
+				bad(string("format code '") + type + "' cannot be used with a float");
+		}
+		if (group) { // thousands separators in the integer part
+			size_t end = digits.find_first_not_of("0123456789");
+			if (end == string::npos)
+				end = digits.size();
+			string ip = digits.substr(0, end), out;
+			for (size_t k = 0; k < ip.size(); k++) {
+				if (k && (ip.size() - k) % 3 == 0)
+					out += ',';
+				out += ip[k];
+			}
+			digits = out + digits.substr(end);
+		}
+		string sgn = neg ? "-" : (sign == '+' ? "+" : (sign == ' ' ? " " : ""));
+		if (zero && !align) {
+			align = '=';
+			fill = '0';
+		}
+		if (!align)
+			align = '>';
+		size_t len = sgn.size() + prefix.size() + digits.size() + suffix.size();
+		if (align == '=' && (size_t)width > len)
+			body = sgn + prefix + string(width - len, fill) + digits + suffix;
+		else
+			body = sgn + prefix + digits + suffix;
+		align = align == '=' ? '>' : align;
+	}
+	if ((size_t)width > body.size()) {
+		size_t pad = width - body.size();
+		if (align == '<')
+			body += string(pad, fill);
+		else if (align == '^')
+			body = string(pad / 2, fill) + body + string(pad - pad / 2, fill);
+		else
+			body = string(pad, fill) + body;
+	}
+	return body;
+}
 
 void Interpreter::registerBuiltins() {
 
@@ -660,6 +817,12 @@ void Interpreter::registerBuiltins() {
 			finalPairs.push_back({uniqueKeys[i], vals[i]});
 		}
 		return Value::Paired(finalPairs);
+	}),
+		false);
+	env->set("__format__", Value::Native([](const vector<Value> &args, int l, int c) {
+		if (args.size() != 2 || args[1].type != ValueType::STRING)
+			throw ArgumentError("__format__(value, spec) is used by f-strings", l, c);
+		return Value::String(applyFormatSpec(args[0], args[1].asString(), l, c));
 	}),
 		false);
 	env->set("swap", Value::Native([this](const vector<Value> &args, int l, int c) {

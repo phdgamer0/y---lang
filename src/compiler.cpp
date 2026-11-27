@@ -117,6 +117,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			compile(idx->base);
 			compile(idx->index);
 			emitByte(OpCode::OP_REF_INDEX, delStmt->line, delStmt->col);
+		} else if (auto get = dynamic_cast<GetExpr *>(delStmt->target)) {
+			compile(get->object);
+			emitIdentifier(OpCode::OP_REF_PROPERTY, get->name, delStmt->line, delStmt->col);
 		}
 		/*else if (auto own = dynamic_cast<OwnershipExpr*>(delStmt->target))
 		{ compile(own->expr); emitByte(OpCode::OP_)
@@ -855,6 +858,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitByte(OpCode::OP_NOTYPE, m->line, m->col);
 			if (val && specAt(i))
 				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
+			if (scopeDepth > 0 && (m->isLocked || m->isConsts[i])) { // locals carry their flags on the stack slot
+				emitByte(OpCode::OP_SET_FLAGS, m->line, m->col);
+				chunk->write((uint8_t)((m->isConsts[i] ? 1 : 0) | (m->isLocked ? 2 : 0)), m->line, m->col);
+			}
 		}
 		if (scopeDepth > 0) {
 			for (size_t i = 0; i < m->names.size(); i++) {
@@ -1310,6 +1317,8 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			}
 			if (expr->type == ExprType::BINARY) {
 				auto bin = static_cast<BinExpr *>(expr);
+				if (!bin->left) // unary not / !! : not a constant here
+					throw std::runtime_error("not constant");
 				return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
 			}
 			if (expr->type == ExprType::VAR) {

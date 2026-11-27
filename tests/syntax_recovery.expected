@@ -4,7 +4,7 @@ error[SyntaxError]: Expected expression after '+'
 3 |    let s = a +
   |               ^
 
-error[SyntaxError]: Executable statements (loops, functions, logic) are not allowed at the global scope.
+error[SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
  --> syntax_recovery.Y:6:1
   |
 6 | defin function sub(a, b): {

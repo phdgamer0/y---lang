@@ -1,0 +1,5 @@
+~ no-compile: an unterminated string is reported at the opening quote
+define function main(): {
+   print("fine")
+   print("never closed)
+}

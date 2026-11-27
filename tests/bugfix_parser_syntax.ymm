@@ -1,0 +1,42 @@
+#!/usr/bin/env ymm
+~ parser/lexer fixes: precedence, literals, escapes, f-strings, tuples, delete, multi-let locks
+define class P: {
+   #public:
+   define function __construct__(v): { let self.v = v }
+   #protected:
+   #private:
+}
+define function main(): {
+   let b = 3
+   let c = 2
+   print(2 * 3 ** 2, 10 // 2 ** 2, 7 % 2 ** 2, b * c ** 2)
+   print(1 < 1 << 2, 4 > 1 << 3)
+   print(-2 ** 2, (-2) ** 2)
+   print(1e3, 2.5e-3, .5, 1E2, 3e+2)
+   print(0xFF, 0b101, 0o17, 0xFFFFFFFFFFFFFFFF, 0x8000000000000000)
+   print(0x00000000000000000000000000000001, 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF)
+   print(length("\r"), length("\0"), length("a\0b"), "\x41\x42", length("\033"), "a\qb", "tab\there")
+   print(length(()), typeof(()))
+   let x, y := 1, "s"
+   try: { x = "a" } catch Error do: { print("x is locked") }
+   try: { y = 2 } catch Error do: { print("y is locked") }
+   print(x, y)
+   let n = 7
+   let pi = 3.14159
+   let name = "ab"
+   let d = {"k": 5}
+   print(f"{{n}} = {n} and {{{n}}}")
+   print(f"[{pi:.2f}] [{n:5}] [{n:<5}] [{n:^5}] [{n:>5}] [{n:05d}] [{n:+d}] [{1234567:,}] [{pi:10.3f}]")
+   print(f"[{name:>6}] [{name:*^8}] [{0.256:.1%}] [{255:x}] [{255:#b}] [{n:*<4}] [{-n:05}] [{name:.1}]")
+   print(f"{'{'}n{'}'} {d["k"]} {d['k']:3} {d["k"] + 1:>4}")
+   try: { print(f"{pi:d}") } catch FormatError do: { print("FormatError: d on a float") }
+   try: { print(f"{name:5.2x}") } catch FormatError do: { print("FormatError: x on a string") }
+   try: { print(f"{n:zz}") } catch FormatError do: { print("FormatError: bad spec") }
+   let p = P(3)
+   print(p.v)
+   delete p.v
+   print(typeof(p.v))
+   let r = 2 * (3 + 4) ** 2 // 7
+   print(r)
+   print(not 1 + 1)
+}

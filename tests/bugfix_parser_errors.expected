@@ -1,0 +1,135 @@
+error[SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --> bugfix_parser_errors.Y:4:1
+  |
+4 | print("statement at the top level")
+  | ^^^^^ found 'print'
+
+error[SyntaxError]: recursive <<replace>> macro: MA -> MB -> MA
+ --> bugfix_parser_errors.Y:6:10
+  |
+6 |    print(MA)
+  |          ^^
+  = help: a macro cannot expand to itself, directly or through other macros
+
+error[SyntaxError]: Expected ')' to close the call
+  --> bugfix_parser_errors.Y:10:1
+   |
+10 | }
+   | ^ found '}'
+   = help: add ')' before '}'
+
+error[UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+  --> bugfix_parser_errors.Y:12:13
+   |
+12 |    let a = 1; let b = 2
+   |             ^
+   = help: remove the ';' and put each statement on its own line
+
+error[SyntaxError]: 'in' cannot be used on its own; write 'is in' to test membership (and 'is not in' for the opposite)
+  --> bugfix_parser_errors.Y:15:12
+   |
+15 |    print(1 in [1, 2])
+   |            ^^ found 'in'
+
+error[SyntaxError]: 'else' without a matching 'if' (an if-statement can have only one 'else', and it must come last)
+  --> bugfix_parser_errors.Y:18:45
+   |
+18 |    if true: { print(1) } else: { print(2) } else: { print(3) }
+   |                                             ^^^^ found 'else'
+
+error[SyntaxError]: 'elif' needs a condition before ':'
+  --> bugfix_parser_errors.Y:21:30
+   |
+21 |    if true: { print(1) } elif: { print(2) }
+   |                              ^ found ':'
+
+error[SyntaxError]: Cannot assign to a function call; the left side of '=' must be a variable, an index or a field
+  --> bugfix_parser_errors.Y:24:4
+   |
+24 |    max(1, 2) = 5
+   |    ^^^
+
+error[SyntaxError]: 'let b.color' only works inside a class body; to set a field of an existing object write 'b.color = ...'
+  --> bugfix_parser_errors.Y:27:4
+   |
+27 |    let b.color = "red"
+   |    ^^^
+
+error[SyntaxError]: Duplicate parameter name 'a'
+  --> bugfix_parser_errors.Y:29:26
+   |
+29 | define function f_dup(a, a): {
+   |                          ^
+
+error[SyntaxError]: Positional argument cannot follow a keyword argument
+  --> bugfix_parser_errors.Y:33:23
+   |
+33 |    print(f_dup(a = 1, 2))
+   |                       ^
+
+error[SyntaxError]: Variable names cannot contain '-': write 'my_var' instead of 'my-var'
+  --> bugfix_parser_errors.Y:36:10
+   |
+36 |    let my-var = 1
+   |          ^ found '-'
+
+error[SyntaxError]: 'self' is reserved: it names the current object inside class methods, so it cannot be used as a variable name
+  --> bugfix_parser_errors.Y:39:4
+   |
+39 |    let self = 1
+   |    ^^^
+
+error[SyntaxError]: number literal '0x' has no digits
+  --> bugfix_parser_errors.Y:42:10
+   |
+42 |    print(0x)
+   |          ^^
+   = help: write at least one digit after 0x
+
+error[SyntaxError]: invalid escape \x: it needs exactly two hex digits
+  --> bugfix_parser_errors.Y:45:15
+   |
+45 |    print("bad \xZZ escape")
+   |               ^
+   = help: write it like \x41
+
+error[SyntaxError]: Empty expression in f-string; put a value inside '{}' or write '{{}}' for literal braces
+  --> bugfix_parser_errors.Y:48:18
+   |
+48 |    print(f"empty {} expression")
+   |                  ^
+
+error[SyntaxError]: Expected expression
+  --> bugfix_parser_errors.Y:51:19
+   |
+51 |    print(f"ok {1 + } here")
+   |                   ^ found end of file
+
+error[SyntaxError]: Single '}' in f-string; write '}}' for a literal brace
+  --> bugfix_parser_errors.Y:54:19
+   |
+54 |    print(f"single } brace")
+   |                   ^
+
+error[SyntaxError]: Expected ':' after the if condition
+  --> bugfix_parser_errors.Y:57:12
+   |
+57 |    if true { print(1) }
+   |            ^ found '{'
+   = help: add ':' before '{'
+
+error[SyntaxError]: A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' binds looser than 'is in'
+  --> bugfix_parser_errors.Y:60:19
+   |
+60 |    print(3 is in 1...5)
+   |                   ^ found '...'
+
+error[UnexpectedTokenError]: unexpected non-ASCII text 'é'
+  --> bugfix_parser_errors.Y:63:11
+   |
+63 |    let café = 1
+   |           ^
+   = help: names may only use ASCII letters, digits and '_'; non-ASCII text is allowed inside strings
+
+error: could not compile bugfix_parser_errors.Y (21 errors)
+rc=1
