@@ -317,7 +317,7 @@ void VM::run(Chunk &chunk) {
 			DISPATCH();
 #else
 		loop_start:
-			if (gc_alloc_count > 50000) {
+			if (gc_alloc_count > 50000 && activeVMs.size() == 1) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
 				gc_alloc_count = 0;
 			}
@@ -856,7 +856,7 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_CALL) : {
-					if (gc_alloc_count > 50000) {
+					if (gc_alloc_count > 50000 && activeVMs.size() == 1) {
 						gc_collect();
 						gc_alloc_count = 0;
 					}
@@ -2321,7 +2321,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t lo = *ip++;
 						uint16_t offset = (hi << 8) | lo;
 						ip -= offset;
-						if (gc_alloc_count > 50000) {
+						if (gc_alloc_count > 50000 && activeVMs.size() == 1) {
 							gc_collect();
 							gc_alloc_count = 0;
 						}
