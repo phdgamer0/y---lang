@@ -78,6 +78,33 @@ repl="$(printf 'let x = 5\nprint("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1 |
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
+# compiled-file robustness: header checks, truncated files, -t refusing what it cannot build
+if [ $update = 0 ]; then
+	fails=0
+	chk() { echo "FAIL compiled-files: $1"; fails=$((fails + 1)); }
+	f=bugfix_transpiler_files
+	"$ymm" -c $f.ymm >/dev/null 2>&1 && "$ymm" -c -h $f.ymm >/dev/null 2>&1 || chk "cannot compile"
+	size=$(wc -c < $f.ymc)
+	for cut in 0 3 7 20 $((size / 3)) $((size / 2)) $((size - 1)); do
+		head -c "$cut" $f.ymc > cut.ymc
+		out="$($to "$ymm" cut.ymc 2>&1 </dev/null)"; rc=$?
+		{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load cut.ymc"; } || chk "truncated .ymc ($cut bytes) rc=$rc: $out"
+	done
+	printf 'no header at all' > old.ymc
+	"$ymm" old.ymc 2>&1 | grep -q "missing header" || chk "headerless .ymc accepted"
+	{ printf 'YMC\032'; printf '\143\0\0\0'; } > ver.ymc
+	"$ymm" ver.ymc 2>&1 | grep -q "version 99" || chk "wrong .ymc version accepted"
+	grep -v '^\.version' $f.yb > nov.yb
+	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
+	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
+	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
+	printf 'define class Box: {\n   #public:\n   #private:\n   #protected:\n}\ndefine function main(): { print(Box()) }\n' > tclass.ymm
+	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
+	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile class definition" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a class program: rc=$rc"
+	# an error from a compiled file quotes the source line while the source is unchanged
+	"$ymm" $f.ymc 2>&1 </dev/null | grep -q "^[0-9 ]*| .*throw" || chk "no source line quoted from .ymc"
+	pass=$((pass + 1)); fail=$((fail + fails))
+fi
 
 [ $update = 1 ] && echo "updated expected output for $pass tests"
 echo "$pass passed, $fail failed"

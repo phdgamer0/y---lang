@@ -2,6 +2,7 @@
 
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 #include "ylang/ast.hpp"
 #include <cmath>
 #include <vector>
@@ -78,11 +79,25 @@ inline LangError __y_current_error() {
         return ValueError(m, 0, 0);
     }
 }
+[[noreturn]] inline void __y_throw_value(const Value &v, int line, int col) { throwErrorValue(v, line, col); }
+[[noreturn]] inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
+    throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+}
+// `e.message` on a caught error instance (the only objects a transpiled program has)
+inline Value __y_get_field(const Value &obj, const char *name, int line, int col) {
+    if (obj.type == ValueType::INSTANCE) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        auto it = inst->fields.find(name);
+        if (it != inst->fields.end()) return it->second;
+    }
+    throw AttributeError(std::string("no field '") + name + "' on " + valueToString(obj), line, col);
+}
+inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
+// same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
     LangError e = __y_current_error();
     std::cout.flush();
-    std::cerr << "Uncaught " << e.type << ": " << e.message << "\n";
-    std::cerr << "\033[1;31m" << e.type << ": " << e.message << "\033[0m\n";
+    renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
     std::cerr << "Program crashed with exit code " << e.code << "\n";
     return 1;
 }
@@ -669,13 +684,18 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
     } else if (callee.type == ValueType::CLASS) {
         auto* cls = static_cast<ClassObject*>(callee.ref.get());
         Value instance = Value::Instance(callee);
-        if (cls->methods.count("__construct__")) {
-            Value initMethod = cls->methods["__construct__"].func;
+        ClassObject* owner = nullptr;
+        for (auto* anc : cls->mro) if (anc->methods.count("__construct__")) { owner = anc; break; }
+        if (owner) {
+            Value initMethod = owner->methods["__construct__"].func;
             if (initMethod.type == ValueType::NATIVE_FUNCTION) {
+                // native constructors (the built-in errors) take (instance, class, args...) like in the VM
+                std::vector<Value> full{instance, callee};
+                full.insert(full.end(), args.begin(), args.end());
                 int pos_count = 0;
-                while (pos_count < (int)args.size() && args[pos_count].type != ValueType::PAIRED) pos_count++;
-                int kw_count = (int)args.size() - pos_count;
-                static_cast<NativeFunctionObject*>(initMethod.ref.get())->func(args, pos_count, kw_count);
+                while (pos_count < (int)full.size() && full[pos_count].type != ValueType::PAIRED) pos_count++;
+                int kw_count = (int)full.size() - pos_count;
+                static_cast<NativeFunctionObject*>(initMethod.ref.get())->func(full, pos_count, kw_count);
             }
         }
         return instance;

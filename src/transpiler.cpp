@@ -668,11 +668,14 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			auto t = static_cast<TryStmt *>(s);
 			walkBlock(t->tryBlock);
 			for (auto &c : t->catches) {
-				sc.push_back({{"e", -1}});
+				sc.push_back({});
+				if (!c.binding.empty())
+					sc.back()[c.binding] = -1;
 				walkBlock(c.body);
 				sc.pop_back();
 			}
-			walkBlock(t->finallyBlock); // elseBlock is not transpiled
+			walkBlock(t->elseBlock);
+			walkBlock(t->finallyBlock);
 			break;
 		}
 		case StmtType::RETURN: {
@@ -1513,7 +1516,13 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		s += "return Value::String(_res); })()";
 		return s;
 	}
+	case ExprType::GET: {
+		// only the fields of a caught error (`e.message`) exist without classes
+		auto g = static_cast<GetExpr *>(e);
+		return "__y_get_field(__y_val(" + transpileExpr(g->object) + "), " + cppStr(g->name) + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+	}
 	default:
+		unsupportedAt("this expression", e->line, e->col);
 		return "Value::None() /* Unimplemented Expr */";
 	}
 }
@@ -2154,11 +2163,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::THROW: {
 		auto tstmt = static_cast<ThrowStmt *>(s);
-		output += "    throw " + tstmt->errorType + "(__y_val(" + transpileExpr(tstmt->message) + ").asString(), 0, 0);\n";
+		std::string pos = std::to_string(tstmt->line) + ", " + std::to_string(tstmt->col);
+		if (tstmt->errorType.empty())
+			output += "    __y_throw_value(__y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
+		else
+			output += "    __y_throw_typed(" + cppStr(tstmt->errorType) + ", __y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
 		break;
 	}
 	case StmtType::TRY: {
 		auto tstmt = static_cast<TryStmt *>(s);
+		bool hasFinally = !tstmt->finallyBlock.empty(), hasElse = !tstmt->elseBlock.empty();
+		std::string okVar = getUniqueVar("_try_ok");
+		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
+		if (hasFinally)
+			output += "    try {\n";
+		if (hasElse)
+			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
 		output += beginScope("env_restorer");
 		for (auto stmt : tstmt->tryBlock)
@@ -2167,17 +2187,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "    }\n";
 		if (!tstmt->catches.empty()) {
 			output += "    catch (...) {\n";
+			if (hasElse)
+				output += "        " + okVar + " = false;\n";
 			output += "        LangError _err = __y_current_error();\n";
+			output += "        Value _errv = errorInstance(_err);\n";
 			bool first = true;
 			for (const auto &catchBlock : tstmt->catches) {
 				std::string cond;
 				for (const auto &t : catchBlock.types)
-					cond += (cond.empty() ? "" : " || ") + std::string("errorTypeMatches(_err.type, ") + cppStr(t) + ")";
+					cond += (cond.empty() ? "" : " || ") + std::string("errorValueMatches(_errv, ") + cppStr(t) + ")";
 				output += std::string(first ? "        if (" : "        else if (") + (cond.empty() ? "true" : cond) + ") {\n";
 				first = false;
 				output += beginScope("env_restorer");
-				shadowWithEnv("e");
-				output += "        current_env->set(\"e\", Value::String(_err.what()), false, false);\n";
+				if (!catchBlock.binding.empty()) {
+					shadowWithEnv(catchBlock.binding);
+					output += "        current_env->set(" + cppStr(catchBlock.binding) + ", _errv, false, false);\n";
+				}
 				for (auto stmt : catchBlock.body)
 					transpileStmt(stmt);
 				endScope(true);
@@ -2188,14 +2213,27 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		} else {
 			output += "    catch (...) { throw; }\n"; // C++ needs a handler; finally-only try
 		}
-		if (!tstmt->finallyBlock.empty()) {
-			output += "    // NOTE: C++ doesn't have finally block natively for try/catch, using RAII or scope exit in future.\n";
-			output += "    {\n";
+		if (hasElse) {
+			output += "    if (" + okVar + ") {\n";
 			output += beginScope("env_restorer");
-			for (auto stmt : tstmt->finallyBlock)
+			for (auto stmt : tstmt->elseBlock)
 				transpileStmt(stmt);
 			endScope(true);
 			output += "    }\n";
+		}
+		if (hasFinally) {
+			auto emitFinally = [&]() {
+				output += "    {\n";
+				output += beginScope("env_restorer");
+				for (auto stmt : tstmt->finallyBlock)
+					transpileStmt(stmt);
+				endScope(true);
+				output += "    }\n";
+			};
+			output += "    } catch (...) {\n";
+			emitFinally();
+			output += "    throw;\n    }\n";
+			emitFinally();
 		}
 		break;
 	}
@@ -2407,7 +2445,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		break;
 	}
+	case StmtType::CLASS:
+		unsupportedAt("class definition", s->line, s->col);
+		break;
+	case StmtType::IMPORT: {
+		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
+		auto imp = static_cast<ImportStmt *>(s);
+		if (!isBuiltinModule || !isBuiltinModule(imp->libName))
+			unsupportedAt("import of '" + imp->libName + "' (only built-in modules)", s->line, s->col);
+		output += "    // import " + imp->libName + ": built-in module\n";
+		break;
+	}
+	case StmtType::DELETE:
+		unsupportedAt("delete", s->line, s->col);
+		break;
 	default:
+		unsupportedAt("this statement", s->line, s->col);
 		output += "    // Unimplemented Stmt type: " + to_string((int)s->type) + "\n";
 		break;
 	}
@@ -2428,6 +2481,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 
 	ss << "int main(int argc, char* argv[]) {\n";
 	ss << "    __y_stack_init((char *)__builtin_frame_address(0));\n";
+	ss << "    __y_script_name = " << cppStr(scriptName + ".ymm") << ";\n";
 	ss << "    try {\n";
 	ss << "    Interpreter transpiled_interp;\n";
 	ss << "    y_transpile_globals = transpiled_interp.env;\n";

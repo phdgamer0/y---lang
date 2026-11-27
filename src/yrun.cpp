@@ -143,7 +143,7 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 	if ((compileOnly || transpileToCpp) && ext != ".ymm") {
-		std::cerr << "FATAL ERROR: -c compiles .ymm source files; " << n << " is already compiled.\n";
+		std::cerr << "FATAL ERROR: " << (transpileToCpp ? "-t transpiles" : "-c compiles") << " .ymm source files; " << n << " is already compiled.\n";
 		return 1;
 	}
 
@@ -163,9 +163,38 @@ int main(int argc, char *argv[]) {
 	diagSourceName = n;
 	try {
 		if (ext == ".ymc" || ext == ".yb") {
-			std::unique_ptr<Chunk> chunk(ext == ".ymc" ? loadChunk(file) : loadAssembly(file));
-			if (!chunk)
-				throw std::runtime_error("cannot read " + n);
+			std::unique_ptr<Chunk> chunk;
+			CompiledSource from;
+			try {
+				chunk.reset(ext == ".ymc" ? loadCompiled(file, from) : loadAssembly(file, &from));
+				if (chunk)
+					verifyChunk(chunk.get());
+			} catch (const std::invalid_argument &) {
+				std::cerr << "FATAL ERROR: cannot load " << n << ": corrupt or truncated file (a number is missing or malformed)\n";
+				return 1;
+			} catch (const std::out_of_range &) {
+				std::cerr << "FATAL ERROR: cannot load " << n << ": corrupt file (a number is out of range)\n";
+				return 1;
+			} catch (const std::exception &e) {
+				std::cerr << "FATAL ERROR: cannot load " << n << ": " << e.what() << "\n";
+				return 1;
+			}
+			if (!chunk) {
+				std::cerr << "FATAL ERROR: cannot load " << n << ": no code in file\n";
+				return 1;
+			}
+			// quote source lines in errors while the .ymm it was compiled from is still there and unchanged
+			if (!from.path.empty()) {
+				std::ifstream srcFile(from.path, std::ios::binary);
+				if (srcFile) {
+					std::stringstream text;
+					text << srcFile.rdbuf();
+					if (text.str().size() == from.size && hashSource(text.str()) == from.hash) {
+						code = text.str();
+						n = std::filesystem::path(from.path).filename().string();
+					}
+				}
+			}
 			VM vm;
 			Interpreter interp;
 			setupVM(vm, interp);
@@ -294,12 +323,33 @@ int main(int argc, char *argv[]) {
 
 		if (transpileToCpp) {
 			CppTranspiler transpiler(&chunk);
+			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
 			transpiler.generateConstants();
 			transpiler.prePass(program);
 			for (Stmt *stmt : program)
 				transpiler.transpileStmt(stmt);
+			if (!transpiler.unsupported.empty()) {
+				// nothing is written or built: a program that would fail at run time is refused now
+				for (const auto &u : transpiler.unsupported) {
+					Diagnostic d;
+					d.kind = "unsupported";
+					d.title = "`ymm -t` cannot transpile " + u.what;
+					d.line = u.line;
+					d.col = u.col;
+					d.helps.push_back("run it with `ymm " + n + "` (the VM supports every construct), or remove this construct");
+					renderDiagnostic(std::cerr, d, code, n);
+				}
+				std::cerr << "error: could not transpile " << n << " (" << transpiler.unsupported.size() << (transpiler.unsupported.size() == 1 ? " unsupported construct)\n" : " unsupported constructs)\n");
+				return 1;
+			}
 			std::string cppOut = transpiler.finalize(p.stem().string());
 			std::filesystem::path outCpp = p.parent_path() / (p.stem().string() + ".cpp");
+			std::filesystem::path outBinPath = p.parent_path() / p.stem();
+			if (std::filesystem::is_directory(outBinPath)) {
+				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";
+				return 1;
+			}
+			std::cout << "Writing " << outCpp.string() << " and executable " << outBinPath.string() << " (files with these names are replaced)\n";
 			std::ofstream(outCpp) << cppOut; // kept for the user to read
 			// the cached transpiled_bin target always builds this one file
 			// shortcut: paths are baked in at build time, so -t needs ymm's source/build tree to still exist
@@ -321,10 +371,14 @@ int main(int argc, char *argv[]) {
 			std::string outPath = p.stem().string() + (humanReadable ? ".yb" : ".ymc");
 			// serialize fully before touching the file so a failure leaves no half-written output
 			std::ostringstream buf(humanReadable ? std::ios::out : std::ios::out | std::ios::binary);
+			CompiledSource from;
+			from.path = std::filesystem::absolute(p).string();
+			from.size = code.size();
+			from.hash = hashSource(code);
 			if (humanReadable)
-				saveAssembly(&chunk, buf);
+				saveAssembly(&chunk, buf, &from);
 			else
-				saveChunk(&chunk, buf);
+				saveCompiled(&chunk, buf, from);
 			std::ofstream outFile(outPath, humanReadable ? std::ios::out : std::ios::binary);
 			outFile << buf.str();
 			if (!outFile) {
