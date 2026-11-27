@@ -4631,7 +4631,7 @@ define function main(): {
 
 Each call to `make` builds an object whose field `me` is the object itself, a cycle of length one, and loses it when `make` returns. Measured with `/usr/bin/time -f "maxrss %M KB"` the run peaked at 28,700 KB, and the same program with 100,000 iterations peaked at 28,680 KB: ten times the work, the same memory. That is what a working collector looks like. A cycle of two instances that point at each other (`a.other = b` and `b.other = a`) behaves the same way: such a loop peaked at 33,300 KB with 200,000 iterations and 33,424 KB with a million.
 
-A cycle can be built from lists too, with `a.append(b)` after `let b = [a]`. Such lists are found by the collector: their contents are released and a destructor of an instance stored in one runs. In the build used for this book, however, the memory of the list objects themselves is not given back: a loop that creates two million two-list cycles printed the right answer and peaked at about 822,000 KB, and the same loop with 200,000 iterations peaked at about 91,000 KB, growing in proportion to the number of cycles. Dict and instance cycles do not show this growth. If your program builds very many cyclic lists, measure it, and prefer instances or dicts for cyclic structures.
+A cycle can be built from lists too, with `a.append(b)` after `let b = [a]`. Such lists are found by the collector in the same way: their contents are released, a destructor of an instance stored in one runs, and the memory is given back. A loop that creates two million two-list cycles peaked at about 19,000 KB, no more than a short run of the same loop.
 
 Three practical notes follow.
 
