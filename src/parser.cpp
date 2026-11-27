@@ -1104,6 +1104,9 @@ Stmt *Parser::parseStmt() {
 							throw SyntaxError("Cannot use '" + name + "' outside of a class definition.", t.line, t.col);
 						}
 					}
+					if (name != "self" && name != "obj")
+						throw SyntaxError("'let' declares variables, not properties of '" + name + "'", t.line, t.col)
+							.help("assign the property instead: " + name + "." + prop + " = ...");
 					name += "." + prop;
 				} else if (classDepth == 0 && (name == "self" || name == "obj")) {
 					throw SyntaxError("'" + name + "' is a reserved keyword inside classes.", t.line, t.col);

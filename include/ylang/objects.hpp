@@ -423,6 +423,7 @@ struct ClassObject : HeapObject {
 	unordered_map<string, MethodInfo> methods;
 	bool hasFieldInit = false;      // methods["__fields__"]: the body-level `let self.x` of a class without a constructor
 	bool inheritsFieldInit = false; // an ancestor has one
+	bool isErrorClass = false;      // Error or a class inheriting it: instances start with message and code
 	ClassObject(const string &n) : HeapObject(ValueType::CLASS), name(n) {
 		mro.push_back(this);
 	}

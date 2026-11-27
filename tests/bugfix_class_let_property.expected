@@ -1,0 +1,9 @@
+error[SyntaxError]: 'let' declares variables, not properties of 'b'
+ --> bugfix_class_let_property.Y:4:4
+  |
+4 |    let b.color = "red"
+  |    ^^^
+  = help: assign the property instead: b.color = ...
+
+error: could not compile bugfix_class_let_property.Y (1 error)
+rc=1

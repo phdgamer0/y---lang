@@ -356,6 +356,21 @@ void VM::run(Chunk &chunk) {
 			return false;
 		if (binaryDunderSlow(a, b, leftOp, rightOp, line, col))
 			return true;
+		if (std::string_view(leftOp) == "__minus__" && a.type == ValueType::INT && a.iVal == 0 && b.type == ValueType::INSTANCE) { // `-obj` is parsed as `0 - obj`
+			ClassObject *clsB = static_cast<InstanceObject *>(b.ref.get())->klass;
+			for (auto *ancestor : clsB->mro) {
+				auto it = ancestor->methods.find("__negative__");
+				if (it == ancestor->methods.end())
+					continue;
+				stack.push_back(b);
+				Value objVal;
+				objVal.type = ValueType::CLASS;
+				objVal.ref = std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
+				stack.push_back(objVal);
+				callSynced(it->second.func, 2, line, col);
+				return true;
+			}
+		}
 		refuseOperands(a, b, std::string_view(leftOp), line, col);
 		return false;
 	};
@@ -511,9 +526,12 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Cannot create class '" + name + "': inconsistent method resolution order for its parents (" + names + ")", line, col)
 								.help("list a class before the classes that inherit from it only if it comes later in the other parents; e.g. `inherits Child, Parent`, not `inherits Parent, Child`");
 						}
-						for (auto *anc : newClassObj->mro)
+						for (auto *anc : newClassObj->mro) {
 							if (anc != newClassObj && (anc->hasFieldInit || anc->inheritsFieldInit))
 								newClassObj->inheritsFieldInit = true;
+							if (anc->isErrorClass)
+								newClassObj->isErrorClass = true;
+						}
 						stack.push_back(classVal);
 					}
 					DISPATCH();
@@ -1093,6 +1111,8 @@ void VM::run(Chunk &chunk) {
 						} else if (callee.type == ValueType::CLASS) {
 							Value instance = Value::Instance(callee);
 							auto *cls = static_cast<ClassObject *>(callee.ref.get());
+							if (cls->isErrorClass)
+								initErrorFields(static_cast<InstanceObject *>(instance.ref.get()));
 							// the nearest __construct__ up the MRO: a subclass without one uses its parent's
 							const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
 							ClassObject *ctorOwner = nullptr;
@@ -2349,7 +2369,11 @@ void VM::run(Chunk &chunk) {
 						const Value &valA = (a.type == ValueType::REFERENCE && a.get_ptr_safe()) ? *(a.get_ptr_safe()) : a;
 						const Value &valB = (b.type == ValueType::REFERENCE && b.get_ptr_safe()) ? *(b.get_ptr_safe()) : b;
 						bool same = false;
-						if (valA.type == valB.type) {
+						if (valA.type == ValueType::INSTANCE && valB.type == ValueType::CLASS) { // `e is IndexError`: is it an instance of that class (or a subclass)?
+							auto *want = static_cast<ClassObject *>(valB.ref.get());
+							for (auto *c : static_cast<InstanceObject *>(valA.ref.get())->klass->mro)
+								same = same || c == want;
+						} else if (valA.type == valB.type) {
 							if (valA.ref != nullptr || valB.ref != nullptr) {
 								same = (valA.ref.get() == valB.ref.get());
 							} else {
@@ -2367,7 +2391,11 @@ void VM::run(Chunk &chunk) {
 						const Value &valA = (a.type == ValueType::REFERENCE && a.get_ptr_safe()) ? *(a.get_ptr_safe()) : a;
 						const Value &valB = (b.type == ValueType::REFERENCE && b.get_ptr_safe()) ? *(b.get_ptr_safe()) : b;
 						bool same = false;
-						if (valA.type == valB.type) {
+						if (valA.type == ValueType::INSTANCE && valB.type == ValueType::CLASS) { // `e is IndexError`: is it an instance of that class (or a subclass)?
+							auto *want = static_cast<ClassObject *>(valB.ref.get());
+							for (auto *c : static_cast<InstanceObject *>(valA.ref.get())->klass->mro)
+								same = same || c == want;
+						} else if (valA.type == valB.type) {
 							if (valA.ref != nullptr || valB.ref != nullptr) {
 								same = (valA.ref.get() == valB.ref.get());
 							} else {
