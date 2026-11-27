@@ -1,0 +1,86 @@
+~ dict, set and tuple methods added by the standard-library extension
+~ (dict and set order is hash order, so results are sorted or looked up by key before printing)
+
+define function is_even(x): { return x % 2 == 0 }
+define function add(a, b): { return a + b }
+define function plus_one(x): { return x + 1 }
+
+define function main(): {
+	let d = {"a": 1, "b": 2, "c": 3}
+
+	~ ---- get_or_insert / merge / merge_with
+	print(d.get_or_insert("a", 99), d.get_or_insert("z", 26), length(d), d["z"])
+	d.pop("z")
+	let m = {"a": 10, "x": 5}
+	let r = d.merge(m)
+	print(d.sorted_keys(), d["a"], d["x"], length(r))
+	let mw = {"a": 1, "b": 2}
+	mw.merge_with({"b": 40, "c": 3}, add)
+	print(mw.sorted_by_value(), mw.sorted_keys())
+	try: { d.merge([1]) } catch TypeError as e do: { print(e.message) }
+	try: { d.merge() } catch MissingArgumentError as e do: { print(e.message) }
+	try: { d.get_or_insert("k") } catch MissingArgumentError as e do: { print(e.message) }
+	try: { d.merge_with({}, 5) } catch TypeError as e do: { print(e.message) }
+	let const frozen = {"k": 1}
+	try: { frozen.merge({"j": 2}) } catch ConstError as e do: { print(e.message) }
+	try: { frozen.get_or_insert("q", 1) } catch ConstError as e do: { print(e.message) }
+
+	~ ---- invert / filter / map
+	let e = {"a": 1, "b": 2, "c": 3, "d": 4}
+	print(e.invert()[3], e.invert()[1], length(e.invert()), {}.invert())
+	print(e.filter_keys(define lambda function(k): { return k > "b" }).sorted_keys(), e.filter_values(is_even).sorted_keys(), e.filter_values(is_even)["b"])
+	print(e.map_values(plus_one).sorted_by_value(), e.map_keys(define lambda function(k): { return k + k }).sorted_keys(), e)
+	try: { e.filter_keys(5) } catch TypeError as er do: { print(er.message) }
+	try: { e.map_values() } catch MissingArgumentError as er do: { print(er.message) }
+
+	~ ---- lookups
+	print(e.find_key(3), e.find_key(99), e.has_value(4), e.has_value(5), e.has_value(4.0), e.has_key("a"), e.has_key("zz"))
+	print(e.key_of_max(), e.key_of_min(), {"x": 2.5, "y": -1}.key_of_max())
+	try: { {}.key_of_max() } catch EmptyContainerError as er do: { print(er.message) }
+	try: { {}.key_of_min() } catch EmptyContainerError as er do: { print(er.message) }
+	print(e.sorted_keys(), e.sorted_keys(true), e.sorted_by_value(), e.sorted_by_value(true), e.to_list().sorted())
+	print({}.sorted_keys(), {}.to_list(), e.is_empty(), {}.is_empty(), length(e.copy()))
+	let cp = e.copy()
+	cp["new"] = 1
+	print(length(e), length(cp))
+	let two = define lambda function(k, v): { return v > 2 }
+	print(e.any(two), e.all(two), e.count(two), e.count(define lambda function(k, v): { return v > 10 }), {}.any(two), {}.all(two))
+	try: { e.any() } catch MissingArgumentError as er do: { print(er.message) }
+	try: { e.count(5) } catch TypeError as er do: { print(er.message) }
+	try: { e.frobnicate() } catch AttributeError as er do: { print(er.message) }
+	try: { e.sorted_keyz() } catch AttributeError as er do: { print(er.message) }
+
+	~ ---- set
+	let s = {1, 2, 3}
+	print(s.is_subset({1, 2, 3, 4}), s.is_subset({1, 2}), s.is_superset({1, 2}), s.is_superset({1, 5}), s.is_disjoint({4, 5}), s.is_disjoint({3, 4}), {,}.is_subset(s))
+	try: { s.is_subset([1]) } catch TypeError as er do: { print(er.message) }
+	try: { s.is_disjoint() } catch MissingArgumentError as er do: { print(er.message) }
+	let a = {1, 2}
+	print(a.add_all([3, 4, 3]).to_list(), a.add_all((9,)).to_list(), a.add_all({5}).to_list(), a.add_all(7...8).to_list(), a.add_all("").to_list())
+	print(a.remove_all([1, 2, 99]).to_list(), a.remove_all({,}).to_list())
+	try: { a.add_all(5) } catch TypeError as er do: { print(er.message) }
+	let const cs = {1}
+	try: { cs.add_all([2]) } catch ConstError as er do: { print(er.message) }
+	try: { cs.remove_all([1]) } catch ConstError as er do: { print(er.message) }
+	let n = {5, 2, 8, 3}
+	print(n.filter(is_even).to_list(), n.filter(define lambda function(x): { return x > 100 }).to_list(), n.map(plus_one).to_list(), n)
+	print(n.any(is_even), n.all(is_even), n.any(), n.all(), {,}.any(), {,}.all(), {0}.any(), {1, 0}.all())
+	print(n.to_list(), {"b", "a", "c"}.to_list(), {,}.to_list(), n.is_empty(), {,}.is_empty())
+	print(n.min(), n.max(), n.sum(), {1.5, 2}.sum(), {,}.sum(), {"b", "a"}.min(), {"b", "a"}.max())
+	try: { {,}.min() } catch EmptyContainerError as er do: { print(er.message) }
+	try: { {,}.max() } catch EmptyContainerError as er do: { print(er.message) }
+	try: { {"a"}.sum() } catch TypeError as er do: { print(er.message) }
+	let cps = n.copy()
+	cps.add(100)
+	print(length(n), length(cps))
+
+	~ ---- tuple: read-only queries (the full list is in the list test)
+	let t = (4, 8, 15, 16, 23, 42)
+	print(t.first(), t.last(), t.index(15), t.count(8), t.contains(23), t.contains(5), t.min(), t.max(), t.sum())
+	print(t.reverse(), t, t.reversed(), t.sorted(true), t.take(2), t.drop(4), t.zip("abc"), t.enumerate(1).first())
+	print(t.map(plus_one), t.filter(is_even), t.find(is_even), t.any(is_even), t.all(is_even), t.to_list())
+	try: { ().first() } catch EmptyContainerError as er do: { print(er.message) }
+	try: { ().last() } catch EmptyContainerError as er do: { print(er.message) }
+	try: { t.append(1) } catch TypeError do: { print("TypeError") }
+	try: { t.take("x") } catch TypeError as er do: { print(er.message) }
+}

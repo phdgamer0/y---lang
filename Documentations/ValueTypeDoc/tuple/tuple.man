@@ -32,5 +32,165 @@ Filters the tuple based on the lambda condition.
 .TP
 \fBmap(lambda)\fR -> tuple()
 Returns a new tuple containing the mapped results.
+.SH "EXTENDED: READ-ONLY QUERIES (tuples never change; a new tuple is returned where a sequence comes back)"
+.TP
+\fBfirst()\fR -> any
+First element. EmptyContainerError on an empty tuple.
+.TP
+\fBlast()\fR -> any
+Last element. EmptyContainerError on an empty tuple.
+.TP
+\fBtake(n)\fR -> tuple()
+First n elements.
+.TP
+\fBdrop(n)\fR -> tuple()
+All but the first n elements.
+.TP
+\fBtake_while(f)\fR -> tuple()
+Leading elements for which f(x) is truthy.
+.TP
+\fBdrop_while(f)\fR -> tuple()
+Elements from the first one for which f(x) is falsy.
+.TP
+\fBwindows(n)\fR -> tuple()
+Overlapping sub-tuples of length n.
+.TP
+\fBpairs()\fR -> tuple()
+Adjacent pairs as tuples.
+.TP
+\fBzip(other...)\fR -> tuple()
+Tuples of corresponding elements, as long as the shortest iterable.
+.TP
+\fBenumerate([start=0])\fR -> tuple()
+(index, element) tuples.
+.TP
+\fBtranspose()\fR -> tuple()
+Swaps rows and columns of a tuple of equal-length lists/tuples.
+.TP
+\fBcontains(x)\fR -> bool()
+True if x is in the tuple.
+.TP
+\fBcontains_all(items)\fR -> bool()
+True if every item is in the tuple.
+.TP
+\fBcontains_any(items)\fR -> bool()
+True if some item is in the tuple.
+.TP
+\fBstarts_with(prefix)\fR -> bool()
+True if the tuple begins with the prefix elements.
+.TP
+\fBends_with(suffix)\fR -> bool()
+True if the tuple ends with the suffix elements.
+.TP
+\fBis_empty()\fR -> bool()
+True if the tuple has no elements.
+.TP
+\fBis_sorted()\fR -> bool()
+True if ascending.
+.TP
+\fBbinary_search(x)\fR -> int()
+Index of x in an ascending tuple, or -1.
+.TP
+\fBindex_of_all(x)\fR -> list()
+Every index at which x occurs.
+.TP
+\fBfilter(f)\fR -> tuple()
+Elements for which f(x) is truthy.
+.TP
+\fBeach(f)\fR -> tuple()
+Calls f(x) for every element and returns the tuple.
+.TP
+\fBflat_map(f)\fR -> tuple()
+Maps with f and flattens one level.
+.TP
+\fBreduce(f[, init])\fR -> any
+Folds left with f(acc, x).
+.TP
+\fBfold(init, f)\fR -> any
+Folds left from init.
+.TP
+\fBscan(f, init)\fR -> tuple()
+Every intermediate accumulator.
+.TP
+\fBmin_by(f)\fR -> any
+Element with the smallest f(x).
+.TP
+\fBmax_by(f)\fR -> any
+Element with the largest f(x).
+.TP
+\fBsum_by(f)\fR -> int()/float()
+Sum of f(x).
+.TP
+\fBgroup_by(f)\fR -> dict()
+Dict from f(x) to the list of elements with that key.
+.TP
+\fBcount_by(f)\fR -> dict()
+Dict from f(x) to a count.
+.TP
+\fBfind_index(f)\fR -> int()
+Index of the first element with f(x) truthy, or -1.
+.TP
+\fBfind_last(f)\fR -> any/None
+Last element with f(x) truthy, or None.
+.TP
+\fBany([f])\fR -> bool()
+True if some element (or f(x)) is truthy.
+.TP
+\fBall([f])\fR -> bool()
+True if every element (or f(x)) is truthy.
+.TP
+\fBnone([f])\fR -> bool()
+True if no element (or f(x)) is truthy.
+.TP
+\fBreverse()\fR -> tuple()
+A reversed copy (the tuple is immutable).
+.TP
+\fBreversed()\fR -> tuple()
+Same as reverse().
+.TP
+\fBsorted([reverse=false])\fR -> tuple()
+A sorted copy.
+.TP
+\fBsorted_by(f[, reverse=false])\fR -> tuple()
+A copy sorted by the key f(x).
+.TP
+\fBcopy()\fR -> tuple()
+The tuple itself as a new tuple.
+.TP
+\fBmedian()\fR -> int()/float()
+Middle value. Numbers only.
+.TP
+\fBmode()\fR -> any
+Most frequent element.
+.TP
+\fBvariance()\fR -> float()
+Population variance.
+.TP
+\fBstddev()\fR -> float()
+Population standard deviation.
+.TP
+\fBproduct()\fR -> int()/float()
+Product of the elements.
+.TP
+\fBcumsum()\fR -> tuple()
+Running totals.
+.TP
+\fBdiff()\fR -> tuple()
+Differences between neighbours.
+.TP
+\fBminmax()\fR -> tuple()
+(smallest, largest).
+.TP
+\fBto_list()\fR -> list()
+The elements as a list.
+.TP
+\fBto_set()\fR -> set()
+The elements as a set.
+.TP
+\fBto_tuple()\fR -> tuple()
+The tuple itself as a new tuple.
+.TP
+\fBto_dict()\fR -> dict()
+Builds a dict from a tuple of pairs.
 .SH "SEE ALSO"
 list(3)

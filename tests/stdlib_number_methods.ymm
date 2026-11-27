@@ -1,0 +1,125 @@
+import Math
+
+~ methods on int / float values (a literal receiver such as 5.abs() does not parse: use a variable)
+
+let count = 0
+let hits = []
+
+define function main(): {
+	let n = -7
+	let p = 12
+	let f = 2.5
+	let g = -3.75
+	let big = 2 ** 70
+
+	~ ---- abs / sign / clamp / is_between
+	print(n.abs(), p.abs(), f.abs(), g.abs(), big.abs(), (0 - big).abs() === big, n.sign(), p.sign(), g.sign(), big.sign(), (0 - big).sign())
+	let zero = 0
+	let zf = 0.0
+	print(zero.sign(), zf.sign())
+	print(p.clamp(0, 9), n.clamp(0, 9), f.clamp(0, 9), p.clamp(0, 100), f.clamp(3.0, 4.0), n.clamp(-10, -8))
+	try: { p.clamp(9, 0) } catch ValueError as e do: { print(e.message) }
+	try: { p.clamp("a", 1) } catch TypeError as e do: { print(e.message) }
+	try: { p.clamp(1) } catch MissingArgumentError as e do: { print(e.message) }
+	print(p.is_between(1, 12), p.is_between(13, 20), f.is_between(2, 3), f.is_between(2.5, 2.5), n.is_between(-7, -7))
+	try: { p.is_between(1) } catch MissingArgumentError as e do: { print(e.message) }
+
+	~ ---- parity / primes / classification
+	let odd = 9
+	print(p.is_even(), p.is_odd(), odd.is_even(), odd.is_odd(), n.is_odd(), n.is_even(), zero.is_even(), big.is_even(), (big + 1).is_odd())
+	try: { f.is_even() } catch TypeError as e do: { print(e.message) }
+	let pr = [0, 1, 2, 3, 4, 17, 91, 97, 7919, 1000000007, 1000000011]
+	let flags = []
+	for x in pr do: { flags.append(x.is_prime()) }
+	print(flags)
+	let neg = -5
+	let huge = 9223372036854775783
+	print(neg.is_prime(), huge.is_prime(), (huge - 2).is_prime())
+	let nan = Math.NAN
+	let inf = Math.INF
+	print(nan.is_nan(), f.is_nan(), p.is_nan(), inf.is_inf(), f.is_inf(), p.is_inf(), (0.0 - inf).is_inf())
+	print(f.is_integer(), p.is_integer(), 4.0.is_integer(), inf.is_integer(), nan.is_integer())
+
+	~ ---- floor / ceil / trunc / round
+	print(f.floor(), f.ceil(), f.trunc(), f.round(), g.floor(), g.ceil(), g.trunc(), g.round(), p.floor(), p.ceil(), p.round())
+	let half = 0.5
+	let nhalf = -0.5
+	let one5 = 1.5
+	print(half.round(), nhalf.round(), one5.round(), 2.5.round())
+	let pi = 3.14159265
+	print(pi.round(2), pi.round(0), pi.round(4), p.round(2), f.round(1), pi.round(-1))
+	let big_n = 1234567
+	print(big_n.round(-3), big_n.round(-1), big_n.round(-9), g.round(1))
+	try: { nan.floor() } catch ValueError as e do: { print(e.message) }
+	try: { inf.ceil() } catch ValueError as e do: { print(e.message) }
+	try: { f.round("x") } catch TypeError as e do: { print(e.message) }
+	try: { f.floor(1) } catch TooManyArgumentsError as e do: { print(e.message) }
+
+	~ ---- sqrt / pow / gcd / lcm / factorial / divmod
+	let sixteen = 16
+	print(sixteen.sqrt(), f.sqrt(), zero.sqrt())
+	try: { n.sqrt() } catch MathError as e do: { print(e.message) }
+	let two = 2
+	let ten = 10
+	print(two.pow(10), two.pow(0), two.pow(100), two.pow(-1), f.pow(2), two.pow(0.5), n.pow(3), ten.pow(18), ten.pow(19))
+	try: { two.pow("a") } catch TypeError as e do: { print(e.message) }
+	try: { two.pow(1000000) } catch ValueError as e do: { print(e.message) }
+	let a = 48
+	let b = 18
+	print(a.gcd(b), a.lcm(b), a.gcd(0), a.lcm(0), n.gcd(21), n.lcm(21), a.gcd(a), b.lcm(1))
+	let k = 3037000500
+	print(k.lcm(3037000501))
+	try: { f.gcd(2) } catch TypeError as e do: { print(e.message) }
+	try: { a.gcd(2.5) } catch TypeError as e do: { print(e.message) }
+	try: { a.gcd() } catch MissingArgumentError as e do: { print(e.message) }
+	let five = 5
+	let twenty = 20
+	let twentyone = 21
+	let thirty = 30
+	print(zero.factorial(), five.factorial(), twenty.factorial(), twentyone.factorial(), thirty.factorial())
+	try: { n.factorial() } catch ValueError as e do: { print(e.message) }
+	try: { f.factorial() } catch TypeError as e do: { print(e.message) }
+	print(p.divmod(5), n.divmod(2), p.divmod(-5), n.divmod(-2), zero.divmod(3))
+	try: { p.divmod(0) } catch MathError as e do: { print(e.message) }
+	try: { p.divmod(1.5) } catch TypeError as e do: { print(e.message) }
+
+	~ ---- digits / bits / bases
+	let num = 90210
+	print(num.digits(), n.digits(), zero.digits(), num.digit_sum(), n.digit_sum(), big.digit_sum(), length(big.digits()))
+	try: { f.digits() } catch TypeError as e do: { print(e.message) }
+	let bits = 255
+	print(bits.bit_count(), zero.bit_count(), p.bit_count(), bits.bit_length(), zero.bit_length(), p.bit_length(), n.bit_length())
+	try: { n.bit_count() } catch ValueError as e do: { print(e.message) }
+	print(bits.to_binary(), p.to_binary(), n.to_binary(), zero.to_binary(), bits.to_hex(), n.to_hex(), p.to_octal(), bits.to_base(36), bits.to_base(2), num.to_base(7))
+	try: { bits.to_base(1) } catch ValueError as e do: { print(e.message) }
+	try: { bits.to_base(37) } catch ValueError as e do: { print(e.message) }
+	try: { f.to_hex() } catch TypeError as e do: { print(e.message) }
+	try: { big.to_binary() } catch TypeError as e do: { print(e.message) }
+
+	~ ---- times
+	let tally = define lambda function(i): { hits.append(i) }
+	let three = 3
+	print(three.times(tally), hits)
+	zero.times(tally)
+	print(hits)
+	n.times(tally)
+	print(hits)
+	try: { three.times(5) } catch TypeError as e do: { print(e.message) }
+	try: { f.times(tally) } catch TypeError as e do: { print(e.message) }
+
+	~ ---- lerp / to_string / degrees / radians / percent_of
+	let half_t = 0.5
+	print(half_t.lerp(10, 20), zf.lerp(5, 9), half_t.lerp(-1.0, 1.0), p.lerp(0, 1))
+	try: { half_t.lerp(1) } catch MissingArgumentError as e do: { print(e.message) }
+	print(p.to_string(), f.to_string(), n.to_string(), big.to_string(), pi.to_string(2), p.to_string(2), f.to_string(0), g.to_string(1), zero.to_string(3))
+	try: { p.to_string(-1) } catch ValueError as e do: { print(e.message) }
+	try: { p.to_string("a") } catch TypeError as e do: { print(e.message) }
+	let straight = 180
+	let rad = 3.141592653589793
+	print(straight.radians() === rad, rad.degrees(), zero.degrees(), (rad / 2).degrees())
+	let fifty = 50
+	print(fifty.percent_of(240), p.percent_of(50), f.percent_of(200), zero.percent_of(5))
+	try: { fifty.percent_of("a") } catch TypeError as e do: { print(e.message) }
+	try: { f.frobnicate() } catch AttributeError as e do: { print(e.message) }
+	try: { f.sqroot() } catch AttributeError as e do: { print(e.message) }
+}

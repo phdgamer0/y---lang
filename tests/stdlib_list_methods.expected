@@ -1,0 +1,89 @@
+3 6 [3, 1, 4] [9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6] [] []
+[3, 1] [4, 1, 5, 9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6]
+list.first() on an empty list
+list.last() on an empty list
+list.take() needs n >= 0, got -1
+list.take() needs an int for 'n', got string()
+list.take() takes 1 argument, got 0
+list.take() takes 1 argument, got 2
+list.take_while() needs a function or lambda, got int()
+[[1, 2], [2, 3], [3, 4]] [[1, 2, 3]] [] [(1, 2), (2, 3), (3, 4)] []
+list.windows() needs n > 0, got 0
+[(1, "a"), (2, "b"), (3, "c")] [(1, "a"), (2, "b")] [(1, 5, 7), (2, 6, 8)] [(1, 1), (2, 2), (3, 3)]
+list.zip() needs an iterable (list, tuple, set, range, string) for 'other', got int()
+list.zip() takes at least 1 argument, got 0
+[(0, "a"), (1, "b")] [(10, "a"), (11, "b")] []
+fig banana 173 62 6480 1 5.0
+999999999970000000000299999999999
+list.min_by() on an empty list
+list.product() needs numeric elements, got string()
+list.sum_by() needs the function to return numbers, got string()
+[4, 2, 6] [3, 1, 1, 5, 9] 2
+2 1 1
+2 -1 2 None
+true false false false true true false true false
+true true true
+31 131 7 31 [3, 4, 8, 9, 14, 23, 25, 31] []
+list.reduce() with no initial value on an empty list
+list.fold() takes 2 arguments, got 1
+[4, 2, 6] [4, 5, 9, 6] (2, 4)
+[1, 2, 3] [10, 20, 30]
+[1, 1, 2, 2, 3, 3] [1, 2] [1, 11, 2, 12]
+[1, 2, 3]
+[1, 2, 1, 3]
+[1, 0, 2, 0, 3] [] [5]
+[1, "a", 2, "b", 3] [1, 2, 3, 4]
+Cannot call mutating method 'compact' on const object
+Cannot call mutating method 'dedup' on const object
+[40, 20, 30, 10]
+[40, 20, 10, 30]
+list.swap() index 9 is out of range for a list of 4
+list.swap() takes 2 arguments, got 1
+list.swap() needs an int for 'index', got string()
+[1, 3] [] []
+false true true false true
+3 0 4 -1 -1
+[1, 3, 4, 5, 7, 9]
+[0, 1, 3, 4, 5, 7, 9]
+[0, 1, 3, 4, 5, 7, 9, 10]
+[0, 1, 3, 4, 5, 5, 7, 9, 10]
+["fig", "pear", "kiwi", "banana"]
+["banana", "kiwi", "pear", "fig"]
+["banana", "fig", "kiwi", "pear"] ["pear", "kiwi", "fig", "banana"] ["fig", "kiwi", "pear", "banana"] ["banana", "kiwi", "pear", "fig"] [1, 2, 3] (1, 2, 3) (3, 2, 1)
+4.5 2 2.5 5 2.0
+4 2 b
+4.0 2.0 1.25
+list.median() on an empty list
+list.mode() on an empty list
+list.variance() needs numeric elements, got string()
+[2, 6, 10, 14, 19, 24, 31, 40] [1.5, 3.5] [] [2, 0, 0, 1, 0, 2, 2] [] [-3, 5]
+(1, 9) ("a", "c") (7, 7)
+list.minmax() on an empty list
+list.cumsum() needs numeric elements, got string()
+2 (1, 2) b {:} [1, 2] [1, 2]
+list.to_dict() needs a sequence of pairs, got an element of type int()
+list.to_dict() needs pairs of 2 elements, got one with 3
+[1, [2, 3]] [1, [2, 3], 4] true false (1, 2)
+true false true true false false false
+true false true false true false true false
+list.starts_with() needs an iterable (list, tuple, set, range, string) for 'prefix', got int()
+[2, 3]
+[2, 3]
+[1, 3, 5]
+[2, 4, 6]
+[1, 2, 1, 2, 1, 2]
+[] [1]
+list.repeat() needs n >= 0, got -1
+[[1, 4], [2, 5], [3, 6]] [] [[1, 2]] [[1, 3], [2, 4]]
+list.transpose() needs rows of equal length, got 2 and 1
+list.transpose() needs a sequence of lists, got an element of type int()
+[6, 2, 9, 5, 1, 4, 1, 3] [3, 1, 4, 1, 5, 9, 2, 6] (3, 2, 1) (3, 2, 1)
+3 2 true false (3, 1) (2,) 3 14
+((3, 7), (1, 8), (2, 9)) ((0, 3), (1, 1), (2, 2)) (9, 1, 4) (,) None false false [3, 1, 2] 2 1
+((3, 1), (1, 2)) ((3, 1), (1, 2)) (3, 1, 2) false 2 (1, 3) (3, 4, 6) [2]
+tuple() has no method 'compact'
+tuple() has no method 'sort_by'
+tuple() has no method 'frist'
+list() has no method 'fisrt'
+Program finished successfully in X seconds with code 0
+rc=0

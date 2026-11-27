@@ -85,5 +85,198 @@ Filters elements.
 .TP
 \fBmap(lambda)\fR -> list()
 Maps elements.
+.SH "EXTENDED: ACCESS & SLICING"
+.TP
+\fBfirst()\fR -> any
+Returns the first element. Raises EmptyContainerError on an empty list.
+.TP
+\fBlast()\fR -> any
+Returns the last element. Raises EmptyContainerError on an empty list.
+.TP
+\fBtake(n)\fR -> list()
+Returns a new list with the first n elements (fewer if the list is shorter). ValueError if n < 0.
+.TP
+\fBdrop(n)\fR -> list()
+Returns a new list without the first n elements. ValueError if n < 0.
+.TP
+\fBtake_while(f)\fR -> list()
+Returns the leading elements for which f(x) is truthy.
+.TP
+\fBdrop_while(f)\fR -> list()
+Returns the elements from the first one for which f(x) is falsy.
+.TP
+\fBwindows(n)\fR -> list()
+Returns the overlapping sub-lists of length n ([1,2,3].windows(2) -> [[1,2],[2,3]]). ValueError if n <= 0.
+.TP
+\fBpairs()\fR -> list()
+Returns the adjacent pairs as tuples ([1,2,3].pairs() -> [(1,2),(2,3)]).
+.TP
+\fBzip(other...)\fR -> list()
+Combines the list with one or more iterables into a list of tuples, as long as the shortest one.
+.TP
+\fBenumerate([start=0])\fR -> list()
+Returns (index, element) tuples.
+.TP
+\fBtranspose()\fR -> list()
+Swaps rows and columns of a list of equal-length lists. ValueError for ragged rows.
+.TP
+\fBindex_of_all(x)\fR -> list()
+Returns every index at which x occurs (same equality as index/count).
+.TP
+\fBcontains(x)\fR -> bool()
+True if x is in the list.
+.TP
+\fBcontains_all(items)\fR -> bool()
+True if every item of the iterable is in the list.
+.TP
+\fBcontains_any(items)\fR -> bool()
+True if at least one item of the iterable is in the list.
+.TP
+\fBstarts_with(prefix)\fR -> bool()
+True if the list begins with the elements of the iterable prefix.
+.TP
+\fBends_with(suffix)\fR -> bool()
+True if the list ends with the elements of the iterable suffix.
+.TP
+\fBis_empty()\fR -> bool()
+True if the list has no elements.
+.TP
+\fBis_sorted()\fR -> bool()
+True if the elements are in ascending order.
+.TP
+\fBbinary_search(x)\fR -> int()
+Index of x in an ascending list, or -1 if absent.
+.SH "EXTENDED: FUNCTIONAL (f is a function or lambda)"
+.TP
+\fBfilter(f)\fR -> list()
+Returns the elements for which f(x) is truthy.
+.TP
+\fBeach(f)\fR -> list()
+Calls f(x) for every element and returns the list.
+.TP
+\fBflat_map(f)\fR -> list()
+Maps with f and flattens one level when f returns a list, tuple or set.
+.TP
+\fBreduce(f[, init])\fR -> any
+Folds left with f(acc, x). Without init the first element starts; EmptyContainerError if empty.
+.TP
+\fBfold(init, f)\fR -> any
+Folds left with f(acc, x), starting from init.
+.TP
+\fBscan(f, init)\fR -> list()
+Like fold but returns every intermediate accumulator.
+.TP
+\fBmin_by(f)\fR -> any
+The element with the smallest f(x). EmptyContainerError if empty.
+.TP
+\fBmax_by(f)\fR -> any
+The element with the largest f(x). EmptyContainerError if empty.
+.TP
+\fBsum_by(f)\fR -> int()/float()
+Sum of f(x); f must return numbers.
+.TP
+\fBgroup_by(f)\fR -> dict()
+Dict from f(x) to the list of elements with that key.
+.TP
+\fBcount_by(f)\fR -> dict()
+Dict from f(x) to how many elements have that key.
+.TP
+\fBfind_index(f)\fR -> int()
+Index of the first element with f(x) truthy, or -1.
+.TP
+\fBfind_last(f)\fR -> any/None
+The last element with f(x) truthy, or None.
+.TP
+\fBany([f])\fR -> bool()
+True if some element (or f(x)) is truthy.
+.TP
+\fBall([f])\fR -> bool()
+True if every element (or f(x)) is truthy; true for an empty list.
+.TP
+\fBnone([f])\fR -> bool()
+True if no element (or f(x)) is truthy.
+.TP
+\fBsorted([reverse=false])\fR -> list()
+Returns a sorted copy; the list is unchanged.
+.TP
+\fBsorted_by(f[, reverse=false])\fR -> list()
+Returns a copy sorted by the key f(x); stable.
+.TP
+\fBreversed()\fR -> list()
+Returns a reversed copy; the list is unchanged.
+.TP
+\fBcopy()\fR -> list()
+Returns a shallow copy.
+.SH "EXTENDED: IN-PLACE EDITS (change the list and return it)"
+.TP
+\fBsort_by(f[, reverse=false])\fR -> list()
+Sorts in place by the key f(x); stable.
+.TP
+\fBswap(i, j)\fR -> list()
+Swaps two elements (negative indices count from the end). IndexError if out of range.
+.TP
+\fBinsert_sorted(x)\fR -> list()
+Inserts x after the last element that is not greater than it; keeps an ascending list sorted.
+.TP
+\fBremove_all(x)\fR -> list()
+Removes every element equal to x.
+.TP
+\fBremove_if(f)\fR -> list()
+Removes the elements for which f(x) is truthy.
+.TP
+\fBretain(f)\fR -> list()
+Keeps only the elements for which f(x) is truthy.
+.TP
+\fBcompact()\fR -> list()
+Removes every None.
+.TP
+\fBdedup()\fR -> list()
+Collapses runs of adjacent equal elements (unique() removes all duplicates).
+.TP
+\fBintersperse(x)\fR -> list()
+Puts x between neighbouring elements.
+.TP
+\fBinterleave(other)\fR -> list()
+Alternates elements with those of the iterable other; the longer one's tail is appended.
+.TP
+\fBrepeat(n)\fR -> list()
+Repeats the contents n times. ValueError if n < 0.
+.SH "EXTENDED: STATISTICS & CONVERSION"
+.TP
+\fBmedian()\fR -> int()/float()
+Middle value (mean of the two middle values for an even count). Numbers only.
+.TP
+\fBmode()\fR -> any
+Most frequent element (first one on ties). EmptyContainerError if empty.
+.TP
+\fBvariance()\fR -> float()
+Population variance. Numbers only.
+.TP
+\fBstddev()\fR -> float()
+Population standard deviation. Numbers only.
+.TP
+\fBproduct()\fR -> int()/float()
+Product of the elements (BigInt on overflow); 1 for an empty list.
+.TP
+\fBcumsum()\fR -> list()
+Running totals.
+.TP
+\fBdiff()\fR -> list()
+Differences between neighbours ([1,4,9].diff() -> [3,5]).
+.TP
+\fBminmax()\fR -> tuple()
+(smallest, largest). EmptyContainerError if empty.
+.TP
+\fBto_set()\fR -> set()
+The elements as a set.
+.TP
+\fBto_tuple()\fR -> tuple()
+The elements as a tuple.
+.TP
+\fBto_list()\fR -> list()
+A copy of the list (useful on tuples and sets).
+.TP
+\fBto_dict()\fR -> dict()
+Builds a dict from a list of [key, value] or (key, value) pairs.
 .SH "SEE ALSO"
 tuple(3), set(3)

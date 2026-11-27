@@ -41,3 +41,22 @@ select(lambda) -> set()
 reject(lambda) -> set()
 partition(lambda) -> list([set(), set()])
 map(lambda) -> set()              - Returns a set of the mapped values.
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: TESTS & EDITS
+────────────────────────────────────────────────────────────────────────────
+is_subset(other) -> bool()        - Alias of issubset.
+is_superset(other) -> bool()      - Alias of issuperset.
+is_disjoint(other) -> bool()      - Alias of isdisjoint.
+add_all(items) -> set()           - Adds every element of an iterable; returns the set.
+remove_all(items) -> set()        - Removes every element of an iterable that is present (missing ones are ignored); returns the set.
+filter(f) -> set()                - New set of the elements for which f(x) is truthy.
+any([f]) -> bool()                - True if some element (or f(x)) is truthy.
+all([f]) -> bool()                - True if every element (or f(x)) is truthy.
+to_list() -> list()               - The elements as a list, sorted when they are comparable.
+is_empty() -> bool()              - True if the set has no elements.
+min() -> any                      - Smallest element. EmptyContainerError if empty.
+max() -> any                      - Largest element. EmptyContainerError if empty.
+sum() -> int()/float()            - Sum of the elements; numbers only.
+copy() -> set()                   - Shallow copy.

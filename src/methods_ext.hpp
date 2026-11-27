@@ -1,0 +1,63 @@
+#pragma once
+// Extended standard-library methods (list, tuple, string, dict, set, numbers).
+// Resolve_methods asks extDispatch first; a name that is not in these tables falls through to the older code in methods.cpp.
+#include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
+#include "objects.hpp"
+#include "types.hpp"
+#include <unordered_map>
+
+struct XCtx {
+	Interpreter &in;
+	MethodCallExpr *m;
+	Value &self;
+	bool constView;
+	vector<Value> a;		// evaluated arguments
+	bool declined = false; // the handler leaves the call to the older code (same name, different argument kinds)
+	std::unique_ptr<VM> vm;
+	XCtx(Interpreter &i, MethodCallExpr *mc, Value &s, bool cv) : in(i), m(mc), self(s), constView(cv) {}
+
+	template <class E> [[noreturn]] void fail(const string &msg) const { throw E(msg, m->line, m->col); }
+	string recv() const { return string(typeName(self.type)) + "." + m->method + "()"; }
+	void argc(size_t lo, size_t hi) const;
+	void mut() const;
+	long long intArg(size_t i, const char *what) const;
+	double numArg(size_t i, const char *what) const;
+	const string &strArg(size_t i, const char *what) const;
+	Value fnArg(size_t i) const;
+	vector<Value> iter(size_t i, const char *what) const; // list/tuple/set/range/string/vector as a vector
+	Value call(const Value &fn, vector<Value> args);
+	bool test(const Value &fn, const Value &v) { return call(fn, {v}).isTruthy(); }
+	bool less(const Value &x, const Value &y) const;
+	const std::vector<Value> &seq() const; // elements of the list or tuple receiver
+	std::vector<Value> &elems() const;	  // the list receiver's storage
+	Value same(const vector<Value> &v) const { return self.type == ValueType::TUPLE ? Value::Tuple(v) : Value::List(v); }
+	string &str() const { return static_cast<StringObject *>(self.ref.get())->value; }
+	std::unordered_map<Value, Value, ValueHash, ValueEqual> &dict() const { return static_cast<DictObject *>(self.ref.get())->items; }
+	std::unordered_set<Value, ValueHash, ValueEqual> &set() const { return static_cast<SetObject *>(self.ref.get())->elements; }
+	void checkWrite(const Value &v) const { checkElementWrite(self, v, m->line, m->col); }
+};
+
+using XFn = Value (*)(XCtx &);
+using XTable = std::unordered_map<string, XFn>;
+const XTable &extListTable();
+const XTable &extTupleTable();
+const XTable &extStringTable();
+const XTable &extDictTable();
+const XTable &extSetTable();
+const XTable &extNumberTable();
+const vector<string> &extMethodNames(const string &kind);
+bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constView, Value &out);
+
+// numeric helpers shared with the Math module and the built-in functions
+bool isNum(const Value &v); // int, bigint or float
+Value numAdd(const Value &a, const Value &b);
+Value numMul(const Value &a, const Value &b);
+Value numFactorial(long long n);
+long long gcdLL(long long a, long long b);
+string reprOf(const Value &v);
+bool iterToVec(const Value &v, vector<Value> &out); // list/tuple/set/range/string/vector; false when not iterable
+bool isPrime64(unsigned long long n);
+Value numSub(const Value &a, const Value &b);
+void registerExtBuiltins(Interpreter &in);
+void registerMathExt(const std::function<void(string, NativeFunc, const char *)> &define, const std::function<void(string, Value)> &defineValue);

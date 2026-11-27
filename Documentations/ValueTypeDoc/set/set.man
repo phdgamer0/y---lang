@@ -58,5 +58,48 @@ Filters the set, keeping only elements that match (or don't match) the lambda.
 .TP
 \fBmap(lambda)\fR -> set()
 Maps each element and returns a new set of the results.
+.SH "EXTENDED: TESTS & EDITS"
+.TP
+\fBis_subset(other)\fR -> bool()
+Alias of issubset.
+.TP
+\fBis_superset(other)\fR -> bool()
+Alias of issuperset.
+.TP
+\fBis_disjoint(other)\fR -> bool()
+Alias of isdisjoint.
+.TP
+\fBadd_all(items)\fR -> set()
+Adds every element of an iterable; returns the set.
+.TP
+\fBremove_all(items)\fR -> set()
+Removes every element of an iterable that is present (missing ones are ignored); returns the set.
+.TP
+\fBfilter(f)\fR -> set()
+New set of the elements for which f(x) is truthy.
+.TP
+\fBany([f])\fR -> bool()
+True if some element (or f(x)) is truthy.
+.TP
+\fBall([f])\fR -> bool()
+True if every element (or f(x)) is truthy.
+.TP
+\fBto_list()\fR -> list()
+The elements as a list, sorted when they are comparable.
+.TP
+\fBis_empty()\fR -> bool()
+True if the set has no elements.
+.TP
+\fBmin()\fR -> any
+Smallest element. EmptyContainerError if empty.
+.TP
+\fBmax()\fR -> any
+Largest element. EmptyContainerError if empty.
+.TP
+\fBsum()\fR -> int()/float()
+Sum of the elements; numbers only.
+.TP
+\fBcopy()\fR -> set()
+Shallow copy.
 .SH "SEE ALSO"
 list(3), dict(3)

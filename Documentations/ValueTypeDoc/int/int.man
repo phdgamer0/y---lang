@@ -10,5 +10,109 @@ precision (BigInt) when necessary.
 Converts the integer into a string representation in base \fBn\fR.
 The target base \fBn\fR must be between 2 and 36 inclusive.
 Negative numbers will be prefixed with a minus sign.
+.SH "EXTENDED: BASICS (int() and float(); call them on a variable or a float literal)"
+.TP
+\fBabs()\fR -> int()/float()
+Absolute value.
+.TP
+\fBsign()\fR -> int()
+-1, 0 or 1.
+.TP
+\fBclamp(lo, hi)\fR -> int()/float()
+lo if below, hi if above, else the value. ValueError if lo > hi.
+.TP
+\fBis_between(lo, hi)\fR -> bool()
+lo <= value <= hi.
+.TP
+\fBis_even()\fR -> bool()
+Even int.
+.TP
+\fBis_odd()\fR -> bool()
+Odd int.
+.TP
+\fBis_prime()\fR -> bool()
+Prime int (deterministic for 64-bit values).
+.TP
+\fBis_nan()\fR -> bool()
+True for NaN (false for ints).
+.TP
+\fBis_inf()\fR -> bool()
+True for +/- infinity (false for ints).
+.TP
+\fBis_integer()\fR -> bool()
+True for ints and floats without a fractional part.
+.TP
+\fBfloor()\fR -> int()
+Round down (a float outside the int range stays a float).
+.TP
+\fBceil()\fR -> int()
+Round up.
+.TP
+\fBtrunc()\fR -> int()
+Round toward zero.
+.TP
+\fBround([digits])\fR -> int()/float()
+Rounds half away from zero. No digits gives an int; digits >= 0 on a float gives a float; negative digits round to tens, hundreds...
+.TP
+\fBsqrt()\fR -> float()
+Square root. MathError for negative numbers.
+.TP
+\fBpow(n)\fR -> int()/float()
+Power; exact (BigInt) for int ** non-negative int.
+.TP
+\fBpercent_of(n)\fR -> float()
+value percent of n (50.percent_of(240) -> 120.0).
+.TP
+\fBlerp(a, b)\fR -> float()
+Treats the value as t: a + (b - a) * t.
+.TP
+\fBdegrees()\fR -> float()
+Radians to degrees.
+.TP
+\fBradians()\fR -> float()
+Degrees to radians.
+.TP
+\fBto_string([digits])\fR -> string()
+Decimal text; with digits, fixed-point with that many decimals.
+.TP
+\fBdivmod(n)\fR -> tuple()
+(floor division, remainder) with the sign of n. MathError if n is 0.
+.TP
+\fBtimes(f)\fR -> int()
+Calls f(i) for i = 0 .. value-1 and returns the value.
+.SH "EXTENDED: INTEGER THEORY & BITS (int only)"
+.TP
+\fBgcd(n)\fR -> int()
+Greatest common divisor.
+.TP
+\fBlcm(n)\fR -> int()
+Least common multiple (BigInt on overflow).
+.TP
+\fBfactorial()\fR -> int()
+Factorial (BigInt when large). ValueError if negative or above 20000.
+.TP
+\fBdigits()\fR -> list()
+Decimal digits of the absolute value.
+.TP
+\fBdigit_sum()\fR -> int()
+Sum of the decimal digits.
+.TP
+\fBbit_count()\fR -> int()
+Number of set bits. ValueError if negative.
+.TP
+\fBbit_length()\fR -> int()
+Bits needed for the absolute value.
+.TP
+\fBto_binary()\fR -> string()
+Base 2 text ("-101" for negatives).
+.TP
+\fBto_octal()\fR -> string()
+Base 8 text.
+.TP
+\fBto_hex()\fR -> string()
+Base 16 text, upper case.
+.TP
+\fBto_base(n)\fR -> string()
+Text in base 2..36, upper case.
 .SH "SEE ALSO"
 float(3), Math(3)

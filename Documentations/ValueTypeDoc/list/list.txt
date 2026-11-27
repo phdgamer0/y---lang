@@ -71,3 +71,85 @@ select(lambda) -> list()
 reject(lambda) -> list()
 partition(lambda) -> list([list(), list()])
 map(lambda) -> list()
+
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: ACCESS & SLICING
+────────────────────────────────────────────────────────────────────────────
+first() -> any                    - Returns the first element. Raises EmptyContainerError on an empty list.
+last() -> any                     - Returns the last element. Raises EmptyContainerError on an empty list.
+take(n) -> list()                 - Returns a new list with the first n elements (fewer if the list is shorter). ValueError if n < 0.
+drop(n) -> list()                 - Returns a new list without the first n elements. ValueError if n < 0.
+take_while(f) -> list()           - Returns the leading elements for which f(x) is truthy.
+drop_while(f) -> list()           - Returns the elements from the first one for which f(x) is falsy.
+windows(n) -> list()              - Returns the overlapping sub-lists of length n ([1,2,3].windows(2) -> [[1,2],[2,3]]). ValueError if n <= 0.
+pairs() -> list()                 - Returns the adjacent pairs as tuples ([1,2,3].pairs() -> [(1,2),(2,3)]).
+zip(other...) -> list()           - Combines the list with one or more iterables into a list of tuples, as long as the shortest one.
+enumerate([start=0]) -> list()    - Returns (index, element) tuples.
+transpose() -> list()             - Swaps rows and columns of a list of equal-length lists. ValueError for ragged rows.
+index_of_all(x) -> list()         - Returns every index at which x occurs (same equality as index/count).
+contains(x) -> bool()             - True if x is in the list.
+contains_all(items) -> bool()     - True if every item of the iterable is in the list.
+contains_any(items) -> bool()     - True if at least one item of the iterable is in the list.
+starts_with(prefix) -> bool()     - True if the list begins with the elements of the iterable prefix.
+ends_with(suffix) -> bool()       - True if the list ends with the elements of the iterable suffix.
+is_empty() -> bool()              - True if the list has no elements.
+is_sorted() -> bool()             - True if the elements are in ascending order.
+binary_search(x) -> int()         - Index of x in an ascending list, or -1 if absent.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: FUNCTIONAL (f is a function or lambda)
+────────────────────────────────────────────────────────────────────────────
+filter(f) -> list()               - Returns the elements for which f(x) is truthy.
+each(f) -> list()                 - Calls f(x) for every element and returns the list.
+flat_map(f) -> list()             - Maps with f and flattens one level when f returns a list, tuple or set.
+reduce(f[, init]) -> any          - Folds left with f(acc, x). Without init the first element starts; EmptyContainerError if empty.
+fold(init, f) -> any              - Folds left with f(acc, x), starting from init.
+scan(f, init) -> list()           - Like fold but returns every intermediate accumulator.
+min_by(f) -> any                  - The element with the smallest f(x). EmptyContainerError if empty.
+max_by(f) -> any                  - The element with the largest f(x). EmptyContainerError if empty.
+sum_by(f) -> int()/float()        - Sum of f(x); f must return numbers.
+group_by(f) -> dict()             - Dict from f(x) to the list of elements with that key.
+count_by(f) -> dict()             - Dict from f(x) to how many elements have that key.
+find_index(f) -> int()            - Index of the first element with f(x) truthy, or -1.
+find_last(f) -> any/None          - The last element with f(x) truthy, or None.
+any([f]) -> bool()                - True if some element (or f(x)) is truthy.
+all([f]) -> bool()                - True if every element (or f(x)) is truthy; true for an empty list.
+none([f]) -> bool()               - True if no element (or f(x)) is truthy.
+sorted([reverse=false]) -> list() - Returns a sorted copy; the list is unchanged.
+sorted_by(f[, reverse=false]) -> list()
+                                  - Returns a copy sorted by the key f(x); stable.
+reversed() -> list()              - Returns a reversed copy; the list is unchanged.
+copy() -> list()                  - Returns a shallow copy.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: IN-PLACE EDITS (change the list and return it)
+────────────────────────────────────────────────────────────────────────────
+sort_by(f[, reverse=false]) -> list()
+                                  - Sorts in place by the key f(x); stable.
+swap(i, j) -> list()              - Swaps two elements (negative indices count from the end). IndexError if out of range.
+insert_sorted(x) -> list()        - Inserts x after the last element that is not greater than it; keeps an ascending list sorted.
+remove_all(x) -> list()           - Removes every element equal to x.
+remove_if(f) -> list()            - Removes the elements for which f(x) is truthy.
+retain(f) -> list()               - Keeps only the elements for which f(x) is truthy.
+compact() -> list()               - Removes every None.
+dedup() -> list()                 - Collapses runs of adjacent equal elements (unique() removes all duplicates).
+intersperse(x) -> list()          - Puts x between neighbouring elements.
+interleave(other) -> list()       - Alternates elements with those of the iterable other; the longer one's tail is appended.
+repeat(n) -> list()               - Repeats the contents n times. ValueError if n < 0.
+
+────────────────────────────────────────────────────────────────────────────
+EXTENDED: STATISTICS & CONVERSION
+────────────────────────────────────────────────────────────────────────────
+median() -> int()/float()         - Middle value (mean of the two middle values for an even count). Numbers only.
+mode() -> any                     - Most frequent element (first one on ties). EmptyContainerError if empty.
+variance() -> float()             - Population variance. Numbers only.
+stddev() -> float()               - Population standard deviation. Numbers only.
+product() -> int()/float()        - Product of the elements (BigInt on overflow); 1 for an empty list.
+cumsum() -> list()                - Running totals.
+diff() -> list()                  - Differences between neighbours ([1,4,9].diff() -> [3,5]).
+minmax() -> tuple()               - (smallest, largest). EmptyContainerError if empty.
+to_set() -> set()                 - The elements as a set.
+to_tuple() -> tuple()             - The elements as a tuple.
+to_list() -> list()               - A copy of the list (useful on tuples and sets).
+to_dict() -> dict()               - Builds a dict from a list of [key, value] or (key, value) pairs.

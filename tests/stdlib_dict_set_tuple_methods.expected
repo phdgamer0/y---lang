@@ -1,0 +1,51 @@
+1 26 4 26
+["a", "b", "c", "x"] 10 5 4
+[("a", 1), ("c", 3), ("b", 42)] ["a", "b", "c"]
+dict.merge() needs a dict, got list()
+dict.merge() takes 1 argument, got 0
+dict.get_or_insert() takes 2 arguments, got 1
+dict.merge_with() needs a function or lambda, got int()
+Cannot call mutating method 'merge' on const object
+Cannot call mutating method 'get_or_insert' on const object
+c a 4 {:}
+["c", "d"] ["b", "d"] 2
+[("a", 2), ("b", 3), ("c", 4), ("d", 5)] ["aa", "bb", "cc", "dd"] {"b" : 2, "c" : 3, "a" : 1, "d" : 4}
+dict.filter_keys() needs a function or lambda, got int()
+dict.map_values() takes 1 argument, got 0
+c None true false false true false
+d a x
+dict.key_of_max() on an empty dict
+dict.key_of_min() on an empty dict
+["a", "b", "c", "d"] ["d", "c", "b", "a"] [("a", 1), ("b", 2), ("c", 3), ("d", 4)] [("d", 4), ("c", 3), ("b", 2), ("a", 1)] [("a", 1), ("b", 2), ("c", 3), ("d", 4)]
+[] [] false true 4
+4 5
+true false 2 0 false true
+dict.any() takes 1 argument, got 0
+dict.count() needs a function or lambda, got int()
+dict() has no method 'frobnicate'
+dict() has no method 'sorted_keyz'
+true false true false true false true
+set.is_subset() needs a set, got list()
+set.is_disjoint() takes 1 argument, got 0
+[1, 2, 3, 4] [1, 2, 3, 4, 9] [1, 2, 3, 4, 5, 9] [1, 2, 3, 4, 5, 7, 8, 9] [1, 2, 3, 4, 5, 7, 8, 9]
+[3, 4, 5, 7, 8, 9] [3, 4, 5, 7, 8, 9]
+set.add_all() needs an iterable (list, tuple, set, range, string) for 'items', got int()
+Cannot call mutating method 'add_all' on const object
+Cannot call mutating method 'remove_all' on const object
+[2, 8] [] [3, 4, 6, 9] {5, 2, 8, 3}
+true false true true false true false false
+[2, 3, 5, 8] ["a", "b", "c"] [] false true
+2 8 18 3.5 0 a b
+set.min() on an empty set
+set.max() on an empty set
+set.sum() needs numeric elements, got string()
+4 5
+4 42 2 1 true false 4 42 108
+(42, 23, 16, 15, 8, 4) (4, 8, 15, 16, 23, 42) (42, 23, 16, 15, 8, 4) (42, 23, 16, 15, 8, 4) (4, 8) (23, 42) ((4, "a"), (8, "b"), (15, "c")) (1, 4)
+(5, 9, 16, 17, 24, 43) (4, 8, 16, 42) 4 true false [4, 8, 15, 16, 23, 42]
+tuple.first() on an empty tuple
+tuple.last() on an empty tuple
+TypeError
+tuple.take() needs an int for 'n', got string()
+Program finished successfully in X seconds with code 0
+rc=0

@@ -8,7 +8,7 @@ define function shout(): {
 
 let DC = {"a": 1, "b": 2, "c": 3, "d": 4}
 
-define function sorted(c): {
+define function sorted_list(c): {
 	let out = list(c)
 	out.sort()
 	return out
@@ -80,8 +80,8 @@ define function main(): {
 	~ sets
 	let a = {1, 2, 3}
 	let b = {3, 4}
-	print(sorted(a || b), sorted(a && b), sorted(a - b), sorted(a ^^ b), sorted(a + b), sorted(a))
-	print(sorted(a.union(b)), sorted(a.intersection(b)), sorted(a.difference(b)))
+	print(sorted_list(a || b), sorted_list(a && b), sorted_list(a - b), sorted_list(a ^^ b), sorted_list(a + b), sorted_list(a))
+	print(sorted_list(a.union(b)), sorted_list(a.intersection(b)), sorted_list(a.difference(b)))
 
 	~ delete removes the element or key
 	let dl = [10, 20, 30, 40]
