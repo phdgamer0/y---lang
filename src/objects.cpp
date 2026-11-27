@@ -979,6 +979,20 @@ bool Value::strictEquals(const Value &other) const {
 }
 
 std::size_t ValueHash::operator()(const Value &v) const {
+	// a container that contains itself would recurse forever
+	static thread_local int depth = 0;
+	struct Guard {
+		Guard() {
+			if (++depth > 500) {
+				depth = 0;
+				throw RuntimeError("Cannot hash a value nested this deeply (does it contain itself?)", 0, 0);
+			}
+		}
+		~Guard() {
+			if (depth > 0)
+				depth--;
+		}
+	} guard;
 	size_t seed = 0;
 	auto hash_combine = [&](size_t hash) {
 		seed ^= hash + 0x9e3779b9 + (seed << 6) + (seed >> 2);

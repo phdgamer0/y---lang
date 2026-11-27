@@ -477,6 +477,9 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 					throw std::runtime_error("operand out of byte range in .yb file: " + line);
 				bytes.push_back((uint8_t)b);
 			}
+			// one instruction per line: a missing or extra operand would shift every instruction after it
+			if (operandBytes(bytes, 0) != bytes.size() - 1)
+				throw std::runtime_error("wrong number of operands in .yb file: " + line);
 			for (uint8_t b : bytes)
 				chunk->write(b, srcLine, srcCol);
 		}
