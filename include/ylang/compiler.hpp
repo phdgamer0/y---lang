@@ -41,6 +41,7 @@ struct ByteCodeCompiler {
 	void emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col);
 	std::shared_ptr<TypeSpec> specOf(const string &name); // declared type of a visible variable, or nullptr
 	bool isStaticNumeric(Expr *e);
+	AccessLevel sectionAccess = AccessLevel::PUBLIC; // the #public/#protected/#private section the method being compiled sits in
 
 	// exact integer from the literal text; n->val is a double and loses precision above 2^53
 	static Value numberLiteralValue(NumberExpr *n);

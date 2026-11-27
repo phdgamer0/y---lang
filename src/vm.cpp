@@ -79,6 +79,76 @@ static LangError undefinedName(const string &name, Env *env, int line, int col) 
 	return err;
 }
 
+// run one method to completion on a nested VM (bound methods, field initialisers)
+static Value callMethodNested(const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
+	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir,
+	const Value &self, ClassObject *owner, const Value &func, const std::vector<Value> &args, int l, int c) {
+	if (args.size() > 250)
+		throw TooManyArgumentsError("Too many arguments for a bound method", l, c);
+	VM tempVM;
+	tempVM.globals = g;
+	tempVM.methodResolver = mr;
+	tempVM.importResolver = ir;
+	Chunk ch;
+	auto pushConst = [&](const Value &v) {
+		int i = ch.addConstant(v);
+		ch.write(OpCode::OP_CONSTANT, l, c);
+		ch.write((uint8_t)i, l, c);
+	};
+	Value cv;
+	cv.type = ValueType::CLASS;
+	cv.ref = std::shared_ptr<HeapObject>(owner, [](HeapObject *) {});
+	pushConst(self);
+	pushConst(cv);
+	for (auto &a : args)
+		pushConst(a);
+	pushConst(func);
+	ch.write(OpCode::OP_CALL, l, c);
+	ch.write((uint8_t)(args.size() + 2), l, c);
+	ch.write(OpCode::OP_RETURN, l, c);
+	tempVM.run(ch);
+	return tempVM.stack.empty() ? Value::None() : tempVM.stack.back();
+}
+
+std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::function<Value(MethodCallExpr *)> mr, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> ir, int l, int c) {
+	auto d = tryCastDunder(obj, "__traverse__", l, c, g, mr, ir);
+	if (!d.first)
+		return {false, obj};
+	Value it = d.second;
+	std::vector<Value> out;
+	if (it.type == ValueType::LIST)
+		out = static_cast<ListObject *>(it.ref.get())->elements;
+	else if (it.type == ValueType::TUPLE)
+		out = static_cast<TupleObject *>(it.ref.get())->elements;
+	else if (it.type == ValueType::SET) {
+		auto &el = static_cast<SetObject *>(it.ref.get())->elements;
+		out.assign(el.begin(), el.end());
+	} else if (it.type == ValueType::STRING) {
+		for (char ch : it.asString())
+			out.push_back(Value::String(string(1, ch)));
+	} else if (it.type == ValueType::INSTANCE) {
+		ClassObject *owner = nullptr;
+		for (auto *a : static_cast<InstanceObject *>(it.ref.get())->klass->mro)
+			if (a->methods.count("__advance__")) {
+				owner = a;
+				break;
+			}
+		if (!owner)
+			throw TypeError("Iterator object missing '__advance__' method", l, c);
+		for (long long step = 0;; step++) {
+			try {
+				out.push_back(callMethodNested(g, mr, ir, it, owner, owner->methods["__advance__"].func, {Value::Int(step)}, l, c));
+			} catch (const LangError &e) {
+				if (e.type == "IteratorError")
+					break;
+				throw;
+			}
+		}
+	} else
+		throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", l, c);
+	return {true, Value::List(out)};
+}
+
 void VM::run(Chunk &chunk) {
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
@@ -231,37 +301,133 @@ void VM::run(Chunk &chunk) {
 		}
 		return false;
 	};
+	// a field is private/protected as declared by the nearest class in the MRO that declares it
+	auto memberAllowed = [&](AccessLevel access, ClassObject *decl) {
+		ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+		if (!callerCls)
+			return false;
+		if (access == AccessLevel::PRIVATE)
+			return callerCls == decl;
+		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
+	};
 	auto checkFieldAccess = [&](ClassObject *targetClass, const string &name, int line, int col) {
-		if (targetClass->fieldAccess.count(name)) {
-			AccessLevel access = targetClass->fieldAccess[name];
-			if (access != AccessLevel::PUBLIC) {
-				bool allowed = false;
-				if (frame->function && frame->function->owner) {
-					ClassObject *callerCls = frame->function->owner;
-					if (access == AccessLevel::PRIVATE &&
-						 callerCls == targetClass)
-						allowed = true;
-					else if (access == AccessLevel::PROTECTED) {
-						for (auto *ancestor : callerCls->mro) {
-							if (ancestor == targetClass) {
-								allowed = true;
-								break;
-							}
-						}
-					}
-				}
-				if (!allowed)
-					throw RuntimeError(
-						"Cannot access private/protected field '" + name + "'",
-						line, col);
-			}
+		ClassObject *first = nullptr;
+		for (auto *decl : targetClass->mro) {
+			auto it = decl->fieldAccess.find(name);
+			if (it == decl->fieldAccess.end())
+				continue;
+			if (it->second == AccessLevel::PUBLIC || memberAllowed(it->second, decl))
+				return;
+			if (!first)
+				first = decl;
+		}
+		if (first) {
+			bool priv = first->fieldAccess[name] == AccessLevel::PRIVATE;
+			throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " field '" + name + "' of '" + first->name + "'", line, col)
+				.help(priv ? "a private field can only be used by methods of '" + first->name + "'"
+							  : "a protected field can only be used by '" + first->name + "' and its subclasses");
 		}
 	};
+	// const / `:=` flags of the nearest class that declared the field
+	auto fieldFlagsOf = [&](ClassObject *cls, const string &name) -> uint8_t {
+		for (auto *c : cls->mro) {
+			auto it = c->fieldFlags.find(name);
+			if (it != c->fieldFlags.end())
+				return it->second;
+		}
+		return 0;
+	};
+	// a plain assignment `x.f = v` may not touch a const field or change the type of a locked one
+	auto checkFieldWrite = [&](ClassObject *cls, const string &name, const Value *old, const Value &val, const string &what, int line, int col) {
+		uint8_t fl = fieldFlagsOf(cls, name);
+		if (fl & 1)
+			throw ConstError("Cannot assign to const field '" + what + "'", line, col);
+		if ((fl & 2) && old && old->type != ValueType::NOTYPE && old->type != val.type)
+			throw ConstError("Cannot change type of locked field '" + what + "'", line, col);
+	};
+	// `let g = obj.method`: a function that remembers its object
+	auto bindMethod = [&](const Value &self, ClassObject *owner, const Value &func) -> Value {
+		if (func.type != ValueType::FUNCTION && func.type != ValueType::OVERLOAD)
+			return func;
+		auto g = globals;
+		auto mr = methodResolver;
+		auto ir = importResolver;
+		return Value::Native([self, owner, func, g, mr, ir](const std::vector<Value> &args, int l, int c) -> Value {
+			return callMethodNested(g, mr, ir, self, owner, func, args, l, c);
+		});
+	};
 	// only objects have dunders: decide that before building any name string or copying operands
+	// an operator an object cannot take part in without its dunder (never silently treated as 0)
+	auto refuseOperands = [&](const Value &a, const Value &b, const std::string_view op, int line, int col) {
+		static const std::pair<std::string_view, std::string_view> ops[] = {{"__plus__", "+"}, {"__minus__", "-"}, {"__times__", "*"}, {"__divide__", "/"}, {"__int_divide__", "//"}, {"__modulo__", "%"}, {"__power__", "**"}, {"__bit_and__", "&&"}, {"__bit_or__", "||"}, {"__bit_xor__", "^^"}, {"__bit_shl__", "<<"}, {"__bit_shr__", ">>"}};
+		for (auto &o : ops) {
+			if (o.first != op)
+				continue;
+			auto isStr = [](const Value &v) { return v.type == ValueType::STRING; };
+			if (op == "__plus__" && (isStr(a) || isStr(b)))
+				return; // text + object joins the object's text
+			auto name = [](const Value &v) {
+				return v.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(v.ref.get())->klass->name : string(typeName(v.type)) + "()";
+			};
+			const Value &obj = a.type == ValueType::INSTANCE ? a : b;
+			throw TypeError("Unsupported operand types for " + string(o.second) + ": " + name(a) + " and " + name(b), line, col)
+				.help("define " + string(op) + " (or __r_" + string(op.substr(2)) + " for the right-hand side) in class '" + static_cast<InstanceObject *>(obj.ref.get())->klass->name + "'");
+		}
+	};
 	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, int line, int col) -> bool {
 		if (a.type != ValueType::INSTANCE && b.type != ValueType::INSTANCE)
 			return false;
-		return binaryDunderSlow(a, b, leftOp, rightOp, line, col);
+		if (binaryDunderSlow(a, b, leftOp, rightOp, line, col))
+			return true;
+		if (std::string_view(leftOp) == "__minus__" && a.type == ValueType::INT && a.iVal == 0 && b.type == ValueType::INSTANCE) { // `-obj` is parsed as `0 - obj`
+			ClassObject *clsB = static_cast<InstanceObject *>(b.ref.get())->klass;
+			for (auto *ancestor : clsB->mro) {
+				auto it = ancestor->methods.find("__negative__");
+				if (it == ancestor->methods.end())
+					continue;
+				stack.push_back(b);
+				Value objVal;
+				objVal.type = ValueType::CLASS;
+				objVal.ref = std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
+				stack.push_back(objVal);
+				callSynced(it->second.func, 2, line, col);
+				return true;
+			}
+		}
+		refuseOperands(a, b, std::string_view(leftOp), line, col);
+		return false;
+	};
+	// `a op= b` on an object: the dunder runs to completion; returning nothing keeps the object, anything else replaces it
+	auto invokeInplaceDunder = [&](const Value &a, const Value &b, const char *name, int line, int col, bool unary = false) -> bool {
+		if (a.type != ValueType::INSTANCE)
+			return false;
+		for (auto *c : static_cast<InstanceObject *>(a.ref.get())->klass->mro) {
+			auto it = c->methods.find(name);
+			if (it == c->methods.end())
+				continue;
+			std::vector<Value> args;
+			if (!unary)
+				args.push_back(b);
+			Value r = callMethodNested(globals, methodResolver, importResolver, a, c, it->second.func, args, line, col);
+			stack.push_back(r.type == ValueType::NONE || r.type == ValueType::NOTYPE ? a : r);
+			return true;
+		}
+		return false;
+	};
+	// `x is in c` / `x is not in c`: the container's __has__ / __lacks__; whichever is missing derives from the other
+	auto containerDunder = [&](const Value &container, const Value &item, const char *primary, const char *other, int line, int col) -> bool {
+		if (container.type != ValueType::INSTANCE)
+			return false;
+		for (int pass = 0; pass < 2; pass++)
+			for (auto *c : static_cast<InstanceObject *>(container.ref.get())->klass->mro) {
+				auto it = c->methods.find(pass ? other : primary);
+				if (it == c->methods.end())
+					continue;
+				Value r = callMethodNested(globals, methodResolver, importResolver, container, c, it->second.func, {item}, line, col);
+				stack.push_back(Value::Bool(pass ? !r.isTruthy() : r.isTruthy()));
+				return true;
+			}
+		return false;
 	};
 	auto unaryDunderSlow = [&](Value a, const string &opName, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -372,13 +538,25 @@ void VM::run(Chunk &chunk) {
 						for (int i = 0; i < parentCount; i++) {
 							Value pVal = pop();
 							if (pVal.type != ValueType::CLASS)
-								throw RuntimeError("Superclass must be a class", line,
-									col);
+								throw TypeError("Superclass of '" + name + "' must be a class, got " + valueToString(pVal), line, col)
+									.help("`inherits` takes class names");
 							newClassObj->parents.push_back(pVal);
 						}
 						std::reverse(newClassObj->parents.begin(),
 							newClassObj->parents.end());
-						newClassObj->computeMRO();
+						if (!newClassObj->computeMRO()) {
+							string names;
+							for (auto &pv : newClassObj->parents)
+								names += (names.empty() ? "" : ", ") + static_cast<ClassObject *>(pv.ref.get())->name;
+							throw TypeError("Cannot create class '" + name + "': inconsistent method resolution order for its parents (" + names + ")", line, col)
+								.help("list the more specific class first: `inherits Child, Parent`, not `inherits Parent, Child`");
+						}
+						for (auto *anc : newClassObj->mro) {
+							if (anc != newClassObj && (anc->hasFieldInit || anc->inheritsFieldInit))
+								newClassObj->inheritsFieldInit = true;
+							if (anc->isErrorClass)
+								newClassObj->isErrorClass = true;
+						}
 						stack.push_back(classVal);
 					}
 					DISPATCH();
@@ -431,6 +609,8 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
+						if (func->name == "__fields__")
+							cls->hasFieldInit = true;
 						if (cls->methods.count(func->name)) {
 							Value existing = cls->methods[func->name].func;
 							if (existing.type == ValueType::FUNCTION || existing.type == ValueType::NATIVE_FUNCTION) {
@@ -441,8 +621,9 @@ void VM::run(Chunk &chunk) {
 								ovVal.ref = ovObj;
 								cls->methods[func->name] = {ovVal, access};
 							} else if (existing.type == ValueType::OVERLOAD) {
-								auto ovObj = std::make_shared<OverloadObject>(existing);
+								auto *ovObj = static_cast<OverloadObject *>(existing.ref.get());
 								ovObj->overloads.push_back(funcVal);
+								ovObj->signatureCache.clear();
 							} else {
 								cls->methods[func->name] = {funcVal, access};
 							}
@@ -461,13 +642,26 @@ void VM::run(Chunk &chunk) {
 						const bool objConst = isConstView(obj);
 						const size_t depthBefore = frames.size(), spBefore = stack.size();
 						Value reflected;
-						if (name[0] == '_' && reflectProperty(obj, name, reflected)) {
-							push(reflected);
-							DISPATCH();
+						bool userDefined = false;
+						if (name[0] == '_' && isReflectionName(name)) {
+							Value target = obj;
+							while (target.type == ValueType::REFERENCE && target.get_ptr_safe())
+								target = *target.get_ptr_safe();
+							ClassObject *rc = target.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(target.ref.get())->klass : target.type == ValueType::CLASS ? static_cast<ClassObject *>(target.ref.get()) : nullptr;
+							if (!rc)
+								throw AttributeError("Only classes and objects have '" + name + "'", line, col)
+									.help("it is a reflection property of a class or an instance");
+							userDefined = target.type == ValueType::INSTANCE && static_cast<InstanceObject *>(target.ref.get())->fields.count(name);
+							for (auto *c : rc->mro)
+								userDefined = userDefined || c->methods.count(name) || c->staticFields.count(name);
+							if (!userDefined && reflectProperty(obj, name, reflected)) { // a member of that name in the class shadows the built-in view
+								push(reflected);
+								DISPATCH();
+							}
 						}
-						if (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
+						if (!userDefined && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
 							 name == "__function_count__" || name == "__var_reverse_pairs__" ||
-							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__") {
+							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__")) {
 							ClassObject *cls = nullptr;
 							InstanceObject *inst = nullptr;
 							if (obj.type == ValueType::INSTANCE) {
@@ -501,13 +695,13 @@ void VM::run(Chunk &chunk) {
 										nameList->elements.insert(Value::String(n));
 									}
 								};
+								std::vector<Value> valueItems; // a list: two fields with equal values both show
 								auto addVal = [&](const Value &n) {
-									if (seenVal.insert(n).second && wantsValues) {
-										valueList->elements.insert(n);
-									}
+									if (wantsValues)
+										valueItems.push_back(n);
 								};
 								auto addPair = [&](const std::string &n, const Value &v) {
-									if (seen.insert(n).second && seenVal.insert(v).second && wantsPairs) {
+									if (seen.insert(n).second && wantsPairs) {
 										pairDict->items[Value::String(n)] = v;
 									}
 								};
@@ -566,7 +760,7 @@ void VM::run(Chunk &chunk) {
 								if (wantsNames) {
 									stack.push_back(Value::Set(nameList->elements));
 								} else if (wantsValues) {
-									stack.push_back(Value::Set(valueList->elements));
+									stack.push_back(Value::List(valueItems));
 								} else if (wantsPairs) {
 									stack.push_back(Value::Dict(pairDict->items));
 								} else {
@@ -594,7 +788,10 @@ void VM::run(Chunk &chunk) {
 									bool found = false;
 									for (auto *ancestor : cls->mro) {
 										if (ancestor->methods.count(name)) {
-											stack.push_back(ancestor->methods[name].func);
+											auto &mi = ancestor->methods[name];
+											if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+												throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
+											stack.push_back(bindMethod(obj, ancestor, mi.func));
 											found = true;
 											break;
 										}
@@ -610,6 +807,7 @@ void VM::run(Chunk &chunk) {
 							} else if (obj.type == ValueType::CLASS) {
 								auto *cls = static_cast<ClassObject *>(obj.ref.get());
 								bool found = false;
+								checkFieldAccess(cls, name, line, col);
 								for (auto *ancestor : cls->mro) {
 									if (ancestor->staticFields.count(name)) {
 										stack.push_back(ancestor->staticFields[name]);
@@ -617,13 +815,19 @@ void VM::run(Chunk &chunk) {
 										break;
 									}
 									if (ancestor->methods.count(name)) {
-										stack.push_back(ancestor->methods[name].func);
+										auto &mi = ancestor->methods[name];
+										if (mi.access != AccessLevel::PUBLIC && !memberAllowed(mi.access, ancestor))
+											throw AccessError("Cannot access " + string(mi.access == AccessLevel::PRIVATE ? "private" : "protected") + " method '" + name + "' of '" + ancestor->name + "'", line, col);
+										stack.push_back(mi.func);
 										found = true;
 										break;
 									}
 								}
 								if (!found)
 									throw noAttribute("Class '" + cls->name + "'", name, cls, nullptr, line, col);
+							} else if (obj.type == ValueType::NONE || obj.type == ValueType::NOTYPE) {
+								throw AttributeError("Cannot read property '" + name + "' of " + (obj.type == ValueType::NONE ? "None" : "an empty value"), line, col)
+									.help("if `self` is None, an instance method was called on the class (Cls.method()) instead of on an object");
 							} else {
 								bool foundItem = false;
 								if (obj.type == ValueType::DICT) {
@@ -705,6 +909,7 @@ void VM::run(Chunk &chunk) {
 							stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
+							checkFieldAccess(cls, name, line, col);
 							Value *ptr = &cls->staticFields[name];
 							stack.push_back(Value::Reference(ptr, obj.ref));
 						} else if (obj.type == ValueType::DICT) {
@@ -723,11 +928,17 @@ void VM::run(Chunk &chunk) {
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
 						uint8_t accessByte = *ip++;
-						AccessLevel access = (AccessLevel)accessByte;
+						// low 2 bits: access; 4 const, 8 `:=` / typed; 16: a `let` declaration (else a plain assignment)
+						AccessLevel access = (AccessLevel)(accessByte & 3);
+						const bool isDecl = accessByte & 16;
 						Value val = pop();
 						Value obj = pop();
 						if (isConstView(obj))
 							throw ConstError("Cannot change property '" + name + "' of a const object", line, col);
+						if (isDecl) {
+							val.isConst = accessByte & 4;
+							val.isLocked = accessByte & 8;
+						}
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
 						if (obj.type == ValueType::REFERENCE) {
 							if (obj.get_ptr_safe() == nullptr) {
@@ -740,15 +951,31 @@ void VM::run(Chunk &chunk) {
 						if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
+							if (isDecl) { // the declaring class fixes access, const and lock; later assignments never change them
+								ClassObject *declCls = frame->function && frame->function->owner ? frame->function->owner : instance->klass;
+								declCls->fieldAccess[name] = access;
+								declCls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+							} else {
+								auto old = instance->fields.find(name);
+								checkFieldWrite(instance->klass, name, old == instance->fields.end() ? nullptr : &old->second, val, name, line, col);
+							}
 							instance->fields[name] = val;
-							instance->klass->fieldAccess[name] = access;
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
 							auto old = cls->staticFields.find(name);
 							if (old != cls->staticFields.end() && old->second.isConst)
 								throw ConstError("Cannot assign to const field '" + cls->name + "." + name + "'", line, col);
+							if (isDecl) {
+								cls->fieldAccess[name] = access;
+								cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+							} else {
+								if (old == cls->staticFields.end() && cls->mro.size() > 1 && classIsA(cls, "Enum"))
+									throw ConstError("Cannot add member '" + name + "' to enum '" + cls->name + "'", line, col)
+										.help("declare every member inside the enum body");
+								checkFieldAccess(cls, name, line, col);
+								checkFieldWrite(cls, name, old == cls->staticFields.end() ? nullptr : &old->second, val, cls->name + "." + name, line, col);
+							}
 							cls->staticFields[name] = val;
-							cls->fieldAccess[name] = access;
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 							Value key = Value::String(name);
@@ -782,8 +1009,11 @@ void VM::run(Chunk &chunk) {
 						Value oldVal;
 						if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
+							checkFieldAccess(instance->klass, name, line, col);
 							if (instance->fields.find(name) != instance->fields.end()) {
 								oldVal = instance->fields[name];
+								if (fieldFlagsOf(instance->klass, name) & 1)
+									throw ConstError("Cannot assign to const field '" + name + "'", line, col);
 							} else {
 								throw AttributeError("Instance has no property '" + name + "'", line, col);
 							}
@@ -824,16 +1054,20 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CLASS_FIELD) : {
 					{
 						uint8_t accessByte = *ip++;
-						AccessLevel access = (AccessLevel)accessByte;
+						AccessLevel access = (AccessLevel)(accessByte & 3);
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
 						Value val = pop();
+						val.isConst = accessByte & 4;
+						val.isLocked = accessByte & 8;
 						Value classVal = stack.back();
 						if (classVal.type != ValueType::CLASS)
 							throw RuntimeError(
 								"Cannot define static field on non-class", line, col);
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						cls->fieldAccess[name] = access;
+						if (accessByte & 12)
+							cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
 						if (cls->mro.size() > 1 && classIsA(cls, "Enum")) {
 							// enum members are constants; `let RED` without a value is the previous int member + 1 (first: 0)
 							if (val.type == ValueType::NOTYPE) {
@@ -906,6 +1140,8 @@ void VM::run(Chunk &chunk) {
 						} else if (callee.type == ValueType::CLASS) {
 							Value instance = Value::Instance(callee);
 							auto *cls = static_cast<ClassObject *>(callee.ref.get());
+							if (cls->isErrorClass)
+								initErrorFields(static_cast<InstanceObject *>(instance.ref.get()));
 							// the nearest __construct__ up the MRO: a subclass without one uses its parent's
 							const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
 							ClassObject *ctorOwner = nullptr;
@@ -913,6 +1149,19 @@ void VM::run(Chunk &chunk) {
 								if (ancestor->methods.count(ctorName)) {
 									ctorOwner = ancestor;
 									break;
+								}
+							if (ctorOwner && ctorOwner->methods[ctorName].access != AccessLevel::PUBLIC && !memberAllowed(ctorOwner->methods[ctorName].access, ctorOwner)) {
+								bool priv = ctorOwner->methods[ctorName].access == AccessLevel::PRIVATE;
+								throw AccessError("Cannot create '" + cls->name + "': its constructor is " + (priv ? "private" : "protected"), line, col)
+									.help(priv ? "only methods of '" + ctorOwner->name + "' can call it" : "only '" + ctorOwner->name + "' and its subclasses can call it");
+							}
+							if (!ctorOwner && argCount > 0)
+								throw TooManyArgumentsError("'" + cls->name + "' has no __construct__, so it takes no arguments (got " + std::to_string(argCount) + ")", line, col);
+							if (cls->hasFieldInit || cls->inheritsFieldInit) // body-level `let self.x` of classes that have no constructor of their own
+								for (auto it = cls->mro.rbegin(); it != cls->mro.rend(); ++it) {
+									auto fi = (*it)->methods.find("__fields__");
+									if (fi != (*it)->methods.end())
+										callMethodNested(globals, methodResolver, importResolver, instance, *it, fi->second.func, {}, line, col);
 								}
 							if (ctorOwner) {
 								Value initMethod = ctorOwner->methods[ctorName].func;
@@ -1355,13 +1604,23 @@ void VM::run(Chunk &chunk) {
 						} else if (target->type == ValueType::FLOAT) {
 							target->fVal++;
 							ip += 2;
-						} else if (target->type == ValueType::INSTANCE) { // an object: __plus_eq__ (or __plus__), then SET_LOCAL_POP stores what it returns
-							Value a = *target, b = Value::Int(1);
-							if (!invokeBinaryDunder(a, b, "__plus_eq__", "", line, col)) {
-								stack.push_back(a);
-								stack.push_back(b);
-								goto execute_op_add;
-							}
+						} else if (target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
+							Value self = *target;
+							Value one = Value::Int(1);
+							if (!invokeInplaceDunder(self, one, "__increment__", line, col, true) && !invokeInplaceDunder(self, one, "__plus_eq__", line, col) &&
+								 !invokeInplaceDunder(self, one, "__plus__", line, col))
+								refuseOperands(self, one, "__plus__", line, col);
+							Value r = pop();
+							target = &stack[idx]; // the dunder may have grown the stack
+							if (target->type == ValueType::REFERENCE)
+								target = target->get_ptr_safe();
+							if (target->isLocked && r.type != target->type)
+								throw TypeError("Cannot change type of locked variable", line, col);
+							bool c = target->isConst, l = target->isLocked;
+							*target = r;
+							target->isConst = c;
+							target->isLocked = l;
+							ip += 2;
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
 							if (target->isLocked && r.type != target->type)
@@ -1479,7 +1738,7 @@ void VM::run(Chunk &chunk) {
 						if (a.type == ValueType::STRING && b.type == ValueType::STRING && !a.isConst && a.ref.use_count() == 2) {
 							static_cast<StringObject *>(a.ref.get())->value += b.asString();
 							stack.push_back(a);
-						} else if (!invokeBinaryDunder(a, b, "__plus_eq__", "", line, col)) {
+						} else if (!invokeInplaceDunder(a, b, "__plus_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToAdd = true;
@@ -1631,7 +1890,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__minus_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__minus_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToSub = true;
@@ -1680,7 +1939,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__divide_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__divide_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToDiv = true;
@@ -1711,7 +1970,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__times_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__times_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToMul = true;
@@ -1830,7 +2089,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__int_divide_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__int_divide_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToFloorDiv = true;
@@ -1861,7 +2120,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__modulo_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__modulo_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToMod = true;
@@ -1903,7 +2162,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
-						if (!invokeBinaryDunder(a, b, "__power_eq__", "", line, col)) {
+						if (!invokeInplaceDunder(a, b, "__power_eq__", line, col)) {
 							stack.push_back(a);
 							stack.push_back(b);
 							goToPow = true;
@@ -2167,7 +2426,11 @@ void VM::run(Chunk &chunk) {
 						const Value &valA = (a.type == ValueType::REFERENCE && a.get_ptr_safe()) ? *(a.get_ptr_safe()) : a;
 						const Value &valB = (b.type == ValueType::REFERENCE && b.get_ptr_safe()) ? *(b.get_ptr_safe()) : b;
 						bool same = false;
-						if (valA.type == valB.type) {
+						if (valA.type == ValueType::INSTANCE && valB.type == ValueType::CLASS) { // `e is IndexError`: is it an instance of that class (or a subclass)?
+							auto *want = static_cast<ClassObject *>(valB.ref.get());
+							for (auto *c : static_cast<InstanceObject *>(valA.ref.get())->klass->mro)
+								same = same || c == want;
+						} else if (valA.type == valB.type) {
 							if (valA.ref != nullptr || valB.ref != nullptr) {
 								same = (valA.ref.get() == valB.ref.get());
 							} else {
@@ -2185,7 +2448,11 @@ void VM::run(Chunk &chunk) {
 						const Value &valA = (a.type == ValueType::REFERENCE && a.get_ptr_safe()) ? *(a.get_ptr_safe()) : a;
 						const Value &valB = (b.type == ValueType::REFERENCE && b.get_ptr_safe()) ? *(b.get_ptr_safe()) : b;
 						bool same = false;
-						if (valA.type == valB.type) {
+						if (valA.type == ValueType::INSTANCE && valB.type == ValueType::CLASS) { // `e is IndexError`: is it an instance of that class (or a subclass)?
+							auto *want = static_cast<ClassObject *>(valB.ref.get());
+							for (auto *c : static_cast<InstanceObject *>(valA.ref.get())->klass->mro)
+								same = same || c == want;
+						} else if (valA.type == valB.type) {
 							if (valA.ref != nullptr || valB.ref != nullptr) {
 								same = (valA.ref.get() == valB.ref.get());
 							} else {
@@ -2200,6 +2467,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col))
+							DISPATCH();
 						stack.push_back(Value::Bool(a.isTruthy() != b.isTruthy()));
 					}
 					DISPATCH();
@@ -2208,6 +2477,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (invokeBinaryDunder(a, b, "__nxor__", "__r_nxor__", line, col))
+							DISPATCH();
 						stack.push_back(Value::Bool(a.isTruthy() == b.isTruthy()));
 					}
 					DISPATCH();
@@ -2216,6 +2487,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (invokeBinaryDunder(a, b, "__nand__", "__r_nand__", line, col))
+							DISPATCH();
 						stack.push_back(Value::Bool(!(a.isTruthy() && b.isTruthy())));
 					}
 					DISPATCH();
@@ -2224,6 +2497,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (invokeBinaryDunder(a, b, "__nor__", "__r_nor__", line, col))
+							DISPATCH();
 						stack.push_back(Value::Bool(!(a.isTruthy() || b.isTruthy())));
 					}
 					DISPATCH();
@@ -2238,6 +2513,12 @@ void VM::run(Chunk &chunk) {
 				OP(OP_BITWISE_NOT) : {
 					{
 						Value v = pop();
+						if (v.type == ValueType::INSTANCE) {
+							if (invokeUnaryDunder(v, "__invert__", line, col))
+								DISPATCH();
+							throw TypeError("Unsupported operand type for !!: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
+								.help("define __invert__ in the class");
+						}
 						if (v.type == ValueType::INT) {
 							stack.push_back(Value::Int(~v.iVal));
 						} else if (v.type == ValueType::BIGINT) {
@@ -2253,6 +2534,12 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						if (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 							v = *v.get_ptr_safe();
+						if (v.type == ValueType::INSTANCE) {
+							if (invokeUnaryDunder(v, "__negative__", line, col))
+								DISPATCH();
+							throw TypeError("Unsupported operand type for unary -: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
+								.help("define __negative__ in the class");
+						}
 						if (v.type == ValueType::INT) {
 							if (v.iVal == LLONG_MIN)
 								stack.push_back(BigIntObject::mul(Value::BigInt(v.iVal),
@@ -2293,7 +2580,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value rhs = pop(); // The container
 						Value lhs = pop(); // The item
-						if (!invokeBinaryDunder(rhs, lhs, "__has__", "__missing__", line, col)) {
+						if (!containerDunder(rhs, lhs, "__has__", "__lacks__", line, col)) {
 							bool found = false;
 							if (rhs.type == ValueType::STRING) {
 								if (lhs.type == ValueType::STRING) {
@@ -2348,7 +2635,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value rhs = pop(); // The container
 						Value lhs = pop(); // The item
-						if (!invokeBinaryDunder(rhs, lhs, "__lacks__", "__not_missing__", line, col)) {
+						if (!containerDunder(rhs, lhs, "__lacks__", "__has__", line, col)) {
 							bool found = false;
 							if (rhs.type == ValueType::STRING) {
 								if (lhs.type == ValueType::STRING) {
@@ -2967,6 +3254,11 @@ void VM::run(Chunk &chunk) {
 				OP(OP_SHALLOW_COPY) : {
 					{
 						Value v = pop();
+						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
+						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
+							stack.push_back(v);
+							DISPATCH();
+						}
 						if (!invokeUnaryDunder(v, "__copy__", line, col)) {
 							if (v.type == ValueType::INSTANCE ||
 								 v.type == ValueType::CLASS ||
@@ -3326,28 +3618,11 @@ void VM::run(Chunk &chunk) {
 								}
 
 								if (!shouldDispatch) {
-									if (methodInfo->access != AccessLevel::PUBLIC) {
-										bool allowed = false;
-										if (frame->basePointer + 1 < stack.size()) {
-											Value potentialCaller = stack[frame->basePointer + 1];
-											if (potentialCaller.type == ValueType::CLASS) {
-												auto *callerPtr = static_cast<ClassObject *>(potentialCaller.ref.get());
-												if (methodInfo->access == AccessLevel::PRIVATE) {
-													if (callerPtr == methodOwner)
-														allowed = true;
-												} else if (methodInfo->access == AccessLevel::PROTECTED) {
-													for (auto *ancestor : callerPtr->mro) {
-														if (ancestor == methodOwner) {
-															allowed = true;
-															break;
-														}
-													}
-												}
-											}
-										}
-										if (!allowed) {
-											throw RuntimeError("Cannot access method '" + methodName + "' from this context.", line, col);
-										}
+									if (methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
+										bool priv = methodInfo->access == AccessLevel::PRIVATE;
+										throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " method '" + methodName + "' of '" + methodOwner->name + "'", line, col)
+											.help(priv ? "a private method can only be called by methods of '" + methodOwner->name + "'"
+														  : "a protected method can only be called by '" + methodOwner->name + "' and its subclasses");
 									}
 
 									methodToCall = methodInfo->func;

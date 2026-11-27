@@ -255,6 +255,7 @@ struct LetStmt : Stmt {
 	bool isConst;
 	bool isLocked;
 	AccessLevel access;
+	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}

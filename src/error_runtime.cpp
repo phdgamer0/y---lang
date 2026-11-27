@@ -153,6 +153,7 @@ struct Registry {
 				obj->computeMRO();
 			} else
 				setupError(obj);
+			obj->isErrorClass = true;
 			obj->staticFields["code"] = Value::Int(info.code, false, true);
 			obj->staticOrder.push_back("code");
 			classes[info.name] = cls;
@@ -169,6 +170,12 @@ Registry &registry() {
 	return r;
 }
 } // namespace
+
+// a fresh error object has an empty message and its class's code even if its constructor never calls super().__construct__
+void initErrorFields(InstanceObject *inst) {
+	inst->fields["message"] = Value::String("");
+	inst->fields["code"] = Value::Int(defaultCode(inst->klass));
+}
 
 ClassObject *builtinClass(const string &name) {
 	auto &r = registry();

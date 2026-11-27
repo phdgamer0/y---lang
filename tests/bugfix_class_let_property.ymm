@@ -1,0 +1,5 @@
+~ no-compile
+define function main(): {
+   let b = {"a" : 1}
+   let b.color = "red"
+}

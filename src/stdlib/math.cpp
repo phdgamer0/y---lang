@@ -501,7 +501,14 @@ void Interpreter::registerMathModules() {
 	};
 	modules["Vector"] = [&](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		this->vectorEnabled = true;
-		auto vecConstructor = [](const vector<Value> &args, int l, int c) {
+		auto vecConstructor = [this](const vector<Value> &args, int l, int c) {
+			if (args.size() == 1 && args[0].type == ValueType::INSTANCE) {
+				auto mRes = [this](MethodCallExpr *m) { return this->Resolve_methods(m); };
+				auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) { this->resolveImport(lib, sym, targetEnv); };
+				auto dunder = tryCastDunder(args[0], "__to_vector__", l, c, this->env, mRes, iRes);
+				if (dunder.first)
+					return dunder.second;
+			}
 			vector<Value> elems;
 			if (args.empty())
 				elems = {Value::Float(0.0), Value::Float(0.0), Value::Float(0.0)};

@@ -13,6 +13,9 @@ Interpreter::Interpreter() {
 			builtinEnv = std::make_shared<Env>();
 			builtinEnv->vars = env->vars;
 		}
+		instanceTextHook = [this](const Value &v, std::string &out) {
+			return runInstanceMethod(v, "__display__", out, 0, 0) || runInstanceMethod(v, "__to_string__", out, 0, 0);
+		};
 	}
 
 LValue Interpreter::resolveLValue(Expr *e) {
@@ -2712,70 +2715,66 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	loadFunc(targetEnv, sym);
 }
 
+bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, std::string &out, int l, int c) {
+	if (v.type != ValueType::INSTANCE)
+		return false;
+	auto *instance = static_cast<InstanceObject *>(v.ref.get());
+	ClassObject *methodOwner = nullptr;
+	for (auto *ancestor : instance->klass->mro) {
+		if (ancestor->methods.count(method)) {
+			methodOwner = ancestor;
+			break;
+		}
+	}
+	if (!methodOwner)
+		return false;
+	VM tempVM;
+	tempVM.globals = this->env;
+	tempVM.methodResolver = [this](MethodCallExpr *m) {
+		return this->Resolve_methods(m);
+	};
+	tempVM.importResolver = [this](std::string lib,
+										std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
+		this->resolveImport(lib, sym, targetEnv);
+	};
+	Chunk tempChunk;
+	int selfIdx = tempChunk.addConstant(v);
+	tempChunk.write(OpCode::OP_CONSTANT, l, c);
+	tempChunk.write((uint8_t)selfIdx, l, c);
+	Value objVal;
+	objVal.type = ValueType::CLASS;
+	objVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+	int objIdx = tempChunk.addConstant(objVal);
+	tempChunk.write(OpCode::OP_CONSTANT, l, c);
+	tempChunk.write((uint8_t)objIdx, l, c);
+	int methIdx = tempChunk.addConstant(methodOwner->methods[method].func);
+	tempChunk.write(OpCode::OP_CONSTANT, l, c);
+	tempChunk.write((uint8_t)methIdx, l, c);
+	tempChunk.write(OpCode::OP_CALL, l, c);
+	tempChunk.write((uint8_t)2, l, c);
+	tempChunk.write(OpCode::OP_RETURN, l, c);
+	tempVM.run(tempChunk); // an error in the method reaches the caller
+	if (tempVM.stack.empty())
+		return false;
+	Value res = tempVM.stack.back();
+	out = res.type == ValueType::STRING ? res.asString() : valueToString(res);
+	return true;
+}
+
 Value Interpreter::nativePrint(const vector<Value> &args, int l, int c) {
-	auto runMagic = [&](const Value &v,
-							 const std::string &method) -> std::string {
-		if (v.type != ValueType::INSTANCE)
-			return "";
-		auto *instance = static_cast<InstanceObject *>(v.ref.get());
-		auto *cls = instance->klass;
-		ClassObject *methodOwner = nullptr;
-		for (auto *ancestor : cls->mro) {
-			if (ancestor->methods.count(method)) {
-				methodOwner = ancestor;
-				break;
-			}
-		}
-		if (methodOwner) {
-			VM tempVM;
-			tempVM.globals = this->env;
-			tempVM.methodResolver = [this](MethodCallExpr *m) {
-				return this->Resolve_methods(m);
-			};
-			tempVM.importResolver = [this](std::string lib,
-												std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
-				this->resolveImport(lib, sym, targetEnv);
-			};
-			Chunk tempChunk;
-			int selfIdx = tempChunk.addConstant(v);
-			tempChunk.write(OpCode::OP_CONSTANT, l, c);
-			tempChunk.write((uint8_t)selfIdx, l, c);
-			Value objVal;
-			objVal.type = ValueType::CLASS;
-			objVal.ref =
-				std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
-			int objIdx = tempChunk.addConstant(objVal);
-			tempChunk.write(OpCode::OP_CONSTANT, l, c);
-			tempChunk.write((uint8_t)objIdx, l, c);
-			int methIdx = tempChunk.addConstant(methodOwner->methods[method].func);
-			tempChunk.write(OpCode::OP_CONSTANT, l, c);
-			tempChunk.write((uint8_t)methIdx, l, c);
-			tempChunk.write(OpCode::OP_CALL, l, c);
-			tempChunk.write((uint8_t)2, l, c);
-			tempChunk.write(OpCode::OP_RETURN, l, c);
-			try {
-				tempVM.run(tempChunk);
-				if (!tempVM.stack.empty()) {
-					Value res = tempVM.stack.back();
-					return (res.type == ValueType::STRING ? res.asString()
-																	  : valueToString(res));
-				}
-			} catch (...) {
-				return "";
-			}
-		}
-		return "";
+	auto runMagic = [&](const Value &v, const std::string &method, std::string &out) -> bool {
+		return runInstanceMethod(v, method, out, l, c);
 	};
 	Inspector containerInspector = [&](const Value &v) -> std::string {
-		std::string res = runMagic(v, "__inspect__");
-		if (res.empty())
-			res = runMagic(v, "__display__");
+		std::string res;
+		if (!runMagic(v, "__inspect__", res))
+			runMagic(v, "__display__", res);
 		return res;
 	};
 	for (size_t i = 0; i < args.size(); i++) {
 		std::unordered_set<const HeapObject *> seen;
-		std::string output = runMagic(args[i], "__display__");
-		if (!output.empty())
+		std::string output;
+		if (runMagic(args[i], "__display__", output))
 			std::cout << output;
 		else
 			printValue(args[i], seen, false, &containerInspector);

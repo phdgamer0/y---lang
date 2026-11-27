@@ -20,27 +20,34 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitByte(OpCode::OP_CLASS, c->line, 0);
 		chunk->write((uint8_t)c->parents.size(), c->line, 0);
 		vector<Stmt *> instanceFields;
-		auto collectFields = [&](const vector<Stmt *> &body) {
+		auto collectFields = [&](const vector<Stmt *> &body, AccessLevel access) {
 			for (auto *stmt : body) {
 				if (stmt->type == StmtType::LET) {
 					auto let = static_cast<LetStmt *>(stmt);
-					if (let->name.rfind("self.", 0) == 0)
+					if (let->name.rfind("self.", 0) == 0) {
+						if (!let->accessExplicit) {
+							let->access = access;
+							let->accessExplicit = true;
+						} // a field declared in a section takes that section's access
 						instanceFields.push_back(let);
+					}
 				}
 			}
 		};
-		collectFields(c->publicBody);
-		collectFields(c->privateBody);
-		collectFields(c->protectedBody);
+		collectFields(c->publicBody, AccessLevel::PUBLIC);
+		collectFields(c->privateBody, AccessLevel::PRIVATE);
+		collectFields(c->protectedBody, AccessLevel::PROTECTED);
 		auto compileClassBody = [&](const vector<Stmt *> &body,
 											AccessLevel access) {
 			for (auto *stmt : body) {
 				if (stmt->type == StmtType::FUNC) {
 					auto *func = static_cast<FuncStmt *>(stmt);
+					sectionAccess = access;
 					if (func->name == "__construct__")
 						emitFunction(func, true, instanceFields);
 					else
 						emitFunction(func, true);
+					sectionAccess = AccessLevel::PUBLIC;
 					emitByte(OpCode::OP_METHOD, c->line, 0);
 					chunk->write((uint8_t)access, c->line, 0);
 				} else if (stmt->type == StmtType::LET) {
@@ -54,12 +61,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						propName = propName.substr(4);
 					if (isInstance)
 						emitByte(OpCode::OP_NOTYPE, let->line, let->col);
-					else if (let->value)
+					else if (let->value) {
 						compile(let->value);
-					else
+						if (let->spec)
+							emitTypeCheck(let->spec, propName, let->line, let->col);
+					} else
 						emitByte(OpCode::OP_NOTYPE, let->line, let->col);
 					emitByte(OpCode::OP_CLASS_FIELD, let->line, let->col);
-					chunk->write((uint8_t)access, let->line, let->col);
+					chunk->write((uint8_t)((uint8_t)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0)), let->line, let->col);
 					int nameIdx = chunk->addConstant(Value::String(propName));
 					chunk->write((uint8_t)nameIdx, let->line, let->col);
 				} else if (stmt->type == StmtType::MULTI_LET) {
@@ -79,7 +88,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 						else
 							emitByte(OpCode::OP_NOTYPE, mlet->line, 0);
 						emitByte(OpCode::OP_CLASS_FIELD, mlet->line, 0);
-						chunk->write((uint8_t)access, mlet->line, 0);
+						chunk->write((uint8_t)((uint8_t)(mlet->accesses[i] != AccessLevel::PUBLIC ? mlet->accesses[i] : access) | (mlet->isConsts[i] ? 4 : 0) | (mlet->isLocked ? 8 : 0)), mlet->line, 0);
 						int nameIdx =
 							chunk->addConstant(Value::String(propName));
 						chunk->write((uint8_t)nameIdx, mlet->line, 0);
@@ -90,6 +99,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		compileClassBody(c->publicBody, AccessLevel::PUBLIC);
 		compileClassBody(c->privateBody, AccessLevel::PRIVATE);
 		compileClassBody(c->protectedBody, AccessLevel::PROTECTED);
+		bool ownCtor = false;
+		for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+			for (auto *stmt : *body)
+				if (stmt->type == StmtType::FUNC && static_cast<FuncStmt *>(stmt)->name == "__construct__")
+					ownCtor = true;
+		if (!ownCtor && !instanceFields.empty()) { // no constructor to carry the field declarations: a hidden initialiser runs them
+			auto *init = new FuncStmt("__fields__", {}, {}, {}, ValueType::NOTYPE, false, false);
+			emitFunction(init, true, instanceFields);
+			emitByte(OpCode::OP_METHOD, c->line, 0);
+			chunk->write((uint8_t)AccessLevel::PRIVATE, c->line, 0);
+		}
 		if (scopeDepth > 0) {
 			addLocal(c->name);
 			emitByte(OpCode::OP_SET_LOCAL, c->line, 0);
@@ -260,12 +280,16 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				throw NameError("Cannot use '" + string(isSelf ? "self" : "obj") + "' outside of a method.", let->line, let->col);
 			emitByte(OpCode::OP_GET_LOCAL, let->line, let->col);
 			chunk->write((uint8_t)objSlot, let->line, let->col);
-			if (let->value)
+			if (let->value) {
 				compile(let->value);
-			else
+				if (let->spec)
+					emitTypeCheck(let->spec, propName, let->line, let->col);
+			} else
 				emitByte(OpCode::OP_NOTYPE, let->line, let->col);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, propName, let->line, let->col);
-			chunk->write((uint8_t)let->access, let->line, let->col);
+			// access of the section the declaration sits in unless tagged; 4 const, 8 locked, 16 = declaration
+			AccessLevel declAccess = let->accessExplicit ? let->access : sectionAccess;
+			chunk->write((uint8_t)((uint8_t)declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0) | 16), let->line, let->col);
 			emitByte(OpCode::OP_POP, let->line, let->col);
 			break;
 		}
@@ -2581,6 +2605,7 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.noFold = this->noFold;
 		subCompiler.knownGlobals[f->name] = Value::NoType();
 		subCompiler.globalSpecs = this->globalSpecs;
+		subCompiler.sectionAccess = sectionAccess;
 		std::set<string> paramNames;
 			for (const auto &param : f->params)
 				if (!paramNames.insert(param.name).second)
@@ -2619,8 +2644,10 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 				subCompiler.locals.back().knownType = param.type;
 			}
 		}
+		subCompiler.sectionAccess = AccessLevel::PUBLIC; // body-level fields already carry their section's access
 		for (auto *init : fieldInits)
 			subCompiler.compileStmt(init);
+		subCompiler.sectionAccess = sectionAccess;
 		for (auto bodyStmt : f->body)
 			subCompiler.compileStmt(bodyStmt);
 		subCompiler.emitByte(OpCode::OP_NOTYPE, f->line, f->col);
