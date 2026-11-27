@@ -143,6 +143,8 @@ const std::vector<ErrorTypeInfo> &builtinErrorTypes();
 const ErrorTypeInfo *findErrorType(const string &name);
 // the y-- name for an error type other languages call `name` (ZeroDivisionError -> DivisionByZeroError), or ""
 string foreignErrorName(const string &name);
+// a Warning, one of its children, or a user class inheriting Warning
+bool isWarningError(const LangError &e);
 // a LangError of the named built-in type (or Error when the name is unknown)
 LangError makeError(const string &type, const string &message, int line, int col);
 

@@ -1761,9 +1761,8 @@ Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
 			return Value::Float(n->val);
 		if (n->raw.empty())
 			return Value::Int((long long)n->val);
-		if (n->raw.length() >= 19)
-			return Value::BigInt(n->raw);
-		try {
+		try { // a literal that fits 64 bits is a plain int; only one that does not fit (stoll throws) is a BigInt
+
 			return Value::Int(std::stoll(n->raw));
 		} catch (...) {
 			return Value::BigInt(n->raw);

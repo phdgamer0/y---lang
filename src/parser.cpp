@@ -1013,7 +1013,7 @@ Expr *Parser::parsePrimary() {
 
 ValueType Parser::typeNameToValueType(const string &t, const Token &at) {
 	static const std::unordered_map<string, ValueType> names = {
-		{"int", ValueType::INT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
+		{"int", ValueType::INT}, {"bigint", ValueType::BIGINT}, {"float", ValueType::FLOAT}, {"bool", ValueType::BOOL},
 		{"string", ValueType::STRING}, {"str", ValueType::STRING}, {"list", ValueType::LIST},
 		{"dict", ValueType::DICT}, {"dictionary", ValueType::DICT}, {"set", ValueType::SET},
 		{"tuple", ValueType::TUPLE}, {"range", ValueType::RANGE}, {"vector", ValueType::VECTOR},
@@ -1911,7 +1911,7 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
-	out += typeName(base) + string("()");
+	out += (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)

@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 
 void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
@@ -107,7 +108,7 @@ void VM::markObject(HeapObject *obj) {
 		}
 	}
 
-void VM::gc_collect() {
+void VM::gcMarkRoots() {
 		HeapObject *curr = gc_head;
 		while (curr) {
 			curr->gc_marked = false;
@@ -134,6 +135,110 @@ void VM::gc_collect() {
 				markValue(f.singleCacheKey);
 			}
 		}
+	}
+
+namespace {
+// Destructors. An instance of a class with __destruct__ is tracked here (oldest first by sequence number) so the exit pass
+// can find the survivors. Leaked on purpose: it must outlive static destruction.
+std::unordered_map<InstanceObject *, unsigned long long> &destructibles() {
+	static auto *m = new std::unordered_map<InstanceObject *, unsigned long long>;
+	return *m;
+}
+unsigned long long destructSeq = 0;
+int destructorDepth = 0; // > 0 while a __destruct__ runs: no sweeping of the VM stacks from inside (they may be mid-resize)
+
+// run __destruct__ once on a live object; an error in it is shown as a Warning and goes no further
+void runDestructor(const Value &self) {
+	auto *inst = static_cast<InstanceObject *>(self.ref.get());
+	inst->destructed = true; // before the call: it can never run twice, even if the destructor resurrects the object
+	if (activeVMs.empty())
+		return;
+	VM *vm = activeVMs.front();
+	destructorDepth++;
+	try {
+		tryCastDunder(self, "__destruct__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+	} catch (LangError &e) {
+		try {
+			LangError w("Warning", "__destruct__ of " + inst->klass->name + " failed: " + e.type + ": " + e.message, -7000000, e.line, e.col);
+			w.file = e.file;
+			std::cout.flush();
+			renderDiagnostic(std::cerr, toDiagnostic(w, true), diagSourceText, diagSourceName);
+		} catch (...) {
+		}
+	} catch (...) {
+	}
+	destructorDepth--;
+}
+Value instanceValue(const std::shared_ptr<InstanceObject> &sp) {
+	Value v;
+	v.type = ValueType::INSTANCE;
+	v.ref = sp;
+	return v;
+}
+} // namespace
+
+void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++destructSeq; }
+
+// the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
+// runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
+InstanceObject::~InstanceObject() {
+	if (!needsDestruct)
+		return;
+	destructibles().erase(this);
+	if (destructed)
+		return;
+	auto stand = std::make_shared<InstanceObject>(klass, false);
+	stand->fields = std::move(fields);
+	runDestructor(instanceValue(stand));
+}
+
+void runExitDestructors() {
+	for (int round = 0; round < 100; round++) { // a destructor may create more destructible objects: they get their turn too
+		std::vector<std::pair<unsigned long long, std::shared_ptr<InstanceObject>>> live;
+		for (auto &kv : destructibles())
+			if (!kv.first->destructed)
+				if (auto sp = kv.first->weak_from_this().lock())
+					live.emplace_back(kv.second, sp);
+		if (live.empty())
+			return;
+		std::sort(live.begin(), live.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+		for (auto &entry : live)
+			if (!entry.second->destructed)
+				runDestructor(instanceValue(entry.second));
+	}
+}
+
+void VM::deleteInstance(const Value &v) {
+	auto *inst = static_cast<InstanceObject *>(v.ref.get());
+	if (inst->needsDestruct && !inst->destructed)
+		runDestructor(v);
+	// the caller's copy is one reference; any more are other variables/elements/fields: find them and make them NoType
+	if (v.ref.use_count() > 1 && destructorDepth == 0) {
+		gcKillTarget = inst;
+		gcMarkRoots();
+		gcKillTarget = nullptr;
+	}
+}
+
+void VM::gc_collect() {
+		gcMarkRoots();
+		// objects about to be freed as unreachable garbage: every destructor runs first, while all of them are still whole
+		// (a destructor may reach a sibling in the same cycle); then whatever they made reachable again is marked and kept
+		std::vector<Value> doomed;
+		for (HeapObject *c = gc_head; c; c = c->gc_next)
+			if (!c->gc_marked && c->type == ValueType::INSTANCE) {
+				auto *inst = static_cast<InstanceObject *>(c);
+				if (inst->needsDestruct && !inst->destructed)
+					if (auto sp = inst->weak_from_this().lock())
+						doomed.push_back(instanceValue(sp));
+			}
+		if (!doomed.empty()) {
+			for (size_t i = doomed.size(); i-- > 0;) // gc_head is the newest object: run oldest first
+				if (!static_cast<InstanceObject *>(doomed[i].ref.get())->destructed)
+					runDestructor(doomed[i]);
+			doomed.clear();
+			gcMarkRoots();
+		}
 		gc_cursor = gc_head;
 		while (gc_cursor) {
 			HeapObject *c = gc_cursor;
@@ -147,6 +252,7 @@ void VM::gc_collect() {
 // y-- spelling of a type, for error messages
 std::string typeSpecName(ValueType t) {
 	if (t == ValueType::CLASS) return "class";
+	if (t == ValueType::BIGINT) return "bigint()";
 	return std::string(typeName(t)) + (t == ValueType::NONE || t == ValueType::NOTYPE ? "" : "()");
 }
 // How well a value of type `got` fits a parameter type `want`: -1 no, else a score (exact 10).
@@ -155,7 +261,7 @@ int typeFitScore(ValueType want, ValueType got) {
 	if (want == got) return 10;
 	if (want == ValueType::FLOAT && got == ValueType::INT) return 5;
 	if (want == ValueType::FLOAT && got == ValueType::BOOL) return 3;
-	if (want == ValueType::INT && got == ValueType::BIGINT) return 8;
+	if (want == ValueType::BIGINT && got == ValueType::INT) return 5;
 	if (want == ValueType::INT && got == ValueType::BOOL) return 4;
 	return -1;
 }
@@ -175,8 +281,6 @@ bool coerceToType(Value &v, ValueType want) {
 		v = Value::Int((long long)v.asFloat());
 	else if (want == ValueType::INT && v.type == ValueType::BOOL)
 		v = Value::Int(v.bVal ? 1 : 0);
-	else if (want == ValueType::INT && v.type == ValueType::BIGINT)
-		return true;
 	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
 		v = Value::BigInt(v.asInt());
 	else
@@ -867,7 +971,30 @@ static std::string opTypeName(const Value &v) {
 	throw ValueError(msg, line, col);
 }
 
+// peek at the OP_CATCH chain a handler jumps to (OP_CATCH n types.. OP_JUMP_IF_FALSE hi lo ... OP_POP, next OP_CATCH ...)
+bool warningCaught(const LangError &w) {
+	Value err = errorInstance(w);
+	for (VM *vm : activeVMs)
+		for (const CallFrame &f : vm->frames)
+			for (const ExceptionHandler &h : f.handlerStack) {
+				if (!h.chunk || h.catchAddress < 0)
+					continue;
+				const uint8_t *p = h.chunk->code.data() + h.catchAddress;
+				while (*p == (uint8_t)OpCode::OP_CATCH) {
+					int n = p[1];
+					for (int i = 0; i < n; i++)
+						if (errorValueMatches(err, h.chunk->constants[p[2 + i]].asString()))
+							return true;
+					p += 2 + n; // now at OP_JUMP_IF_FALSE
+					p += 3 + ((p[1] << 8) | p[2]) + 1; // its target is the OP_POP before the next catch
+				}
+			}
+	return false;
+}
+
 void printWarning(const LangError &w) {
+	if (warningCaught(w))
+		throw w;
 	std::cerr << "\033[1;36m" << w.type << ": " << w.message << "\033[0m\n";
 }
 
@@ -1608,8 +1735,8 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 static bool baseFits(ValueType have, ValueType want) {
 	if (want == ValueType::NOTYPE || have == want)
 		return true;
-	if (want == ValueType::INT)
-		return have == ValueType::BIGINT;
+	if (want == ValueType::BIGINT) // int() is limited to machine integers: only bigint() takes a BigInt
+		return have == ValueType::INT;
 	if (want == ValueType::FLOAT) // an int is accepted where a float is declared, as for params
 		return have == ValueType::INT || have == ValueType::BIGINT;
 	if (want == ValueType::FUNCTION)
@@ -1695,7 +1822,7 @@ static string describeValue(const Value &v, int depth = 0) {
 		prefix = "@";
 		x = *x.get_ptr_safe();
 	}
-	string out = prefix + typeName(x.type) + "()";
+	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : typeName(x.type)) + "()";
 	const vector<Value> *seq = nullptr;
 	vector<Value> tmp;
 	if (x.type == ValueType::LIST)
