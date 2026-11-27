@@ -8,5 +8,5 @@ error[ValueError]: from compiled
   = called from:
       main() at bugfix_transpiler_files.Y:7:4
 
-Program crashed with exit code -3050000
+Program crashed: error code -3050000, process exit status 1
 rc=1

@@ -568,27 +568,6 @@ struct Linter {
 			}
 			break;
 		}
-		case StmtType::IMPORT: { // inside a function: the names exist from here on
-			auto im = static_cast<ImportStmt *>(s);
-			for (auto &sym : im->symbols) {
-				if (sym == "*")
-					dynamicNames = true;
-				importedNames.insert(sym);
-				declare(sym, s->line, s->col, false);
-			}
-			if (im->symbols.empty() && im->libName == "Vector")
-				declare("vector", s->line, s->col, false); // `import Vector` brings in vector()
-			if (im->symbols.empty()) {
-				string lib = im->libName;
-				size_t slash = lib.find_last_of("/\\");
-				if (slash != string::npos)
-					lib = lib.substr(slash + 1);
-				if (lib.size() > 4 && lib.compare(lib.size() - 4, 4, ".ymm") == 0)
-					lib = lib.substr(0, lib.size() - 4);
-				declare(lib, s->line, s->col, false);
-			}
-			break;
-		}
 		case StmtType::MULTI_LET: {
 			auto ml = static_cast<MultiLetStmt *>(s);
 			for (auto v : ml->values)
@@ -789,8 +768,12 @@ struct Linter {
 			auto im = static_cast<ImportStmt *>(s);
 			if (scopes.empty())
 				break; // top-level imports were collected up front
-			for (auto &sym : im->symbols)
+			for (auto &sym : im->symbols) {
+				if (sym == "*")
+					dynamicNames = true;
+				importedNames.insert(sym);
 				declare(sym, s->line, s->col, false);
+			}
 			string lib = libShortName(im->libName);
 			declare(lib, s->line, s->col, false);
 			if (lib == "Vector")

@@ -8,5 +8,5 @@ error[CircularImportError]: Circular import detected: bugfix_imports_mod_c.Y
   = called from:
       <top level> at bugfix_imports_mod_c.Y:2  (x2)
 
-Program crashed with exit code -3200200
+Program crashed: error code -3200200, process exit status 1
 rc=1

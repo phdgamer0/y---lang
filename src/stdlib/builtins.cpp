@@ -164,6 +164,8 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 			body = string(pad, fill) + body;
 	}
 	return body;
+}
+
 // whole text must be one integer (surrounding blanks allowed): "12abc", "1.9" and "" are not
 static bool parseWholeInt(const std::string &text, Value &out) {
 	size_t b = text.find_first_not_of(" \t\n\r\v\f");
