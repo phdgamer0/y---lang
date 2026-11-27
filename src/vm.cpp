@@ -524,7 +524,7 @@ void VM::run(Chunk &chunk) {
 							for (auto &pv : newClassObj->parents)
 								names += (names.empty() ? "" : ", ") + static_cast<ClassObject *>(pv.ref.get())->name;
 							throw TypeError("Cannot create class '" + name + "': inconsistent method resolution order for its parents (" + names + ")", line, col)
-								.help("list a class before the classes that inherit from it only if it comes later in the other parents; e.g. `inherits Child, Parent`, not `inherits Parent, Child`");
+								.help("list the more specific class first: `inherits Child, Parent`, not `inherits Parent, Child`");
 						}
 						for (auto *anc : newClassObj->mro) {
 							if (anc != newClassObj && (anc->hasFieldInit || anc->inheritsFieldInit))
