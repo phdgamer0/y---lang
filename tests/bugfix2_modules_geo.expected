@@ -1,0 +1,9 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix2_modules_geo.Y:2:1
+  |
+2 | let const SIDES = 4
+  | ^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: bugfix2_modules_geo.Y (1 warning)
+rc=0

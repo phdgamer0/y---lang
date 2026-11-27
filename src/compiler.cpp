@@ -229,10 +229,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				addLocal(modName);
 			} else {
 				emitIdentifier(OpCode::OP_DEFINE_VAR, modName, imp->line, 0);
-				chunk->write(0, imp->line, 0);
+				chunk->write(1, imp->line, 0); // the module name is a constant
 			}
 			if (isCompileOnly && interp) {
-				if (interp->modules.find(imp->libName) != interp->modules.end()) {
+				if (interp->env->existsLocal(modName) && interp->env->vars.at(modName).isConst) {
+					// the same module imported again: already registered
+				} else if (interp->modules.find(imp->libName) != interp->modules.end()) {
 					interp->modules[imp->libName](interp->env, {});
 				} else if (interp->modules.find(modName) != interp->modules.end()) {
 					interp->modules[modName](interp->env, {});

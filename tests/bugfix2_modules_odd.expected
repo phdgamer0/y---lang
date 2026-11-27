@@ -1,0 +1,21 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix2_modules_odd.Y:2:1
+  |
+2 | import "bugfix2_modules_even.Y"
+  | ^^^^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: bugfix2_modules_odd.Y (1 warning)
+error[CircularImportError]: Circular import detected: bugfix2_modules_even.Y
+ --> bugfix2_modules_odd.Y:2
+  |
+2 | import "bugfix2_modules_even.Y"
+  | ^^^^^^
+  = note: CircularImportError (code -3200200): modules import each other in a cycle
+  = help: a module cannot import (directly or through others) a module that is still being loaded
+  = called from:
+      <top level> at bugfix2_modules_even.Y:2
+      <top level> at bugfix2_modules_odd.Y:2
+
+Program crashed: error code -3200200, process exit status 1
+rc=1

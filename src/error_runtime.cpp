@@ -175,6 +175,8 @@ Registry &registry() {
 void initErrorFields(InstanceObject *inst) {
 	inst->fields["message"] = Value::String("");
 	inst->fields["code"] = Value::Int(defaultCode(inst->klass));
+	inst->fields["line"] = Value::Int(0); // set when thrown; 0 before, like a built-in unthrown error
+	inst->fields["col"] = Value::Int(0);
 }
 
 ClassObject *builtinClass(const string &name) {

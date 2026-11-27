@@ -10,6 +10,13 @@
 #include <dlfcn.h>
 #endif
 
+// libstdc++ sometimes reports the wrong reason (a leading '*' says "Mismatched '(' and ')'"): trust only what the pattern shows
+static string regexMessage(const string &pattern, const std::regex_error &e) {
+	if (e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == string::npos)
+		return "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')";
+	return string("Regex error: ") + e.what();
+}
+
 void Interpreter::registerRegexModule() {
 
 #ifndef _WIN32
@@ -60,7 +67,7 @@ void Interpreter::registerRegexModule() {
 				std::regex re(pattern);
 				return Value::Bool(std::regex_match(subject, re));
 			} catch (const std::regex_error &e) {
-				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
+				throw RuntimeError(regexMessage(pattern, e), l, c);
 			}
 		}, "pattern:s, subject:a");
 
@@ -81,7 +88,7 @@ void Interpreter::registerRegexModule() {
 				}
 				return Value::List({});
 			} catch (const std::regex_error &e) {
-				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
+				throw RuntimeError(regexMessage(pattern, e), l, c);
 			}
 		}, "pattern:s, subject:a");
 
@@ -102,7 +109,7 @@ void Interpreter::registerRegexModule() {
 				}
 				return Value::List(results);
 			} catch (const std::regex_error &e) {
-				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
+				throw RuntimeError(regexMessage(pattern, e), l, c);
 			}
 		}, "pattern:s, subject:a");
 
@@ -117,7 +124,7 @@ void Interpreter::registerRegexModule() {
 				string result = std::regex_replace(subject, re, repl);
 				return Value::String(result);
 			} catch (const std::regex_error &e) {
-				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
+				throw RuntimeError(regexMessage(pattern, e), l, c);
 			}
 		}, "pattern:s, subject:a, replacement:s");
 

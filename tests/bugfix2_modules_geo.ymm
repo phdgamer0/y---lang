@@ -1,0 +1,4 @@
+~ helper module for bugfix2_modules_*.ymm: not run on its own
+let const SIDES = 4
+let count = 1
+define function area(w, h): { return w * h }

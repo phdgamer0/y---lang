@@ -1,0 +1,29 @@
+import Os
+import FileStream
+import Regex
+
+define class Quiet: inherits Error: {
+   #public:
+      define function __construct__(): { }
+   #private:
+   #protected:
+}
+define function main(): {
+   let dir = Os.Cwd()
+   Os.MkDir("bugfix2_io_dir")
+   Os.Make("bugfix2_io_dir", "a.txt")
+   try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { print("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
+   try: { Os.Remove("bugfix2_io_dir") } catch IOError as e do: { print("IOError", Os.IsDir("bugfix2_io_dir")) }
+   let f = FileStream.Open("bugfix2_io_dir/a.txt")
+   try: { f.ReadLines("x") } catch TypeError as e do: { print("TypeError", e.message) }
+   try: { f.Write("a", "b") } catch TypeError as e do: { print("TypeError", e.message) }
+   f.Write("a", true)
+   print(f.ReadLines(true))
+   f.Close()
+   f.Close()
+   print(f.IsOpen())
+   Os.RmDir("bugfix2_io_dir", true)
+   try: { Regex.match("*", "x") } catch Error as e do: { print(e.message) }
+   let q = Quiet()
+   print(q.line, q.col)
+}

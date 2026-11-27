@@ -136,6 +136,9 @@ void Interpreter::registerIoModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Remove() expects 1 argument (path)", l, c);
 			string path = valueToString(args[0]);
+			std::error_code isdirEc;
+			if (fs::is_directory(path, isdirEc))
+				throw IOError("cannot remove '" + path + "': is a directory (use Os.RmDir)", l, c);
 			if (std::remove(path.c_str()) != 0)
 				ioFail(errno, "cannot remove", path, l, c);
 			return Value::None();
@@ -193,6 +196,8 @@ void Interpreter::registerIoModules() {
 			bool recursive = (args.size() == 2) ? args[1].asBool() : false;
 			if (!fs::exists(path))
 				throw FileNotFoundError("Directory not found: " + path, l, c);
+			if (!fs::is_directory(path))
+				throw IOError("cannot remove '" + path + "': not a directory (use Os.Remove for a file)", l, c);
 			if (recursive)
 				fs::remove_all(path);
 			else

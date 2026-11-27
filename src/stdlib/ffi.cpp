@@ -198,6 +198,12 @@ void Interpreter::registerFfi() {
 			cpp << "    return Value::Tuple({CppToValue(p.first), CppToValue(p.second)});\n";
 			cpp << "}\n\n";
 
+			// a template, so the branch for the other kind of body is discarded (a body without `return` is void)
+			cpp << "template<typename F> Value y_invoke(F&& f) {\n";
+			cpp << "    if constexpr (std::is_void_v<decltype(f())>) { f(); return Value::None(); }\n";
+			cpp << "    else return CppToValue(f());\n";
+			cpp << "}\n\n";
+
 			cpp << "extern \"C\" {\n";
 			cpp << "#ifdef _WIN32\n__declspec(dllexport)\n#endif\n";
 			cpp << "Value y_macro_exec(Value* args_array) {\n";
@@ -214,13 +220,7 @@ void Interpreter::registerFfi() {
 			cpp << "\n    auto user_logic = [&]() {\n";
 			cpp << "        " << user_code << "\n";
 			cpp << "    };\n\n";
-			cpp << "    using RetType = decltype(user_logic());\n";
-			cpp << "    if constexpr (std::is_same_v<RetType, void>) {\n";
-			cpp << "        user_logic();\n";
-			cpp << "        return Value::None();\n";
-			cpp << "    } else {\n";
-			cpp << "        return CppToValue(user_logic());\n";
-			cpp << "    }\n";
+			cpp << "    return y_invoke(user_logic);\n";
 			cpp << "}\n}\n";
 			std::string current_dir = std::filesystem::current_path().string();
 			std::string hash_str = std::to_string(std::hash<std::string>{}(cache_key));
