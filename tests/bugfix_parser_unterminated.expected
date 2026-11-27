@@ -1,0 +1,16 @@
+error[UnterminatedLiteralError]: string is never closed
+ --> bugfix_parser_unterminated.Y:4:10
+  |
+4 |    print("never closed)
+  |          ^^^^^^^^^^^^^^
+  = help: add the closing " at the end of the text
+
+error[SyntaxError]: Expected ')' to close the call
+ --> bugfix_parser_unterminated.Y:5:1
+  |
+5 | }
+  | ^ found '}'
+  = help: add ')' before '}'
+
+error: could not compile bugfix_parser_unterminated.Y (2 errors)
+rc=1
