@@ -11,7 +11,7 @@ insert(index, val) -> list()      - Inserts a value before the specified index.
 pop([index]) -> any               - Removes and returns the element at the specified index. Defaults to the last element.
 remove(val) -> none()             - Removes the first occurrence of the specified value.
 clear() -> list()                 - Removes all elements from the list.
-extend(iterable) -> list()        - Appends all elements from another list, set, or range.
+extend(iterable) -> list()        - Appends all elements from another list, set, tuple, vector or range (in place).
 
 ────────────────────────────────────────────────────────────────────────────
 CAPACITY & MEMORY
@@ -42,10 +42,10 @@ average() -> float()              - Returns the arithmetic mean of all numeric e
 UTILITIES
 ────────────────────────────────────────────────────────────────────────────
 sample(k) -> list()               - Returns a list of k randomly sampled distinct elements.
-flatten() -> list()               - Recursively flattens nested lists into a single 1D list.
+flatten() -> list()               - Recursively flattens nested lists into a single 1D list, in place.
 chunk(size) -> list()             - Splits the list into smaller sub-lists of the given size.
 rotate(n) -> list()               - Rotates the list elements by n positions (positive = right, negative = left).
-unique() -> list()                - Removes duplicate elements from the list.
+unique() -> list()                - Removes duplicate elements from the list, in place.
 join([sep=""]) -> string()        - Joins the string representation of all elements, separated by sep.
 fill(val, [count]) -> list()      - Fills the list with copies of val. If count is given, replaces contents with `count` copies.
 

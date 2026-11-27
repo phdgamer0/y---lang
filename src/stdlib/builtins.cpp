@@ -470,8 +470,14 @@ void Interpreter::registerBuiltins() {
 				return Value::List(static_cast<TupleObject *>(src.ref.get())->elements);
 			if (src.type == ValueType::VECTOR)
 				return Value::List(static_cast<VectorObject *>(src.ref.get())->elements);
-			if (src.type == ValueType::LIST)
+			if (src.type == ValueType::LIST) {
+				if (src.isConst) { // inner containers of a const list must not become writable through the copy
+					Value cp = deepCopy(src);
+					cp.isConst = false;
+					return cp;
+				}
 				return Value::List(static_cast<ListObject *>(src.ref.get())->elements);
+			}
 			if (src.type == ValueType::STRING) {
 				std::vector<Value> chars;
 				for (char ch : src.asString())
@@ -743,6 +749,8 @@ void Interpreter::registerBuiltins() {
 		} else if (v.type == ValueType::DICT) {
 			auto *d = static_cast<DictObject *>(v.ref.get());
 			return Value::Int(d->items.size());
+		} else if (v.type == ValueType::PAIRED) {
+			return Value::Int(static_cast<PairedObject *>(v.ref.get())->pairs.size());
 		} else if (v.type == ValueType::RANGE) {
 				return Value::Int(rangeLength(static_cast<RangeObject *>(v.ref.get())));
 		} else {
@@ -795,6 +803,16 @@ void Interpreter::registerBuiltins() {
 		for (const auto &arg : args)
 			add(arg);
 		return total;
+	}),
+		false);
+	env->set("__forref_check", Value::Native([](const vector<Value> &args, int l, int c) {
+		const Value *v = &args[0];
+		while (v->type == ValueType::REFERENCE && v->get_ptr_safe())
+			v = v->get_ptr_safe();
+		if (v->type == ValueType::DICT)
+			throw OwnershipError("Cannot loop over the keys of a dictionary by reference", l, c)
+				.help("a single loop variable gets the keys, which cannot be changed in place; write `for k, @v in d` to change the values");
+		return args[0];
 	}),
 		false);
 	env->set("pair", Value::Native([this](const vector<Value> &args, int l, int c) {

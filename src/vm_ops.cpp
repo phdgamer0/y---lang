@@ -541,6 +541,26 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			else if (!coerceToType(v, p.type))
 				throw typeMismatch(p, v);
 		};
+		{ // keywords first: a repeated one, or one that names no parameter, is reported before anything is bound
+			bool hasKwargs = false;
+			for (const auto &p : function->params)
+				hasKwargs |= p.isKwargs;
+			std::unordered_set<std::string> seen;
+			for (auto &pa : providedArgs) {
+				if (!isKwPack(pa))
+					continue;
+				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs) {
+					const std::string kn = entry.first.asString();
+					if (!seen.insert(kn).second)
+						throw TooManyArgumentsError("Argument '" + kn + "' given twice", line, col);
+					bool known = hasKwargs;
+					for (const auto &p : function->params)
+						known |= !p.isKwargs && !p.isVariadic && p.name == kn;
+					if (!known)
+						throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + function->name + "'", line, col);
+				}
+			}
+		}
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();

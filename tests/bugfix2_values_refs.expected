@@ -1,0 +1,27 @@
+[[1], [2]] [[1, 2], [2]]
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Cannot delete key zz: it is not in the dictionary
+Cannot delete index 10: the list has 2 elements
+Cannot delete from a const list()
+Cannot delete an element of a tuple() (it cannot change)
+Cannot delete 'missing': P has no field 'missing'
+NoType
+NoType {"k" : 3, "j" : 2}
+[2, 4, 6]
+Cannot loop over the keys of a dictionary by reference
+{"k" : 13, "j" : 12}
+Key zz is not in the dictionary
+caught Using a value smaller than the length of the container might cause loss of data...
+[1, 2]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1, 2]
+RuntimeWarning: reserve() has no effect: the container already has at least the requested capacity
+Argument 'a' given twice
+Argument 'a' given twice (by position and by keyword)
+Unknown keyword argument 'depth' for 'box'
+<-1, 2, -1>
+The cross product is only defined for 2D and 3D vectors
+3.0 -2.0
+Program finished successfully in X seconds with code 0
+rc=0

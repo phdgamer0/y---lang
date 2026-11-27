@@ -111,7 +111,9 @@ void Interpreter::registerMathModules() {
 		define("Cbrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Cbrt() expects 1 argument (num)", l, c);
-			return Value::Float(std::cbrt(valueToFloat(args[0], l, c)));
+			double x = valueToFloat(args[0], l, c), r = std::cbrt(x);
+			double n = std::nearbyint(r); // glibc's cbrt(27) is 3.0000000000000004: snap exact cubes
+			return Value::Float(n * n * n == x ? n : r);
 		}, "x:a");
 		define("Sgn", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

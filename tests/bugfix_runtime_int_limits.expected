@@ -1,5 +1,5 @@
 9223372036854775807 -9223372036854775808 18446744073709551615
-:= Cannot change type of locked variable: it holds int(), got bigint()
+:= Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
 9223372036854775808 9223372036854775807 0
 assign Type mismatch for 't': expected int(), got bigint()
 compound Type mismatch for 't': expected int(), got bigint()
@@ -9,7 +9,7 @@ big value Type mismatch for 'w': expected int(), got bigint()
 9223372030926249001
 9223372037000250000
 param value Type mismatch for 'x': expected int(), got bigint()
-param grow Cannot change type of locked variable: it holds int(), got bigint()
+param grow Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
 9223372036854775807
 return Return type mismatch in 'ret_big': expected int(), got bigint()
 field Cannot change type of locked field 'f': it holds int(), got bigint()

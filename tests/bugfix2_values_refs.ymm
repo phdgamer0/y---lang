@@ -1,0 +1,55 @@
+~ values: delete messages, dict-entry references stay dead, for @v in dict, const list copy, resize/reserve, keyword checks, cross, Cbrt
+import Math
+import Vector
+define class P: {
+   #public:
+      define function __construct__(): { let self.x = 1 }
+   #protected:
+   #private:
+}
+define function k(a, b = 2, **extra): { return extra }
+define function box(width, height, depth0 = 1): { return 1 }
+define function main(): {
+   let const objs = [[1], [2]]
+   let cp = list(objs)
+   cp[0].append(2)
+   print(objs, cp)
+   let a := 9223372036854775807
+   try: { a += 1 } catch TypeError as e do: { print(e.message) }
+   try: { a = a + 1 } catch TypeError as e do: { print(e.message) }
+   let d = {"k": 1, "j": 2}
+   try: { delete d["zz"] } catch KeyError as e do: { print(e.message) }
+   let xs = [1, 2]
+   try: { delete xs[10] } catch IndexError as e do: { print(e.message) }
+   let const cl = [1, 2]
+   try: { delete cl[0] } catch ConstError as e do: { print(e.message) }
+   let tp = (1, 2)
+   try: { delete tp[0] } catch ConstError as e do: { print(e.message) }
+   let o = P()
+   try: { delete o.missing } catch AttributeError as e do: { print(e.message) }
+   let r = @d["k"]
+   delete d["k"]
+   print(r)
+   d["k"] = 3
+   print(r, d)
+   let ys = [1, 2, 3]
+   for @v in ys do: { v = v * 2 }
+   print(ys)
+   try: { for @v in d do: { print(v) } } catch OwnershipError as e do: { print(e.message) }
+   for key, @v in d do: { v = v + 10 }
+   print(d)
+   try: { d.pop("zz") } catch KeyError as e do: { print(e.message) }
+   let l = [1, 2, 3, 4, 5]
+   try: { l.resize(2) } catch Warning as w do: { print("caught", w.message) }
+   print(l)
+   let l2 = [1, 2, 3, 4, 5]
+   l2.resize(2)
+   print(l2)
+   l2.reserve(1)
+   try: { k(**{"a": 1}, a = 2) } catch TooManyArgumentsError as e do: { print(e.message) }
+   try: { k(1, a = 2) } catch TooManyArgumentsError as e do: { print(e.message) }
+   try: { box(1, depth = 3) } catch UnknownArgumentError as e do: { print(e.message) }
+   print(vector(1, 2, 3).cross(vector(2, 3, 4)))
+   try: { print(vector(1).cross(vector(2))) } catch ValueError as e do: { print(e.message) }
+   print(Math.Cbrt(27), Math.Cbrt(-8))
+}

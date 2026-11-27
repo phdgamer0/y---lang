@@ -511,6 +511,8 @@ void VM::run(Chunk &chunk) {
 				throw ConstError("Cannot assign to const variable",
 					line, col);
 			if (slotVal.isLocked && slotVal.type != newVal.type && !(slotVal.type == ValueType::BIGINT && newVal.type == ValueType::INT)) {
+				if (slotVal.type == ValueType::INT && newVal.type == ValueType::BIGINT)
+					throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 				throw TypeError(
 					"Cannot change type of locked variable: it holds " + typeSpecName(slotVal.type) + ", got " + typeSpecName(newVal.type), line, col);
 			}
@@ -942,6 +944,9 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t nameIdx = *ip++;
 						string name = currentChunk->constants[nameIdx].asString();
+						const bool mustExist = !name.empty() && name[0] == '\x01'; // `delete obj.f` marks the name
+						if (mustExist)
+							name.erase(0, 1);
 						Value obj = pop();
 						const bool refConst = isConstView(obj);
 						std::shared_ptr<HeapObject> lifeline = obj.ref;
@@ -957,6 +962,8 @@ void VM::run(Chunk &chunk) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							checkFieldAccess(instance->klass, name, line, col);
 							if (instance->fields.find(name) == instance->fields.end()) {
+								if (mustExist)
+									throw AttributeError("Cannot delete '" + name + "': " + instance->klass->name + " has no field '" + name + "'", line, col);
 								instance->fields[name] = Value::None();
 							}
 							stack.push_back(Value::FromExisting(std::make_shared<PropRefObject>(std::static_pointer_cast<InstanceObject>(obj.ref), name), ValueType::REFERENCE));
@@ -4052,7 +4059,7 @@ void VM::run(Chunk &chunk) {
 							throw ConstError("Cannot delete a const value", line, col);
 						if (auto *dr = dynamic_cast<DictRefObject *>(refVal.ref.get())) { // `delete d[k]` removes the key
 							if (dr->dict)
-								dr->dict->items.erase(dr->key);
+								{ dr->dict->items.erase(dr->key); ++dr->dict->gen; }
 							stack.push_back(Value::None());
 							refVal = Value::NoType(); // release by hand: DISPATCH() skips destructors
 							DISPATCH();
