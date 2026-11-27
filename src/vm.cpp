@@ -506,6 +506,7 @@ void VM::run(Chunk &chunk) {
 		try {
 			OpCode instruction;
 #ifdef USE_COMPUTED_GOTOS
+		dispatch_scoped: // a plain goto runs the destructors of the locals it leaves; `goto *table[..]` does not
 			DISPATCH();
 #else
 		loop_start:
@@ -658,7 +659,7 @@ void VM::run(Chunk &chunk) {
 								userDefined = userDefined || c->methods.count(name) || c->staticFields.count(name);
 							if (!userDefined && reflectProperty(obj, name, reflected)) { // a member of that name in the class shadows the built-in view
 								push(reflected);
-								DISPATCH();
+								DISPATCH_SCOPED();
 							}
 						}
 						if (!userDefined && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
@@ -1483,7 +1484,7 @@ void VM::run(Chunk &chunk) {
 							if (val.isConst)
 								stack.back().isConst = true;
 						} else
-							push(val);
+							stack.push_back(val); // inline: VM::push is a call per local read
 					}
 					DISPATCH();
 				}
@@ -1590,7 +1591,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_INC_LOCAL) : {
 					{
-						uint8_t slot = *ip++;
+						uint8_t *slotp = ip;
+						uint8_t slot = *slotp; // ip moves once, at the end: a read-modify-write of the spilled ip is a store-forwarding stall on the hot path
 						int idx = frame->basePointer + slot;
 						if (isCTLE && stack[idx].type == ValueType::NOTYPE) {
 							throw CTLEAbort();
@@ -1606,11 +1608,11 @@ void VM::run(Chunk &chunk) {
 						// the SET_LOCAL_POP the compiler put after this instruction only stores results of the general path
 						if (target->type == ValueType::INT && target->iVal != LLONG_MAX) {
 							target->iVal++;
-							ip += 2;
+							ip = slotp + 3;
 						} else if (target->type == ValueType::FLOAT) {
 							target->fVal++;
-							ip += 2;
-						} else if (target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
+							ip = slotp + 3;
+						} else if (ip++, target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
 							Value self = *target;
 							Value one = Value::Int(1);
 							if (!invokeInplaceDunder(self, one, "__increment__", line, col, true) && !invokeInplaceDunder(self, one, "__plus_eq__", line, col) &&
@@ -2474,7 +2476,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__xor__", "__r_xor__", line, col))
-							DISPATCH();
+							DISPATCH_SCOPED();
 						stack.push_back(Value::Bool(a.isTruthy() != b.isTruthy()));
 					}
 					DISPATCH();
@@ -2484,7 +2486,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nxor__", "__r_nxor__", line, col))
-							DISPATCH();
+							DISPATCH_SCOPED();
 						stack.push_back(Value::Bool(a.isTruthy() == b.isTruthy()));
 					}
 					DISPATCH();
@@ -2494,7 +2496,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nand__", "__r_nand__", line, col))
-							DISPATCH();
+							DISPATCH_SCOPED();
 						stack.push_back(Value::Bool(!(a.isTruthy() && b.isTruthy())));
 					}
 					DISPATCH();
@@ -2504,7 +2506,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (invokeBinaryDunder(a, b, "__nor__", "__r_nor__", line, col))
-							DISPATCH();
+							DISPATCH_SCOPED();
 						stack.push_back(Value::Bool(!(a.isTruthy() || b.isTruthy())));
 					}
 					DISPATCH();
@@ -2521,7 +2523,7 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						if (v.type == ValueType::INSTANCE) {
 							if (invokeUnaryDunder(v, "__invert__", line, col))
-								DISPATCH();
+								DISPATCH_SCOPED();
 							throw TypeError("Unsupported operand type for !!: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __invert__ in the class");
 						}
@@ -2542,7 +2544,7 @@ void VM::run(Chunk &chunk) {
 							v = *v.get_ptr_safe();
 						if (v.type == ValueType::INSTANCE) {
 							if (invokeUnaryDunder(v, "__negative__", line, col))
-								DISPATCH();
+								DISPATCH_SCOPED();
 							throw TypeError("Unsupported operand type for unary -: " + static_cast<InstanceObject *>(v.ref.get())->klass->name, line, col)
 								.help("define __negative__ in the class");
 						}
@@ -3259,11 +3261,18 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SHALLOW_COPY) : {
 					{
+						{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
+							Value &top = stack.back();
+							if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
+								top.isConst = top.isLocked = false;
+								DISPATCH();
+							}
+						}
 						Value v = pop();
 						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
 							stack.push_back(v);
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						if (!invokeUnaryDunder(v, "__copy__", line, col)) {
 							if (v.type == ValueType::INSTANCE ||
@@ -3415,7 +3424,7 @@ void VM::run(Chunk &chunk) {
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);
-									DISPATCH();
+									DISPATCH_SCOPED();
 								}
 								if (!index.isNumber())
 									throw TypeError("List index must be a number", line,
@@ -3851,7 +3860,7 @@ void VM::run(Chunk &chunk) {
 							if (dr->dict)
 								dr->dict->items.erase(dr->key);
 							stack.push_back(Value::None());
-							DISPATCH();
+							DISPATCH_SCOPED();
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();

@@ -122,6 +122,11 @@ else()
     add_library(ylang_core SHARED ${CORE_SOURCES})
 endif()
 set_target_properties(ylang_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# GCC's SLP vectoriser turns the shared_ptr counts (1, 1) built all over VM::run into one hoisted vector constant that is
+# re-stored on every instruction dispatch (~5% of a tight loop); the interpreter loop has nothing to vectorise
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_source_files_properties(src/vm.cpp PROPERTIES COMPILE_OPTIONS "-fno-tree-vectorize")
+endif()
 target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_SOURCE_DIR}/include)
 
 add_executable(ymm src/yrun.cpp)

@@ -101,8 +101,11 @@ struct ByteCodeCompiler {
 		instruction = static_cast<OpCode>(*ip++);                         \
 		goto *dispatch_table[static_cast<size_t>(instruction)];           \
 	} while (false)
+// for an early exit from a block that still holds a Value / string / vector: a computed goto would skip its destructor and leak it
+#define DISPATCH_SCOPED() goto dispatch_scoped
 #else
 #define DISPATCH() goto loop_start
+#define DISPATCH_SCOPED() goto loop_start
 #endif
 // Helper: Attempts to synchronously execute a native dunder method.
 // Returns a pair: <bool found, Value result>
