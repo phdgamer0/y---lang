@@ -259,6 +259,14 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << valueToString(*(v.get_ptr_safe()));
 		break;
 	}
+	case ValueType::FUNCTION: {
+		const string &fname = static_cast<FunctionObject *>(v.ref.get())->name;
+		std::cout << "<function" << (fname.empty() ? "" : " " + fname) << ">";
+		break;
+	}
+	case ValueType::NATIVE_FUNCTION:
+		std::cout << "<native function>";
+		break;
 
 	default:
 		std::cout << "<"

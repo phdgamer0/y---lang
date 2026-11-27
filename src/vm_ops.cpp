@@ -121,6 +121,9 @@ void VM::gc_collect() {
 			markBuiltinClasses(*vm);
 			for (auto &m : loadedModules)
 				markEnv(m->env.get());
+			for (auto &g : vm->globalsStack)
+				markEnv(g.get());
+			markEnv(vm->homeGlobals.get());
 			for (auto &f : vm->frames) {
 				if (f.function)
 					markObject(f.function);
@@ -147,7 +150,8 @@ void VM::gc_collect() {
 static inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
 	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
 	if (want && want != vm.globals) {
-		nf.savedGlobals = vm.globals;
+		nf.switchedGlobals = true;
+		vm.globalsStack.push_back(std::move(vm.globals));
 		vm.globals = want;
 	}
 }

@@ -3650,8 +3650,10 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 							int returnSlot = frame->basePointer;
-							if (frame->savedGlobals)
-								globals = std::move(frame->savedGlobals);
+							if (frame->switchedGlobals) {
+								globals = std::move(globalsStack.back());
+								globalsStack.pop_back();
+							}
 							frames.pop_back();
 							if (frames.empty()) {
 								stack.push_back(result);
@@ -3681,6 +3683,10 @@ void VM::run(Chunk &chunk) {
 #endif
 			}
 		} catch (LangError &e) {
+			if (e.line == 0) { // thrown by code that does not know the position (Env::set, a stdlib loader): this instruction
+				e.line = line;
+				e.col = col;
+			}
 			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
 				std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
 			} else {
@@ -3704,9 +3710,13 @@ void VM::run(Chunk &chunk) {
 					}
 					throw;
 				}
+				size_t switched = 0; // frames dropped here that had switched globals: the outermost one's caller is where the handler runs
 				for (size_t i = frames.size(); i-- > handlerFrame + 1;)
-					if (frames[i].savedGlobals)
-						globals = frames[i].savedGlobals; // innermost first: the outermost saved one wins
+					switched += frames[i].switchedGlobals;
+				if (switched) {
+					globals = std::move(globalsStack[globalsStack.size() - switched]);
+					globalsStack.resize(globalsStack.size() - switched);
+				}
 				frames.resize(handlerFrame + 1);
 				frame = &frames.back();
 				ExceptionHandler h = frame->handlerStack.back();

@@ -6,7 +6,7 @@ PURPOSE: Pseudo-random number generation.  The module uses a Mersenne
 
 Import examples:
     import Random
-    from Random import RandFloat, RandChoice, Shuffle, Sample
+    import RandFloat, RandChoice, Shuffle, Sample from Random
 
 ────────────────────────────────────────────────────────────────────────────
 NAME

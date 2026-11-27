@@ -4,6 +4,7 @@ import System
 import Time
 import Random
 import Regex
+import Math
 define function main(): {
    ~ wrong argument counts and types are errors a program can catch, never crashes
    try: { Os.IsDir() } catch MissingArgumentError as e do: { print("missing:", e.message) }
@@ -20,6 +21,11 @@ define function main(): {
    try: { Time.Format(0) } catch MissingArgumentError do: { print("Format()") }
    try: { Regex.match("a") } catch MissingArgumentError as e do: { print("missing:", e.message) }
    try: { Regex.match(5, "a") } catch TypeError do: { print("Regex type") }
+   try: { Math.Sqrt() } catch MissingArgumentError as e do: { print("missing:", e.message) }
+   try: { Math.Sqrt(1, 2) } catch TooManyArgumentsError do: { print("Sqrt(1, 2)") }
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { print(e.message) }
+   try: { Math.ConvertToBase(12, 10, 2) } catch TypeError do: { print("ConvertToBase(12, ...)") }
+   print(Math.ConvertToBase("ff", 16, 2))
    ~ failing file-system calls raise catchable errors
    try: { Os.FileSize("/no/such/file") } catch FileNotFoundError do: { print("FileSize: FileNotFoundError") }
    try: { Os.Remove("/no/such/file") } catch FileNotFoundError do: { print("Remove: FileNotFoundError") }

@@ -12,6 +12,11 @@ missing: Time.Sleep() is missing the argument 'milliseconds'
 Format()
 missing: Regex.match() is missing the argument 'subject'
 Regex type
+missing: Math.Sqrt() is missing the argument 'x'
+Sqrt(1, 2)
+ConvertToBase(): '12' is not a valid base-2 number
+ConvertToBase(12, ...)
+11111111
 FileSize: FileNotFoundError
 Remove: FileNotFoundError
 Make: FileNotFoundError

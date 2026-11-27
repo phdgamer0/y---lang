@@ -6,7 +6,7 @@ PURPOSE: Process-level utilities — exit the interpreter, read command-line
 
 Import examples:
     import System
-    from System import Exit, Args, Platform
+    import Exit, Args, Platform from System
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
@@ -142,7 +142,7 @@ DESCRIPTION
       "blue"    -> ESC[34m
       "magenta" -> ESC[35m
       "cyan"    -> ESC[36m
-      "white"   -> ESC[37m  (also the default for unknown names)
+      "white"   -> ESC[37m
       "reset"   -> ESC[0m
 
 ARGUMENTS

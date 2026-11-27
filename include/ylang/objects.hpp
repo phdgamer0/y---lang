@@ -1388,7 +1388,7 @@ struct CallFrame {
 	FunctionObject *function;
 	uint8_t *ip;
 	int basePointer;
-	std::shared_ptr<Env> savedGlobals; // set when the call switched into another module's globals
+	bool switchedGlobals = false; // the call switched into another module's globals; the caller's are on VM::globalsStack
 	vector<Value> cacheKey;
 	Value singleCacheKey = Value::NoType();
 	vector<ExceptionHandler> handlerStack;

@@ -2692,7 +2692,7 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 		string near = closestMatch(lib, names);
 		if (!near.empty())
 			err.help("did you mean '" + near + "'?");
-		else if (lib.find('/') != string::npos || lib.find('\\') != string::npos)
+		else
 			err.help("to import a file, name it with its extension: import \"" + lib + ".ymm\"");
 		throw err;
 	}

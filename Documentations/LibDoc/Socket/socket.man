@@ -2,6 +2,8 @@
 .SH NAME
 Socket \- low-level Berkeley socket API for TCP/UDP networking
 .SH DESCRIPTION
+\fBStatus:\fR not part of the ymm binary. \fBimport Socket\fR raises \fBModuleNotFoundError\fR unless an external liby-socket library is installed (next to ymm, in ./build or in ~/.yenv/lib), like Raylib. This page describes that library.
+.PP
 The \fBSocket\fR module provides low-level TCP/UDP socket programming via the POSIX Berkeley socket API.
 .PP
 The module exposes the following socket-type and protocol constants: 

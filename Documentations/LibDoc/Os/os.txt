@@ -5,7 +5,7 @@ PURPOSE: Filesystem and process utilities — create, remove, rename, copy,
 
 Import examples:
     import Os
-    from Os import Cwd, Exec
+    import Cwd, Exec from Os
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
@@ -145,9 +145,8 @@ RETURN VALUE
     none()
 
 ERRORS
-    ArgumentError - if called with any number of arguments other than 1.
-    (Filesystem errors from create_directories are not currently caught and
-    may propagate as unhandled C++ exceptions — NEEDS VERIFICATION.)
+    MissingArgumentError, TooManyArgumentsError, TypeError - wrong arguments.
+    PermissionError, IOError - the directory cannot be created.
 
 EXAMPLES
     MkDir("/tmp/myapp/logs")  -> none()
@@ -177,8 +176,9 @@ RETURN VALUE
     none()
 
 ERRORS
-    ArgumentError - if called with 0 arguments or more than 2 arguments.
-    (Filesystem errors are not currently caught — NEEDS VERIFICATION.)
+    MissingArgumentError, TooManyArgumentsError, TypeError - wrong arguments.
+    FileNotFoundError - the directory does not exist.
+    IOError           - the directory is not empty and recursive is false.
 
 EXAMPLES
     RmDir("/tmp/empty_dir")             -> none()
@@ -205,7 +205,7 @@ RETURN VALUE
     string() - The absolute path of the current working directory.
 
 ERRORS
-    None (filesystem errors may propagate — NEEDS VERIFICATION).
+    IOError - the current directory no longer exists.
 
 EXAMPLES
     Cwd()  -> "/home/user/project"
@@ -309,9 +309,7 @@ DESCRIPTION
     On POSIX systems uses setenv with the overwrite flag set, so existing
     variables are always replaced.  On Windows uses _putenv_s.
 
-    Note: argument count is not validated by the implementation; passing the
-    wrong number of arguments may produce an unhandled C++ exception.
-    (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     name  (string()) - The environment variable name.
@@ -341,7 +339,7 @@ DESCRIPTION
     std::filesystem::copy with the overwrite_existing option.  Existing
     destinations are silently replaced.
 
-    Note: argument count is not validated. (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     src (string()) - Source path.
@@ -370,7 +368,7 @@ DESCRIPTION
     Returns the size of the file at path in bytes using
     std::filesystem::file_size.
 
-    Note: argument count is not validated. (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     path (string()) - Path to the file.
@@ -398,7 +396,7 @@ DESCRIPTION
     Returns true if path refers to an existing directory, false otherwise.
     Uses std::filesystem::is_directory.
 
-    Note: argument count is not validated. (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     path (string()) - Path to check.
@@ -427,7 +425,7 @@ DESCRIPTION
     Returns true if path refers to an existing regular file, false otherwise.
     Uses std::filesystem::is_regular_file.
 
-    Note: argument count is not validated. (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     path (string()) - Path to check.
@@ -457,7 +455,7 @@ DESCRIPTION
     into file (using shell redirection "> file 2>&1").  Returns the exit
     status code of the shell command.
 
-    Note: argument count is not validated. (NEEDS VERIFICATION)
+    Wrong arguments raise MissingArgumentError, TooManyArgumentsError or TypeError.
 
 ARGUMENTS
     command (string()) - Shell command to execute.
@@ -490,7 +488,7 @@ ARGUMENTS
     command (string()) - Shell command to execute.
 
 RETURN VALUE
-    int() - Exit status code of the command.
+    int() - The exit status of the command (128 + N if signal N killed it).
 
 ERRORS
     ArgumentError - if called with any number of arguments other than 1.
