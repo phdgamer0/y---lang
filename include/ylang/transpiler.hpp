@@ -4,6 +4,7 @@
 
 #include "ast.hpp"
 #include "objects.hpp"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -141,6 +142,12 @@ struct CppTranspiler {
 	std::string transpileExpr(Expr *e);
 	std::string transpileCond(Expr *e);
 	void transpileStmt(Stmt *s);
+
+	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built
+	struct Unsupported { std::string what; int line, col; };
+	std::vector<Unsupported> unsupported;
+	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
+	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 
 	// Constant Pooling
 	void generateConstants();
