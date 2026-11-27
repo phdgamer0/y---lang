@@ -17,6 +17,9 @@ struct VM {
 	bool isCTLE = false;
 	std::vector<Value> stack;
 	std::shared_ptr<Env> globals;
+	string moduleDir; // directory of the module this VM runs ("" for the main program)
+	std::vector<std::shared_ptr<Env>> globalsStack; // the globals of callers, one per frame with switchedGlobals
+	std::shared_ptr<Env> homeGlobals; // the main program's globals, once a module has been imported
 	std::function<Value(MethodCallExpr *)> methodResolver;
 	std::vector<CallFrame> frames;
 	std::shared_ptr<StackLife> stackLife; // lets references to locals see that the local died

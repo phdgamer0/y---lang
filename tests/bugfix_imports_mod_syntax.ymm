@@ -1,0 +1,3 @@
+~ no-compile: helper module for bugfix_imports.ymm, has a syntax error on purpose
+define function ok(): { return 1 }
+let x = = 2

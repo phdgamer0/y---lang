@@ -1,0 +1,12 @@
+before
+error[DivisionByZeroError]: Division by zero
+  --> bugfix_imports_mod_a.Y:25:36  in boom()
+   |
+25 | define function boom(): { return 1 / 0 }
+   |                                    ^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+   = called from:
+       main() at bugfix_imports_trace.Y:4:4
+
+Program crashed with exit code -3400100
+rc=1

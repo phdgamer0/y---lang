@@ -1,0 +1,12 @@
+error[CircularImportError]: Circular import detected: bugfix_imports_mod_b.Y
+ --> bugfix_imports_mod_c.Y:2
+  |
+2 | import "bugfix_imports_mod_b.Y"
+  | ^^^^^^
+  = note: CircularImportError (code -3200200): modules import each other in a cycle
+  = help: a module cannot import (directly or through others) a module that is still being loaded
+  = called from:
+      <top level> at bugfix_imports_mod_b.Y:2  (x2)
+
+Program crashed with exit code -3200200
+rc=1

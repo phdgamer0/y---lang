@@ -119,6 +119,11 @@ void VM::gc_collect() {
 			for (auto &v : vm->pendingErrors)
 				markValue(v);
 			markBuiltinClasses(*vm);
+			for (auto &m : loadedModules)
+				markEnv(m->env.get());
+			for (auto &g : vm->globalsStack)
+				markEnv(g.get());
+			markEnv(vm->homeGlobals.get());
 			for (auto &f : vm->frames) {
 				if (f.function)
 					markObject(f.function);
@@ -176,10 +181,41 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
+// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
+static inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
+	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
+	if (want && want != vm.globals) {
+		nf.switchedGlobals = true;
+		vm.globalsStack.push_back(std::move(vm.globals));
+		vm.globals = want;
+	}
+}
 
 void VM::callValue(Value callee, int argCount, int line, int col) {
 		FunctionObject *function = nullptr;
 		NativeFunctionObject *nativeObj = nullptr;
+		if (callee.type == ValueType::CLASS) { // reached through a module's dict (`mod.Box(1)`); OP_CALL builds instances inline
+			Value instance = Value::Instance(callee);
+			auto *cls = static_cast<ClassObject *>(callee.ref.get());
+			const string &ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+			ClassObject *ctorOwner = nullptr;
+			for (auto *ancestor : cls->mro)
+				if (ancestor->methods.count(ctorName)) {
+					ctorOwner = ancestor;
+					break;
+				}
+			if (!ctorOwner) {
+				stack.resize(stack.size() - argCount);
+				stack.push_back(instance);
+				return;
+			}
+			Value ownerVal;
+			ownerVal.type = ValueType::CLASS;
+			ownerVal.ref = ctorOwner == cls ? callee.ref : std::shared_ptr<HeapObject>(ctorOwner, [](HeapObject *) {});
+			stack.insert(stack.end() - argCount, {instance, ownerVal});
+			callValue(ctorOwner->methods[ctorName].func, argCount + 2, line, col);
+			return;
+		}
 		if (callee.type == ValueType::FUNCTION) {
 			function = static_cast<FunctionObject *>(callee.ref.get());
 		} else if (callee.type == ValueType::NATIVE_FUNCTION) {
@@ -340,6 +376,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				nf.function = function;
 				nf.ip = function->chunk->code.data();
 				nf.basePointer = (int)base;
+				if (anyModuleLoaded)
+					switchGlobals(*this, function, nf);
 				frames.push_back(std::move(nf));
 				frame = &frames.back();
 				ip = frame->ip;
@@ -526,6 +564,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		for (const auto &v : finalArgs)
 			stack.push_back(v);
+		if (anyModuleLoaded)
+			switchGlobals(*this, function, newFrame);
 		frames.push_back(newFrame);
 		frame = &frames.back();
 		ip = frame->ip;

@@ -4,30 +4,28 @@ PURPOSE: Time utilities — sleep, get current timestamps, format timestamps,
 
 Import examples:
     import Time
-    from Time import Now, Sleep, Format
+    import Now, Sleep, Format from Time
 
 ────────────────────────────────────────────────────────────────────────────
 NAME
     Sleep - Time module
 
 SYNOPSIS
-    none() Sleep(milliseconds: int())
+    none() Sleep(milliseconds: float())
 
 DESCRIPTION
-    Blocks the current thread for the given number of milliseconds.
-    Uses std::this_thread::sleep_for with a std::chrono::milliseconds
-    duration.
+    Blocks the current thread for the given number of milliseconds
+    (fractions such as 1.5 are allowed).
 
 ARGUMENTS
-    milliseconds (int()) - Number of milliseconds to sleep.  Negative values
-                           are passed through without error but will likely
-                           return immediately.
+    milliseconds (int() or float()) - Number of milliseconds to sleep.
 
 RETURN VALUE
     none()
 
 ERRORS
-    ArgumentError - if called with any number of arguments other than 1.
+    MissingArgumentError, TooManyArgumentsError, TypeError - wrong arguments.
+    ValueError - milliseconds is negative.
 
 EXAMPLES
     Sleep(500)   -> none()   (pauses for 0.5 seconds)
@@ -147,6 +145,8 @@ DESCRIPTION
       "hour"    - Hour, 0–23
       "min"     - Minute, 0–59
       "sec"     - Second, 0–60 (60 for a leap second)
+    Like every dict, it iterates in hash order, not in the order above:
+    read the parts by key.
 
 ARGUMENTS
     timestamp (float()) - Unix timestamp in seconds.

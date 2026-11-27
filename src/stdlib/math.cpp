@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -13,7 +14,9 @@ void Interpreter::registerMathModules() {
 	modules["Math"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Math");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Math." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 			if (symbols.size() == 1 && symbols[0] == "*") {
 				env->set(name, Value::Native(f), true);
@@ -80,7 +83,7 @@ void Interpreter::registerMathModules() {
 				return Value::BigInt(copy);
 			}
 			return Value::Float(std::abs(valueToFloat(v, l, c)));
-		});
+		}, "x:a");
 		define("Floor", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Floor() expects 1 argument (num)", l, c);
@@ -88,7 +91,7 @@ void Interpreter::registerMathModules() {
 				 args[0].type == ValueType::BIGINT)
 				return args[0];
 			return Value::Int((long long)std::floor(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Ceil", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Ceil() expects 1 argument (num)", l, c);
@@ -96,7 +99,7 @@ void Interpreter::registerMathModules() {
 				 args[0].type == ValueType::BIGINT)
 				return args[0];
 			return Value::Int((long long)std::ceil(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Sqrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sqrt() expects 1 argument (num)", l, c);
@@ -104,12 +107,12 @@ void Interpreter::registerMathModules() {
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
 			return Value::Float(std::sqrt(val));
-		});
+		}, "x:a");
 		define("Cbrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Cbrt() expects 1 argument (num)", l, c);
 			return Value::Float(std::cbrt(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Sgn", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sgn() expects 1 argument (num)", l, c);
@@ -120,18 +123,18 @@ void Interpreter::registerMathModules() {
 				return Value::Int(-1);
 			else
 				return Value::Int(0);
-		});
+		}, "x:a");
 		define("RadToDeg", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("RadToDeg() expects 1 argument (num)", l, c);
 			return Value::Float(valueToFloat(args[0], l, c) * (long double)180 / 3.141592653589793);
-		});
+		}, "x:a");
 		define("DegToRad", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("DegToRad() expects 1 argument (num)", l, c);
 			return Value::Float(valueToFloat(args[0], l, c) * 3.141592653589793 /
 									  (long double)180);
-		});
+		}, "x:a");
 		define("MapRange", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 5)
 				throw ArgumentError("MapRange() expects 5 arguments (num, num_range_min_inclusive, num_range_max_inclusive, new_range_min_inclusive, new_range_max_inclusive)", l, c);
@@ -146,7 +149,7 @@ void Interpreter::registerMathModules() {
 			}
 			double result = out_min + ((num - in_min) * (out_max - out_min)) / in_range;
 			return Value::Float(result);
-		});
+		}, "num:a, in_min:a, in_max:a, out_min:a, out_max:a");
 		define("RoundToPower", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("RoundToPower() expects exactly 2 arguments (number, power)", l, c);
@@ -158,7 +161,7 @@ void Interpreter::registerMathModules() {
 				return Value::Int((long long)result);
 			}
 			return Value::Float(result);
-		});
+		}, "number:a, power:a");
 		define("ConvertToBase", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 3)
 				throw ArgumentError("ConvertToBase() expects exactly 3 arguments (string_num, curr_base, target_base)", l, c);
@@ -169,6 +172,7 @@ void Interpreter::registerMathModules() {
 					return c - 'A' + 10;
 				if (c >= 'a' && c <= 'z')
 					return c - 'a' + 10;
+				return -1;
 			};
 			auto ValToChar = [](long long v) -> char {
 				if (v >= 0 && v <= 9)
@@ -179,13 +183,13 @@ void Interpreter::registerMathModules() {
 			long long n = args[1].asInt();
 			long long m = args[2].asInt();
 			if (n < 2 || n > 36 || m < 2 || m > 36)
-				throw ValueError("Invalid Base", l, c);
+				throw ValueError("ConvertToBase(): bases must be between 2 and 36", l, c);
 			long long decimalVal = 0;
 			long long power = 1;
 			for (int i = num.length() - 1; i >= 0; i--) {
 				int val = CharToVal(num[i]);
 				if (val < 0 || val >= n)
-					throw ValueError("Invalid Input for Base", l, c);
+					throw ValueError("ConvertToBase(): '" + num + "' is not a valid base-" + std::to_string(n) + " number", l, c);
 				decimalVal += val * power;
 				power *= n;
 			}
@@ -198,74 +202,74 @@ void Interpreter::registerMathModules() {
 			}
 			std::reverse(result.begin(), result.end());
 			return Value::String(result);
-		});
+		}, "num_str:s, curr_base:i, target_base:i");
 		// Trig
 		define("Sin", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sin() expects 1 argument (num)", l, c);
 			return Value::Float(std::sin(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Cos", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Cos() expects 1 argument (num)", l, c);
 			return Value::Float(std::cos(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Tan", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Tan() expects 1 argument (num)", l, c);
 			return Value::Float(std::tan(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Sinh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Sinh() expects 1 argument (num)", l, c);
 			return Value::Float(std::sinh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Cosh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Cosh() expects 1 argument (num)", l, c);
 			return Value::Float(std::cosh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Tanh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Tanh() expects 1 argument (num)", l, c);
 			return Value::Float(std::tanh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		// Arc
 		define("Arcsin", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arcsin() expects 1 argument (num)", l, c);
 			return Value::Float(std::asin(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Arccos", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arccos() expects 1 argument (num)", l, c);
 			return Value::Float(std::acos(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Arctan", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arctan() expects 1 argument (num)", l, c);
 			return Value::Float(std::atan(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Atan2", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError("Atan2() expects 2 arguments (num1, num2)", l, c);
 			return Value::Float(std::atan2(valueToFloat(args[0], l, c), valueToFloat(args[1], l, c)));
-		});
+		}, "y:a, x:a");
 		define("Arcsinh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arcsinh() expects 1 argument (num)", l, c);
 			return Value::Float(std::asinh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Arccosh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arccosh() expects 1 argument (num)", l, c);
 			return Value::Float(std::acosh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		define("Arctanh", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Arctanh() expects 1 argument (num)", l, c);
 			return Value::Float(std::atanh(valueToFloat(args[0], l, c)));
-		});
+		}, "x:a");
 		// Log
 		define("Log", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -274,7 +278,7 @@ void Interpreter::registerMathModules() {
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
 			return Value::Float(std::log(val));
-		});
+		}, "x:a");
 		define("Log2", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Log2() expects 1 argument (num)", l, c);
@@ -282,7 +286,7 @@ void Interpreter::registerMathModules() {
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
 			return Value::Float(std::log2(val));
-		});
+		}, "x:a");
 		define("Log10", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Log10() expects 1 argument (num)", l, c);
@@ -290,17 +294,20 @@ void Interpreter::registerMathModules() {
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
 			return Value::Float(std::log10(val));
-		});
+		}, "x:a");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
-		env->set("Math", modVal, false, false);
+		if (symbols.empty()) // `import Sqrt from Math` brings in Sqrt only
+			env->set("Math", modVal, true, true);
 	};
 
 	modules["Random"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Random");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Random." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 			if (symbols.size() == 1 && symbols[0] == "*") {
 				env->set(name, Value::Native(f), true);
@@ -320,7 +327,7 @@ void Interpreter::registerMathModules() {
 		define("RandFloat", [=](const vector<Value> &args, int l, int c) {
 			std::uniform_real_distribution<> dis(0.0, 1.0);
 			return Value::Float(dis(getGen()));
-		});
+		}, "");
 		define("RandChoice", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("RandChoice() expects 1 argument", l, c);
@@ -378,7 +385,7 @@ void Interpreter::registerMathModules() {
 				"RandChoice requires a container (list, set, tuple, string, "
 				"range)",
 				l, c);
-		});
+		}, "container:a");
 		define("Shuffle", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Shuffle() expects 1 argument", l, c);
@@ -412,7 +419,7 @@ void Interpreter::registerMathModules() {
 					l, c);
 			}
 			throw TypeError("Shuffle requires a mutable sequence or string", l, c);
-		});
+		}, "container:a");
 		define("Sample", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError(
@@ -486,7 +493,7 @@ void Interpreter::registerMathModules() {
 				return Value::String(s);
 			}
 			return Value::None();
-		});
+		}, "container:a, count:i");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;

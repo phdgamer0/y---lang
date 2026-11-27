@@ -9,6 +9,7 @@ struct Linter {
 	std::unordered_set<string> globals, builtins;
 	std::unordered_map<string, string> classParent; // first parent of each class in the program
 	bool dynamicNames = false;							// `import *`: names can appear from anywhere
+	std::unordered_set<string> importedNames;		// `import X from "file.ymm"`: could be an error class the linter cannot see
 
 	struct Decl {
 		int line, col;
@@ -286,6 +287,27 @@ struct Linter {
 			}
 			break;
 		}
+		case StmtType::IMPORT: { // inside a function: the names exist from here on
+			auto im = static_cast<ImportStmt *>(s);
+			for (auto &sym : im->symbols) {
+				if (sym == "*")
+					dynamicNames = true;
+				importedNames.insert(sym);
+				declare(sym, s->line, s->col, false);
+			}
+			if (im->symbols.empty() && im->libName == "Vector")
+				declare("vector", s->line, s->col, false); // `import Vector` brings in vector()
+			if (im->symbols.empty()) {
+				string lib = im->libName;
+				size_t slash = lib.find_last_of("/\\");
+				if (slash != string::npos)
+					lib = lib.substr(slash + 1);
+				if (lib.size() > 4 && lib.compare(lib.size() - 4, 4, ".ymm") == 0)
+					lib = lib.substr(0, lib.size() - 4);
+				declare(lib, s->line, s->col, false);
+			}
+			break;
+		}
 		case StmtType::MULTI_LET: {
 			auto ml = static_cast<MultiLetStmt *>(s);
 			for (auto v : ml->values)
@@ -423,7 +445,7 @@ struct Linter {
 			std::vector<string> seen;
 			for (auto &c : t->catches) {
 				for (auto &type : c.types) {
-					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames) {
+					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !importedNames.count(type)) {
 						std::vector<string> names;
 						for (auto &info : builtinErrorTypes())
 							names.push_back(info.name);
@@ -511,8 +533,11 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			for (auto &sym : im->symbols) {
 				if (sym == "*")
 					l.dynamicNames = true;
+				l.importedNames.insert(sym);
 				l.globals.insert(sym);
 			}
+			if (im->symbols.empty() && im->libName == "Vector")
+				l.globals.insert("vector");
 			string lib = im->libName;
 			size_t slash = lib.find_last_of("/\\");
 			if (slash != string::npos)

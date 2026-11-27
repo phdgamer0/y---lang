@@ -1811,11 +1811,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			bool replace = false;
 			if (m->args.size() == 2)
 				replace = eval(m->args[1]).asBool();
-			f->stream.clear();
 			if (replace)
-				f->stream.seekp(0, std::ios::beg);
-			else
-				f->stream.seekp(0, std::ios::end);
+				f->Reset(); // replace means the old contents go, not just the first bytes
+			f->stream.clear();
+			f->stream.seekp(0, std::ios::end);
 			if (!(f->stream << msg))
 				throw PermissionError("Failed to write to file", m->line, m->col);
 			f->stream.flush();
@@ -1823,7 +1822,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "Clear") {
 			if (!m->args.empty())
-				error("Clear() expects no arguments", "Arguments");
+				error("Clear() expects no arguments", "ArgumentError");
 			f->Reset();
 			return Value::None();
 		}
@@ -1849,7 +1848,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			while (std::getline(f->stream, line)) {
 				if (!line.empty() && line.back() == '\r')
 					line.pop_back();
-				if (includeN)
+				if (includeN && !f->stream.eof()) // the last line has no newline to show when the file has none
 					line += "\n";
 				lines.push_back(Value::String(line));
 			}
