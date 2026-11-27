@@ -1,0 +1,18 @@
+Kid
+1 3 4
+1 3 4
+Base Kid Grand
+["Base", "Kid", "Kid", "Grand"] Base Kid Grand
+base kid
+42 42
+child cannot read parent private
+base kid+kid
+Kid Grand
+3 1 base base
+["Grand", "Kid", "Base"] kid
+AttributeError Class 'Base' has no parent class
+no parent
+Base1 Kid1 Grand1 Kid1
+Grand
+Program finished successfully in X seconds with code 0
+rc=0

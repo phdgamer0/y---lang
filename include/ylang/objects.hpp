@@ -572,8 +572,9 @@ struct DictRefObject : RefObject {
 struct SuperObject : HeapObject {
 	Value instance;
 	ClassObject *startClass;
-	SuperObject(Value inst, ClassObject *start)
-		 : HeapObject(ValueType::SUPER), instance(inst), startClass(start) {}
+	ClassObject *objClass; // the real class of the object (or the class the method was called on): what `obj` is in the parent's method
+	SuperObject(Value inst, ClassObject *start, ClassObject *real = nullptr)
+		 : HeapObject(ValueType::SUPER), instance(inst), startClass(start), objClass(real) {}
 	string toString() const { return "<super: " + startClass->name + ">"; }
 };
 inline Value Value::Reference(Value *p, std::shared_ptr<HeapObject> owner) {

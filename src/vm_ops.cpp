@@ -77,6 +77,8 @@ void VM::markObject(HeapObject *obj) {
 			markValue(s->instance);
 			if (s->startClass)
 				markObject(s->startClass);
+			if (s->objClass)
+				markObject(s->objClass);
 			break;
 		}
 		case ValueType::OVERLOAD: {
@@ -211,7 +213,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			}
 			Value ownerVal;
 			ownerVal.type = ValueType::CLASS;
-			ownerVal.ref = ctorOwner == cls ? callee.ref : std::shared_ptr<HeapObject>(ctorOwner, [](HeapObject *) {});
+			ownerVal.ref = callee.ref; // obj is the class being built, even for an inherited constructor
 			stack.insert(stack.end() - argCount, {instance, ownerVal});
 			callValue(ctorOwner->methods[ctorName].func, argCount + 2, line, col);
 			return;
@@ -617,7 +619,7 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 		if (dunderMethod) {
 			Value classObjVal;
 			classObjVal.type = ValueType::CLASS;
-			classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+			classObjVal.ref = std::shared_ptr<HeapObject>(cls, [](HeapObject *) {});
 
 			if (dunderMethod->func.type == ValueType::NATIVE_FUNCTION) {
 				auto *nat = static_cast<NativeFunctionObject *>(dunderMethod->func.ref.get());
@@ -688,7 +690,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 		if (lessMethod) {
 			Value classObjVal;
 			classObjVal.type = ValueType::CLASS;
-			classObjVal.ref = std::shared_ptr<HeapObject>(methodOwner, [](HeapObject *) {});
+			classObjVal.ref = std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
 
 			// PATH A: Native C++ Dunder
 			if (lessMethod->func.type == ValueType::NATIVE_FUNCTION) {
