@@ -111,7 +111,10 @@ struct Linter {
 		}
 		case ExprType::CALL: {
 			auto c = static_cast<CallExpr *>(e);
-			use(c->name, e->line, e->col);
+			if (c->callee)
+				expr(c->callee);
+			else
+				use(c->name, e->line, e->col);
 			for (auto a : c->args)
 				expr(a);
 			break;

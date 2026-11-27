@@ -1,0 +1,9 @@
+error[SyntaxError]: Cannot declare a property with 'let' outside a class
+ --> bugfix_compiler_let_property.Y:9:4
+  |
+9 |    let b.color = "red"
+  |    ^^^
+  = help: assign it instead: b.color = ...
+
+error: could not compile bugfix_compiler_let_property.Y (1 error)
+rc=1

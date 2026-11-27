@@ -1,0 +1,32 @@
+0
+1
+before after
+0 0
+0 1
+1 0
+1 1
+2 0
+2 1
+7
+1 3
+2 4
+k 1
+t
+default 0
+end 0
+two
+end 2
+default 3
+end 3
+w 1
+w 3
+w 4
+dw 2
+dw 3
+first 1
+first a
+4 60
+other
+[0, 1, 9]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -46,6 +46,7 @@ struct CallExpr : Expr {
 	vector<Expr *> args;
 	vector<CopyMode> modes;
 	Value *cachedFunc = nullptr;
+	Expr *callee = nullptr; // a call on an expression (fns[0](x), (lambda)(x), f(x)(y)); name is empty then
 	CallExpr(const string &n, const vector<Expr *> &a, vector<CopyMode> &m)
 		 : Expr(ExprType::CALL), name(n), args(a), modes(m) {}
 };

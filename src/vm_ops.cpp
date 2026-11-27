@@ -367,7 +367,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
 						if (p.defaultChunk != nullptr) {
 							argVal = executeDefault(p.defaultChunk,
-								line); // <--- EXECUTE AST
+								line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 							foundValue = true;
 						} else
 							throw ArgumentError(
@@ -407,7 +407,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				}
 				if (!foundValue) {
 					if (p.defaultChunk != nullptr)
-						argVal = executeDefault(p.defaultChunk, line);
+						argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 					else
 						throw ArgumentError(
 							"Missing required argument '" + p.name + "'", line, col);
@@ -753,6 +753,11 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	}
 }
 
+// a < b with a BigInt operand: the same ordering the VM uses (asFloat() of a BigInt is not its value, so the generic path below is wrong for it)
+static bool bigLess(const Value &a, const Value &b) {
+	return lessValue(a, b, nullptr, nullptr, nullptr);
+}
+
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 	// operands like `@a + 1`: operate on the referenced value, not the reference
 	if (a.type == ValueType::REFERENCE && a.get_ptr_safe())
@@ -1075,6 +1080,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
 		}
 	} else if (op == TokenType::LT) {
+		if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+			return Value::Bool(bigLess(a, b));
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Bool(a.iVal < b.iVal);
 		if (a.isNumber() && b.isNumber())
@@ -1082,6 +1089,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) < valueToString(b));
 	} else if (op == TokenType::LTE) {
+		if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+			return Value::Bool(!bigLess(b, a));
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Bool(a.iVal <= b.iVal);
 		if (a.isNumber() && b.isNumber())
@@ -1089,6 +1098,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) <= valueToString(b));
 	} else if (op == TokenType::GT) {
+		if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+			return Value::Bool(bigLess(b, a));
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Bool(a.iVal > b.iVal);
 		if (a.isNumber() && b.isNumber())
@@ -1096,6 +1107,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) > valueToString(b));
 	} else if (op == TokenType::GTE) {
+		if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+			return Value::Bool(!bigLess(a, b));
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Bool(a.iVal >= b.iVal);
 		if (a.isNumber() && b.isNumber())

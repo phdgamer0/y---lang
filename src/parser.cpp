@@ -789,10 +789,9 @@ Expr *Parser::parsePrimary() {
 				if (auto v = dynamic_cast<VarExpr *>(expr))
 					expr = setPos(new CallExpr(v->name, args, modes), startTok);
 				else {
-					Token t = tokens[pos - 1];
-					throw TypeError(
-						"Expression is not callable (must be a variable name)",
-						t.line, t.col);
+					auto *call = new CallExpr("", args, modes);
+					call->callee = expr;
+					expr = setPos(call, startTok);
 				}
 			} else if (match(TokenType::LBRACKET)) {
 				Token bracket = tokens[pos - 1];

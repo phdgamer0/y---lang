@@ -2,6 +2,8 @@
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include <cstdlib>
+#include <unistd.h>
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -61,7 +63,8 @@ void VM::run(Chunk &chunk) {
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
 	mainFrame.ip = chunk.code.data();
-	mainFrame.basePointer = stack.size();
+	mainFrame.basePointer = runBaseOverride >= 0 ? runBaseOverride : stack.size();
+	runBaseOverride = -1;
 	frames.push_back(mainFrame);
 	const size_t runBase = frames.size() - 1; // frames below belong to an outer run()
 	frame = &frames.back();
@@ -1279,11 +1282,21 @@ void VM::run(Chunk &chunk) {
 						}
 						if (target->isConst)
 							throw ConstError("Cannot assign to const variable", line, col);
-						if (target->type == ValueType::INT && target->iVal != LLONG_MAX)
+						// the SET_LOCAL_POP the compiler put after this instruction only stores results of the general path
+						if (target->type == ValueType::INT && target->iVal != LLONG_MAX) {
 							target->iVal++;
-						else if (target->type == ValueType::FLOAT)
+							ip += 2;
+						} else if (target->type == ValueType::FLOAT) {
 							target->fVal++;
-						else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
+							ip += 2;
+						} else if (target->type == ValueType::INSTANCE) { // an object: __plus_eq__ (or __plus__), then SET_LOCAL_POP stores what it returns
+							Value a = *target, b = Value::Int(1);
+							if (!invokeBinaryDunder(a, b, "__plus_eq__", "", line, col)) {
+								stack.push_back(a);
+								stack.push_back(b);
+								goto execute_op_add;
+							}
+						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
 							if (target->isLocked && r.type != target->type)
 								throw ConstError("Cannot change type of locked variable", line, col);
@@ -1291,6 +1304,7 @@ void VM::run(Chunk &chunk) {
 							*target = r;
 							target->isConst = c;
 							target->isLocked = l;
+							ip += 2;
 						}
 					}
 					DISPATCH();
@@ -3634,7 +3648,13 @@ void VM::run(Chunk &chunk) {
 			}
 		} catch (LangError &e) {
 			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
-				std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
+				if (isCTLE)
+					throw; // not folded: the real run prints it, once
+				static const bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR"); // like every other diagnostic
+				if (color)
+					std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
+				else
+					std::cerr << e.type << ": " << e.message << "\n";
 			} else {
 				// the nearest caller with a try handles it: drop the frames of the functions in between
 				size_t handlerFrame = frames.size() - 1;

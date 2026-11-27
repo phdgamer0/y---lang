@@ -449,6 +449,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		}
 		case ExprType::CALL: {
 			auto c = static_cast<CallExpr *>(e);
+			if (c->callee)
+				walkE(c->callee);
 			escape(c->name); // a local called by name (a lambda) is looked up in current_env
 			for (size_t i = 0; i < c->args.size(); i++) {
 				walkE(c->args[i]);
@@ -987,6 +989,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
+		if (call->callee)
+			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
 		auto it = userFunctions.find(call->name);
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;

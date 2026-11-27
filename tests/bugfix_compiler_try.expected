@@ -1,0 +1,56 @@
+no_catch: finally
+no_catch escaped: boom
+no_match: finally
+no_match escaped: boom
+catch_throws: handler
+catch_throws: finally
+catch_throws escaped: from the handler
+catch_returns: handler
+catch_returns: finally
+catch_returns -> 7
+try_returns: finally sees 40
+try_returns -> 42
+else_runs: body done
+else_runs: else
+else_runs: finally
+else_runs: caught
+else_runs: finally
+else_error: body
+else_error: finally
+else_error escaped: from else
+return_in_finally -> swallowed
+finally_wins -> from finally
+two_levels: inner finally
+two_levels: outer finally
+two_levels -> inner value
+error_in_finally escaped: finally failed
+loop_break: body 10
+loop_break: finally 1
+loop_break: finally 2
+after
+loop_continue: body 1
+loop_continue: finally 1
+loop_continue: finally 2
+loop_continue: body 3
+loop_continue: finally 3
+loop_continue: body 4
+loop_continue: finally 4
+break_in_catch: caught 1
+break_in_catch: finally 1
+break_in_catch: done
+nested_loops 1 1
+nested_loops: finally 1 1
+nested_loops: finally 1 2
+nested_loops 2 1
+nested_loops: finally 2 1
+nested_loops: finally 2 2
+switch_continue: body 0
+switch_continue: finally 0
+switch_continue: finally 1
+switch_continue: body 2
+switch_continue: finally 2
+once: 3
+before
+after_a_leak: only this handler runs
+Program finished successfully in X seconds with code 0
+rc=0
