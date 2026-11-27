@@ -3079,7 +3079,13 @@ void VM::run(Chunk &chunk) {
 						uint8_t count = *ip++;
 						uint8_t refMask = *ip++, constMask = *ip++;
 						Value &indexVal = stack.back();
-						long long stepCount = indexVal.asInt();
+						if (indexVal.type != ValueType::INT)
+							throw InternalError("for-each loop counter is not an int", line, col);
+						long long stepCount = indexVal.iVal;
+						if (stepCount < 0) { // `skip -n` past the start: begin again at the first element
+							stepCount = 0;
+							indexVal.iVal = 0;
+						}
 						bool valid = true;
 						vector<Value> nextValues;
 						for (int i = 0; i < count; i++) {
@@ -3233,6 +3239,8 @@ void VM::run(Chunk &chunk) {
 						if (absoluteSlot >= stack.size())
 							throw IndexError("Skip iterator slot out of bounds", line,
 								col);
+						if (stack[absoluteSlot].type != ValueType::INT)
+							throw InternalError("skip target is not a for-each loop counter", line, col);
 						stack[absoluteSlot].iVal += skipN;
 					}
 					DISPATCH();

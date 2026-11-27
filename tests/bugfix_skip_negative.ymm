@@ -1,0 +1,14 @@
+~ `skip -n` past the start of a for-each loop restarts at the first element (it used to crash the VM)
+define function main(): {
+   let n = 0
+   for v in [1, 2, 3] do: {
+      n += 1
+      if n < 3: { skip -5 }
+      print(v)
+   }
+   for k, w in {"a": 1} do: {
+      skip -3
+      print(k, w)
+      break
+   }
+}
