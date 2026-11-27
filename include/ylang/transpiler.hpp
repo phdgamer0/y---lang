@@ -57,6 +57,19 @@ struct CppTranspiler {
 	int varCounter = 0;
 	int loopIdCounter = 0;
 	std::vector<std::pair<int, bool>> loopStack;
+	// try statements with a finally block that are open around the statement being transpiled (innermost last):
+	// return/break/continue run their finally code inline; `flag` says it already ran, so an error from it does not run it again
+	struct TryCtx {
+		const std::vector<Stmt *> *finallyBody;
+		std::string flag;
+		size_t loopDepth, switchDepth;
+	};
+	std::vector<TryCtx> tryStack;
+	std::vector<size_t> switchLoops; // per open switch: how many loops were open around it (a `break` there leaves the switch)
+	bool wrappingReturn = false;
+	void emitFinallyBlock(const std::vector<Stmt *> &body);
+	std::string unwindTries(size_t keep, bool (*stop)(const TryCtx &, size_t, size_t), size_t a, size_t b);
+	void wrapReturn(size_t start);
 	std::string output = "";
 
 	std::vector<std::unordered_map<std::string, ConstSymbol>> constScopes;

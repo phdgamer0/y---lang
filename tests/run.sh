@@ -101,6 +101,43 @@ if [ $update = 0 ]; then
 	printf 'define class Box: {\n   #public:\n   #private:\n   #protected:\n}\ndefine function main(): { print(Box()) }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
 	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile class definition" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a class program: rc=$rc"
+	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
+	# the long version of this is scripts/fuzz_compiled.py
+	crashes=0 runs=0
+	RANDOM=20240607
+	for t in feature_basics feature_class feature_exceptions bugfix_compiler_try typed_functions feature_collections; do
+		"$ymm" -c $t.ymm >/dev/null 2>&1 && "$ymm" -c -h $t.ymm >/dev/null 2>&1 || chk "cannot compile $t"
+		size=$(wc -c < $t.ymc)
+		for n in $(seq 1 60); do
+			cp $t.ymc mut.ymc
+			for k in 1 2 3; do
+				[ $((RANDOM % 3)) = 0 ] || [ $k = 1 ] || continue
+				printf "$(printf '\\%03o' $((RANDOM % 256)))" | dd of=mut.ymc bs=1 seek=$(( (RANDOM * 32768 + RANDOM) % size )) conv=notrunc 2>/dev/null
+			done
+			[ $((n % 10)) = 0 ] && head -c $(( (RANDOM * 32768 + RANDOM) % size )) mut.ymc > mut2.ymc && mv mut2.ymc mut.ymc
+			$to "$ymm" mut.ymc >/dev/null 2>&1 </dev/null; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.ymc "crash_${t}_$n.ymc"; }
+			lines=$(wc -l < $t.yb)
+			sed "$(( RANDOM % lines + 1 ))s/[0-9][0-9]*/$((RANDOM % 70000))/" $t.yb > mut.yb
+			$to "$ymm" mut.yb >/dev/null 2>&1 </dev/null; rc=$?
+			runs=$((runs + 1)); [ $rc -ge 128 ] && { crashes=$((crashes + 1)); cp mut.yb "crash_${t}_$n.yb"; }
+		done
+	done
+	[ $crashes = 0 ] || chk "$crashes of $runs mutated compiled files crashed ymm"
+	# a handcrafted bad file: a stack underflow is caught by the verifier
+	printf 'define function main(): {\n let x = 1\n print(x + 2)\n}\n' > vf.ymm
+	"$ymm" -c -h vf.ymm >/dev/null 2>&1
+	sed 's/CONSTANT 0 @2:10/POP @2:10/' vf.yb > vfbad.yb
+	out="$("$ymm" vfbad.yb 2>&1 </dev/null)"; rc=$?
+	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot load vfbad.yb: corrupt bytecode"; } || chk "stack underflow in a .yb not refused: rc=$rc $out"
+	# the transpiler runs `finally` for return/break/continue too, with the VM's output
+	if command -v cmake >/dev/null && [ -z "${YMM_NO_TRANSPILE:-}" ]; then
+		cp bugfix_compiler_try.ymm ttry.ymm
+		"$ymm" -t ttry.ymm >/dev/null 2>&1 && [ -x ./ttry ] || chk "-t cannot build bugfix_compiler_try"
+		if [ -x ./ttry ]; then
+			diff <(./ttry 2>&1 </dev/null) <("$ymm" ttry.ymm 2>&1 </dev/null | grep -v "^Program finished") >/dev/null || chk "transpiled try/finally output differs from the VM"
+		fi
+	fi
 	# an error from a compiled file quotes the source line while the source is unchanged
 	"$ymm" $f.ymc 2>&1 </dev/null | grep -q "^[0-9 ]*| .*throw" || chk "no source line quoted from .ymc"
 	pass=$((pass + 1)); fail=$((fail + fails))

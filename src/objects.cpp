@@ -840,6 +840,22 @@ bool Value::isTruthy() const {
 }
 
 bool Value::strictEquals(const Value &other) const {
+	// two different containers that contain themselves would recurse until the native stack is gone
+	static thread_local int eqDepth = 0;
+	struct EqDepth {
+		bool on;
+		EqDepth(bool o) : on(o) {
+			if (on && ++eqDepth > 1000) {
+				eqDepth--;
+				on = false;
+				throw RuntimeError("Cannot compare values nested this deeply (does a container contain itself?)", 0, 0);
+			}
+		}
+		~EqDepth() {
+			if (on)
+				eqDepth--;
+		}
+	} eqGuard(type > ValueType::BOOL && type != ValueType::BIGINT);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
 		Value na = Value::NoType();
 		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
@@ -848,6 +864,8 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	if (type != other.type)
 		return false;
+	if (ref && ref == other.ref && (type == ValueType::LIST || type == ValueType::SET || type == ValueType::DICT || type == ValueType::TUPLE || type == ValueType::VECTOR)) // one container is equal to itself (also when it contains itself)
+		return true;
 	switch (type) {
 	case ValueType::INT:
 		return iVal == other.iVal;
