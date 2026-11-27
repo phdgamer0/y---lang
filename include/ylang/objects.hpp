@@ -1455,6 +1455,7 @@ struct LoopContext {
 	bool isForEach;
 	int startLocalCount;
 	int iteratorSlot;
+	bool isSwitch = false; // `continue` skips switches and continues the enclosing loop
 };
 struct Local {
 	string name;

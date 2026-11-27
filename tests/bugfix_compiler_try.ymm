@@ -1,0 +1,233 @@
+~ try / catch / else / finally: finally runs exactly once on every way out, handlers never go stale
+define function thrower(): {
+   throw ValueError, "boom"
+}
+define function no_catch(): {
+   try: {
+      thrower()
+   } finally do: {
+      print("no_catch: finally")
+   }
+}
+define function no_match(): {
+   try: {
+      thrower()
+   } catch KeyError do: {
+      print("wrong catch")
+   } finally do: {
+      print("no_match: finally")
+   }
+}
+define function catch_throws(): {
+   try: {
+      thrower()
+   } catch ValueError do: {
+      print("catch_throws: handler")
+      throw KeyError, "from the handler"
+   } finally do: {
+      print("catch_throws: finally")
+   }
+}
+define function catch_returns(): {
+   try: {
+      thrower()
+   } catch ValueError do: {
+      print("catch_returns: handler")
+      return 7
+   } finally do: {
+      print("catch_returns: finally")
+   }
+   return 0
+}
+define function try_returns(): {
+   let local = 40
+   try: {
+      let inner = 2
+      return local + inner
+   } finally do: {
+      print("try_returns: finally sees", local)
+   }
+}
+define function else_runs(flag): {
+   try: {
+      if flag: { thrower() }
+      print("else_runs: body done")
+   } catch ValueError do: {
+      print("else_runs: caught")
+   } else do: {
+      print("else_runs: else")
+   } finally do: {
+      print("else_runs: finally")
+   }
+}
+define function else_error(): {
+   try: {
+      print("else_error: body")
+   } catch KeyError do: {
+      print("else_error: wrong catch")
+   } else do: {
+      throw KeyError, "from else"
+   } finally do: {
+      print("else_error: finally")
+   }
+}
+define function return_in_finally(): {
+   try: {
+      thrower()
+   } finally do: {
+      return "swallowed"
+   }
+}
+define function finally_wins(): {
+   try: {
+      return "from try"
+   } finally do: {
+      return "from finally"
+   }
+}
+define function two_levels(): {
+   try: {
+      try: {
+         return "inner value"
+      } finally do: {
+         print("two_levels: inner finally")
+      }
+   } finally do: {
+      print("two_levels: outer finally")
+   }
+}
+define function error_in_finally(): {
+   try: {
+      thrower()
+   } finally do: {
+      throw KeyError, "finally failed"
+   }
+}
+define function loop_break(): {
+   for v in [1, 2, 3] do: {
+      try: {
+         let tmp = v * 10
+         if v === 2: break
+         print("loop_break: body", tmp)
+      } catch ValueError do: {
+         print("stale handler")
+      } finally do: {
+         print("loop_break: finally", v)
+      }
+   }
+   let after = "after"
+   print(after)
+}
+define function loop_continue(): {
+   let n = 0
+   while n < 4 do: {
+      n += 1
+      try: {
+         if n === 2: continue
+         print("loop_continue: body", n)
+      } finally do: {
+         print("loop_continue: finally", n)
+      }
+   }
+}
+define function break_in_catch(): {
+   for v in [1, 2] do: {
+      try: {
+         thrower()
+      } catch ValueError do: {
+         print("break_in_catch: caught", v)
+         break
+      } finally do: {
+         print("break_in_catch: finally", v)
+      }
+   }
+   print("break_in_catch: done")
+}
+define function nested_loops(): {
+   for i in [1, 2] do: {
+      for j in [1, 2, 3] do: {
+         try: {
+            if j === 2: break
+            print("nested_loops", i, j)
+         } finally do: {
+            print("nested_loops: finally", i, j)
+         }
+      }
+   }
+}
+define function switch_continue(): {
+   for i in range(3) do: {
+      try: {
+         switch i: {
+            case 1 do: {
+               continue
+            }
+            default do: {
+               print("switch_continue: body", i)
+               break
+            }
+         }
+      } finally do: {
+         print("switch_continue: finally", i)
+      }
+   }
+}
+define function once(): {
+   let count = 0
+   for i in range(3) do: {
+      try: {
+         if i === 1: continue
+         if i === 2: break
+      } finally do: {
+         count += 1
+      }
+   }
+   print("once:", count)
+}
+define function after_a_leak(): {
+   for v in [1, 2] do: {
+      try: {
+         if v === 1: continue
+      } catch ValueError do: {
+         print("stale handler")
+      }
+   }
+   print("before")
+   try: {
+      thrower()
+   } catch ValueError do: {
+      print("after_a_leak: only this handler runs")
+   }
+}
+define function run(name): {
+   try: {
+      if name === "no_catch": no_catch()
+      elif name === "no_match": no_match()
+      elif name === "catch_throws": catch_throws()
+      elif name === "error_in_finally": error_in_finally()
+      elif name === "else_error": else_error()
+   } catch Error as e do: {
+      print(name, "escaped:", e.message)
+   }
+}
+define function main(): {
+   run("no_catch")
+   run("no_match")
+   run("catch_throws")
+   print("catch_returns ->", catch_returns())
+   print("try_returns ->", try_returns())
+   else_runs(false)
+   else_runs(true)
+   run("else_error")
+   print("return_in_finally ->", return_in_finally())
+   print("finally_wins ->", finally_wins())
+   print("two_levels ->", two_levels())
+   run("error_in_finally")
+   loop_break()
+   loop_continue()
+   break_in_catch()
+   nested_loops()
+   switch_continue()
+   once()
+   after_a_leak()
+}

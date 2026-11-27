@@ -2,6 +2,7 @@
 #ifndef YLANG_COMPILER_HPP
 #define YLANG_COMPILER_HPP
 #include "objects.hpp"
+#include <set>
 struct ByteCodeCompiler {
 #define DEBUG_TRACE_EXECUTION
 
@@ -10,6 +11,21 @@ struct ByteCodeCompiler {
 	bool tryEvaluateCompileTimeLoop(Stmt *s);
 	Chunk *chunk;
 	vector<LoopContext> loopStack;
+	// open try statements (innermost last): break/continue/return that leave one must pop its handlers and run its finally block first
+	struct TryCtx {
+		const vector<Stmt *> *finallyBody; // null: no finally
+		int handlers;                      // OP_TRY_ENTER handlers of this statement active at the current point
+		int loopDepth;                     // loopStack.size() when the try statement began
+		int localsAtEntry;
+	};
+	vector<TryCtx> tryStack;
+	void emitTryUnwind(int minLoopDepth, int line, int col);
+	void compileTry(TryStmt *t);
+	void pushTemp() { addLocal(""); }       // a value an enclosing expression keeps on the stack: keeps local slot numbers right
+	void popTemps(int n) { while (n-- > 0 && !locals.empty()) locals.pop_back(); }
+	void compileCompoundLogical(TokenType op, Expr *value, int line, int col); // `a &= v`; the current value of a is on the stack
+	void emitIncLocal(int slot, int line, int col);
+	bool compileSpecDefault(const TypeSpec *spec, int line, int col);
 	vector<Local> locals;
 	int scopeDepth = 0;
 	bool isReplMode = false;
@@ -18,6 +34,9 @@ struct ByteCodeCompiler {
 	bool returnsRef = false;
 	bool returnsConst = false;
 	std::map<string, Value> knownGlobals;
+	// names the program assigns to (`greet = shout`): calls to a function of such a name are never folded at compile time
+	std::set<string> noFold;
+	void scanAssignments(const vector<Stmt *> &stmts);
 	std::map<string, std::shared_ptr<TypeSpec>> globalSpecs; // `let g: T` at the top level
 	void emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, const string &name, int line, int col);
 	std::shared_ptr<TypeSpec> specOf(const string &name); // declared type of a visible variable, or nullptr

@@ -1,0 +1,137 @@
+~ break, continue, switch and loop scoping in the bytecode compiler
+define function break_keeps_stack(): {
+   let before = "before"
+   for j in [0, 1, 2, 3, 4] do: {
+      if j === 2: break
+      print(j)
+   }
+   let after = "after"
+   print(before, after)
+}
+define function break_nested(): {
+   for i in [0, 1, 2] do: {
+      for j in [0, 1, 2] do: {
+         if j === 2: break
+         print(i, j)
+      }
+   }
+}
+define function break_then_zip(): {
+   let l = [7, 8, 9]
+   for v in l do: {
+      print(v)
+      break
+   }
+   for a, b in [1, 2], [3, 4] do: { print(a, b) }
+}
+define function break_dict(): {
+   let d = {"k": 1}
+   let tag = "t"
+   for k, v in d do: {
+      print(k, v)
+      break
+   }
+   print(tag)
+}
+define function continue_in_switch(): {
+   for i in range(4) do: {
+      switch i: {
+         case 1 then do: {
+            continue
+         }
+         case 2 then do: {
+            print("two")
+            break
+         }
+         default do: {
+            print("default", i)
+            break
+         }
+      }
+      print("end", i)
+   }
+   let n = 0
+   while n < 4 do: {
+      n += 1
+      switch n: {
+         case 2 do: {
+            continue
+         }
+         default do: {
+            print("w", n)
+            break
+         }
+      }
+   }
+   let m = 0
+   do: {
+      m += 1
+      switch m: {
+         case 1 do: {
+            continue
+         }
+         default do: {
+            break
+         }
+      }
+      print("dw", m)
+   } while m < 3
+}
+define function duplicate_cases(): {
+   let n = 1
+   switch n: {
+      case 1 then do: {
+         print("first 1")
+         break
+      }
+      case 1 do: {
+         print("second 1")
+         break
+      }
+      default do: { break }
+   }
+   let s = "a"
+   switch s: {
+      case "a" then do: {
+         print("first a")
+         break
+      }
+      case "a" do: {
+         print("second a")
+         break
+      }
+      default do: { break }
+   }
+}
+define function do_while_locals(): {
+   let k = 0
+   let total = 0
+   do: {
+      let step = k * 10
+      total += step
+      k += 1
+   } while k < 4
+   print(k, total)
+   let other = "other"
+   print(other)
+}
+define function continue_for(): {
+   let out = []
+   for let i = 0 if i < 6 then i++ do: {
+      let sq = i * i
+      if i === 2: continue
+      if i === 4: break
+      out.append(sq)
+   }
+   print(out)
+}
+define function main(): {
+   break_keeps_stack()
+   break_nested()
+   break_then_zip()
+   break_dict()
+   continue_in_switch()
+   duplicate_cases()
+   do_while_locals()
+   continue_for()
+}

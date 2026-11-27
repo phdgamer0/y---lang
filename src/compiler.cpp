@@ -144,8 +144,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				const string &name = static_cast<VarExpr *>(id->expr)->name;
 				int slot = resolveLocal(name);
 				if (slot != -1 && !specOf(name)) {
-					emitByte(OpCode::OP_INC_LOCAL, es->line, es->col);
-					chunk->write((uint8_t)slot, es->line, es->col);
+					emitIncLocal(slot, es->line, es->col);
 					break;
 				}
 			}
@@ -185,68 +184,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		emitByte(OpCode::OP_THROW, ts->line, ts->col);
 		break;
 	}
-	case StmtType::TRY: {
-		auto t = static_cast<TryStmt *>(s);
-		emitByte(OpCode::OP_TRY_ENTER, t->line, 0);
-		int tryEnterAddr = (int)chunk->code.size();
-		chunk->write(0xff, t->line, 0);
-		chunk->write(0xff, t->line, 0);
-		chunk->write(0xff, t->line, 0);
-		chunk->write(0xff, t->line, 0);
-		// own scope: a throw before a `let` is pushed must not leave the compiler's locals ahead of the stack
-		beginScope();
-		for (auto st : t->tryBlock)
-			compileStmt(st);
-		endScope(t->line, 0);
-		emitByte(OpCode::OP_TRY_EXIT, t->line, 0);
-		int skipCatchJump = emitJump(OpCode::OP_JUMP, t->line, 0);
-		int catchStartAddr = (int)chunk->code.size();
-		int catchOffset = catchStartAddr - tryEnterAddr;
-		chunk->code[tryEnterAddr] = (catchOffset >> 8) & 0xff;
-		chunk->code[tryEnterAddr + 1] = catchOffset & 0xff;
-		vector<int> exitJumps;
-		for (auto &catchBlock : t->catches) {
-			emitByte(OpCode::OP_CATCH, t->line, 0);
-			chunk->write((uint8_t)catchBlock.types.size(), t->line, 0);
-			for (const auto &typeName : catchBlock.types) {
-				int idx = chunk->addConstant(Value::String(typeName));
-				chunk->write((uint8_t)idx, t->line, 0);
-			}
-			int nextCatchJump =
-				emitJump(OpCode::OP_JUMP_IF_FALSE, t->line, 0);
-			emitByte(OpCode::OP_POP, t->line, 0);
-			beginScope();
-			if (catchBlock.binding.empty())
-				emitByte(OpCode::OP_POP, t->line, 0);
-			else
-				addLocal(catchBlock.binding); // the caught error already sits in this slot
-			for (auto st : catchBlock.body)
-				compileStmt(st);
-			endScope(t->line, 0);
-			exitJumps.push_back(emitJump(OpCode::OP_JUMP, t->line, 0));
-			patchJump(nextCatchJump);
-			emitByte(OpCode::OP_POP, t->line, 0);
-		}
-		emitByte(OpCode::OP_RETHROW, t->line, 0);
-		patchJump(skipCatchJump);
-		for (int j : exitJumps)
-			patchJump(j);
-		int finallyStartAddr = (int)chunk->code.size();
-		if (!t->finallyBlock.empty()) {
-			int finallyOffset = finallyStartAddr - tryEnterAddr;
-			chunk->code[tryEnterAddr + 2] = (finallyOffset >> 8) & 0xff;
-			chunk->code[tryEnterAddr + 3] = finallyOffset & 0xff;
-			beginScope();
-			for (auto st : t->finallyBlock)
-				compileStmt(st);
-			endScope(t->line, 0);
-			emitByte(OpCode::OP_END_FINALLY, t->line, 0);
-		} else {
-			chunk->code[tryEnterAddr + 2] = 0;
-			chunk->code[tryEnterAddr + 3] = 0;
-		}
+	case StmtType::TRY:
+		compileTry(static_cast<TryStmt *>(s));
 		break;
-	}
 	case StmtType::IMPORT: {
 		auto imp = static_cast<ImportStmt *>(s);
 		emitConstant(Value::String(imp->libName), imp->line, 0);
@@ -310,6 +250,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		bool isObj = (let->name.rfind("obj.", 0) == 0);
 		if (let->name == "None")
 			throw SyntaxError("'None' is a built-in value and cannot be redefined", let->line, let->col);
+		if (!isSelf && !isObj && let->name.find('.') != string::npos)
+			throw SyntaxError("Cannot declare a property with 'let' outside a class", let->line, let->col)
+				.help("assign it instead: " + let->name + " = ...");
 		if (isSelf || isObj) {
 			string propName = let->name.substr(isSelf ? 5 : 4);
 			int objSlot = resolveLocal(isSelf ? "self" : "obj");
@@ -343,6 +286,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				break;
 			}
 		}
+		bool hasDefault = false;
 		if (let->value) {
 			compile(let->value);
 			if (let->value->type != ExprType::OWNERSHIP &&
@@ -356,17 +300,21 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 let->value->type != ExprType::BOOL) {
 				emitByte(OpCode::OP_SHALLOW_COPY, let->line, let->col);
 			}
-		} else
+		} else if (let->spec && compileSpecDefault(let->spec.get(), let->line, let->col))
+			hasDefault = true; // `let b: int(5)`: the declared default is the value
+		else
 			emitByte(OpCode::OP_NOTYPE, let->line, let->col);
-		if (let->spec && let->value)
+		if (let->spec && (let->value || hasDefault))
 			emitTypeCheck(let->spec, let->name, let->line, let->col);
+		// `let a: int()` without a value: the declared type is enforced on assignment, so the first assignment may set it
+		const bool lockNow = let->isLocked && (let->value || hasDefault || !let->spec);
 		if (scopeDepth > 0) {
-			if (let->isConst || let->isLocked) {
+			if (let->isConst || lockNow) {
 				emitByte(OpCode::OP_SET_FLAGS, let->line, let->col);
 				uint8_t flags = 0;
 				if (let->isConst)
 					flags |= 0x01;
-				if (let->isLocked)
+				if (lockNow)
 					flags |= 0x02;
 				chunk->write(flags, let->line, let->col);
 			}
@@ -409,7 +357,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			uint8_t flags = 0;
 			if (let->isConst)
 				flags |= 0x01;
-			if (let->isLocked)
+			if (lockNow)
 				flags |= 0x02;
 			chunk->write(flags, let->line, let->col);
 			if (let->isConst && let->value) {
@@ -426,13 +374,31 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::ASSIGN: {
 		auto as = static_cast<AssignStmt *>(s);
+		if (as->op == TokenType::BITWISE_NOT_EQ) { // unary operator: `a !!= b` assigns !!b
+			BinExpr notExpr(nullptr, as->value, TokenType::BITWISE_NOT);
+			notExpr.line = as->line;
+			notExpr.col = as->col;
+			AssignStmt plain(as->target, TokenType::ASSIGN, &notExpr);
+			plain.line = as->line;
+			plain.col = as->col;
+			compileStmt(&plain);
+			break;
+		}
+		const bool logicalEq = as->op == TokenType::AND_EQ || as->op == TokenType::OR_EQ || as->op == TokenType::XOR_EQ;
 		if (auto get = dynamic_cast<GetExpr *>(as->target)) {
 			compile(get->object);
+			pushTemp();
 			if (as->op != TokenType::ASSIGN) {
 				emitByte(OpCode::OP_DUP, as->line, as->col);
 				emitIdentifier(OpCode::OP_GET_PROPERTY, get->name, as->line,
 					as->col);
-				compile(as->value);
+				if (logicalEq)
+					compileCompoundLogical(as->op, as->value, as->line, as->col);
+				else {
+					pushTemp();
+					compile(as->value);
+					popTemps(1);
+				}
 				switch (as->op) {
 				case TokenType::PLUS_EQ:
 					emitByte(OpCode::OP_IADD, as->line, as->col);
@@ -474,6 +440,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					emitByte(OpCode::OP_BITWISE_SHR, as->line, as->col);
 					break;
 
+				case TokenType::AND_EQ:
+				case TokenType::OR_EQ:
+				case TokenType::XOR_EQ:
+					break; // done above
 				default:
 					throw SyntaxError(
 						"Unknown/Unsupported augmented assignment operator",
@@ -481,6 +451,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				}
 			} else
 				compile(as->value); // Stack: [obj, val]
+			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
 			chunk->write((uint8_t)AccessLevel::PUBLIC, as->line, as->col);
 			emitByte(OpCode::OP_POP, as->line, as->col);
@@ -489,10 +460,19 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (auto idx = dynamic_cast<IndexExpr *>(as->target)) {
 			if (as->op != TokenType::ASSIGN) {
 				compile(idx->base);
+				pushTemp();
 				compile(idx->index);
+				pushTemp();
 				emitByte(OpCode::OP_DUP_2, as->line, as->col);
 				emitByte(OpCode::OP_GET_INDEX, as->line, as->col);
-				compile(as->value);
+				if (logicalEq)
+					compileCompoundLogical(as->op, as->value, as->line, as->col);
+				else {
+					pushTemp();
+					compile(as->value);
+					popTemps(1);
+				}
+				popTemps(2);
 				switch (as->op) {
 				case TokenType::PLUS_EQ:
 					emitByte(OpCode::OP_IADD, as->line, as->col);
@@ -533,6 +513,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				case TokenType::BITWISE_SHR_EQ:
 					emitByte(OpCode::OP_BITWISE_SHR, as->line, as->col);
 					break;
+				case TokenType::AND_EQ:
+				case TokenType::OR_EQ:
+				case TokenType::XOR_EQ:
+					break; // done above
 				default:
 					throw SyntaxError("Unknown augmented assignment",
 						as->line, as->col);
@@ -542,12 +526,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				break;
 			}
 			compile(idx->base);
+			pushTemp();
 			compile(idx->index);
+			pushTemp();
 			compile(as->value);
+			popTemps(2);
 			emitByte(OpCode::OP_SET_INDEX, as->line, as->col);
 			emitByte(OpCode::OP_POP, as->line, as->col);
 			break;
 		}
+		if (as->target->type != ExprType::VAR)
+			throw SyntaxError("Cannot assign to this expression", as->line, as->col).help("only variables, properties (a.b) and indexes (a[i]) can be assigned to");
 		auto v = static_cast<VarExpr *>(as->target);
 		if (auto o = dynamic_cast<OwnershipExpr *>(as->value)) {
 			if (scopeDepth == 0 && o->mode == CopyMode::REF) {
@@ -565,14 +554,17 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 		}
 		int arg = resolveLocal(v->name);
+		if (arg == -1) { // a global function (or constant) that is assigned to is no longer a compile-time constant
+			knownGlobals.erase(v->name);
+			noFold.insert(v->name);
+		}
 		std::shared_ptr<TypeSpec> targetSpec = specOf(v->name);
 		if (arg != -1 && !targetSpec) {
 			bool isInc = (as->op == TokenType::PLUS_EQ);
 			if (isInc) {
 				if (auto num = dynamic_cast<NumberExpr *>(as->value)) {
-					if (num->val == 1) {
-						emitByte(OpCode::OP_INC_LOCAL, as->line, as->col);
-						chunk->write((uint8_t)arg, as->line, as->col);
+					if (num->val == 1 && !num->isFloat) {
+						emitIncLocal(arg, as->line, as->col);
 						break;
 					}
 				}
@@ -596,8 +588,18 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			} else
 				emitIdentifier(OpCode::OP_GET_VAR, v->name, as->line,
 					as->col);
-			compile(as->value);
+			if (logicalEq)
+				compileCompoundLogical(as->op, as->value, as->line, as->col);
+			else {
+				pushTemp();
+				compile(as->value);
+				popTemps(1);
+			}
 			switch (as->op) {
+			case TokenType::AND_EQ:
+			case TokenType::OR_EQ:
+			case TokenType::XOR_EQ:
+				break; // done above
 			case TokenType::PLUS_EQ:
 				emitByte(OpCode::OP_IADD, as->line, as->col);
 				break;
@@ -692,6 +694,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		compile(sw->target);
 		addLocal("");
 		LoopContext switchLoop = {startAddr, -1, {}, {}, false, (int)locals.size(), -1};
+		switchLoop.isSwitch = true;
 		loopStack.push_back(switchLoop);
 		bool useTable = true;
 		vector<long long> tableKeys;
@@ -746,8 +749,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			compileBodyWithLoop(sw->defaultBody);
 			std::map<long long, int> caseAddresses;
 			for (size_t i = 0; i < sw->cases.size(); i++) {
-				caseAddresses[(long long)((NumberExpr *)sw->cases[i].value)
-						->val] = (int)chunk->code.size();
+				caseAddresses.emplace((long long)((NumberExpr *)sw->cases[i].value)
+												->val,
+					(int)chunk->code.size()); // first duplicate wins, as in the linear scan
 				compileBodyWithLoop(sw->cases[i].body);
 			}
 			int currentPos = tableStart;
@@ -767,7 +771,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			for (const auto &c : sw->cases) {
 				emitByte(OpCode::OP_GET_LOCAL, sw->line, sw->col);
 				chunk->write((uint8_t)(locals.size() - 1), sw->line, sw->col);
+				pushTemp();
 				compile(c.value);
+				popTemps(1);
 				emitByte(OpCode::OP_STRICT_EQ, sw->line, sw->col);
 				int nextJump =
 					emitJump(OpCode::OP_JUMP_IF_FALSE, sw->line, sw->col);
@@ -850,12 +856,18 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		} else {
 			emitByte(OpCode::OP_NOTYPE, r->line, r->col);
 		}
+		if (!tryStack.empty()) { // the value waits on the stack while finally blocks run
+			pushTemp();
+			emitTryUnwind(0, r->line, r->col);
+			popTemps(1);
+		}
 		emitByte(OpCode::OP_RETURN, r->line, r->col);
 		break;
 	}
 	case StmtType::MULTI_LET: {
 		auto m = static_cast<MultiLetStmt *>(s);
 		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
+		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || !specAt(i)); }; // a typed name without a value is not locked yet
 		for (size_t i = 0; i < m->values.size(); i++) {
 			Expr *val = m->values[i];
 			if (val)
@@ -864,11 +876,13 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitByte(OpCode::OP_NOTYPE, m->line, m->col);
 			if (val && specAt(i))
 				emitTypeCheck(specAt(i), m->names[i], m->line, m->col);
-			if (scopeDepth > 0 && (m->isLocked || m->isConsts[i])) { // locals carry their flags on the stack slot
+			if (scopeDepth > 0 && (m->isConsts[i] || lockAt(i))) { // a local's flags are set on its value, right after it is computed
 				emitByte(OpCode::OP_SET_FLAGS, m->line, m->col);
-				chunk->write((uint8_t)((m->isConsts[i] ? 1 : 0) | (m->isLocked ? 2 : 0)), m->line, m->col);
+				chunk->write((uint8_t)((m->isConsts[i] ? 0x01 : 0) | (lockAt(i) ? 0x02 : 0)), m->line, m->col);
 			}
+			pushTemp();
 		}
+		popTemps((int)m->values.size());
 		if (scopeDepth > 0) {
 			for (size_t i = 0; i < m->names.size(); i++) {
 				addLocal(m->names[i]);
@@ -903,7 +917,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					uint8_t flags = 0;
 					if (m->isConsts[i])
 						flags |= 0x01;
-					if (m->isLocked)
+					if (lockAt(i))
 						flags |= 0x02;
 					chunk->write(flags, m->line, m->col);
 					if (isCompileOnly && interp) {
@@ -916,9 +930,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::MULTI_ASSIGN: {
 		auto ma = static_cast<MultiAssignStmt *>(s);
-		for (auto val : ma->values)
+		for (auto val : ma->values) {
 			compileWithMode(val, val->line, val->col);
+			pushTemp();
+		}
+		popTemps((int)ma->values.size());
 		for (int i = (int)ma->targets.size() - 1; i >= 0; i--) {
+			if (ma->targets[i]->type != ExprType::VAR)
+				throw SyntaxError("Cannot assign to this expression", ma->line, ma->col).help("only variables can be assigned in a multiple assignment");
 			auto v = static_cast<VarExpr *>(ma->targets[i]);
 			int arg = resolveLocal(v->name);
 			if (std::shared_ptr<TypeSpec> spec = specOf(v->name))
@@ -997,8 +1016,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		beginScope();
 		LoopContext loop = {startAddr, -1, {}, {}, false, (int)locals.size(), -1};
 		loopStack.push_back(loop);
+		beginScope();
 		for (auto stmt : dw->body)
 			compileStmt(stmt);
+		endScope(dw->line, dw->col);
 		for (int jump : loopStack.back().continueJumps)
 			patchJump(jump);
 		compile(dw->condition);
@@ -1082,6 +1103,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				fe->col);
 		}
 		int streamCount = isDictUnpack ? 2 : (int)colCount;
+		if (isDictUnpack)
+			for (size_t i = 0; i < fe->isRef.size(); i++)
+				if (fe->isRef[i])
+					throw OwnershipError("Cannot loop over a dictionary by reference", fe->line, fe->col)
+						.help("assign through the key instead: for k in d do: { d[k] = ... }");
 		if (isDictUnpack) {
 			compile(fe->collections[0]);
 			emitByte(OpCode::OP_UNPACK_DICT, fe->line, fe->col);
@@ -1089,7 +1115,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			for (auto col : fe->collections) {
 				compile(col);
 				emitByte(OpCode::OP_TO_STREAM, fe->line, fe->col);
+				pushTemp();
 			}
+			popTemps((int)fe->collections.size());
 		}
 		for (int i = 0; i < streamCount; i++)
 			addLocal("");
@@ -1140,6 +1168,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			patchJump(jump);
 		emitLoop(startAddr, fe->line, fe->col);
 		patchJump(exitJump);
+		// a break has already popped the loop variables and body locals: it lands here with the counter and streams left
+		for (int b : loopStack.back().breakJumps)
+			patchJump(b);
 		scopeDepth--;
 		while (locals.size() > 0 && locals.back().depth > scopeDepth)
 			locals.pop_back();
@@ -1151,8 +1182,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (locals.size() > 0)
 				locals.pop_back();
 		}
-		for (int b : loopStack.back().breakJumps)
-			patchJump(b);
 		loopStack.pop_back();
 		scopeDepth--;
 		break;
@@ -1160,28 +1189,36 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	case StmtType::BREAK: {
 		if (loopStack.empty())
 			throw ControlFlowError("break outside of loop", s->line, s->col);
+		size_t target = loopStack.size() - 1;
+		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
-			(int)locals.size() - loopStack.back().startLocalCount;
+			(int)locals.size() - loopStack[target].startLocalCount;
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
-		loopStack.back().breakJumps.push_back(
+		loopStack[target].breakJumps.push_back(
 			emitJump(OpCode::OP_JUMP, s->line, s->col));
 		break;
 	}
 	case StmtType::CONTINUE: {
-		if (loopStack.empty())
+		// a switch is not a loop: `continue` inside one continues the loop around it
+		size_t target = loopStack.size();
+		while (target > 0 && loopStack[target - 1].isSwitch)
+			target--;
+		if (target == 0)
 			throw ControlFlowError("continue outside of loop", s->line,
 				s->col);
+		target--;
+		emitTryUnwind((int)target + 1, s->line, s->col);
 		int localsToPop =
-			(int)locals.size() - loopStack.back().startLocalCount;
+			(int)locals.size() - loopStack[target].startLocalCount;
 		for (int i = 0; i < localsToPop; i++)
 			emitByte(OpCode::OP_POP, s->line, s->col);
-		int target = loopStack.back().stepAddress;
-		if (target == -1) {
+		int stepAddr = loopStack[target].stepAddress;
+		if (stepAddr == -1) {
 			int jump = emitJump(OpCode::OP_JUMP, s->line, s->col);
-			loopStack.back().continueJumps.push_back(jump);
+			loopStack[target].continueJumps.push_back(jump);
 		} else
-			emitLoop(target, s->line, s->col);
+			emitLoop(stepAddr, s->line, s->col);
 		break;
 	}
 	case StmtType::SKIP: {
@@ -1203,6 +1240,281 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	default:
 		break;
 	}
+}
+
+// leaving try statements early (break/continue/return): pop their handlers and run their finally blocks, innermost first
+void ByteCodeCompiler::emitTryUnwind(int minLoopDepth, int line, int col) {
+	vector<TryCtx> saved = tryStack;
+	for (size_t i = saved.size(); i-- > 0 && saved[i].loopDepth >= minLoopDepth;) {
+		TryCtx ctx = saved[i];
+		for (int h = 0; h < ctx.handlers; h++)
+			emitByte(OpCode::OP_TRY_EXIT, line, col);
+		if (!ctx.finallyBody)
+			continue;
+		tryStack.resize(i); // the finally block is outside its own try statement
+		// it sees what the try statement saw, not the locals of the try body
+		vector<std::pair<size_t, string>> hidden;
+		for (size_t j = ctx.localsAtEntry; j < locals.size(); j++)
+			if (!locals[j].name.empty()) {
+				hidden.push_back({j, locals[j].name});
+				locals[j].name = "";
+			}
+		vector<LoopContext> deeper(loopStack.begin() + ctx.loopDepth, loopStack.end());
+		loopStack.resize(ctx.loopDepth); // a break inside it means the loop around the try statement
+		beginScope();
+		for (auto st : *ctx.finallyBody)
+			compileStmt(st);
+		endScope(line, col);
+		loopStack.insert(loopStack.end(), deeper.begin(), deeper.end());
+		for (auto &h : hidden)
+			locals[h.first].name = h.second;
+	}
+	tryStack = saved;
+}
+
+// try: body  [catch ... do: ...]  [else do: ...]  [finally do: ...]
+//   * with a finally block an outer handler guards body, catches and else; the finally code is emitted for the normal exit and,
+//     after the handler, once more for an error on its way out (then the error is thrown again)
+//   * break/continue/return compile the finally code inline (emitTryUnwind), so it runs exactly once on every path
+void ByteCodeCompiler::compileTry(TryStmt *t) {
+	const bool hasFinally = !t->finallyBlock.empty(), hasCatch = !t->catches.empty();
+	const int ln = t->line;
+	auto enter = [&]() {
+		emitByte(OpCode::OP_TRY_ENTER, ln, 0);
+		int at = (int)chunk->code.size();
+		for (int i = 0; i < 4; i++)
+			chunk->write(0xff, ln, 0);
+		return at;
+	};
+	auto handlerHere = [&](int at) { // the handler starts at the current address; operand 2 (finally address) stays unused
+		int off = (int)chunk->code.size() - at;
+		if (off > 65535)
+			throw RangeError("try block too large", ln, 0);
+		chunk->code[at] = (off >> 8) & 0xff;
+		chunk->code[at + 1] = off & 0xff;
+		chunk->code[at + 2] = 0;
+		chunk->code[at + 3] = 0;
+	};
+	TryCtx ctx{hasFinally ? &t->finallyBlock : nullptr, 0, (int)loopStack.size(), (int)locals.size()};
+	int outerAt = -1, innerAt = -1;
+	if (hasFinally) {
+		outerAt = enter();
+		ctx.handlers++;
+	}
+	if (hasCatch) {
+		innerAt = enter();
+		ctx.handlers++;
+	}
+	tryStack.push_back(ctx);
+	// own scope: a throw before a `let` is pushed must not leave the compiler's locals ahead of the stack
+	beginScope();
+	for (auto st : t->tryBlock)
+		compileStmt(st);
+	endScope(ln, 0);
+	if (hasCatch) {
+		emitByte(OpCode::OP_TRY_EXIT, ln, 0);
+		tryStack.back().handlers--;
+	}
+	if (!t->elseBlock.empty()) { // runs when the body finished without an error; its errors are not caught by this try's catches
+		beginScope();
+		for (auto st : t->elseBlock)
+			compileStmt(st);
+		endScope(ln, 0);
+	}
+	vector<int> done;
+	if (hasCatch) {
+		done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));
+		handlerHere(innerAt);
+		for (auto &catchBlock : t->catches) {
+			emitByte(OpCode::OP_CATCH, ln, 0);
+			chunk->write((uint8_t)catchBlock.types.size(), ln, 0);
+			for (const auto &typeName : catchBlock.types) {
+				int idx = chunk->addConstant(Value::String(typeName));
+				chunk->write((uint8_t)idx, ln, 0);
+			}
+			int nextCatchJump = emitJump(OpCode::OP_JUMP_IF_FALSE, ln, 0);
+			emitByte(OpCode::OP_POP, ln, 0);
+			beginScope();
+			if (catchBlock.binding.empty())
+				emitByte(OpCode::OP_POP, ln, 0);
+			else
+				addLocal(catchBlock.binding); // the caught error already sits in this slot
+			for (auto st : catchBlock.body)
+				compileStmt(st);
+			endScope(ln, 0);
+			done.push_back(emitJump(OpCode::OP_JUMP, ln, 0));
+			patchJump(nextCatchJump);
+			emitByte(OpCode::OP_POP, ln, 0);
+		}
+		emitByte(OpCode::OP_RETHROW, ln, 0); // no catch matched
+	}
+	for (int j : done)
+		patchJump(j);
+	tryStack.pop_back();
+	if (!hasFinally)
+		return;
+	auto finallyCode = [&]() {
+		beginScope();
+		for (auto st : t->finallyBlock)
+			compileStmt(st);
+		endScope(ln, 0);
+	};
+	emitByte(OpCode::OP_TRY_EXIT, ln, 0);
+	finallyCode();
+	int endJump = emitJump(OpCode::OP_JUMP, ln, 0);
+	handlerHere(outerAt); // an error is leaving the statement: it sits on the stack while the finally code runs
+	addLocal("");
+	int errSlot = (int)locals.size() - 1;
+	finallyCode();
+	emitByte(OpCode::OP_GET_LOCAL, ln, 0);
+	chunk->write((uint8_t)errSlot, ln, 0);
+	emitByte(OpCode::OP_RETHROW, ln, 0);
+	locals.pop_back();
+	patchJump(endJump);
+}
+
+// `x += 1` / `x++` on a local. The VM's INC_LOCAL does numbers in place and then skips the SET_LOCAL_POP that follows;
+// any other value (an object with __plus_eq__, a string, ...) takes the general `x + 1` path and SET_LOCAL_POP stores the result
+void ByteCodeCompiler::emitIncLocal(int slot, int line, int col) {
+	emitByte(OpCode::OP_INC_LOCAL, line, col);
+	chunk->write((uint8_t)slot, line, col);
+	emitByte(OpCode::OP_SET_LOCAL_POP, line, col);
+	chunk->write((uint8_t)slot, line, col);
+}
+
+// `a &= v`, `a |= v`, `a ^= v`: the logical operators (and/or return an operand, so they short-circuit like `a and v`)
+void ByteCodeCompiler::compileCompoundLogical(TokenType op, Expr *value, int line, int col) {
+	if (op == TokenType::AND_EQ) {
+		int endJump = emitJump(OpCode::OP_JUMP_IF_FALSE, line, col);
+		emitByte(OpCode::OP_POP, line, col);
+		compile(value);
+		patchJump(endJump);
+	} else if (op == TokenType::OR_EQ) {
+		int elseJump = emitJump(OpCode::OP_JUMP_IF_FALSE, line, col);
+		int endJump = emitJump(OpCode::OP_JUMP, line, col);
+		patchJump(elseJump);
+		emitByte(OpCode::OP_POP, line, col);
+		compile(value);
+		patchJump(endJump);
+	} else {
+		pushTemp();
+		compile(value);
+		popTemps(1);
+		emitByte(OpCode::OP_XOR, line, col);
+	}
+}
+
+// remember every plain name that is assigned to anywhere in the statements (functions and class methods included)
+void ByteCodeCompiler::scanAssignments(const vector<Stmt *> &stmts) {
+	for (Stmt *s : stmts) {
+		if (!s)
+			continue;
+		switch (s->type) {
+		case StmtType::ASSIGN: {
+			auto a = static_cast<AssignStmt *>(s);
+			if (a->target && a->target->type == ExprType::VAR)
+				noFold.insert(static_cast<VarExpr *>(a->target)->name);
+			break;
+		}
+		case StmtType::MULTI_ASSIGN:
+			for (Expr *t : static_cast<MultiAssignStmt *>(s)->targets)
+				if (t && t->type == ExprType::VAR)
+					noFold.insert(static_cast<VarExpr *>(t)->name);
+			break;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(s);
+			scanAssignments(i->body);
+			for (auto &e : i->elifs)
+				scanAssignments(e.second);
+			scanAssignments(i->elseBody);
+			break;
+		}
+		case StmtType::WHILE:
+			scanAssignments(static_cast<WhileStmt *>(s)->body);
+			break;
+		case StmtType::DO_WHILE:
+			scanAssignments(static_cast<DoWhileStmt *>(s)->body);
+			break;
+		case StmtType::FOR: {
+			auto f = static_cast<ForStmt *>(s);
+			scanAssignments(f->inits);
+			scanAssignments(f->steps);
+			scanAssignments(f->body);
+			break;
+		}
+		case StmtType::FOR_EACH:
+			scanAssignments(static_cast<ForEachStmt *>(s)->body);
+			break;
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(s);
+			for (auto &c : sw->cases)
+				scanAssignments(c.body);
+			scanAssignments(sw->defaultBody);
+			break;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(s);
+			scanAssignments(t->tryBlock);
+			for (auto &c : t->catches)
+				scanAssignments(c.body);
+			scanAssignments(t->elseBlock);
+			scanAssignments(t->finallyBlock);
+			break;
+		}
+		case StmtType::FUNC:
+			scanAssignments(static_cast<FuncStmt *>(s)->body);
+			break;
+		case StmtType::CLASS: {
+			auto c = static_cast<ClassStmt *>(s);
+			scanAssignments(c->publicBody);
+			scanAssignments(c->privateBody);
+			scanAssignments(c->protectedBody);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+}
+
+// `let b: int(5)` / `let l: list(1, 2, 3)`: push the default a type spec carries (a union takes the first alternative that has one)
+bool ByteCodeCompiler::compileSpecDefault(const TypeSpec *spec, int line, int col) {
+	const TypeSpec *first = spec->alts.empty() ? spec : nullptr;
+	for (auto &alt : spec->alts)
+		if (!first && !alt->defaults.empty())
+			first = alt.get();
+	if (!first || first->defaults.empty())
+		return false;
+	OpCode build;
+	switch (first->base) {
+	case ValueType::LIST:
+		build = OpCode::OP_BUILD_LIST;
+		break;
+	case ValueType::SET:
+		build = OpCode::OP_BUILD_SET;
+		break;
+	case ValueType::TUPLE:
+		build = OpCode::OP_BUILD_TUPLE;
+		break;
+	case ValueType::VECTOR:
+		build = OpCode::OP_BUILD_VECTOR;
+		break;
+	case ValueType::DICT:
+		return false;
+	default: // a scalar type: its one default value
+		compile(first->defaults[0]);
+		return true;
+	}
+	if (first->defaults.size() > 255)
+		throw RangeError("Too many default values", line, col);
+	for (Expr *d : first->defaults) {
+		compile(d);
+		pushTemp();
+	}
+	popTemps((int)first->defaults.size());
+	emitByte(build, line, col);
+	chunk->write((uint8_t)first->defaults.size(), line, col);
+	return true;
 }
 
 bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
@@ -1323,9 +1635,47 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			}
 			if (expr->type == ExprType::BINARY) {
 				auto bin = static_cast<BinExpr *>(expr);
-				if (!bin->left) // unary not / !! : not a constant here
-					throw std::runtime_error("not constant");
-				return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+				if (!bin->left) { // unary `not x` / `!!x`: the operand is the right side
+					Value v = extract(bin->right);
+					if (bin->op == TokenType::NOT)
+						return Value::Bool(!v.isTruthy());
+					if (bin->op == TokenType::BITWISE_NOT && v.type == ValueType::INT)
+						return Value::Int(~v.iVal);
+					throw std::runtime_error("Not a constant");
+				}
+				switch (bin->op) { // only operators EvaluateConstBinary evaluates exactly as the VM does
+				case TokenType::AND: {
+					Value l = extract(bin->left);
+					return l.isTruthy() ? extract(bin->right) : l; // `and` / `or` yield one of their operands
+				}
+				case TokenType::OR: {
+					Value l = extract(bin->left);
+					return l.isTruthy() ? l : extract(bin->right);
+				}
+				case TokenType::PLUS:
+				case TokenType::MINUS:
+				case TokenType::STAR:
+				case TokenType::SLASH:
+				case TokenType::FLOOR_DIV:
+				case TokenType::MOD:
+				case TokenType::POW:
+				case TokenType::BITWISE_AND:
+				case TokenType::BITWISE_OR:
+				case TokenType::BITWISE_XOR:
+				case TokenType::BITWISE_SHL:
+				case TokenType::BITWISE_SHR:
+				case TokenType::LT:
+				case TokenType::LTE:
+				case TokenType::GT:
+				case TokenType::GTE:
+				case TokenType::EQ:
+				case TokenType::NEQ:
+				case TokenType::STRICT_EQ:
+				case TokenType::STRICT_NEQ:
+					return EvaluateConstBinary(bin->op, extract(bin->left), extract(bin->right));
+				default:
+					throw std::runtime_error("Not a constant");
+				}
 			}
 			if (expr->type == ExprType::VAR) {
 				auto v = static_cast<VarExpr *>(expr);
@@ -1337,7 +1687,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			}
 			if (expr->type == ExprType::CALL) {
 				auto c = static_cast<CallExpr *>(expr);
-				if (knownGlobals.count(c->name) && knownGlobals[c->name].type == ValueType::FUNCTION) {
+				if (knownGlobals.count(c->name) && knownGlobals[c->name].type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee) {
 					std::vector<Value> argVals;
 					for (auto arg : c->args) {
 						argVals.push_back(extract(arg));
@@ -1541,12 +1891,15 @@ void ByteCodeCompiler::compile(Expr *e) {
 			subCompiler.isCompileOnly = this->isCompileOnly;
 			subCompiler.interp = this->interp;
 			subCompiler.beginScope();
-			for (auto &param : lam->params) {
+			for (size_t pi = 0; pi < lam->params.size(); pi++) {
+				auto &param = lam->params[pi];
 				if (param.defaultValue != nullptr) {
 					param.defaultChunk = new Chunk();
 					ByteCodeCompiler defCompiler(param.defaultChunk);
 					defCompiler.isCompileOnly = this->isCompileOnly;
 					defCompiler.interp = this->interp;
+					for (size_t j = 0; j < pi; j++) // earlier parameters are visible to a default value
+						defCompiler.addLocal(lam->params[j].name);
 					defCompiler.compile(param.defaultValue);
 					defCompiler.emitByte(OpCode::OP_RETURN, lam->line, 0);
 				}
@@ -1600,8 +1953,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::FSTRING: {
 			auto fs = static_cast<FStringExpr *>(e);
-			for (auto *part : fs->parts)
+			for (auto *part : fs->parts) {
 				compile(part);
+				pushTemp();
+			}
+			popTemps((int)fs->parts.size());
 			if (fs->parts.size() > 255)
 				throw SyntaxError("F-String has too many parts (limit 255)",
 					fs->line, fs->col);
@@ -1683,24 +2039,22 @@ void ByteCodeCompiler::compile(Expr *e) {
 		case ExprType::INDEX: {
 			auto idx = static_cast<IndexExpr *>(e);
 			compile(idx->base);
+			pushTemp();
 			compile(idx->index);
+			popTemps(1);
 			emitByte(OpCode::OP_GET_INDEX, idx->line, idx->col);
 			break;
 		}
 		case ExprType::SLICE: {
 			auto s = static_cast<SliceExpr *>(e);
-			if (s->start)
-				compile(s->start);
-			else
-				emitByte(OpCode::OP_NONE, s->line, s->col);
-			if (s->end)
-				compile(s->end);
-			else
-				emitByte(OpCode::OP_NONE, s->line, s->col);
-			if (s->step)
-				compile(s->step);
-			else
-				emitByte(OpCode::OP_NONE, s->line, s->col);
+			for (Expr *part : {s->start, s->end, s->step}) {
+				if (part)
+					compile(part);
+				else
+					emitByte(OpCode::OP_NONE, s->line, s->col);
+				pushTemp();
+			}
+			popTemps(3);
 			emitByte(OpCode::OP_BUILD_SLICE, s->line, s->col);
 			break;
 		}
@@ -1732,6 +2086,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 						mode = CopyMode::REF;
 				}
 
+				struct ArgTemp { // the argument ends up on the stack whichever way it is compiled
+					ByteCodeCompiler *self;
+					~ArgTemp() { self->pushTemp(); }
+				} argTemp{this};
 				if (mode == CopyMode::DEEP) {
 					compile(arg);
 					emitByte(OpCode::OP_DEEP_COPY, c->line, c->col);
@@ -1762,6 +2120,14 @@ void ByteCodeCompiler::compile(Expr *e) {
 					compile(arg);
 				}
 			}
+			if (c->callee) { // a call on any expression: fns[0](x), (lambda)(x), f(x)(y)
+				compile(c->callee);
+				popTemps((int)c->args.size());
+				emitByte(OpCode::OP_CALL, c->line, c->col);
+				chunk->write(static_cast<uint8_t>(c->args.size()), c->line, c->col);
+				break;
+			}
+			popTemps((int)c->args.size());
 			int arg = resolveLocal(c->name);
 			if (arg != -1) {
 				emitByte(OpCode::OP_GET_LOCAL, c->line, c->col);
@@ -1787,24 +2153,33 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::LIST: {
 			auto l = static_cast<ListExpr *>(e);
-			for (auto item : l->elements)
+			for (auto item : l->elements) {
 				compile(item);
+				pushTemp();
+			}
+			popTemps((int)l->elements.size());
 			emitByte(OpCode::OP_BUILD_LIST, l->line, l->col);
 			chunk->write((uint8_t)l->elements.size(), l->line, l->col);
 			break;
 		}
 		case ExprType::SET: {
 			auto s = static_cast<SetExpr *>(e);
-			for (auto item : s->elements)
+			for (auto item : s->elements) {
 				compile(item);
+				pushTemp();
+			}
+			popTemps((int)s->elements.size());
 			emitByte(OpCode::OP_BUILD_SET, s->line, s->col);
 			chunk->write((uint8_t)s->elements.size(), s->line, s->col);
 			break;
 		}
 		case ExprType::TUPLE: {
 			auto t = static_cast<TupleExpr *>(e);
-			for (auto item : t->elements)
+			for (auto item : t->elements) {
 				compile(item);
+				pushTemp();
+			}
+			popTemps((int)t->elements.size());
 			emitByte(OpCode::OP_BUILD_TUPLE, t->line, t->col);
 			chunk->write((uint8_t)t->elements.size(), t->line, t->col);
 			break;
@@ -1813,9 +2188,13 @@ void ByteCodeCompiler::compile(Expr *e) {
 			auto d = static_cast<DictExpr *>(e);
 			for (auto &item : d->items) {
 				compile(item.first);
+				pushTemp();
 				compile(item.second);
+				popTemps(1);
 				emitByte(OpCode::OP_COLON, d->line, d->col);
+				pushTemp();
 			}
+			popTemps((int)d->items.size());
 			emitByte(OpCode::OP_BUILD_DICT, d->line, d->col);
 			chunk->write((uint8_t)d->items.size(), d->line, d->col);
 			break;
@@ -1823,11 +2202,14 @@ void ByteCodeCompiler::compile(Expr *e) {
 		case ExprType::RANGE: {
 			auto r = static_cast<RangeExpr *>(e);
 			compile(r->start);
+			pushTemp();
 			compile(r->end);
+			pushTemp();
 			if (r->step)
 				compile(r->step);
 			else
 				emitConstant(Value::Int(1), r->line, r->col);
+			popTemps(2);
 			emitByte(OpCode::OP_BUILD_RANGE, r->line, r->col);
 			uint8_t flags = 0;
 			if (r->startInclusive)
@@ -1877,8 +2259,11 @@ void ByteCodeCompiler::compile(Expr *e) {
 		}
 		case ExprType::VECTOR: {
 			auto ve = static_cast<VectorExpr *>(e);
-			for (auto *el : ve->elements)
+			for (auto *el : ve->elements) {
 				compile(el);
+				pushTemp();
+			}
+			popTemps((int)ve->elements.size());
 			emitByte(OpCode::OP_BUILD_VECTOR, ve->line, ve->col);
 			chunk->write((uint8_t)ve->elements.size(), ve->line, ve->col);
 			break;
@@ -1886,9 +2271,12 @@ void ByteCodeCompiler::compile(Expr *e) {
 		case ExprType::METHOD_CALL: {
 			auto m = static_cast<MethodCallExpr *>(e);
 			compile(m->object);
+			pushTemp();
 			for (auto arg : m->args) {
 				compile(arg);
+				pushTemp();
 			}
+			popTemps(1 + (int)m->args.size());
 			emitByte(OpCode::OP_INVOKE, m->line, m->col);
 			int nameIdx = chunk->addConstant(Value::String(m->method));
 			chunk->write((uint8_t)nameIdx, m->line, m->col);
@@ -1926,7 +2314,9 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		(void)rt;
 		const bool isFastInt = false, isFastFloat = false, isFastStr = false;
 		compile(b->left);
+		pushTemp();
 		compile(b->right);
+		popTemps(1);
 		switch (b->op) {
 		case TokenType::PLUS:
 			emitByte(isFastInt ? OpCode::OP_FAST_IADD : (isFastFloat ? OpCode::OP_FAST_FADD : (isFastStr ? OpCode::OP_FAST_SADD : OpCode::OP_ADD)), b->line, b->col);
@@ -2188,10 +2578,15 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.isCompileOnly = this->isCompileOnly;
 		subCompiler.interp = this->interp;
 		subCompiler.knownGlobals = this->knownGlobals;
+		subCompiler.noFold = this->noFold;
 		subCompiler.knownGlobals[f->name] = Value::NoType();
 		subCompiler.globalSpecs = this->globalSpecs;
-		subCompiler.returnsRef = f->returnsRef;
-		subCompiler.returnsConst = f->returnsConst;
+		std::set<string> paramNames;
+			for (const auto &param : f->params)
+				if (!paramNames.insert(param.name).second)
+					throw SyntaxError("Duplicate parameter '" + param.name + "' in function '" + f->name + "'", f->line, f->col);
+			subCompiler.returnsRef = f->returnsRef;
+			subCompiler.returnsConst = f->returnsConst;
 		subCompiler.beginScope();
 		vector<ParamSpec> actualParams;
 		if (isMethod) {
@@ -2202,13 +2597,16 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		}
 		for (const auto &param : f->params)
 			actualParams.push_back(param);
-		for (auto &param : actualParams) {
+		for (size_t pi = 0; pi < actualParams.size(); pi++) {
+			auto &param = actualParams[pi];
 			if (param.defaultValue != nullptr) {
 				param.defaultChunk = new Chunk();
 				ByteCodeCompiler subCompilerDef(param.defaultChunk);
 				subCompilerDef.isCompileOnly = this->isCompileOnly;
 				subCompilerDef.interp = this->interp;
 				subCompilerDef.knownGlobals = this->knownGlobals;
+				for (size_t j = 0; j < pi; j++) // earlier parameters are visible to a default value
+					subCompilerDef.addLocal(actualParams[j].name);
 				subCompilerDef.compile(param.defaultValue);
 				subCompilerDef.emitByte(OpCode::OP_RETURN, f->line, f->col);
 			}
@@ -2249,6 +2647,6 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 #endif
 		funcVal.ref = std::shared_ptr<HeapObject>(funcObj);
 		emitConstant(funcVal, f->line, f->col);
-		if (!isMethod)
+		if (!isMethod && !noFold.count(f->name))
 			knownGlobals[f->name] = funcVal;
 	}

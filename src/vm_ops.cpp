@@ -483,7 +483,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (providedArgs[argIndex].type == ValueType::OMIT_MARKER) {
 						if (p.defaultChunk != nullptr) {
 							argVal = executeDefault(p.defaultChunk,
-								line); // <--- EXECUTE AST
+								line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 							foundValue = true;
 						} else
 							throw MissingArgumentError(
@@ -506,7 +506,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				}
 				if (!foundValue) {
 					if (p.defaultChunk != nullptr)
-						argVal = executeDefault(p.defaultChunk, line);
+						argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 					else
 						throw MissingArgumentError(
 							"Missing required argument '" + p.name + "'", line, col);

@@ -206,13 +206,16 @@ struct Linter {
 		}
 		case ExprType::CALL: {
 			auto c = static_cast<CallExpr *>(e);
-			if (scopes.empty()) { // a top-level initialiser runs before the functions further down exist
+			if (scopes.empty() && !c->callee) { // a top-level initialiser runs before the functions further down exist
 				auto f = funcLine.find(c->name);
 				if (f != funcLine.end() && f->second > e->line)
 					warn("use-before-definition", "'" + c->name + "' is called before it is defined", e->line, e->col,
 						"functions are not hoisted: move `define function " + c->name + "` (line " + std::to_string(f->second) + ") above this line", "", c->name);
 			}
-			use(c->name, e->line, e->col);
+			if (c->callee)
+				expr(c->callee);
+			else
+				use(c->name, e->line, e->col);
 			for (auto a : c->args)
 				expr(a);
 			break;

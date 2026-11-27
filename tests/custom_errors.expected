@@ -16,6 +16,7 @@ only errors can be thrown, got 5
 NotImplementedError: later -3140000
 Error: root 1
 -3050000 -1000000 -3075000
+finally runs before it escapes
 error[NotFound]: missing /x
   --> custom_errors.Y:22:21  in main()
    |

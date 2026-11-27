@@ -301,6 +301,7 @@ int main(int argc, char *argv[]) {
 				}
 			}
 		}
+		compiler.scanAssignments(program);
 		// a compile error in one top-level statement does not hide errors in the others
 		for (Stmt *stmt : program) {
 			size_t localCount = compiler.locals.size();
@@ -312,6 +313,7 @@ int main(int argc, char *argv[]) {
 				compiler.locals.erase(compiler.locals.begin() + localCount, compiler.locals.end());
 				compiler.scopeDepth = depth;
 				compiler.loopStack.clear();
+				compiler.tryStack.clear();
 			}
 		}
 		if (report(true) > 0)

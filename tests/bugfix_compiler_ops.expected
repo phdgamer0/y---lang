@@ -1,0 +1,49 @@
+0 &= 5 -> 0
+3 &= 5 -> 5
+0 |= 6 -> 6
+6 |= 1 -> 6
+true ^= true -> false
+true ^= false -> true
+{"k" : 9}
+[0, 0]
+-1 after
+2
+4
+3
+3
+1
+false
+1
+false
+1
+-6 -1
+false
+true false true false
+true false true false
+true true false
+8 104
+18
+49
+10
+12
+hello
+HELLO
+HELLO
+[1, 2, 3] [1, 5, 6] [1, 5, 0]
+NoType NoType
+5
+5
+hi
+[1, 2, 3]
+b stays an int
+x is locked
+1 s
+p is const
+1 2
+[0, 1, 2, 3] [0, 1, 2]
+[0, 1, 2] [0, 1, 2, 3]
+[1, 2, 3] [5, 6] 4
+{"a" : [0, 1], "b" : [0, 1, 2]}
+([0, 2], [0, 3])
+Program finished successfully in X seconds with code 0
+rc=0

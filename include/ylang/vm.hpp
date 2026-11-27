@@ -15,6 +15,7 @@ struct VM {
 	VM &operator=(VM &&) = delete;
 	int ctleTicks = 0;
 	bool isCTLE = false;
+	int runBaseOverride = -1; // >= 0: the next run() puts its locals at this stack index (a default-value chunk reads earlier parameters)
 	std::vector<Value> stack;
 	std::shared_ptr<Env> globals;
 	string moduleDir; // directory of the module this VM runs ("" for the main program)
@@ -70,12 +71,17 @@ struct VM {
 
  private:
 	void callValue(Value callee, int argCount, int line, int col);
-	Value executeDefault(Chunk *defaultChunk, int line) {
+	// `prior`: the parameters before this one, already bound; the default expression sees them as its first locals
+	Value executeDefault(Chunk *defaultChunk, int line, const std::vector<Value> &prior = {}) {
 		if (!defaultChunk)
 			return Value::None();
 		VM tempVM;
 		tempVM.globals = this->globals;
 		tempVM.methodResolver = this->methodResolver;
+		if (!prior.empty()) {
+			tempVM.stack = prior;
+			tempVM.runBaseOverride = 0;
+		}
 		tempVM.run(*defaultChunk);
 		if (tempVM.stack.empty())
 			return Value::None();

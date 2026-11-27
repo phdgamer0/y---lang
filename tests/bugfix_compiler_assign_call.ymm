@@ -1,0 +1,10 @@
+~ no-compile: assigning to a call is a syntax error, not a silent no-op
+define function largest(a, b): {
+   return a
+}
+define function main(): {
+   let x = 1
+   let y = 2
+   largest(x, y) = 5
+   print(x, y)
+}
