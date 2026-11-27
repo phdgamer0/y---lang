@@ -2,6 +2,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "ylang/stdlib_args.hpp"
+#include "methods_ext.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -295,6 +296,7 @@ void Interpreter::registerMathModules() {
 				throw ValueError("argument cannot be negative", l, c);
 			return Value::Float(std::log10(val));
 		}, "x:a");
+		registerMathExt(define, defineValue); // methods_ext / stdlib/ext.cpp
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;

@@ -1,0 +1,284 @@
+// Extra built-in functions (sorted, zip, chr, ...) and extra Math functions.
+#include "methods_ext.hpp"
+#include "ylang/stdlib_args.hpp"
+#include <numeric>
+
+using Args = const vector<Value> &;
+static Value normBig(const Value &v) { // a BigInt that fits comfortably in an int becomes an int again
+	if (v.type != ValueType::BIGINT)
+		return v;
+	string s = valueToString(v);
+	return s.size() <= 18 ? Value::Int(std::stoll(s)) : v;
+}
+static vector<Value> seqArg(Args a, size_t i, const char *fn, int l, int c) {
+	vector<Value> out;
+	if (!iterToVec(a[i], out))
+		throw TypeError(string(fn) + "() needs an iterable (list, tuple, set, range, string), got " + nativeTypeName(a[i]), l, c);
+	return out;
+}
+static double num(const Value &v, const char *fn, int l, int c) {
+	if (!isNum(v))
+		throw TypeError(string(fn) + "() needs a number, got " + nativeTypeName(v), l, c);
+	return v.asFloat();
+}
+static Value roundHalfAway(double v, long long digits, bool given, int l, int c) { // digits given and >= 0: a float, else an int
+	if (!std::isfinite(v))
+		throw ValueError("round() needs a finite number", l, c);
+	if (given && digits >= 0) {
+		double p = std::pow(10.0, (double)std::min<long long>(digits, 300));
+		return Value::Float(std::round(v * p) / p);
+	}
+	double p = std::pow(10.0, (double)std::min<long long>(std::max<long long>(-digits, 0), 300));
+	double r = std::round(v / p) * p;
+	return std::fabs(r) < 9.2e18 ? Value::Int((long long)r) : Value::Float(r);
+}
+static Value floorDivMod(const Value &a, const Value &b, int l, int c) {
+	if (a.type == ValueType::INT && b.type == ValueType::INT) {
+		if (b.iVal == 0)
+			throw MathError("divmod() by zero", l, c);
+		if (a.iVal == LLONG_MIN && b.iVal == -1)
+			return Value::Tuple({BigIntObject::sub(Value::Int(0), a), Value::Int(0)});
+		long long q = a.iVal / b.iVal, r = a.iVal % b.iVal;
+		if (r != 0 && ((r < 0) != (b.iVal < 0))) {
+			q--;
+			r += b.iVal;
+		}
+		return Value::Tuple({Value::Int(q), Value::Int(r)});
+	}
+	double x = a.asFloat(), y = b.asFloat();
+	if (y == 0)
+		throw MathError("divmod() by zero", l, c);
+	double q = std::floor(x / y);
+	return Value::Tuple({Value::Float(q), Value::Float(x - q * y)});
+}
+
+void registerExtBuiltins(Interpreter &in) {
+	auto def = [&](const char *name, const char *spec, NativeFunc f) {
+		in.env->set(name, Value::Native(guardNative(name, spec, f)), false);
+	};
+	auto lessFn = [&in](const Value &x, const Value &y) {
+		auto mRes = [&in](MethodCallExpr *e) { return in.Resolve_methods(e); };
+		auto iRes = [&in](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> te) { in.resolveImport(lib, sym, te); };
+		return lessValue(x, y, in.env, mRes, iRes);
+	};
+	def("sorted", "items:a, ?reverse:b", [lessFn](Args a, int l, int c) {
+		auto v = seqArg(a, 0, "sorted", l, c);
+		std::stable_sort(v.begin(), v.end(), lessFn);
+		if (a.size() > 1 && a[1].asBool())
+			std::reverse(v.begin(), v.end());
+		return Value::List(v);
+	});
+	def("reversed", "items:a", [](Args a, int l, int c) {
+		auto v = seqArg(a, 0, "reversed", l, c);
+		std::reverse(v.begin(), v.end());
+		return Value::List(v);
+	});
+	def("enumerate", "items:a, ?start:i", [](Args a, int l, int c) {
+		auto v = seqArg(a, 0, "enumerate", l, c);
+		long long i = a.size() > 1 ? a[1].iVal : 0;
+		vector<Value> out;
+		for (auto &e : v)
+			out.push_back(Value::Tuple({Value::Int(i++), e}));
+		return Value::List(out);
+	});
+	in.env->set("zip", Value::Native([](Args a, int l, int c) {
+		if (a.empty())
+			throw MissingArgumentError("zip() needs at least one iterable", l, c);
+		vector<vector<Value>> cols;
+		size_t n = SIZE_MAX;
+		for (size_t i = 0; i < a.size(); i++) {
+			cols.push_back(seqArg(a, i, "zip", l, c));
+			n = std::min(n, cols.back().size());
+		}
+		vector<Value> out;
+		for (size_t i = 0; i < n; i++) {
+			vector<Value> row;
+			for (auto &col : cols)
+				row.push_back(col[i]);
+			out.push_back(Value::Tuple(row));
+		}
+		return Value::List(out);
+	}),
+		false);
+	def("any", "items:a", [](Args a, int l, int c) {
+		for (auto &e : seqArg(a, 0, "any", l, c))
+			if (e.isTruthy())
+				return Value::Bool(true);
+		return Value::Bool(false);
+	});
+	def("all", "items:a", [](Args a, int l, int c) {
+		for (auto &e : seqArg(a, 0, "all", l, c))
+			if (!e.isTruthy())
+				return Value::Bool(false);
+		return Value::Bool(true);
+	});
+	def("abs", "x:a", [](Args a, int l, int c) {
+		const Value &v = a[0];
+		if (v.type == ValueType::FLOAT)
+			return Value::Float(std::fabs(v.fVal));
+		if (v.type == ValueType::INT)
+			return v.iVal >= 0 ? v : v.iVal == LLONG_MIN ? BigIntObject::sub(Value::Int(0), v) : Value::Int(-v.iVal);
+		if (v.type == ValueType::BIGINT)
+			return static_cast<BigIntObject *>(v.ref.get())->isNegative ? BigIntObject::sub(Value::Int(0), v) : v;
+		throw TypeError("abs() needs a number, got " + nativeTypeName(v), l, c);
+	});
+	def("round", "x:a, ?digits:i", [](Args a, int l, int c) {
+		num(a[0], "round", l, c);
+		if (a[0].type != ValueType::FLOAT)
+			return a[0];
+		return roundHalfAway(a[0].fVal, a.size() > 1 ? a[1].iVal : 0, a.size() > 1, l, c);
+	});
+	def("chr", "code:i", [](Args a, int l, int c) {
+		long long n = a[0].iVal;
+		if (n < 0 || n > 0x10FFFF || (n >= 0xD800 && n < 0xE000))
+			throw ValueError("chr() needs a code point between 0 and 1114111 (not a surrogate), got " + std::to_string(n), l, c);
+		string s;
+		if (n < 0x80)
+			s += (char)n;
+		else if (n < 0x800) {
+			s += (char)(0xC0 | n >> 6);
+			s += (char)(0x80 | (n & 0x3F));
+		} else if (n < 0x10000) {
+			s += (char)(0xE0 | n >> 12);
+			s += (char)(0x80 | ((n >> 6) & 0x3F));
+			s += (char)(0x80 | (n & 0x3F));
+		} else {
+			s += (char)(0xF0 | n >> 18);
+			s += (char)(0x80 | ((n >> 12) & 0x3F));
+			s += (char)(0x80 | ((n >> 6) & 0x3F));
+			s += (char)(0x80 | (n & 0x3F));
+		}
+		return Value::String(s);
+	});
+	def("ord", "ch:s", [](Args a, int l, int c) {
+		const string &s = a[0].asString();
+		unsigned char b = s.empty() ? 0 : s[0];
+		size_t len = b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+		if (s.empty() || s.size() != len)
+			throw ValueError("ord() needs a string of exactly one character, got " + std::to_string(s.size()) + " bytes", l, c);
+		long long cp = len == 1 ? b : b & (0xFF >> (len + 1));
+		for (size_t i = 1; i < len; i++)
+			cp = cp << 6 | (s[i] & 0x3F);
+		return Value::Int(cp);
+	});
+	def("divmod", "a:n, b:n", [](Args a, int l, int c) { return floorDivMod(a[0], a[1], l, c); });
+	def("repr", "x:a", [](Args a, int, int) { return Value::String(reprOf(a[0])); });
+	def("clamp", "x:n, lo:n, hi:n", [](Args a, int l, int c) {
+		if (a[1].asFloat() > a[2].asFloat())
+			throw ValueError("clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
+		if (a[0].asFloat() < a[1].asFloat())
+			return a[1];
+		if (a[0].asFloat() > a[2].asFloat())
+			return a[2];
+		return a[0];
+	});
+}
+
+// ---------------- Math ----------------
+static vector<double> numList(Args a, const char *fn, int l, int c) {
+	vector<double> out;
+	for (auto &e : seqArg(a, 0, fn, l, c))
+		out.push_back(num(e, fn, l, c));
+	if (out.empty())
+		throw EmptyContainerError(string(fn) + "() needs at least one number", l, c);
+	return out;
+}
+void registerMathExt(const std::function<void(string, NativeFunc, const char *)> &define, const std::function<void(string, Value)> &defineValue) {
+	defineValue("TAU", Value::Float(6.283185307179586));
+	defineValue("INF", Value::Float(INFINITY));
+	defineValue("NAN", Value::Float(NAN));
+	auto intArg = [](const Value &v, const char *fn, const char *what, int l, int c) -> long long {
+		if (v.type != ValueType::INT)
+			throw TypeError(string(fn) + "() needs an int for '" + what + "', got " + nativeTypeName(v), l, c);
+		return v.iVal;
+	};
+	define("Gcd", [=](Args a, int l, int c) { return Value::Int(gcdLL(intArg(a[0], "Math.Gcd", "a", l, c), intArg(a[1], "Math.Gcd", "b", l, c))); }, "a:a, b:a");
+	define("Lcm", [=](Args a, int l, int c) {
+		long long x = intArg(a[0], "Math.Lcm", "a", l, c), y = intArg(a[1], "Math.Lcm", "b", l, c);
+		if (!x || !y)
+			return Value::Int(0);
+		Value r = numMul(Value::Int(x / gcdLL(x, y)), Value::Int(y));
+		return r.type == ValueType::INT ? Value::Int(r.iVal < 0 ? -r.iVal : r.iVal) : r;
+	}, "a:a, b:a");
+	define("Factorial", [=](Args a, int l, int c) {
+		long long n = intArg(a[0], "Math.Factorial", "n", l, c);
+		if (n < 0 || n > 20000)
+			throw ValueError("Math.Factorial() needs 0 <= n <= 20000, got " + std::to_string(n), l, c);
+		return numFactorial(n);
+	}, "n:a");
+	define("IsPrime", [=](Args a, int l, int c) { long long n = intArg(a[0], "Math.IsPrime", "n", l, c); return Value::Bool(n > 1 && isPrime64(n)); }, "n:a");
+	define("Clamp", [](Args a, int l, int c) {
+		if (a[1].asFloat() > a[2].asFloat())
+			throw ValueError("Math.Clamp() needs lo <= hi, got " + valueToString(a[1]) + " and " + valueToString(a[2]), l, c);
+		return a[0].asFloat() < a[1].asFloat() ? a[1] : a[0].asFloat() > a[2].asFloat() ? a[2] : a[0];
+	}, "x:n, lo:n, hi:n");
+	define("Lerp", [](Args a, int, int) { return Value::Float(a[0].asFloat() + (a[1].asFloat() - a[0].asFloat()) * a[2].asFloat()); }, "a:n, b:n, t:n");
+	define("Hypot", [](Args a, int, int) { return Value::Float(std::hypot(a[0].asFloat(), a[1].asFloat())); }, "x:n, y:n");
+	define("Exp", [](Args a, int, int) { return Value::Float(std::exp(a[0].asFloat())); }, "x:n");
+	define("Sign", [](Args a, int, int) { double v = a[0].asFloat(); return Value::Int(v > 0 ? 1 : v < 0 ? -1 : 0); }, "x:n");
+	define("Trunc", [](Args a, int l, int c) {
+		if (a[0].type == ValueType::INT)
+			return a[0];
+		double v = a[0].fVal;
+		if (!std::isfinite(v))
+			throw ValueError("Math.Trunc() needs a finite number", l, c);
+		return std::fabs(v) < 9.2e18 ? Value::Int((long long)std::trunc(v)) : Value::Float(std::trunc(v));
+	}, "x:n");
+	define("Fib", [=](Args a, int l, int c) {
+		long long n = intArg(a[0], "Math.Fib", "n", l, c);
+		if (n < 0 || n > 100000)
+			throw ValueError("Math.Fib() needs 0 <= n <= 100000, got " + std::to_string(n), l, c);
+		Value p = Value::Int(0), q = Value::Int(1);
+		for (long long i = 0; i < n; i++) {
+			Value t = numAdd(p, q);
+			p = q;
+			q = t;
+		}
+		return p;
+	}, "n:a");
+	auto comb = [=](Args a, bool perm, const char *fn, int l, int c) {
+		long long n = intArg(a[0], fn, "n", l, c), k = intArg(a[1], fn, "k", l, c);
+		if (n < 0 || k < 0)
+			throw ValueError(string(fn) + "() needs n >= 0 and k >= 0, got " + std::to_string(n) + " and " + std::to_string(k), l, c);
+		if (k > n)
+			return Value::Int(0);
+		if (!perm)
+			k = std::min(k, n - k);
+		if (k > 20000)
+			throw ValueError(string(fn) + "() needs k <= 20000", l, c);
+		Value r = Value::Int(1);
+		for (long long i = 1; i <= k; i++) {
+			r = numMul(r, Value::Int(perm ? n - k + i : n - k + i));
+			if (!perm)
+				r = normBig(BigIntObject::div(r, Value::Int(i)));
+			r = normBig(r);
+		}
+		return r;
+	};
+	define("Comb", [=](Args a, int l, int c) { return comb(a, false, "Math.Comb", l, c); }, "n:a, k:a");
+	define("Perm", [=](Args a, int l, int c) { return comb(a, true, "Math.Perm", l, c); }, "n:a, k:a");
+	define("Mean", [](Args a, int l, int c) { auto v = numList(a, "Math.Mean", l, c); return Value::Float(std::accumulate(v.begin(), v.end(), 0.0) / v.size()); }, "values:a");
+	define("Median", [](Args a, int l, int c) {
+		auto v = numList(a, "Math.Median", l, c);
+		std::sort(v.begin(), v.end());
+		size_t h = v.size() / 2;
+		return Value::Float(v.size() % 2 ? v[h] : (v[h - 1] + v[h]) / 2);
+	}, "values:a");
+	auto variance = [](Args a, const char *fn, int l, int c) {
+		auto v = numList(a, fn, l, c);
+		double mean = std::accumulate(v.begin(), v.end(), 0.0) / v.size(), s = 0;
+		for (double d : v)
+			s += (d - mean) * (d - mean);
+		return s / v.size();
+	};
+	define("Variance", [=](Args a, int l, int c) { return Value::Float(variance(a, "Math.Variance", l, c)); }, "values:a");
+	define("StdDev", [=](Args a, int l, int c) { return Value::Float(std::sqrt(variance(a, "Math.StdDev", l, c))); }, "values:a");
+	define("Product", [](Args a, int l, int c) {
+		Value acc = Value::Int(1);
+		for (auto &e : seqArg(a, 0, "Math.Product", l, c)) {
+			num(e, "Math.Product", l, c);
+			acc = numMul(acc, e);
+		}
+		return acc;
+	}, "values:a");
+}

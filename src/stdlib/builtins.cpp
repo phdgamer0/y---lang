@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "methods_ext.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -981,5 +982,6 @@ void Interpreter::registerStdLib() {
 	registerMathModules();
 	registerRegexModule();
 	registerBuiltins();
+	registerExtBuiltins(*this);
 	registerFfi();
 }

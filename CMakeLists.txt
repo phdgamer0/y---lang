@@ -103,6 +103,10 @@ set(CORE_SOURCES
     src/transpiler.cpp
     src/interpreter.cpp
     src/methods.cpp
+    src/methods_ext.cpp
+    src/methods_ext_str.cpp
+    src/methods_ext_misc.cpp
+    src/stdlib/ext.cpp
     src/vm.cpp
     src/vm_ops.cpp
     src/stdlib/builtins.cpp

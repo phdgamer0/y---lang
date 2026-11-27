@@ -3,6 +3,7 @@
 #include <cstring>
 #include "objects.hpp"
 #include "types.hpp"
+#include "methods_ext.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -25,8 +26,16 @@ static const std::vector<string> &methodNames(const string &kind) {
 		{"vector", {"dimension", "magnitude", "vector_reversal", "expand", "shrink", "unitVec", "projectOnto", "dot", "cross"}},
 	};
 	static const std::vector<string> none;
+	static std::map<string, std::vector<string>> merged; // old list + the names in methods_ext*.cpp
+	auto cached = merged.find(kind);
+	if (cached != merged.end())
+		return cached->second;
 	auto it = names.find(kind);
-	return it == names.end() ? none : it->second;
+	std::vector<string> all = it == names.end() ? none : it->second;
+	for (auto &n : extMethodNames(kind))
+		if (std::find(all.begin(), all.end(), n) == all.end())
+			all.push_back(n);
+	return merged[kind] = all;
 }
 
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
@@ -102,6 +111,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				"ConstError");
 		}
 	};
+	{
+		Value extOut;
+		if (extDispatch(*this, m, target, isConstView, extOut))
+			return extOut;
+	}
 	// if (m->method == "swap") {
 	// 	if (m->args.size() != 1) error("swap() takes one argument",
 	// "ArgumentError"); 	auto* base = &eval(m->args[0]);
@@ -2188,6 +2202,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					e.help("'" + name + "' is a " + kind + " method; this value is " + (std::strchr("aeiou", typeName(target.type)[0]) ? "an " : "a ") + typeName(target.type) + "()");
 					throw e;
 				}
+		if (target.isNumber()) {
+			string guess = closestMatch(m->method, extMethodNames("int"));
+			e.help(guess.empty() ? "see the int/float method list in the docs" : "did you mean '" + guess + "'?");
+			throw e;
+		}
 		e.help("values of this type have no methods");
 		throw e;
 	}
