@@ -39,12 +39,6 @@ define function logical_assign(): {
    l[0] &= l[1]
    print(l)
 }
-define function bitwise_not_assign(): {
-   let a = 5
-   a !!= 0
-   let s = "after"
-   print(a, s)
-}
 define function objects_increment(): {
    let a = Acc(1)
    a += 1
@@ -134,7 +128,6 @@ define function comprehension_slots(): {
 }
 define function main(): {
    logical_assign()
-   bitwise_not_assign()
    objects_increment()
    not_literals()
    bigint_fold()

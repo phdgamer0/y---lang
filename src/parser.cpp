@@ -536,6 +536,34 @@ Expr *Parser::parseFString() {
 		return setPos(new FStringExpr(parts), t);
 	}
 
+// after `for`: `v in it [if c]`, then any number of further `for v in it` / `if c`, up to the closing bracket
+void Parser::parseCompClauses(string &varName, Expr *&iterable, Expr *&filter, vector<CompClause> &rest) {
+	consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
+	varName = tokens[pos - 1].value;
+	consume(TokenType::IN, "Expected 'in'");
+	iterable = parseExpr();
+	while (true) {
+		if (match(TokenType::IF)) {
+			Expr *cond = parseExpr();
+			if (!filter && rest.empty())
+				filter = cond;
+			else {
+				CompClause c;
+				c.cond = cond;
+				rest.push_back(c);
+			}
+		} else if (match(TokenType::FOR)) {
+			CompClause c;
+			consume(TokenType::IDENTIFIER, "Expected variable name after 'for'");
+			c.var = tokens[pos - 1].value;
+			consume(TokenType::IN, "Expected 'in'");
+			c.iterable = parseExpr();
+			rest.push_back(c);
+		} else
+			break;
+	}
+}
+
 Expr *Parser::parsePrimary() {
 		Expr *expr = nullptr;
 		Token startTok = peek();
@@ -710,19 +738,16 @@ Expr *Parser::parsePrimary() {
 					} else {
 					Expr *e = parseExpr();
 					if (match(TokenType::FOR)) {
-						consume(TokenType::IDENTIFIER,
-							"Expected variable name after 'for'");
-						string varName = tokens[pos - 1].value;
-						consume(TokenType::IN, "Expected 'in'");
-						Expr *iterable = parseExpr();
-						Expr *filter = nullptr;
-						if (match(TokenType::IF))
-							filter = parseExpr();
+						string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 						consume(TokenType::RPAREN,
 							"Expected ')' to close comprehension");
-						expr = setPos(new CompExpr(e, nullptr, varName, iterable, filter,
-											  TokenType::LPAREN),
-							paren);
+						auto *comp = new CompExpr(e, nullptr, varName, iterable, filter,
+											  TokenType::LPAREN);
+						comp->rest = rest;
+						expr = setPos(comp, paren);
 					} else if (match(TokenType::COMMA)) {
 						vector<Expr *> tupleElems;
 						tupleElems.push_back(e);
@@ -758,19 +783,16 @@ Expr *Parser::parsePrimary() {
 				if (match(TokenType::COLON)) {
 					Expr *val = parseExpr();
 					if (match(TokenType::FOR)) {
-						consume(TokenType::IDENTIFIER,
-							"Expected variable name after 'for'");
-						string varName = tokens[pos - 1].value;
-						consume(TokenType::IN, "Expected 'in'");
-						Expr *iterable = parseExpr();
-						Expr *filter = nullptr;
-						if (match(TokenType::IF))
-							filter = parseExpr();
+						string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 						consume(TokenType::RBRACE,
 							"Expected '}' to close dict comprehension");
-						expr = setPos(new CompExpr(first, val, varName, iterable,
-											  filter, TokenType::LBRACE),
-							brace);
+						auto *comp = new CompExpr(first, val, varName, iterable,
+											  filter, TokenType::LBRACE);
+						comp->rest = rest;
+						expr = setPos(comp, brace);
 					} else {
 						vector<std::pair<Expr *, Expr *>> items;
 						items.push_back({first, val});
@@ -786,19 +808,16 @@ Expr *Parser::parsePrimary() {
 						expr = setPos(new DictExpr(items), brace);
 					}
 				} else if (match(TokenType::FOR)) {
-					consume(TokenType::IDENTIFIER,
-						"Expected variable name after 'for'");
-					string varName = tokens[pos - 1].value;
-					consume(TokenType::IN, "Expected 'in'");
-					Expr *iterable = parseExpr();
-					Expr *filter = nullptr;
-					if (match(TokenType::IF))
-						filter = parseExpr();
+					string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 					consume(TokenType::RBRACE,
 						"Expected '}' to close set comprehension");
-					expr = setPos(new CompExpr(first, nullptr, varName, iterable,
-										  filter, TokenType::LBRACE),
-						brace);
+					auto *comp = new CompExpr(first, nullptr, varName, iterable,
+										  filter, TokenType::LBRACE);
+						comp->rest = rest;
+						expr = setPos(comp, brace);
 				} else {
 					vector<Expr *> elems;
 					elems.push_back(first);
@@ -816,19 +835,16 @@ Expr *Parser::parsePrimary() {
 			} else {
 				Expr *first = parseExpr();
 				if (match(TokenType::FOR)) {
-					consume(TokenType::IDENTIFIER,
-						"Expected variable name after 'for'");
-					string varName = tokens[pos - 1].value;
-					consume(TokenType::IN, "Expected 'in'");
-					Expr *iterable = parseExpr();
-					Expr *filter = nullptr;
-					if (match(TokenType::IF))
-						filter = parseExpr();
+					string varName;
+						Expr *iterable = nullptr, *filter = nullptr;
+						vector<CompClause> rest;
+						parseCompClauses(varName, iterable, filter, rest);
 					consume(TokenType::RBRACKET,
 						"Expected ']' to close list comprehension");
-					expr = setPos(new CompExpr(first, nullptr, varName, iterable,
-										  filter, TokenType::LBRACKET),
-						bracket);
+					auto *comp = new CompExpr(first, nullptr, varName, iterable,
+										  filter, TokenType::LBRACKET);
+						comp->rest = rest;
+						expr = setPos(comp, bracket);
 				} else {
 					vector<Expr *> elems;
 					elems.push_back(first);
@@ -874,6 +890,16 @@ Expr *Parser::parsePrimary() {
 					if (peek().type != TokenType::RPAREN) {
 						do {
 							CopyMode mode = CopyMode::SHALLOW;
+							if (peek().type == TokenType::STAR || peek().type == TokenType::POW) { // f(*list), f(**dict)
+								Token st = advance();
+								bool isDict = st.type == TokenType::POW;
+								if (seenKeyword && !isDict)
+									throw SyntaxError("'*' argument cannot follow a keyword argument", st.line, st.col);
+								seenKeyword |= isDict;
+								args.push_back(setPos(new SpreadExpr(parseExpr(), isDict), st));
+								modes.push_back(mode);
+								continue;
+							}
 							if (match(TokenType::AT))
 								mode = CopyMode::REF;
 							else if (match(TokenType::DOLLAR))
@@ -947,6 +973,15 @@ Expr *Parser::parsePrimary() {
 						if (peek().type != TokenType::RPAREN)
 							do {
 								Token argStart = peek();
+								if (argStart.type == TokenType::STAR || argStart.type == TokenType::POW) { // obj.m(*list), obj.m(**dict)
+									Token st = advance();
+									bool isDict = st.type == TokenType::POW;
+									if (seenKeyword && !isDict)
+										throw SyntaxError("'*' argument cannot follow a keyword argument", st.line, st.col);
+									seenKeyword |= isDict;
+									args.push_back(setPos(new SpreadExpr(parseExpr(), isDict), st));
+									continue;
+								}
 								Expr *arg = parseExpr();
 								if (match(TokenType::COLON) || match(TokenType::ASSIGN)) {
 									seenKeyword = true;
@@ -1058,6 +1093,8 @@ Stmt *Parser::parseForStep() {
 			Expr *val = parseExpr();
 			return setPos(new AssignStmt(e, TokenType::ASSIGN, val), op);
 		}
+		if (peek().type == TokenType::BITWISE_NOT_EQ)
+			error("'!!=' is not an operator: write 'a = !!a' instead");
 		TokenType type = peek().type;
 		if (type == TokenType::PLUS_EQ || type == TokenType::MINUS_EQ ||
 			 type == TokenType::STAR_EQ || type == TokenType::DIV_EQ ||
@@ -1065,7 +1102,7 @@ Stmt *Parser::parseForStep() {
 			 type == TokenType::FLOOR_DIV_EQ || type == TokenType::AND_EQ ||
 			 type == TokenType::OR_EQ || type == TokenType::XOR_EQ ||
 			 type == TokenType::BITWISE_AND_EQ || type == TokenType::BITWISE_OR_EQ ||
-			 type == TokenType::BITWISE_XOR_EQ || type == TokenType::BITWISE_NOT_EQ ||
+			 type == TokenType::BITWISE_XOR_EQ ||
 			 type == TokenType::BITWISE_SHL_EQ || type == TokenType::BITWISE_SHR_EQ) {
 			Token op = advance();
 			checkAssignTarget(e, firstTok.line, firstTok.col);
@@ -1098,7 +1135,7 @@ Stmt *Parser::parseStmt() {
 			TokenType n1 = tokens[pos + 1].type, n2 = tokens[pos + 2].type;
 			bool typed = n1 == TokenType::COLON &&
 							 (n2 == TokenType::AT || n2 == TokenType::CONST || n2 == TokenType::FUNCTION || n2 == TokenType::LAMBDA ||
-							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && tokens[pos + 3].type == TokenType::LPAREN));
+							  (n2 == TokenType::IDENTIFIER && pos + 3 < tokens.size() && (tokens[pos + 3].type == TokenType::LPAREN || tokens[pos + 3].type == TokenType::LBRACKET || tokens[pos + 3].type == TokenType::ASSIGN || tokens[pos + 3].type == TokenType::OR)));
 			if (n1 == TokenType::COLON_EQ || typed)
 				tokens.insert(tokens.begin() + pos, Token{TokenType::LET, "let", peek().line, peek().col});
 		}
@@ -1785,6 +1822,8 @@ Stmt *Parser::parseStmt() {
 					t.line, t.col);
 			return setPos(new MultiAssignStmt(targets, values), t);
 		}
+		if (peek().type == TokenType::BITWISE_NOT_EQ)
+			error("'!!=' is not an operator: write 'a = !!a' instead");
 		if (match(TokenType::COLON_EQ) || match(TokenType::ASSIGN) || match(TokenType::PLUS_EQ) ||
 			 match(TokenType::MINUS_EQ) || match(TokenType::STAR_EQ) ||
 			 match(TokenType::DIV_EQ) || match(TokenType::MOD_EQ) ||
@@ -1792,7 +1831,7 @@ Stmt *Parser::parseStmt() {
 			 match(TokenType::AND_EQ) || match(TokenType::OR_EQ) ||
 			 match(TokenType::XOR_EQ) || match(TokenType::BITWISE_AND_EQ) ||
 			 match(TokenType::BITWISE_OR_EQ) || match(TokenType::BITWISE_XOR_EQ) ||
-			 match(TokenType::BITWISE_NOT_EQ) || match(TokenType::BITWISE_SHL_EQ) ||
+			 match(TokenType::BITWISE_SHL_EQ) ||
 			 match(TokenType::BITWISE_SHR_EQ)) {
 			Token op = tokens[pos - 1];
 			checkAssignTarget(e, firstTok.line, firstTok.col);

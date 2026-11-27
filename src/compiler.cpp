@@ -1,3 +1,4 @@
+#include <functional>
 #include "ylang/compiler.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
@@ -398,16 +399,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	}
 	case StmtType::ASSIGN: {
 		auto as = static_cast<AssignStmt *>(s);
-		if (as->op == TokenType::BITWISE_NOT_EQ) { // unary operator: `a !!= b` assigns !!b
-			BinExpr notExpr(nullptr, as->value, TokenType::BITWISE_NOT);
-			notExpr.line = as->line;
-			notExpr.col = as->col;
-			AssignStmt plain(as->target, TokenType::ASSIGN, &notExpr);
-			plain.line = as->line;
-			plain.col = as->col;
-			compileStmt(&plain);
-			break;
-		}
 		const bool logicalEq = as->op == TokenType::AND_EQ || as->op == TokenType::OR_EQ || as->op == TokenType::XOR_EQ;
 		if (auto get = dynamic_cast<GetExpr *>(as->target)) {
 			compile(get->object);
@@ -453,9 +444,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					break;
 				case TokenType::BITWISE_XOR_EQ:
 					emitByte(OpCode::OP_BITWISE_XOR, as->line, as->col);
-					break;
-				case TokenType::BITWISE_NOT_EQ:
-					emitByte(OpCode::OP_BITWISE_NOT, as->line, as->col);
 					break;
 				case TokenType::BITWISE_SHL_EQ:
 					emitByte(OpCode::OP_BITWISE_SHL, as->line, as->col);
@@ -527,9 +515,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					break;
 				case TokenType::BITWISE_XOR_EQ:
 					emitByte(OpCode::OP_BITWISE_XOR, as->line, as->col);
-					break;
-				case TokenType::BITWISE_NOT_EQ:
-					emitByte(OpCode::OP_BITWISE_NOT, as->line, as->col);
 					break;
 				case TokenType::BITWISE_SHL_EQ:
 					emitByte(OpCode::OP_BITWISE_SHL, as->line, as->col);
@@ -612,14 +597,19 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			} else
 				emitIdentifier(OpCode::OP_GET_VAR, v->name, as->line,
 					as->col);
-			if (logicalEq)
+			auto oneLit = dynamic_cast<NumberExpr *>(as->value); // `x += 1` / `x -= 1` act like `x++` / `x--`
+			const bool incDec = (as->op == TokenType::PLUS_EQ || as->op == TokenType::MINUS_EQ) && oneLit && oneLit->val == 1 && !oneLit->isFloat;
+			if (incDec) {
+				emitByte(OpCode::OP_INCDEC, as->line, as->col);
+				chunk->write(as->op == TokenType::PLUS_EQ ? 1 : 0, as->line, as->col);
+			} else if (logicalEq)
 				compileCompoundLogical(as->op, as->value, as->line, as->col);
 			else {
 				pushTemp();
 				compile(as->value);
 				popTemps(1);
 			}
-			switch (as->op) {
+			switch (incDec ? TokenType::ASSIGN : as->op) {
 			case TokenType::AND_EQ:
 			case TokenType::OR_EQ:
 			case TokenType::XOR_EQ:
@@ -653,9 +643,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				break;
 			case TokenType::BITWISE_XOR_EQ:
 				emitByte(OpCode::OP_BITWISE_XOR, as->line, as->col);
-				break;
-			case TokenType::BITWISE_NOT_EQ:
-				emitByte(OpCode::OP_BITWISE_NOT, as->line, as->col);
 				break;
 			case TokenType::BITWISE_SHL_EQ:
 				emitByte(OpCode::OP_BITWISE_SHL, as->line, as->col);
@@ -1127,14 +1114,13 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				fe->col);
 		}
 		int streamCount = isDictUnpack ? 2 : (int)colCount;
-		if (isDictUnpack)
-			for (size_t i = 0; i < fe->isRef.size(); i++)
-				if (fe->isRef[i])
-					throw OwnershipError("Cannot loop over a dictionary by reference", fe->line, fe->col)
-						.help("assign through the key instead: for k in d do: { d[k] = ... }");
+		bool dictRefValues = isDictUnpack && fe->isRef.size() > 1 && fe->isRef[1]; // `for k, @v in d`: v refers to the entry
+		if (isDictUnpack && fe->isRef.size() > 0 && fe->isRef[0])
+			throw OwnershipError("Cannot loop over the keys of a dictionary by reference", fe->line, fe->col)
+				.help("keys cannot be changed in place; write `for k, @v in d` to change the values");
 		if (isDictUnpack) {
 			compile(fe->collections[0]);
-			emitByte(OpCode::OP_UNPACK_DICT, fe->line, fe->col);
+			emitByte(dictRefValues ? OpCode::OP_UNPACK_DICT_REF : OpCode::OP_UNPACK_DICT, fe->line, fe->col);
 		} else {
 			for (auto col : fe->collections) {
 				compile(col);
@@ -1155,7 +1141,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		chunk->write((uint8_t)streamCount, fe->line, fe->col);
 		uint8_t refMask = 0, constMask = 0; // bit i: loop variable i is a reference / const
 		for (size_t i = 0; i < fe->loopVars.size(); i++) {
-			if (i < fe->isRef.size() && fe->isRef[i])
+			if (i < fe->isRef.size() && fe->isRef[i] && !(dictRefValues && i == 1)) // the dict's values stream already holds references
 				refMask |= (uint8_t)(1u << i);
 			if (i < fe->isConst.size() && fe->isConst[i])
 				constMask |= (uint8_t)(1u << i);
@@ -1395,6 +1381,19 @@ void ByteCodeCompiler::compileTry(TryStmt *t) {
 	emitByte(OpCode::OP_RETHROW, ln, 0);
 	locals.pop_back();
 	patchJump(endJump);
+}
+
+// builds the argument list of a call that has `*xs` / `**d` arguments (left on the stack as one temp)
+void ByteCodeCompiler::compileSpreadArgs(const vector<Expr *> &args, int line, int col) {
+	emitByte(OpCode::OP_BUILD_LIST, line, col);
+	chunk->write(0, line, col);
+	pushTemp();
+	for (auto *a : args) {
+		auto sp = a->type == ExprType::SPREAD ? static_cast<SpreadExpr *>(a) : nullptr;
+		compile(sp ? sp->expr : a);
+		emitByte(OpCode::OP_SPREAD_ARG, line, col);
+		chunk->write(sp ? (sp->isDict ? 2 : 1) : 0, line, col);
+	}
 }
 
 // `x += 1` / `x++` on a local. The VM's INC_LOCAL does numbers in place and then skips the SET_LOCAL_POP that follows;
@@ -1842,62 +1841,80 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			int containerSlot = (int)locals.size();
 			addLocal("");
-			compile(comp->iterable);
-			emitByte(OpCode::OP_TO_STREAM, comp->line, comp->col);
-			addLocal("");
-			emitConstant(Value::Int(0), comp->line, comp->col);
-			addLocal("");
-			int startAddr = (int)chunk->code.size();
-			emitByte(OpCode::OP_FOR_ITER, comp->line, comp->col);
-			int exitJump = (int)chunk->code.size();
-			chunk->write(0xff, comp->line, comp->col);
-			chunk->write(0xff, comp->line, comp->col);
-			chunk->write(1, comp->line, comp->col);
-			chunk->write(0x80, comp->line, comp->col); // share the element: the expression only reads it
-			chunk->write(0, comp->line, comp->col);
-			beginScope();
-			addLocal(comp->varName);
-			int filterJump = -1;
-			if (comp->filter) {
-				compile(comp->filter);
-				filterJump =
-					emitJump(OpCode::OP_JUMP_IF_FALSE, comp->line, comp->col);
-				emitByte(OpCode::OP_POP, comp->line, comp->col);
+			vector<CompClause> clauses; // for, [if], then the rest, in source order
+			{
+				CompClause f;
+				f.var = comp->varName;
+				f.iterable = comp->iterable;
+				clauses.push_back(f);
+				if (comp->filter) {
+					CompClause c;
+					c.cond = comp->filter;
+					clauses.push_back(c);
+				}
+				clauses.insert(clauses.end(), comp->rest.begin(), comp->rest.end());
 			}
-			if (isDict) {
-				compile(comp->expression);
-				compile(comp->valueExpr);
-				emitByte(OpCode::OP_DICT_SET, comp->line, comp->col);
-				chunk->write((uint8_t)containerSlot, comp->line, comp->col);
-			} else if (isSet) {
-				compile(comp->expression);
-				emitByte(OpCode::OP_SET_ADD, comp->line, comp->col);
-				chunk->write((uint8_t)containerSlot, comp->line, comp->col);
-			} else {
-				compile(comp->expression);
-				emitByte(OpCode::OP_LIST_APPEND, comp->line, comp->col);
-				chunk->write((uint8_t)containerSlot, comp->line, comp->col);
-			}
-			if (filterJump != -1) {
-				int skipAppend =
-					emitJump(OpCode::OP_JUMP, comp->line, comp->col);
-				patchJump(filterJump);
-				emitByte(OpCode::OP_POP, comp->line, comp->col);
-				patchJump(skipAppend);
-			}
-			endScope(comp->line, comp->col);
-			emitLoop(startAddr, comp->line, comp->col);
-			patchJump(exitJump);
-			emitByte(OpCode::OP_POP, comp->line, comp->col);
-			emitByte(OpCode::OP_POP, comp->line, comp->col);
+			std::function<void(size_t)> emitClause = [&](size_t ci) {
+				if (ci == clauses.size()) {
+					if (isDict) {
+						compile(comp->expression);
+						compile(comp->valueExpr);
+						emitByte(OpCode::OP_DICT_SET, comp->line, comp->col);
+					} else if (isSet) {
+						compile(comp->expression);
+						emitByte(OpCode::OP_SET_ADD, comp->line, comp->col);
+					} else {
+						compile(comp->expression);
+						emitByte(OpCode::OP_LIST_APPEND, comp->line, comp->col);
+					}
+					if (locals.size() - containerSlot > 255)
+						throw SyntaxError("Comprehension is nested too deeply", comp->line, comp->col);
+					chunk->write((uint8_t)(locals.size() - containerSlot), comp->line, comp->col); // the VM finds the container this far below the top
+					return;
+				}
+				const CompClause &cl = clauses[ci];
+				if (!cl.var.empty()) {
+					compile(cl.iterable);
+					emitByte(OpCode::OP_TO_STREAM, comp->line, comp->col);
+					addLocal("");
+					emitConstant(Value::Int(0), comp->line, comp->col);
+					addLocal("");
+					int startAddr = (int)chunk->code.size();
+					emitByte(OpCode::OP_FOR_ITER, comp->line, comp->col);
+					int exitJump = (int)chunk->code.size();
+					chunk->write(0xff, comp->line, comp->col);
+					chunk->write(0xff, comp->line, comp->col);
+					chunk->write(1, comp->line, comp->col);
+					chunk->write(0x80, comp->line, comp->col); // share the element: the expression only reads it
+					chunk->write(0, comp->line, comp->col);
+					beginScope();
+					addLocal(cl.var);
+					emitClause(ci + 1);
+					endScope(comp->line, comp->col);
+					emitLoop(startAddr, comp->line, comp->col);
+					patchJump(exitJump);
+					emitByte(OpCode::OP_POP, comp->line, comp->col);
+					emitByte(OpCode::OP_POP, comp->line, comp->col);
+					locals.pop_back();
+					locals.pop_back();
+				} else {
+					compile(cl.cond);
+					int filterJump = emitJump(OpCode::OP_JUMP_IF_FALSE, comp->line, comp->col);
+					emitByte(OpCode::OP_POP, comp->line, comp->col);
+					emitClause(ci + 1);
+					int skipAppend = emitJump(OpCode::OP_JUMP, comp->line, comp->col);
+					patchJump(filterJump);
+					emitByte(OpCode::OP_POP, comp->line, comp->col);
+					patchJump(skipAppend);
+				}
+			};
+			emitClause(0);
 			// emitByte(OpCode::OP_GET_LOCAL, comp->line, comp->col);
 			// chunk->write((uint8_t)containerSlot, comp->line, comp->col);
 			if (isTuple)
 				emitByte(OpCode::OP_LIST_TO_TUPLE, comp->line, comp->col);
 			else if (isVector)
 				emitByte(OpCode::OP_LIST_TO_VECTOR, comp->line, comp->col);
-			locals.pop_back();
-			locals.pop_back();
 			locals.pop_back();
 			scopeDepth--;
 			break;
@@ -2099,6 +2116,25 @@ void ByteCodeCompiler::compile(Expr *e) {
 				break;
 			}
 			// for (auto arg : c->args) compile(arg);
+			bool spread = false;
+			for (auto *a : c->args)
+				spread |= a->type == ExprType::SPREAD;
+			if (spread) { // f(1, *xs, k=2, **d): the arguments are collected into a list and expanded at run time
+				compileSpreadArgs(c->args, c->line, c->col);
+				if (c->callee)
+					compile(c->callee);
+				else if (int slot = resolveLocal(c->name); slot != -1) {
+					emitByte(OpCode::OP_GET_LOCAL, c->line, c->col);
+					chunk->write((uint8_t)slot, c->line, c->col);
+				} else
+					emitIdentifier(OpCode::OP_GET_VAR, c->name, c->line, c->col);
+				popTemps(1);
+				emitByte(OpCode::OP_SPREAD_EXPAND, c->line, c->col);
+				chunk->write(0, c->line, c->col);
+				emitByte(OpCode::OP_CALL, c->line, c->col);
+				chunk->write(0, c->line, c->col);
+				break;
+			}
 			for (size_t i = 0; i < c->args.size(); i++) {
 				Expr *arg = c->args[i];
 				CopyMode mode =
@@ -2255,8 +2291,8 @@ void ByteCodeCompiler::compile(Expr *e) {
 				}
 				if (!incdec->isPrefix)
 					emitByte(OpCode::OP_DUP, e->line, e->col);
-				emitConstant(Value::Int(1), e->line, e->col);
-				emitByte(incdec->isIncrement ? OpCode::OP_ADD : OpCode::OP_SUB, e->line, e->col);
+				emitByte(OpCode::OP_INCDEC, e->line, e->col);
+				chunk->write((incdec->isIncrement ? 1 : 0) | (incdec->isPrefix ? 0 : 2), e->line, e->col);
 				if (arg != -1) {
 					emitByte(OpCode::OP_SET_LOCAL, e->line, e->col);
 					chunk->write((uint8_t)arg, e->line, e->col);
@@ -2296,6 +2332,19 @@ void ByteCodeCompiler::compile(Expr *e) {
 			auto m = static_cast<MethodCallExpr *>(e);
 			compile(m->object);
 			pushTemp();
+			bool spread = false;
+			for (auto *a : m->args)
+				spread |= a->type == ExprType::SPREAD;
+			if (spread) {
+				compileSpreadArgs(m->args, m->line, m->col);
+				popTemps(2);
+				emitByte(OpCode::OP_SPREAD_EXPAND, m->line, m->col);
+				chunk->write(1, m->line, m->col);
+				emitByte(OpCode::OP_INVOKE, m->line, m->col);
+				chunk->write((uint8_t)chunk->addConstant(Value::String(m->method)), m->line, m->col);
+				chunk->write(0, m->line, m->col);
+				break;
+			}
 			for (auto arg : m->args) {
 				compile(arg);
 				pushTemp();

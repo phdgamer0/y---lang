@@ -1,0 +1,42 @@
+10 20 30
+21
+10 21 30
+ConstError
+a 10
+[2, 3, 4]
+__increment__
+6 6
+__increment__
+7 6
+__decrement__
+6 6
+__decrement__
+5 6
+__increment__
+__decrement__
+__decrement__
+4
+__plus_eq__
+2 2
+__minus_eq__
+1 2
+__minus_eq__
+__plus_eq__
+1
+__plus__
+2 2
+__minus__
+1 2
+__minus__
+__plus__
+1
+7 12
+5 2
+1.5 2.5 1.5
+true
+1 3 3
+1 [1, 2] hello ["a"] {"k" : 1} 7 9
+1 2 4 3 5
+type error
+Program finished successfully in X seconds with code 0
+rc=0

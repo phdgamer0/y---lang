@@ -252,7 +252,8 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_POP, &&TARGET_OP_DEBUG_NAME, &&TARGET_OP_REPL_PRINT, &&TARGET_OP_TRY_ENTER,
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
-		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE};
+		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -413,6 +414,23 @@ void VM::run(Chunk &chunk) {
 			return true;
 		}
 		return false;
+	};
+	// `x++` / `x--` (statement or inside an expression) on any value: pushes the new value.
+	// Objects: __increment__ / __decrement__, else __plus_eq__ / __minus_eq__, else __plus__ / __minus__
+	auto incDecValue = [&](const Value &v, bool inc, int line, int col) {
+		Value one = Value::Int(1);
+		if (v.type == ValueType::INSTANCE) {
+			if (!invokeInplaceDunder(v, one, inc ? "__increment__" : "__decrement__", line, col, true) &&
+				 !invokeInplaceDunder(v, one, inc ? "__plus_eq__" : "__minus_eq__", line, col) &&
+				 !invokeInplaceDunder(v, one, inc ? "__plus__" : "__minus__", line, col))
+				refuseOperands(v, one, inc ? "__plus__" : "__minus__", line, col);
+			return;
+		}
+		try {
+			stack.push_back(EvaluateConstBinary(inc ? TokenType::PLUS : TokenType::MINUS, v, one));
+		} catch (const std::runtime_error &e) {
+			throwOpError(e, line, col);
+		}
 	};
 	// `x is in c` / `x is not in c`: the container's __has__ / __lacks__; whichever is missing derives from the other
 	auto containerDunder = [&](const Value &container, const Value &item, const char *primary, const char *other, int line, int col) -> bool {
@@ -1034,6 +1052,12 @@ void VM::run(Chunk &chunk) {
 							newVal = Value::Int(oldVal.iVal + (isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
+						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+							Value cur = oldVal;
+							if (!isPrefix)
+								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
+							incDecValue(cur, isInc, line, col);
+							newVal = pop();
 						} else {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
@@ -1381,7 +1405,7 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value val = pop();
-						Value &listVal = stack[stack.size() - 4];
+						Value &listVal = stack[stack.size() - slot]; // slot: how far below the top the container sits
 						if (listVal.type != ValueType::LIST)
 							throw TypeError("Append target is not a list", line, col);
 						auto *list = static_cast<ListObject *>(listVal.ref.get());
@@ -1393,7 +1417,7 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value val = pop();
-						Value &setVal = stack[stack.size() - 4];
+						Value &setVal = stack[stack.size() - slot]; // slot: how far below the top the container sits
 						if (setVal.type != ValueType::SET)
 							throw TypeError("Add target is not a set", line, col);
 						auto *set = static_cast<SetObject *>(setVal.ref.get());
@@ -1406,7 +1430,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t slot = *ip++;
 						Value val = pop();
 						Value key = pop();
-						Value &dictVal = stack[stack.size() - 4];
+						Value &dictVal = stack[stack.size() - slot]; // slot: how far below the top the container sits
 						if (dictVal.type != ValueType::DICT)
 							throw TypeError("Target is not a dict", line, col);
 						auto *dict = static_cast<DictObject *>(dictVal.ref.get());
@@ -2849,6 +2873,26 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
+				OP(OP_UNPACK_DICT_REF) : {
+					{
+						Value v = pop();
+						if (v.type != ValueType::DICT)
+							throw TypeError("Cannot unpack non-dictionary", line, col);
+						bool constDict = isConstView(v);
+						auto dictPtr = std::static_pointer_cast<DictObject>(v.ref);
+						auto keys = std::make_shared<ListObject>();
+						auto vals = std::make_shared<ListObject>();
+						for (const auto &pair : dictPtr->items) {
+							keys->elements.push_back(pair.first);
+							Value r = Value::FromExisting(std::make_shared<DictRefObject>(dictPtr, pair.first), ValueType::REFERENCE);
+							r.isConst = constDict;
+							vals->elements.push_back(r);
+						}
+						stack.push_back(Value::List(keys->elements));
+						stack.push_back(Value::List(vals->elements));
+					}
+					DISPATCH();
+				}
 				OP(OP_SET_VAR) : {
 					{
 						uint8_t nameIndex = *ip++;
@@ -3509,6 +3553,12 @@ void VM::run(Chunk &chunk) {
 							newVal = Value::Int(oldVal.iVal + (isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
+						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
+							Value cur = oldVal;
+							if (!isPrefix)
+								oldVal = deepCopy(cur); // the postfix result is the value before an in-place dunder
+							incDecValue(cur, isInc, line, col);
+							newVal = pop();
 						} else {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
@@ -3804,6 +3854,86 @@ void VM::run(Chunk &chunk) {
 						}
 						stackLife->kill(stack.size() - 1);
 						stack.pop_back();
+					}
+					DISPATCH();
+				}
+				OP(OP_SPREAD_ARG) : {
+					{
+						uint8_t kind = *ip++;
+						Value v = pop();
+						Value &listVal = stack.back();
+						auto *list = static_cast<ListObject *>(listVal.ref.get());
+						if (kind == 0) {
+							list->elements.push_back(v);
+						} else if (kind == 1) {
+							const Value *src = &v;
+							if (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+								src = v.get_ptr_safe();
+							if (src->type == ValueType::LIST)
+								for (auto &x : static_cast<ListObject *>(src->ref.get())->elements)
+									list->elements.push_back(x);
+							else if (src->type == ValueType::TUPLE)
+								for (auto &x : static_cast<TupleObject *>(src->ref.get())->elements)
+									list->elements.push_back(x);
+							else if (src->type == ValueType::VECTOR)
+								for (auto &x : static_cast<VectorObject *>(src->ref.get())->elements)
+									list->elements.push_back(x);
+							else if (src->type == ValueType::SET)
+								for (auto &x : static_cast<SetObject *>(src->ref.get())->elements)
+									list->elements.push_back(x);
+							else
+								throw TypeError("Cannot unpack a " + string(typeName(src->type)) + "() with '*' in a call", line, col)
+									.help("'*' takes a list, tuple, set or vector; to pass keyword arguments from a dict write '**d'");
+						} else {
+							const Value *src = &v;
+							if (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+								src = v.get_ptr_safe();
+							if (src->type != ValueType::DICT)
+								throw TypeError("Cannot unpack a " + string(typeName(src->type)) + "() with '**' in a call", line, col)
+									.help("'**' takes a dict whose keys are strings");
+							for (auto &kv : static_cast<DictObject *>(src->ref.get())->items) {
+								if (kv.first.type != ValueType::STRING)
+									throw TypeError("'**' needs a dict with string keys (got a " + string(typeName(kv.first.type)) + "() key)", line, col);
+								list->elements.push_back(Value::Paired({{kv.first, kv.second}}));
+							}
+						}
+					}
+					DISPATCH();
+				}
+				OP(OP_SPREAD_EXPAND) : {
+					{
+						uint8_t kind = *ip++; // the CALL (argument count at ip[1]) or INVOKE (ip[2]) follows
+						Value callee;
+						if (kind == 0)
+							callee = pop();
+						Value listVal = pop();
+						auto *list = static_cast<ListObject *>(listVal.ref.get());
+						if (list->elements.size() > 255)
+							throw TooManyArgumentsError("Too many arguments in a call with '*' / '**' (" + std::to_string(list->elements.size()) + "; the limit is 255)", line, col);
+						for (auto &x : list->elements)
+							stack.push_back(x);
+						if (kind == 0)
+							stack.push_back(callee);
+						// self-patching: this instruction and the call sit side by side, nothing runs between them
+						const_cast<uint8_t *>(ip)[kind == 0 ? 1 : 2] = (uint8_t)list->elements.size();
+					}
+					DISPATCH();
+				}
+				OP(OP_INCDEC) : {
+					{
+						uint8_t flags = *ip++; // bit 0: increment, bit 1: postfix (stack: [old, value])
+						bool inc = flags & 1;
+						Value &t = stack.back();
+						if (t.type == ValueType::INT && t.iVal != (inc ? LLONG_MAX : LLONG_MIN)) {
+							t = Value::Int(t.iVal + (inc ? 1 : -1));
+						} else if (t.type == ValueType::FLOAT) {
+							t = Value::Float(t.fVal + (inc ? 1.0 : -1.0));
+						} else {
+							Value v = pop();
+							if ((flags & 2) && v.type == ValueType::INSTANCE)
+								stack.back() = deepCopy(v); // the postfix result is the value before the in-place dunder
+							incDecValue(v, inc, line, col);
+						}
 					}
 					DISPATCH();
 				}

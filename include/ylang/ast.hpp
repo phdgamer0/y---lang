@@ -44,6 +44,12 @@ struct IncDecExpr : Expr {
 	IncDecExpr(Expr *e, bool isInc, bool isPref)
 		 : Expr(ExprType::INC_DEC), expr(e), isIncrement(isInc), isPrefix(isPref) {}
 };
+// `*xs` / `**d` as a call argument: expands the elements / the key-value pairs into the call
+struct SpreadExpr : Expr {
+	Expr *expr;
+	bool isDict;
+	SpreadExpr(Expr *e, bool d) : Expr(ExprType::SPREAD), expr(e), isDict(d) {}
+};
 struct CallExpr : Expr {
 	string name;
 	vector<Expr *> args;
@@ -77,6 +83,12 @@ struct FStringExpr : Expr {
 	vector<Expr *> parts;
 	FStringExpr(vector<Expr *> p) : Expr(ExprType::FSTRING), parts(p) {}
 };
+// a further `for v in it` (var non-empty) or `if cond` (var empty) of a comprehension, after the first for/if
+struct CompClause {
+	string var;
+	Expr *iterable = nullptr;
+	Expr *cond = nullptr;
+};
 struct CompExpr : Expr {
 	Expr *expression;
 	Expr *valueExpr;
@@ -84,6 +96,7 @@ struct CompExpr : Expr {
 	Expr *iterable;
 	Expr *filter;
 	TokenType typeToken;
+	vector<CompClause> rest; // clauses after `for varName in iterable [if filter]`, in source order
 	CompExpr(Expr *e, Expr *v, string n, Expr *i, Expr *f, TokenType t)
 		 : Expr(ExprType::COMPREHENSION),
 			expression(e),
