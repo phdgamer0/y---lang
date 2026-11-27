@@ -1,0 +1,46 @@
+~ every lint added with the error codes: each line below triggers one
+import Math
+let const LIMIT = 3
+define function add(a, b): { return a + b }
+define function scale(x, unused): {
+   if x == 5: { return 1 }
+   if x > 9: { return }
+   return 2
+}
+define class A: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function __construct__(): { let self.m = 1 }
+   #protected:
+   #private:
+}
+define function samples(): {
+   let s = "abc"
+   let t = s.upper()
+   let x = 4
+   if x > 1 && x < 9: { println(t) }
+   if 1 < x < 9: { println(s) }
+   if x === 0.5: { println(1) }
+   elif x === 0.5: { println(2) }
+   let d = {"a": 1, "a": 2}
+   println(f"hello", d, x / 0)
+   length(s)
+   add(1)
+   LIMIT = 4
+   for v in [1, 2] do: { v = 3 }
+   while true do: { x += 1 }
+   if x != "a": { println(0) }
+   let y = 2
+   println(y, scale(1, 2), 5..1)
+   if x: { let s = 2 
+   println(s) }
+   try: { println(1) } catch Error as e do: { println(e) } finally do: { return 1 }
+}
+define function main(): {
+   println("lints only")
+}

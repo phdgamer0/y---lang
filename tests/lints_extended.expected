@@ -1,0 +1,175 @@
+warning[W0025 unused-import]: 'Math' is imported but never used
+ --> lints_extended.Y:2:1
+  |
+2 | import Math
+  |        ^^^^
+  = help: remove the import, or use the name
+
+warning[W0024 unused-parameter]: parameter 'unused' is never read
+ --> lints_extended.Y:5:1
+  |
+5 | define function scale(x, unused): {
+  |                          ^^^^^^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> lints_extended.Y:6:9
+  |
+6 |    if x == 5: { return 1 }
+  |         ^^
+  = help: `x == 5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+6 ~    if x === 5: { return 1 }
+
+warning[W0033 inconsistent-return]: this `return` gives no value, but other returns of the function do
+ --> lints_extended.Y:7:16
+  |
+7 |    if x > 9: { return }
+  |                ^^^^^^
+  = help: a bare return gives None to the caller; return a value on every path, or on none
+
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'A'
+  --> lints_extended.Y:18:7
+   |
+18 |       define function __construct__(): { let self.m = 1 }
+   |                       ^^^^^^^^^^^^^
+   = help: the fields 'A' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0022 inplace-result]: 'upper' also changes 's' itself
+  --> lints_extended.Y:24:12
+   |
+24 |    let t = s.upper()
+   |            ^
+   = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
+   = suggestion: work on a copy: `($s).upper(...)`
+24 ~    let t = ($s).upper()
+
+warning[W0019 bitwise-on-conditions]: `&&` is the bitwise operator
+  --> lints_extended.Y:26:13
+   |
+26 |    if x > 1 && x < 9: { println(t) }
+   |             ^^
+   = help: in y-- `&&` works on the bits of integers and does not short-circuit; the logical operator is `&` (or `and`)
+   = suggestion: use the logical operator `&`
+26 ~    if x > 1 & x < 9: { println(t) }
+
+warning[W0020 chained-comparison]: a chained comparison does not test a range
+  --> lints_extended.Y:27:13
+   |
+27 |    if 1 < x < 9: { println(s) }
+   |             ^
+   = help: `a < b < c` is `(a < b) < c`: the true/false result of the first comparison is compared with c; write `a < b & b < c`
+
+warning[W0021 float-comparison]: exact comparison with the float 0.5
+  --> lints_extended.Y:28:9
+   |
+28 |    if x === 0.5: { println(1) }
+   |         ^^^
+   = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) < 1e-9`
+
+warning[W0028 duplicate-condition]: this elif repeats an earlier condition of the chain
+  --> lints_extended.Y:29:11
+   |
+29 |    elif x === 0.5: { println(2) }
+   |           ^^^
+   = help: the first branch with this condition always wins, so this one never runs; fix the condition or remove the branch
+
+warning[W0021 float-comparison]: exact comparison with the float 0.5
+  --> lints_extended.Y:29:11
+   |
+29 |    elif x === 0.5: { println(2) }
+   |           ^^^
+   = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) < 1e-9`
+
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> lints_extended.Y:30:21
+   |
+30 |    let d = {"a": 1, "a": 2}
+   |                     ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --> lints_extended.Y:31:12
+   |
+31 |    println(f"hello", d, x / 0)
+   |            ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+31 ~    println("hello", d, x / 0)
+
+warning[W0030 division-by-zero]: division by zero
+  --> lints_extended.Y:31:27
+   |
+31 |    println(f"hello", d, x / 0)
+   |                           ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0023 unused-result]: the result of length() is thrown away
+  --> lints_extended.Y:32:4
+   |
+32 |    length(s)
+   |    ^^^^^^
+   = help: length() only computes a value; store it (`let v = length(...)`), print it, or remove the call
+
+warning[W0036 argument-count]: 'add' is called with 1 argument, but it takes 2
+  --> lints_extended.Y:33:4
+   |
+33 |    add(1)
+   |    ^^^
+   = help: the definition is on line 4; this call raises an argument error when it runs
+
+warning[W0039 const-reassignment]: 'LIMIT' is const and cannot be assigned
+  --> lints_extended.Y:34:10
+   |
+34 |    LIMIT = 4
+   |          ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
+  --> lints_extended.Y:35:28
+   |
+35 |    for v in [1, 2] do: { v = 3 }
+   |                            ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
+
+warning[W0035 infinite-loop]: this loop never ends
+  --> lints_extended.Y:36:4
+   |
+36 |    while true do: { x += 1 }
+   |    ^^^^^
+   = help: the condition is always true and the body has no break, return or throw; add a way out
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+  --> lints_extended.Y:37:9
+   |
+37 |    if x != "a": { println(0) }
+   |         ^^
+   = help: `x != "a"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `!==` compares the values
+   = suggestion: compare the values with `!==`
+37 ~    if x !== "a": { println(0) }
+
+warning[W0042 negative-step-range]: this range is empty
+  --> lints_extended.Y:39:28
+   |
+39 |    println(y, scale(1, 2), 5..1)
+   |                            ^
+   = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 1, -1)
+
+warning[W0026 shadowed-variable]: 's' hides the variable of the same name
+  --> lints_extended.Y:40:12
+   |
+40 |    if x: { let s = 2 
+   |                ^
+   = help: the outer 's' (line 23) is untouched and comes back when this block ends; assign with `s = ...` to change it, or pick another name
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> lints_extended.Y:42:74
+   |
+42 |    try: { println(1) } catch Error as e do: { println(e) } finally do: { return 1 }
+   |                                                                          ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning: lints_extended.Y (23 warnings)
+lints only
+Program finished successfully in X seconds with code 0
+rc=0
