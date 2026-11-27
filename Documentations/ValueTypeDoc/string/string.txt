@@ -33,7 +33,7 @@ rjust(width, [fillchar=' ', modify_original=true]) -> string()
                                   - Right-justifies the string in a field of given width.
 upper([modify_original=true]) -> string()
                                   - Converts all characters to uppercase.
-split([delimiter=" "]) -> list()  - Splits the string by the specified delimiter.
+split([delimiter]) -> list()      - Splits the string by the delimiter. Without a delimiter it splits on runs of whitespace and drops empty parts.
 
 ────────────────────────────────────────────────────────────────────────────
 WHITESPACE & STRIPPING

@@ -35,8 +35,8 @@ Centers the string within a given \fBwidth\fR using \fBfillchar\fR.
 \fBchars([start=0, end=-1])\fR -> list()
 Returns a list of single-character strings.
 .TP
-\fBsplit([delimiter=" "])\fR -> list()
-Splits the string into a list of strings by the specified \fBdelimiter\fR.
+\fBsplit([delimiter])\fR -> list()
+Splits the string into a list of strings by the specified \fBdelimiter\fR. Without a delimiter it splits on runs of whitespace and drops empty parts.
 .TP
 \fBljust(width, [fillchar, modify_original])\fR, \fBrjust(...)\fR -> string()
 Left-justifies or right-justifies the string within a field of size \fBwidth\fR.

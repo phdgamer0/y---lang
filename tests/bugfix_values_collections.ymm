@@ -1,0 +1,139 @@
+~ strings, lists, sets, dicts, ranges and vectors
+
+define function shout(): {
+	let t = "go"
+	t.append("!")
+	return t
+}
+
+let DC = {"a": 1, "b": 2, "c": 3, "d": 4}
+
+define function sorted(c): {
+	let out = list(c)
+	out.sort()
+	return out
+}
+
+define function same(): { return 1 }
+define function other(): { return 2 }
+
+define function main(): {
+	~ in-place string methods never change a literal constant, nor another variable
+	print(shout(), shout(), shout())
+	let x = "ab"
+	let y = "ab"
+	x.append("c")
+	print(x, y)
+	let s = "hello"
+	let t = s
+	t[0] = "J"
+	print(s, t)
+	let u = s
+	u.upper()
+	print(s, u)
+	print("abc".upper(), "abc".append("d"), "abc")
+
+	~ warnings inside a method do not damage the receiver
+	let r = [1, 2, 3, 4, 5, 6]
+	r.resize(3)
+	print(r)
+	r.resize(5)
+	print(r)
+	r.reserve(1)
+	print(r)
+	let str = "abcdef"
+	str.resize(3)
+	print(str)
+	str.reserve(1)
+	print(str, length(str))
+
+	~ is in / is not in
+	print(2 is in (1, 2, 3), 5 is in (1, 2, 3), 5 is not in (1, 2, 3), 2 is not in (1, 2, 3))
+	print(2 is in <1, 2, 3>, 2.0 is in <1, 2, 3>, 9 is in <1, 2, 3>, 9 is not in <1, 2, 3>)
+
+	~ ranges
+	let rg = 2...6
+	print(rg[0], rg[4], rg[-1], rg[1:3], rg[::2], length(rg))
+	try: { print(rg[5]) } catch IndexError do: { print("IndexError") }
+	try: { print(rg[-6]) } catch IndexError do: { print("IndexError") }
+	let down = 10...0..-3
+	print(down.min(), down.max(), down[3], list(down))
+	print((1..5).min(), (1..5).max(), (0...1..0.5).max())
+
+	~ pop / insert with negative indexes
+	let l = [1, 2, 3, 4]
+	print(l.pop(-1), l, l.pop(-2), l)
+	l.insert(-1, 9)
+	print(l)
+	l.insert(0, 7)
+	print(l)
+
+	~ slice assignment
+	let sl = [0, 1, 2, 3, 4, 5]
+	sl[1:3] = ["a", "b", "c"]
+	print(sl)
+	sl[:2] = []
+	print(sl)
+	sl[-1:] = (8, 9)
+	print(sl)
+
+	~ sets
+	let a = {1, 2, 3}
+	let b = {3, 4}
+	print(sorted(a || b), sorted(a && b), sorted(a - b), sorted(a ^^ b), sorted(a + b), sorted(a))
+	print(sorted(a.union(b)), sorted(a.intersection(b)), sorted(a.difference(b)))
+
+	~ delete removes the element or key
+	let dl = [10, 20, 30, 40]
+	delete dl[1]
+	print(dl, length(dl))
+	let dd = {"a": 1, "b": 2, "c": 3}
+	delete dd["b"]
+	print(length(dd), "b" is in dd, "a" is in dd)
+	delete dl[-1]
+	print(dl)
+
+	~ tuples
+	print((1, 2) + (3,), (1,) + (,), (1, 2) + (3, 4) + (5,))
+	let ex = [1]
+	ex.extend((2, 3))
+	ex.extend(<4, 5>)
+	print(ex)
+
+	~ strings
+	print("a  b   c".split(), "  lead and trail ".split(), "a,b".split(","), "a  b".split(" "))
+	print("hello".index("l"))
+	try: { print("hello".index("zz")) } catch ValueError do: { print("ValueError") }
+
+	~ dictionaries
+	let dc = DC
+	let big = dc.select(define lambda function(k): { return DC[k] > 2 })
+	print(typeof(big), length(big), big["c"], big["d"])
+	let small = dc.reject(define lambda function(k): { return DC[k] > 2 })
+	print(typeof(small), length(small), small["a"], small["b"])
+	let parts = dc.partition(define lambda function(k): { return DC[k] % 2 === 0 })
+	print(typeof(parts[0]), length(parts[0]), length(parts[1]), parts[0]["b"], parts[1]["a"])
+
+	~ rotate
+	let em = []
+	print(em.rotate(2), typeof(em.rotate(2)))
+	let ro = [1, 2, 3, 4]
+	print(ro.rotate(1), ro)
+
+	~ vectors
+	let v = <1, 2, 3>
+	print(-v, -<0.5, -1.5>, length(v), sum(v), sum(<1.5, 2>))
+	try: { print(v + 1) } catch TypeError do: { print("TypeError") }
+	try: { print(1 - v) } catch TypeError do: { print("TypeError") }
+	try: { print(<0, 0>.unitVec()) } catch MathError do: { print("MathError") }
+	print(<1, 2>.cross(<3, 4>), <1, 0, 0>.cross(<0, 1, 0>), v.dot(<1, 1, 1>), <1, 2> === <1, 2.5>)
+
+	~ functions compare by identity
+	let f1 = same
+	let f2 = same
+	print(f1 === f2, f1 === same, same === other, f1 !== other)
+
+	~ keyword arguments are not accepted by built-ins
+	try: { print(max(a = 1, b = 2)) } catch ArgumentError do: { print("ArgumentError") }
+	try: { print(swap(1, 2)) } catch TypeError do: { print("TypeError") }
+}

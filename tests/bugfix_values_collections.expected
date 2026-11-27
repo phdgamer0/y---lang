@@ -1,0 +1,52 @@
+go! go! go!
+abc ab
+hello Jello
+hello HELLO
+ABC abcd abc
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1, 2, 3]
+[1, 2, 3, NoType, NoType]
+RuntimeWarning: Redundant reserve() call: the requested capacity is already allocated.
+[1, 2, 3, NoType, NoType]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+abc
+RuntimeWarning: Redundant reserve() call: the requested capacity is already allocated.
+abc 3
+true false true false
+true true false true
+2 6 6 [3, 4] [2, 4, 6] 5
+IndexError
+IndexError
+1 10 1 [10, 7, 4, 1]
+1 4 1.0
+4 [1, 3] 2 [1, 3]
+[1, 9, 3]
+[7, 1, 9, 3]
+[0, "a", "b", "c", 3, 4, 5]
+["b", "c", 3, 4, 5]
+["b", "c", 3, 4, 8, 9]
+[1, 2, 3, 4] [3] [1, 2] [1, 2, 4] [1, 2, 3, 4] [1, 2, 3]
+[1, 2, 3, 4] [3] [1, 2]
+[10, 30, 40] 3
+2 false true
+[10, 30]
+(1, 2, 3) (1,) (1, 2, 3, 4, 5)
+[1, 2, 3, 4, 5]
+["a", "b", "c"] ["lead", "and", "trail"] ["a", "b"] ["a", "", "b"]
+2
+ValueError
+dictionary 2 3 4
+dictionary 2 1 2
+dictionary 2 2 2 1
+[] list
+[4, 1, 2, 3] [4, 1, 2, 3]
+<-1, -2, -3> <-0.5, 1.5> 3 6 3.5
+TypeError
+TypeError
+MathError
+-2 <0, 0, 1> 6 false
+true true false true
+ArgumentError
+TypeError
+Program finished successfully in X seconds with code 0
+rc=0

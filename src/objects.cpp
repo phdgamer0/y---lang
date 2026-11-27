@@ -32,6 +32,8 @@ Value shallowCopy(const Value &v) {
 		auto *oldObj = static_cast<DictObject *>(v.ref.get());
 		return Value::Dict(oldObj->items, v.ref->typeLocked);
 	}
+	case ValueType::STRING: // strings are mutable in place, so `let t = s` must not alias s
+		return Value::String(static_cast<StringObject *>(v.ref.get())->value);
 	default:
 		return v;
 	}
@@ -129,7 +131,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << v.asInt();
 		break;
 	case ValueType::FLOAT:
-		std::cout << v.asFloat();
+		std::cout << formatNumber(v.asFloat());
 		break;
 	case ValueType::BOOL:
 		std::cout << (v.asBool() ? "true" : "false");
@@ -164,22 +166,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		break;
 	}
 	case ValueType::RANGE: {
-		auto *r = static_cast<RangeObject *>(v.ref.get());
-		if (!r->isValid) {
-			std::cout << "(...)";
-			break;
-		}
-		std::cout << (r->startInclusive ? "[" : "(")
-					 << (r->isFloat ? std::to_string(r->start)
-										 : std::to_string((long long)r->start))
-					 << ".."
-					 << (r->isFloat ? std::to_string(r->end)
-										 : std::to_string((long long)r->end));
-		if (r->step != 1)
-			std::cout << ".."
-						 << (r->isFloat ? std::to_string(r->step)
-											 : std::to_string((long long)r->step));
-		std::cout << (r->endInclusive ? "]" : ")");
+		std::cout << valueToString(v);
 		break;
 	}
 	case ValueType::SET: {
@@ -852,13 +839,18 @@ bool Value::strictEquals(const Value &other) const {
 	}
 	case ValueType::PAIRED:
 		return false;
+	case ValueType::FUNCTION:
+	case ValueType::NATIVE_FUNCTION:
+	case ValueType::CLASS:
+	case ValueType::OVERLOAD:
+		return ref.get() == other.ref.get();
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(ref.get());
 		auto *v2 = static_cast<VectorObject *>(other.ref.get());
 		if (v1->elements.size() != v2->elements.size())
 			return false;
 		for (size_t i = 0; i < v1->elements.size(); i++) {
-			if (std::abs(v1->elements[i].asInt() - v2->elements[i].asInt()) >
+			if (std::abs(v1->elements[i].asFloat() - v2->elements[i].asFloat()) >
 				 1e-9)
 				return false;
 		}
@@ -1125,6 +1117,13 @@ std::string bigIntToString(BigIntObject *big) {
 	return final_res;
 }
 
+// element text inside a container: strings are quoted, exactly like print shows them
+static std::string nestedToString(const Value &v, int line, int col) {
+	if (v.type == ValueType::STRING)
+		return "\"" + v.asString() + "\"";
+	return valueToString(v, line, col);
+}
+
 std::string valueToString(const Value &v, int line, int col) {
 	switch (v.type) {
 	case ValueType::BOOL:
@@ -1153,10 +1152,12 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::SET: {
 		auto *s = static_cast<SetObject *>(v.ref.get());
+		if (s->elements.empty())
+			return "{,}";
 		string str = "{";
 		size_t i = 0;
 		for (const auto &key : s->elements) {
-			str += valueToString(key, line, col);
+			str += nestedToString(key, line, col);
 			if (i + 1 < s->elements.size())
 				str += ", ";
 			i++;
@@ -1168,7 +1169,7 @@ std::string valueToString(const Value &v, int line, int col) {
 		auto *s = static_cast<ListObject *>(v.ref.get());
 		string str = "[";
 		for (size_t i = 0; i < s->elements.size(); i++) {
-			str += valueToString(s->elements[i], line, col);
+			str += nestedToString(s->elements[i], line, col);
 			if (i + 1 < s->elements.size())
 				str += ", ";
 		}
@@ -1180,19 +1181,13 @@ std::string valueToString(const Value &v, int line, int col) {
 		if (!r->isValid)
 			return "(...)";
 		string s = "";
-		auto fmt = [](double d, bool isF) {
-			return isF ? std::to_string(d) : std::to_string((long long)d);
+		auto fmt = [&](double d) {
+			return r->isFloat ? formatNumber(d) : std::to_string((long long)d);
 		};
-		if (r->start > r->end) {
-			s += (r->endInclusive ? "[" : "(") + fmt(r->end, r->isFloat);
-			s += ", " + fmt(r->start, r->isFloat) +
-				  (r->startInclusive ? "]" : ")");
-		} else {
-			s += (r->startInclusive ? "[" : "(") + fmt(r->start, r->isFloat);
-			s += ", " + fmt(r->end, r->isFloat) + (r->endInclusive ? "]" : ")");
-		}
+		s += (r->startInclusive ? "[" : "(") + fmt(r->start) + ".." + fmt(r->end);
 		if (r->step != 1)
-			s += ".." + fmt(r->step, r->isFloat);
+			s += ".." + fmt(r->step);
+		s += r->endInclusive ? "]" : ")";
 		return s;
 	}
 	case ValueType::TUPLE: {
@@ -1201,7 +1196,7 @@ std::string valueToString(const Value &v, int line, int col) {
 			return "(,)";
 		string str = "(";
 		for (size_t i = 0; i < list->elements.size(); i++) {
-			str += valueToString(list->elements[i], line, col);
+			str += nestedToString(list->elements[i], line, col);
 			if (i + 1 < list->elements.size())
 				str += ", ";
 			else if (list->elements.size() == 1)
@@ -1212,11 +1207,13 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::DICT: {
 		auto *d = static_cast<DictObject *>(v.ref.get());
+		if (d->items.empty())
+			return "{:}";
 		string s = "{";
 		size_t count = 0;
 		for (const auto &[key, val] : d->items) {
-			s += valueToString(key, line, col) + ": " +
-				  valueToString(val, line, col);
+			s += nestedToString(key, line, col) + " : " +
+				  nestedToString(val, line, col);
 			if (count++ < d->items.size() - 1)
 				s += ", ";
 		}

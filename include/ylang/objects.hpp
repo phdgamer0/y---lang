@@ -1,6 +1,10 @@
 #pragma once
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include "ast.hpp"
 #include "errors.hpp"
 #include "lexer.hpp"
@@ -156,6 +160,7 @@ struct HeapObject {
 };
 struct StringObject : HeapObject {
 	string value;
+	bool literal = false; // lives in a constant pool: in-place methods must work on a copy
 	StringObject(const string &v, bool locked = false)
 		 : HeapObject(ValueType::STRING, locked), value(v) {}
 };
@@ -396,6 +401,23 @@ struct BigIntObject : HeapObject {
 		return Value::BigInt(std::make_shared<BigIntObject>(*ba >> b.asInt()));
 	}
 	static Value pow(Value a, Value b);
+	double toDouble() const {
+		// correctly rounded: top 64 bits plus a sticky bit, then one hardware rounding
+		size_t n = chunks.size();
+		long long bits = (long long)(n - 1) * 32 + (32 - __builtin_clz(chunks.back() ? chunks.back() : 1));
+		auto bit = [&](long long i) { return (chunks[i / 32] >> (i % 32)) & 1u; };
+		int shift = bits > 64 ? (int)(bits - 64) : 0;
+		unsigned long long top = 0;
+		for (int k = 63; k >= 0; k--)
+			top = (top << 1) | (shift + k < bits ? bit(shift + k) : 0);
+		for (long long i = 0; i < shift && !(top & 1); i++)
+			if (bit(i)) {
+				top |= 1;
+				break;
+			}
+		double d = std::ldexp((double)top, shift);
+		return isNegative ? -d : d;
+	}
 };
 struct ErrorObject : HeapObject {
 	string message;
@@ -712,6 +734,8 @@ inline double Value::asFloat() const {
 		return (double)iVal;
 	if (type == ValueType::BOOL)
 		return bVal ? 1.0 : 0.0;
+	if (type == ValueType::BIGINT)
+		return static_cast<BigIntObject *>(ref.get())->toDouble();
 	return 0.0;
 }
 inline bool Value::asBool() const {
@@ -898,12 +922,43 @@ static inline uint32_t divMod1e9(std::vector<uint32_t> &chunks) {
 	return (uint32_t)remainder;
 }
 std::string bigIntToString(BigIntObject *big);
+// shortest text that reads back as the same double; whole numbers keep a ".0" (2.0 -> "2.0")
 static inline std::string formatNumber(double val) {
-	std::string s = std::to_string(val);
-	s.erase(s.find_last_not_of('0') + 1, std::string::npos);
-	if (s.back() == '.')
-		s.pop_back();
-	return s;
+	if (std::isnan(val))
+		return "nan";
+	if (std::isinf(val))
+		return val < 0 ? "-inf" : "inf";
+	char buf[40];
+	int prec = 1;
+	for (; prec < 17; prec++) {
+		snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
+		if (strtod(buf, nullptr) == val)
+			break;
+	}
+	snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
+	std::string t = buf;
+	std::string sign = t[0] == '-' ? "-" : "";
+	if (!sign.empty())
+		t.erase(0, 1);
+	size_t ep = t.find('e');
+	int e10 = std::atoi(t.c_str() + ep + 1);
+	std::string digits = t.substr(0, ep);
+	digits.erase(std::remove(digits.begin(), digits.end(), '.'), digits.end());
+	std::string out;
+	if (e10 >= -5 && e10 < 16) {
+		if (e10 >= 0) {
+			if ((int)digits.size() <= e10 + 1)
+				out = digits + std::string(e10 + 1 - digits.size(), '0') + ".0";
+			else
+				out = digits.substr(0, e10 + 1) + "." + digits.substr(e10 + 1);
+		} else
+			out = "0." + std::string(-e10 - 1, '0') + digits;
+	} else {
+		out = digits.substr(0, 1) + (digits.size() > 1 ? "." + digits.substr(1) : "") + "e" + (e10 < 0 ? "-" : "+");
+		std::string ex = std::to_string(std::abs(e10));
+		out += (ex.size() < 2 ? "0" : "") + ex;
+	}
+	return sign + out;
 }
 static inline std::string ptr_to_string(void *p) {
 	std::ostringstream oss;
@@ -1328,12 +1383,17 @@ struct Chunk {
 	void write(OpCode op, int line, int col) {
 		write(static_cast<uint8_t>(op), line, col);
 	}
+	static void markLiteral(const Value &v) {
+		if (v.type == ValueType::STRING && v.ref)
+			static_cast<StringObject *>(v.ref.get())->literal = true;
+	}
 	int addConstant(Value v) {
 		for (size_t i = 0; i < constants.size(); i++) {
 			if (constants[i].strictEquals(v)) {
 				return static_cast<int>(i);
 			}
 		}
+		markLiteral(v);
 		constants.push_back(v);
 		return static_cast<int>(constants.size() - 1);
 	}
@@ -1384,6 +1444,14 @@ struct CallFrame {
 	Value singleCacheKey = Value::NoType();
 	vector<ExceptionHandler> handlerStack;
 };
+// an operator applied to operand types it does not support (the VM turns it into a TypeError)
+struct OperandTypeError : std::runtime_error {
+	using std::runtime_error::runtime_error;
+};
+[[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col);
+void requireOrderable(const Value &a, const Value &b, int line, int col);
+void printWarning(const LangError &w); // a Warning is printed and execution continues
+long long rangeLength(const RangeObject *r);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
 struct Interpreter {
