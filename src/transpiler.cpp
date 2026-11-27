@@ -1268,6 +1268,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		auto oldNativeScopes = nativeScopes;
 		auto oldEnvScopes = envScopeStack; // the lambda has its own Env
 		envScopeStack.clear();
+		auto oldTries = std::move(tryStack); // a return in the body leaves this function, not the tries around its definition
+		tryStack.clear();
 		funcDepth++;
 		currentFuncReturnsConst = lambda->returnsConst;
 		currentFuncReturnsRef = lambda->returnsRef;
@@ -1295,6 +1297,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		currentFuncDefaultRet = oldDefaultRet;
 		nativeScopes = oldNativeScopes;
 		envScopeStack = oldEnvScopes;
+		tryStack = std::move(oldTries);
 		funcDepth--;
 
 		lambdaStr += bodyOutput;
@@ -1581,9 +1584,68 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 	return "__y_is_truthy(" + transpileExpr(e) + ")";
 }
 
+// the code of a finally block, in its own scope
+void CppTranspiler::emitFinallyBlock(const std::vector<Stmt *> &body) {
+	output += "    {\n";
+	output += beginScope("env_restorer");
+	for (auto stmt : body)
+		transpileStmt(stmt);
+	endScope(true);
+	output += "    }\n";
+}
+
+// The finally code of the open tries (innermost first) while `go(ctx, a, b)` holds, as C++ text: each is marked as run before its
+// code (an error from it must not run it a second time). The finally code is transpiled with only the tries outside its own open.
+std::string CppTranspiler::unwindTries(size_t, bool (*go)(const TryCtx &, size_t, size_t), size_t a, size_t b) {
+	std::string code, saved = output;
+	auto savedTries = tryStack;
+	output = "";
+	for (size_t k = tryStack.size(); k-- > 0 && go(savedTries[k], a, b);) {
+		output += "    " + savedTries[k].flag + " = true;\n";
+		tryStack.resize(k);
+		emitFinallyBlock(*savedTries[k].finallyBody);
+	}
+	code = output;
+	output = saved;
+	tryStack = savedTries;
+	return code;
+}
+
+// `return` inside a try with finally: the value is computed first, then the finally code of every open try runs, then it returns
+void CppTranspiler::wrapReturn(size_t start) {
+	std::string text = output.substr(start);
+	output.resize(start);
+	std::string unwind = unwindTries(0, [](const TryCtx &, size_t, size_t) { return true; }, 0, 0);
+	size_t p;
+	if (text.find("throw OwnershipError") != std::string::npos) {
+		output += text;
+	} else if (currentFuncNativeReturnType == "void") {
+		p = text.rfind("return;");
+		output += p == std::string::npos ? text : text.substr(0, p) + unwind + text.substr(p);
+	} else if ((p = text.find("return _retVal;")) != std::string::npos) {
+		output += text.substr(0, p) + unwind + text.substr(p);
+	} else if ((p = text.find("return ")) != std::string::npos && text.find_first_not_of(' ') == p) {
+		std::string expr = text.substr(p + 7, text.rfind(';') - p - 7), rv = getUniqueVar("_retv");
+		if (currentFuncNativeReturnType.find('&') != std::string::npos) // a reference result is read after the finally code
+			output += unwind + text;
+		else
+			output += "    { " + currentFuncNativeReturnType + " " + rv + " = " + expr + ";\n" + unwind + "    return " + rv + "; }\n";
+	} else {
+		output += text;
+	}
+}
+
 void CppTranspiler::transpileStmt(Stmt *s) {
 	if (!s)
 		return;
+	if (s->type == StmtType::RETURN && !tryStack.empty() && !wrappingReturn) {
+		size_t start = output.size();
+		wrappingReturn = true;
+		transpileStmt(s);
+		wrappingReturn = false;
+		wrapReturn(start);
+		return;
+	}
 
 	switch (s->type) {
 	case StmtType::LET: {
@@ -2038,10 +2100,15 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 
 	case StmtType::BREAK: {
+		// a break leaves the innermost switch or loop; only the tries opened inside it are left
+		bool inSwitch = !switchLoops.empty() && switchLoops.back() == loopStack.size();
+		output += unwindTries(0, [](const TryCtx &t, size_t sd, size_t ld) { return sd != (size_t)-1 ? t.switchDepth >= sd : t.loopDepth >= ld; },
+			inSwitch ? switchLoops.size() : (size_t)-1, loopStack.size());
 		output += "    break;\n";
 		break;
 	}
 	case StmtType::CONTINUE: {
+		output += unwindTries(0, [](const TryCtx &t, size_t, size_t ld) { return t.loopDepth >= ld; }, (size_t)-1, loopStack.size());
 		output += "    continue;\n";
 		break;
 	}
@@ -2122,6 +2189,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	case StmtType::SWITCH: {
 		auto sw = static_cast<SwitchStmt *>(s);
 		string targetStr = transpileExpr(sw->target);
+		switchLoops.push_back(loopStack.size());
 		output += "    switch(0) { case 0: {\n";
 		output += "        Value __switch_target = __y_val(" + targetStr + ");\n";
 		bool firstCase = true;
@@ -2152,6 +2220,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "        }\n";
 		}
 		output += "    } break; }\n";
+		switchLoops.pop_back();
 		break;
 	}
 	case StmtType::ASSERT: {
@@ -2179,8 +2248,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		bool hasFinally = !tstmt->finallyBlock.empty(), hasElse = !tstmt->elseBlock.empty();
 		std::string okVar = getUniqueVar("_try_ok");
 		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
-		if (hasFinally)
-			output += "    try {\n";
+		std::string finFlag = getUniqueVar("_fin_done");
+		if (hasFinally) {
+			output += "    bool " + finFlag + " = false;\n    try {\n";
+			tryStack.push_back({&tstmt->finallyBlock, finFlag, loopStack.size(), switchLoops.size()});
+		}
 		if (hasElse)
 			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
@@ -2226,18 +2298,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "    }\n";
 		}
 		if (hasFinally) {
-			auto emitFinally = [&]() {
-				output += "    {\n";
-				output += beginScope("env_restorer");
-				for (auto stmt : tstmt->finallyBlock)
-					transpileStmt(stmt);
-				endScope(true);
-				output += "    }\n";
-			};
-			output += "    } catch (...) {\n";
-			emitFinally();
-			output += "    throw;\n    }\n";
-			emitFinally();
+			tryStack.pop_back(); // the finally code is outside its own try
+			output += "    } catch (...) {\n    if (!" + finFlag + ") {\n    " + finFlag + " = true;\n";
+			emitFinallyBlock(tstmt->finallyBlock);
+			output += "    }\n    throw;\n    }\n";
+			emitFinallyBlock(tstmt->finallyBlock);
 		}
 		break;
 	}
@@ -2323,6 +2388,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncReturnsConst = func->returnsConst;
 		currentFuncReturnsRef = func->returnsRef;
 		currentFuncNativeReturnType = info.returnTypeStr;
+		auto oldTries = std::move(tryStack);
+		tryStack.clear();
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
 
 		std::string saved_output = output;
@@ -2373,6 +2440,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		constScopes.pop_back();
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
+		tryStack = std::move(oldTries);
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 
