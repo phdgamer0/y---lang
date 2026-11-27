@@ -4,6 +4,7 @@
 #include "ylang/compiler.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/linter.hpp"
+#include "ylang/explain.hpp"
 #include "ylang/pystring.h"
 #include "ylang/serialization.hpp"
 #include "ylang/transpiler.hpp"
@@ -24,6 +25,10 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
 		 << "       ymm -t file.ymm              transpile to C++ and build a native executable\n"
 		 << "       ymm file.ymc|file.yb         run a compiled program\n"
+		 << "       ymm fix file.ymm             apply the suggestions of the diagnostics to the file\n"
+		 << "       ymm fix --dry-run file.ymm   show what `fix` would change\n"
+		 << "       ymm explain E0012            explain an error code, an error type or a lint in depth\n"
+		 << "       ymm explain                  list every error code and lint\n"
 		 << "       ymm -h, --help               show this help\n"
 		 << "       ymm --version                show the version\n";
 }
@@ -100,10 +105,99 @@ static void setupVM(VM &vm, Interpreter &interp) {
 	};
 }
 
+// `ymm fix file.ymm`: applies every suggestion the diagnostics carry, again and again until none is left
+static int fixCommand(const std::string &path, bool dryRun) {
+	std::string name = std::filesystem::path(path).filename().string();
+	std::ifstream in(path, std::ios::binary);
+	if (!in || std::filesystem::path(path).extension() != ".ymm") {
+		std::cerr << "FATAL ERROR: ymm fix needs a readable .ymm source file, got '" << path << "'\n";
+		return 1;
+	}
+	std::stringstream ss;
+	ss << in.rdbuf();
+	in.close();
+	std::string code = ss.str();
+	int applied = 0, syntaxErrors = 0;
+	for (int round = 0; round < 20; round++) {
+		lexErrors.clear();
+		auto tokens = tokenize(code);
+		Parser parser(tokens);
+		vector<Stmt *> program;
+		ASTCleaner cleanup_guard{program};
+		while (!parser.isAtEnd())
+			if (Stmt *st = parser.parseStmtRecovering())
+				program.push_back(st);
+		std::vector<Diagnostic> diags;
+		for (const auto &e : lexErrors)
+			diags.push_back(toDiagnostic(e, false));
+		for (const auto &e : parser.errors)
+			diags.push_back(toDiagnostic(e, false));
+		syntaxErrors = (int)diags.size() + parser.droppedErrors;
+		if (diags.empty()) {
+			Interpreter interp;
+			std::vector<std::string> known;
+			for (auto &kv : interp.env->vars)
+				known.push_back(kv.first);
+			diags = lintProgram(program, known);
+		}
+		std::vector<std::string> lines;
+		for (size_t start = 0; start <= code.size();) {
+			size_t end = code.find('\n', start);
+			lines.push_back(code.substr(start, end == std::string::npos ? std::string::npos : end - start));
+			if (end == std::string::npos)
+				break;
+			start = end + 1;
+		}
+		int now = 0;
+		for (const auto &d : diags)
+			for (const auto &f : d.fixes) {
+				if (f.line < 1 || f.line > (int)lines.size())
+					continue;
+				std::string before = lines[f.line - 1];
+				if (!applyFix(lines[f.line - 1], f))
+					continue;
+				now++;
+				std::cout << name << ":" << f.line << ": " << d.kind << ": " << f.what << "\n  - " << before << "\n  + " << lines[f.line - 1] << "\n";
+			}
+		if (now == 0)
+			break;
+		applied += now;
+		code.clear();
+		for (size_t i = 0; i < lines.size(); i++)
+			code += (i ? "\n" : "") + lines[i];
+	}
+	if (applied == 0)
+		std::cout << name << ": nothing to fix\n";
+	else if (dryRun)
+		std::cout << name << ": " << applied << " fix" << (applied == 1 ? "" : "es") << " available (dry run: the file is unchanged)\n";
+	else {
+		std::ofstream out(path, std::ios::binary | std::ios::trunc);
+		out << code;
+		if (!out) {
+			std::cerr << "FATAL ERROR: cannot write " << path << "\n";
+			return 1;
+		}
+		std::cout << name << ": applied " << applied << " fix" << (applied == 1 ? "" : "es") << "\n";
+	}
+	if (syntaxErrors > 0)
+		std::cout << name << ": " << syntaxErrors << " syntax error" << (syntaxErrors == 1 ? "" : "s") << " left to fix by hand (run `ymm " << name << "` to see them)\n";
+	return 0;
+}
+
 int main(int argc, char *argv[]) {
 	if (argc == 1) {
 		runREPL();
 		return 0;
+	}
+	if (std::string(argv[1]) == "explain")
+		return explainCommand(argc > 2 ? argv[2] : "", std::cout, std::cerr);
+	if (std::string(argv[1]) == "fix") {
+		bool dry = argc > 2 && std::string(argv[2]) == "--dry-run";
+		if (argc < (dry ? 4 : 3)) {
+			std::cerr << "usage: ymm fix [--dry-run] file.ymm\n";
+			return 1;
+		}
+		return fixCommand(argv[dry ? 3 : 2], dry);
 	}
 
 	bool compileOnly = false;

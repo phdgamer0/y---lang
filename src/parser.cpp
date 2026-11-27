@@ -87,7 +87,10 @@ Stmt *Parser::parseStmtRecovering(bool inBlock) {
 			if (!kw.empty() && start + 1 < tokens.size() && !tokens[start + 1].value.empty() &&
 				 (std::isalpha((unsigned char)tokens[start + 1].value[0]) || tokens[start + 1].value[0] == '_') &&
 				 tokens[start + 1].type != TokenType::STRING && tokens[start + 1].type != TokenType::FSTRING)
+{
 				e.help("'" + first.value + "' is not a keyword; did you mean '" + kw + "'?");
+				e.fix(first.line, first.col, first.value, kw, "write `" + kw + "`");
+			}
 		}
 		bool sameLine = !errors.empty() && errors.back().line == e.line;
 		if (!sameLine && errors.size() < 100)
@@ -115,11 +118,15 @@ static string describe(const Token &t) {
 	Token t = peek();
 	SyntaxError e(message, t.line, t.col);
 	e.label = "found " + describe(t);
+	if (message.rfind("'in' cannot be used on its own", 0) == 0)
+		e.fix(t.line, t.col, "in", "is in", "write `is in`");
 	// "Expected ':' after try": say what to write
 	if (message.rfind("Expected '", 0) == 0) {
 		size_t close = message.find('\'', 10);
 		if (close != string::npos)
 			e.help("add '" + message.substr(10, close - 10) + "' before " + describe(t));
+		if (message.rfind("Expected ':'", 0) == 0 && t.value == "{")
+			e.fix(t.line, t.col, "", ":", "add the missing ':'");
 	}
 	throw e;
 }

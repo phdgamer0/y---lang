@@ -1278,10 +1278,12 @@ std::string valueToString(const Value &v, int line, int col) {
 		return std::to_string(v.asInt());
 	case ValueType::STRING:
 		return v.asString();
-	case ValueType::FUNCTION:
-		return "<function>";
+	case ValueType::FUNCTION: { // same text as print gives
+		const string &fname = static_cast<FunctionObject *>(v.ref.get())->name;
+		return "<function" + (fname.empty() ? "" : " " + fname) + ">";
+	}
 	case ValueType::NATIVE_FUNCTION:
-		return "<native_function>";
+		return "<native function>";
 	case ValueType::CLASS:
 		return static_cast<ClassObject *>(v.ref.get())->toString();
 	case ValueType::INSTANCE:

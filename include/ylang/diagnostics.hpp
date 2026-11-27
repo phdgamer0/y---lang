@@ -18,6 +18,7 @@ struct Diagnostic {
 	string label; // printed after the underline
 	string focus; // underline this word (the first one at or after col) instead of the token at col
 	std::vector<string> notes, helps;
+	std::vector<Fix> fixes; // shown as "= suggestion", applied by `ymm fix`
 	std::vector<TraceEntry> trace; // runtime errors: the calls the error passed through, innermost first
 	long long code = 0;				 // runtime errors: the error code
 	std::vector<string> lineage;	 // user-defined errors: their class chain
@@ -35,6 +36,9 @@ extern string diagSourceName, diagSourceText;
 void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &source, const string &fileName);
 // "error: could not compile x.ymm (3 errors, 1 warning)"
 void renderSummary(std::ostream &out, const string &fileName, int errors, int warnings, bool aborted);
+
+// applies one fix to the text of its line; false when oldText is not there (the line changed)
+bool applyFix(string &lineText, const Fix &f);
 
 // the candidate closest to name (by edit distance), or "" when none is close enough to be a likely typo
 string closestMatch(const string &name, const std::vector<string> &candidates);

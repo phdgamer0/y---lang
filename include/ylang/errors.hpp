@@ -15,6 +15,13 @@ struct TraceEntry {
 	string file; // "" for the main program, else the module file the call is in
 };
 
+// a machine-applicable edit: on `line`, the first `oldText` at or after `col` becomes `newText` (`ymm fix` applies it)
+struct Fix {
+	int line = 0, col = 0;
+	string oldText, newText;
+	string what; // "compare values with `===`"
+};
+
 struct LangError : public std::exception {
 	string type;
 	string message;
@@ -28,6 +35,7 @@ struct LangError : public std::exception {
 	string label;
 	std::vector<string> notes; // "= note: ..."
 	std::vector<string> helps; // "= help: ..."
+	std::vector<Fix> fixes;
 	// a user-defined error (an instance of a class inheriting Error): the instance and its class chain
 	std::shared_ptr<HeapObject> payload;
 	std::vector<string> lineage;
@@ -41,6 +49,10 @@ struct LangError : public std::exception {
 	const char *what() const noexcept override { return fullMessage.c_str(); }
 	LangError &help(const string &h) {
 		helps.push_back(h);
+		return *this;
+	}
+	LangError &fix(int l, int c, const string &oldText, const string &newText, const string &what) {
+		fixes.push_back({l, c, oldText, newText, what});
 		return *this;
 	}
 	LangError &note(const string &n) {

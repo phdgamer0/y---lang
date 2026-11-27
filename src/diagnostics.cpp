@@ -1,4 +1,5 @@
 #include "ylang/diagnostics.hpp"
+#include "ylang/explain.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -58,6 +59,7 @@ Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 	d.label = e.label;
 	d.notes = e.notes;
 	d.helps = e.helps;
+	d.fixes = e.fixes;
 	d.trace = e.trace;
 	d.code = e.code;
 	d.lineage = e.lineage;
@@ -90,7 +92,7 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 	}
 	bool err = d.severity == Severity::Error;
 	const char *color = err ? RED : YELLOW;
-	out << paint(color, err ? "error" : "warning") << paint(color, "[" + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
+	out << paint(color, err ? "error" : "warning") << paint(color, "[" + (diagnosticCode(d.kind).empty() ? "" : diagnosticCode(d.kind) + " ") + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
 
 	string text = sourceLine(source, d.line);
 	int width = (int)std::to_string(std::max(d.line, 1)).size();
@@ -144,6 +146,15 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 		line("note", n);
 	for (const auto &h : d.helps)
 		line("help", h);
+	for (const auto &f : d.fixes) {
+		string fixed = sourceLine(source, f.line);
+		line("suggestion", f.what);
+		if (!fixed.empty() && applyFix(fixed, f)) {
+			std::replace(fixed.begin(), fixed.end(), '\t', ' ');
+			string num = std::to_string(f.line);
+			out << string(num.size() < pad.size() ? pad.size() - num.size() : 0, ' ') << paint(BLUE, num + " ~ ") << paint(CYAN, fixed) << "\n";
+		}
+	}
 	if (d.rethrown && !d.trace.empty() && d.trace[0].line > 0)
 		line("note", "caught and thrown again in " + callName(d.trace[0].function) + " at " + where_(d.trace[0]));
 	size_t first = 1;
@@ -175,6 +186,33 @@ void renderSummary(std::ostream &out, const string &fileName, int errors, int wa
 		out << paint(RED, "error") << paint(BOLD, ": " + string(aborted ? "could not compile " : "") + fileName + " (" + counts + ")") << "\n";
 	} else if (warnings > 0)
 		out << paint(YELLOW, "warning") << paint(BOLD, ": " + fileName + " (" + plural(warnings, "warning") + ")") << "\n";
+}
+
+bool applyFix(string &text, const Fix &f) {
+	auto wordLike = [](const string &w) { return !w.empty() && isWord(w.front()) && isWord(w.back()); };
+	auto find = [&](size_t from) {
+		for (size_t at = from; (at = text.find(f.oldText, at)) != string::npos; at++) {
+			// a name must match a whole word (`x` is not the x of `max`)
+			if (wordLike(f.oldText) && ((at > 0 && isWord(text[at - 1])) || (at + f.oldText.size() < text.size() && isWord(text[at + f.oldText.size()]))))
+				continue;
+			return at;
+		}
+		return string::npos;
+	};
+	if (f.oldText.empty()) { // pure insertion at col
+		size_t at = std::min<size_t>(f.col > 0 ? f.col - 1 : 0, text.size());
+		while (at > 0 && text[at - 1] == ' ')
+			at--; // `if x {` becomes `if x: {`
+		text.insert(at, f.newText);
+		return true;
+	}
+	size_t at = find(std::min<size_t>(f.col > 0 ? f.col - 1 : 0, text.size()));
+	if (at == string::npos)
+		at = find(0);
+	if (at == string::npos)
+		return false;
+	text.replace(at, f.oldText.size(), f.newText);
+	return true;
 }
 
 string closestMatch(const string &name, const std::vector<string> &candidates) {

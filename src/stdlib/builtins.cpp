@@ -937,8 +937,13 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	// ============ I/O ============
+	// print leaves the cursor on the line; println ends it
 	env->set("print", Value::Native([this](const vector<Value> &args, int l, int c) {
-		return this->nativePrint(args, l, c);
+		return this->nativePrint(args, l, c, false);
+	}),
+		false);
+	env->set("println", Value::Native([this](const vector<Value> &args, int l, int c) {
+		return this->nativePrint(args, l, c, true);
 	}),
 		false);
 	env->set("input", Value::Native([this](const vector<Value> &args, int l, int c) {

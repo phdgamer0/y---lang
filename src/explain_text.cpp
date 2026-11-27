@@ -1,0 +1,2353 @@
+#include "ylang/explain.hpp"
+#include <unordered_map>
+
+// Long texts for `ymm explain <code|name>`: one entry per error type and per lint.
+const char *explainText(const std::string &kind) {
+	static const std::unordered_map<std::string, const char *> texts = {
+		{"Error", R"TXT(Error is the root of every error type. A program or the interpreter raises an error,
+execution leaves the current function, and if nothing catches it the program ends with
+'Program crashed' and exit status 1. Your own error types are classes that inherit
+Error. A catch for Error takes every error, including built-in ones, so use it only at
+the edge of a program, for example to log and exit.
+
+Example:
+    define class MyError: inherits Error: {
+        #public:
+            define function __construct__(msg): { super().__construct__(msg) }
+        #protected:
+        #private:
+    }
+    define function main(): {
+        throw MyError("bad")
+    }
+
+ymm says: bad   (reported as an error of type MyError)
+
+How to fix:
+Throw the most specific type that fits, and catch that type, not Error. Define your own
+class when no built-in type describes the failure; inherit a built-in such as ValueError
+when callers should be able to catch it by that name too.
+
+To catch everything: try: { ... } catch Error as e do: { println(e.message) }
+Nothing is above Error, so only a catch for Error itself or for the exact type takes it.
+)TXT"},
+		{"InternalError", R"TXT(InternalError means a bug inside ymm itself: a state the interpreter believes cannot
+happen. Your program did not do anything wrong in the language's terms, but ymm could
+not continue. It is not meant to be thrown or caught by programs; catching it only hides
+the bug. If you see one, keep the program and the exact message and report it.
+
+Example:
+    define function main(): {
+        throw InternalError, "internal state is inconsistent"
+    }
+
+ymm says: internal state is inconsistent
+
+How to fix:
+Nothing in your program can repair it. Reduce the program to the smallest one that still
+fails and report it together with the message. A work-around is to change the construct
+the error points at.
+
+To catch it: try: { ... } catch InternalError as e do: { ... }
+It derives directly from the root, so only catch Error or catch InternalError takes it.
+)TXT"},
+		{"ControlFlowError", R"TXT(ControlFlowError is raised when break, continue or return is used where it has nothing
+to act on, for example a break outside any loop or switch; ymm reports it while
+compiling, so the program does not start. It is also the parent of the internal types
+ReturnSignal, BreakSignal and ContinueSignal that ymm uses to unwind the stack.
+
+Example:
+    define function main(): {
+        break
+    }
+
+ymm says: break outside of loop
+
+How to fix:
+Move the break or continue inside the loop it belongs to, and the return inside a
+function. If a helper function needs to stop the caller's loop, return a value and let
+the caller decide:
+    define function done(x): { return x > 3 }
+    define function main(): {
+        for i in 0..10 do: {
+            if done(i): { break }
+        }
+    }
+
+To catch it: try: { ... } catch ControlFlowError as e do: { ... }
+It derives directly from the root: only catch Error or catch ControlFlowError takes it.
+)TXT"},
+		{"ReturnSignal", R"TXT(ReturnSignal is internal. When a function executes `return value`, ymm may carry the
+value up the stack as a ReturnSignal. It is a child of ControlFlowError. A program never
+sees one unless it throws one by hand, which has no useful effect: the signal is
+consumed by the nearest function boundary.
+
+Example:
+    define function main(): {
+        throw ReturnSignal, "carries a return value"
+    }
+
+ymm says: carries a return value
+
+How to fix:
+Use the return statement to give a value back, and do not throw or catch this type. A
+`catch Error` clause could intercept a signal on its way out of a function, which is one
+more reason to catch specific types.
+    define function twice(n): {
+        return n * 2
+    }
+
+To catch it: try: { ... } catch ReturnSignal as e do: { ... }
+Caught by ControlFlowError and Error (never write a catch for it).
+Also caught by: ControlFlowError, Error.
+)TXT"},
+		{"BreakSignal", R"TXT(BreakSignal is internal. A `break` statement unwinds to the nearest loop or switch using
+this type. It is a child of ControlFlowError. Programs never need to catch it; a catch
+that names it would only match a signal thrown by hand.
+
+Example:
+    define function main(): {
+        throw BreakSignal, "carries a break"
+    }
+
+ymm says: carries a break
+
+How to fix:
+Write `break` inside the loop. If you want to leave several loops, set a flag the outer
+loop tests, or put the loops in a function and return from it.
+    define function find(grid, want): {
+        for row in grid do: {
+            for x in row do: {
+                if x === want: { return true }
+            }
+        }
+        return false
+    }
+
+To catch it: try: { ... } catch BreakSignal as e do: { ... }
+Caught by ControlFlowError and Error.
+Also caught by: ControlFlowError, Error.
+)TXT"},
+		{"ContinueSignal", R"TXT(ContinueSignal is internal. A `continue` statement unwinds to the nearest loop with this
+type. It is a child of ControlFlowError. Programs never need to catch it; the type
+exists so the interpreter and the compiled code treat all three flow signals the same
+way.
+
+Example:
+    define function main(): {
+        throw ContinueSignal, "carries a continue"
+    }
+
+ymm says: carries a continue
+
+How to fix:
+Write `continue` inside the loop body. Inside a switch, a continue goes on with the
+enclosing loop.
+    define function main(): {
+        for i in 0..5 do: {
+            if i === 2: { continue }
+            println(i)
+        }
+    }
+
+To catch it: try: { ... } catch ContinueSignal as e do: { ... }
+Caught by ControlFlowError and Error.
+Also caught by: ControlFlowError, Error.
+)TXT"},
+		{"ParseError", R"TXT(ParseError is the parent of every error found while reading the source text, before any
+code runs: SyntaxError, IndentationError, UnexpectedTokenError and
+UnterminatedLiteralError. ymm reports all of them at once and refuses to run the program
+('could not compile'), so a running program can only meet one by compiling text at run
+time. ymm raises ParseError itself when none of the specific types fits.
+
+Example:
+    define function main(): {
+        throw ParseError, "cannot read this text"
+    }
+
+ymm says: cannot read this text
+
+How to fix:
+Read the line and column ymm points to; the mistake is usually on that line or the one
+before it (a missing brace or colon). The specific types below give more detail.
+
+To catch it: try: { ... } catch ParseError as e do: { ... }
+Also caught by: Error.
+)TXT"},
+		{"SyntaxError", R"TXT(SyntaxError means the program breaks a grammar rule: a statement ymm cannot read, such
+as `let` without a name, `if` without its colon, or a missing parenthesis. Nothing runs.
+ymm prints the line, a marker under the place it gave up, and usually a help line.
+
+Example:
+    define function main(): {
+        let = 5
+    }
+
+ymm says: Expected variable name
+
+How to fix:
+Write the statement the way the grammar wants it. `if` and `elif` need a colon before
+the brace, and every `{` needs its `}`:
+    define function main(): {
+        let n = 5
+        if n > 3: { println(n) }
+    }
+
+To catch it (only possible for text compiled at run time): try: { ... } catch
+SyntaxError as e do: { ... }
+Also caught by: ParseError, Error.
+)TXT"},
+		{"IndentationError", R"TXT(IndentationError is declared for inconsistent indentation. y-- blocks are delimited by
+braces, not by indentation, so the compiler does not raise it for ordinary source files
+and badly aligned lines still run. The type exists so tools and your own code can report
+layout problems with a precise name.
+
+Example:
+    define function main(): {
+        throw IndentationError, "unexpected indent"
+    }
+
+ymm says: unexpected indent
+
+How to fix:
+Indent consistently for readability (4 spaces here), and keep every `{` matched by a
+`}`; that is what the compiler checks.
+    define function main(): {
+        if true: {
+            println(1)
+        }
+    }
+
+To catch it: try: { ... } catch IndentationError as e do: { ... }
+Also caught by: ParseError, Error.
+)TXT"},
+		{"UnexpectedTokenError", R"TXT(UnexpectedTokenError is raised by the lexer when a character or token cannot start
+anything: a semicolon, a stray symbol, or non-ASCII text outside a string. y-- has no
+statement separator, so each statement goes on its own line. The program is not run.
+
+Example:
+    define function main(): {
+        let x = 1;
+    }
+
+ymm says: y-- has no statement separator, so ';' is not allowed
+
+How to fix:
+Remove the character. Put each statement on its own line, and put non-ASCII text inside
+a string literal.
+    define function main(): {
+        let x = 1
+        println("cafe")
+    }
+
+To catch it: try: { ... } catch UnexpectedTokenError as e do: { ... }
+Also caught by: ParseError, Error.
+)TXT"},
+		{"UnterminatedLiteralError", R"TXT(UnterminatedLiteralError means a string or a comment starts but never ends: the closing
+quote is missing before the end of the line or file. ymm points at the opening quote.
+
+Example:
+    define function main(): {
+        println("abc)
+    }
+
+ymm says: string is never closed
+
+How to fix:
+Add the closing quote. For text that spans lines, write it as several strings, or use
+`\n` inside one string. A quote inside a string needs a backslash.
+    define function main(): {
+        println("abc")
+        println("say \"hi\"")
+    }
+
+To catch it: try: { ... } catch UnterminatedLiteralError as e do: { ... }
+Also caught by: ParseError, Error.
+)TXT"},
+		{"RuntimeError", R"TXT(RuntimeError is the parent of nearly every error that happens while a program runs:
+NameError, TypeError, ValueError, IndexError and many more. ymm throws a plain
+RuntimeError rarely; programs use it to signal a failure that fits no more precise type.
+Catching it takes all of those children but not the parse errors.
+
+Example:
+    define function main(): {
+        throw RuntimeError, "plain"
+    }
+
+ymm says: plain
+
+How to fix:
+Prefer a specific type: ValueError for a bad value, KeyError for a missing key, your own
+class for a domain failure. Catch RuntimeError only when you handle any failure the same
+way:
+    define function main(): {
+        try: {
+            println(int("x"))
+        } catch RuntimeError as e do: {
+            println(e.message)
+        }
+    }
+
+To catch it: try: { ... } catch RuntimeError as e do: { ... }
+Also caught by: Error.
+)TXT"},
+		{"NameError", R"TXT(NameError means the program used a name that nothing defines in the current scope: a
+variable that was never declared with `let`, a misspelling, or a local of another
+function. ymm usually warns about this before running (lint undefined-name) and suggests
+the closest known name.
+
+Example:
+    define function main(): {
+        let total = 1
+        println(totl)
+    }
+
+ymm says: Undefined variable 'totl'
+
+How to fix:
+Fix the spelling or declare the name first. Functions do not see the locals of the
+function that called them; pass the value as an argument.
+    define function main(): {
+        let total = 1
+        println(total)
+    }
+
+To catch it: try: { ... } catch NameError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"UnboundLocalError", R"TXT(UnboundLocalError is a NameError for a local that exists but has not received a value
+yet. The interpreter does not produce it today: reading a name before its `let` gives a
+NameError, and a `let` inside an unexecuted branch does not exist afterwards. The type
+is available for your own code and for future checks.
+
+Example:
+    define function main(): {
+        throw UnboundLocalError, "'y' is read before it is assigned"
+    }
+
+ymm says: 'y' is read before it is assigned
+
+How to fix:
+Declare the variable before the branch and assign inside it:
+    define function main(): {
+        let y = 0
+        if 1 > 5: { y = 2 }
+        println(y)
+    }
+
+To catch it: try: { ... } catch UnboundLocalError as e do: { ... }
+Also caught by: NameError, RuntimeError, Error.
+)TXT"},
+		{"AttributeError", R"TXT(AttributeError means an object has no field or method with that name. Typical causes: a
+typo, a field never created with `let self.name`, or a method called on the wrong kind
+of value. ymm names the type and suggests close names.
+
+Example:
+    define class P: {
+        #public:
+            define function __construct__(): { let self.x = 1 }
+        #protected:
+        #private:
+    }
+    define function main(): {
+        let p = P()
+        println(p.y)
+    }
+
+ymm says: Instance of 'P' has no attribute 'y'
+
+How to fix:
+Use the field that exists, or create the field in the constructor with `let self.y =
+...`. To test first, use `x is SomeClass` or give the class a method that answers the
+question.
+
+To catch it: try: { ... } catch AttributeError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"AccessError", R"TXT(AccessError means a private or protected member was used from where it is not allowed.
+Fields and methods declared under #private are visible inside the class only; #protected
+ones inside the class and its subclasses; #public ones everywhere. The access of a
+member is fixed when it is declared.
+
+Example:
+    define class Wallet: {
+        #public:
+            define function __construct__(cash): { let private self.cash = cash }
+        #protected:
+        #private:
+    }
+    define function main(): {
+        let w = Wallet(5)
+        println(w.cash)
+    }
+
+ymm says: Cannot access private field 'cash' of 'Wallet'
+
+How to fix:
+Give the class a public method that returns the value, and call that. Or declare the
+member public if outside code is meant to use it.
+        define function balance(): { return self.cash }   ~ in #public:
+
+To catch it: try: { ... } catch AccessError as e do: { ... }
+Also caught by: AttributeError, RuntimeError, Error.
+)TXT"},
+		{"TypeError", R"TXT(TypeError means a value has the wrong type for the operation: arithmetic on text,
+ordering unrelated types, calling something that is not a function, or assigning a value
+of another type to a variable locked with `:=` or a type annotation. The message names
+both types.
+
+Example:
+    define function main(): {
+        println("a" - 1)
+    }
+
+ymm says: Unsupported operand types for -: string() and int()
+
+How to fix:
+Convert first with int(), float() or string(), or fix the value that has the wrong type.
+To join text and numbers use an f-string.
+    define function main(): {
+        let n = 3
+        println(f"a{n}")
+        println(int("5") - 1)
+    }
+
+To catch it: try: { ... } catch TypeError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"NotCallableError", R"TXT(NotCallableError is the TypeError for calling a value that is not a function. Today ymm
+raises a plain TypeError ('Object is not callable') for that mistake, so this narrower
+type only appears when your own code throws it. Catching TypeError covers both.
+
+Example:
+    define function main(): {
+        let n = 5
+        println(n(2))
+    }
+
+ymm says: Object is not callable   (reported as a TypeError)
+
+How to fix:
+Remove the call parentheses, or store a function in the variable. A variable holds a
+function when it is a lambda or a function name.
+    define function main(): {
+        let double = define lambda function(x): { return x * 2 }
+        println(double(2))
+    }
+
+To catch it: try: { ... } catch NotCallableError as e do: { ... }
+Also caught by: TypeError, RuntimeError, Error.
+)TXT"},
+		{"ArgumentError", R"TXT(ArgumentError is the parent of the three mistakes in calling a function:
+MissingArgumentError, TooManyArgumentsError and UnknownArgumentError. ymm raises it
+itself when a built-in function rejects its arguments, for example the wrong count.
+
+Example:
+    define function main(): {
+        println(length(1, 2))
+    }
+
+ymm says: length() takes exactly one argument
+
+How to fix:
+Call the function with the arguments it documents. Check the parameter list of your own
+functions with the definition.
+    define function main(): {
+        println(length([1, 2]))
+    }
+
+To catch it: try: { ... } catch ArgumentError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"MissingArgumentError", R"TXT(MissingArgumentError means a call left out a parameter that has no default value. The
+message names the first missing parameter. ymm's linter also warns when a call matches
+no definition (lint argument-count).
+
+Example:
+    define function add(a, b): { return a + b }
+    define function main(): {
+        println(add(1))
+    }
+
+ymm says: Missing required argument 'b'
+
+How to fix:
+Pass every argument, or give the parameter a default value:
+    define function add(a, b = 0): { return a + b }
+
+To catch it: try: { ... } catch MissingArgumentError as e do: { ... }
+Also caught by: ArgumentError, RuntimeError, Error.
+)TXT"},
+		{"TooManyArgumentsError", R"TXT(TooManyArgumentsError means a call passed more arguments than the function has
+parameters. A function that should accept any number takes `*args`. The same error
+appears when a class without a constructor is called with arguments.
+
+Example:
+    define function add(a, b): { return a + b }
+    define function main(): {
+        println(add(1, 2, 3))
+    }
+
+ymm says: Too many arguments: 'add' takes 2 but 3 were given
+
+How to fix:
+Remove the extra argument, or add a parameter. For any number of arguments collect them
+with `*`:
+    define function add(*nums): {
+        let total = 0
+        for n in nums do: { total += n }
+        return total
+    }
+
+To catch it: try: { ... } catch TooManyArgumentsError as e do: { ... }
+Also caught by: ArgumentError, RuntimeError, Error.
+)TXT"},
+		{"UnknownArgumentError", R"TXT(UnknownArgumentError means a call used a keyword argument (`name = value`) that names no
+parameter of the function. Usually a spelling mistake in the keyword.
+
+Example:
+    define function add(a, b): { return a + b }
+    define function main(): {
+        println(add(1, 2, c = 3))
+    }
+
+ymm says: Unknown keyword argument 'c' for 'add'
+
+How to fix:
+Use the real parameter name, or accept extra keywords with `**kwargs` in the definition:
+    define function add(a, b, **extra): { return a + b }
+
+To catch it: try: { ... } catch UnknownArgumentError as e do: { ... }
+Also caught by: ArgumentError, RuntimeError, Error.
+)TXT"},
+		{"ValueError", R"TXT(ValueError means a value has the right type but its content is invalid for the
+operation: converting text that is not a number, taking the square root of a negative
+number, looking up an item that is not in a list, or asking for the max of an empty
+collection.
+
+Example:
+    define function main(): {
+        println(int("12abc"))
+    }
+
+ymm says: Invalid literal for int(): '12abc'
+
+How to fix:
+Check the value before using it, or catch the error and use a fallback:
+    define function main(): {
+        try: {
+            println(int("12abc"))
+        } catch ValueError as e do: {
+            println("not a number")
+        }
+    }
+
+To catch it: try: { ... } catch ValueError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"EmptyContainerError", R"TXT(EmptyContainerError means an operation needs at least one element but the container is
+empty, such as pop() on an empty list. Note that min() and max() of an empty collection
+currently raise a plain ValueError.
+
+Example:
+    define function main(): {
+        let xs = []
+        println(xs.pop())
+    }
+
+ymm says: pop from empty list
+
+How to fix:
+Test the container first:
+    define function main(): {
+        let xs = []
+        if length(xs) > 0: { println(xs.pop()) }
+    }
+
+To catch it: try: { ... } catch EmptyContainerError as e do: { ... }
+Also caught by: ValueError, RuntimeError, Error.
+)TXT"},
+		{"FormatError", R"TXT(FormatError means a format string or format spec is malformed or does not fit the value,
+as in an f-string field `{x:q}` or `{name:.2f}` applied to text. The spec after the
+colon follows the usual rules: width, alignment, precision and a type letter.
+
+Example:
+    define function main(): {
+        let x = 3
+        println(f"{x:q}")
+    }
+
+ymm says: Invalid format specifier 'q': format code 'q' cannot be used with an integer
+
+How to fix:
+Use a spec that fits the value: `d` or `,` for ints, `.2f` or `%` for floats, `>10` for
+width and alignment.
+    define function main(): {
+        let x = 3.14159
+        println(f"{x:.2f}")
+    }
+
+To catch it: try: { ... } catch FormatError as e do: { ... }
+Also caught by: ValueError, RuntimeError, Error.
+)TXT"},
+		{"EncodingError", R"TXT(EncodingError means text could not be encoded or decoded, for example a byte string that
+is not valid in the requested encoding. Built-in code rarely raises it; throw it from
+your own conversion code when input is malformed.
+
+Example:
+    define function main(): {
+        throw EncodingError, "invalid byte at position 3"
+    }
+
+ymm says: invalid byte at position 3
+
+How to fix:
+Decode with the encoding the data really uses, and catch the error where you read
+external data:
+    define function main(): {
+        try: {
+            throw EncodingError, "bad bytes"
+        } catch EncodingError as e do: {
+            println("skipping bad input")
+        }
+    }
+
+To catch it: try: { ... } catch EncodingError as e do: { ... }
+Also caught by: ValueError, RuntimeError, Error.
+)TXT"},
+		{"ConstError", R"TXT(ConstError means a const value was changed. Variables declared `let const` cannot be
+assigned again, and a const list, dict or set cannot be changed by mutating methods such
+as append. Copies of a const container keep their inner containers const.
+
+Example:
+    define function main(): {
+        let const n = 1
+        n = 2
+    }
+
+ymm says: Cannot assign to const variable
+
+How to fix:
+Drop `const` if the value must change, or make a changed copy and use that:
+    define function main(): {
+        let const xs = [1, 2]
+        let ys = $xs
+        ys.append(3)
+        println(ys)
+    }
+
+To catch it: try: { ... } catch ConstError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"MutationError", R"TXT(MutationError means a container was changed while it could not be: assigning to an
+element of a tuple, or of another object that does not support item assignment. Tuples
+are fixed once created. (Calling append on a const list raises ConstError.)
+
+Example:
+    define function main(): {
+        let t = (1, 2, 3)
+        t[0] = 9
+    }
+
+ymm says: Tuple object does not support item assignment
+
+How to fix:
+Use a list when the elements change, or build a new tuple:
+    define function main(): {
+        let xs = [1, 2, 3]
+        xs[0] = 9
+        let t = (9, 2, 3)
+        println(xs)
+    }
+
+To catch it: try: { ... } catch MutationError as e do: { ... }
+Also caught by: ConstError, RuntimeError, Error.
+)TXT"},
+		{"OwnershipError", R"TXT(OwnershipError means a value was used after its owner gave it up, or an ownership rule
+was broken: a reference `@` taken of something that is not a variable, element or field,
+or a loop over the keys of a dict by reference. ymm reports these when it compiles the
+program.
+
+Example:
+    define function main(): {
+        let r = @5
+    }
+
+ymm says:
+    Cannot take reference of non-lvalue (only variables, list/dict elements and
+    properties can be referenced)
+
+How to fix:
+Take a reference only of a name or element. If you need an independent value, copy with
+`$`. A reference to a deleted variable reads as NoType; do not use it afterwards.
+    define function main(): {
+        let n = 5
+        let r = @n
+        r += 1
+        println(n)
+    }
+
+To catch it: try: { ... } catch OwnershipError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"LookupError", R"TXT(LookupError is the parent of IndexError and KeyError: a key or index does not exist.
+Catch it to handle a failed lookup in lists and dicts with one clause. ymm raises a
+plain LookupError only when your code throws one.
+
+Example:
+    define function main(): {
+        throw LookupError, "no such entry"
+    }
+
+ymm says: no such entry
+
+How to fix:
+Check with `is in` before indexing, or catch LookupError around code that may use a list
+or a dict:
+    define function main(): {
+        let d = {"a": 1}
+        try: {
+            println(d["b"])
+        } catch LookupError as e do: {
+            println("missing")
+        }
+    }
+
+To catch it: try: { ... } catch LookupError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"IndexError", R"TXT(IndexError means an index is outside the list, string or tuple. Valid indexes run from 0
+to length-1, and negative indexes count from the end (-1 is the last element).
+
+Example:
+    define function main(): {
+        let xs = [1, 2]
+        println(xs[5])
+    }
+
+ymm says: List index out of range
+
+How to fix:
+Check the length first, or use a valid index:
+    define function main(): {
+        let xs = [1, 2]
+        if 5 < length(xs): { println(xs[5]) }
+        println(xs[-1])
+    }
+
+To catch it: try: { ... } catch IndexError as e do: { ... }
+Also caught by: LookupError, RuntimeError, Error.
+)TXT"},
+		{"KeyError", R"TXT(KeyError means a dictionary has no entry for the key. Reading a missing key is an error;
+writing to it creates the entry.
+
+Example:
+    define function main(): {
+        let d = {"a": 1}
+        println(d["b"])
+    }
+
+ymm says: Key not found: b
+
+How to fix:
+Test the key with `is in`, or store it before reading:
+    define function main(): {
+        let d = {"a": 1}
+        if "b" is in d: { println(d["b"]) }
+        d["b"] = 2
+    }
+
+To catch it: try: { ... } catch KeyError as e do: { ... }
+Also caught by: LookupError, RuntimeError, Error.
+)TXT"},
+		{"RangeError", R"TXT(RangeError means a number is outside the allowed range: a limit of the language or of a
+function's argument. ymm raises it for internal limits such as too many default values.
+Throw it from your own functions to reject numbers outside a valid interval.
+
+Example:
+    define function main(): {
+        throw RangeError, "percent must be 0 to 100"
+    }
+
+ymm says: percent must be 0 to 100
+
+How to fix:
+Check the argument in the function and give a clear message:
+    define function percent(n): {
+        if n < 0 | n > 100: { throw RangeError, "percent must be 0 to 100" }
+        return n
+    }
+
+To catch it: try: { ... } catch RangeError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"AssertionError", R"TXT(AssertionError means an `assert` statement failed. `assert cond, "message"` checks a
+condition that must hold at that point; the optional message goes into the error. Use it
+for conditions that indicate a bug, not for input that can be wrong.
+
+Example:
+    define function main(): {
+        assert 1 > 2, "math broke"
+    }
+
+ymm says: math broke
+
+How to fix:
+Find why the condition is false and correct the code before the assert. For invalid user
+input, test it with `if` and throw a ValueError instead.
+    define function main(): {
+        let n = 3
+        assert n > 2, "n must be above 2"
+    }
+
+To catch it: try: { ... } catch AssertionError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"RecursionError", R"TXT(RecursionError means the call stack grew too deep: a function called itself (directly or
+through others) more than 20000 times without finishing. This almost always means the
+recursion has no base case, or the base case is never reached.
+
+Example:
+    define function f(n): { return f(n + 1) }
+    define function main(): {
+        println(f(0))
+    }
+
+ymm says:
+    Maximum recursion depth exceeded (20000 nested calls). Check the base case of the
+    recursive function.
+
+How to fix:
+Give the function a case that returns without recursing, and move the arguments towards
+it. For very deep problems use a loop.
+    define function count(n): {
+        if n >= 10: { return n }
+        return count(n + 1)
+    }
+
+To catch it: try: { ... } catch RecursionError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"ReferenceError", R"TXT(ReferenceError means a reference cannot be used. In y-- a reference made with `@` names
+a variable; when the variable is deleted the reference reads as NoType instead of
+raising. ymm does not raise ReferenceError for this today, so the type is for your own
+checks.
+
+Example:
+    define function main(): {
+        throw ReferenceError, "the reference is dead"
+    }
+
+ymm says: the reference is dead
+
+How to fix:
+Do not use a reference after the thing it names is deleted. Compare with None before use
+if a reference may be dead.
+    define function main(): {
+        let xs = [1]
+        let r = @xs
+        r.append(2)
+        println(xs)
+    }
+
+To catch it: try: { ... } catch ReferenceError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"NullReferenceError", R"TXT(NullReferenceError means a null reference was dereferenced: a value that stands for
+'nothing' was used as if it held an object. In y-- a missing value is `None`; operations
+on it raise TypeError or AttributeError. Throw this type when your code decides that a
+missing object is the cause.
+
+Example:
+    define function main(): {
+        throw NullReferenceError, "owner is None"
+    }
+
+ymm says: owner is None
+
+How to fix:
+Test for None before use:
+    define function name_of(owner): {
+        if owner === None: { throw NullReferenceError, "owner is None" }
+        return owner.name
+    }
+
+To catch it: try: { ... } catch NullReferenceError as e do: { ... }
+Also caught by: ReferenceError, RuntimeError, Error.
+)TXT"},
+		{"NotImplementedError", R"TXT(NotImplementedError marks a feature or method that is not written yet. Use it in a
+base-class method that subclasses must override, or as a placeholder while a program is
+built. ymm does not raise it by itself for user code.
+
+Example:
+    define function main(): {
+        throw NotImplementedError, "todo"
+    }
+
+ymm says: todo
+
+How to fix:
+Write the body, or override the method in the subclass. A base-class method keeps the
+throw:
+    define class Shape: {
+        #public:
+            define function area(): { throw NotImplementedError, "area" }
+        #protected:
+        #private:
+    }
+
+To catch it: try: { ... } catch NotImplementedError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"InvalidStateError", R"TXT(InvalidStateError means an object is not in a state that allows the call: reading from
+something not yet opened, a second start of a finished job. ymm does not raise it for
+built-in values; throw it from your own classes when a method is called at the wrong
+time.
+
+Example:
+    define function main(): {
+        throw InvalidStateError, "closed"
+    }
+
+ymm says: closed
+
+How to fix:
+Check the state in the method and give a message that names what to do first. Keep a
+field such as `self.open` and test it:
+        define function send(msg): {
+            if !self.open: { throw InvalidStateError, "connection is closed" }
+        }
+
+To catch it: try: { ... } catch InvalidStateError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"ImportError", R"TXT(ImportError is the parent of the three module-loading failures: ModuleNotFoundError,
+CircularImportError and InvalidImportError. Catch it to handle any failed import in one
+clause. ymm raises a plain ImportError only when your code throws one.
+
+Example:
+    define function main(): {
+        throw ImportError, "cannot load plugin"
+    }
+
+ymm says: cannot load plugin
+
+How to fix:
+Fix the cause named by the specific child type. To make an import optional, catch the
+parent around the code that needs the module.
+
+To catch it: try: { ... } catch ImportError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"ModuleNotFoundError", R"TXT(ModuleNotFoundError means no module with that name or path exists. Standard modules
+(Math, Os, Time, ...) are imported by name; your own files by a path string, relative to
+the directory the program is run from. ymm suggests a close name when it can.
+
+Example:
+    import "nothere.ymm"
+    define function main(): { }
+
+ymm says: Module file not found: nothere.ymm
+
+How to fix:
+Check the spelling, the case of the name, and the directory you run ymm from. Use a path
+that exists:
+    import "helpers.ymm"
+    import Math
+
+To catch it: try: { ... } catch ModuleNotFoundError as e do: { ... }
+Also caught by: ImportError, RuntimeError, Error.
+)TXT"},
+		{"CircularImportError", R"TXT(CircularImportError means modules import each other in a cycle: a imports b while b
+imports a. A module cannot import one that is still being loaded.
+
+Example:
+    ~ a.ymm
+    import "b.ymm"
+    ~ b.ymm
+    import "a.ymm"
+
+ymm says: Circular import detected: b.ymm
+
+How to fix:
+Move the shared code to a third module that both import, or pass what the other needs as
+an argument.
+    ~ a.ymm and b.ymm
+    import "shared.ymm"
+
+To catch it: try: { ... } catch CircularImportError as e do: { ... }
+Also caught by: ImportError, RuntimeError, Error.
+)TXT"},
+		{"InvalidImportError", R"TXT(InvalidImportError means an import statement names something the module does not
+provide: `import Nope from "mod.ymm"` where mod.ymm defines no Nope.
+
+Example:
+    import Nope from "mod_a.ymm"   ~ mod_a.ymm defines only hi()
+    define function main(): { }
+
+ymm says: Module 'mod_a.ymm' does not export 'Nope'
+
+How to fix:
+Import a name the module really defines, or import the whole module:
+    import hi from "mod_a.ymm"
+
+To catch it: try: { ... } catch InvalidImportError as e do: { ... }
+Also caught by: ImportError, RuntimeError, Error.
+)TXT"},
+		{"IOError", R"TXT(IOError is the parent of failures when reading or writing outside the program:
+FileNotFoundError, PermissionError, EOFError and FileClosedError. Catch it to handle any
+such failure with one clause.
+
+Example:
+    define function main(): {
+        throw IOError, "disk is full"
+    }
+
+ymm says: disk is full
+
+How to fix:
+Catch IOError around file work and report the file name; check Os.Exists first when a
+missing file is normal.
+    import Os
+    define function main(): {
+        try: {
+            println(Os.FileSize("data.txt"))
+        } catch IOError as e do: {
+            println("cannot read data.txt")
+        }
+    }
+
+To catch it: try: { ... } catch IOError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"FileNotFoundError", R"TXT(FileNotFoundError means a file or folder does not exist. The functions of the Os module
+and FileStream raise it for a path that is not there. Paths are relative to the
+directory the program is run from.
+
+Example:
+    import Os
+    define function main(): {
+        println(Os.FileSize("nope.txt"))
+    }
+
+ymm says: cannot access 'nope.txt': No such file or directory
+
+How to fix:
+Check the path, or test with Os.Exists before use:
+    import Os
+    define function main(): {
+        if Os.Exists("nope.txt", "x"): { println(Os.FileSize("nope.txt")) }
+    }
+
+To catch it: try: { ... } catch FileNotFoundError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
+		{"PermissionError", R"TXT(PermissionError means the program may not access a file: it cannot create, read or write
+it. The operating system refused. Typical causes are a protected folder or a file owned
+by another user.
+
+Example:
+    import Os
+    define function main(): {
+        Os.Make("/proc", "x")
+    }
+
+ymm says: cannot create file '/proc/x': Permission denied
+
+How to fix:
+Use a folder you may write to, or change the permissions outside the program.
+    import Os
+    define function main(): {
+        Os.Make(".", "x.txt")
+    }
+
+To catch it: try: { ... } catch PermissionError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
+		{"EOFError", R"TXT(EOFError means input ended early: a read hit the end of the input before it got what it
+needed. input() on a closed or empty stdin returns None today, so ymm does not raise it
+from there; throw it from your own reading code.
+
+Example:
+    define function main(): {
+        throw EOFError, "input ended before the number"
+    }
+
+ymm says: input ended before the number
+
+How to fix:
+Test the result of input() for None before use:
+    define function main(): {
+        let line = input()
+        if line === None: { throw EOFError, "no more input" }
+        println(line)
+    }
+
+To catch it: try: { ... } catch EOFError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
+		{"FileClosedError", R"TXT(FileClosedError means a file object was used after Close(). Every operation on the
+closed file raises it.
+
+Example:
+    import FileStream
+    import Os
+    define function main(): {
+        Os.Make(".", "tmp_out.txt")
+        let f = FileStream.Open("tmp_out.txt")
+        f.Close()
+        f.Write("x")
+    }
+
+ymm says: Cannot perform operation on closed file
+
+How to fix:
+Close the file after the last use, or open it again:
+    define function main(): {
+        let f = FileStream.Open("tmp_out.txt")
+        f.Write("x")
+        f.Close()
+    }
+
+To catch it: try: { ... } catch FileClosedError as e do: { ... }
+Also caught by: IOError, RuntimeError, Error.
+)TXT"},
+		{"MathError", R"TXT(MathError is the parent of arithmetic failures: DivisionByZeroError, OverflowError,
+UnderflowError and DomainError. Catch it to handle any numeric failure with one clause.
+
+Example:
+    define function main(): {
+        throw MathError, "result is not defined"
+    }
+
+ymm says: result is not defined
+
+How to fix:
+Check the inputs of the computation, or catch MathError around it:
+    define function main(): {
+        try: {
+            println(10 / 0)
+        } catch MathError as e do: {
+            println("cannot compute")
+        }
+    }
+
+To catch it: try: { ... } catch MathError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"DivisionByZeroError", R"TXT(DivisionByZeroError means a number was divided by zero with `/`, `//` or `%`. ymm also
+warns when it sees a literal zero divisor (lint division-by-zero).
+
+Example:
+    define function main(): {
+        let z = 0
+        println(10 / z)
+    }
+
+ymm says: Division by zero
+
+How to fix:
+Test the divisor first:
+    define function main(): {
+        let z = 0
+        if z !== 0: { println(10 / z) }
+    }
+
+To catch it: try: { ... } catch DivisionByZeroError as e do: { ... }
+Also caught by: MathError, RuntimeError, Error.
+)TXT"},
+		{"OverflowError", R"TXT(OverflowError means a result is too large to represent. Plain integers grow into BigInt
+automatically, but a variable locked as `int()` or declared with `:=` cannot: adding
+past the 64-bit limit raises a TypeError ('Cannot change type of locked variable')
+today. Throw OverflowError from your own bounded arithmetic.
+
+Example:
+    define function main(): {
+        throw OverflowError, "too big"
+    }
+
+ymm says: too big
+
+How to fix:
+Use an unlocked `let` so the value can become a BigInt, or check the size first:
+    define function main(): {
+        let x = 9223372036854775807
+        x = x + 1
+        println(x)
+    }
+
+To catch it: try: { ... } catch OverflowError as e do: { ... }
+Also caught by: MathError, RuntimeError, Error.
+)TXT"},
+		{"UnderflowError", R"TXT(UnderflowError means a result is too small to represent. ymm raises it only for an
+internal condition (a stack with too few values); no ordinary arithmetic reaches it.
+Throw it from your own code for values that round to zero when that is a failure.
+
+Example:
+    define function main(): {
+        throw UnderflowError, "value too small to keep"
+    }
+
+ymm says: value too small to keep
+
+How to fix:
+Scale the numbers, or test for the lower limit before dividing.
+    define function scale(x): {
+        if x < 0.000001: { throw UnderflowError, "too small" }
+        return x
+    }
+
+To catch it: try: { ... } catch UnderflowError as e do: { ... }
+Also caught by: MathError, RuntimeError, Error.
+)TXT"},
+		{"DomainError", R"TXT(DomainError means a math function got an argument outside its domain, such as the
+logarithm of zero. The Math functions of ymm currently raise a ValueError for bad
+arguments (Math.Sqrt(-1) gives 'argument cannot be negative'); DomainError is for your
+own functions.
+
+Example:
+    define function main(): {
+        throw DomainError, "log of a non-positive number"
+    }
+
+ymm says: log of a non-positive number
+
+How to fix:
+Check the argument first:
+    define function safe_log(x): {
+        if x <= 0: { throw DomainError, "x must be positive" }
+        return Math.Log(x)
+    }
+
+To catch it: try: { ... } catch DomainError as e do: { ... }
+Also caught by: MathError, RuntimeError, Error.
+)TXT"},
+		{"CastError", R"TXT(CastError means a value cannot be converted to the requested type. The conversion
+functions int(), float() and string() currently raise TypeError for a value of the wrong
+kind and ValueError for bad text, so this type comes from your own code.
+
+Example:
+    define function main(): {
+        throw CastError, "cannot read 'x' as a color"
+    }
+
+ymm says: cannot read 'x' as a color
+
+How to fix:
+Validate before converting, and catch TypeError and ValueError for the built-ins:
+    define function main(): {
+        try: {
+            println(int([1]))
+        } catch TypeError as e do: {
+            println(e.message)
+        }
+    }
+
+To catch it: try: { ... } catch CastError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"IteratorError", R"TXT(IteratorError means iteration failed or ended: advancing an iterator that has no more
+values. The for loops of y-- stop by themselves, so ymm rarely raises it. Throw it from
+your own iterator, for example from a `__traverse__` method.
+
+Example:
+    define function main(): {
+        throw IteratorError, "no more values"
+    }
+
+ymm says: no more values
+
+How to fix:
+Use a for loop, which stops at the end by itself:
+    define function main(): {
+        for x in [1, 2] do: { println(x) }
+    }
+
+To catch it: try: { ... } catch IteratorError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"TimeoutError", R"TXT(TimeoutError means an operation took too long. Built-in code does not raise it; throw it
+from your own loop when a limit is exceeded, for example by comparing Time functions
+with a deadline.
+
+Example:
+    define function main(): {
+        throw TimeoutError, "no answer after 5 seconds"
+    }
+
+ymm says: no answer after 5 seconds
+
+How to fix:
+Check elapsed time inside the loop that waits, and throw when it passes the limit.
+
+To catch it: try: { ... } catch TimeoutError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"MemoryError", R"TXT(MemoryError means memory ran out or a size limit was passed. ymm raises it for absurd
+sizes, such as repeating a string so many times the result cannot exist, and when one
+chunk would need more than 65535 constants.
+
+Example:
+    define function main(): {
+        let s = "ab" * 100000000000
+    }
+
+ymm says: String repetition too large
+
+How to fix:
+Use smaller sizes, build the result in pieces, or process data in chunks. Check the size
+before the operation.
+    define function main(): {
+        let s = "ab" * 1000
+        println(length(s))
+    }
+
+To catch it: try: { ... } catch MemoryError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"SystemError", R"TXT(SystemError is the parent of failures reported by the operating system: OSError,
+EnvironmentError and SignalError. Catch it to handle any of them with one clause.
+
+Example:
+    define function main(): {
+        throw SystemError, "the system call failed"
+    }
+
+ymm says: the system call failed
+
+How to fix:
+Read the message, which carries the system's wording. Retry, or report the failure.
+
+To catch it: try: { ... } catch SystemError as e do: { ... }
+Also caught by: RuntimeError, Error.
+)TXT"},
+		{"OSError", R"TXT(OSError means an operating system call failed in a way no more specific type covers.
+Built-in code raises the IOError family for files; throw OSError for other system calls
+in your own code.
+
+Example:
+    define function main(): {
+        throw OSError, "cannot start the process"
+    }
+
+ymm says: cannot start the process
+
+How to fix:
+Check the command and the permissions. Os.Console returns the exit status of a command
+so you can test it.
+
+To catch it: try: { ... } catch OSError as e do: { ... }
+Also caught by: SystemError, RuntimeError, Error.
+)TXT"},
+		{"EnvironmentError", R"TXT(EnvironmentError means an environment variable is missing or invalid, or the
+interpreter's environment is wrongly set up. ymm raises it itself when an internal link
+(for example the import resolver) is not set up.
+
+Example:
+    define function main(): {
+        throw EnvironmentError, "HOME is not set"
+    }
+
+ymm says: HOME is not set
+
+How to fix:
+Set the variable before starting ymm, or give your program a default:
+    ~ Os.SetEnv(name, value) sets a variable for the program
+
+To catch it: try: { ... } catch EnvironmentError as e do: { ... }
+Also caught by: SystemError, RuntimeError, Error.
+)TXT"},
+		{"SignalError", R"TXT(SignalError means the process received a signal, such as an interrupt from the keyboard.
+Built-in code does not raise it from y-- code; throw it from your own handlers.
+
+Example:
+    define function main(): {
+        throw SignalError, "interrupted"
+    }
+
+ymm says: interrupted
+
+How to fix:
+Clean up in a `finally` block so files and state are left in order whatever happens.
+    define function main(): {
+        try: {
+            println(1)
+        } finally do: {
+            println("cleanup")
+        }
+    }
+
+To catch it: try: { ... } catch SignalError as e do: { ... }
+Also caught by: SystemError, RuntimeError, Error.
+)TXT"},
+		{"Warning", R"TXT(Warning is not an error: it marks something that looks wrong. An uncaught warning is
+printed and the program goes on. A warning can still be caught with `catch Warning`.
+Throw a subclass when your code wants to say 'suspicious, but not fatal'.
+
+Example:
+    define function main(): {
+        throw Warning, "check this"
+        println("still running")
+    }
+
+ymm says: check this   (printed, then 'still running')
+
+How to fix:
+Read the message and decide whether the code needs a change. To react in code:
+    define function main(): {
+        try: {
+            throw Warning, "check this"
+        } catch Warning as w do: {
+            println(w.message)
+        }
+    }
+
+To catch it: try: { ... } catch Warning as e do: { ... }
+)TXT"},
+		{"DeprecationWarning", R"TXT(DeprecationWarning means a feature is going away. ymm prints it, for example, when
+resize() makes a container smaller than its length, which can lose data. The program
+continues.
+
+Example:
+    define function main(): {
+        let xs = [1, 2, 3, 4]
+        xs.resize(2)
+    }
+
+ymm says:
+    Using a value smaller than the length of the container might cause loss of data...
+
+How to fix:
+Use the replacement the message suggests, or accept the effect on purpose and catch the
+warning:
+    define function main(): {
+        try: {
+            let xs = [1, 2, 3]
+            xs.resize(1)
+        } catch DeprecationWarning as w do: {
+            println("shrunk")
+        }
+    }
+
+To catch it: try: { ... } catch DeprecationWarning as e do: { ... }
+Also caught by: Warning, Error.
+)TXT"},
+		{"RuntimeWarning", R"TXT(RuntimeWarning means suspicious behaviour at run time. ymm prints it, for example, for a
+reserve() call that reserves what is already allocated. It is not an error and the
+program continues.
+
+Example:
+    define function main(): {
+        let xs = [1, 2, 3]
+        xs.reserve(1)
+    }
+
+ymm says: Redundant reserve() call: the requested capacity is already allocated.
+
+How to fix:
+Remove the redundant call, or catch the warning if it is expected.
+
+To catch it: try: { ... } catch RuntimeWarning as e do: { ... }
+Also caught by: Warning, Error.
+)TXT"},
+		{"ImportWarning", R"TXT(ImportWarning means a suspicious import: one that works but is probably not what you
+meant. Built-in code does not raise it today; throw it from your own tooling. An
+uncaught warning is printed and execution continues.
+
+Example:
+    define function main(): {
+        throw ImportWarning, "odd import"
+        println("still running")
+    }
+
+ymm says: odd import   (printed, then 'still running')
+
+How to fix:
+Review the import named in the message and remove it if it is not needed.
+
+To catch it: try: { ... } catch ImportWarning as e do: { ... }
+Also caught by: Warning, Error.
+)TXT"},
+		{"unused-variable", R"TXT(A variable is declared with `let` and never read afterwards. Often the name was mistyped
+later, or the code that used it was removed. A plain assignment `x = 1` does not count
+as a read. ymm reports it when the scope ends.
+
+Example:
+    define function main(): {
+        let count = 0
+        println("hi")
+    }
+
+ymm says: 'count' is never read
+
+How to fix:
+Remove the variable, or use it. `ymm fix file.ymm` renames it with a leading `_`. If the
+name has to stay (for example a catch binding you do not need), start it with an
+underscore yourself:
+    define function main(): {
+        let _count = 0
+        println("hi")
+    }
+
+False alarm: A name that starts with `_` is never reported.
+)TXT"},
+		{"undefined-name", R"TXT(A name is used that no declaration defines: no `let`, parameter, function, class, import
+or built-in has it. At run time the same code raises NameError, so this lint catches the
+typo before the program starts. ymm suggests the closest known name.
+
+Example:
+    define function main(): {
+        let total = 1
+        println(totl)
+    }
+
+ymm says: 'totl' is not defined   (help: did you mean 'total'?)
+
+How to fix:
+Correct the spelling or declare the name before the line that uses it. When a close name
+exists, `ymm fix file.ymm` applies the suggestion.
+    define function main(): {
+        let total = 1
+        println(total)
+    }
+
+False alarm: A program that imports names with `import *` can get names from anywhere,
+so ymm stops reporting this lint for it. Names created only at run time cannot be seen.
+)TXT"},
+		{"shadowed-builtin", R"TXT(A declaration (variable, parameter, function, class or global) has the name of a
+built-in function or class, such as list, length, string or max. While it exists, calls
+to the built-in reach your value instead, and `list(...)` fails with an error about
+calling a non-function.
+
+Example:
+    define function main(): {
+        let list = [1, 2]
+        println(list)
+    }
+
+ymm says: 'list' hides the built-in of the same name
+
+How to fix:
+Rename it. The built-in keeps working everywhere:
+    define function main(): {
+        let items = [1, 2]
+        println(list(items))
+    }
+
+False alarm: Intended when you replace a built-in on purpose; there is no switch for
+that, so rename it if the warning bothers you.
+)TXT"},
+		{"redeclared-variable", R"TXT(A second `let` for the same name in the same scope. The second `let` replaces the first
+instead of changing it, which is rarely what was meant, and the value of the first is
+lost. Declaring the same name in an inner block is a different lint, shadowed-variable.
+
+Example:
+    define function main(): {
+        let x = 1
+        let x = 2
+        println(x)
+    }
+
+ymm says: 'x' is declared again in the same scope
+
+How to fix:
+Assign with `x = ...` to change the value, or give the second variable another name:
+    define function main(): {
+        let x = 1
+        x = 2
+        println(x)
+    }
+)TXT"},
+		{"self-comparison", R"TXT(A variable is compared with itself using ==, !=, ===, !==, <, >, <= or >=. The result is
+the same whatever the value is, so the test is dead or a typo for another name.
+
+Example:
+    define function main(): {
+        let x = 1
+        if x === x: { println("same") }
+    }
+
+ymm says: 'x' is compared with itself
+
+How to fix:
+Compare it with the value you meant:
+    define function main(): {
+        let x = 1
+        let y = 2
+        if x === y: { println("same") }
+    }
+
+False alarm: A float value that may be NaN is the one case where `x !== x` is
+meaningful; write a comment or use a helper function to make the intent clear.
+)TXT"},
+		{"self-assignment", R"TXT(A variable, field or element with a constant index is assigned to itself: `x = x`,
+`self.n = self.n`, `b[0] = b[0]`. It does nothing. The usual cause is a constructor
+where the parameter and the field were given the same name and the right-hand side
+should have been the parameter.
+
+Example:
+    define function main(): {
+        let x = 1
+        x = x
+        println(x)
+    }
+
+ymm says: 'x' is assigned to itself
+
+How to fix:
+Remove the line, or assign the value you meant:
+    define function main(): {
+        let x = 1
+        x = x + 1
+        println(x)
+    }
+)TXT"},
+		{"use-before-definition", R"TXT(A top-level initialiser (a `let` outside any function) calls a function that is defined
+further down the file. Functions are not hoisted: the top level runs line by line, so
+the function does not exist yet and the call fails with NameError. Calls inside
+functions are fine in any order.
+
+Example:
+    let a = twice(2)
+    define function twice(n): { return n * 2 }
+    define function main(): { println(a) }
+
+ymm says: 'twice' is called before it is defined
+
+How to fix:
+Move the definition above the line that calls it, or set the variable inside main:
+    define function twice(n): { return n * 2 }
+    let a = twice(2)
+    define function main(): { println(a) }
+)TXT"},
+		{"unreachable-code", R"TXT(Code follows a statement that always leaves the block: return, throw, break, continue,
+or an if/else whose every branch does one of these. The code never runs. ymm reports it
+once per block, at its first statement. An uncaught Warning does not count: code after
+`throw SomeWarning` still runs.
+
+Example:
+    define function f(): {
+        return 1
+        println("never")
+    }
+    define function main(): { println(f()) }
+
+ymm says:
+    this code never runs   (help: the 'return' on line 2 always leaves the block first)
+
+How to fix:
+Delete the dead lines, or move them before the statement that leaves the block:
+    define function f(): {
+        println("before")
+        return 1
+    }
+)TXT"},
+		{"constant-condition", R"TXT(An if, elif or while condition is a literal that is always true or always false, such as
+`if true:` or `while 0:`. One branch is dead, or the condition does nothing. `while
+true` is not reported: it is the normal way to write a loop left with break.
+
+Example:
+    define function main(): {
+        if true: { println(1) } else: { println(2) }
+    }
+
+ymm says: this if condition is always true
+
+How to fix:
+Remove the condition and keep the branch that runs, or put the real test in:
+    define function main(): {
+        let ready = true
+        if ready: { println(1) } else: { println(2) }
+    }
+
+False alarm: A temporary `if false:` to switch code off is deliberate; delete the code
+when it is no longer needed, since the warning stays.
+)TXT"},
+		{"switch-without-exit", R"TXT(A switch re-evaluates its target after each case body that does not leave it, so a `case
+1 then do:` body that neither ends with break or return nor changes the value being
+switched on matches again forever. ymm warns for the case or default body.
+
+Example:
+    define function main(): {
+        let x = 1
+        switch x: {
+            case 1 then do: { println("one") }
+            default do: { break }
+        }
+    }
+
+ymm says:
+    this case body never leaves the switch or changes its value, so it repeats forever
+
+How to fix:
+End the body with `break` or `return`, or change the variable being switched on:
+    define function main(): {
+        let x = 1
+        switch x: {
+            case 1 then do: { println("one") break }
+            default do: { break }
+        }
+    }
+
+False alarm: A body that calls a function can change a global variable; ymm assumes it
+may and stays silent when the switch value is global or contains a call.
+)TXT"},
+		{"duplicate-definition", R"TXT(One function (with the same parameters) or one class is defined twice at top level. The
+program is rejected with an error; functions with different parameter lists are
+overloads, and are fine. Two `main` functions are also reported.
+
+Example:
+    define function f(): { return 1 }
+    define function f(): { return 2 }
+    define function main(): { println(f()) }
+
+ymm says:
+    'f' is defined twice with the same parameters   (help: the earlier definition on
+    line 1 is silently replaced)
+
+How to fix:
+Remove one of them, rename it, or give it different parameters (an overload):
+    define function f(): { return 1 }
+    define function f(n): { return n }
+)TXT"},
+		{"missing-main", R"TXT(The program has no `main()` function. Only the top-level declarations are executed, so
+nothing visible happens. When the file has `Main` or `MAIN`, ymm says that the name must
+be lower case.
+
+Example:
+    define function helper(): { println(1) }
+
+ymm says: this program has no main() function
+
+How to fix:
+Add a main function; it is the program's entry point:
+    define function helper(): { println(1) }
+    define function main(): { helper() }
+
+False alarm: A file meant only to be imported by other programs needs no main; the
+warning is harmless there.
+)TXT"},
+		{"unknown-error-type", R"TXT(A catch names something that is not a built-in error type, not a class of the program
+that inherits Error, and not an imported name. Such a catch never matches. A typo is the
+usual cause; ymm suggests the closest error name.
+
+Example:
+    define function main(): {
+        try: { println(1) } catch ValuError as e do: { println(e) }
+    }
+
+ymm says:
+    'ValuError' is not an error type, so this catch never matches it   (help: did you
+    mean 'ValueError'?)
+
+How to fix:
+Spell the type correctly, or define a class that inherits Error:
+    define function main(): {
+        try: { println(1) } catch ValueError as e do: { println(e) }
+    }
+
+False alarm: A class created at run time, or one whose module ymm cannot see, cannot be
+checked.
+)TXT"},
+		{"unreachable-catch", R"TXT(A catch clause comes after a catch that already takes everything it takes, because the
+earlier type is the same or a parent. The later clause never runs. In y-- the first
+clause that matches wins, and a clause written `catch T do:` is final, so the earlier
+clause must use `then do:` for this to compile.
+
+Example:
+    define function main(): {
+        try: { println(int("x")) }
+        catch RuntimeError then do: { println("a") }
+        catch ValueError do: { println("b") }
+    }
+
+ymm says:
+    'catch ValueError' can never run   (help: an earlier 'catch RuntimeError' already
+    takes every ValueError)
+
+How to fix:
+Put the more specific catch first:
+    define function main(): {
+        try: { println(int("x")) }
+        catch ValueError then do: { println("b") }
+        catch RuntimeError do: { println("a") }
+    }
+)TXT"},
+		{"empty-catch", R"TXT(A catch clause has an empty body, so the error is swallowed and the program goes on as
+if nothing happened. That hides bugs and makes failures hard to find.
+
+Example:
+    define function main(): {
+        try: { println(int("x")) } catch ValueError do: { }
+    }
+
+ymm says: errors caught here are silently ignored
+
+How to fix:
+Handle the error, or at least print it:
+    define function main(): {
+        try: {
+            println(int("x"))
+        } catch ValueError as e do: {
+            println(e.message)
+        }
+    }
+
+False alarm: Ignoring one failure on purpose is legitimate (for example a missing
+optional file); put a statement with a comment in the body to show it is deliberate.
+)TXT"},
+		{"useless-expression", R"TXT(An expression statement that has no effect: a bare name, a number, a string, a
+comparison or arithmetic whose result is dropped. Usually an assignment or a call was
+meant, or the keyword `return` was misspelt (`retrun x`).
+
+Example:
+    define function main(): {
+        let x = 1
+        x + 1
+        println(x)
+    }
+
+ymm says:
+    this expression has no effect   (help: the result of this operation is never used;
+    did you mean to assign it, or to compare in an if?)
+
+How to fix:
+Use the value or remove the line:
+    define function main(): {
+        let x = 1
+        x = x + 1
+        println(x)
+    }
+)TXT"},
+		{"duplicate-case", R"TXT(Two `case` values in one switch are equal. The first one wins; the body of the second
+never runs. It is usually a copy-and-paste mistake where one value should differ.
+
+Example:
+    define function main(): {
+        let x = 1
+        switch x: {
+            case 1 then do: { println("a") break }
+            case 1 then do: { println("b") break }
+            default do: { break }
+        }
+    }
+
+How to fix:
+Change the value of the second case, or merge the two bodies into one case:
+    define function main(): {
+        let x = 1
+        switch x: {
+            case 1 then do: { println("a") break }
+            case 2 then do: { println("b") break }
+            default do: { break }
+        }
+    }
+)TXT"},
+		{"truthiness-comparison", R"TXT(In y-- `==` and `!=` compare truthiness: both sides are turned into true or false first.
+So `2 == 5` is true, because both numbers are non-zero. `===` and `!==` compare values.
+The lint fires when `==` or `!=` has a literal such as a number, string or None on one
+side, where a value comparison is almost certainly meant.
+
+Example:
+    define function main(): {
+        let x = 2
+        if x == 5: { println("five") }
+    }
+
+How to fix:
+Use the strict operators. `ymm fix file.ymm` applies the rewrite:
+    define function main(): {
+        let x = 2
+        if x === 5: { println("five") }
+    }
+
+False alarm: Comparing truthiness on purpose (`flag == true`) is valid; use `if flag:`
+instead.
+)TXT"},
+		{"bitwise-on-conditions", R"TXT(In y-- `&&`, `||` and `^^` are BITWISE operators; the logical ones are `&`, `|`, `^` or
+the words `and`, `or`, `xor`. Writing `a > 1 && b < 2` combines two booleans as numbers,
+which usually gives a wrong answer without an error. The lint fires when a bitwise
+operator joins comparisons or boolean values.
+
+Example:
+    define function main(): {
+        let a = 3
+        let b = 1
+        if a > 1 && b < 2: { println("both") }
+    }
+
+How to fix:
+Use the logical operators. `ymm fix file.ymm` applies the rewrite:
+    define function main(): {
+        let a = 3
+        let b = 1
+        if a > 1 & b < 2: { println("both") }
+        if a > 1 and b < 2: { println("both") }
+    }
+
+False alarm: Bitwise operators on integers (`flags && mask`) are what they are made for;
+the lint does not fire when the operands are not conditions.
+)TXT"},
+		{"chained-comparison", R"TXT(`a < b < c` is read as `(a < b) < c`: the first comparison gives true or false, and that
+is compared with c. It is not a range check as in some other languages. The lint fires
+on two comparison operators in a row.
+
+Example:
+    define function main(): {
+        let x = 15
+        println(0 < x < 10)
+    }
+
+How to fix:
+Write both comparisons and join them with a logical `&` (or `and`):
+    define function main(): {
+        let x = 15
+        println(0 < x & x < 10)
+    }
+)TXT"},
+		{"float-comparison", R"TXT(Exact equality against a float literal: `x === 0.1`. Floating-point numbers store binary
+approximations, so the result of a calculation is rarely exactly the decimal literal
+(`0.1 + 0.2` is `0.30000000000000004`).
+
+Example:
+    define function main(): {
+        let x = 0.1 + 0.2
+        println(x === 0.3)
+    }
+
+How to fix:
+Compare with a tolerance:
+    define function main(): {
+        let x = 0.1 + 0.2
+        println(abs(x - 0.3) < 0.000001)
+    }
+
+False alarm: Comparing with a value you stored without any calculation (`let x = 0.5`)
+is exact; the lint cannot see that and warns anyway.
+)TXT"},
+		{"inplace-result", R"TXT(Collection and string methods change the receiver IN PLACE and return it. So in `let t =
+s.upper()` the variable `s` becomes upper case too, and `t` is the same string, not a
+copy. The lint fires when the result of such a method is stored while the receiver is a
+plain variable.
+
+Example:
+    define function main(): {
+        let s = "abc"
+        let t = s.upper()
+        println(s)
+    }
+
+How to fix:
+Work on a copy: `$` makes a deep copy. `ymm fix file.ymm` inserts it. The copy has to be
+parenthesised before a method call:
+    define function main(): {
+        let s = "abc"
+        let t = ($s).upper()
+        println(s)
+        println(t)
+    }
+
+False alarm: When you want `s` to change, call the method as a statement (`s.upper()`)
+and do not store the result.
+)TXT"},
+		{"unused-result", R"TXT(A call that only computes a value is used as a statement, so the value is thrown away:
+`length(xs)` alone on a line. Nothing observable happens, so the line is almost
+certainly missing an assignment or a print.
+
+Example:
+    define function main(): {
+        let xs = [1, 2]
+        length(xs)
+    }
+
+How to fix:
+Store or print the value:
+    define function main(): {
+        let xs = [1, 2]
+        println(length(xs))
+    }
+)TXT"},
+		{"unused-parameter", R"TXT(A function parameter is never read in the body. Either the code that used it was
+removed, or the body uses a different name by mistake.
+
+Example:
+    define function area(w, h): { return w * w }
+    define function main(): {
+        println(area(2, 3))
+    }
+
+How to fix:
+Remove the parameter and update the callers, or use it. Start the name with `_` if it
+has to stay:
+    define function area(w, _h): { return w * w }
+
+False alarm: A parameter required by a fixed signature (a callback or an override) is
+legitimate; an underscore prefix silences the warning.
+)TXT"},
+		{"unused-import", R"TXT(An imported module or name is never used in the file. Importing costs load time and
+hides what the program depends on.
+
+Example:
+    import Math
+    define function main(): {
+        println(1)
+    }
+
+How to fix:
+Delete the import, or use it:
+    import Math
+    define function main(): {
+        println(Math.Sqrt(16))
+    }
+
+False alarm: A module imported only for its side effects at load time looks unused; keep
+it and add a comment.
+)TXT"},
+		{"shadowed-variable", R"TXT(A `let` in an inner block (if, loop, try) has the name of a variable of an outer block
+of the same function. Inside the block the outer one is hidden, and changes to the inner
+one do not reach it. Code after the block sees the outer value unchanged, which
+surprises readers.
+
+Example:
+    define function main(): {
+        let n = 1
+        if n > 0: {
+            let n = 2
+            println(n)
+        }
+        println(n)
+    }
+
+How to fix:
+Assign to the outer variable, or give the inner one another name:
+    define function main(): {
+        let n = 1
+        if n > 0: {
+            n = 2
+        }
+        println(n)
+    }
+
+False alarm: Shadowing on purpose in a small block is valid; rename the inner variable
+to make the intent obvious.
+)TXT"},
+		{"empty-block", R"TXT(An if, loop or function has an empty body `{ }`. It is often a placeholder that was
+forgotten, or code that was deleted without removing the statement around it.
+
+Example:
+    define function main(): {
+        let n = 3
+        if n > 2: { }
+    }
+
+How to fix:
+Fill in the body or remove the statement. For a deliberate placeholder in a function,
+throw NotImplementedError so a call is not silent:
+    define function todo(): { throw NotImplementedError, "todo" }
+
+False alarm: Empty bodies in catch are covered by the separate lint empty-catch.
+)TXT"},
+		{"duplicate-condition", R"TXT(The same condition appears twice in one if/elif chain. The second branch can never run,
+because the first one with that condition is taken. It is usually a copied line with a
+value left unchanged.
+
+Example:
+    define function main(): {
+        let n = 3
+        if n === 1: { println("a") }
+        elif n === 1: { println("b") }
+    }
+
+How to fix:
+Correct the condition of the second branch:
+    define function main(): {
+        let n = 3
+        if n === 1: { println("a") }
+        elif n === 2: { println("b") }
+    }
+)TXT"},
+		{"duplicate-key", R"TXT(A dict or set literal lists the same key twice: `{"a": 1, "a": 2}`. The later entry
+replaces the earlier one, so one of the values is lost.
+
+Example:
+    define function main(): {
+        let d = {"a": 1, "a": 2}
+        println(d)
+    }
+
+How to fix:
+Remove the repeated key or correct its name:
+    define function main(): {
+        let d = {"a": 1, "b": 2}
+        println(d)
+    }
+)TXT"},
+		{"division-by-zero", R"TXT(A division or modulo by a literal zero: `x / 0`, `x // 0`, `x % 0`. The program raises
+DivisionByZeroError whenever the expression runs.
+
+Example:
+    define function main(): {
+        let x = 10
+        println(x / 0)
+    }
+
+How to fix:
+Use the real divisor. If the divisor is a variable that can be zero, test it first:
+    define function main(): {
+        let x = 10
+        let d = 2
+        if d !== 0: { println(x / d) }
+    }
+)TXT"},
+		{"redundant-bool-comparison", R"TXT(A value is compared with `true` or `false`: `x == true`. The comparison adds nothing,
+and with `==` it compares truthiness, so `5 == true` is true as well.
+
+Example:
+    define function main(): {
+        let ok = true
+        if ok == true: { println("yes") }
+    }
+
+How to fix:
+Use the value itself, and `!` for the negation:
+    define function main(): {
+        let ok = true
+        if ok: { println("yes") }
+        if !ok: { println("no") }
+    }
+)TXT"},
+		{"constant-assert", R"TXT(An `assert` whose condition is a literal that is always true, such as `assert true` or
+`assert 1`, can never fail, so it checks nothing. It is usually a leftover from
+debugging, or the real condition was replaced by a constant by mistake.
+
+Example:
+    define function main(): {
+        assert true, "never fails"
+        println(1)
+    }
+
+How to fix:
+Assert the real condition, or remove the line:
+    define function main(): {
+        let n = 3
+        assert n > 2, "n must be above 2"
+        println(n)
+    }
+
+False alarm: An `assert false` always fails and is not reported; it marks a place that
+must not be reached.
+)TXT"},
+		{"inconsistent-return", R"TXT(Some returns of a function give a value and some give none (`return` alone, or falling
+off the end). The caller sometimes gets None and must test for it.
+
+Example:
+    define function sign(n): {
+        if n > 0: { return 1 }
+        if n < 0: { return -1 }
+    }
+
+How to fix:
+Return a value on every path:
+    define function sign(n): {
+        if n > 0: { return 1 }
+        if n < 0: { return -1 }
+        return 0
+    }
+
+False alarm: A function that returns None on purpose, for example a search that finds
+nothing, is valid; write `return None` so the intent is visible.
+)TXT"},
+		{"return-in-finally", R"TXT(A return inside a `finally` block swallows any error that is pending: the error that was
+about to leave the function is dropped and the function returns normally. This hides
+failures.
+
+Example:
+    define function f(): {
+        try: {
+            throw ValueError, "boom"
+        } finally do: {
+            return 1
+        }
+    }
+    define function main(): {
+        println(f())
+    }
+
+How to fix:
+Move the return out of finally; use finally only for cleanup:
+    define function f(): {
+        try: {
+            throw ValueError, "boom"
+        } catch ValueError do: {
+            return 1
+        } finally do: {
+            println("cleanup")
+        }
+    }
+)TXT"},
+		{"infinite-loop", R"TXT(A `while true` loop has no break, return or throw that can leave it. The program never
+goes past the loop. ymm reports it when no statement of the body can exit it.
+
+Example:
+    define function main(): {
+        let n = 0
+        while true: {
+            n += 1
+        }
+    }
+
+How to fix:
+Add a condition or a break:
+    define function main(): {
+        let n = 0
+        while true: {
+            n += 1
+            if n > 10: { break }
+        }
+    }
+
+False alarm: A server loop that runs for the life of the program is deliberate. The loop
+then usually reads input or sleeps; the warning still shows unless a break exists.
+)TXT"},
+		{"argument-count", R"TXT(A call to a function of the program passes a number of arguments that none of its
+definitions accepts, counting defaults and `*args`. At run time the call raises
+MissingArgumentError or TooManyArgumentsError.
+
+Example:
+    define function add(a, b): { return a + b }
+    define function main(): {
+        println(add(1))
+    }
+
+How to fix:
+Pass the right number of arguments, or add a default value to the parameter:
+    define function add(a, b = 0): { return a + b }
+)TXT"},
+		{"useless-fstring", R"TXT(An f-string with no `{...}` field: `f"text"`. It is a plain string with a useless
+prefix, and often a sign that the field was forgotten.
+
+Example:
+    define function main(): {
+        let n = 3
+        println(f"n is")
+    }
+
+How to fix:
+Remove the `f` (`ymm fix file.ymm` does it), or add the field:
+    define function main(): {
+        let n = 3
+        println(f"n is {n}")
+    }
+)TXT"},
+		{"missing-super-call", R"TXT(The constructor of a subclass never calls `super()`, so the parent's constructor does
+not run and its fields are never created. Reading them later raises AttributeError.
+
+Example:
+    define class Base: {
+        #public:
+            define function __construct__(): { let self.x = 1 }
+        #protected:
+        #private:
+    }
+    define class Kid: inherits Base: {
+        #public:
+            define function __construct__(): { let self.y = 2 }
+        #protected:
+        #private:
+    }
+
+How to fix:
+Call the parent's constructor first:
+    define class Kid: inherits Base: {
+        #public:
+            define function __construct__(): {
+                super().__construct__()
+                let self.y = 2
+            }
+        #protected:
+        #private:
+    }
+
+False alarm: A parent with no constructor, or one that needs no setup, can be skipped.
+)TXT"},
+		{"const-reassignment", R"TXT(A name declared with `let const` is assigned again. At run time the assignment raises
+ConstError, so the program stops there.
+
+Example:
+    define function main(): {
+        let const n = 1
+        n = 2
+        println(n)
+    }
+
+How to fix:
+Drop `const` if the value must change, or use a new name:
+    define function main(): {
+        let n = 1
+        n = 2
+        println(n)
+    }
+)TXT"},
+		{"loop-variable-reassigned", R"TXT(The loop variable of a for-each is assigned inside the body: `for x in xs do: { x = 0
+}`. Without `@` the variable is a copy of the element, so the change is lost at the next
+round and the list is not modified.
+
+Example:
+    define function main(): {
+        let xs = [1, 2, 3]
+        for x in xs do: {
+            x = x * 2
+        }
+        println(xs)
+    }
+
+How to fix:
+To change the elements make the loop variable a reference with `@`:
+    define function main(): {
+        let xs = [1, 2, 3]
+        for @x in xs do: {
+            x = x * 2
+        }
+        println(xs)
+    }
+)TXT"},
+		{"identical-branches", R"TXT(Both branches of a ternary expression are the same expression: `c ? a : a` (written in
+y-- as `a if c else a`). The condition has no effect, which usually means one branch was
+meant to differ.
+
+Example:
+    define function main(): {
+        let n = 3
+        let r = 1 if n > 2 else 1
+        println(r)
+    }
+
+How to fix:
+Correct the branch, or drop the condition:
+    define function main(): {
+        let n = 3
+        let r = 1 if n > 2 else 0
+        println(r)
+    }
+)TXT"},
+		{"negative-step-range", R"TXT(A literal range whose bounds make it empty: `5..1` goes from 5 up to 1 and has no
+elements, so a loop over it never runs. `..` excludes the end, `...` includes it.
+
+Example:
+    define function main(): {
+        for i in 5..1 do: { println(i) }
+    }
+
+How to fix:
+Write the bounds in order (start below end):
+    define function main(): {
+        for i in 1..5 do: { println(i) }
+    }
+
+False alarm: A range that depends on variables is not checked; if emptiness is intended,
+write a comment.
+)TXT"},
+	};
+	auto it = texts.find(kind);
+	return it == texts.end() ? nullptr : it->second;
+}

@@ -2761,7 +2761,7 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 	return true;
 }
 
-Value Interpreter::nativePrint(const vector<Value> &args, int l, int c) {
+Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool newline) {
 	auto runMagic = [&](const Value &v, const std::string &method, std::string &out) -> bool {
 		return runInstanceMethod(v, method, out, l, c);
 	};
@@ -2781,6 +2781,7 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c) {
 		if (i < args.size() - 1)
 			std::cout << " ";
 	}
-	std::cout << "\n";
+	if (newline)
+		std::cout << "\n";
 	return Value::None();
 }
