@@ -1241,11 +1241,15 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			vector<Value> flatResult;
 			std::function<void(const vector<Value> &)> recursiveFlatten;
+			std::unordered_set<const void *> onPath{&elems}; // lists being flattened right now: meeting one again is a cycle
 			recursiveFlatten = [&](const vector<Value> &currentElems) {
 				for (const auto &el : currentElems) {
 					if (el.type == ValueType::LIST) {
 						auto *sub = static_cast<ListObject *>(el.ref.get());
+						if (!onPath.insert(&sub->elements).second)
+							error("Cannot flatten a list that contains itself", "ValueError");
 						recursiveFlatten(sub->elements);
+						onPath.erase(&sub->elements);
 					} else
 						flatResult.push_back(el);
 				}
@@ -1914,7 +1918,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					sq = Value::Float(d.asFloat() * d.asFloat());
 				if (sum.type == ValueType::INT && sq.type == ValueType::INT) {
-					long long r = sum.iVal + sq.iVal;
+					long long r = wrapAdd(sum.iVal, sq.iVal);
 					bool ovf = ((sum.iVal ^ r) & (sq.iVal ^ r)) < 0;
 					if (ovf)
 						sum = BigIntObject::add(Value::BigInt(sum.iVal),
@@ -1975,7 +1979,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					sq = Value::Float(d.asFloat() * d.asFloat());
 				if (sum.type == ValueType::INT && sq.type == ValueType::INT) {
-					long long r = sum.iVal + sq.iVal;
+					long long r = wrapAdd(sum.iVal, sq.iVal);
 					bool ovf = ((sum.iVal ^ r) & (sq.iVal ^ r)) < 0;
 					if (ovf)
 						sum = BigIntObject::add(Value::BigInt(sum.iVal),
@@ -2027,7 +2031,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					prod = Value::Float(valU.asFloat() * valV.asFloat());
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal),
@@ -2103,7 +2107,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				else
 					prod = Value::Float(x.asFloat() * y.asFloat());
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal),
@@ -2143,7 +2147,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			};
 			auto safeSub = [](const Value &a, const Value &b) -> Value {
 				if (a.type == ValueType::INT && b.type == ValueType::INT) {
-					long long r = a.iVal - b.iVal;
+					long long r = wrapSub(a.iVal, b.iVal);
 					bool ovf = ((a.iVal ^ b.iVal) & (a.iVal ^ r)) < 0;
 					if (ovf)
 						return BigIntObject::sub(Value::BigInt(a.iVal),

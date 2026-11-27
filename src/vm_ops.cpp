@@ -73,6 +73,11 @@ void VM::markObject(HeapObject *obj) {
 				markValue(kv.second);
 			break;
 		}
+		case ValueType::NATIVE_FUNCTION: {
+			for (auto &v : static_cast<NativeFunctionObject *>(obj)->held)
+				markValue(v);
+			break;
+		}
 		case ValueType::SUPER: {
 			auto *s = static_cast<SuperObject *>(obj);
 			markValue(s->instance);
@@ -1109,7 +1114,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			return Value::List(out);
 		}
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			long long res = a.iVal + b.iVal;
+			long long res = wrapAdd(a.iVal, b.iVal);
 			bool overflow = ((a.iVal ^ res) & (b.iVal ^ res)) < 0;
 			if (overflow)
 				return BigIntObject::add(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
@@ -1132,7 +1137,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 				Value x = v1->elements[i];
 				Value y = v2->elements[i];
 				if (x.type == ValueType::INT && y.type == ValueType::INT) {
-					long long r = x.iVal + y.iVal;
+					long long r = wrapAdd(x.iVal, y.iVal);
 					bool ovf = ((x.iVal ^ r) & (y.iVal ^ r)) < 0;
 					if (ovf)
 						res.push_back(BigIntObject::add(Value::BigInt(x.iVal), Value::BigInt(y.iVal)));
@@ -1158,7 +1163,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			return Value::Vector(res);
 		}
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			long long res = a.iVal - b.iVal;
+			long long res = wrapSub(a.iVal, b.iVal);
 			bool overflow = ((a.iVal ^ b.iVal) & (a.iVal ^ res)) < 0;
 			if (overflow)
 				return BigIntObject::sub(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
@@ -1179,7 +1184,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 				Value x = v1->elements[i];
 				Value y = v2->elements[i];
 				if (x.type == ValueType::INT && y.type == ValueType::INT) {
-					long long r = x.iVal - y.iVal;
+					long long r = wrapSub(x.iVal, y.iVal);
 					bool ovf = ((x.iVal ^ y.iVal) & (x.iVal ^ r)) < 0;
 					if (ovf)
 						res.push_back(BigIntObject::sub(Value::BigInt(x.iVal), Value::BigInt(y.iVal)));
@@ -1272,7 +1277,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 					prod = Value::Float(x.asFloat() * y.asFloat());
 				}
 				if (dot.type == ValueType::INT && prod.type == ValueType::INT) {
-					long long r = dot.iVal + prod.iVal;
+					long long r = wrapAdd(dot.iVal, prod.iVal);
 					bool ovf = ((dot.iVal ^ r) & (prod.iVal ^ r)) < 0;
 					if (ovf)
 						dot = BigIntObject::add(Value::BigInt(dot.iVal), Value::BigInt(prod.iVal));
@@ -1346,7 +1351,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			if (a.iVal == LLONG_MIN && b.iVal == -1)
 				return Value::BigInt(std::string("9223372036854775808")); // the one int quotient that does not fit: 2^63
 			// floors like the float path (-7 // 2 == -4)
-			long long q = a.iVal / b.iVal, r = a.iVal - q * b.iVal;
+			long long q = a.iVal / b.iVal, r = wrapSub(a.iVal, wrapMul(q, b.iVal));
 			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q);
 		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			double db = b.asFloat();

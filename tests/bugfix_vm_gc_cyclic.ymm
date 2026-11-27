@@ -1,0 +1,33 @@
+~ GC keeps the object of a bound method alive; deep copy, ===, flatten and hashing survive self-referencing containers
+define class Node: {
+   #public:
+      define function __construct__(v): { let self.v = v  let self.me = self }
+      define function bump(): { self.v += 1  return self.v }
+   #private:
+   #protected:
+}
+define function churn(n): {
+   let junk = []
+   for i in 0..n do: { junk.append([i, "s" + i, {"k" : i}]) }
+   return length(junk)
+}
+define function main(): {
+   let bm = Node(1).bump
+   print(bm())
+   for i in 0..30000 do: { churn(2) }
+   print(bm(), bm())
+   let l = [1, 2]
+   l.append(l)
+   let c = $l
+   print(length(c), c[2] === c, c !== l)
+   let d = {"a" : 1}
+   d["self"] = d
+   let e = $d
+   print(length(e), e["self"] === e)
+   print(l === c, l === $l)
+   try: { l.flatten() } catch ValueError do: { print("flatten cycle") }
+   let n = Node(7)
+   let s = {n}
+   print(length(s), n is in s)
+   print(Node(1).bump())
+}

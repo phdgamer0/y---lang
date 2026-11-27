@@ -17,6 +17,10 @@ struct BigIntObject;
 struct ErrorObject;
 struct ClassObject;
 struct InstanceObject;
+// two's-complement wrap without signed-overflow UB; callers detect overflow from the sign bits and promote to BigInt
+inline long long wrapAdd(long long a, long long b) { return (long long)((unsigned long long)a + (unsigned long long)b); }
+inline long long wrapSub(long long a, long long b) { return (long long)((unsigned long long)a - (unsigned long long)b); }
+inline long long wrapMul(long long a, long long b) { return (long long)((unsigned long long)a * (unsigned long long)b); }
 using NativeFunc = std::function<Value(const std::vector<Value> &, int, int)>;
 using Inspector = std::function<std::string(const Value &)>;
 struct ValueHash {
@@ -240,8 +244,13 @@ struct PairedObject : HeapObject {
 };
 struct NativeFunctionObject : HeapObject {
 	NativeFunc func;
+	std::vector<Value> held; // values the closure in `func` captures (a bound method's object): the GC cannot see inside a std::function
 	NativeFunctionObject(NativeFunc f)
 		 : HeapObject(ValueType::NATIVE_FUNCTION), func(f) {}
+	void breakCycles() override {
+		auto f_ = std::move(func);
+		auto h_ = std::move(held);
+	}
 };
 struct OverloadObject : HeapObject {
 	std::vector<Value> overloads;

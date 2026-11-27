@@ -355,9 +355,11 @@ void VM::run(Chunk &chunk) {
 		auto g = globals;
 		auto mr = methodResolver;
 		auto ir = importResolver;
-		return Value::Native([self, owner, func, g, mr, ir](const std::vector<Value> &args, int l, int c) -> Value {
+		Value bound = Value::Native([self, owner, func, g, mr, ir](const std::vector<Value> &args, int l, int c) -> Value {
 			return callMethodNested(g, mr, ir, self, owner, func, args, l, c);
 		});
+		static_cast<NativeFunctionObject *>(bound.ref.get())->held = {self, func};
+		return bound;
 	};
 	// only objects have dunders: decide that before building any name string or copying operands
 	// an operator an object cannot take part in without its dunder (never silently treated as 0)
@@ -524,6 +526,7 @@ void VM::run(Chunk &chunk) {
 		try {
 			OpCode instruction;
 #ifdef USE_COMPUTED_GOTOS
+		dispatch_scoped: // a plain goto runs the destructors of the locals it leaves; `goto *table[..]` does not
 			DISPATCH();
 #else
 		loop_start:
@@ -924,7 +927,9 @@ void VM::run(Chunk &chunk) {
 											delete a;
 										return result;
 									};
-									stack.push_back(Value::Native(boundFunc));
+									Value bound = Value::Native(boundFunc);
+									static_cast<NativeFunctionObject *>(bound.ref.get())->held = {boundObj};
+									stack.push_back(bound);
 								}
 							}
 						}
@@ -1079,7 +1084,9 @@ void VM::run(Chunk &chunk) {
 
 						Value newVal;
 						if (oldVal.type == ValueType::INT) {
-							newVal = Value::Int(oldVal.iVal + (isInc ? 1 : -1));
+							{ long long r; newVal = __builtin_add_overflow(oldVal.iVal, isInc ? 1LL : -1LL, &r) ? BigIntObject::add(Value::BigInt(oldVal.iVal), Value::BigInt(isInc ? 1 : -1)) : Value::Int(r); }
+						} else if (oldVal.type == ValueType::BIGINT) {
+							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
 						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
@@ -1131,7 +1138,7 @@ void VM::run(Chunk &chunk) {
 									for (auto it = c->staticOrder.rbegin(); it != c->staticOrder.rend() && !found; ++it) {
 										const Value &prev = c->staticFields[*it];
 										if (prev.type == ValueType::INT) {
-											next = prev.iVal + 1;
+											next = wrapAdd(prev.iVal, 1);
 											found = true;
 										}
 									}
@@ -1638,7 +1645,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_INC_LOCAL) : {
 					{
-						uint8_t slot = *ip++;
+						uint8_t *slotp = ip;
+						uint8_t slot = *slotp; // ip moves once, at the end: a read-modify-write of the spilled ip is a store-forwarding stall on the hot path
 						int idx = frame->basePointer + slot;
 						if (isCTLE && stack[idx].type == ValueType::NOTYPE) {
 							throw CTLEAbort();
@@ -1654,11 +1662,11 @@ void VM::run(Chunk &chunk) {
 						// the SET_LOCAL_POP the compiler put after this instruction only stores results of the general path
 						if (target->type == ValueType::INT && target->iVal != LLONG_MAX) {
 							target->iVal++;
-							ip += 2;
+							ip = slotp + 3;
 						} else if (target->type == ValueType::FLOAT) {
 							target->fVal++;
-							ip += 2;
-						} else if (target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
+							ip = slotp + 3;
+						} else if (ip++, target->type == ValueType::INSTANCE) { // x++ / x += 1 on an object: __increment__, else __plus_eq__, else __plus__
 							Value self = *target;
 							Value one = Value::Int(1);
 							if (!invokeInplaceDunder(self, one, "__increment__", line, col, true) && !invokeInplaceDunder(self, one, "__plus_eq__", line, col) &&
@@ -1720,7 +1728,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t count = *ip++;
 						if (val.type == ValueType::INT) {
 							long long minVal = currentChunk->constants[minIdx].iVal;
-							long long jumpIdx = val.iVal - minVal;
+							long long jumpIdx = wrapSub(val.iVal, minVal);
 							if (jumpIdx >= 0 && jumpIdx < count) {
 								uint8_t *tableEntry = ip + (jumpIdx * 2);
 								uint16_t offset = (tableEntry[0] << 8) | tableEntry[1];
@@ -1849,7 +1857,7 @@ void VM::run(Chunk &chunk) {
 						if (b.iVal == 0) {
 							throw DivisionByZeroError("Division by zero", line, col);
 						}
-						long long q = a.iVal / b.iVal, r = a.iVal - q * b.iVal;
+						long long q = a.iVal / b.iVal, r = wrapSub(a.iVal, wrapMul(q, b.iVal));
 						stack.push_back(Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q));
 					}
 					DISPATCH();
@@ -3351,6 +3359,13 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_SHALLOW_COPY) : {
 					{
+						{ // a number / bool / None is its own copy: clear the flags in place (no pop, no dunder lookup)
+							Value &top = stack.back();
+							if ((top.type == ValueType::INT || top.type == ValueType::FLOAT || top.type == ValueType::BOOL || top.type == ValueType::NONE) && !top.ref) {
+								top.isConst = top.isLocked = false;
+								DISPATCH();
+							}
+						}
 						Value v = pop();
 						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
@@ -3605,7 +3620,9 @@ void VM::run(Chunk &chunk) {
 
 						Value newVal;
 						if (oldVal.type == ValueType::INT) {
-							newVal = Value::Int(oldVal.iVal + (isInc ? 1 : -1));
+							{ long long r; newVal = __builtin_add_overflow(oldVal.iVal, isInc ? 1LL : -1LL, &r) ? BigIntObject::add(Value::BigInt(oldVal.iVal), Value::BigInt(isInc ? 1 : -1)) : Value::Int(r); }
+						} else if (oldVal.type == ValueType::BIGINT) {
+							newVal = BigIntObject::add(oldVal, Value::BigInt(isInc ? 1 : -1));
 						} else if (oldVal.type == ValueType::FLOAT) {
 							newVal = Value::Float(oldVal.fVal + (isInc ? 1.0 : -1.0));
 						} else if (oldVal.type == ValueType::INSTANCE) { // an object: its __increment__ / __decrement__ (or the += / + fallbacks)
