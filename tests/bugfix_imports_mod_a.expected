@@ -1,1 +1,9 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix_imports_mod_a.Y:2:1
+  |
+2 | import Math
+  | ^^^^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: bugfix_imports_mod_a.Y (1 warning)
 rc=0

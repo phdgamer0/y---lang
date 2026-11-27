@@ -457,7 +457,7 @@ struct Linter {
 			if (!s)
 				continue;
 			switch (s->type) {
-			case StmtType::RETURN: case StmtType::BREAK: case StmtType::THROW: return true;
+			case StmtType::RETURN: case StmtType::BREAK: case StmtType::THROW: case StmtType::CONTINUE: return true; // continue goes on with the enclosing loop
 			case StmtType::LET: if (names.count(static_cast<LetStmt *>(s)->name)) return true; break;
 			case StmtType::ASSIGN: if (touches(static_cast<AssignStmt *>(s)->target)) return true; break;
 			case StmtType::MULTI_ASSIGN: for (auto t : static_cast<MultiAssignStmt *>(s)->targets) if (touches(t)) return true; break;

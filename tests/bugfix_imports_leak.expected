@@ -1,4 +1,4 @@
-4
+4.0
 error[NameError]: Undefined variable 'Math'
  --> bugfix_imports_leak.Y:5:10  in main()
   |

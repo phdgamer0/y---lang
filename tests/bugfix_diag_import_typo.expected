@@ -1,10 +1,10 @@
-error[ImportError]: Unknown module 'Mth'
+error[ModuleNotFoundError]: Unknown module 'Mth'
  --> bugfix_diag_import_typo.Y:1
   |
 1 | import Mth
   | ^^^^^^
-  = note: ImportError (code -3200000): a module could not be imported
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
   = help: did you mean 'Math'?
 
-Program crashed: error code -3200000, process exit status 1
+Program crashed: error code -3200100, process exit status 1
 rc=1

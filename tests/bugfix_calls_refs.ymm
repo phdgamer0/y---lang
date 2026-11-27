@@ -6,7 +6,8 @@ define function main(): {
   let l = [1, 2, 3]
   let q = @l[2]
   l.pop()
-  print(typeof(q), q + 1)
+  print(typeof(q))
+  try: { print(q + 1) } catch TypeError do: { print("a dead reference is NoType: no arithmetic") }
   l.append(9)
   print(typeof(q))
   let r = [@l[0]]

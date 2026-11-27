@@ -23,7 +23,7 @@ not an object
 not an object either
 [1] [1, 5]
 <class 'Error'> <class 'ValueError'>
-only errors can be thrown, got <class 'ValueError'>
+only errors can be thrown, got the class ValueError
 [] -1000000
 true true true false true
 IndexError

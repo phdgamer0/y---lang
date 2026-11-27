@@ -170,17 +170,17 @@ int main(int argc, char *argv[]) {
 				if (chunk)
 					verifyChunk(chunk.get());
 			} catch (const std::invalid_argument &) {
-				std::cerr << "FATAL ERROR: cannot load " << n << ": corrupt or truncated file (a number is missing or malformed)\n";
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": corrupt or truncated file (a number is missing or malformed)\n";
 				return 1;
 			} catch (const std::out_of_range &) {
-				std::cerr << "FATAL ERROR: cannot load " << n << ": corrupt file (a number is out of range)\n";
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": corrupt file (a number is out of range)\n";
 				return 1;
 			} catch (const std::exception &e) {
-				std::cerr << "FATAL ERROR: cannot load " << n << ": " << e.what() << "\n";
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": " << e.what() << "\n";
 				return 1;
 			}
 			if (!chunk) {
-				std::cerr << "FATAL ERROR: cannot load " << n << ": no code in file\n";
+				std::cerr << "FATAL ERROR: cannot load " << p.filename().string() << ": no code in file\n";
 				return 1;
 			}
 			// quote source lines in errors while the .ymm it was compiled from is still there and unchanged

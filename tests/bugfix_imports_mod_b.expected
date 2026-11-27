@@ -1,3 +1,11 @@
+warning[missing-main]: this program has no main() function
+ --> bugfix_imports_mod_b.Y:2:1
+  |
+2 | import "bugfix_imports_mod_c.Y"
+  | ^^^^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: bugfix_imports_mod_b.Y (1 warning)
 error[CircularImportError]: Circular import detected: bugfix_imports_mod_c.Y
  --> bugfix_imports_mod_b.Y:2
   |

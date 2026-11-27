@@ -1,4 +1,5 @@
-NoType 1
+NoType
+a dead reference is NoType: no arithmetic
 NoType
 false true false
 {"a" : 5}
