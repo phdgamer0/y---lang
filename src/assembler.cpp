@@ -867,9 +867,8 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pops = 1;
 			falls = false;
 			break;
-		case OpCode::OP_THROW:
+		case OpCode::OP_THROW: // an uncaught Warning is printed and execution goes on after the throw
 			pops = 2;
-			falls = false;
 			break;
 		case OpCode::OP_RETHROW:
 			pops = 1;
