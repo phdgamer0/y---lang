@@ -197,6 +197,7 @@ struct TupleObject : HeapObject {
 struct DictObject : HeapObject {
 	std::unordered_map<Value, Value, ValueHash, ValueEqual> items;
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
+	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)
@@ -934,7 +935,17 @@ struct FuncVal {
 	FuncVal(FuncStmt *s) : stmt(s) {}
 };
 struct Chunk;
+// a module loaded from a .ymm file: its globals, and where its code came from (for diagnostics)
+struct ModuleInfo {
+	std::shared_ptr<Env> env;
+	string file, absPath, source;
+};
+inline std::shared_ptr<Env> builtinEnv; // print, Error, ...: what every module's globals sit on top of
+inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module is being compiled
+inline std::vector<std::shared_ptr<ModuleInfo>> loadedModules;
+inline bool anyModuleLoaded = false; // false: no function can belong to a module, calls skip the globals switch
 struct FunctionObject : HeapObject {
+	std::shared_ptr<ModuleInfo> module = currentLoadingModule; // null: part of the main program
 	vector<ParamSpec> params;
 	ValueType returnType;
 	std::shared_ptr<TypeSpec> returnSpec; // `-> list()[int()]|...`
@@ -1377,6 +1388,7 @@ struct CallFrame {
 	FunctionObject *function;
 	uint8_t *ip;
 	int basePointer;
+	std::shared_ptr<Env> savedGlobals; // set when the call switched into another module's globals
 	vector<Value> cacheKey;
 	Value singleCacheKey = Value::NoType();
 	vector<ExceptionHandler> handlerStack;

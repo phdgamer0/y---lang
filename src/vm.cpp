@@ -2,6 +2,7 @@
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/diagnostics.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -950,66 +951,100 @@ void VM::run(Chunk &chunk) {
 						if (libName.length() > 4 && libName.substr(libName.length() - 4) == ".ymm") {
 							namespace fs = std::filesystem;
 							fs::path p(libName);
-							if (!fs::exists(p))
-								throw ImportError("Module file not found: " + libName, line, col);
 							std::error_code ec;
-							std::string absPath = fs::absolute(p, ec).string();
-
-							// Check if already loaded in globals
-							// We can check if a special dictionary or variable exists
-							// Since this is VM::run, we need to know if the module was loaded
-							if (globals->exists(absPath)) {
-								moduleResult = globals->get(absPath);
-							} else {
+							// relative to the working directory first, then to the module that imports it
+							if (!fs::exists(p, ec) && p.is_relative() && !moduleDir.empty() && fs::exists(fs::path(moduleDir) / p, ec))
+								p = fs::path(moduleDir) / p;
+							if (!fs::is_regular_file(p, ec))
+								throw ModuleNotFoundError("Module file not found: " + libName, line, col)
+									.help("the path is relative to the directory the program is run from" + (moduleDir.empty() ? string("") : " (or to " + moduleDir + ")"));
+							std::string absPath = fs::weakly_canonical(fs::absolute(p, ec), ec).string();
+							std::shared_ptr<ModuleInfo> mod;
+							for (auto &m : loadedModules)
+								if (m->absPath == absPath)
+									mod = m;
+							if (!mod) {
 								if (importStack.count(absPath))
-									throw CircularImportError("Circular import detected: " + libName, line, col);
-								std::ifstream file(absPath);
+									throw CircularImportError("Circular import detected: " + libName, line, col)
+										.help("a module cannot import (directly or through others) a module that is still being loaded");
+								std::ifstream file(absPath, std::ios::binary);
 								if (!file)
 									throw FileNotFoundError("Unable to read module: " + libName, line, col);
 								std::stringstream buffer;
 								buffer << file.rdbuf();
-								std::string source = buffer.str();
+								auto info = std::make_shared<ModuleInfo>();
+								info->env = std::make_shared<Env>();
+								info->env->parent = builtinEnv;
+								info->file = p.string();
+								info->absPath = absPath;
+								info->source = buffer.str();
+								registerModuleSource(info->file, info->source);
 								importStack.insert(absPath);
+								Chunk *moduleChunk = new Chunk; // functions point into it for the rest of the run
 								try {
-									auto tokens = tokenize(source);
-									Parser parser(tokens);
-									Chunk moduleChunk;
-									ByteCodeCompiler moduleCompiler(&moduleChunk);
-									while (!parser.isAtEnd()) {
-										Stmt *stmt = parser.parseStmt();
-										moduleCompiler.compileStmt(stmt);
+									auto prevModule = currentLoadingModule;
+									currentLoadingModule = info; // functions compiled now remember this module
+									try {
+										auto tokens = tokenize(info->source);
+										Parser parser(tokens);
+										ByteCodeCompiler moduleCompiler(moduleChunk);
+										while (!parser.isAtEnd()) {
+											Stmt *stmt = parser.parseStmt();
+											moduleCompiler.compileStmt(stmt);
+										}
+										moduleCompiler.emitByte(OpCode::OP_NONE, 0, 0);
+										moduleCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
+									} catch (...) {
+										currentLoadingModule = prevModule;
+										throw;
 									}
-									moduleCompiler.emitByte(OpCode::OP_NONE, 0, 0);
-									moduleCompiler.emitByte(OpCode::OP_RETURN, 0, 0);
+									currentLoadingModule = prevModule;
+									anyModuleLoaded = true;
+									if (!homeGlobals)
+										homeGlobals = globals;
 									VM moduleVM;
-									moduleVM.globals->set("None", Value::None(), true);
+									moduleVM.globals = info->env;
+									moduleVM.moduleDir = p.parent_path().string();
 									moduleVM.methodResolver = this->methodResolver;
 									moduleVM.importResolver = this->importResolver;
-									moduleVM.run(moduleChunk);
-									auto exportDict = std::make_shared<DictObject>();
-									for (const auto &[key, var] : moduleVM.globals->vars) {
-										if (key == "None")
-											continue;
-										exportDict->items[Value::String(key)] = var.value;
-										if (isStar) {
-											if (!globals->exists(key)) {
-												globals->set(key, var.value, var.isLocked,
-													var.isConst);
-											}
-										}
-									}
-									moduleResult = Value::Dict(exportDict->items);
-									// Cache the module result using the absolute path
-									globals->set(absPath, moduleResult, false, false);
+									moduleVM.importStack = importStack; // so a cycle is seen through the nested VM
+									moduleVM.run(*moduleChunk);
+								} catch (LangError &e) {
+									importStack.erase(absPath);
+									// whatever was recorded so far (no file yet) happened inside this module
+									if (e.file.empty())
+										e.file = info->file;
+									for (auto &t : e.trace)
+										if (t.file.empty())
+											t.file = info->file;
+									throw;
 								} catch (...) {
 									importStack.erase(absPath);
 									throw;
 								}
 								importStack.erase(absPath);
+								loadedModules.push_back(info);
+								mod = info;
 							}
+							auto exportDict = std::make_shared<DictObject>();
+							for (const auto &[key, var] : mod->env->vars) {
+								exportDict->items[Value::String(key)] = var.value;
+								if (isStar && !globals->exists(key))
+									globals->set(key, var.value, var.isLocked, var.isConst);
+							}
+							moduleResult = Value::Dict(exportDict->items);
+							static_cast<DictObject *>(moduleResult.ref.get())->isModule = true;
 						} else {
 							if (this->importResolver) {
-								this->importResolver(libName, symbols, globals);
+								try {
+									this->importResolver(libName, symbols, globals);
+								} catch (LangError &e) {
+									if (e.line == 0) { // the resolver does not know where the import is
+										e.line = line;
+										e.col = col;
+									}
+									throw;
+								}
 								if (count == 0) {
 									if (globals->exists(libName))
 										moduleResult = globals->get(libName);
@@ -3113,6 +3148,17 @@ void VM::run(Chunk &chunk) {
 						Value receiver = stack[stack.size() - 1 - argCount];
 						bool shouldDispatch = false;
 
+						if (receiver.type == ValueType::DICT && static_cast<DictObject *>(receiver.ref.get())->isModule) {
+							auto &members = static_cast<DictObject *>(receiver.ref.get())->items;
+							auto member = members.find(Value::String(methodName));
+							if (member != members.end()) {
+								Value callee = member->second;
+								stack.erase(stack.end() - 1 - argCount);
+								callSynced(callee, argCount, line, col);
+								shouldDispatch = true;
+							}
+						}
+
 						if (receiver.type == ValueType::INSTANCE ||
 							 receiver.type == ValueType::CLASS ||
 							 receiver.type == ValueType::SUPER) {
@@ -3604,6 +3650,8 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 							int returnSlot = frame->basePointer;
+							if (frame->savedGlobals)
+								globals = std::move(frame->savedGlobals);
 							frames.pop_back();
 							if (frames.empty()) {
 								stack.push_back(result);
@@ -3649,11 +3697,16 @@ void VM::run(Chunk &chunk) {
 							const uint8_t *at = i + 1 == frames.size() ? instrStart : f.ip - 1;
 							size_t off = at && fc && at >= fc->code.data() ? (size_t)(at - fc->code.data()) : 0;
 							int fl = off < fc->lines.size() ? fc->lines[off] : 0, fcol = off < fc->columns.size() ? fc->columns[off] : 0;
-							e.trace.push_back({f.function ? f.function->name : "", fl, fcol});
+							e.trace.push_back({f.function ? f.function->name : "", fl, fcol, f.function && f.function->module ? f.function->module->file : ""});
 						}
+						if (e.file.empty() && !e.trace.empty())
+							e.file = e.trace[0].file;
 					}
 					throw;
 				}
+				for (size_t i = frames.size(); i-- > handlerFrame + 1;)
+					if (frames[i].savedGlobals)
+						globals = frames[i].savedGlobals; // innermost first: the outermost saved one wins
 				frames.resize(handlerFrame + 1);
 				frame = &frames.back();
 				ExceptionHandler h = frame->handlerStack.back();

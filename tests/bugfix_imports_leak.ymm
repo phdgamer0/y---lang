@@ -1,0 +1,6 @@
+~ no-compile: `import Sqrt from Math` brings in Sqrt only, not the Math object
+import Sqrt from Math
+define function main(): {
+   print(Sqrt(16))
+   print(Math.Floor(2.5))
+}

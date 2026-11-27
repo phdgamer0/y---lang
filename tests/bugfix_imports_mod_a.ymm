@@ -1,0 +1,25 @@
+~ helper module for bugfix_imports.ymm: not run on its own
+import Math
+define class NetError: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class Box: {
+   #public:
+      define function __construct__(w): { let self.w = w }
+      define function area2(): { return square(self.w) }
+   #private:
+   #protected:
+}
+let const LIMIT = 4
+let count = 7
+define function square(x): { return x * x }
+define function helper(): { return 10 }
+define function twice(): { return helper() * 2 }
+define function peek(): { return count }
+define function bump(): { count = count + 1
+   return count }
+define function circle(r): { return Math.PI * r * r }
+define function fail(): { throw NetError, "net down" }
+define function boom(): { return 1 / 0 }

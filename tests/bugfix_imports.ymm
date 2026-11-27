@@ -1,0 +1,41 @@
+import NetError, Box, twice, peek, bump, circle, fail, LIMIT from "bugfix_imports_mod_a.ymm"
+import "bugfix_imports_mod_a.ymm"
+import Sqrt from Math
+
+define function load_missing(): {
+   import Nope from "no_such_module_file.ymm"
+}
+define function load_unknown(): {
+   import Nope
+}
+define function load_cycle(): {
+   import "bugfix_imports_mod_b.ymm"
+}
+define function load_syntax(): {
+   import ok from "bugfix_imports_mod_syntax.ymm"
+}
+define function local_import(): {
+   import Floor from Math
+   return Floor(2.5)
+}
+define function main(): {
+   ~ a named import still sees its module's globals, imports and sibling functions
+   print(twice(), peek(), bump(), peek())
+   print(circle(1) > 3.14)
+   print(Box(3).area2())
+   ~ the module's classes see the built-in Error classes
+   try: { fail() } catch NetError as e do: { print("caught", e.message) }
+   try: { fail() } catch Error do: { print("is an Error") }
+   ~ the dict form calls members and builds instances too
+   print(bugfix_imports_mod_a.twice(), bugfix_imports_mod_a.Box(4).area2())
+   try: { bugfix_imports_mod_a.boom() } catch DivisionByZeroError do: { print("div") }
+   ~ named import of one symbol leaves the rest of the module out
+   print(Sqrt(16))
+   print(local_import())
+   print(LIMIT)
+   ~ errors raised by import itself
+   try: { load_missing() } catch ModuleNotFoundError as e do: { print("ModuleNotFoundError", e.message, e.line > 0) }
+   try: { load_unknown() } catch ImportError as e do: { print("ImportError", e.message, e.line > 0) }
+   try: { load_cycle() } catch CircularImportError as e do: { print("CircularImportError", e.message) }
+   try: { load_syntax() } catch Error do: { print("syntax error in module") }
+}

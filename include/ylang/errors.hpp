@@ -12,6 +12,7 @@ struct HeapObject;
 struct TraceEntry {
 	string function; // "" for top-level code
 	int line, col;
+	string file; // "" for the main program, else the module file the call is in
 };
 
 struct LangError : public std::exception {
@@ -21,6 +22,7 @@ struct LangError : public std::exception {
 	int line;
 	int col;
 	string fullMessage;
+	string file; // module file the error happened in ("" for the main program)
 	// diagnostics: how many columns the caret underlines, a label under it, and extra lines
 	int length = 1;
 	string label;

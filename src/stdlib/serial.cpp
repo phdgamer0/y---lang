@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -14,11 +15,13 @@ void Interpreter::registerSerialModule() {
 		auto moduleNamespace = std::make_shared<ClassObject>("Serial");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 		static auto serialClass = std::make_shared<ClassObject>("SerialObj");
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Serial." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 		};
 		serialClass->methods["read"] = ClassObject::MethodInfo{
-			.func = Value::Native([](const vector<Value> &args, int l, int c) -> Value {
+			.func = Value::Native(guardNative("Serial.read", "self:a, cls:a, size:i", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 				int n = args[2].asInt();
 #ifdef _WIN32
@@ -41,10 +44,10 @@ void Interpreter::registerSerialModule() {
 				delete[] buf;
 				return Value::String(res);
 #endif
-			}),
+			})),
 			.access = AccessLevel::PUBLIC};
 		serialClass->methods["write"] = ClassObject::MethodInfo{
-			.func = Value::Native([](const vector<Value> &args, int l, int c) -> Value {
+			.func = Value::Native(guardNative("Serial.write", "self:a, cls:a, data:s", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 				string data = args[2].asString();
 #ifdef _WIN32
@@ -57,10 +60,10 @@ void Interpreter::registerSerialModule() {
 				int bytesWritten = ::write(fd, data.c_str(), data.length());
 				return Value::Int(bytesWritten);
 #endif
-			}),
+			})),
 			.access = AccessLevel::PUBLIC};
 		serialClass->methods["close"] = ClassObject::MethodInfo{
-			.func = Value::Native([](const vector<Value> &args, int l, int c) -> Value {
+			.func = Value::Native(guardNative("Serial.close", "self:a, cls:a", [](const vector<Value> &args, int l, int c) -> Value {
 				auto *self = static_cast<InstanceObject *>(args[0].ref.get());
 #ifdef _WIN32
 				HANDLE hComm = (HANDLE)self->fields["ptr"].aspInt();
@@ -70,7 +73,7 @@ void Interpreter::registerSerialModule() {
 				::close(fd);
 #endif
 				return Value::None();
-			}),
+			})),
 			.access = AccessLevel::PUBLIC};
 		define("open", [=](const vector<Value> &args, int l, int c) -> Value {
 			string port = args[0].asString();
@@ -121,10 +124,11 @@ void Interpreter::registerSerialModule() {
 			v.type = ValueType::INSTANCE;
 			v.ref = inst;
 			return v;
-		});
+		}, "port:s, baud:i");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
-		env->set("Serial", modVal, false, false);
+		if (symbols.empty())
+			env->set("Serial", modVal, true, true);
 	};
 }

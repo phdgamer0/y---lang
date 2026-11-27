@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -294,13 +295,16 @@ void Interpreter::registerMathModules() {
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
-		env->set("Math", modVal, false, false);
+		if (symbols.empty()) // `import Sqrt from Math` brings in Sqrt only
+			env->set("Math", modVal, true, true);
 	};
 
 	modules["Random"] = [](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Random");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Random." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 			if (symbols.size() == 1 && symbols[0] == "*") {
 				env->set(name, Value::Native(f), true);
@@ -320,7 +324,7 @@ void Interpreter::registerMathModules() {
 		define("RandFloat", [=](const vector<Value> &args, int l, int c) {
 			std::uniform_real_distribution<> dis(0.0, 1.0);
 			return Value::Float(dis(getGen()));
-		});
+		}, "");
 		define("RandChoice", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("RandChoice() expects 1 argument", l, c);
@@ -378,7 +382,7 @@ void Interpreter::registerMathModules() {
 				"RandChoice requires a container (list, set, tuple, string, "
 				"range)",
 				l, c);
-		});
+		}, "container:a");
 		define("Shuffle", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
 				throw ArgumentError("Shuffle() expects 1 argument", l, c);
@@ -412,7 +416,7 @@ void Interpreter::registerMathModules() {
 					l, c);
 			}
 			throw TypeError("Shuffle requires a mutable sequence or string", l, c);
-		});
+		}, "container:a");
 		define("Sample", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
 				throw ArgumentError(
@@ -486,7 +490,7 @@ void Interpreter::registerMathModules() {
 				return Value::String(s);
 			}
 			return Value::None();
-		});
+		}, "container:a, count:i");
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;

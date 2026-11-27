@@ -1,5 +1,6 @@
 #include "ylang/vm.hpp"
 #include "ylang/objects.hpp"
+#include "ylang/diagnostics.hpp"
 
 Interpreter::Interpreter() {
 		enableColors();
@@ -7,6 +8,10 @@ Interpreter::Interpreter() {
 		env->set("None", Value::None(), true);
 		registerStdLib();
 		registerBuiltinClasses(*env);
+		if (!builtinEnv) {
+			builtinEnv = std::make_shared<Env>();
+			builtinEnv->vars = env->vars;
+		}
 	}
 
 LValue Interpreter::resolveLValue(Expr *e) {
@@ -2680,7 +2685,16 @@ void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, s
 	}
 
 	if (!handle) {
-		throw ImportError("Unknown module '" + lib + "'", 0, 0);
+		std::vector<string> names;
+		for (const auto &kv : this->modules)
+			names.push_back(kv.first);
+		auto err = ModuleNotFoundError("Unknown module '" + lib + "'", 0, 0);
+		string near = closestMatch(lib, names);
+		if (!near.empty())
+			err.help("did you mean '" + near + "'?");
+		else if (lib.find('/') != string::npos || lib.find('\\') != string::npos)
+			err.help("to import a file, name it with its extension: import \"" + lib + ".ymm\"");
+		throw err;
 	}
 
 	typedef void (*LoadModuleFunc)(std::shared_ptr<Env>, const std::vector<std::string> &);

@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -19,7 +20,9 @@ void Interpreter::registerRegexModule() {
 		auto moduleNamespace = std::make_shared<ClassObject>("Regex");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Regex." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 			if (symbols.size() == 1 && symbols[0] == "*") {
 				env->set(name, Value::Native(f), true);
@@ -59,7 +62,7 @@ void Interpreter::registerRegexModule() {
 			} catch (const std::regex_error &e) {
 				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
 			}
-		});
+		}, "pattern:s, subject:a");
 
 		define("search", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
@@ -80,7 +83,7 @@ void Interpreter::registerRegexModule() {
 			} catch (const std::regex_error &e) {
 				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
 			}
-		});
+		}, "pattern:s, subject:a");
 
 		define("find_all", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 2)
@@ -101,7 +104,7 @@ void Interpreter::registerRegexModule() {
 			} catch (const std::regex_error &e) {
 				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
 			}
-		});
+		}, "pattern:s, subject:a");
 
 		define("replace", [=](const vector<Value> &args, int l, int c) {
 			if (args.size() != 3)
@@ -116,11 +119,12 @@ void Interpreter::registerRegexModule() {
 			} catch (const std::regex_error &e) {
 				throw RuntimeError(string("Regex error: ") + e.what(), l, c);
 			}
-		});
+		}, "pattern:s, subject:a, replacement:s");
 
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
-		env->set("Regex", modVal, false, false);
+		if (symbols.empty())
+			env->set("Regex", modVal, true, true);
 	};
 }

@@ -22,9 +22,12 @@ struct Diagnostic {
 	long long code = 0;				 // runtime errors: the error code
 	std::vector<string> lineage;	 // user-defined errors: their class chain
 	bool runtime = false;
+	string file; // module file the error is in ("" for the main program)
 	bool rethrown = false; // trace[0] is where it was rethrown, not where it happened
 };
 
+// source text of an imported module, so errors inside it quote the right file
+void registerModuleSource(const string &file, const string &source);
 Diagnostic toDiagnostic(const LangError &e, bool runtime);
 // prints one diagnostic; source may be empty (compiled .ymc/.yb files have no text to quote)
 void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &source, const string &fileName);

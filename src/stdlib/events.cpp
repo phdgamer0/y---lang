@@ -1,6 +1,7 @@
 #include "ylang/vm.hpp"
 #include "objects.hpp"
 #include "types.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -42,7 +43,9 @@ void Interpreter::registerEventsModule() {
 	modules["Events"] = [this](std::shared_ptr<Env> env, const vector<string> &symbols) {
 		auto moduleNamespace = std::make_shared<ClassObject>("Events");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
-		auto define = [&](string name, NativeFunc f) {
+		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
+			if (spec)
+				f = guardNative("Events." + name, spec, f);
 			moduleNamespace->staticFields[name] = Value::Native(f);
 		};
 
@@ -65,7 +68,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "key:i");
 
 		define("key_up", [=](const vector<Value> &args, int l, int c) {
 			int key = (int)args[0].asInt();
@@ -82,7 +85,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "key:i");
 
 		define("key_press", [=](const vector<Value> &args, int l, int c) {
 			int key = (int)args[0].asInt();
@@ -105,7 +108,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "key:i");
 
 		define("mouse_move", [=](const vector<Value> &args, int l, int c) {
 			int x = (int)args[0].asInt();
@@ -116,7 +119,7 @@ void Interpreter::registerEventsModule() {
 			if (x_display) { XTestFakeMotionEvent(x_display, -1, x, y, CurrentTime); XFlush(x_display); }
 #endif
 			return Value::None();
-		});
+		}, "x:i, y:i");
 
 		define("mouse_down", [=](const vector<Value> &args, int l, int c) {
 			int btn = (int)args[0].asInt();
@@ -137,7 +140,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "button:i");
 
 		define("mouse_up", [=](const vector<Value> &args, int l, int c) {
 			int btn = (int)args[0].asInt();
@@ -158,7 +161,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "button:i");
 
 		define("mouse_click", [=](const vector<Value> &args, int l, int c) {
 			int btn = (int)args[0].asInt();
@@ -186,7 +189,7 @@ void Interpreter::registerEventsModule() {
 			}
 #endif
 			return Value::None();
-		});
+		}, "button:i");
 
 		define("mouse_click_every", [=](const vector<Value> &args, int l, int c) {
 			int btn = (int)args[0].asInt();
@@ -231,11 +234,12 @@ void Interpreter::registerEventsModule() {
 				std::this_thread::sleep_for(std::chrono::milliseconds(interval));
 			}
 			return Value::None();
-		});
+		}, "button:i, interval:i, escape_key:i");
 
 		Value modVal;
 		modVal.type = ValueType::CLASS;
 		modVal.ref = moduleNamespace;
-		env->set("Events", modVal, false, false);
+		if (symbols.empty())
+			env->set("Events", modVal, true, true);
 	};
 }

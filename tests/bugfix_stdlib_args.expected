@@ -1,0 +1,32 @@
+missing: Os.IsDir() is missing the argument 'path'
+type: Os.IsDir() needs a string for 'path', got int()
+many: Os.IsDir() takes at most 1 argument, got 2
+FileSize()
+Copy()
+SetEnv()
+Direct()
+Color()
+many: Random.RandFloat() takes no arguments, got 1
+Sample()
+missing: Time.Sleep() is missing the argument 'milliseconds'
+Format()
+missing: Regex.match() is missing the argument 'subject'
+Regex type
+FileSize: FileNotFoundError
+Remove: FileNotFoundError
+Make: FileNotFoundError
+RmDir: FileNotFoundError
+Copy: FileNotFoundError
+Rename: FileNotFoundError
+ListNames: FileNotFoundError
+false false
+3 0
+color: invalid color 'pink'
+true
+true
+hi
+["hi
+", "second"]
+["hi", "second"]
+Program finished successfully in X seconds with code 0
+rc=0
