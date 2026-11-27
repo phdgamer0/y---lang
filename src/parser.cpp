@@ -92,6 +92,8 @@ Stmt *Parser::parseStmtRecovering(bool inBlock) {
 		bool sameLine = !errors.empty() && errors.back().line == e.line;
 		if (!sameLine && errors.size() < 100)
 			errors.push_back(e); // one error per line: the rest are usually echoes of the first
+		else if (!sameLine)
+			droppedErrors++;
 		synchronize(inBlock, start);
 		if (pos == start && !isAtEnd()) { // the statement could not even begin: drop its first token
 			advance();
@@ -1277,7 +1279,7 @@ Stmt *Parser::parseStmt() {
 			Token t = tokens[pos - 1];
 			Expr *value = nullptr;
 			TokenType next = peek().type;
-			if (next != TokenType::RBRACE && next != TokenType::LET &&
+			if (peek().line == t.line && next != TokenType::RBRACE && next != TokenType::LET &&
 				 next != TokenType::IF && next != TokenType::FOR &&
 				 next != TokenType::WHILE && next != TokenType::DO &&
 				 next != TokenType::BREAK && next != TokenType::CONTINUE &&

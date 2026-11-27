@@ -1,4 +1,6 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
+#include <cstring>
 #include "objects.hpp"
 #include "types.hpp"
 
@@ -8,6 +10,24 @@
 #else
 #include <dlfcn.h>
 #endif
+
+// method names per receiver type, for "did you mean" on a typo
+// shortcut: copied from the dispatch below; add a name here when a method is added
+static const std::vector<string> &methodNames(const string &kind) {
+	static const std::map<string, std::vector<string>> names = {
+		{"string", {"ascii", "capitalize", "chars", "casefold", "center", "count", "endswith", "index", "isalnum", "isalpha", "isdecimal", "islower", "isupper", "ljust", "lower", "lstrip", "rstrip", "rjust", "strip", "split", "upper", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
+		{"range", {"min", "max", "step"}},
+		{"list", {"get", "count", "index", "insert", "pop", "remove", "clear", "extend", "sum", "min", "max", "average", "shuffle", "sample", "flatten", "chunk", "rotate", "unique", "join", "fill", "MaxHeapify", "MinHeapify", "MaxHeapPop", "MinHeapPop", "MaxHeapPush", "MinHeapPush", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
+		{"set", {"add", "remove", "discard", "pop", "clear", "union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "join"}},
+		{"tuple", {"count", "index", "join", "sum", "min", "max", "average", "sample"}},
+		{"dict", {"get", "get_default", "clear", "update", "pop", "keys", "values", "items"}},
+		{"file", {"IsOpen", "Write", "Clear", "Read", "ReadLines", "Close"}},
+		{"vector", {"dimension", "magnitude", "vector_reversal", "expand", "shrink", "unitVec", "projectOnto", "dot", "cross"}},
+	};
+	static const std::vector<string> none;
+	auto it = names.find(kind);
+	return it == names.end() ? none : it->second;
+}
 
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto error = [&](const string &msg, const string &type = "RuntimeError") {
@@ -30,6 +50,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (type == "MathError")
 			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
+	};
+	auto noMethod = [&](const char *kind) {
+		LangError e = AttributeError(string(kind) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
+		string guess = closestMatch(m->method, methodNames(kind));
+		if (!guess.empty())
+			e.help("did you mean '" + guess + "'?");
+		throw e;
 	};
 	Value *targetPtr = nullptr;
 	Value tempVal;
@@ -952,7 +979,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::String(result);
 		}
-		error("Object '" + m->method + "' is not a string method", "AttributeError");
+		noMethod("string");
 	}
 	// ---------- RANGE METHODS ----------
 	if (target.type == ValueType::RANGE) {
@@ -986,8 +1013,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("step() arg is an empty range", "ValueError");
 			return Value::Int(rang->step);
 		}
-		error("Object '" + m->method + "' is not a range method",
-			"AttributeError");
+		noMethod("range");
 	}
 	// ---------------- LIST METHODS ----------------
 	if (target.type == ValueType::LIST) {
@@ -1374,7 +1400,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				[&](const Value &a, const Value &b) { return lessValue(b, a, this->env, mRes, iRes); });
 			return target;
 		}
-		error("Object '" + m->method + "' is not a list method", "AttributeError");
+		noMethod("list");
 	}
 	//--------- SET METHODS ----------
 	if (target.type == ValueType::SET) {
@@ -1555,7 +1581,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::String(res);
 		}
-		error("Object '" + m->method + "' is not a set method", "AttributeError");
+		noMethod("set");
 	}
 	//-------- TUPLE METHODS ---------
 	if (target.type == ValueType::TUPLE) {
@@ -1675,8 +1701,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			result.resize(k);
 			return Value::Tuple(result);
 		}
-		error("Object '" + m->method + "' is not a tuple method",
-			"AttributeError");
+		noMethod("tuple");
 	}
 	// -------- DICTIONARY METHODS ---------
 	if (target.type == ValueType::DICT) {
@@ -1789,8 +1814,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return this->call(callee, callArgs, modes, m->line, m->col);
 		}
-		error("Object '" + m->method + "' is not a dict method",
-			"AttributeError");
+		noMethod("dict");
 	}
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
@@ -1861,8 +1885,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			return Value::None();
 		}
-		error("Object '" + m->method + "' is not a file method",
-			"AttributeError");
+		noMethod("file");
 	}
 	//-------- VECTOR METHODS --------
 	if (target.type == ValueType::VECTOR) {
@@ -2151,9 +2174,18 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ValueError");
 			}
 		}
-		error("Object '" + m->method + "' is not a vector method",
-			"AttributeError");
+		noMethod("vector");
 	}
-	error("Type has no attribute '" + m->method + "'", "AttributeError");
+	{
+		LangError e = AttributeError(string(typeName(target.type)) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
+		for (const char *kind : {"string", "list", "dict", "set", "tuple", "range", "vector", "file"})
+			for (auto &name : methodNames(kind))
+				if (name == m->method) {
+					e.help("'" + name + "' is a " + kind + " method; this value is " + (std::strchr("aeiou", typeName(target.type)[0]) ? "an " : "a ") + typeName(target.type) + "()");
+					throw e;
+				}
+		e.help("values of this type have no methods");
+		throw e;
+	}
 	return Value::None();
 }

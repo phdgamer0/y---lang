@@ -1,0 +1,8 @@
+~ an error that only passes through a try with no matching catch is not "caught and thrown again"
+define function main(): {
+   try: {
+      throw ValueError, "passes through"
+   } catch IndexError as e do: {
+      print("never")
+   }
+}

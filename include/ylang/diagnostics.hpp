@@ -29,6 +29,8 @@ struct Diagnostic {
 // source text of an imported module, so errors inside it quote the right file
 void registerModuleSource(const string &file, const string &source);
 Diagnostic toDiagnostic(const LangError &e, bool runtime);
+// the file the program came from, so a Warning raised while it runs can be shown with its source line
+extern string diagSourceName, diagSourceText;
 // prints one diagnostic; source may be empty (compiled .ymc/.yb files have no text to quote)
 void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &source, const string &fileName);
 // "error: could not compile x.ymm (3 errors, 1 warning)"

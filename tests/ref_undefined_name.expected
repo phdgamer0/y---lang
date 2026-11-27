@@ -14,5 +14,5 @@ error[NameError]: Undefined variable 'zzz'
   = note: NameError (code -3010000): a name is not defined
   = help: declare it first: let zzz = ...
 
-Program crashed with exit code -3010000
+Program crashed: error code -3010000, process exit status 1
 rc=1

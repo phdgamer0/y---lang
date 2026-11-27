@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <cstring>
 #include <unistd.h>
 
 namespace {
@@ -45,6 +46,7 @@ string callName(const string &fn) { return fn.empty() ? "<top level>" : fn + "()
 } // namespace
 
 void registerModuleSource(const string &file, const string &source) { moduleSources()[file] = source; }
+string diagSourceName = "<input>", diagSourceText;
 
 Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 	Diagnostic d;
@@ -65,7 +67,8 @@ Diagnostic toDiagnostic(const LangError &e, bool runtime) {
 	return d;
 }
 
-void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &mainSource, const string &mainFileName) {
+void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &mainSource, const string &mainFileName) {
+	Diagnostic d = shown;
 	// an error inside an imported module quotes that module's file
 	string source = mainSource, fileName = mainFileName;
 	if (!d.file.empty()) {
@@ -74,6 +77,17 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &main
 		source = it == moduleSources().end() ? "" : it->second;
 	}
 	auto where_ = [&](const TraceEntry &t) { return location(t.file.empty() ? mainFileName : t.file, t.line, t.col); };
+	// a position past the end of the file (an unclosed block): point at the end of the last line with text
+	if (d.line > 0 && !source.empty() && sourceLine(source, d.line).empty()) {
+		int last = d.line;
+		while (last > 1 && sourceLine(source, last).find_first_not_of(" \t") == string::npos)
+			last--;
+		string t = sourceLine(source, last);
+		if (last != d.line && !t.empty()) {
+			d.line = last;
+			d.col = (int)t.size();
+		}
+	}
 	bool err = d.severity == Severity::Error;
 	const char *color = err ? RED : YELLOW;
 	out << paint(color, err ? "error" : "warning") << paint(color, "[" + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
@@ -99,7 +113,11 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &d, const string &main
 				break;
 			}
 		int len = 1;
-		if (idx < (int)text.size() && isWord(text[idx]))
+		auto isOp = [](char c) { return c && std::strchr("+-=<>!&|*/", c); };
+		if (idx < (int)text.size() && isOp(text[idx])) // `--`, `==`, `<=`: underline the whole operator
+			while (idx + len < (int)text.size() && isOp(text[idx + len]))
+				len++;
+		else if (idx < (int)text.size() && isWord(text[idx]))
 			while (idx + len < (int)text.size() && isWord(text[idx + len]))
 				len++;
 		else if (idx < (int)text.size() && (text[idx] == '"' || text[idx] == '\'')) {
@@ -177,9 +195,13 @@ string closestMatch(const string &name, const std::vector<string> &candidates) {
 		return d[a.size()][b.size()];
 	};
 	string best;
-	int bestDist = (int)name.size() / 3 + 1; // about one typo per three letters
+	// about one typo per three letters; two-letter names may differ by one
+	int bestDist = name.size() < 2 ? 0 : std::max<int>(2, (int)name.size() / 3 + 1);
 	for (const auto &c : candidates) {
 		if (c == name || c.empty())
+			continue;
+		// a typo rarely hits the first letter (`cnt` is not `int`, `MyCustomError` is not `SystemError`)
+		if (std::tolower(name[0]) != std::tolower(c[0]) && !(name.size() > 1 && c.size() > 1 && std::tolower(name[0]) == std::tolower(c[1]) && std::tolower(name[1]) == std::tolower(c[0])))
 			continue;
 		int dist = distance(name, c);
 		if (dist < bestDist) {

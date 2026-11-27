@@ -22,6 +22,25 @@ static bool isConstView(const Value &v) {
 	return false;
 }
 
+// a value as it would be written in source: strings in quotes, also inside collections
+static std::string replRepr(const Value &v) {
+	auto join = [](const std::vector<Value> &items) {
+		std::string s;
+		for (size_t i = 0; i < items.size(); i++)
+			s += (i ? ", " : "") + replRepr(items[i]);
+		return s;
+	};
+	switch (v.type) {
+	case ValueType::STRING: return "\"" + v.asString() + "\"";
+	case ValueType::LIST: return "[" + join(static_cast<ListObject *>(v.ref.get())->elements) + "]";
+	case ValueType::TUPLE: {
+		auto &e = static_cast<TupleObject *>(v.ref.get())->elements;
+		return e.empty() ? "(,)" : "(" + join(e) + (e.size() == 1 ? ",)" : ")");
+	}
+	default: return valueToString(v);
+	}
+}
+
 // AttributeError with a "did you mean" over the fields and methods the object does have
 static LangError noAttribute(const string &what, const string &name, ClassObject *cls, InstanceObject *inst, int line, int col) {
 	std::vector<string> names;
@@ -333,8 +352,9 @@ void VM::run(Chunk &chunk) {
 				OP(OP_REPL_PRINT) : {
 					{
 						Value v = pop();
-						if (printOutput /*v.type != ValueType::NOTYPE && v.type != ValueType::NONE*/) {
-							std::cout << "-> " << valueToString(v) << "\n";
+						// print(...) and other calls with no result show nothing; strings show with quotes
+						if (printOutput && v.type != ValueType::NOTYPE && v.type != ValueType::NONE) {
+							std::cout << "-> " << replRepr(v) << "\n";
 						}
 					}
 					DISPATCH();
@@ -3348,6 +3368,7 @@ void VM::run(Chunk &chunk) {
 							vector<Expr *> exprArgs(dummyArgs.begin(), dummyArgs.end());
 							MethodCallExpr mockAST(dummyObject, methodName, exprArgs);
 							mockAST.line = line;
+							mockAST.col = col;
 
 							if (!methodResolver) {
 								delete dummyObject;
@@ -3428,7 +3449,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_RETHROW) : {
 					{
 						Value errorVal = pop();
-						throwErrorValue(errorVal, line, col);
+						throwErrorValue(errorVal, line, col, true);
 					}
 					DISPATCH();
 				}
@@ -3439,7 +3460,7 @@ void VM::run(Chunk &chunk) {
 							isHandlingError = false;
 							Value err = pendingError;
 							pendingError = Value::NoType();
-							throwErrorValue(err, line, col);
+							throwErrorValue(err, line, col, true);
 						}
 						if (isReturning) {
 							isReturning = false;
@@ -3758,7 +3779,10 @@ void VM::run(Chunk &chunk) {
 				e.col = col;
 			}
 			if (e.type == "Warning" || e.type == "ImportWarning" || e.type == "RuntimeWarning" || e.type == "DeprecationWarning") {
-				std::cerr << "\033[1;36m" << e.type << ": " << e.message << "\033[0m\n";
+				if (!isCTLE) { // compile-time evaluation runs the function again later: print once
+					std::cout.flush();
+					renderDiagnostic(std::cerr, toDiagnostic(e, true), diagSourceText, diagSourceName);
+				}
 			} else {
 				// the nearest caller with a try handles it: drop the frames of the functions in between
 				size_t handlerFrame = frames.size() - 1;

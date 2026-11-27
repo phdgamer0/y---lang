@@ -5,5 +5,5 @@ error[InvalidImportError]: Module 'Math' does not export 'sqrt'
   | ^^^^^^
   = note: InvalidImportError (code -3200300): an import statement names something that is not there
 
-Program crashed with exit code -3200300
+Program crashed: error code -3200300, process exit status 1
 rc=1

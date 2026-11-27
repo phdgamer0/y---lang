@@ -1,0 +1,8 @@
+~ module used by bugfix_linter_imports.ymm: a class the linter cannot see from the importing file
+define class AppError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main(): {
+}

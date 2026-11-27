@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/diagnostics.hpp"
 #include "ylang/objects.hpp"
 #include "ylang/diagnostics.hpp"
 

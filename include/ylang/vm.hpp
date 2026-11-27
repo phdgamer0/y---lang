@@ -113,7 +113,8 @@ void markBuiltinClasses(VM &vm);
 bool classIsA(ClassObject *cls, const string &ancestor);
 Value errorInstance(const LangError &e);								// the error as a program sees it in `catch ... as e`
 bool errorValueMatches(const Value &err, const string &catchType); // `catch catchType` takes err
-[[noreturn]] void throwErrorValue(const Value &v, int line, int col);
+// passThrough: the error only travels on (no catch matched / a finally ended), it was not caught and thrown again
+[[noreturn]] void throwErrorValue(const Value &v, int line, int col, bool passThrough = false);
 // __function_names__, __variable_names__, __variable_pairs__, __parents__ of a class or instance (src/reflection.cpp)
 bool reflectProperty(const Value &obj, const string &name, Value &out);
 #endif // YLANG_VM_HPP

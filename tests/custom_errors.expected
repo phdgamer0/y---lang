@@ -17,12 +17,11 @@ NotImplementedError: later -3140000
 Error: root 1
 -3050000 -1000000 -3075000
 error[NotFound]: missing /x
-  --> custom_errors.Y:22:21
+  --> custom_errors.Y:22:21  in main()
    |
 22 |    if p === "/x": { throw NotFound("missing " + p, 404) }
    |                     ^^^^^
    = note: NotFound (code 4404) inherits HttpError -> IOError -> RuntimeError -> Error
-   = note: caught and thrown again in main() at custom_errors.Y:35
 
-Program crashed with exit code 4404
+Program crashed: error code 4404, process exit status 1
 rc=1
