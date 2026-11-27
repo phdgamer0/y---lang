@@ -394,7 +394,12 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 			throw std::runtime_error("unknown function id " + std::to_string(id) + " in .yb file");
 		Value v;
 		v.type = ValueType::FUNCTION;
-		v.ref = std::shared_ptr<HeapObject>(funcs[id]);
+		// one owner per function: a file that names the same function twice must not free it twice
+		static auto &owners = *new std::map<HeapObject *, std::weak_ptr<HeapObject>>; // never destroyed: runs after the heap is gone
+		auto &w = owners[funcs[id]];
+		v.ref = w.lock();
+		if (!v.ref)
+			w = v.ref = std::shared_ptr<HeapObject>(funcs[id]);
 		return v;
 	}
 	if (tag == "LIST")
@@ -520,9 +525,10 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 	while (std::getline(is, line)) {
 		line.erase(0, line.find_first_not_of(" \t\r\n"));
 		if (line.substr(0, 9) == ".function") {
-			int id;
+			int id = 0;
 			std::stringstream ss(line.substr(9));
-			ss >> id;
+			if (!(ss >> id) || funcs.count(id))
+				throw std::runtime_error("bad or repeated function id in line: " + line);
 			funcs[id] = new FunctionObject(std::vector<ParamSpec>(), ValueType::NOTYPE, std::vector<Expr *>(), false, std::vector<Stmt *>(), nullptr, false, nullptr);
 		}
 	}
@@ -537,9 +543,10 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 			continue;
 
 		if (line.substr(0, 9) == ".function") {
-			int id;
+			int id = 0;
 			std::stringstream ss(line.substr(9));
-			ss >> id;
+			if (!(ss >> id) || !funcs.count(id))
+				throw std::runtime_error("bad function id in line: " + line);
 			FunctionObject *f = funcs[id];
 
 			while (std::getline(is, line)) {
@@ -626,20 +633,247 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 	return mainChunk;
 }
 
-static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth);
+static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initDepth);
 
 static void verifyFunction(FunctionObject *f, std::vector<Chunk *> &seen, int depth) {
-	if (f->chunk)
-		verifyOne(f->chunk, seen, depth);
-	for (auto &p : f->params)
-		if (p.defaultChunk)
-			verifyOne(p.defaultChunk, seen, depth);
+	// a function frame starts with its parameters on the stack; a default expression sees the parameters before it
+	if (!f->chunk)
+		throw std::runtime_error("corrupt bytecode: function '" + f->name + "' has no code");
+	verifyOne(f->chunk, seen, depth, (int)f->params.size());
+	for (size_t i = 0; i < f->params.size(); i++)
+		if (f->params[i].defaultChunk)
+			verifyOne(f->params[i].defaultChunk, seen, depth, (int)i);
 	for (auto *rc : f->defaultRetChunks)
 		if (rc)
-			verifyOne(rc, seen, depth);
+			verifyOne(rc, seen, depth, 0);
 }
 
-static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth) {
+// Abstract interpretation of the stack depth over the control-flow graph of one chunk (after the operand checks).
+// Depth is exact for every instruction: operand-dependent effects (calls, BUILD_*, IMPORT, CLASS) are computed from the
+// operand. Proves: no underflow, equal depth where paths join, local slots below the depth, every jump/try/switch/loop
+// target is an instruction start, and execution never runs off the end. Handlers: the catch target of TRY_ENTER is entered
+// at depth+1 (the VM cuts the stack back to the depth at TRY_ENTER and pushes the error). Values are not typed: a
+// well-formed program given the wrong kind of value is a runtime error (checked on the VM's slow paths), not a crash.
+static void checkFlow(Chunk *c, int initDepth) {
+	const auto &code = c->code;
+	const size_t N = code.size();
+	auto bad = [&](size_t at, const std::string &why) {
+		throw std::runtime_error("corrupt bytecode at offset " + std::to_string(at) + ": " + why);
+	};
+	if (N == 0)
+		throw std::runtime_error("corrupt bytecode: empty code");
+	std::vector<uint8_t> isStart(N + 1, 0);
+	for (size_t i = 0; i < N; i += 1 + operandBytes(code, i))
+		isStart[i] = 1;
+	std::vector<int> depthAt(N, -1);
+	std::vector<size_t> work;
+	auto flow = [&](size_t from, long long to, int d) {
+		if (to < 0 || (size_t)to >= N)
+			bad(from, "execution leaves the code (jump target or fall-through past the end)");
+		if (!isStart[to])
+			bad(from, "jump into the middle of an instruction");
+		if (depthAt[to] < 0) {
+			depthAt[to] = d;
+			work.push_back(to);
+		} else if (depthAt[to] != d)
+			bad(from, "stack depth differs where paths join (" + std::to_string(depthAt[to]) + " vs " + std::to_string(d) + ")");
+	};
+	flow(0, 0, initDepth);
+	auto u16 = [&](size_t k) { return (long long)((code[k] << 8) | code[k + 1]); };
+	struct Edge {
+		long long to;
+		int depth;
+	};
+	while (!work.empty()) {
+		size_t i = work.back();
+		work.pop_back();
+		const int d = depthAt[i];
+		const OpCode op = (OpCode)code[i];
+		const size_t n = operandBytes(code, i);
+		const long long next = (long long)(i + 1 + n);
+		int pops = 0, pushes = 0, need = 0, slotAt = -1, slotSlack = 0;
+		bool falls = true;
+		std::vector<Edge> extra; // edges whose depth is given relative to the depth after the instruction when `rel`
+		bool rel = false;
+		switch (op) {
+		case OpCode::OP_CONSTANT: case OpCode::OP_CONSTANT_LONG: case OpCode::OP_TRUE: case OpCode::OP_FALSE:
+		case OpCode::OP_NONE: case OpCode::OP_NOTYPE: case OpCode::OP_GET_VAR: case OpCode::OP_REF_VAR:
+			pushes = 1;
+			break;
+		case OpCode::OP_GET_LOCAL: case OpCode::OP_REF_LOCAL:
+			pushes = 1;
+			slotAt = (int)i + 1;
+			break;
+		case OpCode::OP_SUPER:
+			pushes = 1;
+			need = 1; // reads the first slot of the frame
+			break;
+		case OpCode::OP_DEFINE_VAR: case OpCode::OP_POP: case OpCode::OP_REPL_PRINT:
+			pops = 1;
+			break;
+		case OpCode::OP_SET_VAR: case OpCode::OP_SET_FLAGS: case OpCode::OP_DEBUG_NAME: case OpCode::OP_CHECK_TYPE:
+		case OpCode::OP_JUMP_IF_FALSE: case OpCode::OP_SWITCH_TABLE:
+			need = 1;
+			break;
+		case OpCode::OP_SET_LOCAL:
+			need = 1;
+			slotAt = (int)i + 1;
+			break;
+		case OpCode::OP_SET_LOCAL_POP: case OpCode::OP_ARITH_LOCAL:
+			pops = 1;
+			slotAt = (int)i + 1;
+			break;
+		case OpCode::OP_SKIP_ITER:
+			pops = 1;
+			slotAt = (int)i + 1;
+			slotSlack = 1;
+			break;
+		case OpCode::OP_INC_LOCAL:
+		case OpCode::OP_JUMP_IF_NOT_LT:
+			slotAt = (int)i + 1;
+			break;
+		case OpCode::OP_DEEP_COPY: case OpCode::OP_SHALLOW_COPY: case OpCode::OP_REF_PROPERTY: case OpCode::OP_DELETE:
+		case OpCode::OP_NOT: case OpCode::OP_NEGATE: case OpCode::OP_BITWISE_NOT: case OpCode::OP_GET_PROPERTY:
+		case OpCode::OP_INC_PROPERTY: case OpCode::OP_LIST_TO_TUPLE: case OpCode::OP_LIST_TO_VECTOR: case OpCode::OP_TO_STREAM:
+			pops = pushes = 1;
+			break;
+		case OpCode::OP_ADD: case OpCode::OP_SUB: case OpCode::OP_MUL: case OpCode::OP_DIV: case OpCode::OP_FAST_IADD:
+		case OpCode::OP_FAST_ISUB: case OpCode::OP_FAST_IMUL: case OpCode::OP_FAST_IDIV: case OpCode::OP_FAST_FADD:
+		case OpCode::OP_FAST_FSUB: case OpCode::OP_FAST_FMUL: case OpCode::OP_FAST_FDIV: case OpCode::OP_FAST_SADD:
+		case OpCode::OP_FLOOR_DIV: case OpCode::OP_MOD: case OpCode::OP_POW: case OpCode::OP_IADD: case OpCode::OP_ISUB:
+		case OpCode::OP_IMUL: case OpCode::OP_IDIV: case OpCode::OP_IFLOOR_DIV: case OpCode::OP_IMOD: case OpCode::OP_IPOW:
+		case OpCode::OP_EQ: case OpCode::OP_NEQ: case OpCode::OP_LT: case OpCode::OP_GT: case OpCode::OP_LTE:
+		case OpCode::OP_GTE: case OpCode::OP_COLON: case OpCode::OP_STRICT_NEQ: case OpCode::OP_XOR: case OpCode::OP_IS:
+		case OpCode::OP_IS_NOT: case OpCode::OP_STRICT_EQ: case OpCode::OP_IS_IN: case OpCode::OP_IS_NOT_IN:
+		case OpCode::OP_NXOR: case OpCode::OP_NAND: case OpCode::OP_NOR: case OpCode::OP_BITWISE_AND:
+		case OpCode::OP_BITWISE_OR: case OpCode::OP_BITWISE_XOR: case OpCode::OP_BITWISE_SHL: case OpCode::OP_BITWISE_SHR:
+		case OpCode::OP_REF_INDEX: case OpCode::OP_GET_INDEX: case OpCode::OP_INC_INDEX: case OpCode::OP_SET_PROPERTY:
+			pops = 2;
+			pushes = 1;
+			break;
+		case OpCode::OP_SET_INDEX: case OpCode::OP_BUILD_RANGE: case OpCode::OP_BUILD_SLICE:
+			pops = 3;
+			pushes = 1;
+			break;
+		case OpCode::OP_DUP:
+			need = 1;
+			pushes = 1;
+			break;
+		case OpCode::OP_DUP_2:
+			need = 2;
+			pushes = 2;
+			break;
+		case OpCode::OP_UNPACK_DICT:
+			pops = 1;
+			pushes = 2;
+			break;
+		case OpCode::OP_BUILD_LIST: case OpCode::OP_BUILD_TUPLE: case OpCode::OP_BUILD_SET: case OpCode::OP_BUILD_DICT:
+		case OpCode::OP_BUILD_VECTOR: case OpCode::OP_BUILD_FSTRING:
+			pops = code[i + 1];
+			pushes = 1;
+			break;
+		case OpCode::OP_CLASS:
+			pops = code[i + 1] + 1;
+			pushes = 1;
+			break;
+		case OpCode::OP_METHOD: case OpCode::OP_CLASS_FIELD:
+			pops = 1;
+			need = 2; // the class stays below the value
+			break;
+		case OpCode::OP_LIST_APPEND: case OpCode::OP_SET_ADD: // the target sits below the comprehension's stream, index and loop variable
+			pops = 1;
+			need = 5;
+			break;
+		case OpCode::OP_DICT_SET:
+			pops = 2;
+			need = 6;
+			break;
+		case OpCode::OP_CALL: case OpCode::OP_INVOKE:
+			pops = code[i + n] + 1; // the argument count is the last operand
+			pushes = 1;
+			break;
+		case OpCode::OP_IMPORT:
+			pops = code[i + 1] + 1;
+			pushes = code[i + 1] ? code[i + 1] : 1;
+			break;
+		case OpCode::OP_CATCH:
+			need = 1;
+			pushes = 1;
+			break;
+		case OpCode::OP_DEFINE_REF:
+			pops = (OpCode)code[i + 2] == OpCode::OP_REF_INDEX ? 2 : 0;
+			break;
+		case OpCode::OP_CTLE_TICK: case OpCode::OP_SET_REF: case OpCode::OP_TRY_EXIT: case OpCode::OP_END_FINALLY:
+			break;
+		case OpCode::OP_JUMP:
+			falls = false;
+			extra.push_back({(long long)i + 3 + u16(i + 1), 0});
+			rel = true;
+			break;
+		case OpCode::OP_LOOP:
+			falls = false;
+			extra.push_back({(long long)i + 3 - u16(i + 1), 0});
+			rel = true;
+			break;
+		case OpCode::OP_POP_JUMP_IF_FALSE:
+			pops = 1;
+			extra.push_back({(long long)i + 3 + u16(i + 1), 0});
+			rel = true;
+			break;
+		case OpCode::OP_FOR_ITER: // streams..., index; a step pushes one value per stream, the end jumps with the stack as it is
+			need = code[i + 3] + 1;
+			pushes = code[i + 3];
+			extra.push_back({(long long)i + 3 + u16(i + 1), d});
+			break;
+		case OpCode::OP_RETURN:
+			pops = 1;
+			falls = false;
+			break;
+		case OpCode::OP_THROW:
+			pops = 2;
+			falls = false;
+			break;
+		case OpCode::OP_RETHROW:
+			pops = 1;
+			falls = false;
+			break;
+		case OpCode::OP_TRY_ENTER:
+			extra.push_back({(long long)i + 1 + u16(i + 1), d + 1});
+			if (u16(i + 3))
+				extra.push_back({(long long)i + 1 + u16(i + 3), d});
+			break;
+		default: // MULTI_SET, AND, OR, IN, INCREMENT, ..., ASSERT: the VM raises InternalError, nothing runs after them
+			falls = false;
+			break;
+		}
+		if (op == OpCode::OP_JUMP_IF_NOT_LT)
+			extra.push_back({next + u16(i + 3), d});
+		if (op == OpCode::OP_JUMP_IF_FALSE)
+			extra.push_back({(long long)i + 3 + u16(i + 1), d});
+		if (op == OpCode::OP_SWITCH_TABLE)
+			for (size_t k = 0; k < code[i + 2]; k++)
+				extra.push_back({(long long)(i + 3 + 2 * k) + 2 + u16(i + 3 + 2 * k), d});
+		if (d < pops || d < need)
+			bad(i, "stack underflow in " + opToMnemonic(op) + " (needs " + std::to_string(std::max(pops, need)) + " values, has " + std::to_string(d) + ")");
+		if (slotAt >= 0 && (int)code[slotAt] >= d - slotSlack)
+			bad(i, "local slot " + std::to_string((int)code[slotAt]) + " does not exist here in " + opToMnemonic(op) + " (stack has " + std::to_string(d) + ")");
+		const int nd = d - pops + pushes;
+		if (nd > 60000)
+			bad(i, "stack grows without bound");
+		for (auto &e : extra)
+			flow(i, e.to, rel ? nd : e.depth);
+		if (op == OpCode::OP_INC_LOCAL) { // the VM skips the SET_LOCAL_POP that follows
+			if (i + 3 >= N || (OpCode)code[i + 2] != OpCode::OP_SET_LOCAL_POP)
+				bad(i, "INC_LOCAL is not followed by SET_LOCAL_POP");
+			flow(i, (long long)i + 4, d);
+			continue;
+		}
+		if (falls)
+			flow(i, next, nd);
+	}
+}
+
+static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth, int initDepth) {
 	if (depth > 100)
 		throw std::runtime_error("corrupt bytecode: functions nested too deeply");
 	for (Chunk *s : seen)
@@ -659,48 +893,55 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth) {
 		size_t n = operandBytes(code, i);
 		if (n > 0 && i + n >= code.size())
 			bad(i, "instruction " + opToMnemonic(op) + " runs past the end of the code");
-		auto constIdx = [&](size_t k) {
-			if (code[k] >= c->constants.size())
-				bad(i, "constant index " + std::to_string((int)code[k]) + " out of range in " + opToMnemonic(op));
+		auto constAt = [&](size_t idx, ValueType want, bool any) {
+			if (idx >= c->constants.size())
+				bad(i, "constant index " + std::to_string(idx) + " out of range in " + opToMnemonic(op));
+			if (!any && c->constants[idx].type != want)
+				bad(i, "constant " + std::to_string(idx) + " in " + opToMnemonic(op) + " has the wrong type");
 		};
+		auto constIdx = [&](size_t k) { constAt(code[k], ValueType::NOTYPE, true); };
+		auto nameIdx = [&](size_t k) { constAt(code[k], ValueType::STRING, false); };
 		switch (op) {
 		case OpCode::OP_CONSTANT:
-		case OpCode::OP_GET_VAR:
-		case OpCode::OP_SET_VAR:
-		case OpCode::OP_DEFINE_VAR:
-		case OpCode::OP_GET_PROPERTY:
-		case OpCode::OP_SET_PROPERTY:
-		case OpCode::OP_INVOKE:
-		case OpCode::OP_IMPORT:
-		case OpCode::OP_DEBUG_NAME:
 			constIdx(i + 1);
+			break;
+		case OpCode::OP_CONSTANT_LONG:
+			constAt((code[i + 1] << 8) | code[i + 2], ValueType::NOTYPE, true);
+			break;
+		case OpCode::OP_GET_VAR: case OpCode::OP_SET_VAR: case OpCode::OP_DEFINE_VAR: case OpCode::OP_GET_PROPERTY:
+		case OpCode::OP_SET_PROPERTY: case OpCode::OP_INVOKE: case OpCode::OP_DEBUG_NAME: case OpCode::OP_REF_VAR:
+		case OpCode::OP_REF_PROPERTY: case OpCode::OP_INC_PROPERTY:
+			nameIdx(i + 1);
+			break;
+		case OpCode::OP_CLASS_FIELD:
+			nameIdx(i + 2);
+			break;
+		case OpCode::OP_DEFINE_REF: case OpCode::OP_SET_REF:
+			nameIdx(i + 1);
+			if ((OpCode)code[i + 2] == OpCode::OP_REF_VAR)
+				nameIdx(i + 3);
 			break;
 		case OpCode::OP_CHECK_TYPE:
 			if (code[i + 1] >= c->typeSpecs.size() || !c->typeSpecs[code[i + 1]])
 				bad(i, "type spec index out of range");
-			constIdx(i + 2);
+			nameIdx(i + 2);
 			break;
 		case OpCode::OP_CATCH:
 			for (size_t k = 0; k < code[i + 1]; k++)
-				constIdx(i + 2 + k);
+				nameIdx(i + 2 + k);
 			break;
-		case OpCode::OP_JUMP:
-		case OpCode::OP_JUMP_IF_FALSE:
-		case OpCode::OP_POP_JUMP_IF_FALSE: {
-			size_t target = i + 3 + ((code[i + 1] << 8) | code[i + 2]);
-			if (target > code.size())
-				bad(i, "jump target outside the code");
+		case OpCode::OP_JUMP_IF_NOT_LT:
+			constAt(code[i + 2], ValueType::INT, false);
 			break;
-		}
-		case OpCode::OP_LOOP:
-			if (i + 3 < (size_t)((code[i + 1] << 8) | code[i + 2]))
-				bad(i, "loop target before the start of the code");
+		case OpCode::OP_SWITCH_TABLE:
+			constAt(code[i + 1], ValueType::INT, false);
 			break;
 		default:
 			break;
 		}
 		i += 1 + n;
 	}
+	checkFlow(c, initDepth);
 	for (const Value &v : c->constants)
 		if (v.type == ValueType::FUNCTION && v.ref)
 			verifyFunction(static_cast<FunctionObject *>(v.ref.get()), seen, depth + 1);
@@ -708,5 +949,5 @@ static void verifyOne(Chunk *c, std::vector<Chunk *> &seen, int depth) {
 
 void verifyChunk(Chunk *chunk) {
 	std::vector<Chunk *> seen;
-	verifyOne(chunk, seen, 0);
+	verifyOne(chunk, seen, 0, 0);
 }

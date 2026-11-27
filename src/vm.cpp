@@ -606,6 +606,8 @@ void VM::run(Chunk &chunk) {
 						if (classVal.type != ValueType::CLASS)
 							throw RuntimeError("Cannot define method on non-class",
 								line, col);
+						if (funcVal.type != ValueType::FUNCTION)
+							throw RuntimeError("A method must be a function", line, col);
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
