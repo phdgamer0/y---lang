@@ -176,6 +176,9 @@ struct ElemVec : std::vector<Value> {
 	ElemVec() = default;
 	ElemVec(const Base &v) : Base(v) {}
 	ElemVec(const ElemVec &o) : Base(o) {}
+	// moving must really empty the source: the GC breaks cycles by moving a list's elements out of it
+	ElemVec(ElemVec &&o) noexcept : Base(std::move(static_cast<Base &>(o))) { o.gen++; }
+	ElemVec &operator=(ElemVec &&o) noexcept { Base::operator=(std::move(static_cast<Base &>(o))); gen++; o.gen++; return *this; }
 	ElemVec &operator=(const ElemVec &o) { Base::operator=(o); gen++; return *this; }
 	ElemVec &operator=(const Base &v) { Base::operator=(v); gen++; return *this; }
 	ElemVec &operator=(Base &&v) { Base::operator=(std::move(v)); gen++; return *this; }
