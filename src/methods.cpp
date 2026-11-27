@@ -1823,7 +1823,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// ------------------ FILE METHODS ------------------
 	if (target.type == ValueType::FILE) {
 		auto *f = static_cast<FileObject *>(target.ref.get());
-		if (!f->isOpen && m->method != "IsOpen")
+		if (!f->isOpen && m->method != "IsOpen" && m->method != "Close") // closing twice is harmless
 			throw FileClosedError("Cannot perform operation on closed file",
 				m->line, m->col);
 		if (m->method == "IsOpen") {
@@ -1837,8 +1837,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ArgumentError");
 			string msg = valueToString(eval(m->args[0]));
 			bool replace = false;
-			if (m->args.size() == 2)
-				replace = eval(m->args[1]).asBool();
+			if (m->args.size() == 2) {
+				Value r = eval(m->args[1]);
+				if (r.type != ValueType::BOOL)
+					throw TypeError("Write() replace flag must be a bool", m->line, m->col);
+				replace = r.asBool();
+			}
 			if (replace)
 				f->Reset(); // replace means the old contents go, not just the first bytes
 			f->stream.clear();
@@ -1865,9 +1869,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "ReadLines") {
 			bool includeN = false;
-			if (m->args.size() == 1)
-				includeN = eval(m->args[0]).asBool();
-			else if (m->args.size() > 1)
+			if (m->args.size() == 1) {
+				Value r = eval(m->args[0]);
+				if (r.type != ValueType::BOOL)
+					throw TypeError("ReadLines() flag must be a bool", m->line, m->col);
+				includeN = r.asBool();
+			} else if (m->args.size() > 1)
 				error("ReadLines() takes optional boolean", "ArgumentError");
 			f->stream.clear();
 			f->stream.seekg(0, std::ios::beg);

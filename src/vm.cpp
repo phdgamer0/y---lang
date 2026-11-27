@@ -1217,7 +1217,8 @@ void VM::run(Chunk &chunk) {
 									.help(priv ? "only methods of '" + ctorOwner->name + "' can call it" : "only '" + ctorOwner->name + "' and its subclasses can call it");
 							}
 							if (!ctorOwner && argCount > 0)
-								throw TooManyArgumentsError("'" + cls->name + "' has no __construct__, so it takes no arguments (got " + std::to_string(argCount) + ")", line, col);
+								throw TooManyArgumentsError("'" + cls->name + "' has no __construct__, so it takes no arguments (got " + std::to_string(argCount) + ")", line, col)
+									.help(cls->staticFields.empty() ? "give the class a __construct__ to accept arguments" : "'" + cls->name + "' is a module: call its functions as " + cls->name + ".Name(...), not as a constructor");
 							if (cls->hasFieldInit || cls->inheritsFieldInit) // body-level `let self.x` of classes that have no constructor of their own
 								for (auto it = cls->mro.rbegin(); it != cls->mro.rend(); ++it) {
 									auto fi = (*it)->methods.find("__fields__");
@@ -1286,6 +1287,7 @@ void VM::run(Chunk &chunk) {
 						std::string libName = pop().asString();
 						Value moduleResult;
 						bool isStar = (count == 1 && symbols[0] == "*");
+						bool isFile = libName.length() > 4 && libName.substr(libName.length() - 4) == ".ymm";
 						if (libName.length() > 4 && libName.substr(libName.length() - 4) == ".ymm") {
 							namespace fs = std::filesystem;
 							fs::path p(libName);
@@ -1364,14 +1366,22 @@ void VM::run(Chunk &chunk) {
 								loadedModules.push_back(info);
 								mod = info;
 							}
-							auto exportDict = std::make_shared<DictObject>();
+							if (mod->exportVal.type != ValueType::DICT) {
+								auto exportDict = std::make_shared<DictObject>();
+								for (const auto &[key, var] : mod->env->vars)
+									exportDict->items[Value::String(key)] = var.value;
+								mod->exportVal = Value::Dict(exportDict->items);
+								auto *md = static_cast<DictObject *>(mod->exportVal.ref.get());
+								md->isModule = true;
+								mod->exportVal.isConst = true;
+							}
+							moduleResult = mod->exportVal;
 							for (const auto &[key, var] : mod->env->vars) {
-								exportDict->items[Value::String(key)] = var.value;
 								if (isStar && !globals->exists(key))
 									globals->set(key, var.value, var.isLocked, var.isConst);
+								else if (!isStar && var.isConst && !globals->exists(key) && std::find(symbols.begin(), symbols.end(), key) != symbols.end())
+									globals->set(key, var.value, var.isLocked, true); // a named const import stays const
 							}
-							moduleResult = Value::Dict(exportDict->items);
-							static_cast<DictObject *>(moduleResult.ref.get())->isModule = true;
 						} else {
 							if (this->importResolver) {
 								try {
@@ -1406,9 +1416,18 @@ void VM::run(Chunk &chunk) {
 										if (d->items.count(k))
 											return d->items.at(k);
 									}
-									if (globals->exists(key))
+									if (!isFile && globals->exists(key)) // built-in modules define their symbols in globals
 										return globals->get(key);
-									throw InvalidImportError("Module '" + libName + "' does not export '" + key + "'", line, col);
+									auto err = InvalidImportError("Module '" + libName + "' does not export '" + key + "'", line, col);
+									if (moduleResult.type == ValueType::DICT) {
+										std::vector<std::string> names;
+										for (auto &kv : static_cast<DictObject *>(moduleResult.ref.get())->items)
+											names.push_back(kv.first.asString());
+										string near = closestMatch(key, names);
+										if (!near.empty())
+											err.help("did you mean '" + near + "'?");
+									}
+									throw err;
 								};
 								for (const auto &sym : symbols)
 									stack.push_back(findVal(sym));

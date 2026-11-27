@@ -1070,6 +1070,7 @@ struct Chunk;
 struct ModuleInfo {
 	std::shared_ptr<Env> env;
 	string file, absPath, source;
+	Value exportVal; // the dict `import "f.ymm"` gives; built once so repeated imports share it
 };
 inline std::shared_ptr<Env> builtinEnv; // print, Error, ...: what every module's globals sit on top of
 inline std::shared_ptr<ModuleInfo> currentLoadingModule; // set while a module is being compiled

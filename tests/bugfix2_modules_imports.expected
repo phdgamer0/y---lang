@@ -1,0 +1,10 @@
+2.0 3.0 2.0
+4 6
+ConstError Cannot assign to const variable 'SIDES'
+ConstError Cannot modify a const value
+ConstError Cannot change property 'extra' of a const object
+ConstError Cannot assign to const variable 'bugfix2_modules_geo'
+1
+InvalidImportError Module 'bugfix2_modules_geo.Y' does not export 'Nope'
+Program finished successfully in X seconds with code 0
+rc=0

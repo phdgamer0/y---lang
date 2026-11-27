@@ -2653,6 +2653,9 @@ bool Interpreter::isGlobalAllowed(Stmt *s) {
 
 void Interpreter::resolveImport(std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 	if (this->modules.count(lib)) {
+		// importing the same module again is a no-op (its name is a constant)
+		if (sym.empty() && targetEnv->existsLocal(lib) && targetEnv->vars.at(lib).isConst)
+			return;
 		this->modules[lib](targetEnv, sym);
 		return;
 	}

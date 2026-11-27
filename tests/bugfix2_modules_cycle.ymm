@@ -1,0 +1,2 @@
+import "bugfix2_modules_even.ymm"
+define function main(): { }

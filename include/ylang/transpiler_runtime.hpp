@@ -98,7 +98,7 @@ inline int __y_report_uncaught() {
     LangError e = __y_current_error();
     std::cout.flush();
     renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
-    std::cerr << "Program crashed with exit code " << e.code << "\n";
+    std::cerr << "Program crashed: error code " << e.code << ", process exit status 1\n";
     return 1;
 }
 
@@ -716,10 +716,17 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
 inline VM transpiled_vm;
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) obj = *obj.get_ptr_safe();
+    if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
+        auto *cls = static_cast<ClassObject *>(obj.ref.get());
+        auto it = cls->staticFields.find(method);
+        if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
+            return static_cast<NativeFunctionObject *>(it->second.ref.get())->func(args, 0, 0);
+    }
     std::vector<ValueExpr*> dummyArgs;
     for (auto& arg : args) dummyArgs.push_back(new ValueExpr(arg));
     ValueExpr* dummyObject = new ValueExpr(obj);

@@ -167,7 +167,7 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 				continue;
 			}
 			size_t j = i;
-			while (j + 1 < d.trace.size() && d.trace[j + 1].function == d.trace[i].function && d.trace[j + 1].line == d.trace[i].line)
+			while (j + 1 < d.trace.size() && d.trace[j + 1].function == d.trace[i].function && d.trace[j + 1].line == d.trace[i].line && d.trace[j + 1].file == d.trace[i].file)
 				j++;
 			out << pad << "     " << callName(d.trace[i].function) << paint(DIM, " at " + where_(d.trace[i]));
 			if (j > i)

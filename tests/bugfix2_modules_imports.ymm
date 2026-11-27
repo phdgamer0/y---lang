@@ -1,0 +1,30 @@
+import Math
+import Math
+import SIDES, area from "bugfix2_modules_geo.ymm"
+import "bugfix2_modules_geo.ymm"
+import "bugfix2_modules_geo.ymm"
+
+define function f(): {
+   import Math
+   return Math.Sqrt(4)
+}
+define function g(): {
+   import Math
+   return Math.Sqrt(9)
+}
+define function missing(): {
+   import Nope from "bugfix2_modules_geo.ymm"
+}
+define function main(): {
+   ~ importing a built-in module again is harmless, also inside functions
+   print(f(), g(), f())
+   ~ named const imports and the module dict are constants
+   print(SIDES, area(2, 3))
+   try: { SIDES = 5 } catch ConstError as e do: { print("ConstError", e.message) }
+   try: { bugfix2_modules_geo["count"] = 5 } catch ConstError as e do: { print("ConstError", e.message) }
+   try: { bugfix2_modules_geo.extra = 1 } catch ConstError as e do: { print("ConstError", e.message) }
+   try: { bugfix2_modules_geo = 1 } catch ConstError as e do: { print("ConstError", e.message) }
+   print(bugfix2_modules_geo["count"])
+   ~ a name the module does not export is an error even if the importer has that global
+   try: { missing() } catch InvalidImportError as e do: { print("InvalidImportError", e.message) }
+}

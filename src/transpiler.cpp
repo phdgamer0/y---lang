@@ -2528,6 +2528,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		if (!isBuiltinModule || !isBuiltinModule(imp->libName))
 			unsupportedAt("import of '" + imp->libName + "' (only built-in modules)", s->line, s->col);
 		output += "    // import " + imp->libName + ": built-in module\n";
+		output += "    y_transpile_interp->resolveImport(" + cppStr(imp->libName) + ", {";
+		for (size_t i = 0; i < imp->symbols.size(); i++)
+			output += (i ? ", " : "") + cppStr(imp->symbols[i]);
+		output += "}, y_transpile_globals);\n";
 		break;
 	}
 	case StmtType::DELETE:
@@ -2558,6 +2562,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    __y_script_name = " << cppStr(scriptName + ".ymm") << ";\n";
 	ss << "    try {\n";
 	ss << "    Interpreter transpiled_interp;\n";
+	ss << "    y_transpile_interp = &transpiled_interp;\n";
 	ss << "    y_transpile_globals = transpiled_interp.env;\n";
 	ss << "    transpiled_vm.globals = y_transpile_globals;\n";
 	ss << "    transpiled_vm.methodResolver = [&](MethodCallExpr *m) { return transpiled_interp.Resolve_methods(m); };\n";
@@ -2567,19 +2572,19 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << output;
 
 	if (hasUserMain) {
-		// same as the VM: main() gets nothing, main(*a) a tuple, main(a, b) one string per parameter
+		// same as the VM: main() gets nothing, main(*a) a tuple (script path first), main(a) a list of the words after it
 		const auto &params = userFunctions["main"].params;
 		if (params.empty()) {
 			ss << "    y_user_main();\n";
 		} else if (params[0].isVariadic) {
 			ss << "    std::vector<Value> args_vec;\n";
-			ss << "    for (int i = 0; i < argc; i++) args_vec.push_back(Value::String(argv[i]));\n";
+			ss << "    args_vec.push_back(Value::String(" << cppStr(scriptName + ".ymm") << "));\n";
+			ss << "    for (int i = 1; i < argc; i++) args_vec.push_back(Value::String(argv[i]));\n";
 			ss << "    y_user_main(Value::Tuple(args_vec));\n";
 		} else {
-			ss << "    y_user_main(";
-			for (size_t i = 0; i < params.size(); i++)
-				ss << (i ? ", " : "") << (i == 0 ? "Value::String(" + cppStr(scriptName + ".ymm") + ")" : "(" + std::to_string(i) + " < argc ? Value::String(argv[" + std::to_string(i) + "]) : Value::None())");
-			ss << ");\n";
+			ss << "    std::vector<Value> args_vec;\n";
+			ss << "    for (int i = 1; i < argc; i++) args_vec.push_back(Value::String(argv[i]));\n";
+			ss << "    y_user_main(Value::List(args_vec));\n";
 		}
 	}
 
