@@ -213,8 +213,9 @@ How to fix:
 Indent consistently for readability (4 spaces here), and keep every `{` matched by a
 `}`; that is what the compiler checks.
     define function main(): {
-        if true: {
-            println(1)
+        let n = 1
+        if n > 0: {
+            println(n)
         }
     }
 
@@ -237,7 +238,7 @@ Remove the character. Put each statement on its own line, and put non-ASCII text
 a string literal.
     define function main(): {
         let x = 1
-        println("cafe")
+        println(x)
     }
 
 To catch it: try: { ... } catch UnexpectedTokenError as e do: { ... }
@@ -538,7 +539,7 @@ Check the value before using it, or catch the error and use a fallback:
         try: {
             println(int("12abc"))
         } catch ValueError as e do: {
-            println("not a number")
+            println(e.message)
         }
     }
 
@@ -608,7 +609,7 @@ external data:
         try: {
             throw EncodingError, "bad bytes"
         } catch EncodingError as e do: {
-            println("skipping bad input")
+            println(e.message)
         }
     }
 
@@ -647,6 +648,7 @@ Example:
     define function main(): {
         let t = (1, 2, 3)
         t[0] = 9
+        println(t)
     }
 
 ymm says: Tuple object does not support item assignment
@@ -658,6 +660,7 @@ Use a list when the elements change, or build a new tuple:
         xs[0] = 9
         let t = (9, 2, 3)
         println(xs)
+        println(t)
     }
 
 To catch it: try: { ... } catch MutationError as e do: { ... }
@@ -709,7 +712,7 @@ or a dict:
         try: {
             println(d["b"])
         } catch LookupError as e do: {
-            println("missing")
+            println(e.message)
         }
     }
 
@@ -1013,7 +1016,7 @@ missing file is normal.
         try: {
             println(Os.FileSize("data.txt"))
         } catch IOError as e do: {
-            println("cannot read data.txt")
+            println(e.message)
         }
     }
 
@@ -1103,7 +1106,10 @@ ymm says: Cannot perform operation on closed file
 
 How to fix:
 Close the file after the last use, or open it again:
+    import FileStream
+    import Os
     define function main(): {
+        Os.Make(".", "tmp_out.txt")
         let f = FileStream.Open("tmp_out.txt")
         f.Write("x")
         f.Close()
@@ -1126,9 +1132,9 @@ How to fix:
 Check the inputs of the computation, or catch MathError around it:
     define function main(): {
         try: {
-            println(10 / 0)
+            println(10 / int("0"))
         } catch MathError as e do: {
-            println("cannot compute")
+            println(e.message)
         }
     }
 
@@ -1214,6 +1220,7 @@ ymm says: log of a non-positive number
 
 How to fix:
 Check the argument first:
+    import Math
     define function safe_log(x): {
         if x <= 0: { throw DomainError, "x must be positive" }
         return Math.Log(x)
@@ -1425,7 +1432,7 @@ warning:
             let xs = [1, 2, 3]
             xs.resize(1)
         } catch DeprecationWarning as w do: {
-            println("shrunk")
+            println(w.message)
         }
     }
 
@@ -1501,7 +1508,7 @@ Example:
         println(totl)
     }
 
-ymm says: 'totl' is not defined   (help: did you mean 'total'?)
+ymm says: 'totl' is not defined
 
 How to fix:
 Correct the spelling or declare the name before the line that uses it. When a close name
@@ -1632,8 +1639,7 @@ Example:
     }
     define function main(): { println(f()) }
 
-ymm says:
-    this code never runs   (help: the 'return' on line 2 always leaves the block first)
+ymm says: this code never runs
 
 How to fix:
 Delete the dead lines, or move them before the statement that leaves the block:
@@ -1701,9 +1707,7 @@ Example:
     define function f(): { return 2 }
     define function main(): { println(f()) }
 
-ymm says:
-    'f' is defined twice with the same parameters   (help: the earlier definition on
-    line 1 is silently replaced)
+ymm says: 'f' is defined twice with the same parameters
 
 How to fix:
 Remove one of them, rename it, or give it different parameters (an overload):
@@ -1736,9 +1740,7 @@ Example:
         try: { println(1) } catch ValuError as e do: { println(e) }
     }
 
-ymm says:
-    'ValuError' is not an error type, so this catch never matches it   (help: did you
-    mean 'ValueError'?)
+ymm says: 'ValuError' is not an error type, so this catch never matches it
 
 How to fix:
 Spell the type correctly, or define a class that inherits Error:
@@ -1761,9 +1763,7 @@ Example:
         catch ValueError do: { println("b") }
     }
 
-ymm says:
-    'catch ValueError' can never run   (help: an earlier 'catch RuntimeError' already
-    takes every ValueError)
+ymm says: 'catch ValueError' can never run
 
 How to fix:
 Put the more specific catch first:
@@ -1807,9 +1807,7 @@ Example:
         println(x)
     }
 
-ymm says:
-    this expression has no effect   (help: the result of this operation is never used;
-    did you mean to assign it, or to compare in an if?)
+ymm says: this expression has no effect
 
 How to fix:
 Use the value or remove the line:
@@ -1854,6 +1852,8 @@ Example:
         if x == 5: { println("five") }
     }
 
+ymm says: `==` compares truthiness, not values
+
 How to fix:
 Use the strict operators. `ymm fix file.ymm` applies the rewrite:
     define function main(): {
@@ -1875,6 +1875,8 @@ Example:
         let b = 1
         if a > 1 && b < 2: { println("both") }
     }
+
+ymm says: `&&` is the bitwise operator
 
 How to fix:
 Use the logical operators. `ymm fix file.ymm` applies the rewrite:
@@ -1898,6 +1900,8 @@ Example:
         println(0 < x < 10)
     }
 
+ymm says: a chained comparison does not test a range
+
 How to fix:
 Write both comparisons and join them with a logical `&` (or `and`):
     define function main(): {
@@ -1915,11 +1919,14 @@ Example:
         println(x === 0.3)
     }
 
+ymm says: exact comparison with the float 0.3
+
 How to fix:
 Compare with a tolerance:
+    import Math
     define function main(): {
         let x = 0.1 + 0.2
-        println(abs(x - 0.3) < 0.000001)
+        println(Math.Abs(x - 0.3) < 0.000001)
     }
 
 False alarm: Comparing with a value you stored without any calculation (`let x = 0.5`)
@@ -1935,7 +1942,10 @@ Example:
         let s = "abc"
         let t = s.upper()
         println(s)
+        println(t)
     }
+
+ymm says: 'upper' also changes 's' itself
 
 How to fix:
 Work on a copy: `$` makes a deep copy. `ymm fix file.ymm` inserts it. The copy has to be
@@ -1960,6 +1970,8 @@ Example:
         length(xs)
     }
 
+ymm says: the result of length() is thrown away
+
 How to fix:
 Store or print the value:
     define function main(): {
@@ -1975,6 +1987,8 @@ Example:
     define function main(): {
         println(area(2, 3))
     }
+
+ymm says: parameter 'h' is never read
 
 How to fix:
 Remove the parameter and update the callers, or use it. Start the name with `_` if it
@@ -1992,6 +2006,8 @@ Example:
     define function main(): {
         println(1)
     }
+
+ymm says: 'Math' is imported but never used
 
 How to fix:
 Delete the import, or use it:
@@ -2018,6 +2034,8 @@ Example:
         println(n)
     }
 
+ymm says: 'n' hides the variable of the same name
+
 How to fix:
 Assign to the outer variable, or give the inner one another name:
     define function main(): {
@@ -2040,6 +2058,8 @@ Example:
         if n > 2: { }
     }
 
+ymm says: this if has an empty body
+
 How to fix:
 Fill in the body or remove the statement. For a deliberate placeholder in a function,
 throw NotImplementedError so a call is not silent:
@@ -2058,6 +2078,8 @@ Example:
         elif n === 1: { println("b") }
     }
 
+ymm says: this elif repeats an earlier condition of the chain
+
 How to fix:
 Correct the condition of the second branch:
     define function main(): {
@@ -2075,6 +2097,8 @@ Example:
         println(d)
     }
 
+ymm says: key "a" appears twice in this literal
+
 How to fix:
 Remove the repeated key or correct its name:
     define function main(): {
@@ -2090,6 +2114,8 @@ Example:
         let x = 10
         println(x / 0)
     }
+
+ymm says: division by zero
 
 How to fix:
 Use the real divisor. If the divisor is a variable that can be zero, test it first:
@@ -2107,6 +2133,8 @@ Example:
         let ok = true
         if ok == true: { println("yes") }
     }
+
+ymm says: comparing with a boolean literal adds nothing
 
 How to fix:
 Use the value itself, and `!` for the negation:
@@ -2126,6 +2154,8 @@ Example:
         println(1)
     }
 
+ymm says: this assert can never fail
+
 How to fix:
 Assert the real condition, or remove the line:
     define function main(): {
@@ -2137,20 +2167,21 @@ Assert the real condition, or remove the line:
 False alarm: An `assert false` always fails and is not reported; it marks a place that
 must not be reached.
 )TXT"},
-		{"inconsistent-return", R"TXT(Some returns of a function give a value and some give none (`return` alone, or falling
-off the end). The caller sometimes gets None and must test for it.
+		{"inconsistent-return", R"TXT(Some returns of a function give a value and some give none (a bare `return`). The caller
+sometimes gets None and must test for it. ymm points at the bare return.
 
 Example:
     define function sign(n): {
         if n > 0: { return 1 }
-        if n < 0: { return -1 }
+        return
     }
+
+ymm says: this `return` gives no value, but other returns of the function do
 
 How to fix:
 Return a value on every path:
     define function sign(n): {
         if n > 0: { return 1 }
-        if n < 0: { return -1 }
         return 0
     }
 
@@ -2173,6 +2204,8 @@ Example:
         println(f())
     }
 
+ymm says: a return inside finally discards any error on its way out
+
 How to fix:
 Move the return out of finally; use finally only for cleanup:
     define function f(): {
@@ -2191,7 +2224,7 @@ goes past the loop. ymm reports it when no statement of the body can exit it.
 Example:
     define function main(): {
         let n = 0
-        while true: {
+        while true do: {
             n += 1
         }
     }
@@ -2200,7 +2233,7 @@ How to fix:
 Add a condition or a break:
     define function main(): {
         let n = 0
-        while true: {
+        while true do: {
             n += 1
             if n > 10: { break }
         }
@@ -2219,6 +2252,8 @@ Example:
         println(add(1))
     }
 
+ymm says: 'add' is called with 1 argument, but it takes 2
+
 How to fix:
 Pass the right number of arguments, or add a default value to the parameter:
     define function add(a, b = 0): { return a + b }
@@ -2228,9 +2263,10 @@ prefix, and often a sign that the field was forgotten.
 
 Example:
     define function main(): {
-        let n = 3
-        println(f"n is")
+        println(f"n is three")
     }
+
+ymm says: this f-string has no `{...}` field
 
 How to fix:
 Remove the `f` (`ymm fix file.ymm` does it), or add the field:
@@ -2256,17 +2292,14 @@ Example:
         #private:
     }
 
+ymm says: this constructor never calls the constructor of 'Base'
+
 How to fix:
 Call the parent's constructor first:
-    define class Kid: inherits Base: {
-        #public:
-            define function __construct__(): {
-                super().__construct__()
-                let self.y = 2
-            }
-        #protected:
-        #private:
-    }
+        define function __construct__(): {
+            super().__construct__()
+            let self.y = 2
+        }
 
 False alarm: A parent with no constructor, or one that needs no setup, can be skipped.
 )TXT"},
@@ -2279,6 +2312,8 @@ Example:
         n = 2
         println(n)
     }
+
+ymm says: 'n' is const and cannot be assigned
 
 How to fix:
 Drop `const` if the value must change, or use a new name:
@@ -2301,6 +2336,8 @@ Example:
         println(xs)
     }
 
+ymm says: the loop variable 'x' is overwritten
+
 How to fix:
 To change the elements make the loop variable a reference with `@`:
     define function main(): {
@@ -2322,6 +2359,8 @@ Example:
         println(r)
     }
 
+ymm says: both results of this conditional expression are the same
+
 How to fix:
 Correct the branch, or drop the condition:
     define function main(): {
@@ -2337,6 +2376,8 @@ Example:
     define function main(): {
         for i in 5..1 do: { println(i) }
     }
+
+ymm says: this range is empty
 
 How to fix:
 Write the bounds in order (start below end):
