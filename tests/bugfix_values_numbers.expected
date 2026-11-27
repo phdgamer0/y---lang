@@ -1,0 +1,64 @@
+2.0 2.5 0.30000000000000004 0.3333333333333333 1.4142135623730951 1000000.0 0.00001
+2.5 2.0 x1.5 2.5 3.0
+[1.5, 2.0] (1.0, 2.5) {"k" : 2.0}
+2.5 float 3.0 float 4.0 1.5
+42 -7 5 2 1
+ValueError
+ValueError
+ValueError
+ValueError
+ValueError
+ValueError
+ValueError
+false true false true false true
+123456789012345678901234567891
+{"k" : [1]} {:} [1..3] [1, "a"] (1, 2) {1, 2}
+[1, 2] ["a", "b", "c"] [4, 5] ["a"] [1, 2, 3] [3]
+("a", "b") ("a",) {"a"}
+{"k" : 5} {"k" : 5} {"k" : 5}
+[1.5, "x", None]
+9 3 5 1 9
+9 2 8 2 c 5 1
+ValueError
+ArgumentError
+ArgumentError
+ArgumentError
+6 3.5 10 2 6
+0.5 0.25 -0.5 0.001
+DivisionByZeroError
+DivisionByZeroError
+DivisionByZeroError
+DivisionByZeroError
+-4 1 -4 -1 -4 0.5 1 2 -2 0
+3.5 3 -4 1
+2 2 3 0 1.5 true false false false
+true false
+atrue n1 abab ab
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+-1 -5 -2.5
+1e+29 3.333333333333333e+29 100.0 100000000000000000000000000000 1 142857142857142857142857142857
+1.1805916207174113e+21 1e+30 1.5e+30 1e+30 true false false false
+1e+30 -1e+30 float
+true false true true true
+true false true false false true true
+-142857142857142857142857142858 6 -142857142857142857142857142858 -6 true
+DivisionByZeroError
+DivisionByZeroError
+DivisionByZeroError
+DivisionByZeroError
+TypeError
+1000000000000000000000000000000 5 1000000000000000000000000000000
+-9223372036854775808 4611686018427387904 9223372036854775808
+Program finished successfully in X seconds with code 0
+rc=0

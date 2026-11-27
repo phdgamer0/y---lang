@@ -9,10 +9,56 @@
 #include <dlfcn.h>
 #endif
 
+// whole text must be one integer (surrounding blanks allowed): "12abc", "1.9" and "" are not
+static bool parseWholeInt(const std::string &text, Value &out) {
+	size_t b = text.find_first_not_of(" \t\n\r\v\f");
+	if (b == std::string::npos)
+		return false;
+	size_t e = text.find_last_not_of(" \t\n\r\v\f") + 1;
+	std::string t = text.substr(b, e - b);
+	bool neg = t[0] == '-';
+	if (t[0] == '-' || t[0] == '+')
+		t.erase(0, 1);
+	if (t.empty() || t.find_first_not_of("0123456789") != std::string::npos)
+		return false;
+	try {
+		out = Value::Int(std::stoll((neg ? "-" : "") + t));
+		return true;
+	} catch (...) {
+	}
+	BigIntObject res(0), ten(10);
+	for (char ch : t)
+		res = (res * ten) + BigIntObject(ch - '0');
+	res.isNegative = neg;
+	out = Value::BigInt(std::make_shared<BigIntObject>(res));
+	return true;
+}
+
+static bool parseWholeFloat(const std::string &text, double &out) {
+	size_t b = text.find_first_not_of(" \t\n\r\v\f");
+	if (b == std::string::npos)
+		return false;
+	size_t e = text.find_last_not_of(" \t\n\r\v\f") + 1;
+	std::string t = text.substr(b, e - b);
+	if (t.find_first_of("xXpP") != std::string::npos) // no hex floats
+		return false;
+	char *end = nullptr;
+	out = std::strtod(t.c_str(), &end);
+	return end == t.c_str() + t.size();
+}
+
+// keyword arguments (`f(a = 1)`) reach natives as pair objects; built-ins take none
+static void rejectKeywordArgs(const char *fn, const vector<Value> &args, int l, int c) {
+	for (const auto &a : args)
+		if (a.type == ValueType::PAIRED)
+			throw ArgumentError(std::string(fn) + "() does not take keyword arguments", l, c);
+}
+
 void Interpreter::registerBuiltins() {
 
 	// ========= CASTING ==========
 	env->set("exit", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("exit", args, l, c);
 		if (args.size() > 1) {
 			throw ArgumentError("exit() takes 1 or 0 argumnet, (exit code)", l, c);
 		}
@@ -21,6 +67,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("int", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("int", args, l, c);
 		if (args.empty())
 			return Value::Int(0);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -55,36 +102,17 @@ void Interpreter::registerBuiltins() {
 			return Value::BigInt(std::make_shared<BigIntObject>(res));
 		}
 		if (v.type == ValueType::STRING) {
-			string s = v.asString();
-			if (s == "inf") {
-				return Value::Float(std::numeric_limits<double>::infinity());
-			}
-			try {
-				return Value::Int(std::stoll(s));
-			} catch (...) {
-				bool neg = false;
-				if (!s.empty() && s[0] == '-') {
-					neg = true;
-					s = s.substr(1);
-				}
-				BigIntObject res(0);
-				BigIntObject ten(10);
-				for (char ch : s) {
-					if (ch >= '0' && ch <= '9')
-						res = (res * ten) + BigIntObject(ch - '0');
-					else
-						throw ValueError(
-							"Invalid literal for int(): " + v.asString(), l, c);
-				}
-				res.isNegative = neg;
-				return Value::BigInt(std::make_shared<BigIntObject>(res));
-			}
+			Value parsed;
+			if (!parseWholeInt(v.asString(), parsed))
+				throw ValueError("Invalid literal for int(): '" + v.asString() + "'", l, c);
+			return parsed;
 		}
 		throw TypeError("Cannot cast '" + valueToString(v) + "' to int", l,
 			c);
 	}),
 		false);
 	env->set("float", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("float", args, l, c);
 		if (args.empty())
 			return Value::Float(0.0, false);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -103,19 +131,24 @@ void Interpreter::registerBuiltins() {
 			return Value::Float(v.asInt());
 		if (v.type == ValueType::BOOL)
 			return Value::Float(v.asBool() ? 1.0 : 0.0);
-		if (v.type == ValueType::STRING && isdecimal_str(v.asString())) {
-			try {
-				return Value::Int(std::stof(v.asString()));
-			} catch (...) {
-				throw ValueError("ValueError: String too large for float",
-					l, c);
-			}
+		if (v.type == ValueType::BIGINT) {
+			double d = v.asFloat();
+			if (std::isinf(d))
+				throw ValueError("int too large to convert to float", l, c);
+			return Value::Float(d);
+		}
+		if (v.type == ValueType::STRING) {
+			double d;
+			if (!parseWholeFloat(v.asString(), d))
+				throw ValueError("Could not convert string to float: '" + v.asString() + "'", l, c);
+			return Value::Float(d);
 		}
 		throw TypeError(
 			"Cannot cast '" + valueToString(v) + "' to float", l, c);
 	}),
 		false);
 	env->set("bool", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("bool", args, l, c);
 		if (args.empty())
 			return Value::Bool(false);
 		auto mRes = [this](MethodCallExpr *m) {
@@ -128,10 +161,13 @@ void Interpreter::registerBuiltins() {
 		if (dunder.first)
 			return dunder.second;
 		Value v = dunder.second;
+		if (v.type == ValueType::STRING && v.asString() == "false")
+			return Value::Bool(false);
 		return Value::Bool(v.isTruthy());
 	}),
 		false);
 	env->set("string", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("string", args, l, c);
 		if (args.empty())
 			return Value::String("");
 		auto mRes = [this](MethodCallExpr *m) {
@@ -147,8 +183,6 @@ void Interpreter::registerBuiltins() {
 		switch (v.type) {
 		case ValueType::INT:
 			return Value::String(v.isAddress ? ptr_to_string(v.adress) : std::to_string(v.asInt()));
-		case ValueType::FLOAT:
-			return Value::String(std::to_string(v.asFloat()));
 		case ValueType::BOOL:
 			return Value::String(v.asBool() ? "true" : "false");
 		case ValueType::STRING:
@@ -163,15 +197,14 @@ void Interpreter::registerBuiltins() {
 			return Value::String(valueToString(v));
 		case ValueType::LIST:
 			return Value::String(valueToString(v));
-		case ValueType::BIGINT:
-			return Value::String(valueToString(v));
 		default:
-			return Value::String("");
+			return Value::String(valueToString(v));
 		}
 	}),
 		false);
 	// ======== CONSTRUCTOR ========
 	env->set("range", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("range", args, l, c);
 		if (args.empty())
 			return Value::Range(0, 0, 1, false, false, false);
 		std::vector<Value> safeArgs = args;
@@ -256,6 +289,20 @@ void Interpreter::registerBuiltins() {
 				return Value::List(static_cast<TupleObject *>(src.ref.get())->elements);
 			if (src.type == ValueType::VECTOR)
 				return Value::List(static_cast<VectorObject *>(src.ref.get())->elements);
+			if (src.type == ValueType::LIST)
+				return Value::List(static_cast<ListObject *>(src.ref.get())->elements);
+			if (src.type == ValueType::STRING) {
+				std::vector<Value> chars;
+				for (char ch : src.asString())
+					chars.push_back(Value::String(string(1, ch)));
+				return Value::List(chars);
+			}
+			if (src.type == ValueType::DICT) {
+				std::vector<Value> keys;
+				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
+					keys.push_back(kv.first);
+				return Value::List(keys);
+			}
 			return Value::List({src});
 		}
 		vector<Value> vals;
@@ -308,6 +355,9 @@ void Interpreter::registerBuiltins() {
 			} else if (src.type == ValueType::TUPLE) {
 				for (auto &e : static_cast<TupleObject *>(src.ref.get())->elements)
 					setAdd(elems, e);
+			} else if (src.type == ValueType::DICT) {
+				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
+					setAdd(elems, kv.first);
 			} else {
 				setAdd(elems, src);
 			}
@@ -359,6 +409,18 @@ void Interpreter::registerBuiltins() {
 				return src;
 			if (src.type == ValueType::VECTOR)
 				return Value::Tuple(static_cast<VectorObject *>(src.ref.get())->elements);
+			if (src.type == ValueType::STRING) {
+				std::vector<Value> chars;
+				for (char ch : src.asString())
+					chars.push_back(Value::String(string(1, ch)));
+				return Value::Tuple(chars);
+			}
+			if (src.type == ValueType::DICT) {
+				std::vector<Value> keys;
+				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
+					keys.push_back(kv.first);
+				return Value::Tuple(keys);
+			}
 			return Value::Tuple({src});
 		}
 		vector<Value> elems;
@@ -410,6 +472,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	// ======= INTROSPECTION =======
 	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("typeof", args, l, c);
 		if (args.size() != 1)
 			throw ArgumentError("typeof() takes exactly one argument", l, c);
 		switch (args[0].type) {
@@ -463,6 +526,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("isLocked", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("isLocked", args, l, c);
 		if (args.size() != 1)
 			throw ArgumentError("isLocked() takes exactly one argument",
 				l, c);
@@ -470,6 +534,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("isConst", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("isConst", args, l, c);
 		if (args.size() != 1)
 			throw ArgumentError("isConst() takes exactly one argument", l,
 				c);
@@ -477,6 +542,7 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("length", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("length", args, l, c);
 		if (args.empty())
 			return Value::Int(0);
 		if (args.size() > 1)
@@ -498,6 +564,8 @@ void Interpreter::registerBuiltins() {
 		} else if (v.type == ValueType::SET) {
 			auto *s = static_cast<SetObject *>(v.ref.get());
 			return Value::Int(s->elements.size());
+		} else if (v.type == ValueType::VECTOR) {
+			return Value::Int(static_cast<VectorObject *>(v.ref.get())->elements.size());
 		} else if (v.type == ValueType::TUPLE) {
 			auto *t = static_cast<TupleObject *>(v.ref.get());
 			return Value::Int(t->elements.size());
@@ -505,99 +573,57 @@ void Interpreter::registerBuiltins() {
 			auto *d = static_cast<DictObject *>(v.ref.get());
 			return Value::Int(d->items.size());
 		} else if (v.type == ValueType::RANGE) {
-			auto *r = static_cast<RangeObject *>(v.ref.get());
-			if (r->step == 0)
-				return Value::Int(0);
-			double s = r->start;
-			if (!r->startInclusive)
-				s += r->step;
-			double e = r->end;
-			if (r->endInclusive)
-				e += (r->step > 0 ? 1 : -1) * (r->step * 0.000000001);
-			long long count = 0;
-			if (r->step > 0 && r->end > s) {
-				if (r->endInclusive)
-					count = (long long)floor((r->end - s) / r->step) + 1;
-				else
-					count = (long long)ceil((r->end - s) / r->step);
-			} else if (r->step < 0 && r->end < s) {
-				if (r->endInclusive)
-					count = (long long)floor((s - r->end) / -r->step) + 1;
-				else
-					count = (long long)ceil((s - r->end) / -r->step);
-			}
-			return Value::Int(count < 0 ? 0 : count);
+				return Value::Int(rangeLength(static_cast<RangeObject *>(v.ref.get())));
 		} else {
 			throw TypeError("Object of type " + valueToString(v) + " has no length", l, c);
 		}
 	}),
 		false);
 	env->set("sum", Value::Native([this](const vector<Value> &args, int l, int c) {
-		long double total = 0;
-		bool isFloat = false;
-		vector<Value> worklist;
-		worklist.reserve(args.size() * 2);
-		for (const auto &arg : args)
-			worklist.push_back(arg);
-		while (!worklist.empty()) {
-			Value v = worklist.back();
-			worklist.pop_back();
+		rejectKeywordArgs("sum", args, l, c);
+		Value total = Value::Int(0);
+		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
+		std::function<void(const Value &)> add = [&](const Value &v) {
 			switch (v.type) {
 			case ValueType::INT:
-				total += v.asInt();
-				break;
 			case ValueType::FLOAT:
-				total += v.asFloat();
-				isFloat = true;
+			case ValueType::BIGINT:
+			case ValueType::BOOL:
+				total = EvaluateConstBinary(TokenType::PLUS, total, v);
 				break;
-			case ValueType::LIST: {
-				auto *list = static_cast<ListObject *>(v.ref.get());
-				worklist.insert(worklist.end(), list->elements.begin(),
-					list->elements.end());
+			case ValueType::LIST:
+				for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
+					add(e);
 				break;
-			}
-			case ValueType::TUPLE: {
-				auto *t = static_cast<TupleObject *>(v.ref.get());
-				worklist.insert(worklist.end(), t->elements.begin(),
-					t->elements.end());
+			case ValueType::TUPLE:
+				for (const auto &e : static_cast<TupleObject *>(v.ref.get())->elements)
+					add(e);
 				break;
-			}
-			case ValueType::SET: {
-				auto *s = static_cast<SetObject *>(v.ref.get());
-				worklist.insert(worklist.end(), s->elements.begin(),
-					s->elements.end());
+			case ValueType::VECTOR:
+				for (const auto &e : static_cast<VectorObject *>(v.ref.get())->elements)
+					add(e);
 				break;
-			}
+			case ValueType::SET:
+				for (const auto &e : static_cast<SetObject *>(v.ref.get())->elements)
+					add(e);
+				break;
 			case ValueType::RANGE: {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
-				if (r->isFloat)
-					isFloat = true;
 				double current = r->start;
 				if (!r->startInclusive)
 					current += r->step;
-				while (true) {
-					bool cond = (r->step > 0)
-										? (r->endInclusive ? current <= r->end
-																 : current < r->end)
-										: (r->endInclusive ? current >= r->end
-																 : current > r->end);
-					if (!cond)
-						break;
-					total += current;
-					current += r->step;
-				}
+				long long n = rangeLength(r);
+				for (long long i = 0; i < n; i++, current += r->step)
+					add(r->isFloat ? Value::Float(current) : Value::Int((long long)current));
 				break;
 			}
-			case ValueType::BOOL:
-				total += v.asBool() ? 1 : 0;
-				break;
 			default:
-				throw TypeError("sum() encountered non-numeric type: " +
-										 valueToString(v),
-					l, c);
+				throw TypeError("sum() encountered non-numeric type: " + valueToString(v), l, c);
 			}
-		}
-		return isFloat ? Value::Float(total) : Value::Int((long long)total);
+		};
+		for (const auto &arg : args)
+			add(arg);
+		return total;
 	}),
 		false);
 	env->set("pair", Value::Native([this](const vector<Value> &args, int l, int c) {
@@ -663,16 +689,17 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	env->set("swap", Value::Native([this](const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs("swap", args, l, c);
 		if (args.size() != 2)
 			throw ArgumentError("swap() takes exactly two arguments", l, c);
 		if (args[0].type != ValueType::REFERENCE ||
 			 args[1].type != ValueType::REFERENCE) {
-			throw TypeError("swap requires refrences. use swap(@a, @b)", l, c);
+			throw TypeError("swap requires references. use swap(@a, @b)", l, c);
 		}
 		auto *val1 = args[0].get_ptr_safe();
 		auto *val2 = args[1].get_ptr_safe();
 		if (!val1 || !val2)
-			throw RuntimeError("cannot swap null refrences", l, c);
+			throw RuntimeError("cannot swap null references", l, c);
 		if (val1->isConst || val2->isConst)
 			throw ConstError("cannot swap constants", l, c);
 		if ((val1->isLocked || val2->isLocked) && !val1->sameType(*val2))
@@ -681,38 +708,61 @@ void Interpreter::registerBuiltins() {
 		return Value::None();
 	}),
 		false);
-	env->set("max", Value::Native([this](const vector<Value> &args, int l, int c) {
-		if (args.size() < 2)
-			throw ArgumentError("max(), takes at least 2 arguments", l, c);
-		auto maxVal = Value::NoType();
+	// max(a, b, ...) or max(collection); `wantMax` picks the direction
+	auto extremum = [this](const char *fn, bool wantMax, const vector<Value> &args, int l, int c) {
+		rejectKeywordArgs(fn, args, l, c);
+		vector<Value> items;
+		if (args.size() == 1) {
+			Value src = args[0];
+			while (src.type == ValueType::REFERENCE && src.get_ptr_safe())
+				src = *src.get_ptr_safe();
+			if (src.type == ValueType::LIST)
+				items = static_cast<ListObject *>(src.ref.get())->elements;
+			else if (src.type == ValueType::TUPLE)
+				items = static_cast<TupleObject *>(src.ref.get())->elements;
+			else if (src.type == ValueType::VECTOR)
+				items = static_cast<VectorObject *>(src.ref.get())->elements;
+			else if (src.type == ValueType::SET) {
+				auto &e = static_cast<SetObject *>(src.ref.get())->elements;
+				items.assign(e.begin(), e.end());
+			} else if (src.type == ValueType::DICT) {
+				for (auto &kv : static_cast<DictObject *>(src.ref.get())->items)
+					items.push_back(kv.first);
+			} else if (src.type == ValueType::RANGE) {
+				auto *r = static_cast<RangeObject *>(src.ref.get());
+				double cur = r->start + (r->startInclusive ? 0 : r->step);
+				long long n = rangeLength(r);
+				for (long long i = 0; i < n; i++, cur += r->step)
+					items.push_back(r->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
+			} else
+				throw ArgumentError(std::string(fn) + "() takes a collection or at least 2 arguments", l, c);
+			if (items.empty())
+				throw ValueError(std::string(fn) + "() of an empty collection", l, c);
+		} else if (args.size() >= 2)
+			items = args;
+		else
+			throw ArgumentError(std::string(fn) + "() takes a collection or at least 2 arguments", l, c);
 		auto mRes = [this](MethodCallExpr *m) {
 			return this->Resolve_methods(m);
 		};
-
 		auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
 			this->resolveImport(lib, sym, targetEnv);
 		};
-		for (int i = 1; i < args.size(); i++) {
-			maxVal = lessValue(args[i - 1], args[i], this->env, mRes, iRes) ? args[i] : args[i - 1];
+		Value best = items[0];
+		for (size_t i = 1; i < items.size(); i++) {
+			bool better = wantMax ? lessValue(best, items[i], this->env, mRes, iRes)
+										 : lessValue(items[i], best, this->env, mRes, iRes);
+			if (better)
+				best = items[i];
 		}
-		return maxVal;
+		return best;
+	};
+	env->set("max", Value::Native([extremum](const vector<Value> &args, int l, int c) {
+		return extremum("max", true, args, l, c);
 	}),
 		false);
-	env->set("min", Value::Native([this](const vector<Value> &args, int l, int c) {
-		if (args.size() < 2)
-			throw ArgumentError("min(), takes at least 2 arguments", l, c);
-		auto minVal = Value::NoType();
-		auto mRes = [this](MethodCallExpr *m) {
-			return this->Resolve_methods(m);
-		};
-
-		auto iRes = [this](std::string lib, std::vector<std::string> sym, std::shared_ptr<Env> targetEnv) {
-			this->resolveImport(lib, sym, targetEnv);
-		};
-		for (int i = 1; i < args.size(); i++) {
-			minVal = lessValue(args[i - 1], args[i], this->env, mRes, iRes) ? args[i - 1] : args[i];
-		}
-		return minVal;
+	env->set("min", Value::Native([extremum](const vector<Value> &args, int l, int c) {
+		return extremum("min", false, args, l, c);
 	}),
 		false);
 	// ============ I/O ============
@@ -727,29 +777,26 @@ void Interpreter::registerBuiltins() {
 		std::cout << prompt;
 		if (std::cin.fail())
 			std::cin.clear();
-		if (std::cin.peek() == '\n')
-			std::cin.ignore();
 		string line;
 		if (!std::getline(std::cin, line))
 			return Value::None();
-		if (args.size() > 1) {
-			ValueType targetType = args[1].type;
-			try {
-				if (targetType == ValueType::INT)
-					return Value::Int(std::stoll(line));
-				else if (targetType == ValueType::FLOAT)
-					return Value::Float(std::stod(line));
-				else if (targetType == ValueType::BOOL)
+			if (args.size() > 1) {
+				ValueType targetType = args[1].type;
+				if (targetType == ValueType::INT) {
+					Value parsed;
+					if (!parseWholeInt(line, parsed))
+						throw ValueError("Could not convert input '" + line + "' to int", l, c);
+					return parsed;
+				} else if (targetType == ValueType::FLOAT) {
+					double d;
+					if (!parseWholeFloat(line, d))
+						throw ValueError("Could not convert input '" + line + "' to float", l, c);
+					return Value::Float(d);
+				} else if (targetType == ValueType::BOOL)
 					return Value::Bool(line == "true");
-				else if (targetType == ValueType::LIST || targetType == ValueType::SET || targetType == ValueType::RANGE) {
+				else if (targetType == ValueType::LIST || targetType == ValueType::SET || targetType == ValueType::RANGE)
 					throw TypeError("Complex type input not fully supported yet", l, c);
-				}
-			} catch (const LangError &) {
-				throw;
-			} catch (...) {
-				throw ValueError("ValueError: Could not convert input '" + line + "' to target type", l, c);
 			}
-		}
 		return Value::String(line);
 	}),
 		false);

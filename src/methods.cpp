@@ -27,6 +27,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw EmptyContainerError(msg, m->line, m->col);
 		if (type == "AttributeError")
 			throw AttributeError(msg, m->line, m->col);
+		if (type == "MathError")
+			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
 	};
 	Value *targetPtr = nullptr;
@@ -55,6 +57,17 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw RuntimeError("Dead-end reference", m->line, m->col);
 		target = *(target.get_ptr_safe());
 	}
+	if (target.type == ValueType::STRING && static_cast<StringObject *>(target.ref.get())->literal) {
+		bool wasConst = target.isConst, wasLocked = target.isLocked;
+		target = Value::String(static_cast<StringObject *>(target.ref.get())->value);
+		target.isConst = wasConst;
+		target.isLocked = wasLocked;
+	}
+	// a Warning must not abort the method: it is printed and the call carries on
+	auto warnAndReturn = [&](const LangError &w) {
+		printWarning(w);
+		return Value::None();
+	};
 	auto checkConst = [&]() {
 		if (target.isConst || isConstView) {
 			error(
@@ -240,28 +253,28 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() <= val->elements.capacity())
-				throw RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
 		}
 		case ValueType::SET: {
 			auto *val = static_cast<SetObject *>(target.ref.get());
 			if (v.asInt() <= static_cast<long>(val->elements.bucket_count() * val->elements.max_load_factor()))
-				throw RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->elements.reserve(v.asInt());
 			break;
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
 			if (v.asInt() <= val->value.capacity())
-				throw RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("Redundant reserve() call: the requested capacity is already allocated.", m->line, m->col));
 			val->value.reserve(v.asInt());
 			break;
 		}
 		case ValueType::DICT: {
 			auto *val = static_cast<DictObject *>(target.ref.get());
 			if (v.asInt() <= static_cast<long>(val->items.bucket_count() * val->items.max_load_factor()))
-				throw RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col);
+				return warnAndReturn(RuntimeWarning("calling reserve() on a map that already has sufficient bucket capacity is redundant", m->line, m->col));
 			val->items.reserve(v.asInt());
 			break;
 		}
@@ -280,8 +293,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		switch (target.type) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
-			if (v.asInt() < val->elements.size())
-				throw DeprecationWarning("Using a value smaller than the length of the conainer might cause loss of data...", m->line, m->col);
+			if (v.asInt() < 0)
+				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() < (long long)val->elements.size())
+				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			if (v.asInt() > (long long)val->elements.size())
 				checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
 			val->elements.resize(v.asInt());
@@ -289,8 +304,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		case ValueType::STRING: {
 			auto *val = static_cast<StringObject *>(target.ref.get());
-			if (v.asInt() < val->value.size())
-				throw DeprecationWarning("Using a value smaller than the length of the conainer might cause loss of data...", m->line, m->col);
+			if (v.asInt() < 0)
+				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() < (long long)val->value.size())
+				printWarning(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			val->value.resize(v.asInt());
 			break;
 		}
@@ -491,7 +508,14 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "find")
 			return Value::None();
 		auto reconstruct = [&](const vector<Value> &src) -> Value {
-			if (target.type == ValueType::LIST || target.type == ValueType::DICT)
+			if (target.type == ValueType::DICT) {
+				std::unordered_map<Value, Value, ValueHash, ValueEqual> kept;
+				auto *srcDict = static_cast<DictObject *>(target.ref.get());
+				for (auto &k : src)
+					kept[k] = srcDict->items.at(k);
+				return Value::Dict(kept);
+			}
+			if (target.type == ValueType::LIST)
 				return Value::List(src);
 			if (target.type == ValueType::TUPLE)
 				return Value::Tuple(src);
@@ -676,7 +700,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.empty() || m->args.size() > 1)
 				error("index() needs one argument", "ArgumentError");
 			auto *str = static_cast<StringObject *>(target.ref.get());
-			return Value::Int(index(str->value, eval(m->args[0]).asString()));
+			int found = index(str->value, eval(m->args[0]).asString());
+			if (found < 0)
+				error("substring not found", "ValueError");
+			return Value::Int(found);
 		}
 		if (m->method == "isalnum") {
 			if (!m->args.empty())
@@ -885,6 +912,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "split") {
 			string delimiter = " ";
+			if (m->args.empty()) {
+				vector<Value> words;
+				std::istringstream in(target.asString());
+				for (string w; in >> w;)
+					words.push_back(Value::String(w));
+				return Value::List(words);
+			}
 			if (!m->args.empty()) {
 				if (m->args.size() > 1)
 					error("split() expects at most 1 argument", "ArgumentError");
@@ -926,26 +960,23 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (!m->args.empty())
 				error("min() does not accept arguments", "ArgumentError");
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
-			if (!rang->isValid)
+			if (!rang->isValid || rangeLength(rang) == 0)
 				error("min() arg is an empty range", "ValueError");
-			return Value::Int(
-				rang->step < 0
-					? (rang->endInclusive ? rang->end : rang->end - rang->step)
-					: (rang->startInclusive ? rang->start
-													: rang->start + rang->step));
+			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
+			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double lo = std::min(first, last);
+			return rang->isFloat ? Value::Float(lo) : Value::Int((long long)lo);
 		}
 		if (m->method == "max") {
 			if (!m->args.empty())
 				error("max() does not accept arguments", "ArgumentError");
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
-			if (!rang->isValid)
+			if (!rang->isValid || rangeLength(rang) == 0)
 				error("max() arg is an empty range", "ValueError");
-
-			return Value::Int(
-				rang->step < 0
-					? (rang->startInclusive ? rang->start
-													: rang->start + rang->step)
-					: (rang->endInclusive ? rang->end : rang->end - rang->step));
+			double first = rang->startInclusive ? rang->start : rang->start + rang->step;
+			double last = first + (rangeLength(rang) - 1) * rang->step;
+			double hi = std::max(first, last);
+			return rang->isFloat ? Value::Float(hi) : Value::Int((long long)hi);
 		}
 		if (m->method == "step") {
 			if (!m->args.empty())
@@ -1007,6 +1038,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"ArgumentError");
 			int idx = eval(m->args[0]).asInt();
 			Value val = eval(m->args[1]);
+			if (idx < 0)
+				idx += (int)elems.size();
 			if (idx < 0 || idx > (int)elems.size())
 				error("Index out of bounds", "IndexError");
 			checkElementWrite(target, val, m->line, m->col);
@@ -1022,6 +1055,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			int idx = elems.size() - 1;
 			if (!m->args.empty())
 				idx = eval(m->args[0]).asInt();
+			if (idx < 0)
+				idx += (int)elems.size();
 			if (idx < 0 || idx >= (int)elems.size())
 				error("pop index out of bounds", "IndexError");
 			Value val = elems[idx];
@@ -1064,6 +1099,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			} else if (other.type == ValueType::SET) {
 				auto *o = static_cast<SetObject *>(other.ref.get());
 				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
+			} else if (other.type == ValueType::TUPLE) {
+				auto *o = static_cast<TupleObject *>(other.ref.get());
+				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
+			} else if (other.type == ValueType::VECTOR) {
+				auto *o = static_cast<VectorObject *>(other.ref.get());
+				elems.insert(elems.end(), o->elements.begin(), o->elements.end());
 			} else if (other.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(other.ref.get());
 				double current = r->start;
@@ -1077,7 +1118,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					current += r->step;
 				}
 			} else
-				error("extend() requires an iterable (list, set, or range)", "TypeError");
+				error("extend() requires an iterable (list, tuple, set, vector, or range)", "TypeError");
 			for (size_t k = before; k < elems.size(); k++)
 				checkElementWrite(target, elems[k], m->line, m->col);
 			undo.done = true;
@@ -1207,7 +1248,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "rotate") {
 			checkConst();
 			if (elems.empty())
-				return Value::None();
+				return target;
 			int n = eval(m->args[0]).asInt();
 			n %= (int)elems.size();
 			if (n < 0)
@@ -2096,8 +2137,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			else if (dim == 2) {
 				Value term1 = safeMul(v->elements[0], v2->elements[1]);
 				Value term2 = safeMul(v->elements[1], v2->elements[0]);
-				std::vector<Value> res = {safeSub(term1, term2)};
-				return Value::Vector(res);
+				return safeSub(term1, term2); // 2D cross product is the scalar z component
 			} else if (dim == 3) {
 				Value x = safeSub(safeMul(v->elements[1], v2->elements[2]),
 					safeMul(v->elements[2], v2->elements[1]));

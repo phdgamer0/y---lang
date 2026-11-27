@@ -666,8 +666,8 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 		}
 	}
 	if (a.type != b.type) {
-		bool aIsNum = (a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT);
-		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT);
+		bool aIsNum = (a.type == ValueType::INT || a.type == ValueType::FLOAT || a.type == ValueType::BIGINT || a.type == ValueType::BOOL);
+		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT || b.type == ValueType::BOOL);
 		if (aIsNum && bIsNum) {
 			if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
 				return a.asFloat() < b.asFloat();
@@ -753,13 +753,146 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	}
 }
 
-Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
+// y-- name of a value's type, for error messages
+static std::string opTypeName(const Value &v) {
+	switch (v.type) {
+	case ValueType::INT: case ValueType::BIGINT: return "int()";
+	case ValueType::FLOAT: return "float()";
+	case ValueType::BOOL: return "bool()";
+	case ValueType::STRING: return "string()";
+	case ValueType::LIST: return "list()";
+	case ValueType::DICT: return "dict()";
+	case ValueType::SET: return "set()";
+	case ValueType::TUPLE: return "tuple()";
+	case ValueType::RANGE: return "range()";
+	case ValueType::VECTOR: return "vector()";
+	case ValueType::NONE: return "None";
+	case ValueType::NOTYPE: return "NoType";
+	case ValueType::INSTANCE: return "object()";
+	case ValueType::FUNCTION: case ValueType::NATIVE_FUNCTION: return "function";
+	default: return "this type";
+	}
+}
+
+[[noreturn]] void throwOperandError(const std::string &what, const Value &a, const Value &b) {
+	throw OperandTypeError("Unsupported operand types for " + what + ": " + opTypeName(a) + " and " + opTypeName(b));
+}
+
+[[noreturn]] void throwOpError(const std::runtime_error &e, int line, int col) {
+	if (dynamic_cast<const OperandTypeError *>(&e))
+		throw TypeError(e.what(), line, col);
+	std::string msg = e.what();
+	if (msg.find("zero") != std::string::npos)
+		throw DivisionByZeroError(msg, line, col);
+	if (msg.find("Memory") != std::string::npos || msg.find("too large") != std::string::npos)
+		throw MemoryError(msg, line, col);
+	throw ValueError(msg, line, col);
+}
+
+void printWarning(const LangError &w) {
+	std::cerr << "\033[1;36m" << w.type << ": " << w.message << "\033[0m\n";
+}
+
+long long rangeLength(const RangeObject *r) {
+	if (r->step == 0)
+		return 0;
+	double s = r->start;
+	if (!r->startInclusive)
+		s += r->step;
+	long long count = 0;
+	if (r->step > 0 && r->end > s)
+		count = r->endInclusive ? (long long)floor((r->end - s) / r->step) + 1 : (long long)ceil((r->end - s) / r->step);
+	else if (r->step < 0 && r->end < s)
+		count = r->endInclusive ? (long long)floor((s - r->end) / -r->step) + 1 : (long long)ceil((s - r->end) / -r->step);
+	else if (r->endInclusive && r->end == s)
+		count = 1;
+	return count < 0 ? 0 : count;
+}
+
+// < <= > >= between unrelated types (a string and a number, None and a list ...) is an error, not "false"
+void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
+	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+	if (a.type == b.type || a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE)
+		return;
+	auto numeric = [](const Value &v) { return v.isNumber() || v.type == ValueType::BOOL; };
+	if (numeric(a) && numeric(b))
+		return;
+	throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), line, col);
+}
+
+// -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
+static int numCompare(const Value &a, const Value &b) {
+	if (a.type == ValueType::INT && b.type == ValueType::INT)
+		return a.iVal < b.iVal ? -1 : (a.iVal > b.iVal ? 1 : 0);
+	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		double x = a.asFloat(), y = b.asFloat();
+		if (std::isnan(x) || std::isnan(y))
+			return 2;
+		return x < y ? -1 : (x > y ? 1 : 0);
+	}
+	BigIntObject tx(0), ty(0);
+	const BigIntObject *bx = a.type == ValueType::BIGINT ? static_cast<BigIntObject *>(a.ref.get()) : &(tx = BigIntObject(a.asInt()));
+	const BigIntObject *by = b.type == ValueType::BIGINT ? static_cast<BigIntObject *>(b.ref.get()) : &(ty = BigIntObject(b.asInt()));
+	return *bx < *by ? -1 : (*by < *bx ? 1 : 0);
+}
+
+static bool isIntLike(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; }
+
+Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
+	const Value *pa = &a0, *pb = &b0;
 	// operands like `@a + 1`: operate on the referenced value, not the reference
-	if (a.type == ValueType::REFERENCE && a.get_ptr_safe())
-		return EvaluateConstBinary(op, *a.get_ptr_safe(), b);
-	if (b.type == ValueType::REFERENCE && b.get_ptr_safe())
-		return EvaluateConstBinary(op, a, *b.get_ptr_safe());
+	if (a0.type == ValueType::REFERENCE && a0.get_ptr_safe())
+		return EvaluateConstBinary(op, *a0.get_ptr_safe(), b0);
+	if (b0.type == ValueType::REFERENCE && b0.get_ptr_safe())
+		return EvaluateConstBinary(op, a0, *b0.get_ptr_safe());
+	// bool counts as the int 0 / 1 in arithmetic, bitwise and ordering ("a" + true stays text)
+	Value ia, ib;
+	if ((a0.type == ValueType::BOOL || b0.type == ValueType::BOOL) && op != TokenType::EQ && op != TokenType::NEQ &&
+		 op != TokenType::STRICT_EQ && op != TokenType::STRICT_NEQ && op != TokenType::AND && op != TokenType::OR &&
+		 !(op == TokenType::PLUS && (a0.type == ValueType::STRING || b0.type == ValueType::STRING))) {
+		ia = a0.type == ValueType::BOOL ? Value::Int(a0.asBool() ? 1 : 0) : a0;
+		ib = b0.type == ValueType::BOOL ? Value::Int(b0.asBool() ? 1 : 0) : b0;
+		pa = &ia;
+		pb = &ib;
+	}
+	const Value &a = *pa;
+	const Value &b = *pb;
+	// sets: + and || union, - difference, && intersection, ^^ symmetric difference (all give a new set)
+	if (a.type == ValueType::SET && b.type == ValueType::SET &&
+		 (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR)) {
+		const auto &x = static_cast<SetObject *>(a.ref.get())->elements;
+		const auto &y = static_cast<SetObject *>(b.ref.get())->elements;
+		std::unordered_set<Value, ValueHash, ValueEqual> out;
+		if (op == TokenType::PLUS || op == TokenType::BITWISE_OR) {
+			out = x;
+			out.insert(y.begin(), y.end());
+		} else if (op == TokenType::MINUS) {
+			for (const auto &v : x)
+				if (!y.count(v))
+					out.insert(v);
+		} else if (op == TokenType::BITWISE_AND) {
+			for (const auto &v : x)
+				if (y.count(v))
+					out.insert(v);
+		} else {
+			for (const auto &v : x)
+				if (!y.count(v))
+					out.insert(v);
+			for (const auto &v : y)
+				if (!x.count(v))
+					out.insert(v);
+		}
+		return Value::Set(out);
+	}
 	if (op == TokenType::PLUS) {
+		if (a.type == ValueType::TUPLE && b.type == ValueType::TUPLE) {
+			const auto &x = static_cast<TupleObject *>(a.ref.get())->elements;
+			const auto &y = static_cast<TupleObject *>(b.ref.get())->elements;
+			std::vector<Value> out(x);
+			out.insert(out.end(), y.begin(), y.end());
+			return Value::Tuple(out);
+		}
 		if (a.type == ValueType::LIST && b.type == ValueType::LIST) {
 			// new list; elements are shared like any other list copy
 			const auto &x = static_cast<ListObject *>(a.ref.get())->elements;
@@ -779,9 +912,9 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				return Value::Int(res);
 		} else if (a.type == ValueType::STRING || b.type == ValueType::STRING) {
 			return Value::String(valueToString(a) + valueToString(b));
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() + b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::add(a, b);
 		} else if (a.type == ValueType::VECTOR && b.type == ValueType::VECTOR) {
 			auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -807,10 +940,18 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				}
 			}
 			return Value::Vector(res);
-		} else if (a.isNumber() || b.isNumber()) {
+		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() + b.asFloat());
 		}
+		throwOperandError("+", a, b);
 	} else if (op == TokenType::MINUS) {
+		if (a.type == ValueType::INT && a.iVal == 0 && b.type == ValueType::VECTOR) {
+			// the parser turns unary `-v` into `0 - v`: negate every component
+			std::vector<Value> res;
+			for (const auto &el : static_cast<VectorObject *>(b.ref.get())->elements)
+				res.push_back(EvaluateConstBinary(TokenType::MINUS, a, el));
+			return Value::Vector(res);
+		}
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			long long res = a.iVal - b.iVal;
 			bool overflow = ((a.iVal ^ b.iVal) & (a.iVal ^ res)) < 0;
@@ -818,9 +959,9 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				return BigIntObject::sub(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
 			else
 				return Value::Int(res);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() - b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::sub(a, b);
 		} else if (a.type == ValueType::VECTOR && b.type == ValueType::VECTOR) {
 			auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -846,13 +987,14 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				}
 			}
 			return Value::Vector(res);
-		} else if (a.isNumber() || b.isNumber()) {
+		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() - b.asFloat());
 		}
+		throwOperandError("-", a, b);
 	} else if (op == TokenType::SLASH) {
 		if (a.type == ValueType::VECTOR) {
 			if (!b.isNumber())
-				throw std::runtime_error("Vector can only be divided by a number");
+				throw OperandTypeError("Vector can only be divided by a number");
 			double s = b.asFloat();
 			if (s == 0.0)
 				throw std::runtime_error("Vector division by zero");
@@ -864,13 +1006,32 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			}
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
-			throw std::runtime_error("Cannot divide by a vector");
+			throw OperandTypeError("Cannot divide by a vector");
 		} else if (a.isNumber() && b.isNumber()) {
-			double db = b.asFloat();
+			double da = a.asFloat(), db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
-			return Value::Float(a.asFloat() / db);
+			if (isIntLike(a) && isIntLike(b) && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
+				// exact quotient scaled to >= 64 bits plus a sticky bit, so the double is correctly rounded
+				BigIntObject tx(0), ty(0);
+				const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+				const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+				auto bitLen = [](const BigIntObject &v) { return (long long)(v.chunks.size() - 1) * 32 + (32 - __builtin_clz(v.chunks.back() ? v.chunks.back() : 1)); };
+				long long shift = std::max(0LL, 66 - (bitLen(bx) - bitLen(by)));
+				BigIntObject num = bx;
+				num.isNegative = false;
+				BigIntObject den = by;
+				den.isNegative = false;
+				auto qr = (num << shift).divMod(den);
+				BigIntObject q = (qr.first << 1);
+				if (!(qr.second.chunks.size() == 1 && qr.second.chunks[0] == 0))
+					q.chunks[0] |= 1;
+				double d = std::ldexp(q.toDouble(), -(int)(shift + 1));
+				return Value::Float(bx.isNegative != by.isNegative ? -d : d);
+			}
+			return Value::Float(da / db);
 		}
+		throwOperandError("/", a, b);
 	} else if (op == TokenType::STAR) {
 		if (a.type == ValueType::STRING && b.type == ValueType::INT) {
 			std::string res = "";
@@ -946,17 +1107,18 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 				return BigIntObject::mul(Value::BigInt(a.iVal), Value::BigInt(b.iVal));
 			else
 				return Value::Int(res);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			return Value::Float(a.asFloat() * b.asFloat());
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)) {
 			return BigIntObject::mul(a, b);
 		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(a.asFloat() * b.asFloat());
 		}
+		throwOperandError("*", a, b);
 	} else if (op == TokenType::FLOOR_DIV) {
 		if (a.type == ValueType::VECTOR) {
 			if (!b.isNumber())
-				throw std::runtime_error("Vector can only be floor-divided by a number");
+				throw OperandTypeError("Vector can only be floor-divided by a number");
 			if (b.asFloat() == 0.0)
 				throw std::runtime_error("Vector floor division by zero");
 			auto *v = static_cast<VectorObject *>(a.ref.get());
@@ -972,43 +1134,72 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 			}
 			return Value::Vector(res);
 		} else if (b.type == ValueType::VECTOR) {
-			throw std::runtime_error("Cannot floor-divide by a vector");
+			throw OperandTypeError("Cannot floor-divide by a vector");
 		} else if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			if (b.iVal == 0)
 				throw std::runtime_error("Division by zero");
-			return Value::Int(a.iVal / b.iVal);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+			if (a.iVal == LLONG_MIN && b.iVal == -1)
+				return BigIntObject::div(Value::BigInt(a.iVal), b);
+			// floors like the float path (-7 // 2 == -4)
+			long long q = a.iVal / b.iVal, r = a.iVal - q * b.iVal;
+			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q);
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
 			return Value::Int((long long)std::floor(a.asFloat() / db));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			if (b.asFloat() == 0.0)
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::INT && b.iVal == 0)
 				throw std::runtime_error("Division by zero");
-			return BigIntObject::div(a, b);
+			BigIntObject tx(0), ty(0);
+			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			auto qr = bx.divMod(by);
+			if (!(qr.second.chunks.size() == 1 && qr.second.chunks[0] == 0) && qr.second.isNegative != by.isNegative)
+				qr.first = qr.first - BigIntObject(1);
+			return Value::BigInt(std::make_shared<BigIntObject>(qr.first));
 		} else if (a.isNumber() && b.isNumber()) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
 			return Value::Int((long long)std::floor(a.asFloat() / db));
 		}
+		throwOperandError("//", a, b);
 	} else if (op == TokenType::MOD) {
+		// the result takes the sign of the divisor, matching floor division
+		auto floorMod = [](double x, double y) {
+			double r = std::fmod(x, y);
+			return (r != 0 && ((r < 0) != (y < 0))) ? r + y : r;
+		};
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			if (b.iVal == 0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Int(a.iVal % b.iVal);
-		} else if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+			if (b.iVal == -1)
+				return Value::Int(0);
+			long long r = a.iVal % b.iVal;
+			return Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? r + b.iVal : r);
+		} else if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Float(std::fmod(a.asFloat(), db));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			return BigIntObject::mod(a, b);
+			return Value::Float(floorMod(a.asFloat(), db));
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::INT && b.iVal == 0)
+				throw std::runtime_error("Modulo by zero");
+			BigIntObject tx(0), ty(0);
+			const BigIntObject &bx = a.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(a.ref.get()) : (tx = BigIntObject(a.asInt()));
+			const BigIntObject &by = b.type == ValueType::BIGINT ? *static_cast<BigIntObject *>(b.ref.get()) : (ty = BigIntObject(b.asInt()));
+			auto qr = bx.divMod(by);
+			BigIntObject r = qr.second;
+			if (!(r.chunks.size() == 1 && r.chunks[0] == 0) && r.isNegative != by.isNegative)
+				r = r + by;
+			return Value::BigInt(std::make_shared<BigIntObject>(r));
 		} else if (a.isNumber() && b.isNumber()) {
 			if (b.asFloat() == 0)
 				throw std::runtime_error("Modulo by zero");
-			return Value::Float(std::fmod(a.asFloat(), b.asFloat()));
+			return Value::Float(floorMod(a.asFloat(), b.asFloat()));
 		}
+		throwOperandError("%", a, b);
 	} else if (op == TokenType::BITWISE_AND) {
 		if (a.type == ValueType::INT && b.type == ValueType::INT)
 			return Value::Int(a.iVal & b.iVal);
@@ -1046,21 +1237,21 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
 			return BigIntObject::bit_shr(a, b);
 	} else if (op == TokenType::POW) {
-		if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
+		if (isIntLike(a) && b.type == ValueType::INT && b.iVal < 0) {
+			// a negative exponent has no integer result: 2 ** -1 == 0.5
+			if (a.type == ValueType::INT && a.iVal == 0)
+				throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
-		} else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) {
-			return BigIntObject::pow(a, b);
-		} else if (a.type == ValueType::INT && b.type == ValueType::INT) {
-			if (b.iVal < 0) {
-				if (a.iVal == 0)
-					throw std::runtime_error("Division by zero: 0 cannot be raised to a negative power");
-				// integer semantics: 1 ** -n == 1, (-1) ** -n == +-1, anything else truncates to 0
-				if (a.iVal == 1)
-					return Value::Int(1);
-				if (a.iVal == -1)
-					return Value::Int((b.iVal & 1) ? -1 : 1);
-				return Value::Int(0);
-			}
+		}
+		if (a.isNumber() && b.isNumber() && (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)) {
+			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
+		} else if (isIntLike(a) && isIntLike(b)) {
+			if (a.type == ValueType::INT && b.type == ValueType::INT) {
+				// fall through to the exact int loop below
+			} else
+				return BigIntObject::pow(a, b);
+		}
+		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			// exact exponentiation by squaring; std::pow is a double and is wrong above 2^53
 			long long r = 1, base = a.iVal, e = b.iVal;
 			while (e) {
@@ -1074,34 +1265,39 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 		} else if (a.isNumber() && b.isNumber()) {
 			return Value::Float(std::pow(a.asFloat(), b.asFloat()));
 		}
+		throwOperandError("**", a, b);
 	} else if (op == TokenType::LT) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal < b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() < b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == -1);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) < valueToString(b));
+		throwOperandError("<", a, b);
 	} else if (op == TokenType::LTE) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal <= b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() <= b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == -1 || c == 0);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) <= valueToString(b));
+		throwOperandError("<=", a, b);
 	} else if (op == TokenType::GT) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal > b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() > b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == 1);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) > valueToString(b));
+		throwOperandError(">", a, b);
 	} else if (op == TokenType::GTE) {
-		if (a.type == ValueType::INT && b.type == ValueType::INT)
-			return Value::Bool(a.iVal >= b.iVal);
-		if (a.isNumber() && b.isNumber())
-			return Value::Bool(a.asFloat() >= b.asFloat());
+		if (a.isNumber() && b.isNumber()) {
+			int c = numCompare(a, b);
+			return Value::Bool(c == 1 || c == 0);
+		}
 		if (a.type == ValueType::STRING && b.type == ValueType::STRING)
 			return Value::Bool(valueToString(a) >= valueToString(b));
+		throwOperandError(">=", a, b);
 	} else if (op == TokenType::EQ) {
 		return Value::Bool(a.looseEquals(b));
 	} else if (op == TokenType::NEQ) {
@@ -1115,7 +1311,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b) {
 	} else if (op == TokenType::OR) {
 		return Value::Bool(a.isTruthy() || b.isTruthy());
 	}
-	throw std::runtime_error("Unsupported operand types for this operator");
+	throw OperandTypeError("Unsupported operand types for this operator: " + opTypeName(a) + " and " + opTypeName(b));
 }
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
@@ -1300,33 +1496,27 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 		}
 		case ValueType::RANGE: {
 			auto *rng = static_cast<RangeObject *>(base.ref.get());
+			long long len = rangeLength(rng);
+			double first = rng->start + (rng->startInclusive ? 0 : rng->step);
+			auto elem = [&](long long i) {
+				double val = first + i * rng->step;
+				return rng->isFloat ? Value::Float(val) : Value::Int((long long)val);
+			};
+			if (index.type == ValueType::SLICE) {
+				// slicing a range gives a list of the selected values
+				std::vector<Value> picked;
+				for (long long i : getSliceIndices(len))
+					picked.push_back(elem(i));
+				return Value::List(picked);
+			}
 			if (!index.isNumber())
-				throw TypeError("Range index must be a number", line,
-					col);
+				throw TypeError("Range index must be int or slice", line, col);
 			long long idx = index.asInt();
-			long long len =
-				(long long)((rng->end - rng->start) / rng->step);
-			if (!rng->endInclusive) {
-				if ((rng->step > 0 && rng->end > rng->start) ||
-					 (rng->step < 0 && rng->end < rng->start))
-					len = (long long)ceil((rng->end - rng->start) /
-												 rng->step);
-				else
-					len = 0;
-			} else
-				len++;
 			if (idx < 0)
-				throw IndexError("Range index cannot be negative",
-					line, col);
-			double val = rng->start + (idx * rng->step);
-			if (rng->step > 0 && val >= rng->end &&
-				 !rng->endInclusive)
-				throw IndexError("Range index out of range", line,
-					col);
-			return (rng->isFloat
-									 ? Value::Float(val)
-									 : Value::Int((long long)val));
-			break;
+				idx += len;
+			if (idx < 0 || idx >= len)
+				throw IndexError("Range index out of range", line, col);
+			return elem(idx);
 		}
 		default:
 			throw TypeError("Object is not subscriptable", line, col);

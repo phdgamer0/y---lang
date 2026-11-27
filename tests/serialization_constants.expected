@@ -7,7 +7,7 @@ warning[unused-variable]: 'r' is never read
 
 warning: serialization_constants.Y (1 warning)
 semi;colon "quoted" back\slash
-0.3
+0.30000000000000004
 123456789012345678901234567891
 <3, 6>
 [1, 2, 3]

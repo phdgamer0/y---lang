@@ -72,6 +72,7 @@ Chunk *loadChunk(std::istream &is) {
 	is.read(reinterpret_cast<char *>(&constSize), sizeof(constSize));
 	for (uint32_t i = 0; i < constSize; ++i) {
 		chunk->constants.push_back(loadValue(is));
+		Chunk::markLiteral(chunk->constants.back());
 	}
 
 	uint32_t linesSize = 0;

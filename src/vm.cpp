@@ -1454,9 +1454,10 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (b.iVal == 0) {
-							throw ValueError("Division by zero", line, col);
+							throw DivisionByZeroError("Division by zero", line, col);
 						}
-						stack.push_back(Value::Int(a.iVal / b.iVal));
+						long long q = a.iVal / b.iVal, r = a.iVal - q * b.iVal;
+						stack.push_back(Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q));
 					}
 					DISPATCH();
 				}
@@ -1489,7 +1490,7 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (b.fVal == 0.0) {
-							throw ValueError("Division by zero", line, col);
+							throw DivisionByZeroError("Division by zero", line, col);
 						}
 						stack.push_back(Value::Float(a.fVal / b.fVal));
 					}
@@ -1539,7 +1540,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::PLUS, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1588,7 +1589,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::MINUS, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1619,14 +1620,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::SLASH, a, b));
 							} catch (const std::runtime_error &e) {
-								std::string msg = e.what();
-								if (msg.find("zero") != std::string::npos) {
-									throw DivisionByZeroError(msg, line, col);
-								} else if (msg.find("Vector") != std::string::npos || msg.find("divide by") != std::string::npos) {
-									throw TypeError(msg, line, col);
-								} else {
-									throw ValueError(msg, line, col);
-								}
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1744,12 +1738,7 @@ void VM::run(Chunk &chunk) {
 								try {
 									stack.push_back(EvaluateConstBinary(TokenType::STAR, a, b));
 								} catch (const std::runtime_error &e) {
-									std::string msg = e.what();
-									if (msg.find("Memory") != std::string::npos || msg.find("large") != std::string::npos) {
-										throw MemoryError(msg, line, col);
-									} else {
-										throw ValueError(msg, line, col);
-									}
+									throwOpError(e, line, col);
 								}
 							}
 						}
@@ -1781,14 +1770,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::FLOOR_DIV, a, b));
 							} catch (const std::runtime_error &e) {
-								std::string msg = e.what();
-								if (msg.find("zero") != std::string::npos) {
-									throw DivisionByZeroError(msg, line, col);
-								} else if (msg.find("Vector") != std::string::npos || msg.find("floor-divide by") != std::string::npos) {
-									throw TypeError(msg, line, col);
-								} else {
-									throw ValueError(msg, line, col);
-								}
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1817,7 +1799,8 @@ void VM::run(Chunk &chunk) {
 							Value &fa = stack[stack.size() - 2];
 							const Value &fb = stack.back();
 							if (fa.type == ValueType::INT && fb.type == ValueType::INT && fb.iVal != 0 && fb.iVal != -1) {
-								fa.iVal %= fb.iVal;
+								long long r = fa.iVal % fb.iVal;
+								fa.iVal = (r != 0 && ((r ^ fb.iVal) < 0)) ? r + fb.iVal : r; // floored, like //
 								fa.isConst = fa.isLocked = fa.isAddress = false;
 								stack.pop_back();
 								DISPATCH();
@@ -1829,12 +1812,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::MOD, a, b));
 							} catch (const std::runtime_error &e) {
-								std::string msg = e.what();
-								if (msg.find("zero") != std::string::npos) {
-									throw DivisionByZeroError(msg, line, col);
-								} else {
-									throw ValueError(msg, line, col);
-								}
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1865,7 +1843,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::POW, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1879,7 +1857,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_AND, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1893,7 +1871,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_OR, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1907,7 +1885,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_XOR, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1921,7 +1899,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHL, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1935,7 +1913,7 @@ void VM::run(Chunk &chunk) {
 							try {
 								stack.push_back(EvaluateConstBinary(TokenType::BITWISE_SHR, a, b));
 							} catch (const std::runtime_error &e) {
-								throw ValueError(e.what(), line, col);
+								throwOpError(e, line, col);
 							}
 						}
 					}
@@ -1965,7 +1943,8 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater__", "__less__", line, col)) {
-							bool result = lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+							requireOrderable(a, b, line, col);
+								bool result = lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -1994,7 +1973,8 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
-							bool result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+							requireOrderable(a, b, line, col);
+								bool result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2023,7 +2003,8 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less__", "__greater__", line, col)) {
-							bool result = lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+							requireOrderable(a, b, line, col);
+								bool result = lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2052,7 +2033,8 @@ void VM::run(Chunk &chunk) {
 						Value b = pop();
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
-							bool result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+							requireOrderable(a, b, line, col);
+								bool result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2218,8 +2200,12 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 							stack.push_back(Value::Vector(res));
+						} else if (v.type == ValueType::FLOAT) {
+							stack.push_back(Value::Float(-v.fVal));
+						} else if (v.type == ValueType::BOOL) {
+							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
 						} else
-							stack.push_back(Value::Float(-v.asFloat()));
+							throw TypeError("Unsupported operand type for unary -: " + valueToString(v) + " is not a number", line, col);
 					}
 					DISPATCH();
 				}
@@ -2237,6 +2223,15 @@ void VM::run(Chunk &chunk) {
 								auto *list = static_cast<ListObject *>(rhs.ref.get());
 								for (const auto &item : list->elements) {
 									if (item.strictEquals(lhs)) {
+										found = true;
+										break;
+									}
+								}
+							} else if (rhs.type == ValueType::TUPLE || rhs.type == ValueType::VECTOR) {
+								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
+																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
+								for (const auto &item : els) {
+									if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
 										found = true;
 										break;
 									}
@@ -2283,6 +2278,15 @@ void VM::run(Chunk &chunk) {
 								auto *list = static_cast<ListObject *>(rhs.ref.get());
 								for (const auto &item : list->elements) {
 									if (item.strictEquals(lhs)) {
+										found = true;
+										break;
+									}
+								}
+							} else if (rhs.type == ValueType::TUPLE || rhs.type == ValueType::VECTOR) {
+								const auto &els = rhs.type == ValueType::TUPLE ? static_cast<TupleObject *>(rhs.ref.get())->elements
+																							  : static_cast<VectorObject *>(rhs.ref.get())->elements;
+								for (const auto &item : els) {
+									if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) {
 										found = true;
 										break;
 									}
@@ -2988,6 +2992,32 @@ void VM::run(Chunk &chunk) {
 						if (!dunderFound) {
 							if (base.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(base.ref.get());
+								if (index.type == ValueType::SLICE) {
+									// xs[a:b] = values replaces that part (steps other than 1 are not supported)
+									auto *sl = static_cast<SliceObject *>(index.ref.get());
+									if (sl->step.type == ValueType::INT && sl->step.asInt() != 1)
+										throw ValueError("Slice assignment does not support a step", line, col);
+									std::vector<Value> repl;
+									if (val.type == ValueType::LIST)
+										repl = static_cast<ListObject *>(val.ref.get())->elements;
+									else if (val.type == ValueType::TUPLE)
+										repl = static_cast<TupleObject *>(val.ref.get())->elements;
+									else
+										throw TypeError("Slice assignment needs a list or tuple", line, col);
+									long long len = (long long)list->elements.size();
+									long long a = sl->start.type == ValueType::INT ? sl->start.asInt() : 0;
+									long long b = sl->end.type == ValueType::INT ? sl->end.asInt() : len;
+									if (a < 0)
+										a += len;
+									if (b < 0)
+										b += len;
+									a = std::max(0LL, std::min(a, len));
+									b = std::max(a, std::min(b, len));
+									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
+									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
+									stack.push_back(val);
+									DISPATCH();
+								}
 								if (!index.isNumber())
 									throw TypeError("List index must be a number", line,
 										col);

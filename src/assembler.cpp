@@ -444,6 +444,7 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 			auto t = tokens(line.substr(colon + 1));
 			size_t k = 0;
 			chunk->constants.push_back(readConst(t, k, funcs));
+			Chunk::markLiteral(chunk->constants.back());
 		} else if (inCode) {
 			// "addr MNEMONIC b1 b2 ... @line": every number after the mnemonic is one operand byte
 			auto t = tokens(line);

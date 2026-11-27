@@ -114,9 +114,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitIdentifier(OpCode::OP_REF_VAR, v->name, delStmt->line,
 					delStmt->col);
 		} else if (auto idx = dynamic_cast<IndexExpr *>(delStmt->target)) {
+			// delete xs[i] / delete d[k] is pop(i) / pop(k): the element or key is removed
 			compile(idx->base);
 			compile(idx->index);
-			emitByte(OpCode::OP_REF_INDEX, delStmt->line, delStmt->col);
+			emitByte(OpCode::OP_INVOKE, delStmt->line, delStmt->col);
+			chunk->write((uint8_t)chunk->addConstant(Value::String("pop")), delStmt->line, delStmt->col);
+			chunk->write((uint8_t)1, delStmt->line, delStmt->col);
+			emitByte(OpCode::OP_POP, delStmt->line, delStmt->col);
+			break;
 		}
 		/*else if (auto own = dynamic_cast<OwnershipExpr*>(delStmt->target))
 		{ compile(own->expr); emitByte(OpCode::OP_)
@@ -300,6 +305,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		auto let = static_cast<LetStmt *>(s);
 		bool isSelf = (let->name.rfind("self.", 0) == 0);
 		bool isObj = (let->name.rfind("obj.", 0) == 0);
+		if (let->name == "None")
+			throw SyntaxError("'None' is a built-in value and cannot be redefined", let->line, let->col);
 		if (isSelf || isObj) {
 			string propName = let->name.substr(isSelf ? 5 : 4);
 			int objSlot = resolveLocal(isSelf ? "self" : "obj");
@@ -343,7 +350,6 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				 let->value->type != ExprType::VECTOR &&
 				 let->value->type != ExprType::LAMBDA &&
 				 let->value->type != ExprType::NUMBER &&
-				 let->value->type != ExprType::STRING &&
 				 let->value->type != ExprType::BOOL) {
 				emitByte(OpCode::OP_SHALLOW_COPY, let->line, let->col);
 			}
@@ -1317,8 +1323,8 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				int arg = resolveLocal(v->name);
 				if (arg != -1 && locals[arg].hasKnownValue) {
 					return locals[arg].knownValue; // INJECT THE VALUE!
-				} else if (knownGlobals.count(v->name))
-					return knownGlobals[v->name];
+				} else if (knownGlobals.count(v->name) && knownGlobals[v->name].type != ValueType::NOTYPE)
+					return knownGlobals[v->name]; // a NoType entry is only a placeholder for a not-yet-built function/class
 			}
 			if (expr->type == ExprType::CALL) {
 				auto c = static_cast<CallExpr *>(expr);
@@ -1917,7 +1923,7 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 			emitByte(isFastInt ? OpCode::OP_FAST_IMUL : (isFastFloat ? OpCode::OP_FAST_FMUL : OpCode::OP_MUL), b->line, b->col);
 			break;
 		case TokenType::SLASH:
-			emitByte(isFastInt ? OpCode::OP_FAST_IDIV : (isFastFloat ? OpCode::OP_FAST_FDIV : OpCode::OP_DIV), b->line, b->col);
+			emitByte(isFastFloat ? OpCode::OP_FAST_FDIV : OpCode::OP_DIV, b->line, b->col); // int / int gives a float, never OP_FAST_IDIV
 			break;
 		case TokenType::FLOOR_DIV:
 			emitByte(OpCode::OP_FLOOR_DIV, b->line, b->col);
@@ -2082,7 +2088,7 @@ void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
 			if (expr->type != ExprType::LIST && expr->type != ExprType::DICT &&
 				 expr->type != ExprType::SET && expr->type != ExprType::VECTOR &&
 				 expr->type != ExprType::LAMBDA && expr->type != ExprType::NUMBER &&
-				 expr->type != ExprType::STRING && expr->type != ExprType::BOOL)
+				 expr->type != ExprType::BOOL)
 				emitByte(OpCode::OP_SHALLOW_COPY, line, col);
 		}
 	}
