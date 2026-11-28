@@ -1,0 +1,28 @@
+~ imports: file module, named import, idempotence, const rules, snapshot, missing name, functions as values
+import "mod_lib.ymm"
+import "mod_lib.ymm"
+import hello, counter, bump from "mod_lib.ymm"
+import Sqrt from Math
+
+define function later(): { return "later" }
+
+define function load_missing(): {
+   import nothing_here from "mod_lib.ymm"
+}
+
+define function main(): {
+   println(hello("x"), mod_lib.hello("y"))
+   println(counter, bump(), counter, mod_lib.counter)
+   println(mod_lib.PI, Sqrt(16))
+   try: { mod_lib.PI = 5 } catch ConstError as e do: { println("const:", e.message) }
+   try: { load_missing() } catch InvalidImportError as e do: { println("import failed:", e.message) }
+   println(hello, main, later)
+   let f = later
+   let fs = [later, hello]
+   let d = {"k": later}
+   println(f(), fs[1]("z"), d["k"]())
+   println(typeof(f))
+   println(apply(hello, "q"))
+}
+
+define function apply(fn, x): { return fn(x) }

@@ -751,6 +751,8 @@ void Interpreter::registerBuiltins() {
 		case ValueType::NATIVE_FUNCTION:
 			if (!static_cast<NativeFunctionObject *>(args[0].ref.get())->held.empty())
 				return Value::String("bound method"); // `let g = obj.method`
+			if (!static_cast<NativeFunctionObject *>(args[0].ref.get())->name.empty())
+				return Value::String("function"); // a user function of a transpiled program
 			return Value::String("native function");
 		case ValueType::SLICE:
 			return Value::String("slice");

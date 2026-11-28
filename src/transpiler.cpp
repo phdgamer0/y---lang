@@ -1158,8 +1158,6 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
-		if (call->callee)
-			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
 		if (call->name == "super") { // the next class in the MRO of the method's object
 			VarExpr selfVar("self"), objVar("obj");
 			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
@@ -1391,7 +1389,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			// the flags live on the variable in the Env (a const variable is also a C++ constant): ask it
 			return "__y_var_flag(current_env, " + cppStr(static_cast<VarExpr *>(call->args[0])->name) + ", " + (call->name == "isConst" ? "true" : "false") + ")";
 		}
-		string calleeStr = "__y_get(current_env, \"" + call->name + "\")";
+		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get(current_env, \"" + call->name + "\")";
 		string argsStr = "";
 		for (size_t i = 0; i < call->args.size(); i++) {
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
@@ -2820,9 +2818,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 
-		// Generate reflection wrapper for globals in main()
-		if (func->name != "main") {
-			std::string wrapper = "    y_transpile_globals->set(\"" + func->name + "\", Value::Native([](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
+		// reflection wrapper: the function as a value in the globals (prints as <function name>, `main` too)
+		{
+			std::string wrapper = "    y_transpile_globals->set(\"" + func->name + "\", __y_named_native(" + cppStr(func->name) + ", [](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
 
 			size_t normalParamCount = 0;
 			for (const auto &p : info.params) {

@@ -1338,6 +1338,13 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
 // runs the chunk of an `import` statement (compiled by the transpiler) on the global scope
 inline void __y_run_import(Chunk &c) { transpiled_vm.run(c); }
 
+// a user function as a value: a native that prints as <function name>
+inline Value __y_named_native(const char *name, NativeFunc f) {
+    Value v = Value::Native(f);
+    static_cast<NativeFunctionObject *>(v.ref.get())->name = name;
+    return v;
+}
+
 // ===================== Classes and objects =====================
 // A transpiled class is the VM's own ClassObject (instances, MRO, access tables, static fields, magic methods all live
 // in libylang_core). Its methods are C++ functions wrapped as FunctionObjects whose chunk only calls the C++ body, so
@@ -1547,6 +1554,11 @@ inline bool __y_field_ok(ClassObject *cls, const std::string &name, ClassObject 
     return true;
 }
 inline Value __y_get_prop(__YOp &op, const Value &obj) {
+    if (obj.type == ValueType::DICT && op.op == OpCode::OP_GET_PROPERTY) { // `module.name`: the op's parameter copy would lose the module link
+        auto *d = static_cast<DictObject *>(obj.ref.get());
+        Value key = Value::String(op.name);
+        if (d->isModule && d->items.count(key)) { d->refreshModule(key); return d->items[key]; }
+    }
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_GET_PROPERTY && !(op.name[0] == '_' && op.name[1] == '_')) {
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         auto it = inst->fields.find(op.name);
@@ -1560,6 +1572,8 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
 }
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
+    if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
+        throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);
     if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
         val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) { // a plain assignment `o.f = v`
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());

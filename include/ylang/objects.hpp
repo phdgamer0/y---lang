@@ -275,6 +275,7 @@ struct PairedObject : HeapObject {
 };
 struct NativeFunctionObject : HeapObject {
 	NativeFunc func;
+	std::string name; // set only by transpiled programs for their user functions: prints as <function name>
 	std::vector<Value> held; // values the closure in `func` captures (a bound method's object): the GC cannot see inside a std::function
 	NativeFunctionObject(NativeFunc f)
 		 : HeapObject(ValueType::NATIVE_FUNCTION), func(f) {}
