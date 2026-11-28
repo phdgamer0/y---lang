@@ -1,0 +1,6 @@
+define function announce(): {
+   println("module loads")
+   return true
+}
+let loaded = announce()
+define function hello(): { return "hi" }

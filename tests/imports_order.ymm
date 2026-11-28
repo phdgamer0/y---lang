@@ -1,0 +1,15 @@
+~ a module imported inside a function loads when the import runs, not while the program is compiled
+define function first(): {
+   import hello from "imports_order_mod.ymm"
+   println(hello())
+}
+define function never(): {
+   import hello from "imports_order_mod.ymm"
+   return hello()
+}
+define function main(): {
+   println("before")
+   if 1 > 2: { println(never()) }
+   first()
+   println("after")
+}

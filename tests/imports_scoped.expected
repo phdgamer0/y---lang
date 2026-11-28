@@ -1,4 +1,3 @@
-module body runs
 warning[W0002 undefined-name]: 'Box' is not defined
   --> imports_scoped.Y:52:54
    |
@@ -35,6 +34,7 @@ warning[W0002 undefined-name]: 'Time' is not defined
    = help: define it with `let Time = ...` before this line
 
 warning: imports_scoped.Y (5 warnings)
+module body runs
 ConstError Cannot assign to const variable
 hi
 ConstError Cannot assign to const variable
