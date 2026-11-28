@@ -1803,6 +1803,11 @@ inline Value __y_iop(OpCode inplace, TokenType plain, const Value &a, const Valu
 }
 inline Value __y_neg(const Value &v) {
     if (v.type == ValueType::INSTANCE) return __y_unop(OpCode::OP_NEGATE, v);
+    const Value &d = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+    switch (d.type) {
+    case ValueType::INT: case ValueType::BIGINT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::VECTOR: case ValueType::INSTANCE: break;
+    default: throw TypeError("Unsupported operand type for unary -: " + (d.type == ValueType::NONE ? std::string("None") : std::string(typeName(d.type)) + "()"), 0, 0);
+    }
     return __y_sub(Value::Int(0), v);
 }
 
