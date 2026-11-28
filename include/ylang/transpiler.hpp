@@ -158,6 +158,7 @@ struct CppTranspiler {
 	void analyzeFunction(struct FuncStmt *func);
 	std::string exprType(Expr *e, bool checked);
 	std::string emitNative(Expr *e, bool checked);
+	std::string emitNativeRaw(Expr *e, bool checked);
 	std::string operand(Expr *e);
 
 	// block EnvRestorers are emitted with a marker and dropped in finalize when the block declares nothing in current_env
@@ -190,8 +191,10 @@ struct CppTranspiler {
 
 	// AST Traversals
 	std::string transpileExpr(Expr *e);
+	std::string transpileExprRaw(Expr *e);
 	std::string transpileCond(Expr *e);
 	void transpileStmt(Stmt *s);
+	void transpileStmtRaw(Stmt *s);
 
 	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built
 	struct Unsupported { std::string what; int line, col; };

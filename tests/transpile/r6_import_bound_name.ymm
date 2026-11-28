@@ -1,0 +1,4 @@
+~ a name that is already bound must still be exported by the module it is imported from
+import Abs from Math
+import Abs from Os
+define function main(): { println(Abs(-1)) }

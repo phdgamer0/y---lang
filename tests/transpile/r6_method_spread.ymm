@@ -1,0 +1,19 @@
+define class Pt: {
+   #public:
+      define function __construct__(x, y = 0): {
+         let self.x = x
+         let self.y = y
+      }
+      define function sum3(a, b, c): {
+         return self.x + self.y + a + b + c
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = Pt(*[1, 2])
+   let xs = [2, 3]
+   println(p.sum3(*[1, 1], 1), p.sum3(*xs, **{"c": 10}))
+   let l = [1, 2, 3, 4]
+   println("abc".pad_left(*[6, "."]), l.take(*[2]))
+}

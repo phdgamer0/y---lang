@@ -1,0 +1,11 @@
+define function main(): {
+   let b = 9007199254740993
+   let f = 9007199254740992.0
+   println(b > f, b <= f, f < b, b >= f, f > b, f <= b, b == f, b != f, f == b)
+   let c = 9223372036854775807
+   let g = 9223372036854775808.0
+   println(c < g, c <= g, c == g, g > c, g != c)
+   if b > f: { println("exact") }
+   let i = 3
+   println(i < 3.5, 2.5 >= i, i == 3.0)
+}

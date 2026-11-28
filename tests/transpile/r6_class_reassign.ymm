@@ -1,0 +1,11 @@
+define class Box: {
+    #public:
+        define function get(): { return 1 }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    try: { Box = 5 } catch NameError as err do: { println(err.message) }
+    println(Box().get())
+}

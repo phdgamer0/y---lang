@@ -1,0 +1,10 @@
+define function ret_big() -> int(): {
+   let big = 9223372036854775807
+   return big + 1
+}
+define function main(): {
+   try: { println(ret_big()) } catch TypeError as e do: { println(e.message) }
+   println(1e19 // 1, -1e19 // 1, 7.5 // 2)
+   try: { println([1, 2, 3][1:"a"]) } catch TypeError as e do: { println(e.message) }
+   try: { println("abc"[::1.5]) } catch TypeError as e do: { println(e.message) }
+}

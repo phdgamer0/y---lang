@@ -1,0 +1,6 @@
+define function main(): {
+	let const k = "const"
+	try: { k.pad_left(9) } catch ConstError as e do: { println(e.message) }
+	try: { println(k.title()) } catch ConstError as e do: { println(e.message) }
+	println(k.upper(false))
+}

@@ -106,6 +106,11 @@ template <typename Target, typename Source>
     }
 }
 
+// the position of the operation that raised an error the helpers could not place (see __Y_AT in the generated file)
+template <class F> inline decltype(auto) __y_at_wrap(int line, int col, F &&f) {
+    try { return f(); } catch (LangError &e) { if (e.line == 0) { e.line = line; e.col = col; } throw; }
+}
+
 // --- Dynamic Conversion Helpers ---
 // lvalue view of a temporary, valid until the end of the full expression (the call it is passed to)
 template <class T> inline T &__y_tmp_lvalue(T &&v) { return v; }
@@ -133,6 +138,7 @@ inline long long __y_ffloordiv(double a, double b) {
     if (b == 0.0) throw DivisionByZeroError("Division by zero", 0, 0);
     double q = std::floor(a / b);
     if (std::isnan(q) || std::isinf(q)) throw ValueError("Floor division result is " + std::string(std::isnan(q) ? "nan" : q < 0 ? "-inf" : "inf") + ", which is not an int", 0, 0);
+    if (q >= 9223372036854775808.0 || q < -9223372036854775808.0) __y_int_overflow(); // only reached when the result is stored into a typed int
     return (long long)q;
 }
 inline double __y_fmod(double a, double b) {
@@ -426,9 +432,12 @@ inline Value __y_get_site(__YSite &s, const std::shared_ptr<Env>& env, const cha
 }
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
-    if (var.isConst && !var.alias && v.type != ValueType::REFERENCE && transpiled_vm.globals) { // a global const names itself in the VM's message
+    if (!var.alias && v.type != ValueType::REFERENCE && transpiled_vm.globals && (var.isConst || var.value.type == ValueType::CLASS)) { // a global const names itself in the VM's message
         auto g = transpiled_vm.globals->vars.find(name);
-        if (g != transpiled_vm.globals->vars.end() && &g->second == &var) throw ConstError("Cannot assign to const variable '" + name + "'", 0, 0);
+        if (g != transpiled_vm.globals->vars.end() && &g->second == &var) {
+            if (var.value.type == ValueType::CLASS && !var.isConst) throw NameError("Cannot reassign class '" + name + "'", 0, 0); // VM: its instances point at it
+            throw ConstError("Cannot assign to const variable '" + name + "'", 0, 0);
+        }
     }
     if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); var.alias = nullptr; return; } // no raw alias: a reference must be able to die
     __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
@@ -675,7 +684,12 @@ struct __YLoop {
     Value toStream(const Value &c) {
         if (c.type == ValueType::INSTANCE) {
             auto d = tryCastDunder(c, "__traverse__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver);
-            if (d.first) return d.second;
+            if (d.first) {
+                ValueType rt = d.second.type; // OP_TO_STREAM's check
+                if (rt != ValueType::LIST && rt != ValueType::SET && rt != ValueType::TUPLE && rt != ValueType::STRING && rt != ValueType::VECTOR && rt != ValueType::RANGE && rt != ValueType::INSTANCE)
+                    throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", 0, 0);
+                return d.second;
+            }
         }
         return transpiled_vm.prepareIterable(c, 0, 0);
     }
@@ -796,8 +810,12 @@ inline bool __y_cmp_slow(int mode, const Value &a, const Value &b) {
 }
 
 // --- Comparisons ---
+// an int against a float: beyond 2**53 the VM compares exactly (the int may not be representable as a double)
+inline bool __y_exactish(long long a) { return a > (1LL << 53) || a < -(1LL << 53); }
 inline bool __y_lt(long long a, long long b) { return a < b; }
 inline bool __y_lt(double a, double b) { return a < b; }
+inline bool __y_lt(long long a, double b) { return __y_exactish(a) ? __y_cmp_slow(0, Value::Int(a), Value::Float(b)) : (double)a < b; }
+inline bool __y_lt(double a, long long b) { return __y_exactish(b) ? __y_cmp_slow(0, Value::Float(a), Value::Int(b)) : a < (double)b; }
 inline bool __y_lt(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal < b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal < b.fVal;
@@ -814,6 +832,8 @@ inline bool __y_lt(long long a, const Value& b) {
 
 inline bool __y_lte(long long a, long long b) { return a <= b; }
 inline bool __y_lte(double a, double b) { return a <= b; }
+inline bool __y_lte(long long a, double b) { return __y_exactish(a) ? __y_cmp_slow(1, Value::Int(a), Value::Float(b)) : (double)a <= b; }
+inline bool __y_lte(double a, long long b) { return __y_exactish(b) ? __y_cmp_slow(1, Value::Float(a), Value::Int(b)) : a <= (double)b; }
 inline bool __y_lte(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal <= b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal <= b.fVal;
@@ -830,6 +850,8 @@ inline bool __y_lte(long long a, const Value& b) {
 
 inline bool __y_gt(long long a, long long b) { return a > b; }
 inline bool __y_gt(double a, double b) { return a > b; }
+inline bool __y_gt(long long a, double b) { return __y_exactish(a) ? __y_cmp_slow(2, Value::Int(a), Value::Float(b)) : (double)a > b; }
+inline bool __y_gt(double a, long long b) { return __y_exactish(b) ? __y_cmp_slow(2, Value::Float(a), Value::Int(b)) : a > (double)b; }
 inline bool __y_gt(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal > b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal > b.fVal;
@@ -846,6 +868,8 @@ inline bool __y_gt(long long a, const Value& b) {
 
 inline bool __y_gte(long long a, long long b) { return a >= b; }
 inline bool __y_gte(double a, double b) { return a >= b; }
+inline bool __y_gte(long long a, double b) { return __y_exactish(a) ? __y_cmp_slow(3, Value::Int(a), Value::Float(b)) : (double)a >= b; }
+inline bool __y_gte(double a, long long b) { return __y_exactish(b) ? __y_cmp_slow(3, Value::Float(a), Value::Int(b)) : a >= (double)b; }
 inline bool __y_gte(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal >= b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal >= b.fVal;
@@ -1063,7 +1087,9 @@ inline Value __y_mul(double a, double b) { return Value::Float(a * b); }
 inline Value __y_mul(const Value& a, double b) { return __y_mul(a, Value::Float(b)); }
 inline Value __y_mul(double a, const Value& b) { return __y_mul(Value::Float(a), b); }
 
+inline Value __y_vm_mul(const Value& a, const Value& b); // OP_MUL itself (below): a BigInt times a float has its own algorithm there
 inline Value __y_mul(const Value& a, const Value& b) {
+    if ((a.type == ValueType::BIGINT && b.type == ValueType::FLOAT) || (a.type == ValueType::FLOAT && b.type == ValueType::BIGINT)) return __y_vm_mul(a, b);
     if (a.type == ValueType::INT && b.type == ValueType::INT) {
         long long res;
         if (!__builtin_mul_overflow(a.iVal, b.iVal, &res)) return Value::Int(res);
@@ -1082,7 +1108,7 @@ inline Value __y_div(long long a, long long b) {
 inline Value __y_div(long long a, const Value& b) { return __y_div(Value::Int(a), b); }
 inline Value __y_div(const Value& a, long long b) {
     if (b == 0) throw DivisionByZeroError("Division by zero", 0, 0);
-    return __y_div(a, Value::Float((double)b));
+    return __y_div(a, Value::Int(b)); // a BigInt quotient is rounded once, exactly (the VM's SLASH)
 }
 inline Value __y_div(double a, double b) {
     if (b == 0.0) throw DivisionByZeroError("Division by zero", 0, 0);
@@ -1095,7 +1121,7 @@ inline Value __y_div(const Value& a, double b) {
 inline Value __y_div(double a, const Value& b) { return __y_div(Value::Float(a), b); }
 
 inline Value __y_div(const Value& a, const Value& b) {
-    if (a.isNumber() && b.isNumber()) {
+    if (a.isNumber() && b.isNumber() && a.type != ValueType::BIGINT && b.type != ValueType::BIGINT) {
         double db = b.asFloat();
         if (db == 0.0) throw DivisionByZeroError("Division by zero", 0, 0);
         return Value::Float(a.asFloat() / db);
@@ -1233,6 +1259,9 @@ inline Value __y_get_index(const Value& base0, const Value& index, int line = 0,
 }
 inline Value __y_get_index(const Value& base, long long idx, int line = 0, int col = 0) { return __y_get_index(base, Value::Int(idx), line, col); }
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
+    for (const Value *part : {&start, &end, &step})
+        if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
+            throw TypeError(std::string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", 0, 0); // OP_BUILD_SLICE
     Value v;
     v.type = ValueType::SLICE;
     v.ref = std::make_shared<SliceObject>(start, end, step);
@@ -1404,7 +1433,11 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
         int kw_count = (int)args.size() - pos_count;
         return nf->func(args, pos_count, kw_count);
     }
-    if (callee.type == ValueType::CLASS || callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
+    if (callee.type == ValueType::FUNCTION) { // the VM holds one more frame for a call through a function value (ch08/limit counts it)
+        __YFrame viaValue;
+        return __y_call_vm(callee, args);
+    }
+    if (callee.type == ValueType::CLASS || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
         return __y_call_vm(callee, args);
     throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), 0, 0);
 }
@@ -1447,11 +1480,19 @@ inline void __y_release_env(Env *e, bool unwinding = false) {
     if (unwinding) for (auto *v : newestFirst) v->value = Value::None();
     else for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) (*it)->value = Value::None();
 }
+// an error no try block can take is not unwound by the VM: the scopes it leaves stay alive and their objects die with the program
+inline std::vector<std::shared_ptr<Env>> __y_zombie_envs;
 struct __YEnvReg {
     Env *env;
+    std::shared_ptr<Env> keep;
     int uncaught = std::uncaught_exceptions(); // more at the destructor: an error is unwinding this scope
-    explicit __YEnvReg(const std::shared_ptr<Env>& e) : env(e.get()) { __y_live_envs.push_back(env); }
-    ~__YEnvReg() { __y_release_env(env, std::uncaught_exceptions() > uncaught && __y_try_depth > 0); __y_live_envs.pop_back(); }
+    explicit __YEnvReg(const std::shared_ptr<Env>& e) : env(e.get()), keep(e) { __y_live_envs.push_back(env); }
+    ~__YEnvReg() {
+        bool unwinding = std::uncaught_exceptions() > uncaught;
+        if (unwinding && __y_try_depth == 0) __y_zombie_envs.push_back(keep);
+        else __y_release_env(env, unwinding && __y_try_depth > 0);
+        __y_live_envs.pop_back();
+    }
 };
 struct EnvRestorer {
     std::shared_ptr<Env>& current_env;
@@ -1462,7 +1503,13 @@ struct EnvRestorer {
         current_env->parent = previous_env;
         __y_live_envs.push_back(current_env.get());
     }
-    ~EnvRestorer() { __y_release_env(current_env.get(), std::uncaught_exceptions() > uncaught && __y_try_depth > 0); __y_live_envs.pop_back(); current_env = previous_env; }
+    ~EnvRestorer() {
+        bool unwinding = std::uncaught_exceptions() > uncaught;
+        if (unwinding && __y_try_depth == 0 && __y_has_destructors) __y_zombie_envs.push_back(current_env);
+        else __y_release_env(current_env.get(), unwinding && __y_try_depth > 0);
+        __y_live_envs.pop_back();
+        current_env = previous_env;
+    }
 };
 
 // --- Globals & Method Dispatch ---
@@ -1486,6 +1533,15 @@ inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Valu
 }
 
 inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
+inline void __y_import_scratch(const char *lib, std::initializer_list<const char *> syms, int line, int col) {
+    std::vector<std::string> names(syms.begin(), syms.end());
+    for (const auto &sym : names)
+        if (y_transpile_globals->exists(sym)) {
+            auto scratch = std::make_shared<Env>();
+            y_transpile_interp->resolveImport(lib, names, scratch);
+            if (!scratch->existsLocal(sym)) throw InvalidImportError(std::string("Module '") + lib + "' does not export '" + sym + "'", line, col);
+        }
+}
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
@@ -1770,6 +1826,7 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
     return op(obj);
 }
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
+inline Value __y_vm_mul(const Value& a, const Value& b) { static __YOp op(OpCode::OP_MUL, 2); return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
         throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);
@@ -2223,7 +2280,8 @@ inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *na
     }
     return plain;
 }
-[[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
+[[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, int twice, int line, int col) { // 0 unknown, 1 given by position too, 2 repeated keyword
+    if (twice == 2) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice", line, col);
     if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
     throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
 }
@@ -2433,7 +2491,9 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 
 // --- Performance helpers (round 2, package perf) ---
 // `let x: int` store that overflows: the Env path's error text (a plain `:=` lock uses __y_int_overflow)
-[[noreturn]] inline void __y_int_overflow_n(const char *name) { throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
+[[noreturn]] inline void __y_int_overflow_n(const char *name) {
+    if (name[0] == '^') throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
+    throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
 inline long long __y_ckn_add(long long a, long long b, const char *n) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
