@@ -103,7 +103,7 @@ repl="$(printf 'let x = 5\nprintln("hi")\n"s"\nx +\n3\nexit\n' | $to "$ymm" 2>&1
 if [ "$repl" != "$(printf 'hi\n-> "s"\n-> 8\nExiting the interactive shell...')" ]; then
 	echo "FAIL repl: unexpected echo:"; echo "$repl" | head -8; fail=$((fail + 1))
 else pass=$((pass + 1)); fi
-# compiled-file robustness: header checks, truncated files, -t refusing what it cannot build
+# compiled-file robustness: header checks, truncated files, -t failing cleanly on an error in the source
 if [ $update = 0 ]; then
 	fails=0
 	chk() { echo "FAIL compiled-files: $1"; fails=$((fails + 1)); }
@@ -123,10 +123,10 @@ if [ $update = 0 ]; then
 	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
 	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
 	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
-	printf 'define function helper(): { return 1 }\n' > tmod.ymm
-	printf 'import "tmod"\ndefine function main(): { println(helper()) }\n' > tclass.ymm
+	# nothing the VM runs is refused any more (imports of user files work), so -t refusing means: an error in the source fails cleanly
+	printf 'define function main(): { let x = 1 + }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
-	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile import of" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a program with a construct it cannot build: rc=$rc"
+	{ [ $rc = 1 ] && echo "$out" | grep -q "SyntaxError" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a source with an error: rc=$rc"
 	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
 	# the long version of this is scripts/fuzz_compiled.py
 	crashes=0 runs=0
