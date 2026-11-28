@@ -3441,6 +3441,8 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value amount = pop();
+						if (amount.type == ValueType::BIGINT)
+							throw ValueError("skip amount is too large (it must fit a 64-bit int)", line, col);
 						if (amount.type != ValueType::INT)
 							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
@@ -3459,7 +3461,10 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
-						auto slice = std::make_shared<SliceObject>(start, end, step);
+						for (const Value *part : {&start, &end, &step})
+							if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
+								throw TypeError(string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", line, col);
+						auto slice =std::make_shared<SliceObject>(start, end, step);
 						Value v;
 						v.type = ValueType::SLICE;
 						v.ref = slice;
@@ -3779,6 +3784,8 @@ void VM::run(Chunk &chunk) {
 								if (idx < 0 || idx >= (long long)str->value.size())
 									throw IndexError("String assignment index out of range",
 										line, col);
+								if (val.type != ValueType::STRING || val.asString().size() != 1)
+									throw ValueError("String element assignment needs a one-character string (strings keep their length)", line, col);
 								str->value[idx] = val.asString()[0];
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());

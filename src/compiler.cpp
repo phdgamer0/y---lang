@@ -2406,7 +2406,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			emitByte(OpCode::OP_INVOKE, m->line, m->col);
 			int nameIdx = chunk->addConstant(Value::String(m->method));
 			if (nameIdx > 255)
-				throw RangeError("Too many constants in one function", m->line, m->col);
+				throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", m->line, m->col);
 			chunk->write((uint8_t)nameIdx, m->line, m->col);
 			chunk->write(countByte(m->args.size(), m->line, m->col), m->line, m->col);
 			break;
@@ -2617,7 +2617,7 @@ void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
 void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name, int line, int col) {
 		int index = chunk->addConstant(Value::String(name));
 		if (index > 255)
-			throw RangeError("Too many constants in one function", line, col);
+			throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
 		emitByte(op, line, col);
 		chunk->write(static_cast<uint8_t>(index), line, col);
 	}
@@ -2637,7 +2637,7 @@ void ByteCodeCompiler::emitTypeCheck(const std::shared_ptr<TypeSpec> &spec, cons
 	chunk->typeSpecs.push_back(spec);
 	int nameIdx = chunk->addConstant(Value::String(name));
 	if (nameIdx > 255)
-		throw RangeError("Too many constants in one function", line, col);
+		throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
 	emitByte(OpCode::OP_CHECK_TYPE, line, col);
 	chunk->write((uint8_t)(chunk->typeSpecs.size() - 1), line, col);
 	chunk->write((uint8_t)nameIdx, line, col);

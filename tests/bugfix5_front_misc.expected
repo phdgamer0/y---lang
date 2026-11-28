@@ -1,0 +1,12 @@
+10000000000000000000 -10000000000000000000 3
+inf: Floor division result is inf, which is not an int
+slice: Slice bounds and steps must be int, got string()
+slice: Slice bounds and steps must be int, got float()
+str: String element assignment needs a one-character string (strings keep their length)
+str: String element assignment needs a one-character string (strings keep their length)
+aZc
+    -inf|   nan|-00001.5
+skip: skip amount is too large (it must fit a 64-bit int)
+a b
+destroyed
+rc=0

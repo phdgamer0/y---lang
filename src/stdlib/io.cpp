@@ -328,6 +328,7 @@ void Interpreter::registerIoModules() {
 			if (!args.empty() && (args[0].iVal < 0 || args[0].iVal > 255))
 				throw ValueError("System.Exit() status must be between 0 and 255, got " + std::to_string(args[0].iVal), l, c);
 			int code = (args.size() > 0) ? (int)args[0].asInt() : 0;
+			runExitDestructors(); // live objects are destroyed on exit too
 			exit(code);
 			return Value::None(); // Never reached
 		}, "?code:i");

@@ -9,6 +9,7 @@ class Parser {
 	bool allowGT = true;
 	int classDepth = 0;
 	int scopeDepth = 0;
+	int nestDepth = 0; // parseExpr/parseBlock nesting, capped so deep source gives a SyntaxError instead of a stack overflow
 	std::set<string> classNames; // `define class X` seen anywhere in the tokens: X is usable as a type
 
  public:

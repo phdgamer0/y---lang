@@ -1178,6 +1178,18 @@ static int numCompare(const Value &a, const Value &b) {
 
 static bool isIntLike(const Value &v) { return v.type == ValueType::INT || v.type == ValueType::BIGINT; }
 
+// floor of a float quotient as an int; one that does not fit 64 bits becomes a BigInt (like int(1e19)), inf and nan are errors
+static Value floorToInt(double q) {
+	q = std::floor(q);
+	if (std::isnan(q) || std::isinf(q))
+		throw std::runtime_error("Floor division result is " + std::string(std::isnan(q) ? "nan" : q < 0 ? "-inf" : "inf") + ", which is not an int");
+	if (q >= -9223372036854775808.0 && q < 9223372036854775808.0)
+		return Value::Int((long long)q);
+	std::ostringstream ss;
+	ss << std::fixed << std::setprecision(0) << std::abs(q);
+	return Value::BigInt((q < 0 ? "-" : "") + ss.str());
+}
+
 Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	const Value *pa = &a0, *pb = &b0;
 	// operands like `@a + 1`: operate on the referenced value, not the reference
@@ -1486,7 +1498,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
-			return Value::Int((long long)std::floor(a.asFloat() / db));
+			return floorToInt(a.asFloat() / db);
 		} else if (isIntLike(a) && isIntLike(b)) {
 			if (b.type == ValueType::INT && b.iVal == 0)
 				throw std::runtime_error("Division by zero");
@@ -1501,7 +1513,7 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 			double db = b.asFloat();
 			if (db == 0.0)
 				throw std::runtime_error("Division by zero");
-			return Value::Int((long long)std::floor(a.asFloat() / db));
+			return floorToInt(a.asFloat() / db);
 		}
 		throwOperandError("//", a, b);
 	} else if (op == TokenType::MOD) {
