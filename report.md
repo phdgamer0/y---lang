@@ -111,3 +111,17 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
   `archive/feature-transpiler-2026-11-19`, so no commit becomes unreachable).
 - Alternative: merge the old `feature-transpiler` history with `-s ours`. Rejected: a tag preserves the commits
   without a fake merge in the history.
+
+### D12. Bug loop, rounds 4 and 5 (2026-11-28/29)
+- Round 4 (book re-check with new probes): 104 items logged (`../ylang-book-work/BUGS4.md`), among them real
+  crashes: a class inheriting itself (stack overflow in the linter), `string()` of a self-containing list,
+  `INT_MIN // -1` in a fused opcode (SIGFPE), a hang on `2 ** 100000 ** 2`, an endless inclusive range at
+  INT64_MAX. Four fixers (`fix4/*`) fixed about 85; the rest were judged intended, each with a reason.
+- Merged into `features`: 188 tests pass. Program output of every existing test was confirmed unchanged
+  (warning blocks excluded) before expected files were regenerated.
+- Round 5 is running with a stricter definition of "bug" (crash, hang, wrong result, false message, missing
+  validation, two documented ways disagreeing). Wording and missing features go under "Notes", not "Bugs".
+- Stop rule: the loop ends when a round logs no crash/hang/wrong-result item; remaining message-level items
+  get one last fix pass without another full re-check round.
+- Reason for the stop rule: each round costs about 15 agents and finds fewer and shallower items (151, 104, ...);
+  the transpiler phase is the owner's main goal and must get the remaining time.
