@@ -1,6 +1,7 @@
 #include <map>
 #include "ylang/transpiler.hpp"
 #include "lexer.hpp"
+#include "ylang/compiler.hpp"
 #include <functional>
 #include <iostream>
 
@@ -1880,6 +1881,25 @@ void CppTranspiler::wrapReturn(size_t start) {
 	}
 }
 
+// an import of a file or an installed library: the VM's own OP_IMPORT (and the binding code the compiler
+// emits after it) is compiled here and run at run time on transpiled_vm, so the module loader, const rules,
+// idempotence and the circular-import error are the VM's
+std::string CppTranspiler::emitVMImport(ImportStmt *imp) {
+	Chunk ic;
+	ByteCodeCompiler bc(&ic);
+	bc.compileStmt(imp);
+	bc.emitByte(OpCode::OP_NOTYPE, imp->line, 0);
+	bc.emitByte(OpCode::OP_RETURN, imp->line, 0);
+	std::string codeLit, constLit;
+	for (uint8_t b : ic.code)
+		codeLit += std::to_string((int)b) + ",";
+	for (const Value &v : ic.constants)
+		constLit += serializeValue(v) + ",";
+	std::string line = std::to_string(imp->line), col = std::to_string(imp->col);
+	return "    { static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
+		"); ic.columns.assign(ic.code.size(), " + col + "); } __y_run_import(ic); }\n";
+}
+
 void CppTranspiler::transpileStmt(Stmt *s) {
 	if (!s)
 		return;
@@ -2879,8 +2899,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	case StmtType::IMPORT: {
 		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
 		auto imp = static_cast<ImportStmt *>(s);
-		if (!isBuiltinModule || !isBuiltinModule(imp->libName))
-			unsupportedAt("import of '" + imp->libName + "' (only built-in modules)", s->line, s->col);
+		if (!isBuiltinModule || !isBuiltinModule(imp->libName)) {
+			output += emitVMImport(imp);
+			break;
+		}
 		output += "    // import " + imp->libName + ": built-in module\n";
 		output += "    y_transpile_interp->resolveImport(" + cppStr(imp->libName) + ", {";
 		for (size_t i = 0; i < imp->symbols.size(); i++)
@@ -3256,6 +3278,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    y_transpile_globals = transpiled_interp.env;\n";
 	ss << "    transpiled_vm.globals = y_transpile_globals;\n";
 	ss << "    transpiled_vm.methodResolver = [&](MethodCallExpr *m) { return transpiled_interp.Resolve_methods(m); };\n";
+	ss << "    transpiled_vm.importResolver = [&](std::string l, std::vector<std::string> sy, std::shared_ptr<Env> te) { transpiled_interp.resolveImport(l, sy, te); };\n";
 	ss << "    std::shared_ptr<Env> current_env = y_transpile_globals;\n\n";
 
 	ss << userFunctionRegistrations << "\n";

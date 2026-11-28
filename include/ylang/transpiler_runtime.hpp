@@ -1335,6 +1335,9 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
     return result;
 }
 
+// runs the chunk of an `import` statement (compiled by the transpiler) on the global scope
+inline void __y_run_import(Chunk &c) { transpiled_vm.run(c); }
+
 // ===================== Classes and objects =====================
 // A transpiled class is the VM's own ClassObject (instances, MRO, access tables, static fields, magic methods all live
 // in libylang_core). Its methods are C++ functions wrapped as FunctionObjects whose chunk only calls the C++ body, so
