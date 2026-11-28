@@ -589,47 +589,48 @@ void BigIntObject::lshift(int shift) {
 		trim();
 	}
 
+// & | ^ work on two's complement, so a negative operand needs its chunks inverted (+1) first; n chunks is enough for both plus a sign bit
+static std::vector<uint32_t> toTwos(const BigIntObject &x, size_t n) {
+	std::vector<uint32_t> w(n, 0);
+	std::copy(x.chunks.begin(), x.chunks.end(), w.begin());
+	if (x.isNegative) {
+		uint64_t carry = 1;
+		for (auto &c : w) {
+			uint64_t t = (uint64_t)(uint32_t)~c + carry;
+			c = (uint32_t)t;
+			carry = t >> 32;
+		}
+	}
+	return w;
+}
+static BigIntObject fromTwos(std::vector<uint32_t> w) {
+	bool neg = !w.empty() && (w.back() & 0x80000000u);
+	if (neg) {
+		uint64_t carry = 1;
+		for (auto &c : w) {
+			uint64_t t = (uint64_t)(uint32_t)~c + carry;
+			c = (uint32_t)t;
+			carry = t >> 32;
+		}
+	}
+	return BigIntObject(w, neg);
+}
+template <class F> static BigIntObject bitwiseOp(const BigIntObject &a, const BigIntObject &b, F f) {
+	size_t n = std::max(a.chunks.size(), b.chunks.size()) + 1;
+	auto x = toTwos(a, n), y = toTwos(b, n);
+	for (size_t i = 0; i < n; ++i)
+		x[i] = f(x[i], y[i]);
+	return fromTwos(std::move(x));
+}
 BigIntObject BigIntObject::operator&(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a & b;
-		}
-		result.isNegative = isNegative & other.isNegative;
-		result.trim();
-		return result;
-	}
-
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a & b; });
+}
 BigIntObject BigIntObject::operator|(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a | b;
-		}
-		result.isNegative = isNegative | other.isNegative;
-		result.trim();
-		return result;
-	}
-
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a | b; });
+}
 BigIntObject BigIntObject::operator^(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a ^ b;
-		}
-		result.isNegative = isNegative ^ other.isNegative;
-		result.trim();
-		return result;
-	}
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a ^ b; });
+}
 
 BigIntObject BigIntObject::operator<<(long long shift) const {
 		if (shift < 0)
@@ -656,6 +657,13 @@ BigIntObject BigIntObject::operator>>(long long shift) const {
 			return operator<<(-shift);
 		if (shift == 0 || chunks.empty())
 			return *this;
+		if (isNegative) { // floor shift: -((|x| - 1) >> s) - 1
+			BigIntObject m = *this;
+			m.isNegative = false;
+			BigIntObject r = ((m - BigIntObject(1)) >> shift) + BigIntObject(1);
+			r.isNegative = true;
+			return r;
+		}
 		BigIntObject result(0);
 		size_t chunkShift = shift / 32;
 		size_t bitShift = shift % 32;
