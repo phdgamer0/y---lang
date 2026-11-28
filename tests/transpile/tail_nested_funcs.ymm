@@ -1,0 +1,10 @@
+define function main(): {
+   define function one(): { return two() }
+   define function two(): { return 2 }
+   println(one())
+   let sq = define lambda function(n): { return n * n }
+   println(sq(3))
+   let k = 10
+   let bad = define lambda function(n): { return n * k }
+   println(bad(1))
+}

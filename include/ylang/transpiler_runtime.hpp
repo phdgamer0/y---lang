@@ -1414,6 +1414,8 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+inline std::shared_ptr<Env> __y_fresh_env() { auto e = std::make_shared<Env>(); e->parent = y_transpile_globals; return e; }
+
 inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out) {
     if (v.type == ValueType::BIGINT && want == ValueType::INT) return false; // int() never takes a BigInt
     auto it = y_transpile_globals->vars.find(tname);

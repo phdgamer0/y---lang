@@ -1711,7 +1711,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				if (i < info.params.size() - 1)
 					argsStr += ", ";
 			}
-			if (info.kwargsIdx == -1) { // a keyword that fills no parameter (or one already filled by position)
+			{ // a keyword that fills no parameter (or one already filled by position); with **kwargs only the latter is an error
 				for (size_t j = 0; j < kwArgs.size(); j++) {
 					if (kwConsumed[j])
 						continue;
@@ -1719,6 +1719,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					for (const auto &p : info.params)
 						if (p.name == kwArgs[j].first && !p.isVariadic && !p.isKwargs)
 							known = true;
+					if (info.kwargsIdx != -1 && !known)
+						continue;
 					std::string bad = "__y_bad_kw(" + cppStr(call->name) + ", " + cppStr(kwArgs[j].first) + ", " + (known ? "true" : "false") + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
 					return "(" + bad + ", " + targetFunc + "(" + argsStr + "))";
 				}
@@ -1848,7 +1850,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				}
 				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ")";
 			}
-			lambdaStr = "__y_func(" + cppStr(pendingLambdaName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env](const std::vector<Value>& _a, int, int) mutable -> Value {\n";
+			lambdaStr = "__y_func(" + cppStr(pendingLambdaName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env = __y_fresh_env()](const std::vector<Value>& _a, int, int) mutable -> Value {\n"; // y-- has no closures: a lambda sees its own parameters and the globals
 			pendingLambdaName.clear();
 		}
 		// a `cached` lambda keeps its results per bound argument list (errors are not kept, a None result is)
@@ -3220,11 +3222,15 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			LambdaExpr lam(func->params, func->returnType, func->defaultRetArgs, func->returnsConst, func->body, func->isCached, func->returnsRef);
 			lam.returnSpec = func->returnSpec;
 			pendingLambdaName = func->name;
-			std::string fenv = getUniqueVar("_fenv");
+			const bool shared = inTopFunc && funcDepth == 1; // siblings see each other (also those defined later), nothing else of the enclosing function
+			std::string fenv = shared ? "_nenv" : getUniqueVar("_fenv");
 			std::string code = transpileExpr(&lam);
-			code.replace(code.find("[current_env](const std::vector<Value>& _a"), 13, "[current_env = " + fenv + "]");
-			output += "    auto " + fenv + " = std::make_shared<Env>();\n";
-			output += "    " + fenv + "->parent = y_transpile_globals;\n";
+			code.replace(code.find("[current_env = __y_fresh_env()]"), 31, "[current_env = " + fenv + "]");
+			if (shared) nestedEnvUsed = true;
+			else {
+				output += "    auto " + fenv + " = std::make_shared<Env>();\n";
+				output += "    " + fenv + "->parent = y_transpile_globals;\n";
+			}
 			output += "    { Value _fv = " + code + "; " + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false); }\n";
 			shadowWithEnv(func->name);
 			break;
@@ -3325,6 +3331,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		std::string saved_output = output;
 		output = "";
+		const bool oldInTop = inTopFunc, oldNestedUsed = nestedEnvUsed;
+		inTopFunc = true;
+		nestedEnvUsed = false;
 		// runs of 200 plain expression statements go into lambdas: GCC's time is quadratic in the size of one function
 		// (30,000 `println(1)` took 20 minutes in one function). They declare nothing and cannot return or break.
 		for (size_t i = 0; i < func->body.size();) {
@@ -3357,6 +3366,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "    return \"\";\n";
 		}
 
+		if (nestedEnvUsed)
+			output = "    auto _nenv = __y_fresh_env();\n" + output;
+		nestedEnvUsed = oldNestedUsed;
+		inTopFunc = oldInTop;
 		// a body that never touches current_env (all locals native) needs no Env: skip the per-call and per-block allocations
 		std::string body;
 		for (size_t pos = 0; pos < output.size();) {
