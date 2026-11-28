@@ -484,7 +484,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						col);
 			}
 		} else
-			throw TypeError("Object is not callable", line, col);
+			throw NotCallableError("Object is not callable", line, col);
 		if (nativeObj) {
 			vector<Value> args(stack.end() - argCount, stack.end());
 			stack.erase(stack.end() - argCount, stack.end());

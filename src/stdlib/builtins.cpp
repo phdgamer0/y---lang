@@ -226,7 +226,11 @@ void Interpreter::registerBuiltins() {
 	// ========= CASTING ==========
 	env->set("exit", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("exit", args, 0, 1, l, c);
-		exit(args.empty() ? 0 : args[0].asInt());
+		if (!args.empty() && args[0].type != ValueType::INT)
+			throw TypeError("exit() needs an int status, got " + string(typeName(args[0].type)) + "()", l, c);
+		if (!args.empty() && (args[0].iVal < 0 || args[0].iVal > 255))
+			throw ValueError("exit() status must be between 0 and 255, got " + std::to_string(args[0].iVal), l, c);
+		exit(args.empty() ? 0 : (int)args[0].iVal);
 		return Value::None();
 	}),
 		false);
@@ -281,6 +285,9 @@ void Interpreter::registerBuiltins() {
 	env->set("int", Value::Native(intFn), false);
 	env->set("bigint", Value::Native([intFn](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("bigint", args, l, c);
+		Value probe;
+		if (args.size() == 1 && args[0].type == ValueType::STRING && !parseWholeInt(args[0].asString(), probe))
+			throw ValueError("Invalid literal for bigint(): '" + args[0].asString() + "'", l, c);
 		Value v = intFn(args, l, c); // same conversions as int(), then widened
 		if (v.type == ValueType::INT)
 			return Value::BigInt(std::make_shared<BigIntObject>(BigIntObject(v.asInt())));

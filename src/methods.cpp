@@ -60,15 +60,20 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
 	};
+	Value *targetPtr = nullptr;
+	Value tempVal;
 	auto noMethod = [&](const char *kind) {
 		LangError e = AttributeError(string(kind) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
-		string guess = closestMatch(m->method, methodNames(kind));
+		auto names = methodNames(kind);
+		if (targetPtr && targetPtr->type == ValueType::DICT) // a module is a dict: its keys are callable names too
+			for (auto &kv : static_cast<DictObject *>(targetPtr->ref.get())->items)
+				if (kv.first.type == ValueType::STRING)
+					names.push_back(kv.first.asString());
+		string guess = closestMatch(m->method, names);
 		if (!guess.empty())
 			e.help("did you mean '" + guess + "'?");
 		throw e;
 	};
-	Value *targetPtr = nullptr;
-	Value tempVal;
 	bool isConstView = false;
 	auto mRes = [this](MethodCallExpr *m) {
 		return this->Resolve_methods(m);

@@ -908,7 +908,7 @@ void VM::run(Chunk &chunk) {
 									if (!guess.empty())
 										err.help("did you mean '" + guess + "'?");
 									else
-										err.help("numbers have no fields or methods besides base()");
+										err.help("numbers have no fields; methods are called with parentheses, e.g. n.clamp(1, 3) (see the int/float method list in the docs)");
 									throw err;
 								}
 								if (!foundItem) {
@@ -1300,7 +1300,7 @@ void VM::run(Chunk &chunk) {
 									stack.push_back(a);
 								callSynced(callMethod->func, argCount + 2, line, col);
 							} else {
-								throw TypeError("Instance object is not callable", line, col);
+								throw NotCallableError("Instance object is not callable", line, col);
 							}
 						} else
 							callSynced(callee, argCount, line, col);
@@ -2714,7 +2714,7 @@ void VM::run(Chunk &chunk) {
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(v.asBool() ? -1 : 0));
 						} else
-							throw TypeError("Unsupported operand type for unary -: " + string(typeName(v.type)) + "()", line, col);
+							throw TypeError("Unsupported operand type for unary -: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), line, col);
 					}
 					DISPATCH();
 				}
@@ -3317,8 +3317,8 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value amount = pop();
-						if (!amount.isNumber())
-							throw TypeError("skip amount must be a number", line, col);
+						if (amount.type != ValueType::INT)
+							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
 						int absoluteSlot = frame->basePointer + slot;
 						if (absoluteSlot >= stack.size())
@@ -3363,11 +3363,13 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t count = *ip++;
 						auto dict = std::make_shared<DictObject>();
+						std::unordered_map<Value, char, ValueHash, ValueEqual> later; // keys of entries written after this one: they win
 						for (int i = 0; i < count; i++) {
 							Value pairVal = pop();
 							if (pairVal.type == ValueType::PAIRED) {
 								auto *pObj =
 									static_cast<PairedObject *>(pairVal.ref.get());
+								std::vector<Value> mine;
 								for (const auto &entry : pObj->pairs) {
 									Value key = entry.first;
 									if (key.type == ValueType::LIST ||
@@ -3375,8 +3377,12 @@ void VM::run(Chunk &chunk) {
 										key = deepCopy(key);
 										key.isConst = true;
 									}
-									dict->items[key] = entry.second;
+									if (!later.count(key))
+										dict->items[key] = entry.second;
+									mine.push_back(key);
 								}
+								for (auto &k : mine)
+									later[k] = 1;
 							}
 						}
 						stack.push_back(Value::Dict(dict->items));
