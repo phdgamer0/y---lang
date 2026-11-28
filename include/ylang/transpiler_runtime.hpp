@@ -734,6 +734,7 @@ inline void __y_bind_loop(const std::shared_ptr<Env> &env, const char *name, con
     auto it = env->vars.find(name);
     if (it != env->vars.end() && (v.isConst || it->second.isConst)) env->vars.erase(it);
     env->set(name, v, false, v.isConst);
+    if (v.type == ValueType::REFERENCE) env->vars[name].alias = nullptr; // no raw pointer: a reference into a list must be able to die
 }
 // (a, b): a reference cannot be an element of a tuple
 inline Value __y_tuple_lit(std::vector<Value> els) {
@@ -1182,6 +1183,7 @@ inline Value __y_get_index(const Value& base0, const Value& index, int line = 0,
         long long k = index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal;
         if (k >= 0 && k < (long long)el.size()) {
             Value e = el[k];
+            if (e.type == ValueType::REFERENCE && e.get_ptr_safe() == deadRefTarget()) return Value::NoType(); // a dead reference reads NoType
             if (base0.isConst) e.isConst = true;
             return e;
         }

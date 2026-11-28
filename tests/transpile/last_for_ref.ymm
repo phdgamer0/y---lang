@@ -1,0 +1,16 @@
+~ for @x in list while the body changes the list; a dead reference reads NoType
+define function leak() -> list(): { let a = 1 let refs = [@a] return refs }
+
+define function main(): {
+   let l = [3,1,2]
+   for @v in l do: { if v == 1: l.sort() println(v) }
+   let g = [1,2]
+   for @v in g do: { if v === 1: { g.append(3) } v = v + 1 }
+   println(g)
+   let xs = [1,2,3]
+   for @x in xs do: { xs.clear()
+      println(x) }
+   println(xs)
+   let r = leak()
+   println(typeof(r[0]), r[0] == None)
+}
