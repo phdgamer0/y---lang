@@ -241,8 +241,11 @@ void Interpreter::registerBuiltins() {
 			this->resolveImport(lib, sym, targetEnv);
 		};
 		auto dunder = tryCastDunder(args[0], "__to_int__", l, c, this->env, mRes, iRes);
-		if (dunder.first)
+		if (dunder.first) {
+			if (dunder.second.type != ValueType::INT && dunder.second.type != ValueType::BIGINT)
+				throw TypeError("__to_int__ must return an int, not " + string(typeName(dunder.second.type)), l, c);
 			return dunder.second;
+		}
 		Value v = dunder.second;
 		if (v.type == ValueType::INT)
 			return v;
@@ -298,8 +301,11 @@ void Interpreter::registerBuiltins() {
 			this->resolveImport(lib, sym, targetEnv);
 		};
 		auto dunder = tryCastDunder(args[0], "__to_float__", l, c, this->env, mRes, iRes);
-		if (dunder.first)
+		if (dunder.first) {
+			if (!dunder.second.isNumber())
+				throw TypeError("__to_float__ must return a number, not " + string(typeName(dunder.second.type)), l, c);
 			return dunder.second;
+		}
 		Value v = dunder.second;
 		if (v.type == ValueType::FLOAT)
 			return Value::Float(v.asFloat());
@@ -335,7 +341,7 @@ void Interpreter::registerBuiltins() {
 		};
 		auto dunder = tryCastDunder(args[0], "__to_bool__", l, c, this->env, mRes, iRes);
 		if (dunder.first)
-			return dunder.second;
+			return Value::Bool(dunder.second.isTruthy()); // same truth `if obj` uses
 		Value v = dunder.second;
 		if (v.type == ValueType::STRING && v.asString() == "false")
 			return Value::Bool(false);
@@ -747,6 +753,8 @@ void Interpreter::registerBuiltins() {
 		};
 		auto dunder = tryCastDunder(args[0], "__count__", l, c, this->env, mRes, iRes);
 		if (dunder.first) {
+			if (dunder.second.type != ValueType::INT)
+				throw TypeError("__count__ must return an int, not " + string(typeName(dunder.second.type)), l, c);
 			return dunder.second;
 		}
 		Value v = dunder.second;

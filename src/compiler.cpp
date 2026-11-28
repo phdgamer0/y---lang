@@ -302,9 +302,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (o->mode == CopyMode::REF) {
 				emitIdentifier(OpCode::OP_DEFINE_REF, let->name, let->line,
 					let->col);
-				if (auto v = dynamic_cast<VarExpr *>(o->expr))
+				if (auto v = dynamic_cast<VarExpr *>(o->expr)) {
 					emitIdentifier(OpCode::OP_REF_VAR, v->name, let->line,
 						let->col);
+					if (auto sp = specOf(v->name))
+						globalSpecs[let->name] = sp; // the reference keeps the owner's declared type
+				}
 				else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
 					compile(idx->base);
 					compile(idx->index);
@@ -314,6 +317,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 		}
 		bool hasDefault = false;
+		std::shared_ptr<TypeSpec> refSpec; // `let r = @m`: r writes through to m, so it keeps m's declared type
+		if (!let->spec && let->value && let->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(let->value)->mode == CopyMode::REF)
+			if (auto rv = dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(let->value)->expr))
+				refSpec = specOf(rv->name);
 		if (let->value) {
 			compile(let->value);
 			if (let->value->type != ExprType::OWNERSHIP &&
@@ -346,7 +353,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				chunk->write(flags, let->line, let->col);
 			}
 			addLocal(let->name);
-			locals.back().spec = let->spec;
+			locals.back().spec = let->spec ? let->spec : refSpec;
 			if (let->spec && let->spec->isPlain() && let->isLocked && let->value &&
 				 (let->spec->base == ValueType::INT || let->spec->base == ValueType::FLOAT)) {
 				locals.back().hasKnownType = true; // `let x: int() = ...`: checked, then locked

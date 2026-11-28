@@ -1,0 +1,35 @@
+~ bool/length/int of an object with conversion hooks, slice printing, lint without a parent constructor
+define class O: {
+   #public:
+      define function __to_bool__(): { return 5 }
+      define function __count__(): { return "three" }
+      define function __to_int__(): { return "x" }
+   #private:
+   #protected:
+}
+define class S: {
+   #public:
+      define function __at__(k): { return k }
+   #private:
+   #protected:
+}
+define class Base: {
+   #public:
+      define function area(): { return 1 }
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__(s): { let self.s = s }
+   #private:
+   #protected:
+}
+define function main(): {
+   let o = O()
+   println(bool(o))
+   try: { println(length(o)) } catch Error as e do: { println(e) }
+   try: { println(int(o)) } catch Error as e do: { println(e) }
+   println(S()[1:3])
+   println(Kid(2).s)
+}
