@@ -703,7 +703,12 @@ inline Value __y_tuple_lit(std::vector<Value> els) {
     return Value::Tuple(std::move(els));
 }
 // xor (0), nxor (1), nand (2), nor (3) of two already evaluated operands
+inline Value __y_nandnor(TokenType op, const Value &a, const Value &b);
 inline Value __y_logic(int kind, const std::array<Value, 2> &v) {
+    if (v[0].type == ValueType::INSTANCE || v[1].type == ValueType::INSTANCE) { // dunders: __xor__, __nand__, ...
+        static const TokenType toks[] = {TokenType::XOR, TokenType::NXOR, TokenType::NAND, TokenType::NOR};
+        return kind >= 2 ? __y_nandnor(toks[kind], v[0], v[1]) : __y_binop(toks[kind], v[0], v[1]);
+    }
     bool a = v[0].isTruthy(), b = v[1].isTruthy();
     switch (kind) {
     case 0: return Value::Bool(a != b);
@@ -716,6 +721,7 @@ inline Value __y_logic(int kind, const std::array<Value, 2> &v) {
 inline bool __y_is(const Value &a, const Value &b) { return __y_binop(TokenType::IS, a, b).isTruthy(); }
 inline Value __y_bitnot(const Value &v0) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::INSTANCE) return __y_unop(OpCode::OP_BITWISE_NOT, v); // __bit_not__
     if (v.type == ValueType::INT) return Value::Int(~v.iVal);
     if (v.type == ValueType::BOOL) return Value::Int(~(long long)v.bVal);
     if (v.type == ValueType::BIGINT) return __y_binop(TokenType::MINUS, Value::Int(-1), v);
