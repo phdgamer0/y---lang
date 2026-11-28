@@ -21,7 +21,9 @@ static std::string cppStr(const std::string &s) {
 			out += "\\r";
 		else if (c == '\t')
 			out += "\\t";
-		else if (c < 0x20 || c == 0x7f) {
+		else if (c == '?') // "??/" would be a trigraph under -std=c++17
+			out += "\\?";
+		else if (c < 0x20 || c >= 0x7f) {
 			char buf[8];
 			snprintf(buf, sizeof buf, "\\%03o", c);
 			out += buf;
@@ -513,7 +515,8 @@ std::string CppTranspiler::beginScope(const std::string &restorerVar) {
 	int id = (int)envNeeded.size();
 	envNeeded.push_back(0);
 	envScopeStack.push_back(id);
-	return "        EnvRestorer " + restorerVar + "(current_env); //@envr" + std::to_string(id) + "\n";
+	// a line that starts with \x01 is a block restorer: no string literal can hold that byte raw (cppStr escapes it), so user text never looks like the marker
+	return "\x01" + std::to_string(id) + "\x01        EnvRestorer " + restorerVar + "(current_env);\n";
 }
 
 void CppTranspiler::endScope(bool hadRestorer) {
@@ -1706,23 +1709,21 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 							}
 						}
 						if (!foundKw) {
-							size_t mark = argsStr.size();
+							const bool omitted = i < posArgs.size() && posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR; // `omit` for a parameter without a default
+							const std::string miss = omitted ? "__y_omitted_arg<" : "__y_missing_arg<";
 							if (p.defaultValue) {
 								argsStr += formatArg(paramType, CopyMode::SHALLOW, p.defaultValue);
 							} else if (paramType == "long long" || paramType == "const long long") {
-								argsStr += "__y_missing_arg<long long>(" + cppStr(p.name) + ")";
+								argsStr += miss + "long long>(" + cppStr(p.name) + ")";
 							} else if (paramType == "double" || paramType == "const double") {
-								argsStr += "__y_missing_arg<double>(" + cppStr(p.name) + ")";
+								argsStr += miss + "double>(" + cppStr(p.name) + ")";
 							} else if (paramType == "bool" || paramType == "const bool") {
-								argsStr += "__y_missing_arg<bool>(" + cppStr(p.name) + ")";
+								argsStr += miss + "bool>(" + cppStr(p.name) + ")";
 							} else if (paramType == "std::string" || paramType == "const std::string&") {
-								argsStr += "__y_missing_arg<std::string>(" + cppStr(p.name) + ")";
+								argsStr += miss + "std::string>(" + cppStr(p.name) + ")";
 							} else {
-								argsStr += "__y_missing_arg<Value>(" + cppStr(p.name) + ")";
+								argsStr += miss + "Value>(" + cppStr(p.name) + ")";
 							}
-							if (i < posArgs.size() && posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR) // `omit` for a parameter without a default
-								for (size_t at; (at = argsStr.find("__y_missing_arg<", mark)) != std::string::npos;)
-									argsStr.replace(at, 16, "__y_omitted_arg<");
 						}
 					}
 				}
@@ -1833,6 +1834,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
+		// taken now: a lambda inside a default value or the body must not pick up this definition's name / Env
+		const std::string lamName = std::move(pendingLambdaName), lamEnv = pendingLambdaEnv.empty() ? "__y_fresh_env()" : pendingLambdaEnv;
+		pendingLambdaName.clear();
+		pendingLambdaEnv.clear();
 		// a FunctionObject (typeof, printing, keyword calls, argument errors as the VM): its binder does defaults, keywords,
 		// *args/**kw, copy modes and type checks and hands the bound parameters to the C++ body in order
 		string lambdaStr;
@@ -1853,8 +1858,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				}
 				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ")";
 			}
-			lambdaStr = "__y_func(" + cppStr(pendingLambdaName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env = __y_fresh_env()](const std::vector<Value>& _a, int, int) mutable -> Value {\n"; // y-- has no closures: a lambda sees its own parameters and the globals
-			pendingLambdaName.clear();
+			lambdaStr = "__y_func(" + cppStr(lamName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env = " + lamEnv + "](const std::vector<Value>& _a, int, int) mutable -> Value {\n"; // y-- has no closures: a lambda sees its own parameters and the globals
 		}
 		// a `cached` lambda keeps its results per bound argument list (errors are not kept, a None result is)
 		const bool memoLambda = lambda->isCached && !lambda->returnsRef;
@@ -2352,14 +2356,16 @@ void CppTranspiler::wrapReturn(size_t start) {
 	output.resize(start);
 	std::string unwind = unwindTries(0, [](const TryCtx &, size_t, size_t) { return true; }, 0, 0);
 	size_t p;
-	if (text.find("throw OwnershipError") != std::string::npos) {
+	// the shape of the return just emitted was recorded by the emitter (lastRetKind): the text holds user strings, so it is never searched for markers
+	if (lastRetKind == 'T') {
 		output += text;
-	} else if (currentFuncNativeReturnType == "void") {
-		p = text.rfind("return;");
+	} else if (lastRetKind == 'V' || currentFuncNativeReturnType == "void") {
+		p = text.rfind("return;"); // the statement ends with it
 		output += p == std::string::npos ? text : text.substr(0, p) + unwind + text.substr(p);
-	} else if ((p = text.find("return _retVal;")) != std::string::npos) {
+	} else if (lastRetKind == 'C') {
+		p = text.rfind("return _retVal;"); // the last one in the text is the emitted one
 		output += text.substr(0, p) + unwind + text.substr(p);
-	} else if ((p = text.find("return ")) != std::string::npos && text.find_first_not_of(' ') == p) {
+	} else if ((p = text.find("return ")) == text.find_first_not_of(' ')) { // `    return EXPR;`: the emitted keyword leads the text
 		std::string expr = text.substr(p + 7, text.rfind(';') - p - 7), rv = getUniqueVar("_retv");
 		if (currentFuncNativeReturnType.find('&') != std::string::npos) // a reference result is read after the finally code
 			output += unwind + text;
@@ -3030,6 +3036,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			} else {
 				output += "    return;\n";
 			}
+			lastRetKind = 'V';
 			break;
 		}
 
@@ -3042,6 +3049,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			auto it = varDecl.find(refTarget);
 			if (it != varDecl.end() && !decls[it->second].refParam && funcDepth > 0) {
 				output += "    throw OwnershipError(\"Cannot return a reference to a local variable\", 0, 0);\n";
+				lastRetKind = 'T';
 				break;
 			}
 		}
@@ -3066,6 +3074,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			valStr = retExpr ? transpileExpr(retExpr) : "Value::None()";
 		}
 
+		lastRetKind = 'P'; // set after the value: a lambda inside it has returns of its own
 		if (retExpr && !(currentFuncReturnsRef && ret->value) && isNativeType(currentFuncNativeReturnType) &&
 			 exprType(retExpr, true) == currentFuncNativeReturnType) {
 			output += "    return " + emitNative(retExpr, true) + ";\n";
@@ -3094,6 +3103,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			if (currentFuncReturnsConst) {
 				output += "    { Value _retVal = " + retVal + "; _retVal.isConst = true; return _retVal; }\n";
+				lastRetKind = 'C';
 			} else {
 				output += "    return " + retVal + ";\n";
 			}
@@ -3255,10 +3265,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			LambdaExpr lam(func->params, func->returnType, func->defaultRetArgs, func->returnsConst, func->body, func->isCached, func->returnsRef);
 			lam.returnSpec = func->returnSpec;
 			pendingLambdaName = func->name;
+			pendingLambdaEnv = "";
 			const bool shared = inTopFunc && funcDepth == 1; // siblings see each other (also those defined later), nothing else of the enclosing function
 			std::string fenv = shared ? "_nenv" : getUniqueVar("_fenv");
+			pendingLambdaEnv = fenv;
 			std::string code = transpileExpr(&lam);
-			code.replace(code.find("[current_env = __y_fresh_env()]"), 31, "[current_env = " + fenv + "]");
 			if (shared) nestedEnvUsed = true;
 			else {
 				output += "    auto " + fenv + " = std::make_shared<Env>();\n";
@@ -3440,7 +3451,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			size_t end = output.find('\n', pos);
 			end = (end == std::string::npos) ? output.size() : end + 1;
 			std::string_view line(output.data() + pos, end - pos);
-			if (line.find("EnvRestorer ") == std::string_view::npos)
+			if (line.empty() || line[0] != '\x01')
 				body += line;
 			pos = end;
 		}
@@ -3750,7 +3761,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		size_t end = output.find('\n', pos);
 		end = (end == std::string::npos) ? output.size() : end + 1;
 		std::string_view line(output.data() + pos, end - pos);
-		if (line.find("EnvRestorer ") == std::string_view::npos)
+		if (line.empty() || line[0] != '\x01')
 			bodyText += line;
 		pos = end;
 	}
@@ -3978,12 +3989,13 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	for (size_t pos = 0; pos < code.size();) {
 		size_t end = code.find('\n', pos);
 		end = (end == std::string::npos) ? code.size() : end + 1;
-		std::string line = code.substr(pos, end - pos);
-		size_t m = line.find(" //@envr");
-		if (m == std::string::npos)
-			out += line;
-		else if (envNeeded[std::stoi(line.substr(m + 8))])
-			out += line.substr(0, m) + "\n";
+		if (code[pos] != '\x01') {
+			out.append(code, pos, end - pos);
+		} else { // a block restorer: kept (without its marker) only when the block declared something in current_env
+			size_t close = code.find('\x01', pos + 1);
+			if (envNeeded[std::stoi(code.substr(pos + 1, close - pos - 1))])
+				out.append(code, close + 1, end - close - 1);
+		}
 		pos = end;
 	}
 	return out;

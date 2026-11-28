@@ -77,6 +77,7 @@ struct CppTranspiler {
 	std::vector<TryCtx> tryStack;
 	std::vector<size_t> switchLoops; // per open switch: how many loops were open around it (a `break` there leaves the switch)
 	bool wrappingReturn = false;
+	char lastRetKind = 'P'; // the return statement emitted last: 'T' throws, 'V' returns nothing, 'C' returns a const Value, 'P' `return EXPR;`
 	void emitFinallyBlock(const std::vector<Stmt *> &body);
 	std::string unwindTries(size_t keep, bool (*stop)(const TryCtx &, size_t, size_t), size_t a, size_t b);
 	void wrapReturn(size_t start);
@@ -209,6 +210,7 @@ struct CppTranspiler {
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
+	std::string pendingLambdaEnv; // the C++ Env a nested function definition's body starts in ("": a fresh one)
 	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
