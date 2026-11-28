@@ -40,6 +40,16 @@ static const std::vector<string> &methodNames(const string &kind) {
 	return merged[kind] = all;
 }
 
+// is `name` a method of any built-in container (a property read of anything else is an error)
+bool isMethodName(const string &name) {
+	for (const char *kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int"}) {
+		auto &n = methodNames(kind);
+		if (std::find(n.begin(), n.end(), name) != n.end())
+			return true;
+	}
+	return name == "adress" || name == "base" || name == "__delete__";
+}
+
 Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	auto error = [&](const string &msg, const string &type = "RuntimeError") {
 		if (type == "TypeError")
@@ -125,6 +135,19 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				"ConstError");
 		}
 	};
+	{ // methods that read no arguments: an extra one is an error, like copy(5)
+		static const std::map<ValueType, std::set<string>> noArgs = {
+			{ValueType::LIST, {"clear", "min", "max", "sum", "average", "unique", "flatten", "shuffle"}},
+			{ValueType::TUPLE, {"min", "max", "sum", "average"}},
+			{ValueType::DICT, {"clear", "keys", "values", "items"}}};
+		auto it = noArgs.find(target.type);
+		if (it != noArgs.end() && it->second.count(m->method))
+			needArgs(0, 0);
+		if (target.type == ValueType::STRING && m->method == "chars")
+			needArgs(0, 2);
+		if (target.type == ValueType::LIST && m->method == "join")
+			needArgs(0, 1);
+	}
 	{
 		Value extOut;
 		if (extDispatch(*this, m, target, isConstView, extOut))
@@ -377,8 +400,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
 			bool shrinks = v.asInt() < (long long)val->elements.size();
-			if (v.asInt() > (long long)val->elements.size())
-				checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
+			if (v.asInt() > (long long)val->elements.size()) {
+				try {
+					checkElementWrite(target, Value(), m->line, m->col); // new slots hold NoType
+				} catch (LangError &) {
+					error("resize() cannot grow a typed list: the new slots would hold NoType, which " + val->elemSpec->str() + " does not allow", "TypeError");
+				}
+			}
 			val->elements.resize(v.asInt());
 			if (shrinks) // warn after the work: a caught Warning must not undo the shrink
 				return warnAndReturn(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));

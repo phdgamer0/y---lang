@@ -1,0 +1,59 @@
+define function attempt(f): {
+   try: { f() println("no error") } catch Error as e do: { println(e.message) }
+}
+
+define function pick(_x: int()): { return "int" }
+define function pick(_x): { return "any" }
+
+let xs: list[int] = [1, 2]
+
+define function takes_dict(x: dict()[string(), int()]): { return x }
+
+define function main(): {
+   let m: list[float] = [1, 2]
+   m[0] = 3
+   m.append(4)
+   println(typeof(m[0]), typeof(m[1]), typeof(m[2]))
+   let t: tuple[float, int] = (1, 2)
+   println(typeof(t[0]), typeof(t[1]))
+   let d: dict[string, float] = {"a": 1}
+   d["b"] = 2
+   println(typeof(d["a"]), typeof(d["b"]))
+   let w: list[list[float]] = [[1], [2]]
+   println(typeof(w[0][0]))
+   let mixed: list[int|float] = [1, 2.5]
+   println(typeof(mixed[0]), typeof(mixed[1]))
+
+   attempt(define lambda function(): { xs[0:1] = ["a", "b"] })
+   println(xs)
+   xs[0:1] = [7, 8]
+   println(xs)
+   attempt(define lambda function(): { xs.resize(5) })
+   println(xs)
+
+   attempt(define lambda function(): { return [1, 2].min(5) })
+   attempt(define lambda function(): { return (1, 2).sum(5) })
+   attempt(define lambda function(): { return {"a": 1}.keys(1) })
+   attempt(define lambda function(): { return {"a": 1}.values(zz = 1) })
+   attempt(define lambda function(): { return {"a": 1}.items(1, 2, 3) })
+   attempt(define lambda function(): { return [1, 2].clear(5) })
+   attempt(define lambda function(): { return "ab".chars(1, 2, 3) })
+   attempt(define lambda function(): { return [1, 2].join(",", 7) })
+   println("ab".chars(1), [3, 1].min(), [1, 2].join("-"))
+
+   attempt(define lambda function(): { return pick.foo })
+   attempt(define lambda function(): { return abs.foo })
+   attempt(define lambda function(): { let l = define lambda function(): { return 1 }
+      return l.zzz })
+   attempt(define lambda function(): { return [1].nonexistent })
+   attempt(define lambda function(): { return "s".nonexistent })
+   attempt(define lambda function(): { return {"a": 1}.nonexistent })
+   println(typeof([3, 1].sort), typeof("a".upper))
+
+   println(pick(1.0), pick(1.5), pick(true), pick("s"), pick(2.0), pick(2.5))
+   attempt(define lambda function(): { return takes_dict({1: 1}) })
+   attempt(define lambda function(): { let f = define lambda function(): { return 5 }
+      return f(1) })
+   attempt(define lambda function(): { return bigint(None) })
+   attempt(define lambda function(): { return bigint([1]) })
+}

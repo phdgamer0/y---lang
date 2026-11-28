@@ -43,6 +43,8 @@ static std::string replRepr(const Value &v) {
 	}
 }
 
+bool isMethodName(const string &name); // methods.cpp
+
 // AttributeError with a "did you mean" over the fields and methods the object does have
 static LangError noAttribute(const string &what, const string &name, ClassObject *cls, InstanceObject *inst, int line, int col) {
 	std::vector<string> names;
@@ -931,6 +933,12 @@ void VM::run(Chunk &chunk) {
 										err.help("numbers have no fields; methods are called with parentheses, e.g. n.clamp(1, 3) (see the int/float method list in the docs)");
 									throw err;
 								}
+								if (!foundItem && (obj.type == ValueType::FUNCTION || obj.type == ValueType::NATIVE_FUNCTION || obj.type == ValueType::OVERLOAD ||
+														  ((obj.type == ValueType::LIST || obj.type == ValueType::TUPLE || obj.type == ValueType::SET ||
+															 obj.type == ValueType::DICT || obj.type == ValueType::STRING || obj.type == ValueType::RANGE) &&
+															!isMethodName(name))))
+									throw AttributeError(string(obj.type == ValueType::OVERLOAD ? "function" : typeName(obj.type)) + "() has no attribute '" + name + "'", line, col)
+										.help("methods are called with parentheses, e.g. xs.sort()");
 								if (!foundItem) {
 									Value boundObj = obj;
 									std::string boundName = name;
@@ -3673,6 +3681,8 @@ void VM::run(Chunk &chunk) {
 										b += len;
 									a = std::max(0LL, std::min(a, len));
 									b = std::max(a, std::min(b, len));
+									for (const auto &r : repl)
+										checkElementWrite(base, r, line, col); // typed list: reject before anything changes
 									list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
 									list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
 									stack.push_back(val);

@@ -295,6 +295,8 @@ void Interpreter::registerBuiltins() {
 			size_t at = e.message.find("int()");
 			if (at != std::string::npos)
 				e.message.replace(at, 5, "bigint()"); // the message names the function the user called
+			else if (e.message.size() > 6 && e.message.compare(e.message.size() - 6, 6, "to int") == 0)
+				e.message.replace(e.message.size() - 3, 3, "bigint");
 			throw;
 		}
 		if (v.type == ValueType::INT)

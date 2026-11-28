@@ -198,6 +198,7 @@ Expr *Parser::parseTernary() {
 	}
 
 Expr *Parser::parseRange() {
+		Token startTok = peek();
 		Expr *start = nullptr;
 		bool startImplied = false;
 		if (peek().type == TokenType::DOT_DOT ||
@@ -224,7 +225,7 @@ Expr *Parser::parseRange() {
 				advance();
 				step = parseOr();
 			}
-			return new RangeExpr(start, end, step, true, inclusive);
+			return setPos(new RangeExpr(start, end, step, true, inclusive), startTok);
 		}
 		if (startImplied)
 			error("Unexpected range operator without end value");
@@ -1350,9 +1351,13 @@ Stmt *Parser::parseStmt() {
 			if (values.empty())
 				for (size_t i = 0; i < names.size(); i++)
 					values.push_back(nullptr);
-			else if (names.size() != values.size() && !canUnpack())
+			else if (names.size() != values.size() && !canUnpack()) {
+				if (values.size() == 1 && values[0])
+					throw SyntaxError("Typed, const or locked names cannot be unpacked from one value", t.line, t.col)
+						.help("unpack into plain names (let a, b = pair), or give one value per name");
 				throw SyntaxError("Mismatch in number of variables and values",
 					t.line, t.col);
+			}
 			if (names.size() == 1) {
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
