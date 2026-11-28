@@ -3379,6 +3379,45 @@ void VM::run(Chunk &chunk) {
 							stepCount = 0;
 							indexVal.iVal = 0;
 						}
+						if (count == 1 && !(refMask & 1)) { // one loop variable over a range or a list: the same steps as below, without the temporary vector
+							Value &one = stack[stack.size() - 2];
+							if (one.type == ValueType::RANGE) {
+								auto *r = static_cast<RangeObject *>(one.ref.get());
+								double current = r->start + (r->step * stepCount);
+								bool inBounds = (r->step > 0)
+														 ? (r->endInclusive ? current <= r->end : current < r->end)
+														 : (r->endInclusive ? current >= r->end : current > r->end);
+								if (!inBounds) {
+									ip = jumpOffsetAddr + 2 + offset;
+									DISPATCH();
+								}
+								Value v = r->isFloat ? Value::Float(current) : Value::Int((long long)current);
+								if (constMask & 1)
+									v.isConst = true;
+								indexVal.iVal++; // before the push: it may move the stack
+								stack.push_back(std::move(v));
+								DISPATCH();
+							}
+							if (one.type == ValueType::LIST) {
+								auto *list = static_cast<ListObject *>(one.ref.get());
+								if (stepCount >= (long long)list->elements.size()) {
+									ip = jumpOffsetAddr + 2 + offset;
+									DISPATCH();
+								}
+								Value v = list->elements[stepCount];
+								if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
+									if (v.ref)
+										v = shallowCopy(v);
+									v.isLocked = false;
+									v.isConst = false;
+								}
+								if (constMask & 1)
+									v.isConst = true;
+								indexVal.iVal++;
+								stack.push_back(std::move(v));
+								DISPATCH();
+							}
+						}
 						bool valid = true;
 						vector<Value> nextValues;
 						for (int i = 0; i < count; i++) {
@@ -4246,6 +4285,12 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t specIdx = *ip++;
 						uint8_t nameIdx = *ip++;
+						{ // a scalar that already has the declared type: nothing to check, widen or attach (and no message to build)
+							const TypeSpec &ts = *currentChunk->typeSpecs[specIdx];
+							ValueType vt = stack.back().type;
+							if (vt == ts.base && (vt == ValueType::INT || vt == ValueType::FLOAT || vt == ValueType::BOOL || vt == ValueType::STRING) && ts.isPlain() && !ts.isRef)
+								DISPATCH();
+						}
 						enforceType(stack.back(), currentChunk->typeSpecs[specIdx],
 							"'" + currentChunk->constants[nameIdx].asString() + "'", line, col);
 					}
