@@ -138,3 +138,24 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
   finds that is not a crash on ordinary input, because remaining items are stress-only (see the stop rule in D12).
 - `BOOK.md` (15 chapters, about 420,000 words) is committed on `features`; the separate `book` branch is
   superseded and will be deleted at consolidation.
+
+### D14. End of the bug loop (2026-11-29)
+- Round 6 fixes merged (202 tests pass). Both fixers had added the same nesting guard; an agent unified them
+  (one `NestGuard`), verified by the tests of both branches.
+- Round 7 (final check, crashes and wrong results only, three-feature probes): 8 items, none of them a segfault
+  or hang: stale by-name import of a module variable, a typed int growing through references, `reserve` with a
+  hostile size (internal C++ error), `__ref__` returning self, non-int index in `insert`/`pop`, `round(BigInt, -n)`,
+  `sum()` flattening nested containers. 9 of 15 chapters logged nothing.
+- Decision: the loop ends here. Items per round: 151, 104, 58, 28, 8. One fixer (`fix7/final`) handles the 8
+  items plus a hostile-argument sweep of every method and built-in; no further full re-check round.
+- Sanitizer run on the round-6 tree: no memory errors. Three tests overflowed the stack under ASan at the new
+  5000-level nesting guard (sanitizer frames are larger); the same would happen on Windows (1 MB stack).
+  Decision: the limit becomes 1000 (part of `fix7/final`). Fuzz: 12,000 mutations, 0 crashes.
+- Speed: tight loop 1.50 s, fib(32) 0.67 s, unchanged from before the bug rounds.
+
+### D15. Transpiler phase prepared in parallel
+- While the last fixer runs, an agent on `tp/harness` measures the transpiler: a transpile-only driver mode
+  (`--emit-cpp`), a parallel checker (`scripts/transpile_check.py`) that compares native output with the VM for
+  every example and book program, and a baseline report with a prioritised work list.
+- Reason: `ymm -t` builds through one shared CMake target, so checking about 2,500 programs needs a parallel
+  path; and the work list decides how the transpiler work is split.
