@@ -1286,6 +1286,8 @@ Stmt *Parser::parseStmt() {
 			} else
 				throw SyntaxError("Expected library name or identifier after 'import'", t.line, t.col);
 		}
+		if (peek().type == TokenType::CONST && pos + 1 < tokens.size() && tokens[pos + 1].type == TokenType::IDENTIFIER)
+			throw SyntaxError("'const' needs 'let' before it", peek().line, peek().col).help("write `let const " + tokens[pos + 1].value + " = ...`");
 		if (match(TokenType::LET)) {
 			Token t = tokens[pos - 1];
 			vector<string> names;

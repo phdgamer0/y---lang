@@ -534,6 +534,7 @@ void VM::run(Chunk &chunk) {
 						typeSpecName(target->type) + ", got " + typeSpecName(newVal.type),
 					line, col);
 			}
+			checkRefWrite(slotVal, newVal, line, col);
 			bool wasConst = target->isConst;
 			bool wasLocked = target->isLocked;
 			*target = newVal;
@@ -1814,7 +1815,7 @@ void VM::run(Chunk &chunk) {
 								throwOpError(e, line, col);
 							}
 							if (target->isLocked && r.type != target->type)
-								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
+								throw TypeError(r.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(target->type) + ", got " + typeSpecName(r.type), line, col);
 							bool c = target->isConst, l = target->isLocked;
 							*target = r;
 							target->isConst = c;
@@ -3112,7 +3113,7 @@ void VM::run(Chunk &chunk) {
 							DISPATCH();
 						}
 						if (v.type != ValueType::DICT) {
-							throw TypeError("Cannot unpack non-dictionary", line, col);
+							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into two variables (needs a dict or a list of pairs)", line, col);
 						}
 						auto dict = static_cast<DictObject *>(v.ref.get());
 						auto keys = std::make_shared<ListObject>();
@@ -3130,7 +3131,7 @@ void VM::run(Chunk &chunk) {
 					{
 						Value v = pop();
 						if (v.type != ValueType::DICT)
-							throw TypeError("Cannot unpack non-dictionary", line, col);
+							throw TypeError("Cannot unpack a " + string(typeName(v.type)) + "() into two variables with '@' (only a dict gives references; a list of pairs is a copy)", line, col);
 						bool constDict = isConstView(v);
 						auto dictPtr = std::static_pointer_cast<DictObject>(v.ref);
 						auto keys = std::make_shared<ListObject>();
@@ -3175,6 +3176,7 @@ void VM::run(Chunk &chunk) {
 								throw ConstError("Cannot assign to const variable '" +
 														  name + "' via reference",
 									line, col);
+							checkRefWrite(v.value, val, line, col);
 							if (target->isLocked && target->type != val.type) {
 								throw TypeError(
 									"Cannot change type of locked variable '" + name +
@@ -4165,7 +4167,7 @@ void VM::run(Chunk &chunk) {
 								throwOpError(e, line, col);
 							}
 							if (t->isLocked && v.type != t->type)
-								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
+								throw TypeError(v.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(t->type) + ", got " + typeSpecName(v.type), line, col);
 							bool c = t->isConst, l = t->isLocked;
 							*t = v;
 							t->isConst = c;

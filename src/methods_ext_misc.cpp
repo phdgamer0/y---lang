@@ -4,7 +4,7 @@
 #define XF(...) [](XCtx &x) -> Value { __VA_ARGS__ }
 using DictMap = std::unordered_map<Value, Value, ValueHash, ValueEqual>;
 using SetSet = std::unordered_set<Value, ValueHash, ValueEqual>;
-static string tn(const Value &v) { return string(typeName(v.type)) + "()"; }
+static string tn(const Value &v) { return v.type == ValueType::BIGINT ? string("a big int") : string(typeName(v.type)) + "()"; }
 
 // ---------------- dict ----------------
 static DictMap &dictArg(XCtx &x, size_t i) {

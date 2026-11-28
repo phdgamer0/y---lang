@@ -1,0 +1,35 @@
+~ values: typed elements through references, omit as keyword, keyword args with typed overloads, bigint pop/insert, messages
+define function setv(@v): { v = "s" }
+define function f(a = 1, b = 2): { return a * 10 + b }
+define function t(x: int()): { return x }
+define function t(x: string()): { return x + "!" }
+define function g(x: int(), y: int()): { return x + y }
+define function g(x: int()): { return x * 10 }
+define function inc(n: int()): { n += 0.5 }
+define function main(): {
+   let xs: list[int] = [1, 2]
+   let r = @xs[0]
+   try: { r = 2.5 } catch TypeError as e do: { println(e.message) }
+   try: { setv(@xs[1]) } catch TypeError as e do: { println(e.message) }
+   try: { for @v in xs do: { v = "s" } } catch TypeError as e do: { println(e.message) }
+   r = 7
+   println(xs)
+   let d: dict[string, int] = {"a": 1}
+   let q = @d["a"]
+   try: { q = "s" } catch TypeError as e do: { println(e.message) }
+   println(d)
+   println(f(b = omit), f(1, b = omit), f(b = 5))
+   println(t(x = "a"), t(x = 1), t(**{"x": 1}), g(y = 1, x = 1), g(x = 1))
+   let l = [1, 2, 3]
+   try: { l.pop(2 ** 64) } catch IndexError as e do: { println(e.message) }
+   try: { l.insert(2 ** 64, 9) } catch IndexError as e do: { println(e.message) }
+   try: { l.insert(-(2 ** 64), 9) } catch IndexError as e do: { println(e.message) }
+   println(l)
+   try: { l.take(2 ** 64) } catch TypeError as e do: { println(e.message) }
+   try: { inc(1) } catch TypeError as e do: { println(e.message) }
+   let k = {1: "a", 1.0: "b", true: "c"}
+   println(length(k))
+   try: { for a, b in {(1, 2), (3, 4)} do: { println(a, b) } } catch TypeError as e do: { println(e.message) }
+   try: { let m = [1, 2]
+      for i, @x in enumerate(m) do: { x = i } } catch TypeError as e do: { println(e.message) }
+}
