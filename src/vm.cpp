@@ -943,6 +943,7 @@ void VM::run(Chunk &chunk) {
 									auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 									Value key = Value::String(name);
 									if (dictObj->items.count(key)) {
+										dictObj->refreshModule(key);
 										stack.push_back(dictObj->items[key]);
 										foundItem = true;
 									}
@@ -1481,6 +1482,7 @@ void VM::run(Chunk &chunk) {
 								mod->exportVal = Value::Dict(exportDict->items);
 								auto *md = static_cast<DictObject *>(mod->exportVal.ref.get());
 								md->isModule = true;
+								md->moduleEnv = mod->env;
 								mod->exportVal.isConst = true;
 							}
 							moduleResult = mod->exportVal;
@@ -1521,8 +1523,10 @@ void VM::run(Chunk &chunk) {
 									if (moduleResult.type == ValueType::DICT) {
 										auto *d = static_cast<DictObject *>(moduleResult.ref.get());
 										Value k = Value::String(key);
-										if (d->items.count(k))
+										if (d->items.count(k)) {
+											d->refreshModule(k);
 											return d->items.at(k);
+										}
 									}
 									if (!isFile && globals->exists(key)) // built-in modules define their symbols in globals
 										return globals->get(key);

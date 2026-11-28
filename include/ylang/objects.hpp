@@ -256,6 +256,8 @@ struct DictObject : HeapObject {
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	unsigned gen = 0;						  // bumped when a key is removed: references to the old entries stay dead
 	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
+	std::weak_ptr<Env> moduleEnv;		  // the module's globals: `mod.x` reads the current value, not the one from import time
+	void refreshModule(const Value &key); // (src/objects.cpp)
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)

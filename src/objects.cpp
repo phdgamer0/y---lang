@@ -1057,6 +1057,18 @@ bool Value::strictEquals(const Value &other) const {
 	return false;
 }
 
+void DictObject::refreshModule(const Value &key) {
+	if (!isModule || key.type != ValueType::STRING)
+		return;
+	auto env = moduleEnv.lock();
+	auto it = items.find(key);
+	if (!env || it == items.end() || !env->vars.count(key.asString()))
+		return;
+	const Var &var = env->vars.at(key.asString());
+	if (!var.isConst && !var.alias && var.value.type != ValueType::REFERENCE)
+		it->second = var.value;
+}
+
 std::size_t ValueHash::operator()(const Value &v) const {
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
 	static thread_local int depth = 0;

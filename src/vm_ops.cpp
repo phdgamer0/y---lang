@@ -1904,6 +1904,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 		}
 		case ValueType::DICT: {
 			auto *dict = static_cast<DictObject *>(base.ref.get());
+			dict->refreshModule(index);
 			if (dict->items.count(index) == 0)
 				throw KeyError(
 					"Key not found: " + valueToString(index), line,
