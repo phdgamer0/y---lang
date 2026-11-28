@@ -95,3 +95,19 @@ Newest status first, then the chronological log.
   `tseting_matrix.ymm`: the owner's private scratch programs. Decision: the example runner skips ignored files.
   They are not committed and not rewritten (only `print(` became `println(` in them, like everywhere else).
 - Reason: they are deliberately untracked, there is no history to restore them from, and some are unfinished.
+
+### D11. Branch audit (before consolidation)
+Checked every branch against `features` (which contains `unified` and `bugfixes`):
+| branch | commits not in `features` | finding |
+|---|---|---|
+| `unified`, `transpiler` | 0 | ancestors of `features` |
+| `bugfixes`, `typed-collections`, `error-handling`, `core-fixes` | 0 | ancestors of `features` |
+| `book` | 5 | only `BOOK.md` commits; superseded by the third/fourth pass of the book |
+| `feature-transpiler` | 11 | old history; its content came into `main`'s line as squash `c17770e` plus `007c3f9 feat(transpiler): restore onto main`; `src/transpiler.cpp` in `features` is the newer file (2611 lines against 1541) |
+| `ci/portability-check` | 14 | same 11 plus CI commits; workflows exist in `features`, and the last one (drop zlib/zstd, static core on Windows) is already in `CMakeLists.txt` |
+- Decision: nothing needs porting by hand. At consolidation `unified` fast-forwards to `features`, the new book is
+  committed there, and the other branches are deleted (locally and on the remote) because everything they hold is
+  contained in `unified`. `feature-transpiler` is then re-pointed at `unified` (its old tip is kept as the tag
+  `archive/feature-transpiler-2026-11-19`, so no commit becomes unreachable).
+- Alternative: merge the old `feature-transpiler` history with `-s ours`. Rejected: a tag preserves the commits
+  without a fake merge in the history.
