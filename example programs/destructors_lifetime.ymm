@@ -1,0 +1,45 @@
+`
+  Destructors and object lifetime.
+  Shows: __destruct__ running when the last reference to an object goes away
+  (reassignment, leaving a function, delete), several references keeping an
+  object alive, and the remaining objects being destroyed when the program ends.
+  Destructors are how a class releases something: a file, a lock, a counter.
+`
+
+define class Resource: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         println("open", name)
+      }
+      define function __destruct__(): { println("close", self.name) }
+   #protected:
+   #private:
+}
+
+define function scoped(): {
+   let temp = Resource("temp")
+   println("working with", temp.name)
+}   ~ temp is released when the function returns
+
+define function main(): {
+   scoped()
+   println("-- after scoped()")
+
+   ~ Reassigning drops the only reference to the old object.
+   let r = Resource("first")
+   r = Resource("second")
+   println("-- after reassignment")
+
+   ~ A second reference keeps the object alive.
+   let keep = Resource("shared")
+   let also = @keep
+   println("-- two references")
+
+   ~ delete destroys immediately, whoever else still refers to it.
+   delete r
+   println("-- after delete r")
+
+   let held = Resource("held until the end")
+   println("-- end of main", held.name, also.name)
+}

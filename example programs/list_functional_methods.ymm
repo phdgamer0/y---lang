@@ -1,0 +1,47 @@
+`
+  Functional methods on lists (and other collections).
+  Shows: map, filter/select/reject, partition, reduce/fold/scan, any/all/none,
+  find, group_by/count_by, min_by/max_by/sum_by, flat_map, take_while/drop_while,
+  and lambdas passed as values. Collection methods work in place only when they
+  edit; these queries return new values.
+`
+
+define function magnitude(x): { return x if x >= 0 else -x }
+
+define function main(): {
+   let nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+   let sq = define lambda function(x): { return x * x }
+   let even = define lambda function(x): { return x % 2 === 0 }
+
+   println(nums.map(sq))
+   println(nums.filter(even), nums.reject(even), nums.partition(even))
+   println(nums.find(define lambda function(x): { return x > 4 }), nums.find_index(even), nums.find_last(even))
+
+   ~ Folding: reduce without a start value uses the first element.
+   let add = define lambda function(acc, x): { return acc + x }
+   println(nums.reduce(add), nums.fold(100, add), nums.scan(add, 0))
+
+   ~ Tests over the whole list.
+   println(nums.any(even), nums.all(even), nums.none(define lambda function(x): { return x > 10 }))
+   println(nums.Any_Of(even), nums.All_Of(even), nums.One_Of(define lambda function(x): { return x === 3 }))
+
+   ~ Grouping and counting by a key.
+   let words = ["apple", "avocado", "banana", "blueberry", "cherry", "apricot"]
+   let first_letter = define lambda function(w): { return w[0] }
+   let groups = words.group_by(first_letter)
+   let counts = words.count_by(first_letter)
+   for k in groups.sorted_keys() do: { println(k, groups[k], counts[k]) }
+   println(words.min_by(define lambda function(w): { return length(w) }), words.max_by(define lambda function(w): { return length(w) }))
+   println(words.sum_by(define lambda function(w): { return length(w) }))
+
+   ~ Flattening results, and prefix/suffix scans.
+   println([1, 2, 3].flat_map(define lambda function(x): { return [x, x * 10] }))
+   println(nums.take_while(define lambda function(x): { return x < 4 }), nums.drop_while(define lambda function(x): { return x < 8 }))
+
+   ~ Lambdas are ordinary values: keep them in a dict and call by key.
+   let ops = {"double": define lambda function(x): { return x * 2 }, "neg": define lambda function(x): { return -x }}
+   println(ops["double"](21), ops["neg"](5))
+
+   ~ A named (user) function can be passed too.
+   println([3, -1, 2].map(magnitude))
+}

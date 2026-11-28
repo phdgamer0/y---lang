@@ -1,0 +1,46 @@
+`
+  The Sieve of Eratosthenes.
+  Shows: a boolean list as a table, nested loops with a step, list slicing and
+  comprehensions to read the result, twin primes, prime gaps, and a check
+  against the built-in is_prime method. Primes up to 100 are printed in full,
+  the count up to 10000 only as a number.
+`
+
+define function sieve(limit): {
+   let is_prime = [true] * (limit + 1)
+   is_prime[0] = false
+   is_prime[1] = false
+   let p = 2
+   while p * p <= limit do: {
+      if is_prime[p]: {
+         ~ cross out every multiple of p, starting at p*p
+         for m in range(p * p, limit + 1, p) do: { is_prime[m] = false }
+      }
+      p++
+   }
+   return [n for n in 0...limit if is_prime[n]]
+}
+
+define function main(): {
+   let primes = sieve(100)
+   println(primes)
+   println("count below 100:", length(primes), "| last:", primes.last())
+
+   ~ Twin primes differ by 2; gaps are the differences between neighbours.
+   let twins = [p for p in primes.pairs() if p[1] - p[0] === 2]
+   println("twin pairs:", twins)
+   println("largest gap below 100:", primes.diff().max())
+
+   let many = sieve(10000)
+   println("primes below 10000:", length(many))
+
+   ~ Cross-check the sieve with the number method.
+   let small = sieve(200)
+   let agree = true
+   for n in 0...200 do: {
+      let by_sieve = n is in small
+      let by_method = n.is_prime()
+      if by_sieve !== by_method: { agree = false }
+   }
+   println("sieve agrees with is_prime up to 200:", agree)
+}

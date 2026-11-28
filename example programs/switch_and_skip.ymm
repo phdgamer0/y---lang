@@ -1,0 +1,57 @@
+`
+  switch statements and skip.
+  Shows: switch/case/default with "then do" (more cases follow) and "do" (last
+  case), break and return as the way out, that a switch RE-EVALUATES its
+  subject after a body that does not leave (so it can walk through states),
+  continue inside a switch (continues the enclosing loop), and skip n.
+`
+
+define function name_of_day(n): {
+   switch n: {
+      case 1 then do: { return "Mon" }
+      case 2 then do: { return "Tue" }
+      case 6 do: { return "Sat" }
+      default do: { return "midweek" }
+   }
+}
+
+define function main(): {
+   for d in [1, 2, 3, 6] do: { print(name_of_day(d), " ") }
+   println()
+
+   ~ Strings work as well; every body here ends with break.
+   for cmd in ["go", "stop", "?"] do: {
+      switch cmd: {
+         case "go" then do: { println("moving") break }
+         case "stop" do: { println("holding") break }
+         default do: { println("unknown command", cmd) break }
+      }
+   }
+
+   ~ No break: the body changes the subject and the switch looks again.
+   ~ Here it counts down 3 -> 2 -> 1 -> done.
+   let n = 3
+   switch n: {
+      case 3 then do: { println("three") n = 2 }
+      case 2 then do: { println("two") n = 1 }
+      case 1 do: { println("one") n = 0 }
+      default do: { println("liftoff") break }
+   }
+
+   ~ continue inside a switch continues the loop around it.
+   for i in 1...5 do: {
+      switch i: {
+         case 2 then do: { continue }
+         case 4 do: { break }
+         default do: { print("i=", i, " ") break }
+      }
+   }
+   println()
+
+   ~ skip n jumps over the next n elements of a for-each loop.
+   for v in [10, 20, 30, 40, 50, 60] do: {
+      print(v, " ")
+      if v === 20: { skip 2 }
+   }
+   println()
+}

@@ -1,0 +1,85 @@
+`
+  A Stack and a Queue as classes.
+  Shows: classes wrapping a list, methods returning self so calls chain,
+  __traverse__ and __display__ so the structures print and loop naturally,
+  EmptyContainerError thrown on an empty pop, and two classic uses: balanced
+  brackets (stack) and a breadth-first walk of a small graph (queue).
+`
+
+define class Stack: {
+   #public:
+      define function __construct__(): { let self.items = [] }
+      define function push(x): { self.items.append(x) return self }
+      define function pop(): {
+         if self.is_empty(): { throw EmptyContainerError, "pop from empty stack" }
+         return self.items.pop()
+      }
+      define function peek(): { return self.items.last() }
+      define function is_empty(): { return length(self.items) === 0 }
+      define function size(): { return length(self.items) }
+      define function __traverse__(): { return self.items }
+      define function __display__(): { return "Stack" + string(self.items) }
+   #protected:
+   #private:
+}
+
+define class Queue: {
+   #public:
+      define function __construct__(): { let self.items = [] }
+      define function enqueue(x): { self.items.append(x) return self }
+      define function dequeue(): {
+         if length(self.items) === 0: { throw EmptyContainerError, "dequeue from empty queue" }
+         return self.items.pop(0)
+      }
+      define function is_empty(): { return length(self.items) === 0 }
+      define function __display__(): { return "Queue" + string(self.items) }
+   #protected:
+   #private:
+}
+
+~ Stack use: every closing bracket must match the latest opening one.
+define function balanced(text): {
+   let pairs = {")": "(", "]": "[", "}": "{"}
+   let stack = Stack()
+   for ch in text do: {
+      if ch is in "([{": { stack.push(ch) }
+      elif ch is in ")]}": {
+         if stack.is_empty() or stack.pop() !== pairs[ch]: { return false }
+      }
+   }
+   return stack.is_empty()
+}
+
+~ Queue use: visit nodes level by level.
+define function bfs(graph, start): {
+   let seen = [start]
+   let queue = Queue().enqueue(start)
+   while not queue.is_empty() do: {
+      let node = queue.dequeue()
+      for next in graph[node] do: {
+         if next is not in seen: { seen.append(next) queue.enqueue(next) }
+      }
+   }
+   return seen
+}
+
+define function main(): {
+   let s = Stack().push(1).push(2).push(3)
+   println(s, s.size(), s.peek())
+   println("popped", s.pop())
+   println(s)
+   for x in s do: { print(x, " ") }
+   println()
+
+   let q = Queue().enqueue("a").enqueue("b").enqueue("c")
+   println(q)
+   println("dequeued", q.dequeue())
+   println(q)
+
+   try: { Stack().pop() } catch EmptyContainerError as e do: { println("error:", e.message) }
+
+   for t in ["(a[b]{c})", "(]", "((", ""] do: { println(f"{t:<10} balanced: {balanced(t)}") }
+
+   let graph = {"A": ["B", "C"], "B": ["D"], "C": ["D", "E"], "D": ["F"], "E": ["F"], "F": []}
+   println("BFS from A:", bfs(graph, "A"))
+}

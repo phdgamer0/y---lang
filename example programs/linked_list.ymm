@@ -1,0 +1,108 @@
+`
+  A singly linked list built from Node objects.
+  Shows: classes that refer to each other (a node holds the next node or None),
+  walking a chain with while, append/prepend/remove/reverse, __traverse__ so
+  the list works in for loops and list(), __display__, and the "is None" test.
+`
+
+define class Node: {
+   #public:
+      define function __construct__(value): {
+         let self.value = value
+         let self.next = None
+      }
+   #protected:
+   #private:
+}
+
+define class LinkedList: {
+   #public:
+      define function __construct__(): {
+         let self.head = None
+         let self.size = 0
+      }
+
+      define function prepend(value): {
+         let node = Node(value)
+         node.next = self.head
+         self.head = node
+         self.size += 1
+         return self
+      }
+
+      define function append(value): {
+         let node = Node(value)
+         if self.head is None: { self.head = node }
+         else: {
+            let cur = self.head
+            while cur.next is not None do: { cur = cur.next }
+            cur.next = node
+         }
+         self.size += 1
+         return self
+      }
+
+      ~ Removes the first node holding value; true if something was removed.
+      define function remove(value): {
+         if self.head is None: { return false }
+         if self.head.value === value: {
+            self.head = self.head.next
+            self.size -= 1
+            return true
+         }
+         let cur = self.head
+         while cur.next is not None do: {
+            if cur.next.value === value: {
+               cur.next = cur.next.next
+               self.size -= 1
+               return true
+            }
+            cur = cur.next
+         }
+         return false
+      }
+
+      ~ Reverse by re-pointing every node's next at its predecessor.
+      define function reverse(): {
+         let prev = None
+         let cur = self.head
+         while cur is not None do: {
+            let following = cur.next
+            cur.next = prev
+            prev = cur
+            cur = following
+         }
+         self.head = prev
+         return self
+      }
+
+      define function __traverse__(): {
+         let out = []
+         let cur = self.head
+         while cur is not None do: {
+            out.append(cur.value)
+            cur = cur.next
+         }
+         return out
+      }
+
+      define function __display__(): { return self.__traverse__().join(" -> ") }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let xs = LinkedList()
+   xs.append(2).append(3).append(4).prepend(1)
+   println(xs, "| size", xs.size)
+
+   println("remove 3:", xs.remove(3), "| remove 9:", xs.remove(9))
+   println(xs, "| size", xs.size)
+
+   xs.reverse()
+   println(list(xs))
+
+   let total = 0
+   for v in xs do: { total += v }
+   println("sum:", total, "| contains 4:", 4 is in list(xs))
+}

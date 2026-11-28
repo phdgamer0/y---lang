@@ -1,0 +1,42 @@
+`
+  The Math module.
+  Shows: constants (PI, E, TAU, INF), rounding and roots, trigonometry,
+  logarithms, integer helpers (Gcd, Lcm, Factorial, IsPrime, Fib, Comb, Perm),
+  Clamp/Lerp/Hypot/MapRange, statistics over a list, and a named import.
+  Results that are not exact are rounded for display.
+`
+
+import Math
+import Gcd, Lcm from Math
+
+define function main(): {
+   println(Math.PI, Math.E, Math.TAU, Math.INF)
+
+   ~ Roots, powers, rounding.
+   println(Math.Sqrt(2).round(6), Math.Cbrt(27), Math.Abs(-4.5), Math.Floor(2.7), Math.Ceil(2.1), Math.Sgn(-9))
+
+   ~ Trigonometry works in radians.
+   println(Math.Sin(0), Math.Cos(0), Math.Sin(Math.PI / 2), Math.Atan2(1, 1).round(4))
+   println(Math.RadToDeg(Math.PI), Math.DegToRad(180) === Math.PI)
+
+   ~ Logarithms.
+   println(Math.Log2(1024), Math.Log10(1000), Math.Log(Math.E), Math.Exp(0))
+
+   ~ Integers.
+   println(Gcd(48, 36), Lcm(4, 6), Math.Factorial(20), Math.Factorial(25))
+   println(Math.IsPrime(97), Math.IsPrime(91), Math.Fib(30), Math.Comb(10, 3), Math.Perm(5, 2))
+
+   ~ Mapping values between ranges and keeping them in bounds.
+   println(Math.Clamp(15, 0, 10), Math.Lerp(0, 100, 0.25), Math.Hypot(3, 4), Math.MapRange(5, 0, 10, 0, 100))
+
+   ~ Statistics over any list, tuple, set or range.
+   let data = [2, 4, 4, 4, 5, 5, 7, 9]
+   println(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data), Math.Product([1, 2, 3, 4]))
+
+   ~ Converting digit strings between bases.
+   println(Math.ConvertToBase("255", 10, 16), Math.ConvertToBase("ff", 16, 2))
+
+   ~ Invalid input raises a typed error.
+   try: { Math.Factorial(-1) } catch ValueError as e do: { println("error:", e.message) }
+   try: { Math.Mean([]) } catch EmptyContainerError as e do: { println("error:", e.message) }
+}

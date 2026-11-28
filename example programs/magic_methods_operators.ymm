@@ -1,0 +1,60 @@
+`
+  Operator overloading with magic methods.
+  Shows: __plus__, __minus__, __times__, __negative__, __equals__, __less__,
+  __r_times__ (number on the left), __plus_eq__, __increment__/__decrement__,
+  __call__ and __at__ (index with []), and __display__ for printing.
+  A small 2D Vec class makes the operators natural to read.
+`
+
+define class Vec: {
+   #public:
+      define function __construct__(x, y): {
+         let self.x = x
+         let self.y = y
+      }
+      define function __plus__(o): { return Vec(self.x + o.x, self.y + o.y) }
+      define function __minus__(o): { return Vec(self.x - o.x, self.y - o.y) }
+      ~ vec * number, and number * vec through the reflected __r_times__.
+      define function __times__(k): { return Vec(self.x * k, self.y * k) }
+      define function __r_times__(k): { return Vec(self.x * k, self.y * k) }
+      define function __negative__(): { return Vec(-self.x, -self.y) }
+
+      ~ Comparison operators: === uses __equals__ ... < uses __less__.
+      define function __equals__(o): { return self.x === o.x and self.y === o.y }
+      define function __less__(o): { return self.length2() < o.length2() }
+
+      ~ Compound assignment and ++ / --.
+      define function __plus_eq__(o): { self.x += o.x self.y += o.y }
+      define function __increment__(): { self.x += 1 self.y += 1 }
+      define function __decrement__(): { self.x -= 1 self.y -= 1 }
+
+      ~ v(k) calls the object; v[i] indexes it.
+      define function __call__(k): { return self.x * k + self.y }
+      define function __at__(i): { return self.x if i === 0 else self.y }
+
+      define function length2(): { return self.x * self.x + self.y * self.y }
+      define function __display__(): { return f"Vec({self.x}, {self.y})" }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let a = Vec(1, 2)
+   let b = Vec(3, 5)
+   println(a + b, b - a, a * 3, 2 * b, -a)
+   println(a === Vec(1, 2), a === b, a < b, b < a)
+
+   let c = Vec(0, 0)
+   c += a
+   c += b
+   println(c)
+   c++
+   println(c)
+   c--
+   c--
+   println(c)
+
+   println(a(10), b[0], b[1])
+   ~ __display__ is used by f-strings and string() too.
+   println(f"a is {a}", string(b))
+}

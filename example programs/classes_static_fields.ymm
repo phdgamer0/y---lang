@@ -1,0 +1,48 @@
+`
+  Class-level (static) fields and methods with obj.
+  Shows: inside a class, self is the instance and obj is the class of that
+  instance, so let obj.count creates a field shared by all instances, class
+  constants, reading them through the class name, a subclass overriding a class
+  field, and an instance counter.
+`
+
+define class Ticket: {
+   #public:
+      let obj.issued = 0               ~ shared by every Ticket
+      let const obj.PREFIX = "T-"      ~ a class constant
+
+      define function __construct__(): {
+         obj.issued += 1
+         let self.number = obj.issued
+      }
+      define function label(): { return obj.PREFIX + self.number.to_string() }
+      define function kind(): { return obj.__class_name__ }
+   #protected:
+   #private:
+}
+
+~ A subclass can give the class field a new value of its own.
+define class VipTicket: inherits Ticket: {
+   #public:
+      let obj.PREFIX = "VIP-"
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let a = Ticket()
+   let b = Ticket()
+   println(a.label(), b.label(), Ticket.issued)
+
+   ~ Reached through the class name or through an instance.
+   println(Ticket.PREFIX, a.PREFIX, Ticket.issued === b.issued)
+
+   let v = VipTicket()
+   println(v.label(), v.kind(), VipTicket.PREFIX, Ticket.PREFIX)
+   ~ obj is the class of the ACTUAL object, so the VIP ticket counted on VipTicket's
+   ~ own copy of 'issued' (it started from the inherited value 2); Ticket's stays 2.
+   println("tickets issued:", Ticket.issued, VipTicket.issued)
+
+   ~ Constants stay constant.
+   try: { Ticket.PREFIX = "X-" } catch ConstError as e do: { println("const:", e.message) }
+}

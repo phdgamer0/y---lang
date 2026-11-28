@@ -1,0 +1,58 @@
+`
+  Classes: fields, constructors, methods and access control.
+  Shows: define class with #public / #protected / #private sections, __construct__,
+  instance fields created with let self.x, methods, private fields that outside
+  code cannot touch (AccessError), tagging a field with an explicit access level,
+  typed and := locked fields, and instances as values.
+`
+
+define class Account: {
+   #public:
+      define function __construct__(owner, balance = 0): {
+         let self.owner = owner
+         ~ A field declared in this section is public ...
+         let self.history = []
+         ~ ... but one can be tagged private explicitly.
+         let private self.pin = 1234
+         let self.balance := balance      ~ := locks the field to its first type (int)
+      }
+
+      define function deposit(amount): {
+         self.balance += amount
+         self.history.append(f"+{amount}")
+         return self
+      }
+
+      define function withdraw(amount): {
+         if amount > self.balance: { return false }
+         self.balance -= amount
+         self.history.append(f"-{amount}")
+         return true
+      }
+
+      define function check_pin(guess): { return guess === self.pin and self.audit() }
+   #protected:
+   #private:
+      ~ Only methods of the class itself may call this.
+      define function audit(): { return true }
+}
+
+define function main(): {
+   let acct = Account("ada", 100)
+   acct.deposit(50).deposit(25)
+   println(acct.owner, acct.balance, acct.history)
+   println(acct.withdraw(500), acct.withdraw(75), acct.balance)
+
+   ~ Public methods may use private parts; outsiders may not.
+   println(acct.check_pin(1234), acct.check_pin(1))
+   try: { println(acct.pin) } catch AccessError as e do: { println("private field:", e.message) }
+   try: { acct.audit() } catch AccessError as e do: { println("private method:", e.message) }
+
+   ~ The := lock also protects the type of a field.
+   try: { acct.balance = "lots" } catch TypeError as e do: { println("locked field:", e.message) }
+
+   ~ Instances are values: each has its own fields.
+   let other = Account("bob")
+   other.deposit(5)
+   println(other.balance, acct.balance, acct is Account, typeof(acct), acct.__class_name__)
+}

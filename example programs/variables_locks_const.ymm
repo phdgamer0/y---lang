@@ -1,0 +1,47 @@
+`
+  Variables, type locks and constants.
+  Shows: let, multi-assignment, swap, := (type lock), typed declarations with
+  defaults, let const, and what happens when a lock is violated.
+`
+
+~ A reference parameter (@v) writes through to the variable of the caller.
+define function bump(@v): { v += 5 }
+
+define function main(): {
+   ~ Plain variables may change type freely.
+   let x = 10
+   x = "now a string"
+   println(x)
+
+   ~ Several variables in one statement; a tuple swap needs no temporary.
+   let a, b = 1, 2
+   a, b = b, a
+   println(a, b)
+
+   ~ ':=' locks the variable to the type of its first value.
+   let count := 0
+   count += 5
+   println(count)
+   try: { count = "five" } catch TypeError as e do: { println("locked:", e.message) }
+
+   ~ A typed declaration gives a default value when none is written.
+   let n: int(0)
+   let name: string("anon")
+   let ratio: float(0.5)
+   println(n, f"[{name}]", ratio)
+
+   ~ Both names of a multi-declaration can be typed at once.
+   let u, v: int = 1, 2
+   println(u + v)
+
+   ~ Constants cannot be changed or deleted, and neither can their contents.
+   let const LIMIT = 100
+   let const PRIMES = [2, 3, 5]
+   try: { bump(LIMIT) } catch ConstError as e do: { println("const:", e.message) }
+   try: { PRIMES.append(7) } catch ConstError as e do: { println("const list:", e.message) }
+
+   ~ A copy made with $ is an independent, changeable list.
+   let mine = $PRIMES
+   mine.append(7)
+   println(mine, PRIMES)
+}

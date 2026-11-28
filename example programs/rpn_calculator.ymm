@@ -1,0 +1,102 @@
+`
+  A tiny expression evaluator: infix to Reverse Polish Notation, then evaluate.
+  Shows: tokenising a string by hand, the shunting-yard algorithm (operator
+  precedence with a stack), evaluating RPN with a stack, a dict of operator
+  functions, error handling for bad input, and ** being right-associative.
+`
+
+define function precedence(op): {
+   switch op: {
+      case "+" then do: { return 1 }
+      case "-" then do: { return 1 }
+      case "*" then do: { return 2 }
+      case "/" then do: { return 2 }
+      case "^" do: { return 3 }
+      default do: { return 0 }
+   }
+}
+
+~ "3 + 4 * (2 - 1)" -> ["3", "+", "4", ...]. Numbers may have several digits.
+define function tokenize(text): {
+   let tokens = []
+   let number = ""
+   for ch in text do: {
+      if ch.isdigit() or ch === ".": { number += ch }
+      else: {
+         if length(number) > 0: { tokens.append(number) number = "" }
+         if ch !== " ": { tokens.append(ch) }
+      }
+   }
+   if length(number) > 0: { tokens.append(number) }
+   return tokens
+}
+
+~ Shunting-yard: output queue + operator stack.
+define function to_rpn(tokens): {
+   let out = []
+   let ops = []
+   for t in tokens do: {
+      if t.isnumeric(): { out.append(t) }
+      elif t === "(": { ops.append(t) }
+      elif t === ")": {
+         while length(ops) > 0 and ops.last() !== "(" do: { out.append(ops.pop()) }
+         if length(ops) === 0: { throw ValueError, "unbalanced )" }
+         ops.pop()
+      }
+      else: {
+         if precedence(t) === 0: { throw ValueError, f"unknown symbol '{t}'" }
+         ~ pop operators that bind at least as tightly (but ^ is right-associative)
+         while length(ops) > 0 and ops.last() !== "(" and (precedence(ops.last()) > precedence(t) or (precedence(ops.last()) === precedence(t) and t !== "^")) do: {
+            out.append(ops.pop())
+         }
+         ops.append(t)
+      }
+   }
+   while length(ops) > 0 do: {
+      let op = ops.pop()
+      if op === "(": { throw ValueError, "unbalanced (" }
+      out.append(op)
+   }
+   return out
+}
+
+define function apply_op(op, a, b): {
+   switch op: {
+      case "+" then do: { return a + b }
+      case "-" then do: { return a - b }
+      case "*" then do: { return a * b }
+      case "/" then do: { return a / b }
+      case "^" do: { return a ** b }
+      default do: { throw ValueError, "bad operator" }
+   }
+}
+
+define function eval_rpn(rpn): {
+   let stack = []
+   for t in rpn do: {
+      if t.isnumeric(): { stack.append(t.to_float() if "." is in t else t.to_int()) }
+      else: {
+         if length(stack) < 2: { throw ValueError, "missing operand" }
+         let b = stack.pop()
+         let a = stack.pop()
+         stack.append(apply_op(t, a, b))
+      }
+   }
+   if length(stack) !== 1: { throw ValueError, "malformed expression" }
+   return stack[0]
+}
+
+define function calc(text): {
+   return eval_rpn(to_rpn(tokenize(text)))
+}
+
+define function main(): {
+   println(to_rpn(tokenize("3 + 4 * 2 / (1 - 5) ^ 2 ^ 3")).join(" "))
+   for e in ["1 + 2 * 3", "(1 + 2) * 3", "10 / 4", "2 ^ 3 ^ 2", "100 - 5 * (2 + 3)", "2.5 * 4"] do: {
+      println(f"{e:<20} = {calc(e)}")
+   }
+   for bad in ["1 +", "(1 + 2", "1 + 2)", "2 $ 3"] do: {
+      try: { calc(bad) } catch ValueError as err do: { println(f"{bad:<20} error: {err.message}") }
+   }
+   try: { calc("1 / 0") } catch DivisionByZeroError as err do: { println("1 / 0                error:", err.message) }
+}

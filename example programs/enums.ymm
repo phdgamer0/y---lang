@@ -1,0 +1,61 @@
+`
+  Enums.
+  Shows: define class X: inherits Enum, members numbered from 0 or given a value,
+  names()/values()/items()/count(), looking a member up by value or name,
+  has(), extending an enum by inheritance, string-valued enums and using an enum
+  in a switch. Enum members are constants.
+`
+
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+      let CYAN
+   #protected:
+   #private:
+}
+
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let FAILED = "failed"
+   #protected:
+   #private:
+}
+
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #protected:
+   #private:
+}
+
+define function paint(c): {
+   switch c: {
+      case Color.RED then do: { return "red paint" }
+      case Color.GREEN do: { return "green paint" }
+      default do: { return "some other paint" }
+   }
+}
+
+define function main(): {
+   ~ Without a value a member gets the next number; after BLUE = 10 comes 11.
+   println(Color.RED, Color.GREEN, Color.BLUE, Color.CYAN)
+   println(Color.names(), Color.values(), Color.count())
+   println(Color.name(10), Color.value("GREEN"), Color.has(11), Color.has(12))
+   println(Color.items())
+
+   ~ Looping over all members.
+   for c in Color.values() do: { println(Color.name(c), "=", c) }
+
+   ~ Inheriting an enum adds members.
+   println(Warm.ORANGE, Warm.names())
+
+   println(Status.OK, Status.name("failed"), Status.values())
+   println(paint(Color.RED), paint(Color.GREEN), paint(Color.CYAN))
+
+   ~ Members are constants and unknown names raise KeyError.
+   try: { Color.RED = 5 } catch ConstError as e do: { println("const:", e.message) }
+   try: { Color.name(99) } catch KeyError as e do: { println("no such value:", e.message) }
+}

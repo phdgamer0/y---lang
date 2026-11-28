@@ -1,0 +1,76 @@
+`
+  A finite state machine: a turnstile, a vending machine and a traffic light.
+  Shows: an Enum for the states, a transition table stored in a dict of dicts,
+  the same machine written as a switch (which re-evaluates its subject, so a
+  chain of states runs in one go), a class that owns its state, and an event
+  log. Everything is scripted, so the output never changes.
+`
+
+define class State: inherits Enum: {
+   #public:
+      let LOCKED
+      let UNLOCKED
+      let BROKEN
+   #protected:
+   #private:
+}
+
+~ Table-driven: (state, event) -> next state, one dict per state.
+let const TURNSTILE = {
+   "locked": {"coin": "unlocked", "push": "locked"},
+   "unlocked": {"coin": "unlocked", "push": "locked"}
+}
+
+define class Turnstile: {
+   #public:
+      define function __construct__(): {
+         let self.state = "locked"
+         let self.passed = 0
+         let self.history = []
+      }
+      define function fire(event): {
+         let row = TURNSTILE[self.state]
+         if event is not in row: { throw ValueError, f"no transition for {event} in {self.state}" }
+         if self.state === "unlocked" and event === "push": { self.passed += 1 }
+         self.history.append(f"{self.state} --{event}--> {row[event]}")
+         self.state = row[event]
+         return self
+      }
+   #protected:
+   #private:
+}
+
+~ The same idea with a switch: each case sets the next state and the switch
+~ looks again, until the state "done" leaves it. This is a vending sequence.
+define function vend(): {
+   let state = "idle"
+   let steps = []
+   switch state: {
+      case "idle" then do: { steps.append("waiting for coin") state = "paid" }
+      case "paid" then do: { steps.append("choose item") state = "dispensing" }
+      case "dispensing" then do: { steps.append("item out") state = "done" }
+      case "done" do: { steps.append("ready again") break }
+      default do: { steps.append("unknown state") break }
+   }
+   return steps
+}
+
+define function describe(state): {
+   switch state: {
+      case State.LOCKED then do: { return "the gate is locked" }
+      case State.UNLOCKED do: { return "the gate is open" }
+      default do: { return "out of order" }
+   }
+}
+
+define function main(): {
+   let t = Turnstile()
+   t.fire("push").fire("coin").fire("coin").fire("push").fire("push")
+   for line in t.history do: { println(line) }
+   println("people passed:", t.passed, "| final state:", t.state)
+   try: { Turnstile().fire("kick") } catch ValueError as e do: { println("error:", e.message) }
+
+   println(vend())
+
+   println(State.names(), describe(State.LOCKED), "|", describe(State.UNLOCKED), "|", describe(State.BROKEN))
+}

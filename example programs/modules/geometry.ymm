@@ -1,0 +1,36 @@
+~ Helper module for modules_multifile.ymm: it is imported, never run on its own.
+~ A module is an ordinary .ymm file. Its functions, classes and constants can be
+~ imported by name. It has its own globals: the importing program cannot see
+~ them unless they are imported, and it can use the standard modules itself.
+import Math
+
+let const UNIT = 1
+let calls = 0
+
+~ Internal helper: not meant for outsiders, but still importable by name.
+define function square(x): { return x * x }
+
+define function circle_area(r): {
+   calls += 1
+   return (Math.PI * square(r)).round(2)
+}
+
+define function distance(x1, y1, x2, y2): {
+   calls += 1
+   return Math.Sqrt(square(x2 - x1) + square(y2 - y1))
+}
+
+define function call_count(): { return calls }
+
+define class Rect: {
+   #public:
+      define function __construct__(w, h): {
+         let self.w = w
+         let self.h = h
+      }
+      define function area(): { return self.w * self.h }
+      ~ Uses a module-level function: it sees its own module's names.
+      define function diagonal(): { return distance(0, 0, self.w, self.h) }
+   #protected:
+   #private:
+}

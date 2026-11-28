@@ -1,0 +1,57 @@
+`
+  Reflection: asking a class or object about itself.
+  Shows: __class_name__, __parents__, __function_names__, __variable_names__,
+  __variable_pairs__ (a live const view of the fields), typeof, is, and a
+  generic function that prints any object's public fields. Fields added later
+  appear in the view as well.
+`
+
+define class Animal: {
+   #public:
+      let LEGS = 4
+      define function __construct__(name): { let self.name = name }
+      define function speak(): { return "..." }
+   #protected:
+      define function helper(): { return 1 }
+   #private:
+      define function secret(): { return 2 }
+}
+
+define class Dog: inherits Animal: {
+   #public:
+      define function __construct__(name): {
+         super().__construct__(name)
+         let private self.tag = "dog-" + name
+      }
+      define function speak(): { return "woof" }
+   #protected:
+   #private:
+}
+
+~ Works for any object: lists its public instance fields.
+define function dump(obj_to_show): {
+   let pairs = obj_to_show.__variable_pairs__["public"]["instance"]
+   for k in pairs.sorted_keys() do: { println("  ", k, "=", pairs[k]) }
+}
+
+define function main(): {
+   let d = Dog("rex")
+   println(d.__class_name__, Dog.__parents__, typeof(d), d is Animal)
+
+   let funcs = d.__function_names__
+   println(funcs["public"], funcs["protected"], funcs["private"])
+
+   let vars = d.__variable_names__
+   println(vars["public"]["instance"], vars["public"]["class"], vars["private"]["instance"])
+
+   println("fields of d:")
+   dump(d)
+
+   ~ The view follows the object: a new field shows up.
+   d.mood = "happy"
+   println("after adding a field:")
+   dump(d)
+
+   ~ The view is read-only.
+   try: { vars["public"]["instance"].append("x") } catch ConstError as e do: { println("read-only:", e.message) }
+}

@@ -1,0 +1,40 @@
+`
+  Ranges and vectors.
+  Shows: the exclusive (..) and inclusive (...) range operators, steps, range()
+  with a step, reversing, ranges as indexes/slices, and vectors written <x, y>
+  with arithmetic, dot/cross products, magnitude and unit vectors.
+`
+
+define function main(): {
+   ~ '..' excludes the end, '...' includes it.
+   println(0..5, 0...5, list(0..5), list(1...4))
+   println(length(0..10), (0..10).max(), (0...10).max(), (1...5).min())
+
+   ~ range(start, end, step) and negative steps.
+   println(list(range(0, 10, 3)), list(range(5, 0, -2)), list(range(4)))
+   let r = 1...5
+   println(r.step(), list(r.reverse(false)))
+
+   ~ A range as an index gives a slice; ranges drive for loops.
+   let letters = ["a", "b", "c", "d", "e"]
+   println(letters[1..4], letters[0...2])
+   let acc = 0
+   for i in 1...100 do: { acc += i }
+   println("sum 1..100 =", acc)
+
+   ~ Vectors: fixed-length numeric tuples with maths built in.
+   let v = <3, 4>
+   let w = <1, 2>
+   println(v + w, v - w, v * 2, v.magnitude(), v.dimension())
+   println(v.dot(w), v.cross(w), v.unitVec())
+
+   ~ Three dimensions.
+   let a = <1, 0, 0>
+   let b = <0, 1, 0>
+   println(a.cross(b), a.dot(b), (a + b).magnitude().round(3), a.projectOnto(<2, 2, 0>))
+
+   ~ Vectors index and iterate like sequences.
+   let total = 0
+   for c in <2, 4, 6> do: { total += c }
+   println(v[0], v[-1], total, <1, 2, 3>.map(define lambda function(c): { return c * c }))
+}

@@ -1,0 +1,33 @@
+`
+  Integer and float arithmetic, BigInt, and the operators that surprise people.
+  Shows: / vs //, floor modulo, **, automatic promotion to BigInt, bigint(),
+  hex/binary/octal literals, scientific notation, and bit operators (&& || ^^).
+`
+
+define function main(): {
+   ~ '/' always gives a float; '//' and '%' floor toward negative infinity.
+   println(7 / 2, 7 // 2, -7 // 2, -7 % 3, 7 % -3)
+   println(2 ** 10, 2 ** -1, -2 ** 2)
+
+   ~ Integers that overflow 64 bits silently become BigInt.
+   let big = 2 ** 100
+   println(big, typeof(big))
+   println(big + 1, big * big, big // 3, big % 1000)
+   println(20 ** 20, 1000000007 * 1000000007 * 1000000007)
+
+   ~ A BigInt that shrinks back to 64 bits becomes an ordinary int again.
+   println(big // big, typeof(big - big + 5))
+   println(bigint(12) * bigint(12))
+
+   ~ Literal forms.
+   println(0xFF, 0b1010, 0o17, 1e3, 2.5e-3, .5)
+
+   ~ '&', '|', '^' are LOGICAL operators; '&&', '||', '^^' work on bits.
+   println(12 && 10, 12 || 10, 12 ^^ 10, 1 << 8, 256 >> 4)
+   println(true & false, true | false, true ^ true)
+
+   ~ Comparisons: '==' compares truthiness, '===' compares values.
+   let p, q = 2, 5
+   println(p == q, p === q, 2.0 === 2)
+   println(abs(-3), min([4, 2, 9]), max([4, 2, 9]), divmod(17, 5), round(2.5), round(3.14159, 2))
+}

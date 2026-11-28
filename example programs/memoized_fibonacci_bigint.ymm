@@ -1,0 +1,54 @@
+`
+  Memoised Fibonacci with BigInt.
+  Shows: define cached function (memoisation) turning an exponential recursion
+  into a linear one, a call counter to prove it, integers that grow past 64
+  bits automatically (no overflow), digit counts of huge numbers, a manual
+  memo dict for comparison, and the golden-ratio limit of consecutive ratios.
+`
+
+let naive_calls = 0
+let cached_calls = 0
+
+define function fib_naive(n): {
+   naive_calls += 1
+   if n < 2: { return n }
+   return fib_naive(n - 1) + fib_naive(n - 2)
+}
+
+~ cached: results for each n are remembered between calls.
+define cached function fib_cached(n): {
+   cached_calls += 1
+   if n < 2: { return n }
+   return fib_cached(n - 1) + fib_cached(n - 2)
+}
+
+~ The same idea by hand: a dict passed by reference as the memo table.
+define function fib_memo(n, @memo): {
+   if n < 2: { return n }
+   if n is in memo: { return memo[n] }
+   let value = fib_memo(n - 1, @memo) + fib_memo(n - 2, @memo)
+   memo[n] = value
+   return value
+}
+
+define function main(): {
+   println("naive fib(22) =", fib_naive(22), "in", naive_calls, "calls")
+   println("cached fib(22) =", fib_cached(22), "in", cached_calls, "calls")
+
+   ~ 64-bit integers end at fib(92); after that the numbers simply keep growing.
+   println("fib(92) =", fib_cached(92))
+   println("fib(93) =", fib_cached(93))
+   println("fib(150) =", fib_cached(150))
+
+   let big = fib_cached(1000)
+   let text = string(big)
+   println("fib(1000) has", length(text), "digits, starting", text[0:12], "and ending", text[-12:])
+
+   let memo = {}
+   println("by hand:", fib_memo(300, @memo), "| memo entries:", length(memo))
+   println("same as cached:", fib_memo(300, @memo) === fib_cached(300))
+
+   ~ Consecutive ratios approach the golden ratio (1 + sqrt 5) / 2.
+   let ratio = fib_cached(80) / fib_cached(79)
+   println("ratio:", ratio.round(10), "| golden ratio:", ((1 + 5 ** 0.5) / 2).round(10))
+}

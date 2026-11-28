@@ -1,0 +1,60 @@
+`
+  Conway's Game of Life for a few generations.
+  Shows: a grid as a list of lists, counting neighbours with wrap-around using
+  modulo, building the next generation as a NEW grid (the rules apply to all cells
+  at once), drawing with # and ., and a glider that moves one cell diagonally
+  every four generations. Printed generations are numbered from 0.
+`
+
+let const SIZE = 6
+
+~ Builds a fresh size x size grid of zeros. The size is passed in as a parameter
+~ so that every call really creates new rows.
+define function empty_grid(size): {
+   return [[0 for c in 0..size] for r in 0..size]
+}
+
+~ The grid wraps around: row -1 is the last row, so the board is a torus.
+define function neighbours(grid, r, c): {
+   let n = 0
+   for dr in -1...1 do: {
+      for dc in -1...1 do: {
+         if dr !== 0 or dc !== 0: { n += grid[(r + dr) % SIZE][(c + dc) % SIZE] }
+      }
+   }
+   return n
+}
+
+define function step(grid): {
+   let next = empty_grid(SIZE)
+   for r in 0..SIZE do: {
+      for c in 0..SIZE do: {
+         let n = neighbours(grid, r, c)
+         ~ a live cell survives with 2 or 3 neighbours; a dead one is born with 3
+         if grid[r][c] === 1: { next[r][c] = 1 if n === 2 or n === 3 else 0 }
+         else: { next[r][c] = 1 if n === 3 else 0 }
+      }
+   }
+   return next
+}
+
+define function draw(grid, generation): {
+   println("generation", generation)
+   for row in grid do: { println(row.map(define lambda function(cell): { return "#" if cell === 1 else "." }).join(" ")) }
+}
+
+define function population(grid): {
+   return grid.map(define lambda function(row): { return row.sum() }).sum()
+}
+
+define function main(): {
+   let grid = empty_grid(SIZE)
+   ~ a glider
+   for cell in [(0, 1), (1, 2), (2, 0), (2, 1), (2, 2)] do: { grid[cell[0]][cell[1]] = 1 }
+
+   for gen in 0...4 do: {
+      draw(grid, gen)
+      println("alive:", population(grid))
+      grid = step(grid)
+   }
+}

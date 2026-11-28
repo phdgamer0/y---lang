@@ -1,0 +1,58 @@
+`
+  A text table formatter.
+  Shows: computing column widths from the data, per-column alignment (text left,
+  numbers right), box-drawing rows built with string repetition and join,
+  transpose() to get columns, f-string nested width specs ({x:>{w}}) and
+  truncating long cells. Turn any list of rows into a tidy table.
+`
+
+~ Builds a table from a header row, data rows and a list of alignments
+~ ("<" left, ">" right, "^" centre).
+define function format_table(header, rows, aligns): {
+   let all_rows = [header] + rows
+   let cols = length(header)
+
+   ~ The width of a column is the longest cell in it (transpose gives columns).
+   let widths = []
+   for column in all_rows.transpose() do: {
+      widths.append(column.map(define lambda function(cell): { return length(string(cell)) }).max())
+   }
+
+   let lines = []
+   lines.append(border(widths, "┌", "┬", "┐"))
+   lines.append(render_row(header, widths, ["^"] * cols))
+   lines.append(border(widths, "├", "┼", "┤"))
+   for row in rows do: { lines.append(render_row(row, widths, aligns)) }
+   lines.append(border(widths, "└", "┴", "┘"))
+   return lines
+}
+
+define function border(widths, left, mid, right): {
+   let pieces = widths.map(define lambda function(w): { return "─" * (w + 2) })
+   return left + pieces.join(mid) + right
+}
+
+define function render_row(row, widths, aligns): {
+   let cells = []
+   for i in 0..length(row) do: {
+      let w = widths[i]
+      let a = aligns[i]
+      let text = string(row[i])
+      cells.append(f" {text:{a}{w}} ")
+   }
+   return "│" + cells.join("│") + "│"
+}
+
+define function main(): {
+   let header = ["Name", "Qty", "Price", "Note"]
+   let rows = [
+      ["Widget", 12, 3.5, "bulk"],
+      ["Gadget", 3, 19.99, "fragile"],
+      ["Thingamajig", 150, 0.25, "ok"]
+   ]
+   for line in format_table(header, rows, ["<", ">", ">", "<"]) do: { println(line) }
+
+   ~ The same function formats anything, here a multiplication table.
+   let times = [[a * b for b in 1...4] for a in 1...4]
+   for line in format_table(["x", "1", "2", "3", "4"], [[i + 1] + times[i] for i in 0..4], [">", ">", ">", ">", ">"]) do: { println(line) }
+}

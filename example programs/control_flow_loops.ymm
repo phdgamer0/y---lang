@@ -1,0 +1,70 @@
+`
+  Conditionals and loops.
+  Shows: if/elif/else, the one-line conditional expression, while, do-while,
+  C-style for (init if condition then step), for-each over lists, strings, dicts
+  and ranges, looping over two collections at once, break/continue, and loop else.
+`
+
+define function classify(n): {
+   if n < 0: { return "negative" }
+   elif n === 0: { return "zero" }
+   elif n < 10: { return "small" }
+   else: { return "large" }
+}
+
+define function main(): {
+   for n in [-5, 0, 7, 70] do: { println(n, classify(n)) }
+
+   ~ Conditional expression: value if test else other.
+   let age = 20
+   println("adult" if age >= 18 else "minor")
+
+   ~ while: test first.   do ... while: body first, so it runs at least once.
+   let i = 0
+   while i < 3 do: { print(i, "") i++ }
+   println()
+   do: { i-- } while i > 0
+   println("after do-while:", i)
+
+   ~ C-style loop: for init if condition then step do: { ... }
+   for let j = 0 if j < 10 then j += 3 do: { print(j, " ") }
+   println()
+
+   ~ for-each over a range, a string and a dict (two variables: key and value).
+   for k in 1...3 do: { print(k * k, " ") }
+   println()
+   for ch in "abc" do: { print(ch.upper()) }
+   println()
+   let ages = {"ann": 30}
+   for name, a in ages do: { println(name, a) }
+
+   ~ Two collections walked in step: stops at the shorter one.
+   for letter, number in ["a", "b", "c"], [1, 2] do: { print(letter, number, " ") }
+   println()
+
+   ~ continue skips to the next round; break leaves the loop.
+   for n in 1...10 do: {
+      if n % 2 === 0: { continue }
+      if n > 7: { break }
+      print(n, " ")
+   }
+   println()
+
+   ~ Nested loops with a flag to leave both.
+   let found = false
+   for a in 1...9 do: {
+      for b in 1...9 do: {
+         if a * b === 42: { println("42 =", a, "x", b) found = true break }
+      }
+      if found: { break }
+   }
+
+   ~ Collatz: a while loop that runs until a condition changes.
+   let c = 27
+   let steps = 0
+   while c !== 1 do: {
+      c = c // 2 if c % 2 === 0 else 3 * c + 1
+      steps++
+   }
+   println("collatz(27) takes", steps, "steps")
+}

@@ -1,0 +1,53 @@
+`
+  Dictionaries.
+  Shows: literals, lookup with get(), insert/update/delete, iteration with one
+  and two loop variables, keys/values/items, sorted views, merge, invert,
+  map_values/filter_values, key_of_max and a two-variable comprehension.
+  Dict order is hash order, so every listing below goes through sorted_keys().
+`
+
+define function main(): {
+   let stock = {"apple": 5, "pear": 0, "plum": 12}
+
+   ~ Lookup: [] raises KeyError for a missing key, get() returns a default.
+   println(stock["apple"], stock.get("kiwi"), stock.get("kiwi", -1), "plum" is in stock, length(stock))
+   try: { let _missing = stock["kiwi"] } catch KeyError as e do: { println("KeyError:", e.message) }
+
+   ~ Insert, update and delete.
+   stock["kiwi"] = 7
+   stock["apple"] += 1
+   delete stock["pear"]
+   for k in stock.sorted_keys() do: { println(k, stock[k]) }
+
+   ~ Two loop variables give key and value; items() gives tuples.
+   let total = 0
+   for k, v in stock do: { total += v }
+   println("total", total, stock.items().sorted())
+
+   ~ Whole-dict operations.
+   let defaults = {"colour": "red", "size": 10}
+   let custom = {"size": 12, "weight": 3}
+   defaults.merge(custom)
+   println(defaults.sorted_keys(), defaults["size"])
+   println(({"a": 1, "b": 2}).invert().sorted_keys(), {"a": 1, "b": 2}.has_value(2), {"a": 1}.has_key("z"))
+
+   ~ merge_with decides what happens to clashing keys.
+   let m = {"x": 1, "y": 2}
+   m.merge_with({"y": 10, "z": 5}, define lambda function(old, new): { return old + new })
+   println(m.sorted_by_value(true))
+
+   ~ Transforming values and filtering.
+   let prices = {"tea": 3, "coffee": 5, "water": 1}
+   let doubled = prices.map_values(define lambda function(p): { return p * 2 })
+   let cheap = prices.filter_values(define lambda function(p): { return p < 4 })
+   println(doubled.sorted_by_value(), cheap.sorted_keys(), prices.key_of_max(), prices.key_of_min())
+
+   ~ A comprehension over a dict with two variables.
+   let labels = [f"{k}={v}" for k, v in prices]
+   println(labels.sorted())
+
+   ~ Counting with get(key, default): the usual frequency-table idiom.
+   let freq = {}
+   for w in "a b a c b a".split(" ") do: { freq[w] = freq.get(w, 0) + 1 }
+   println(freq.sorted_by_value(true))
+}

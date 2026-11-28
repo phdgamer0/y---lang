@@ -1,0 +1,56 @@
+`
+  Handling errors: try / catch / else / finally.
+  Shows: catching by type, catch ... as e (message, code, line), several catch
+  clauses, catching a whole family (LookupError covers IndexError and KeyError),
+  else do (runs only when nothing was thrown), finally (always runs, even on
+  return), throw with a message, rethrowing, and assert.
+`
+
+define function safe_div(a, b): {
+   try: {
+      return a / b
+   } catch DivisionByZeroError as e do: {
+      println("  caught:", e.message)
+      return None
+   } finally do: {
+      println("  finally for", a, "/", b)
+   }
+}
+
+define function lookup(items, key): {
+   try: {
+      return items[key]
+   } catch IndexError then do: {
+      return "bad index"
+   } catch KeyError do: {
+      return "bad key"
+   }
+}
+
+define function main(): {
+   println(safe_div(10, 4))
+   println(safe_div(1, 0))
+
+   ~ Different errors, different handlers; LookupError is the parent of both.
+   println(lookup([1, 2], 5), lookup({"a": 1}, "z"), lookup([1, 2], 1))
+   try: { let _l = [1][3] } catch LookupError as e do: { println("family catch:", e.message, e.code) }
+
+   ~ else runs only when the try block finished without an error.
+   for text in ["42", "forty"] do: {
+      try: { let n = int(text) println("  parsed", n) } catch ValueError do: { println("  not a number:", text) } else do: { println("  no error for", text) }
+   }
+
+   ~ throw raises an error of any built-in class with a message.
+   try: { throw ValueError, "custom problem" } catch ValueError as e do: { println(e.message, e.line > 0) }
+
+   ~ An error can be caught, inspected and thrown again to an outer handler.
+   try: {
+      try: { throw RuntimeError, "inner failure" } catch RuntimeError as e do: { println("inner saw it") throw e }
+   } catch Error as outer do: { println("outer saw it:", outer.message) }
+
+   ~ assert raises AssertionError when its condition is false.
+   try: { assert 1 + 1 === 3, "arithmetic broke" } catch AssertionError as e do: { println("assert:", e.message) }
+
+   ~ Native calls raise typed errors too.
+   try: { let _x = "abc" + 5 } catch TypeError as e do: { println("type error:", e.message) }
+}

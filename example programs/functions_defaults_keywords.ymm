@@ -1,0 +1,58 @@
+`
+  Functions: parameters, defaults and keyword arguments.
+  Shows: return values, default parameters (that may use earlier parameters),
+  keyword arguments in any order, multiple return values as a tuple,
+  nested functions, recursion and early return.
+`
+
+define function greet(name, greeting = "Hello", punctuation = "!"): {
+   return f"{greeting}, {name}{punctuation}"
+}
+
+~ A default may refer to a parameter that came before it.
+define function rectangle(width, height = width): {
+   return width * height
+}
+
+~ Several results come back as one tuple.
+define function min_max(values): {
+   return (values.min(), values.max())
+}
+
+define function factorial(n): {
+   if n <= 1: { return 1 }
+   return n * factorial(n - 1)
+}
+
+define function describe(n): {
+   ~ A helper defined inside a function is private to it.
+   define function sign_word(x): {
+      if x < 0: { return "negative" }
+      elif x === 0: { return "zero" }
+      return "positive"
+   }
+   return f"{n} is {sign_word(n)}"
+}
+
+define function main(): {
+   println(greet("Ada"))
+   println(greet("Bob", "Good morning"))
+   println(greet("Cy", punctuation = "?", greeting = "Hi"))
+   println(greet(greeting = "Yo", name = "Di"))
+
+   println(rectangle(4, 5), rectangle(6))
+
+   ~ The tuple is indexed like any other.
+   let span = min_max([7, 2, 9, 4])
+   println(span, span[0], span[1])
+
+   println(factorial(5), factorial(25))
+   println(describe(-3), describe(0), describe(8))
+
+   ~ (The calls below spread their arguments so the linter does not flag them.)
+   ~ Wrong calls raise specific errors that can be caught.
+   let none = []
+   try: { greet(*none) } catch MissingArgumentError as e do: { println("missing:", e.message) }
+   try: { greet(*["a", "b", "c", "d"]) } catch TooManyArgumentsError as e do: { println("too many:", e.message) }
+   try: { greet("a", **{"colour": "red"}) } catch UnknownArgumentError as e do: { println("unknown:", e.message) }
+}

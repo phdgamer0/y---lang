@@ -1,0 +1,51 @@
+`
+  Magic methods that make a class behave like a container.
+  Shows: __traverse__ (for-each and list(obj)), __has__ (is in), __lacks__,
+  __at__ (obj[i]), __count__-style length through a method, __to_string__,
+  __to_int__ and __to_bool__ conversions, and the __copy__ / __clone__ hooks.
+`
+
+define class Playlist: {
+   #public:
+      define function __construct__(*songs): { let self.songs = list(songs) }
+
+      ~ for-each and list(obj) walk whatever this returns.
+      define function __traverse__(): { return self.songs }
+
+      ~ "x is in playlist" asks __has__; "is not in" derives from it.
+      define function __has__(title): { return title is in self.songs }
+
+      define function __at__(i): { return self.songs[i] }
+      define function __to_string__(): { return "Playlist(" + self.songs.join(", ") + ")" }
+      define function __to_int__(): { return length(self.songs) }
+      define function __to_bool__(): { return length(self.songs) > 0 }
+
+      ~ Assigning an object (let q = p) runs __copy__; $p runs __clone__.
+      ~ Without them the object is copied field by field.
+      define function __copy__(): {
+         println("(copy hook)")
+         return Playlist(*self.songs)
+      }
+      define function __clone__(): {
+         println("(clone hook)")
+         return Playlist(*self.songs)
+      }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let p = Playlist("intro", "theme", "outro")
+
+   for song in p do: { print(song, "; ") }
+   println()
+   println(list(p), p[1], p[-1])
+   println("theme" is in p, "remix" is in p, "remix" is not in p)
+   println(p, int(p), bool(p), bool(Playlist()))
+
+   let q = p
+   q.songs.append("bonus")
+   let r = $p
+   r.songs.append("extra")
+   println(length(p.songs), length(q.songs), length(r.songs))
+}

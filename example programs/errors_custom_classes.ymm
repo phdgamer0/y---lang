@@ -1,0 +1,61 @@
+`
+  Custom error classes and warnings.
+  Shows: classes inheriting a built-in error (so that a catch of the parent also
+  catches them), extra fields, a constructor that calls super().__construct__
+  with a message and a code, throwing an instance, catch order (first match
+  wins), and Warning subclasses, which can be caught like errors.
+`
+
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(msg, code = 1000): {
+         super().__construct__(msg, code)
+      }
+   #protected:
+   #private:
+}
+
+define class InsufficientFunds: inherits AppError: {
+   #public:
+      define function __construct__(needed): {
+         super().__construct__(f"need {needed} more", 1001)
+         let self.needed = needed
+      }
+   #protected:
+   #private:
+}
+
+define class ConfigWarning: inherits Warning: {
+   #public:
+   #protected:
+   #private:
+}
+
+define function withdraw(balance, amount): {
+   if amount > balance: { throw InsufficientFunds(amount - balance) }
+   if amount <= 0: { throw AppError("amount must be positive") }
+   return balance - amount
+}
+
+define function main(): {
+   for amount in [30, 500, -5] do: {
+      try: {
+         println("balance left:", withdraw(100, amount))
+      } catch InsufficientFunds as e then do: {
+         ~ most specific first: this class has extra data
+         println("short by", e.needed, "| code", e.code, "|", e.message)
+      } catch AppError as e do: {
+         println("app error", e.code, e.message)
+      }
+   }
+
+   ~ A parent class catches the children: both are AppErrors, and Errors.
+   try: { withdraw(1, 5) } catch Error as e do: { println("generic handler got", e.message) }
+
+   ~ Warnings are thrown like errors; with a matching catch they are handled quietly.
+   try: { throw ConfigWarning, "using the default config" } catch Warning as w do: { println("warning:", w.message) }
+   try: { throw DeprecationWarning, "old api" } catch DeprecationWarning as w do: { println("deprecated:", w.message) }
+
+   ~ Codes of the built-in families.
+   println(ValueError.code, Error.code, LookupError.code)
+}

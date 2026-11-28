@@ -1,0 +1,36 @@
+`
+  The Random module, used deterministically.
+  The generator is seeded from the system and Random has no seed function, so
+  the program prints only properties that hold for EVERY random result: ranges,
+  lengths, membership, and "shuffling keeps the same elements". Shows
+  RandFloat, RandChoice (list, string, range), Shuffle and Sample.
+`
+
+import RandFloat, RandChoice, Shuffle, Sample from Random
+
+define function main(): {
+   ~ A float in [0, 1): check the bounds over many draws.
+   let all_in_range = true
+   for i in 1...200 do: {
+      let x = RandFloat()
+      if x < 0.0 or x >= 1.0: { all_in_range = false }
+   }
+   println("200 floats inside [0, 1):", all_in_range)
+
+   ~ RandChoice picks from lists, strings and ranges.
+   let colours = ["red", "green", "blue"]
+   println(RandChoice(colours) is in colours, RandChoice("abc") is in "abc", RandChoice(10...20) >= 10)
+
+   ~ Shuffle reorders; sorting afterwards shows nothing was lost.
+   let deck = list(1...10)
+   let mixed = Shuffle($deck)
+   println(length(mixed), mixed.sorted() === deck)
+
+   ~ Sample picks k DISTINCT elements.
+   let pick = Sample(deck, 4)
+   println(length(pick), length(set(pick)), pick.all(define lambda function(x): { return x >= 1 and x <= 10 }))
+
+   ~ Asking for more than exists is an error.
+   try: { Sample(deck, 20) } catch Error as e do: { println("sample too large:", e.message) }
+   try: { RandChoice([]) } catch EmptyContainerError as e do: { println("empty:", e.message) }
+}

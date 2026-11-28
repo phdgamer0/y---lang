@@ -1,0 +1,35 @@
+`
+  Splitting a program over several files.
+  Shows: import "file.ymm" from a subfolder (modules/geometry.ymm), importing
+  chosen names (import a, b from "file"), using a class defined in another file,
+  that the module keeps its own state (call counter), that imported names and
+  the module itself are constants, and importing from a built-in module.
+  Run it from this folder so the relative path is found.
+`
+
+~ Named imports: functions, a constant and a class from the helper file.
+import circle_area, distance, call_count, UNIT, Rect from "modules/geometry.ymm"
+import Hypot from Math
+
+define function main(): {
+   println(circle_area(2), distance(0, 0, 3, 4), UNIT)
+
+   let r = Rect(3, 4)
+   println(r.area(), r.diagonal())
+
+   ~ The counter lives in the module and was updated by calls made from here
+   ~ AND by the class method above.
+   println("module calls so far:", call_count())
+
+   println(Hypot(3, 4))
+
+   ~ Imported names are constants.
+   try: { UNIT = 2 } catch ConstError as e do: { println("const:", e.message) }
+
+   ~ A name the module does not define is an InvalidImportError.
+   try: { load_missing() } catch InvalidImportError as e do: { println("import failed:", e.message) }
+}
+
+define function load_missing(): {
+   import nothing_here from "modules/geometry.ymm"
+}

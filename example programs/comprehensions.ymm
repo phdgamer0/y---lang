@@ -1,0 +1,37 @@
+`
+  Comprehensions.
+  Shows: list, tuple, set and dict comprehensions, conditions, several for and
+  if clauses, nested loops (a multiplication table, pythagorean triples), and
+  the two-variable form over a dict.
+`
+
+define function main(): {
+   let nums = 1...10
+
+   ~ [expression for variable in source if condition]
+   println([n * n for n in nums])
+   println([n for n in nums if n % 2 === 0])
+   println([n * n for n in nums if n % 2 === 1 if n > 3])
+
+   ~ Several for clauses nest like loops: the last one runs fastest.
+   println([(x, y) for x in 1...3 for y in 1...3 if x < y])
+   println([a * b for a in 1...3 for b in 1...4])
+
+   ~ Pythagorean triples with a condition on all three variables.
+   let triples = [(a, b, c) for a in 1...20 for b in a...20 for c in b...20 if a * a + b * b === c * c]
+   println(triples)
+
+   ~ Other brackets build other collections.
+   println((n + 1 for n in 1...4))
+   println({n % 3 for n in nums}.to_list())
+   let squares = {n: n * n for n in 1...5}
+   println(squares.sorted_keys(), squares[4])
+
+   ~ Strings are iterable; flatten a list of lists.
+   println([c.upper() for c in "hello" if c !== "l"])
+   println([x for row in [[1, 2], [3], [4, 5]] for x in row])
+
+   ~ Two variables walk a dict's keys and values together.
+   let ages = {"ann": 30, "bob": 25}
+   println([f"{name}:{age}" for name, age in ages].sorted())
+}

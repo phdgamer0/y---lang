@@ -1,0 +1,49 @@
+`
+  Variable argument lists and spreading.
+  Shows: *args (a tuple of extras), **kwargs (a dict of unmatched keywords),
+  typed varargs, spreading a list with *xs and a dict with **d in a call,
+  and forwarding arguments from one function to another.
+`
+
+define function total(*nums): {
+   let s = 0
+   for n in nums do: { s += n }
+   return s
+}
+
+define function show(label, *rest, **options): {
+   println(label, rest, options.sorted_keys())
+}
+
+~ Every extra argument must be an int.
+define function mean_of(*nums: int()): {
+   return total(*nums) / length(nums)
+}
+
+define function box(width, height, depth = 1): {
+   return width * height * depth
+}
+
+~ A wrapper that forwards whatever it receives.
+define function logged_box(*args, **kwargs): {
+   println("calling box with", args, kwargs.sorted_keys())
+   return box(*args, **kwargs)
+}
+
+define function main(): {
+   println(total(), total(1), total(1, 2, 3, 4))
+   show("only label")
+   show("mixed", 1, 2, colour = "red", size = 3)
+
+   println(mean_of(2, 4, 9))
+   try: { mean_of(1, "x") } catch TypeError as e do: { println("typed varargs:", e.message) }
+
+   ~ Spread: *list supplies positional arguments, **dict supplies keywords.
+   let dims = [2, 3]
+   println(box(*dims), box(*dims, 4), box(1, *dims))
+   let named = {"width": 5, "height": 2, "depth": 3}
+   println(box(**named))
+
+   println(logged_box(2, 3, depth = 4))
+   println(total(*[1, 2], *(3, 4), *[5, 6]))
+}

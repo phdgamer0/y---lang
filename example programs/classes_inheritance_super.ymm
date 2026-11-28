@@ -1,0 +1,66 @@
+`
+  Inheritance, super() and polymorphism.
+  Shows: define class X: inherits Y, calling the parent constructor and methods
+  with super(), overriding, a class without its own constructor using its
+  parent's, the instance-of test (x is Class), class names as parameter types
+  (a subclass fits), obj.__super__ and the list of parents.
+`
+
+define class Shape: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function area(): { return 0 }
+      define function describe(): { return f"{self.name} with area {self.area()}" }
+   #protected:
+   #private:
+}
+
+define class Rect: inherits Shape: {
+   #public:
+      define function __construct__(w, h): {
+         super().__construct__("rect")
+         let self.w = w
+         let self.h = h
+      }
+      define function area(): { return self.w * self.h }
+   #protected:
+   #private:
+}
+
+~ No constructor of its own: Rect's runs, so Square(3, 3) is needed.
+define class Square: inherits Rect: {
+   #public:
+      define function describe(): { return "square! " + super().describe() }
+   #protected:
+   #private:
+}
+
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(r): {
+         super().__construct__("circle")
+         let self.r = r
+      }
+      define function area(): { return (3.14159 * self.r ** 2).round(2) }
+   #protected:
+   #private:
+}
+
+~ Accepts any Shape, including subclasses.
+define function report(s: Shape): { println(s.describe()) }
+
+define function main(): {
+   let shapes = [Rect(2, 3), Square(4, 4), Circle(1)]
+   for s in shapes do: { report(s) }
+
+   ~ The same call, different behaviour: polymorphism.
+   println(shapes.map(define lambda function(s): { return s.area() }))
+
+   ~ Instance-of tests follow the inheritance chain.
+   let sq = shapes[1]
+   println(sq is Square, sq is Rect, sq is Shape, sq is Circle)
+   println(Square.__parents__, Circle.__parents__, sq.__class_name__)
+
+   ~ A non-Shape is rejected by the typed parameter.
+   try: { report("not a shape") } catch TypeError as e do: { println(e.message) }
+}
