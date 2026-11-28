@@ -572,6 +572,11 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			LocalDecl d;
 			d.init = let->value;
 			d.locked = let->isLocked;
+			if (let->spec && (!let->spec->isPlain() || (let->spec->base != ValueType::NOTYPE && let->spec->base != ValueType::INT && let->spec->base != ValueType::FLOAT && let->spec->base != ValueType::BOOL))) {
+				d.fixed = true; // a declared object() / list()[...] / class type: a boxed Value that is checked when stored
+				d.type = "Value";
+				d.kind = programHasDelete ? LocalDecl::ENV : LocalDecl::VALUE;
+			}
 			if (let->isConst) {
 				d.kind = LocalDecl::CONST;
 				d.fixed = true;
@@ -1774,6 +1779,26 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		return;
 	}
 
+	// `let x: T = v` with a declared type the native locals do not carry (object(), list()[int()], a class): the
+	// value is checked (and converted, as the VM's OP_CHECK_TYPE does) right after it is stored
+	if (s->type == StmtType::LET && !specChecking) {
+		auto let = static_cast<LetStmt *>(s);
+		if (let->spec && (let->spec->base != ValueType::NOTYPE || !let->spec->isPlain()) && let->name.find('.') == std::string::npos) {
+			specChecking = true;
+			transpileStmt(s);
+			specChecking = false;
+			std::string ref;
+			if (auto *nv = lookupNativeVar(let->name)) {
+				if (nv->cppType == "Value")
+					ref = nv->cppName.empty() ? let->name : nv->cppName;
+			} else
+				ref = "__y_env_val_ref(current_env, " + cppStr(let->name) + ")";
+			if (!ref.empty())
+				output += "    { static auto _sp = parseTypeSpecText(" + cppStr(let->spec->str()) + "); enforceType(" + ref + ", _sp, " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); }\n";
+			return;
+		}
+	}
+
 	switch (s->type) {
 	case StmtType::LET: {
 		auto let = static_cast<LetStmt *>(s);
@@ -2496,6 +2521,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		funcDef += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __y_stack_check();\n";
+		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
+			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
+				funcDef += "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
 		funcDef += "    auto current_env = std::make_shared<Env>();\n";
 		funcDef += "    current_env->parent = y_transpile_globals;\n";
 		if (programHasDelete)
