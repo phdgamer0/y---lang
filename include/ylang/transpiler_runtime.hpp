@@ -905,6 +905,11 @@ inline bool __y_is_in(const Value& lhs, const Value& rhs) {
         }
         return false;
     }
+    if (rhs.type == ValueType::VECTOR) {
+        for (const auto& item : static_cast<VectorObject*>(rhs.ref.get())->elements)
+            if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) return true;
+        return false;
+    }
     if (rhs.type == ValueType::DICT) {
         auto* d = static_cast<DictObject*>(rhs.ref.get());
         return d->items.count(lhs) > 0;
