@@ -18,7 +18,7 @@ set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/release")
 if(APPLE)
     set(YLANG_RPATH "@loader_path")
 else()
-    set(YLANG_RPATH "\$ORIGIN")
+    set(YLANG_RPATH "\$ORIGIN:\$ORIGIN/../lib")
 endif()
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
@@ -199,3 +199,11 @@ target_compile_definitions(transpiled_bin PRIVATE YLANG_NO_HEAVY_INCLUDES)
 
 # Use precompiled headers for massive speedup during repeated transpilation!
 target_precompile_headers(transpiled_bin PRIVATE include/ylang/objects.hpp include/ylang/vm.hpp)
+
+# `cmake --install`: ymm, the core library and the headers a transpiled program (ymm -t) is built against.
+# ymm -t looks for <exe dir>/../include/ylang and <exe dir>/../lib first, so an installed ymm works without the source tree.
+if(NOT WIN32)
+    install(TARGETS ymm RUNTIME DESTINATION bin)
+    install(TARGETS ylang_core LIBRARY DESTINATION lib)
+    install(DIRECTORY include/ylang DESTINATION include FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h")
+endif()
