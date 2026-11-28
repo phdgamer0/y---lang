@@ -399,3 +399,25 @@ document, then does three speed changes (cached built-in lookups, native loops f
 list/dict indexing). Untyped ints as native `long long` only if the overflow fallback is exact. Why this order:
 correctness that the corpus cannot see comes before speed. Not started: splitting `src/transpiler.cpp` into files
 (1,193-line and 844-line switches), a standalone `ymm -t` without the source tree, expected-output tests.
+
+## Transpiler round 5: merged and measured (2026-11-28 night, `feature-transpiler`)
+Merged `tp5/review`. Measured by me (`build/round5.json`): pass 3,750 (was 3,747), runtime_diff 2, by_nature 3,
+vm_skip 91; cpp_error, unsupported, native_crash, timeout all 0. No program that passed in round 4 fails.
+Done by the agent, each bug with a failing-first test (`tests/transpile/rev_*.ymm`): declared types kept per
+binding (no leak across functions), named arguments in source order, parameter names mangled, the `//@envr` text
+marker replaced, no leak when a built-in method throws, destructor order while an error unwinds. `-O3` and `-O0`
+give the same output on 153 programs (`scripts/transpile_opt_check.sh`). Dead constant pool and four unused helpers
+deleted, `docs/transpiler-status.md` rewritten, `-t` no longer hard-codes `build/release`.
+Speed (agent's numbers, native before -> after): sieve 2,000,000: 0.46 -> 0.23 s (VM 0.46 s); dict 200,000:
+0.22 -> 0.18 s; n_queens: 0.37 -> 0.29 s. Untyped int locals as native integers were dropped by the agent: no
+design kept results exact on overflow.
+Decision D36: `ch13/scope_c` was a real VM bug, fixed by me in `src/vm.cpp`. Cause: the compiler's constant
+folding (`tryExtractConstant`) runs user functions in a temporary VM at compile time, and an `import` inside such a
+function really loaded and ran the module, so its output came before the program's. Fix: `OP_IMPORT` throws when
+`isCTLE` is set, which ends the folding attempt. Test `tests/imports_order.ymm`; `tests/imports_scoped.expected`
+had the wrong order baked in and is corrected. Tests: 217 passed, 0 failed.
+Decision D37: `ch14/depth4` moves to the by-nature table: it probes the size of the VM's value stack, which a
+native program does not have. Why: copying an internal VM limit into native code has no use for a user.
+Finding: the checker run over `tests/*.ymm` (the VM regression tests, not part of the corpus) gives 16 native
+differences (type checks on int/bigint stores, const receivers, destructor order, number formatting). Round 6
+works on these, on `ch08/limit`, and on the not-started items of D35.
