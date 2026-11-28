@@ -1,0 +1,12 @@
+define function main(): {
+   let const s = "ab"
+   try: { s[0] = "x" } catch ConstError as e do: { println("index:", e.message) }
+   try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
+   let t = s + "c"
+   println(s, t)
+   let u = s
+   u[0] = "X"
+   u += "!"
+   println(s, u)
+   println(isConst(s), isConst(u))
+}

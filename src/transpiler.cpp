@@ -2720,6 +2720,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		} else if (assign->target->type == ExprType::INDEX) {
 			auto idx = static_cast<IndexExpr *>(assign->target);
 			string baseStr = transpileExpr(idx->base);
+			if (auto bv = dynamic_cast<VarExpr *>(idx->base))
+				if (lookupConst(bv->name)) baseStr = "__y_const(__y_val(" + baseStr + "))"; // a const string / number keeps its flag here
 			string idxStr = operand(idx->index);
 			string valStr = "__y_val(" + transpileExpr(assign->value) + ")";
 			if (assign->op != TokenType::ASSIGN && !compoundCall(assign->op, "x", "y").empty())
