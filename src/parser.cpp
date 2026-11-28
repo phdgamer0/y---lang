@@ -157,7 +157,26 @@ bool Parser::match(TokenType t) {
 		return false;
 	}
 
-Expr *Parser::parseExpr() { return parseTernary(); }
+struct NestGuard {
+	int &d;
+	NestGuard(int &depth, const Token &at) : d(depth) {
+		if (++d > 1000) {
+			d--;
+			throw SyntaxError("Nesting is too deep (more than 1000 levels)", at.line, at.col);
+		}
+	}
+	~NestGuard() { d--; }
+};
+
+Expr *Parser::parseExpr() {
+		NestGuard g(nestDepth, peek());
+		Expr *e = parseTernary();
+		int chain = 0; // a long a+b+c... chain is a deep left spine that later passes recurse through
+		for (Expr *c = e; c && c->type == ExprType::BINARY; c = static_cast<BinExpr *>(c)->left)
+			if (++chain > 4000)
+				throw SyntaxError("Expression is too long (more than 4000 chained operators)", peek().line, peek().col);
+		return e;
+	}
 
 Expr *Parser::parseTernary() {
 		Expr *expr = parseRange();
@@ -233,6 +252,7 @@ Expr *Parser::parseRange() {
 	}
 
 vector<Stmt *> Parser::parseBlock() {
+		NestGuard g(nestDepth, peek());
 		vector<Stmt *> body;
 		scopeDepth++;
 		if (match(TokenType::LBRACE)) {
@@ -994,7 +1014,7 @@ Expr *Parser::parsePrimary() {
 				consume(TokenType::RBRACKET, "Expected ']' to close index");
 				if (isSlice)
 					expr =
-						setPos(new IndexExpr(expr, new SliceExpr(start, end, step)),
+						setPos(new IndexExpr(expr, setPos(new SliceExpr(start, end, step), bracket)),
 							bracket);
 				else
 					expr = setPos(new IndexExpr(expr, start), bracket);

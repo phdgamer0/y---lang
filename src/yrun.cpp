@@ -269,7 +269,7 @@ int main(int argc, char *argv[]) {
 	scriptArgs.insert(scriptArgs.begin() + 1, path);
 
 	if (ext != ".ymm" && ext != ".ymc" && ext != ".yb") {
-		std::cerr << "FATAL ERROR: " << (n.empty() ? path : n) << " must end with .ymm, .ymc, or .yb extension.\n";
+		std::cerr << "FATAL ERROR: " << (path.empty() ? "''" : path) << " must end with .ymm, .ymc, or .yb extension.\n";
 		return 1;
 	}
 	if ((compileOnly || transpileToCpp) && ext != ".ymm") {
@@ -278,7 +278,8 @@ int main(int argc, char *argv[]) {
 	}
 
 	std::ifstream file(path, std::ios::binary);
-	if (!file) {
+	std::error_code isDirEc;
+	if (!file || std::filesystem::is_directory(p, isDirEc)) {
 		std::cerr << "FATAL ERROR: Cannot open file at path: " << path << "\n";
 		return 1;
 	}

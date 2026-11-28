@@ -142,7 +142,7 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 			digits = out + digits.substr(end);
 		}
 		string sgn = neg ? "-" : (sign == '+' ? "+" : (sign == ' ' ? " " : ""));
-		if (zero && !align) {
+		if (zero && !align && !(isFloat && !std::isfinite(v.asFloat()))) { // inf and nan are padded with spaces
 			align = '=';
 			fill = '0';
 		}
@@ -230,6 +230,7 @@ void Interpreter::registerBuiltins() {
 			throw TypeError("exit() needs an int status, got " + string(typeName(args[0].type)) + "()", l, c);
 		if (!args.empty() && (args[0].iVal < 0 || args[0].iVal > 255))
 			throw ValueError("exit() status must be between 0 and 255, got " + std::to_string(args[0].iVal), l, c);
+		runExitDestructors(); // live objects are destroyed on exit too
 		exit(args.empty() ? 0 : (int)args[0].iVal);
 		return Value::None();
 	}),

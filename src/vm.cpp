@@ -3449,6 +3449,8 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t slot = *ip++;
 						Value amount = pop();
+						if (amount.type == ValueType::BIGINT)
+							throw ValueError("skip amount is too large (it must fit a 64-bit int)", line, col);
 						if (amount.type != ValueType::INT)
 							throw TypeError("skip amount must be an int, got " + string(typeName(amount.type)) + "()", line, col);
 						long long skipN = amount.asInt();
@@ -3467,7 +3469,10 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
-						auto slice = std::make_shared<SliceObject>(start, end, step);
+						for (const Value *part : {&start, &end, &step})
+							if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
+								throw TypeError(string("Slice bounds and steps must be int, got ") + typeName(part->type) + "()", line, col);
+						auto slice =std::make_shared<SliceObject>(start, end, step);
 						Value v;
 						v.type = ValueType::SLICE;
 						v.ref = slice;
@@ -3797,8 +3802,8 @@ void VM::run(Chunk &chunk) {
 										line, col);
 								if (val.type != ValueType::STRING)
 									throw TypeError("String item assignment needs a string, got " + std::string(typeName(val.type)) + "()", line, col);
-								if (val.asString().empty())
-									throw ValueError("String item assignment needs a non-empty string", line, col);
+								if (val.asString().size() != 1)
+									throw ValueError("String element assignment needs a one-character string (strings keep their length)", line, col);
 								str->value[idx] = val.asString()[0];
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());

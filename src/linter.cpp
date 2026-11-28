@@ -267,7 +267,7 @@ struct Linter {
 			if (!k || (k->type != ExprType::NUMBER && k->type != ExprType::STRING))
 				continue;
 			for (size_t j = 0; j < i; j++)
-				if (sameTarget(key(items[j]), k)) {
+				if (sameTarget(key(items[j]), k) && !(k->type == ExprType::NUMBER && static_cast<NumberExpr *>(key(items[j]))->isFloat != static_cast<NumberExpr *>(k)->isFloat)) { // 1 and 1.0 are different keys
 					warn("duplicate-key", string(what) + " " + targetText(k) + " appears twice in this literal", k->line, k->col,
 						string(what) == "key" ? "the later value replaces the earlier one; remove one of the two entries" : "a set keeps one copy; remove the repeat");
 					break;

@@ -1,0 +1,19 @@
+define class D: { #public: define function __destruct__(): { println("destroyed") } #private: #protected: }
+let g = D()
+
+define function main(): {
+   println(1e19 // 1, -1e19 // 1, 7.5 // 2)
+   try: { println(float("inf") // 1) } catch ValueError as e do: { println("inf:", e.message) }
+   try: { println([1, 2, 3][1:"a"]) } catch TypeError as e do: { println("slice:", e.message) }
+   try: { println("abc"[::1.5]) } catch TypeError as e do: { println("slice:", e.message) }
+   let s = "abc"
+   try: { s[0] = "xy" } catch ValueError as e do: { println("str:", e.message) }
+   try: { s[1] = "" } catch ValueError as e do: { println("str:", e.message) }
+   s[1] = "Z"
+   println(s)
+   println(f"{-float("inf"):08.1f}|{float("nan"):06.1f}|{-1.5:08.1f}")
+   try: { for x in [1, 2, 3] do: { skip 2 ** 70 } } catch ValueError as e do: { println("skip:", e.message) }
+   let d = {1: "a", 1.0: "b"}
+   println(d[1], d[1.0])
+   exit(0)
+}
