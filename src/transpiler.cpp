@@ -27,6 +27,8 @@ static std::string cppStr(const std::string &s) {
 		} else
 			out += (char)c;
 	}
+	if (s.find('\0') != std::string::npos) // a C literal would end at the NUL
+		return "std::string(" + out + "\", " + std::to_string(s.size()) + ")";
 	return out + "\"";
 }
 
