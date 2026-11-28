@@ -1941,7 +1941,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 			break;
 		}
 		case ValueType::STRING: {
-			string s = base.asString();
+			const string &s = base.asString(); // no copy: `s[i]` in a loop must not be quadratic (base is held by the caller for the whole call)
 			if (index.type == ValueType::SLICE) {
 				auto indices = getSliceIndices(s.length());
 				string newStr = "";
