@@ -251,4 +251,4 @@ opcode) and no copy-and-patch JIT for now (it removes only dispatch, which is no
 Decision D26: builds set `TMPDIR` to a folder on disk. Why: `/tmp` is a 7.8 GB RAM disk and an LTO link failed
 with "Disk quota exceeded" while agents were linking.
 Running: `vm/super` (call overhead, fused instructions), `tp2/modules`, `tp2/diffs`, `tp2/perf` (with type inference).
-Found, not decided: `let l = [s]; l[0].upper()` also changes `s` (a list element shares the string object).
+Owner (2026-11-28): `let l = [s]; l[0].upper()` changing `s` is intended; a separate element is `[$s]`. Not a bug.
