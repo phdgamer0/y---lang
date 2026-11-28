@@ -212,8 +212,13 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
     }
     env->assign(name, std::move(v));
 }
+inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
 inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
+    {
+        Value hooked;
+        if (__y_ref_hook(var.alias ? *var.alias : var.value, hooked)) return hooked;
+    }
     if (var.alias) return Value::Reference(var.alias, nullptr);
     if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value;
     return Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
@@ -420,6 +425,7 @@ inline bool __y_is_in(const Value& lhs, const Value& rhs) {
     return false;
 }
 inline bool __y_is_not_in(const Value& lhs, const Value& rhs) {
+    if (rhs.type == ValueType::INSTANCE) return __y_binop(TokenType::IS_NOT_IN, lhs, rhs).isTruthy(); // __lacks__
     return !__y_is_in(lhs, rhs);
 }
 
@@ -654,8 +660,14 @@ inline std::vector<Value> __y_to_vector(const Value& val) {
 
 // --- Optimized Indexing ---
 // same lookup and errors as the VM's OP_GET_INDEX (slices included)
-inline Value __y_get_index(const Value& base, const Value& index) { return indexValue(base, index, 0, 0); }
+inline Value __y_obj_index(const Value& base, const Value& index); // objects: __at__ (see "Classes and objects")
+inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val); // objects: __put__
+inline Value __y_get_index(const Value& base, const Value& index) {
+    if (base.type == ValueType::INSTANCE) return __y_obj_index(base, index);
+    return indexValue(base, index, 0, 0);
+}
 inline Value __y_get_index(const Value& base, long long idx) {
+    if (base.type == ValueType::INSTANCE) return __y_obj_index(base, Value::Int(idx));
     if (base.type == ValueType::LIST) {
         const auto &el = static_cast<ListObject *>(base.ref.get())->elements;
         if (idx >= 0 && idx < (long long)el.size()) return el[idx];
@@ -684,6 +696,7 @@ inline Value __y_list_ref(Value base, long long i) {
 }
 
 inline void __y_set_index(Value& base, long long idx, const Value& val) {
+    if (base.type == ValueType::INSTANCE) return __y_obj_set_index(base, Value::Int(idx), val);
     if (auto* vec = __y_get_vector_ptr(base)) {
         if (idx < 0) idx += (long long)vec->size();
         if (idx >= 0 && idx < (long long)vec->size()) (*vec)[idx] = val;
@@ -696,6 +709,7 @@ inline void __y_set_index(Value& base, long long idx, const Value& val) {
 }
 
 inline void __y_set_index(Value& base, const Value& index, const Value& val) {
+    if (base.type == ValueType::INSTANCE) return __y_obj_set_index(base, index, val);
     if (index.type == ValueType::INT) {
         __y_set_index(base, index.iVal, val);
         return;
@@ -813,6 +827,7 @@ struct __YOp {
     std::string name;           // name constant that follows the opcode (property / method), if named
     bool named;
     std::vector<uint8_t> imm;   // operand bytes after the name
+    std::vector<uint8_t> pre, tail; // opcodes between the operands and the instruction / after it
     std::string spec;           // OP_CHECK_TYPE before the instruction (a declared collection / union type)
     int line, col;
     ClassObject **owner;        // class of the method the site is in; null outside a class
@@ -835,6 +850,7 @@ struct __YOp {
             ch->write(OpCode::OP_SPREAD_EXPAND, line, col);
             ch->write((uint8_t)(op == OpCode::OP_CALL ? 0 : 1), line, col);
         }
+        for (uint8_t b : pre) ch->write(b, line, col);
         if (!spec.empty()) {
             ch->typeSpecs.push_back(parseTypeSpecText(spec));
             int nameIdx = ch->addConstant(Value::String(name));
@@ -846,6 +862,7 @@ struct __YOp {
         if (named) ch->write((uint8_t)ch->addConstant(Value::String(name)), line, col);
         if (spread()) ch->write((uint8_t)0, line, col); // the argument count, patched
         else for (uint8_t b : imm) ch->write(b, line, col);
+        for (uint8_t b : tail) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
         for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
@@ -944,6 +961,7 @@ template <typename A> inline bool __y_neq(const A &a, const Value &b) { return _
 
 // --- operations on objects, run through an op bound to its site (see __YOp) ---
 inline Value __y_get_prop(__YOp &op, const Value &obj) { return op(obj); }
+inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) { return op(obj, val); }
 // obj.name(args): objects, classes and super() go to the VM's OP_INVOKE; everything else keeps the built-in method path
 inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
@@ -1006,13 +1024,31 @@ inline Value __y_deep_copy(const Value &v) {
         static __YOp op(OpCode::OP_DEEP_COPY, 1);
         return op(v);
     }
+    CloneDunderScope scope; // nested objects meet their __clone__ inside the copy
     return (deepCopy)(v);
 }
 // `!==` has its own dunder (__distinct__), not the negation of __identical__
+// comparisons as values: an object's dunder answers with whatever it returns (not necessarily a bool)
+#define Y_VCMP(NAME, BOOLFN, TOK)                                                                                         \
+    inline Value NAME(const Value &a, const Value &b) {                                                                  \
+        if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::TOK, a, b);      \
+        return Value::Bool(BOOLFN(a, b));                                                                                \
+    }                                                                                                                    \
+    template <class A, class B> inline Value NAME(const A &a, const B &b) { return Value::Bool(BOOLFN(a, b)); }          \
+    template <class B> inline Value NAME(const Value &a, const B &b) { return NAME(a, __y_val(b)); }                     \
+    template <class A> inline Value NAME(const A &a, const Value &b) { return NAME(__y_val(a), b); }
 inline bool __y_strict_neq(const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
     return !a.strictEquals(b);
 }
+Y_VCMP(__y_veq, __y_eq, EQ)
+Y_VCMP(__y_vneq, __y_neq, NEQ)
+Y_VCMP(__y_vseq, __y_strict_eq, STRICT_EQ)
+Y_VCMP(__y_vsneq, __y_strict_neq, STRICT_NEQ)
+Y_VCMP(__y_vlt, __y_lt, LT)
+Y_VCMP(__y_vlte, __y_lte, LTE)
+Y_VCMP(__y_vgt, __y_gt, GT)
+Y_VCMP(__y_vgte, __y_gte, GTE)
 // `for x in obj`: an object gives its __traverse__ (a list, ... or an iterator object); anything else is left alone
 inline Value __y_to_stream(const Value &v) {
     if (v.type != ValueType::INSTANCE) return v;
@@ -1038,6 +1074,27 @@ inline bool __y_advance(const Value &stream, long long step, Value &out) {
     out.isConst = false;
     return true;
 }
+inline Value __y_obj_index(const Value& base, const Value& index) {
+    static __YOp op(OpCode::OP_GET_INDEX, 2);
+    return op(base, index);
+}
+inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val) {
+    static __YOp op(OpCode::OP_SET_INDEX, 3);
+    Value a[3] = {base, index, val};
+    op(a, 3);
+}
+// `@x` on an object with __ref__: the hook's result is what the reference stands for, unless it gives the object itself
+inline bool __y_ref_hook(const Value &v, Value &out) {
+    if (v.type != ValueType::INSTANCE) return false;
+    auto *cls = static_cast<InstanceObject *>(v.ref.get())->klass;
+    for (auto *a : cls->mro) {
+        auto it = a->methods.find("__ref__");
+        if (it == a->methods.end()) continue;
+        out = __y_call_vm(it->second.func, {v, __y_class_value(cls)});
+        return !(out.type == v.type && v.ref && out.ref == v.ref);
+    }
+    return false;
+}
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
@@ -1051,6 +1108,33 @@ inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
 inline Value __y_inc(const Value &v) {
     if (v.type == ValueType::INSTANCE) { static __YOp op(OpCode::OP_INCDEC, 1, nullptr, {1}); return op(v); }
     return __y_add(v, Value::Int(1LL));
+}
+// `x++;` as a statement: an object without any of the increment dunders gets the VM's INC_LOCAL message
+inline Value __y_inc_stmt(const Value &v) {
+    if (v.type == ValueType::INSTANCE) {
+        auto *cls = static_cast<InstanceObject *>(v.ref.get())->klass;
+        bool has = false;
+        for (auto *a : cls->mro) has = has || a->methods.count("__increment__") || a->methods.count("__plus_eq__") || a->methods.count("__plus__");
+        if (!has)
+            throw TypeError("Unsupported operand type for ++ (or += 1): " + cls->name, 0, 0).help("define __increment__ (or __plus_eq__/__plus__) in the class");
+    }
+    return __y_inc(v);
+}
+// x++ / x-- as an expression: `old` is the value before (an object: a deep copy taken before its in-place dunder ran), the result the new value
+inline Value __y_incdec_post(const Value &v, bool inc, Value &old) {
+    if (v.type == ValueType::INSTANCE) {
+        static __YOp ops[2] = {[] { __YOp o(OpCode::OP_INCDEC, 1, nullptr, {2}); o.pre = {(uint8_t)OpCode::OP_DUP}; o.tail = {(uint8_t)OpCode::OP_BUILD_TUPLE, 2}; return o; }(),
+                               [] { __YOp o(OpCode::OP_INCDEC, 1, nullptr, {3}); o.pre = {(uint8_t)OpCode::OP_DUP}; o.tail = {(uint8_t)OpCode::OP_BUILD_TUPLE, 2}; return o; }()};
+        Value r = ops[inc ? 1 : 0](v);
+        auto &el = static_cast<TupleObject *>(r.ref.get())->elements;
+        old = el[0]; // (a tuple's elements are const: these two are plain values again)
+        old.isConst = false;
+        Value nv = el[1];
+        nv.isConst = false;
+        return nv;
+    }
+    old = v;
+    return inc ? __y_add(v, Value::Int(1LL)) : __y_sub(v, Value::Int(1LL));
 }
 inline Value __y_dec(const Value &v) {
     if (v.type == ValueType::INSTANCE) { static __YOp op(OpCode::OP_INCDEC, 1, nullptr, {0}); return op(v); }

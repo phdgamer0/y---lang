@@ -1369,25 +1369,30 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				std::string cpp = nv->cppName.empty() ? varExpr->name : nv->cppName;
 				std::string op = incDec->isIncrement ? "++" : "--";
 				if (nv->cppType == "Value") {
-					std::string helper = incDec->isIncrement ? "__y_inc" : "__y_dec";
-					if (incDec->isPrefix)
+					std::string helper = incDec->isIncrement ? (stmtIncDec ? "__y_inc_stmt" : "__y_inc") : "__y_dec";
+					if (incDec->isPrefix || stmtIncDec)
 						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); __y_assign_local(" + cpp + ", tmp); return tmp; }()";
-					return "[&]() { Value tmp = __y_rd(" + cpp + "); __y_assign_local(" + cpp + ", " + helper + "(tmp)); return tmp; }()";
+					return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_rd(") + cpp + "), " + (incDec->isIncrement ? "true" : "false") + ", old); __y_assign_local(" + cpp + ", tmp); return old; }()";
 				}
 				return incDec->isPrefix ? "(" + op + cpp + ")" : "(" + cpp + op + ")";
 			}
 			string varName = "\"" + varExpr->name + "\"";
-			string helper = incDec->isIncrement ? "__y_inc" : "__y_dec";
-			if (incDec->isPrefix) {
+			string helper = incDec->isIncrement ? (stmtIncDec ? "__y_inc_stmt" : "__y_inc") : "__y_dec";
+			if (incDec->isPrefix || stmtIncDec) {
 				return "[&]() { Value tmp = " + helper + "(__y_get(current_env, " + varName + ")); __y_assign(current_env, " + varName + ", tmp); return tmp; }()";
 			} else {
-				return "[&]() { Value tmp = __y_get(current_env, " + varName + "); __y_assign(current_env, " + varName + ", " + helper + "(tmp)); return tmp; }()";
+				return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_get(current_env, ") + varName + "), " + (incDec->isIncrement ? "true" : "false") + ", old); __y_assign(current_env, " + varName + ", tmp); return old; }()";
 			}
 		}
 		if (incDec->expr->type == ExprType::GET) {
 			auto g = static_cast<GetExpr *>(incDec->expr);
 			std::string op = newOp("OP_INC_PROPERTY", 1, g->name, std::string(incDec->isIncrement ? "1" : "0") + ", " + (incDec->isPrefix ? "1" : "0"), e->line, e->col);
 			return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
+		}
+		if (incDec->expr->type == ExprType::INDEX) { // xs[i]++ : the VM's OP_INC_INDEX
+			auto ix = static_cast<IndexExpr *>(incDec->expr);
+			std::string op = newOp("OP_INC_INDEX", 2, "", std::string(incDec->isIncrement ? "1" : "0") + ", " + (incDec->isPrefix ? "1" : "0"), e->line, e->col);
+			return "__y_op2(" + op + ", __y_val(" + transpileExpr(ix->base) + "), __y_val(" + transpileExpr(ix->index) + "))";
 		}
 		return "Value::None() /* Unsupported IncDec expr */";
 	}
@@ -1442,25 +1447,25 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		case TokenType::SLASH:
 			return "__y_div(" + left + ", " + right + ")";
 		case TokenType::EQ:
-			return "Value::Bool(__y_eq(" + left + ", " + right + "))";
+			return "__y_veq(" + left + ", " + right + ")";
 		case TokenType::NEQ:
-			return "Value::Bool(__y_neq(" + left + ", " + right + "))";
+			return "__y_vneq(" + left + ", " + right + ")";
 		case TokenType::STRICT_EQ:
-			return "Value::Bool(__y_strict_eq(" + left + ", " + right + "))";
+			return "__y_vseq(" + left + ", " + right + ")";
 		case TokenType::STRICT_NEQ:
-			return "Value::Bool(__y_strict_neq(" + left + ", " + right + "))";
+			return "__y_vsneq(" + left + ", " + right + ")";
 		case TokenType::LT:
-			return "Value::Bool(__y_lt(" + left + ", " + right + "))";
+			return "__y_vlt(" + left + ", " + right + ")";
 		case TokenType::LTE:
-			return "Value::Bool(__y_lte(" + left + ", " + right + "))";
+			return "__y_vlte(" + left + ", " + right + ")";
 		case TokenType::GT:
-			return "Value::Bool(__y_gt(" + left + ", " + right + "))";
+			return "__y_vgt(" + left + ", " + right + ")";
 		case TokenType::GTE:
-			return "Value::Bool(__y_gte(" + left + ", " + right + "))";
-		case TokenType::AND:
-			return "Value::Bool(__y_is_truthy(" + left + ") && __y_is_truthy(" + right + "))";
+			return "__y_vgte(" + left + ", " + right + ")";
+		case TokenType::AND: // `a and b` is a if a is falsy, else b (an operand, not a bool), and b is not evaluated for a falsy a
+			return "([&]() -> Value { Value _l = __y_val(" + left + "); if (!__y_is_truthy(_l)) return _l; return __y_val(" + right + "); })()";
 		case TokenType::OR:
-			return "Value::Bool(__y_is_truthy(" + left + ") || __y_is_truthy(" + right + "))";
+			return "([&]() -> Value { Value _l = __y_val(" + left + "); if (__y_is_truthy(_l)) return _l; return __y_val(" + right + "); })()";
 		case TokenType::FLOOR_DIV:
 			return "EvaluateConstBinary(TokenType::FLOOR_DIV, __y_val(" + left + "), __y_val(" + right + "))";
 		case TokenType::MOD:
@@ -1936,10 +1941,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			string baseStr = transpileExpr(idx->base);
 			string idxStr = operand(idx->index);
 			string valStr = "__y_val(" + transpileExpr(assign->value) + ")";
-			const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_add" : assign->op == TokenType::MINUS_EQ ? "__y_sub" : assign->op == TokenType::STAR_EQ ? "__y_mul" : assign->op == TokenType::DIV_EQ ? "__y_div" : nullptr;
-			if (helper)
-				valStr = std::string(helper) + "(__y_get_index(" + baseStr + ", " + idxStr + "), " + valStr + ")";
-			output += "    __y_set_index(" + baseStr + ", " + idxStr + ", " + valStr + ");\n";
+			if (assign->op != TokenType::ASSIGN && !compoundCall(assign->op, "x", "y").empty())
+				valStr = compoundCall(assign->op, "__y_get_index(" + baseStr + ", " + idxStr + ")", valStr);
+			// base, index, then value, in that order (C++ leaves the order of call arguments open)
+			output += "    { auto &&_sb = " + baseStr + "; auto &&_si = " + idxStr + "; auto &&_sv = " + valStr + "; __y_set_index(_sb, _si, _sv); }\n";
 		} else if (assign->target->type == ExprType::GET) {
 			auto g = static_cast<GetExpr *>(assign->target);
 			std::string setOp = newOp("OP_SET_PROPERTY", 2, g->name, std::to_string(assign->lockType ? 8 : 0), s->line, s->col);
@@ -2384,7 +2389,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::EXPR: {
 		auto exprStmt = reinterpret_cast<struct ExprStmt *>(s);
-		output += "    " + transpileExpr(exprStmt->expr) + ";\n";
+		stmtIncDec = exprStmt->expr->type == ExprType::INC_DEC; // the value of `x++;` is unused
+		std::string code = transpileExpr(exprStmt->expr);
+		stmtIncDec = false;
+		output += "    " + code + ";\n";
 		break;
 	}
 	case StmtType::FUNC: {
