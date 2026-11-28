@@ -1203,6 +1203,13 @@ inline Value __y_get_index(const Value& base0, const Value& index, int line = 0,
             return e;
         }
     }
+    if (base0.type == ValueType::DICT && (index.type == ValueType::INT || index.type == ValueType::STRING)) { // a present key: one lookup (a module, a missing key and every error take the general path)
+        auto *d = static_cast<DictObject *>(base0.ref.get());
+        if (!d->isModule) {
+            auto it = d->items.find(index);
+            if (it != d->items.end()) { Value e = it->second; if (base0.isConst) e.isConst = true; return e; }
+        }
+    }
     if (base0.type == ValueType::STRING && index.type == ValueType::INT) { // indexValue copies the whole string for one character; read it in place
         const std::string &str = static_cast<StringObject *>(base0.ref.get())->value;
         long long k = index.iVal < 0 ? index.iVal + (long long)str.size() : index.iVal;
@@ -1285,6 +1292,28 @@ inline Value __y_index_ref(Value base, const Value &index0) {
 }
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
 inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
+    if (!base0.isConst && base0.type == ValueType::LIST && index0.type == ValueType::INT) { // an element of a list, in range: OP_SET_INDEX's checks without the copies
+        auto *list = static_cast<ListObject *>(base0.ref.get());
+        long long idx = index0.iVal < 0 ? index0.iVal + (long long)list->elements.size() : index0.iVal;
+        if (idx >= 0 && idx < (long long)list->elements.size()) {
+            if (list->elemSpec) checkElementWrite(base0, val, 0, 0);
+            if (val.type == ValueType::REFERENCE) checkRefLoop(val, &list->elements[idx], 0, 0);
+            list->elements[idx] = val;
+            return;
+        }
+    }
+    if (!base0.isConst && base0.type == ValueType::DICT && (index0.type == ValueType::INT || index0.type == ValueType::STRING)) {
+        auto *dict = static_cast<DictObject *>(base0.ref.get());
+        if (dict->elemSpec) checkDictWrite(base0, index0, val, 0, 0);
+        auto it = dict->items.find(index0);
+        if (it != dict->items.end()) {
+            if (val.type == ValueType::REFERENCE) checkRefLoop(val, &it->second, 0, 0);
+            it->second = val;
+        } else {
+            dict->items[index0] = val;
+        }
+        return;
+    }
     Value base = base0;
     while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
     if (base.type == ValueType::INSTANCE) return __y_obj_set_index(base, index0, val);

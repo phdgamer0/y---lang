@@ -1942,6 +1942,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	case ExprType::INDEX: {
 		auto idx = static_cast<IndexExpr *>(e);
 		string baseStr = "__y_val(" + transpileExpr(idx->base) + ")";
+		if (idx->base->type == ExprType::VAR && !mayHaveEffects(idx->index) && baseStr.rfind("__y_val(__y_rd(", 0) == 0)
+			baseStr = baseStr.substr(8, baseStr.size() - 9); // a boxed local read in place: nothing can change it before the lookup, so no copy
 		string idxStr = operand(idx->index);
 		return "__y_get_index(" + baseStr + ", " + idxStr + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
 	}
