@@ -1,3 +1,4 @@
+#include <climits>
 #include <set>
 #include <map>
 #include "ylang/transpiler.hpp"
@@ -135,9 +136,6 @@ static std::string letValue(Expr *value, const std::string &code) {
 // `:=` ints may, since the VM rejects that type change anyway (checked ops throw the same ConstError).
 // ---------------------------------------------------------------------------
 // `let x: T`: variable name -> canonical text of its declared type (scope-insensitive: an untyped `let` of the name forgets it)
-static std::map<std::string, std::string> g_varSpecs;
-static std::set<std::string> g_lockedLets; // `let x: int := v`: compound stores report the lock, not a type mismatch
-static std::map<std::string, std::string> g_specOwner; // `let r = @x`: r keeps the declared type of x and names x in type errors
 static std::set<std::string> g_globalNames; // names the program binds at top level (let, define, import symbols): they may shadow a built-in
 static std::set<std::string> g_fnNames;         // every name the function being analyzed binds (param, let, loop variable, catch binding, nested function)
 // `length(x)` calls the built-in (nothing of this program can have rebound the name): the call has an int result or throws
@@ -272,15 +270,14 @@ static std::string dfltEnv(const std::vector<P> &ps, size_t i, const char *base,
 	return std::string("__y_dflt_env(") + base + ", {" + names + "}, _pa)";
 }
 // `let r = @x` where x has a declared type: r keeps it (the VM's compiler does the same) and names x in type errors
-static void inheritRefSpec(LetStmt *let) {
+static void inheritRefSpec(CppTranspiler *t, LetStmt *let) {
 	if (let->spec || !let->value || let->value->type != ExprType::OWNERSHIP || static_cast<OwnershipExpr *>(let->value)->mode != CopyMode::REF) return;
 	auto rv = dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(let->value)->expr);
 	if (!rv) return;
-	auto it = g_varSpecs.find(rv->name);
-	if (it == g_varSpecs.end()) return;
-	g_varSpecs[let->name] = it->second;
-	auto ow = g_specOwner.find(rv->name);
-	g_specOwner[let->name] = ow != g_specOwner.end() ? ow->second : rv->name;
+	const SpecInfo *src = t->findSpec(rv->name);
+	if (!src) return;
+	SpecInfo si{src->spec, src->owner.empty() ? rv->name : src->owner, false};
+	t->setSpec(let->name, si);
 }
 static bool mayHaveEffects(Expr *e) {
 	if (!e)
@@ -1325,7 +1322,15 @@ static void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::st
 
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
+	// every per-program static starts empty: `-t` may transpile twice in one process (g_funcKey is keyed by AST pointers a new program can reuse)
 	g_globalNames.clear();
+	g_fnNames.clear();
+	g_funcKey.clear();
+	g_curFuncName.clear();
+	g_openSwitches.clear();
+	g_switchCounter = 0;
+	g_ckName.clear();
+	topSpecs.clear();
 	for (Stmt *s : program) {
 		if (!s)
 			continue;
@@ -1496,6 +1501,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			std::vector<Expr *> posArgs;
 			std::vector<CopyMode> posModes;
 			std::vector<std::pair<std::string, Expr *>> kwArgs;
+			std::vector<int> posSrc, kwSrc; // the index in the call's argument list of every positional / keyword argument (source order)
 			for (size_t i = 0; i < call->args.size(); i++) {
 				Expr *arg = call->args[i];
 				CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
@@ -1519,8 +1525,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				}
 				if (!kwName.empty()) {
 					kwArgs.push_back({kwName, kwVal});
+					kwSrc.push_back((int)i);
 				} else {
 					posArgs.push_back(arg);
+					posSrc.push_back((int)i);
 					posModes.push_back(mode);
 				}
 			}
@@ -1642,6 +1650,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			std::string argsStr = "";
 			std::vector<bool> kwConsumed(kwArgs.size(), false);
 			const ParamSpec *curParam = nullptr;
+			std::vector<std::pair<std::string, int>> pieces; // one C++ argument per parameter, with the source index of the first argument evaluated in it (INT_MAX: only defaults)
 
 			for (size_t i = 0; i < info.params.size(); i++) {
 				const auto &p = info.params[i];
@@ -1649,8 +1658,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				curParamName = p.name;
 				curParamMode = p.mode;
 				curParam = &p;
+				size_t pieceStart = argsStr.size();
+				int pieceSrc = INT_MAX;
 
 				if (p.isVariadic) {
+					if (posArgs.size() > normalParamCount) pieceSrc = posSrc[normalParamCount];
 					if (posArgs.size() > normalParamCount) {
 						std::string tupleElems = "";
 						for (size_t j = normalParamCount; j < posArgs.size(); j++) {
@@ -1667,6 +1679,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					bool first = true;
 					for (size_t j = 0; j < kwArgs.size(); j++) {
 						if (!kwConsumed[j]) {
+							pieceSrc = std::min(pieceSrc, kwSrc[j]);
 							if (!first)
 								dictElems += ", ";
 							dictElems += "{ Value::String(\"" + kwArgs[j].first + "\"), __y_val(" + transpileExpr(kwArgs[j].second) + ") }";
@@ -1676,11 +1689,13 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					argsStr += "Value::Dict({" + dictElems + "})";
 				} else {
 					if (i < posArgs.size() && !(posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR)) {
+						pieceSrc = posSrc[i];
 						argsStr += formatArg(paramType, posModes[i], posArgs[i]);
 					} else {
 						bool foundKw = false;
 						for (size_t j = 0; j < kwArgs.size(); j++) {
 							if (!kwConsumed[j] && kwArgs[j].first == p.name) {
+								pieceSrc = kwSrc[j];
 								argsStr += formatArg(paramType, CopyMode::SHALLOW, kwArgs[j].second);
 								kwConsumed[j] = true;
 								foundKw = true;
@@ -1708,6 +1723,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 						}
 					}
 				}
+				pieces.push_back({argsStr.substr(pieceStart), pieceSrc});
 				if (i < info.params.size() - 1)
 					argsStr += ", ";
 			}
@@ -1738,30 +1754,14 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					if (mayHaveEffects(a))
 						effectful++;
 				if (effectful >= 2) {
-					std::vector<std::string> pieces;
-					int depth = 0;
-					bool inStr = false;
-					std::string cur;
-					for (size_t k = 0; k < argsStr.size(); k++) {
-						char ch = argsStr[k];
-						if (inStr) {
-							cur += ch;
-							if (ch == '\\' && k + 1 < argsStr.size()) cur += argsStr[++k];
-							else if (ch == '"') inStr = false;
-							continue;
-						}
-						if (ch == '"') inStr = true;
-						else if (ch == '(' || ch == '[' || ch == '{') depth++;
-						else if (ch == ')' || ch == ']' || ch == '}') depth--;
-						else if (ch == ',' && depth == 0) { pieces.push_back(cur); cur.clear(); if (k + 1 < argsStr.size() && argsStr[k + 1] == ' ') k++; continue; }
-						cur += ch;
-					}
-					pieces.push_back(cur);
+					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
+					for (size_t k = 0; k < order.size(); k++) order[k] = k;
+					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
 					std::string ord = "[&]() -> decltype(auto) { ", fwd;
-					for (size_t k = 0; k < pieces.size(); k++) {
-						ord += "auto &&_o" + std::to_string(k) + " = " + pieces[k] + "; ";
+					for (size_t k : order)
+						ord += "auto &&_o" + std::to_string(k) + " = " + pieces[k].first + "; ";
+					for (size_t k = 0; k < pieces.size(); k++)
 						fwd += (k ? ", " : "") + std::string("std::forward<decltype(_o") + std::to_string(k) + ")>(_o" + std::to_string(k) + ")";
-					}
 					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None
 					else ord += "return " + targetFunc + "(" + fwd + "); }()";
 					if (programHasDelete)
@@ -1901,6 +1901,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		currentFuncNativeReturnType = "Value"; // the generated C++ lambda always returns Value
 		currentFuncDefaultRet = lambda->defaultRetArgs.empty() ? nullptr : lambda->defaultRetArgs[0];
 		nativeScopes = {{}};
+		for (const auto &p : lambda->params)
+			bindPlain(p.name);
 
 		// Body
 		string saved_output = output;
@@ -2444,13 +2446,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			}
 			nativeScopes.back()[let->name] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp, d.kind == LocalDecl::NATIVE && let->isLocked};
 			shadowConst(let->name);
-			g_specOwner.erase(let->name);
-			if (let->spec && let->isLocked) g_lockedLets.insert(let->name); else g_lockedLets.erase(let->name);
 			if (let->spec)
-				g_varSpecs[let->name] = let->spec->str(); // stores that overflow name the variable like the Env path does
+				setSpec(let->name, SpecInfo{let->spec->str(), "", let->isLocked}); // stores that overflow name the variable like the Env path does
 			else
-				g_varSpecs.erase(let->name);
-			inheritRefSpec(let);
+				bindPlain(let->name);
+			inheritRefSpec(this, let);
 			break;
 		}
 		if (let->isConst && let->value) {
@@ -2525,24 +2525,24 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				if (have)
 					output += "enforceType(_tv, " + specRef(let->spec->str()) + ", " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); ";
 				output += "current_env->set(" + cppStr(let->name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
-				g_varSpecs[let->name] = let->spec->str(); g_specOwner.erase(let->name); if (let->isLocked) g_lockedLets.insert(let->name); else g_lockedLets.erase(let->name);
 				shadowWithEnv(let->name);
+				setSpec(let->name, SpecInfo{let->spec->str(), "", let->isLocked});
 				break;
 			}
-			g_varSpecs.erase(let->name); g_specOwner.erase(let->name);
-			inheritRefSpec(let);
 			string valStr = let->value ? letValue(let->value, transpileExpr(let->value)) : "Value::NoType()";
 			output += "    __y_let(current_env, \"" + let->name + "\", __y_val(" + valStr + "), " +
 						 (let->isLocked ? "true" : "false") + ", " +
 						 (let->isConst ? "true" : "false") + ");\n";
 			shadowWithEnv(let->name);
+			bindPlain(let->name);
+			inheritRefSpec(this, let);
 		}
 		break;
 	}
 	case StmtType::MULTI_LET: {
 		auto ml = static_cast<MultiLetStmt *>(s);
 		if (ml->unpack && !ml->values.empty() && ml->values[0]) { // one value unpacked into every name
-			for (auto &n : ml->names) { shadowWithEnv(n); g_varSpecs.erase(n); g_specOwner.erase(n); }
+			for (auto &n : ml->names) { shadowWithEnv(n); bindPlain(n); }
 			output += "    { auto _un = __y_unpack(__y_val(" + transpileExpr(ml->values[0]) + "), " + std::to_string(ml->names.size()) + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + ");\n";
 			for (size_t i = 0; i < ml->names.size(); i++)
 				output += "    current_env->set(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
@@ -2626,9 +2626,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				if (have)
 					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
 				output += "current_env->set(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
-				g_varSpecs[name] = sp->str(); g_specOwner.erase(name);
+				bindPlain(name);
+				setSpec(name, SpecInfo{sp->str(), "", false});
 			} else {
-				g_varSpecs.erase(name); g_specOwner.erase(name);
+				bindPlain(name);
 				std::string valStr = val ? "__y_val(" + transpileExpr(val) + ")" : "Value::NoType()";
 				output += "    current_env->set(\"" + name + "\", " + valStr + ", " +
 							 (isLocked ? "true" : "false") + ", " +
@@ -2683,8 +2684,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
-					if (assign->op == TokenType::ASSIGN && g_varSpecs.count(v->name)) // a reference to a typed variable
-						val = "__y_typed(" + val + ", " + specRef(g_varSpecs[v->name]) + ", " + cppStr(g_specOwner.count(v->name) ? g_specOwner[v->name] : v->name) + ")";
+					if (assign->op == TokenType::ASSIGN && nv->si.spec.size()) // a reference to a typed variable
+						val = "__y_typed(" + val + ", " + specRef(nv->si.spec) + ", " + cppStr(nv->si.owner.empty() ? v->name : nv->si.owner) + ")";
 					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_iadd" : assign->op == TokenType::MINUS_EQ ? "__y_isub" : assign->op == TokenType::STAR_EQ ? "__y_imul" : assign->op == TokenType::DIV_EQ ? "__y_idiv" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
@@ -2698,8 +2699,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					BinExpr bin(assign->target, assign->value, compoundOp(assign->op));
 					Expr *rhs = assign->op == TokenType::ASSIGN ? assign->value : &bin;
 					if (exprType(rhs, true) == bt) { // stores into typed ints are overflow-checked, like the VM's type lock
-						auto vs = g_varSpecs.find(v->name);
-						g_ckName = (vs != g_varSpecs.end() && vs->second == "int()" && !(assign->op != TokenType::ASSIGN && g_lockedLets.count(v->name))) ? v->name : "";
+						g_ckName = (nv->si.spec == "int()" && !(assign->op != TokenType::ASSIGN && nv->si.locked)) ? v->name : "";
 						output += "    " + cpp + " = " + emitNative(rhs, true) + ";\n";
 						g_ckName.clear();
 						break;
@@ -2735,8 +2735,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			}
 			string valStr = transpileExpr(assign->value);
 			string varName = "\"" + v->name + "\"";
-			if (assign->op == TokenType::ASSIGN && g_varSpecs.count(v->name)) {
-				output += "    __y_assign(current_env, " + varName + ", __y_typed(__y_val(" + letValue(assign->value, valStr) + "), " + specRef(g_varSpecs[v->name]) + ", " + cppStr(g_specOwner.count(v->name) ? g_specOwner[v->name] : v->name) + "));\n";
+			if (const SpecInfo *si = assign->op == TokenType::ASSIGN ? findSpec(v->name) : nullptr) {
+				output += "    __y_assign(current_env, " + varName + ", __y_typed(__y_val(" + letValue(assign->value, valStr) + "), " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + "));\n";
 			} else if (assign->op == TokenType::ASSIGN) {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + letValue(assign->value, valStr) + "));\n";
 			} else if (assign->op == TokenType::PLUS_EQ) {
@@ -3312,6 +3312,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			const auto &p = info.params[i];
 			const std::string &pType = info.paramTypeStrs[i];
 			shadowConst(p.name); // a param hides a global const of the same name
+			bindPlain(p.name);
 
 			if (p.isVariadic) {
 				funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, true);\n";
@@ -3701,6 +3702,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		const auto &p = params[i];
 		const std::string &pType = info.paramTypeStrs[i];
 		shadowConst(p.name);
+		bindPlain(p.name);
 		if (p.isVariadic) {
 			funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", false, true);\n";
 		} else if (p.isKwargs) {

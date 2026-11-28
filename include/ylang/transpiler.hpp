@@ -37,12 +37,19 @@ struct UserFunctionInfo {
 	int kwargsIdx = -1;
 };
 
+// `let x: T` bookkeeping of one binding: the declared type text, the variable whose type a `let r = @x` inherited, `:=` lock
+struct SpecInfo {
+	std::string spec, owner;
+	bool locked = false;
+};
+
 struct NativeVar {
 	std::string cppType; // "" marks a name kept in current_env that shadows outer locals
 	bool isRef;
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
 	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
+	SpecInfo si;			  // declared type of this binding (scoped like the binding itself)
 };
 
 // one declaration (param or `let`) inside the function being transpiled
@@ -97,6 +104,24 @@ struct CppTranspiler {
 	bool hasUserMain = false;
 
 	std::vector<std::unordered_map<std::string, NativeVar>> nativeScopes;
+	std::unordered_map<std::string, SpecInfo> topSpecs; // declared types of top-level bindings made outside every block
+	// the declared type of the innermost binding of `name` (nullptr: untyped, or the binding is not typed)
+	const SpecInfo *findSpec(const std::string &name) const {
+		for (auto it = nativeScopes.rbegin(); it != nativeScopes.rend(); ++it) {
+			auto f = it->find(name);
+			if (f != it->end())
+				return f->second.si.spec.empty() ? nullptr : &f->second.si;
+		}
+		auto t = topSpecs.find(name);
+		return t == topSpecs.end() ? nullptr : &t->second;
+	}
+	void setSpec(const std::string &name, const SpecInfo &si) {
+		if (nativeScopes.empty()) topSpecs[name] = si; else nativeScopes.back()[name].si = si;
+	}
+	// a plain (untyped) binding of `name` in the innermost scope: hides every outer declared type
+	void bindPlain(const std::string &name) {
+		if (nativeScopes.empty()) topSpecs.erase(name); else nativeScopes.back()[name].si = SpecInfo{};
+	}
 
 	// Store generated C++ constants block
 	std::string constantsBlock = "";
@@ -154,6 +179,8 @@ struct CppTranspiler {
 		shadowConst(name);
 		if (!nativeScopes.empty())
 			nativeScopes.back()[name] = {"", false, false};
+		else
+			topSpecs.erase(name);
 	}
 
 	std::string getUniqueVar(const std::string &base) {
