@@ -78,3 +78,20 @@ Newest status first, then the chronological log.
   `example programs/run_examples.sh` runs them and is one block of `tests/run.sh`.
 - 11 programs need Raylib or OpenNN, which are not installed on this machine; they carry a `~ needs:` marker
   and the runner skips them. They were cleaned of warnings but could not be executed here.
+
+### D9. Third fix round merged (2026-11-28)
+- Five branches merged into `features`: `fix3/leftovers` (13 of 14 items), `fix3/front`, `fix3/values`,
+  `fix3/objects`, `fix3/runtime` (about 90 real bugs fixed out of the 151 logged; the rest were judged intended
+  behaviour or taste by the fixers, each with a reason in their reports).
+- Conflict handling: source conflicts resolved by hand (both sides kept where they were independent; where two
+  fixers implemented the same thing, one copy kept). Conflicting `.expected` files were regenerated, after a
+  script confirmed that with warning blocks removed every test prints exactly what it printed before.
+- Mistake caught: the first post-merge test run used a stale binary because the build had failed silently (my
+  log filter hid `error:` lines). Two fixers had both added `declSeq` to the linter. Fixed, rebuilt, re-verified.
+- Verification: 171 tests pass, examples 55 pass / 11 skipped.
+
+### D10. Six git-ignored programs in `example programs/`
+- `.gitignore` lists `assembeler.ymm`, `class_test.ymm`, `interpolation.ymm`, `Matrix.ymm`, `okey101.ymm`,
+  `tseting_matrix.ymm`: the owner's private scratch programs. Decision: the example runner skips ignored files.
+  They are not committed and not rewritten (only `print(` became `println(` in them, like everywhere else).
+- Reason: they are deliberately untracked, there is no history to restore them from, and some are unfinished.
