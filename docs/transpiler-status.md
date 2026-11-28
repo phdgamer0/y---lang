@@ -88,7 +88,8 @@ How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Clas
   whose chunk only calls the C++ body with the bound parameters (`OP_GET_LOCAL ... OP_CALL native`, `OP_REF_LOCAL`
   for `@` parameters). The VM's binder therefore does defaults, keywords, `*args`/`**kw`, type checks and copy modes, and
   `OP_RETURN` the return type, `__construct__` returning `self` and `cached`; the C++ body just returns a `Value`.
-  Parameter default values and `-> int(5)` defaults are C++ expressions behind native chunks.
+  Parameter default values are C++ expressions behind native chunks (the VM evaluates them at each call that omits the
+  argument); a `-> int(5)` default is emitted inline at the `return`.
 - Every other operation on an object is one VM instruction run by a `__YOp` (property read / write / `+=` / `++` /
   `@`, method call, `super()`, constructing, `delete`, `[]`, `is in`, `++`, operators with an object operand, `$x`
   and `let b = a` copy hooks). A `__YOp` is a static object per source site, bound to the class whose method
@@ -109,6 +110,9 @@ How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Clas
   block ends by releasing its locals oldest first (`__y_release_env`), as the VM pops its stack slots. A Warning raised by
   a destructor is seen by `warningCaught` through a stand-in frame per C++ `try` (`__YTryReg`), and raised at the points
   the VM raises it (`__y_pending`). `runExitDestructors()` runs at the end and on an uncaught error.
+
+The program runs on a thread with a 256 MB stack (`__y_run_big_stack`, generated `main` calls `y_main_body`), because a
+native frame is bigger than a VM frame and the VM allows 20,000 nested calls.
 
 Known limits (see docs/transpiler-log-classes.md): cycles of objects are not collected (the VM's collector would free
 live C++ locals), so the destructor of an unreachable cycle runs at the end, not when the VM's GC would run it; other
