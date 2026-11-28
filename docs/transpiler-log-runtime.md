@@ -70,6 +70,29 @@ VM's fit rules (`__y_arg_int` etc.; a whole float fits `int()`). A missing argum
 `MissingArgumentError` instead of passing 0 / "" / NoType. Global const reassignment names the
 variable in the message, a local one does not (as the VM).
 
+### Switch is a loop, `and` / `or` give operands, compound logical assignment
+The VM compiles `switch` as a loop (the target is evaluated again after a case body, `break` leaves, `continue`
+continues the loop around it); the transpiler ran the matching case once. It now emits `for (;;)` and leaves
+through a flag for `continue`. `a and b` / `a or b` return the deciding operand (`0 or 5` is `5`), not a bool; the
+native inference keeps bool only for bool/bool. `&=`, `|=`, `^=` are logical (`x = x and v`), `%=`, `//=`, `**=`,
+`&&=`, `||=`, `^^=`, `<<=`, `>>=` had no case and assigned the right-hand side.
+
+### Evaluation order
+GCC evaluates function arguments and operands right to left. An operator whose two operands both call user code
+(`fib(n - 1) + fib(n - 2)`) is built from two temporaries evaluated in source order (`needsOrder`). `xor`-family
+operands go through a braced `std::array`, which is ordered, and are not short-circuited (as the VM).
+Not done: user function calls with several call arguments (`f(g(), h())`) still evaluate in the compiler's order.
+
+### `cached` functions
+They were not memoized (exponential `fib`: four timeouts, and the wrong call counts). The definition becomes
+`<name>__impl` and `<name>` is a wrapper with a `static unordered_map<vector<Value>, Value>` keyed by the final
+arguments; an error leaves nothing cached (as `OP_RETURN`).
+
+### Strict stores into native ints
+`__y_to_int(Value)` used `asInt()`, which turned `"s"` into 0 when a typed `@x: int` parameter was assigned a
+string. It now raises the VM's locked-type TypeError (`... via reference` for `long long&` parameters).
+Tuple literals refuse reference elements (OwnershipError).
+
 ### Field reads
 `__y_get_field` keeps the fast path for instance fields and sends everything else (module constants
 such as `Math.PI`, dict keys, the AttributeError texts of lists, numbers, functions) to a one-instruction
