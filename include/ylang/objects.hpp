@@ -258,6 +258,7 @@ struct DictObject : HeapObject {
 	bool isModule = false;				  // what `import "f.ymm"` gives: `mod.f(...)` calls the member through the VM
 	std::weak_ptr<Env> moduleEnv;		  // the module's globals: `mod.x` reads the current value, not the one from import time
 	void refreshModule(const Value &key); // (src/objects.cpp)
+	void refreshModuleAll();				  // printing a module shows current values
 	DictObject() : HeapObject(ValueType::DICT) {}
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)

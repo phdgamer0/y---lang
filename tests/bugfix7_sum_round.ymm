@@ -1,0 +1,14 @@
+~ exact sum/average, sum of vectors and lists, round of big ints
+import Vector
+define function main(): {
+   println(round(2**70 + 500, -3), round(2**64, -1), round(10**30 + 5, -1))
+   println(round(2**63 - 1, -1), round(12345, -3), round(-12345, -2), round(5, -1), round(4, -1), round(999, -1), round(5, -5))
+   println((2**70).round(-3), (2**63 - 1).round(-1), 1250.round(-2))
+   println(sum([vector(1, 2), vector(3, 4)]), sum([vector(1, 2)], vector(5, 5)), sum([[1, 2], [3]]), sum([]))
+   println(sum([1, 2.5]), sum([2**62, 2**62, 2**62]), sum((1, 2), [3]), sum(vector(1, 2)), sum(1...4))
+   println([9007199254740993, 1].sum(), [9223372036854775807, 1].sum(), (9007199254740993, 2).sum(), [1, 2.5].sum(), [].sum())
+   println([9007199254740993, 1].average(), [1, 2].average(), [2**70, 2**70].average())
+   println([9007199254740993, 1].product(), [9223372036854775807, 1].cumsum(), [2**62, 2**62, 2**62].sum_by(abs))
+   try: { let _s = sum([1, "a"]) } catch TypeError as e do: { println(e.message) }
+   try: { let _s = sum([vector(1, 2), 3]) } catch TypeError as _e do: { println("vector + int: TypeError") }
+}

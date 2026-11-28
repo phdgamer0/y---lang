@@ -304,6 +304,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 	}
 	case ValueType::DICT: {
 		auto *dict = static_cast<DictObject *>(v.ref.get());
+		dict->refreshModuleAll();
 		if (dict->items.empty()) {
 			std::cout << "{:}";
 			break;
@@ -1073,6 +1074,12 @@ void DictObject::refreshModule(const Value &key) {
 		it->second = var.value;
 }
 
+void DictObject::refreshModuleAll() {
+	if (isModule)
+		for (auto &kv : items)
+			refreshModule(kv.first);
+}
+
 std::size_t ValueHash::operator()(const Value &v) const {
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
 	static thread_local int depth = 0;
@@ -1431,6 +1438,7 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::DICT: {
 		auto *d = static_cast<DictObject *>(v.ref.get());
+		d->refreshModuleAll();
 		if (d->items.empty())
 			return "{:}";
 		string s = "{";

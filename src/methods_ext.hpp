@@ -52,6 +52,7 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constVi
 // numeric helpers shared with the Math module and the built-in functions
 bool isNum(const Value &v); // int, bigint or float
 Value numAdd(const Value &a, const Value &b);
+Value roundIntDigits(const Value &v, long long k); // an int or BigInt rounded to k digits left of the point, half away from zero
 Value numMul(const Value &a, const Value &b);
 Value numFactorial(long long n);
 long long gcdLL(long long a, long long b);

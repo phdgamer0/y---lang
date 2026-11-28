@@ -8,7 +8,7 @@ throw: Maximum nesting depth exceeded (1000 nested containers). Does a container
 equal: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 list 1802 false true
 [1, <self>] [1, <self>] [1, <self>]
-sum: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+sum: TypeError
 [1, <self>]
 Program finished successfully in X seconds with code 0
 rc=0

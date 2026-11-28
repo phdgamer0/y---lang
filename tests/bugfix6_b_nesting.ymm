@@ -19,7 +19,7 @@ define function main(): {
    let a = [1]
    a.append(a)
    println(a, string(a), repr(a))
-   try: { println(sum(a)) } catch RecursionError as e do: { println("sum:", e.message) }
+   try: { println(sum(a)) } catch TypeError as _e do: { println("sum: TypeError") }
    let b = $a
    println(b)
 }

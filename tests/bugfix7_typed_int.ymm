@@ -1,0 +1,28 @@
+~ a typed int never grows into a BigInt, also through @ parameters, element ++ and for @v
+define function f(@a: int): { a++ }
+define function g(@a: int): { a += 1 }
+define function main(): {
+   let x: int = 9223372036854775807
+   try: { f(@x) } catch TypeError as e do: { println(e.message) }
+   try: { g(@x) } catch TypeError as e do: { println(e.message) }
+   println(x)
+   let xs: list[int] = [9223372036854775807]
+   try: { xs[0]++ } catch TypeError as e do: { println(e.message) }
+   println(xs)
+   let d: dict[string, int] = {"a": 9223372036854775807}
+   try: { d["a"]++ } catch TypeError as e do: { println(e.message) }
+   println(d)
+   let ys: list[int] = [9223372036854775807]
+   try: { for @v in ys do: v++ } catch TypeError as e do: { println(e.message) }
+   println(ys)
+   let zs: list[int] = [9223372036854775807]
+   let r = @zs[0]
+   try: { r += 1 } catch TypeError as e do: { println(e.message) }
+   println(zs)
+   let w: list[int] = [-9223372036854775807 - 1]
+   try: { w[0]-- } catch TypeError as e do: { println(e.message) }
+   println(w)
+   let plain = [9223372036854775807]
+   plain[0]++
+   println(plain)
+}

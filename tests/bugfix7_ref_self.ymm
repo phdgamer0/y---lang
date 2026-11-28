@@ -1,0 +1,14 @@
+~ a __ref__ hook that returns self still lets @ write through
+define class A: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+      define function __ref__(): { return self }
+   #private:
+   #protected:
+}
+define function g(@o): { o = 99 }
+define function main(): {
+   let a = A(1)
+   g(@a)
+   println(typeof(a))
+}

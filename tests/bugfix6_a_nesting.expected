@@ -24,7 +24,7 @@ string: RecursionError
 copy: RecursionError
 false
 false
-sum: RecursionError
+sum: TypeError
 false
 1 [1, <self>]
 A reference cannot refer to the place it is stored in
