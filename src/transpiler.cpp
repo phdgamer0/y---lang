@@ -107,6 +107,9 @@ static std::string serializeValue(const Value &val) {
 	}
 }
 
+// the C++ name of a parameter: never a keyword, a runtime name or another generated name (`self` / `obj` of a method stay)
+static std::string cppParam(const ParamSpec &p) { return (p.name == "self" || p.name == "obj") ? p.name : "a_" + p.name; }
+
 // `let x = y` stores a shallow copy, exactly when the VM's compiler emits OP_SHALLOW_COPY
 static std::string letValue(Expr *value, const std::string &code) {
 	switch (value->type) {
@@ -1367,7 +1370,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			while (userFunctions.count(func->name + "#" + std::to_string(n)))
 				n++;
 			fkey = func->name + "#" + std::to_string(n);
-			info.cppName = "yf_" + func->name + "__ov" + std::to_string(n);
+			info.cppName = "yfo" + std::to_string(n) + "_" + func->name; // "yf_" + name of another function can never spell this
 			reassignedFuncs.insert(func->name);
 		}
 		g_funcKey[s] = fkey;
@@ -1406,7 +1409,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 				pType = getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF);
 			}
 			info.paramTypeStrs.push_back(pType);
-			paramsStr += pType + " " + p.name;
+			paramsStr += pType + " " + cppParam(p);
 			if (p.isVariadic) {
 				paramsStr += " = Value::Tuple({})";
 			} else if (p.isKwargs) {
@@ -3273,7 +3276,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		std::string funcDef = "";
 		std::string paramsStr = "";
 		for (size_t i = 0; i < info.params.size(); i++) {
-			paramsStr += info.paramTypeStrs[i] + " " + info.params[i].name;
+			paramsStr += info.paramTypeStrs[i] + " " + cppParam(info.params[i]);
 			if (i < info.params.size() - 1)
 				paramsStr += ", ";
 		}
@@ -3285,19 +3288,19 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // object(), list(), string(), ...: a type the C++ signature does not carry
 			const auto &p = info.params[pi];
 			if (!p.spec && p.type != ValueType::NOTYPE && !p.isVariadic && !p.isKwargs && baseCppType(info.paramTypeStrs[pi]) == "Value")
-				funcDef += "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n";
+				funcDef += "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n";
 		}
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // `$p`: the callee works on its own deep copy (an object's __clone__ runs)
 			const auto &p = info.params[pi];
 			if (p.mode == CopyMode::DEEP && !p.isVariadic && !p.isKwargs && info.paramTypeStrs[pi] == "Value")
-				funcDef += "    " + p.name + " = __y_deep(" + p.name + ");\n";
+				funcDef += "    " + cppParam(p) + " = __y_deep(" + cppParam(p) + ");\n";
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
-				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + cppParam(p) + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
 		for (const auto &p : info.params) // typed `*args` / `**kwargs`: every element is checked
 			if ((p.isVariadic || p.isKwargs) && (p.type != ValueType::NOTYPE || p.spec))
-				funcDef += "    __y_check_pack(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";
+				funcDef += "    __y_check_pack(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";
 		funcDef += "    auto current_env = std::make_shared<Env>();\n";
 		funcDef += "    current_env->parent = y_transpile_globals;\n";
 		if (programHasDelete)
@@ -3315,9 +3318,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			bindPlain(p.name);
 
 			if (p.isVariadic) {
-				funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, true);\n";
+				funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, true);\n";
 			} else if (p.isKwargs) {
-				funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 			} else if (pType == "long long" || pType == "const long long" ||
 						  pType == "long long&" || pType == "const long long&" ||
 						  pType == "double" || pType == "const double" ||
@@ -3326,19 +3329,19 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 						  pType == "bool&" || pType == "const bool&" ||
 						  pType == "std::string" || pType == "const std::string&" ||
 						  pType == "std::string&") {
-				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst};
+				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p)};
 			} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
-				nativeScopes.back()[p.name] = {"Value", false, false, p.name}; // the C++ param itself, no Env slot
+				nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)}; // the C++ param itself, no Env slot
 			} else {
 				bool isLocked = (p.type != ValueType::NOTYPE);
 				if (p.mode == CopyMode::REF) {
-					funcDef += "    if (" + p.name + ".type == ValueType::REFERENCE && " + p.name + ".get_ptr_safe()) {\n";
-					funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + p.name + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : p.name + ".isConst") + ");\n";
+					funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
+					funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : cppParam(p) + ".isConst") + ");\n";
 					funcDef += "    } else {\n";
-					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + p.name + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : p.name + ".isConst") + ");\n";
+					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : cppParam(p) + ".isConst") + ");\n";
 					funcDef += "    }\n";
 				} else {
-					funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+					funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				}
 			}
 		}
@@ -3451,8 +3454,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		if (memoized) {
 			std::string keys, names;
 			for (size_t i = 0; i < info.params.size(); i++) {
-				keys += (i ? ", " : "") + std::string("__y_val(") + info.params[i].name + ")";
-				names += (i ? ", " : "") + info.params[i].name;
+				keys += (i ? ", " : "") + std::string("__y_val(") + cppParam(info.params[i]) + ")";
+				names += (i ? ", " : "") + cppParam(info.params[i]);
 			}
 			funcDef += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 			funcDef += "    static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> memo;\n";
@@ -3651,7 +3654,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	userFunctions[key] = info;
 
 	// C++ names of the parameters: a user name may be a C++ keyword (`short`, `new`)
-	auto cp = [](const ParamSpec &p) { return (p.name == "self" || p.name == "obj") ? p.name : "a_" + p.name; };
+	auto cp = [](const ParamSpec &p) { return cppParam(p); };
 	std::string paramsStr;
 	for (size_t i = 0; i < params.size(); i++)
 		paramsStr += (i ? ", " : "") + info.paramTypeStrs[i] + " " + cp(params[i]);
@@ -3704,23 +3707,23 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		shadowConst(p.name);
 		bindPlain(p.name);
 		if (p.isVariadic) {
-			funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", false, true);\n";
+			funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, true);\n";
 		} else if (p.isKwargs) {
-			funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
+			funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 		} else if (isNativeType(baseCppType(pType)) || baseCppType(pType) == "std::string") {
-			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cp(p)};
+			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p)};
 		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
-			nativeScopes.back()[p.name] = {"Value", false, false, cp(p)};
+			nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)};
 		} else {
 			bool isLocked = (p.type != ValueType::NOTYPE);
 			if (p.mode == CopyMode::REF) {
-				funcDef += "    if (" + cp(p) + ".type == ValueType::REFERENCE && " + cp(p) + ".get_ptr_safe()) {\n";
-				funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cp(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    if (" + cppParam(p) + ".type == ValueType::REFERENCE && " + cppParam(p) + ".get_ptr_safe()) {\n";
+				funcDef += "        __y_bind_refparam(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				funcDef += "    } else {\n";
-				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cp(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				funcDef += "    }\n";
 			} else {
-				funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 			}
 		}
 	}
