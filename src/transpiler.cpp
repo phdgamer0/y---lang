@@ -1586,7 +1586,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::TUPLE: {
 		auto tup = static_cast<TupleExpr *>(e);
-		string s = "Value::Tuple(std::vector<Value>{";
+		string s = "__y_tuple_lit(std::vector<Value>{";
 		for (size_t i = 0; i < tup->elements.size(); i++) {
 			s += "__y_val(" + transpileExpr(tup->elements[i]) + ")";
 			if (i < tup->elements.size() - 1)
@@ -2039,7 +2039,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				}
 				string valStr = transpileExpr(assign->value);
 				if (nv->cppType == "long long" || nv->cppType == "long long&") {
-					valStr = "__y_to_int(" + valStr + ")";
+					valStr = std::string(nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + valStr + ")";
 				} else if (nv->cppType == "double" || nv->cppType == "double&") {
 					valStr = "__y_to_float(" + valStr + ")";
 				} else if (nv->cppType == "bool" || nv->cppType == "bool&") {

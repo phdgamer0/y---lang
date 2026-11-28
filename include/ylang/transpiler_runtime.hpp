@@ -258,14 +258,26 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
 }
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
-    __y_store_val(var, false, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
+    __y_store_val(var, var.type == ValueType::REFERENCE && var.isConst, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
 }
 
 inline long long __y_to_int(long long v) { return v; }
 inline long long __y_to_int(double v) { return (long long)v; }
 inline long long __y_to_int(bool v) { return v ? 1LL : 0LL; }
-inline long long __y_to_int(const Value& v) { return v.asInt(); }
+inline long long __y_to_int(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::INT) return v.iVal;
+    // a native int variable only ever holds an int: anything else is the locked-type error of the VM
+    throw TypeError("Cannot change type of locked variable: it holds int(), got " + typeSpecName(v.type), 0, 0);
+}
 
+// a write through an `@x: int` parameter
+inline long long __y_to_int_ref(const Value& v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::INT) return v.iVal;
+    throw TypeError("Cannot change type of locked variable via reference: it holds int(), got " + typeSpecName(v.type), 0, 0);
+}
+inline long long __y_to_int_ref(long long v) { return v; }
 inline double __y_to_float(double v) { return v; }
 inline double __y_to_float(long long v) { return (double)v; }
 inline double __y_to_float(const Value& v) { return v.asFloat(); }
@@ -653,6 +665,12 @@ inline void __y_bind_loop(const std::shared_ptr<Env> &env, const char *name, con
     auto it = env->vars.find(name);
     if (it != env->vars.end() && (v.isConst || it->second.isConst)) env->vars.erase(it);
     env->set(name, v, false, v.isConst);
+}
+// (a, b): a reference cannot be an element of a tuple
+inline Value __y_tuple_lit(std::vector<Value> els) {
+    for (const auto &e : els)
+        if (e.type == ValueType::REFERENCE) throw OwnershipError("Cannot take a reference into a tuple (tuple elements cannot be referenced)", 0, 0);
+    return Value::Tuple(std::move(els));
 }
 // xor (0), nxor (1), nand (2), nor (3) of two already evaluated operands
 inline Value __y_logic(int kind, const std::array<Value, 2> &v) {
