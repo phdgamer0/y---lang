@@ -1,0 +1,6 @@
+import Math
+define function main(): {
+   let t = 0.0
+   for i in 0..3000000 do: { t = t + Math.Sqrt(4.0) }
+   println(t)
+}
