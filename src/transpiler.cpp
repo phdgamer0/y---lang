@@ -421,7 +421,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			d.kind = LocalDecl::NATIVE; // already a typed C++ param
 			d.type = isNativeType(t) ? t : "Value";
 		} else if (!p.isVariadic && !p.isKwargs && p.mode != CopyMode::REF && p.type == ValueType::NOTYPE && !p.isConst) {
-			d.kind = LocalDecl::VALUE;
+			d.kind = programHasDelete ? LocalDecl::ENV : LocalDecl::VALUE;
 			d.type = "Value";
 		} else {
 			d.kind = LocalDecl::ENV;
@@ -776,7 +776,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		if (isNativeType(d.type))
 			d.kind = LocalDecl::NATIVE;
 		else
-			d.kind = d.locked ? LocalDecl::ENV : LocalDecl::VALUE; // a locked Value keeps Env's type-lock check
+			d.kind = (d.locked || programHasDelete) ? LocalDecl::ENV : LocalDecl::VALUE; // a locked Value keeps Env's type-lock check; `delete` must find every local
 	}
 }
 
@@ -903,7 +903,80 @@ static bool containsReturn(const std::vector<Stmt *> &stmts) {
 	return false;
 }
 
+// does the program contain a `delete` statement or a `__destruct__` anywhere (function, class method, nested block)?
+static bool containsDelete(const std::vector<Stmt *> &stmts) {
+	for (Stmt *st : stmts) {
+		if (!st)
+			continue;
+		switch (st->type) {
+		case StmtType::DELETE:
+			return true;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(st);
+			if (containsDelete(i->body) || containsDelete(i->elseBody))
+				return true;
+			for (auto &el : i->elifs)
+				if (containsDelete(el.second))
+					return true;
+			break;
+		}
+		case StmtType::WHILE:
+			if (containsDelete(static_cast<WhileStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::DO_WHILE:
+			if (containsDelete(static_cast<DoWhileStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::FOR:
+			if (containsDelete(static_cast<ForStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::FOR_EACH:
+			if (containsDelete(static_cast<ForEachStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::FUNC:
+			if (containsDelete(static_cast<FuncStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::CLASS: {
+			auto c = static_cast<ClassStmt *>(st);
+			if (containsDelete(c->publicBody) || containsDelete(c->privateBody) || containsDelete(c->protectedBody))
+				return true;
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody}) // a destructor: locals must die in order, from their Envs
+				for (Stmt *m : *body)
+					if (m && m->type == StmtType::FUNC && static_cast<FuncStmt *>(m)->name == "__destruct__")
+						return true;
+			break;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(st);
+			if (containsDelete(t->tryBlock) || containsDelete(t->elseBlock) || containsDelete(t->finallyBlock))
+				return true;
+			for (auto &c : t->catches)
+				if (containsDelete(c.body))
+					return true;
+			break;
+		}
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(st);
+			if (containsDelete(sw->defaultBody))
+				return true;
+			for (auto &c : sw->cases)
+				if (containsDelete(c.body))
+					return true;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	return false;
+}
+
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
+	programHasDelete = containsDelete(program);
 	for (Stmt *s : program) {
 		if (!s || s->type != StmtType::FUNC)
 			continue;
@@ -2425,6 +2498,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		funcDef += "    __y_stack_check();\n";
 		funcDef += "    auto current_env = std::make_shared<Env>();\n";
 		funcDef += "    current_env->parent = y_transpile_globals;\n";
+		if (programHasDelete)
+			funcDef += "    __YEnvReg _envreg(current_env);\n";
 
 		analyzeFunction(func);
 		funcDepth++;
@@ -2616,9 +2691,22 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "}, y_transpile_globals);\n";
 		break;
 	}
-	case StmtType::DELETE:
-		unsupportedAt("delete", s->line, s->col);
+	case StmtType::DELETE: { // `delete x` / `delete xs[i]` / `delete obj.f`: the VM's own instructions
+		auto d = static_cast<DeleteStmt *>(s);
+		std::string del = newOp("OP_DELETE", 1, "", "", s->line, s->col);
+		if (auto v = dynamic_cast<VarExpr *>(d->target)) {
+			output += "    __y_delete(" + del + ", __y_make_ref(current_env, " + cppStr(v->name) + "));\n";
+		} else if (auto ix = dynamic_cast<IndexExpr *>(d->target)) { // the same as pop(i) / pop(k)
+			std::string op = newOp("OP_INVOKE", 2, "__delete__", "1", s->line, s->col);
+			output += "    __y_invoke(" + op + ", __y_val(" + transpileExpr(ix->base) + "), {__y_val(" + transpileExpr(ix->index) + ")});\n";
+		} else if (auto g = dynamic_cast<GetExpr *>(d->target)) { // the field must exist (the \x01 mark)
+			std::string ref = newOp("OP_REF_PROPERTY", 1, "\x01" + g->name, "", s->line, s->col);
+			output += "    __y_delete(" + del + ", __y_get_prop(" + ref + ", __y_val(" + transpileExpr(g->object) + ")));\n";
+		} else {
+			output += "    throw SyntaxError(\"Can only delete variables or indices\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
+		}
 		break;
+	}
 	default:
 		unsupportedAt("this statement", s->line, s->col);
 		output += "    // Unimplemented Stmt type: " + to_string((int)s->type) + "\n";
@@ -2729,6 +2817,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	funcDef += "    __y_stack_check();\n";
 	funcDef += "    auto current_env = std::make_shared<Env>();\n";
 	funcDef += "    current_env->parent = y_transpile_globals;\n";
+	if (programHasDelete)
+		funcDef += "    __YEnvReg _envreg(current_env);\n";
 	for (size_t i = 0; i < params.size(); i++) {
 		const auto &p = params[i];
 		const std::string &pType = info.paramTypeStrs[i];
@@ -2988,6 +3078,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 		}
 	}
 
+	ss << "    runExitDestructors();\n"; // objects still alive get their __destruct__, oldest first, before the program ends
 	ss << "    } catch (...) {\n";
 	ss << "        return __y_report_uncaught();\n";
 	ss << "    }\n";

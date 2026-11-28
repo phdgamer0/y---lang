@@ -166,6 +166,7 @@ struct CppTranspiler {
 	std::string classOwner = "nullptr"; // C++ expression: the ClassObject* variable of the class being emitted
 	int methodDepth = 0;					// funcDepth inside the method body; a lambda in it is deeper and has no class
 	int opCounter = 0;
+	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
 	std::string newOp(const char *opcode, int nargs, const std::string &name, const std::string &imm, int line, int col, const std::string &spec = "");

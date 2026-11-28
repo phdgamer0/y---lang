@@ -132,6 +132,7 @@ inline std::string __y_script_name = "program.ymm"; // set by the generated main
 // same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
     LangError e = __y_current_error();
+    try { runExitDestructors(); } catch (...) {} // an error escaping the program still destroys the survivors (as the VM does)
     std::cout.flush();
     renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
     std::cerr << "Program crashed: error code " << e.code << ", process exit status 1\n";
@@ -742,14 +743,43 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
 }
 
 // --- Scope Restoration ---
+// the Envs of the calls and blocks that are running: `delete` scrubs the other references to a deleted object from them
+inline std::vector<Env*> __y_live_envs;
+// A call or block ends: its locals die in the order they were made (the VM pops its stack slots that way; an Env
+// would free them in hash order), so the destructors run in that order. Heap objects are listed newest first.
+inline bool __y_has_destructors = false; // some class has a __destruct__
+inline void __y_release_env(Env *e) {
+    if (!__y_has_destructors || e->vars.size() < 2) return;
+    std::unordered_map<HeapObject *, Var *> want;
+    bool anyDtor = false;
+    for (auto &kv : e->vars) {
+        Var &v = kv.second;
+        if (v.alias || !v.value.ref || v.value.type == ValueType::REFERENCE) continue;
+        want[v.value.ref.get()] = &v;
+        if (v.value.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.value.ref.get())->needsDestruct) anyDtor = true;
+    }
+    if (!anyDtor || want.size() < 2) return;
+    std::vector<Var *> newestFirst;
+    for (HeapObject *h = gc_head; h && newestFirst.size() < want.size(); h = h->gc_next) {
+        auto it = want.find(h);
+        if (it != want.end()) newestFirst.push_back(it->second);
+    }
+    for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) (*it)->value = Value::None();
+}
+struct __YEnvReg {
+    Env *env;
+    explicit __YEnvReg(const std::shared_ptr<Env>& e) : env(e.get()) { __y_live_envs.push_back(env); }
+    ~__YEnvReg() { __y_release_env(env); __y_live_envs.pop_back(); }
+};
 struct EnvRestorer {
     std::shared_ptr<Env>& current_env;
     std::shared_ptr<Env> previous_env;
     EnvRestorer(std::shared_ptr<Env>& ce) : current_env(ce), previous_env(ce) {
         current_env = std::make_shared<Env>();
         current_env->parent = previous_env;
+        __y_live_envs.push_back(current_env.get());
     }
-    ~EnvRestorer() { current_env = previous_env; }
+    ~EnvRestorer() { __y_release_env(current_env.get()); __y_live_envs.pop_back(); current_env = previous_env; }
 };
 
 // --- Globals & Method Dispatch ---
@@ -842,8 +872,8 @@ struct __YOp {
     void build() {
         auto *ch = new Chunk();
         if (spread()) nargs = 2; // [receiver, list] for OP_INVOKE, [list, callee] for OP_CALL
-        for (int i = 0; i < nargs; i++) {
-            ch->write(OpCode::OP_GET_LOCAL, line, col);
+        for (int i = 0; i < nargs; i++) { // (OP_DELETE takes a reference: OP_GET_LOCAL would hand it the value it points at)
+            ch->write(op == OpCode::OP_DELETE ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, line, col);
             ch->write((uint8_t)(2 + i), line, col);
         }
         if (spread()) {
@@ -1095,6 +1125,19 @@ inline bool __y_ref_hook(const Value &v, Value &out) {
     }
     return false;
 }
+// `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
+// references it can reach (globals, its stacks); the Envs of running calls and blocks are reached here.
+inline void __y_delete(__YOp &del, const Value &ref) {
+    Value target = ref;
+    while (target.type == ValueType::REFERENCE && target.get_ptr_safe()) target = *target.get_ptr_safe();
+    del(ref);
+    if (target.type == ValueType::INSTANCE && target.ref.use_count() > 1) {
+        gcKillTarget = target.ref.get();
+        transpiled_vm.markEnv(y_transpile_globals.get());
+        for (Env *e : __y_live_envs) transpiled_vm.markEnv(e);
+        gcKillTarget = nullptr;
+    }
+}
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
@@ -1175,6 +1218,7 @@ inline void __y_class_field(const Value &cls, const Value &value, int flags, con
     }, line, col, spec, name);
 }
 inline void __y_class_method(const Value &cls, const Value &fn, int access, int line, int col) {
+    if (static_cast<FunctionObject *>(fn.ref.get())->name == "__destruct__") __y_has_destructors = true;
     __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
 }
 inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value()> dflt = nullptr, const char *spec = "") {
