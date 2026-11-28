@@ -1,0 +1,23 @@
+define class A: {
+   #public:
+      define function __construct__(): { let self.x = 3 }
+      define function get(): { return self.x }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+   #private:
+   #protected:
+}
+define class C: inherits B: {
+   #public:
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = C()
+   let t = 0
+   for i in 0..3000000 do: { t = t + p.get() }
+   println(t)
+}

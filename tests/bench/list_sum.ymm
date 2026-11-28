@@ -1,0 +1,7 @@
+define function main(): {
+   let xs = []
+   for i in range(2000000) do: { xs.append(i) }
+   let s = 0
+   for i in range(2000000) do: { s = s + xs[i] }
+   println(s)
+}

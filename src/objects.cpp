@@ -722,6 +722,7 @@ Value BigIntObject::pow(Value a, Value b) {
 	}
 
 bool ClassObject::computeMRO() {
+		g_classEpoch++;
 		mro.clear();
 		mro.push_back(this);
 		std::vector<std::vector<ClassObject *>> lists;
@@ -1081,6 +1082,11 @@ void DictObject::refreshModuleAll() {
 }
 
 std::size_t ValueHash::operator()(const Value &v) const {
+	// scalars and strings cannot nest: skip the depth guard (same hash values as the general path below)
+	if (v.type == ValueType::INT)
+		return std::hash<long long>{}(v.iVal) + 0x9e3779b9;
+	if (v.type == ValueType::STRING && v.ref)
+		return std::hash<string>{}(static_cast<StringObject *>(v.ref.get())->value) + 0x9e3779b9;
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
 	static thread_local int depth = 0;
 	struct DepthGuard {
@@ -1969,6 +1975,30 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_SPREAD_ARG";
 	case OpCode::OP_SPREAD_EXPAND:
 		return "OP_SPREAD_EXPAND";
+	case OpCode::OP_Q_GET2:
+		return "OP_Q_GET2";
+	case OpCode::OP_Q_LL_BIN:
+		return "OP_Q_LL_BIN";
+	case OpCode::OP_Q_LK_BIN:
+		return "OP_Q_LK_BIN";
+	case OpCode::OP_Q_LL_CMPJ:
+		return "OP_Q_LL_CMPJ";
+	case OpCode::OP_Q_LK_CMPJ:
+		return "OP_Q_LK_CMPJ";
+	case OpCode::OP_Q_CMPJ:
+		return "OP_Q_CMPJ";
+	case OpCode::OP_Q_BIN_SC_SLP:
+		return "OP_Q_BIN_SC_SLP";
+	case OpCode::OP_Q_BIN_SC_CT_SLP:
+		return "OP_Q_BIN_SC_CT_SLP";
+	case OpCode::OP_Q_SC_SLP:
+		return "OP_Q_SC_SLP";
+	case OpCode::OP_Q_SC_CT_SLP:
+		return "OP_Q_SC_CT_SLP";
+	case OpCode::OP_Q_POP_LOOP:
+		return "OP_Q_POP_LOOP";
+	case OpCode::OP_Q_GETVAR_CALL:
+		return "OP_Q_GETVAR_CALL";
 	default:
 		return "UNKNOWN";
 	}

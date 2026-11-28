@@ -86,6 +86,78 @@ static Value freshConstant(const Value &c) {
 	}
 }
 
+
+// ---- fused (quickened) instructions: int/float fast paths; false means "take the plain instruction sequence" ----
+struct QRes {
+	ValueType type;
+	union {
+		long long i;
+		double f;
+		bool b;
+	};
+};
+static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
+	if (a.type == ValueType::INT && b.type == ValueType::INT) {
+		const long long x = a.iVal, y = b.iVal;
+		long long res;
+		r.type = ValueType::INT;
+		switch ((OpCode)op) {
+		case OpCode::OP_ADD:
+			if (__builtin_add_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_SUB:
+			if (__builtin_sub_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_MUL:
+			if (__builtin_mul_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_MOD: {
+			if (y == 0 || y == -1) return false;
+			if (x >= 0 && y > 0 && ((unsigned long long)(x | y) >> 32) == 0) { // 32-bit division is several times faster than idiv r64
+				r.i = (long long)((uint32_t)x % (uint32_t)y);
+				return true;
+			}
+			long long m = x % y;
+			r.i = (m != 0 && ((m ^ y) < 0)) ? m + y : m; // floored, like OP_MOD
+			return true;
+		}
+		default: break;
+		}
+		r.type = ValueType::BOOL;
+		switch ((OpCode)op) {
+		case OpCode::OP_LT: r.b = x < y; return true;
+		case OpCode::OP_LTE: r.b = x <= y; return true;
+		case OpCode::OP_GT: r.b = x > y; return true;
+		case OpCode::OP_GTE: r.b = x >= y; return true;
+		case OpCode::OP_STRICT_EQ: r.b = x == y; return true;
+		case OpCode::OP_STRICT_NEQ: r.b = !(x == y); return true;
+		default: return false;
+		}
+	}
+	if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) {
+		const double x = a.fVal, y = b.fVal;
+		r.type = ValueType::FLOAT;
+		switch ((OpCode)op) {
+		case OpCode::OP_ADD: r.f = x + y; return true;
+		case OpCode::OP_SUB: r.f = x - y; return true;
+		case OpCode::OP_MUL: r.f = x * y; return true;
+		default: break;
+		}
+		r.type = ValueType::BOOL;
+		switch ((OpCode)op) {
+		case OpCode::OP_LT: r.b = x < y; return true;
+		case OpCode::OP_LTE: r.b = x <= y; return true;
+		case OpCode::OP_GT: r.b = x > y; return true;
+		case OpCode::OP_GTE: r.b = x >= y; return true;
+		case OpCode::OP_STRICT_EQ: r.b = x == y; return true;
+		case OpCode::OP_STRICT_NEQ: r.b = !(x == y); return true;
+		default: return false;
+		}
+	}
+	return false;
+}
+void quickenChunk(Chunk &c); // vm_ops.cpp
+
 // a string literal stored in a container must not stay the shared constant: in-place string methods would work on a throw-away copy
 static Value ownString(Value v) {
 	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {
@@ -197,6 +269,33 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::fu
 	return {true, Value::List(out)};
 }
 
+#ifdef YLANG_OPSTATS
+#include <cstdio>
+#include <cstdlib>
+static unsigned long long g_pairHits[256][256], g_tripleHits;
+static unsigned g_prevOp = 0;
+static void opStatDump() {
+	struct E { unsigned long long n; unsigned a, b; };
+	std::vector<E> v;
+	unsigned long long total = 0;
+	for (unsigned a = 0; a < 256; a++)
+		for (unsigned b = 0; b < 256; b++)
+			if (g_pairHits[a][b]) {
+				v.push_back({g_pairHits[a][b], a, b});
+				total += g_pairHits[a][b];
+			}
+	std::sort(v.begin(), v.end(), [](const E &x, const E &y) { return x.n > y.n; });
+	fprintf(stderr, "OPSTATS total %llu\n", total);
+	for (size_t i = 0; i < v.size() && i < 25; i++)
+		fprintf(stderr, "%5.1f%% %s -> %s\n", 100.0 * v[i].n / total, OpCodeToString((OpCode)v[i].a).c_str(), OpCodeToString((OpCode)v[i].b).c_str());
+}
+void opStatHit(unsigned op) {
+	static bool reg = (atexit(opStatDump), true);
+	(void)reg;
+	g_pairHits[g_prevOp][op]++;
+	g_prevOp = op;
+}
+#endif
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
 	static thread_local int runDepth = 0;
@@ -206,6 +305,9 @@ void VM::run(Chunk &chunk) {
 		RunDepthGuard() { runDepth++; }
 		~RunDepthGuard() { runDepth--; }
 	} runDepthGuard;
+#ifdef USE_COMPUTED_GOTOS
+	quickenChunk(chunk);
+#endif
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
 	mainFrame.ip = chunk.code.data();
@@ -245,6 +347,47 @@ void VM::run(Chunk &chunk) {
 		callValue(callee, argCount, l, c);
 		ip = this->ip;
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
+	};
+	// positional call of a plain function: bind the arguments where they lie on the stack and enter it (false: nothing done, take the general path)
+	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) -> bool {
+		if (fn->plainCall < 0) {
+			fn->plainCall = 1;
+			for (const ParamSpec &p : fn->params)
+				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
+					fn->plainCall = 0;
+		}
+		const size_t base = stack.size() - argCount;
+		if (!fn->plainCall || fn->isCached || (size_t)argCount != fn->params.size() || (fn->owner && argCount >= 2 && stack[base + 1].type != ValueType::CLASS))
+			return false;
+		for (int i = 0; i < argCount; i++) {
+			const Value &a = stack[base + i];
+			const ValueType pt = fn->params[i].type;
+			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt))
+				return false;
+		}
+		for (int i = 0; i < argCount; i++) {
+			Value &a = stack[base + i];
+			const ParamSpec &p = fn->params[i];
+			if (p.mode == CopyMode::SHALLOW && a.ref)
+				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+			if (p.isConst)
+				a.isConst = true;
+			if (p.type != ValueType::NOTYPE)
+				a.isLocked = true;
+		}
+		if (frame)
+			frame->ip = retIp;
+		frames.emplace_back();
+		CallFrame &nf = frames.back();
+		nf.function = fn;
+		nf.ip = fn->chunk->code.data();
+		nf.basePointer = (int)base;
+		if (anyModuleLoaded)
+			switchGlobals(*this, fn, nf);
+		frame = &nf;
+		ip = nf.ip;
+		currentChunk = fn->chunk;
+		return true;
 	};
 	LazyPos line{instrStart, currentChunk, false}, col{instrStart, currentChunk, true};
 #ifdef USE_COMPUTED_GOTOS
@@ -309,7 +452,10 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT};
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT,
+		// quickened instructions (same order as the OpCode enum)
+		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
+		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -317,8 +463,9 @@ void VM::run(Chunk &chunk) {
 			ClassObject *clsA = instanceA->klass;
 			ClassObject::MethodInfo *methodA = nullptr;
 			for (auto *ancestor : clsA->mro) {
-				if (ancestor->methods.count(leftOp)) {
-					methodA = &ancestor->methods[leftOp];
+				auto mit = ancestor->methods.find(leftOp);
+				if (mit != ancestor->methods.end()) {
+					methodA = &mit->second;
 					break;
 				}
 			}
@@ -326,8 +473,7 @@ void VM::run(Chunk &chunk) {
 				stack.push_back(a);
 				Value objVal;
 				objVal.type = ValueType::CLASS;
-				objVal.ref =
-					std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
+				objVal.ref = borrowRef(clsA);
 				stack.push_back(objVal);
 				stack.push_back(b);
 				callSynced(methodA->func, 3, line, col);
@@ -339,8 +485,9 @@ void VM::run(Chunk &chunk) {
 			ClassObject *clsB = instanceB->klass;
 			ClassObject::MethodInfo *methodB = nullptr;
 			for (auto *ancestor : clsB->mro) {
-				if (ancestor->methods.count(rightOp)) {
-					methodB = &ancestor->methods[rightOp];
+				auto mit = ancestor->methods.find(rightOp);
+				if (mit != ancestor->methods.end()) {
+					methodB = &mit->second;
 					break;
 				}
 			}
@@ -348,8 +495,7 @@ void VM::run(Chunk &chunk) {
 				stack.push_back(b);
 				Value objVal;
 				objVal.type = ValueType::CLASS;
-				objVal.ref =
-					std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
+				objVal.ref = borrowRef(clsB);
 				stack.push_back(objVal);
 				stack.push_back(a);
 				callSynced(methodB->func, 3, line, col);
@@ -366,6 +512,13 @@ void VM::run(Chunk &chunk) {
 		if (access == AccessLevel::PRIVATE)
 			return callerCls == decl;
 		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
+	};
+	// the per-name-constant cache entry of the running chunk (lazily sized)
+	auto attrCacheOf = [&](uint8_t nameIdx) -> Chunk::AttrCache & {
+		auto &ac = currentChunk->attrCache;
+		if (ac.size() < currentChunk->constants.size())
+			ac.resize(currentChunk->constants.size());
+		return ac[nameIdx];
 	};
 	auto checkFieldAccess = [&](ClassObject *targetClass, const string &name, int line, int col) {
 		ClassObject *first = nullptr;
@@ -715,6 +868,7 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
+						g_classEpoch++; // inline attribute caches of every site are stale now
 						if (isReflectionName(func->name) || func->name == "__super__")
 							throw NameError("'" + func->name + "' is a reserved name (it reads the class's reflection property) and cannot be a method of '" + cls->name + "'", line, col);
 						if (cls->methods.count(func->name) && cls->methods[func->name].func.type != ValueType::NATIVE_FUNCTION) { // same parameter list twice: say so now, not at the first call
@@ -766,7 +920,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_GET_PROPERTY) : {
 					{
 						uint8_t nameIdx = *ip++;
-						string name = currentChunk->constants[nameIdx].asString();
+						const string &name = currentChunk->constants[nameIdx].asString();
 						Value obj = pop();
 						// a property read off a const object is const too (same frame: not a getter call)
 						const bool objConst = isConstView(obj);
@@ -811,7 +965,7 @@ void VM::run(Chunk &chunk) {
 								DISPATCH();
 							}
 						}
-						if (!userDefined && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
+						if (!userDefined && name[0] == '_' && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
 							 name == "__function_count__" || name == "__var_reverse_pairs__" ||
 							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__")) {
 							ClassObject *cls = nullptr;
@@ -932,9 +1086,19 @@ void VM::run(Chunk &chunk) {
 							if (obj.type == ValueType::INSTANCE) {
 								auto *instance =
 									static_cast<InstanceObject *>(obj.ref.get());
-								checkFieldAccess(instance->klass, name, line, col);
-								if (instance->fields.count(name))
-									stack.push_back(instance->fields[name]);
+								{
+									auto &slot = attrCacheOf(nameIdx).get;
+									ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+									if (slot.cls != instance->klass || slot.epoch != g_classEpoch || slot.caller != callerCls) {
+										checkFieldAccess(instance->klass, name, line, col); // throws: nothing is cached
+										slot.cls = instance->klass;
+										slot.caller = callerCls;
+										slot.epoch = g_classEpoch;
+									}
+								}
+								auto fieldIt = instance->fields.find(name);
+								if (fieldIt != instance->fields.end())
+									stack.push_back(fieldIt->second);
 								else {
 									ClassObject *cls = instance->klass;
 									bool found = false;
@@ -1103,7 +1267,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_SET_PROPERTY) : {
 					{
 						uint8_t nameIdx = *ip++;
-						string name = currentChunk->constants[nameIdx].asString();
+						const string &name = currentChunk->constants[nameIdx].asString();
 						uint8_t accessByte = *ip++;
 						// low 2 bits: access; 4 const, 8 `:=` / typed; 16: a `let` declaration (else a plain assignment)
 						AccessLevel access = (AccessLevel)(accessByte & 3);
@@ -1126,19 +1290,50 @@ void VM::run(Chunk &chunk) {
 								lifeline = obj.ref;
 						}
 						if (obj.type == ValueType::INSTANCE) {
+							do { // (break: the cached fast store below)
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
 								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + instance->klass->name + "'", line, col);
-							checkFieldAccess(instance->klass, name, line, col);
+							auto &slot = attrCacheOf(nameIdx).set;
+							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
+							if (!cached)
+								checkFieldAccess(instance->klass, name, line, col);
+							if (!isDecl && cached && slot.flags == 0 && !slot.hasSpec && !(accessByte & 8) && val.type != ValueType::REFERENCE) {
+								// plain store over an existing field of the same type: no const, lock or declared-type rule can fire
+								auto old = instance->fields.find(name);
+								if (old != instance->fields.end() && old->second.type == val.type) {
+									val.isLocked = old->second.isLocked;
+									old->second = val;
+									break;
+								}
+							}
+							if (!isDecl && !cached) {
+								slot.cls = instance->klass;
+								slot.caller = callerCls;
+								slot.epoch = g_classEpoch;
+								slot.flags = fieldFlagsOf(instance->klass, name);
+								slot.hasSpec = fieldSpecOf(instance->klass, name) != nullptr;
+							}
 							if (isDecl) { // the declaring class fixes access, const and lock; later assignments never change them
 								ClassObject *declCls = frame->function && frame->function->owner ? frame->function->owner : instance->klass;
-								if (!declCls->fieldAccess.count(name)) // access is fixed by the first declaration; a later untagged `let self.x` keeps it
+								if (!declCls->fieldAccess.count(name)) { // access is fixed by the first declaration; a later untagged `let self.x` keeps it
 									declCls->fieldAccess[name] = access;
-								declCls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
-								if (auto sp = declSpec(name))
+									g_classEpoch++;
+								}
+								{
+									uint8_t newFlags = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+									auto fl = declCls->fieldFlags.find(name);
+									if (fl == declCls->fieldFlags.end() || fl->second != newFlags) {
+										declCls->fieldFlags[name] = newFlags;
+										g_classEpoch++;
+									}
+								}
+								if (auto sp = declSpec(name)) {
 									declCls->fieldSpecs[name] = sp;
-								else
-									declCls->fieldSpecs.erase(name);
+									g_classEpoch++;
+								} else if (declCls->fieldSpecs.erase(name))
+									g_classEpoch++;
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))
@@ -1156,6 +1351,7 @@ void VM::run(Chunk &chunk) {
 							if (val.type == ValueType::REFERENCE)
 								checkRefLoop(val, &instance->fields[name], line, col);
 							instance->fields[name] = val;
+							} while (false);
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
 							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
@@ -1163,6 +1359,8 @@ void VM::run(Chunk &chunk) {
 							auto old = cls->staticFields.find(name);
 							if (old != cls->staticFields.end() && old->second.isConst)
 								throw ConstError("Cannot assign to const field '" + cls->name + "." + name + "'", line, col);
+							if (isDecl || old == cls->staticFields.end())
+								g_classEpoch++;
 							if (isDecl) {
 								cls->fieldAccess[name] = access;
 								cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
@@ -1280,6 +1478,7 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						if (cls->staticFields.count(name))
 							throw NameError("'" + name + "' is declared twice in class '" + cls->name + "'", line, col).help("remove one declaration, or give them different names");
+						g_classEpoch++;
 						cls->fieldAccess[name] = access;
 						if (accessByte & 12)
 							cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
@@ -1347,7 +1546,11 @@ void VM::run(Chunk &chunk) {
 								line, col);
 						uint8_t argCount = *ip++;
 						Value callee = pop();
-						if (callee.type == ValueType::NATIVE_FUNCTION) {
+						bool calledInline = false;
+						if (callee.type == ValueType::FUNCTION)
+							calledInline = inlineCall(static_cast<FunctionObject *>(callee.ref.get()), argCount, ip);
+						if (calledInline) {
+						} else if (callee.type == ValueType::NATIVE_FUNCTION) {
 							vector<Value> args(stack.end() - argCount, stack.end());
 							stack.erase(stack.end() - argCount, stack.end());
 							auto native =
@@ -3379,6 +3582,45 @@ void VM::run(Chunk &chunk) {
 							stepCount = 0;
 							indexVal.iVal = 0;
 						}
+						if (count == 1 && !(refMask & 1)) { // one loop variable over a range or a list: the same steps as below, without the temporary vector
+							Value &one = stack[stack.size() - 2];
+							if (one.type == ValueType::RANGE) {
+								auto *r = static_cast<RangeObject *>(one.ref.get());
+								double current = r->start + (r->step * stepCount);
+								bool inBounds = (r->step > 0)
+														 ? (r->endInclusive ? current <= r->end : current < r->end)
+														 : (r->endInclusive ? current >= r->end : current > r->end);
+								if (!inBounds) {
+									ip = jumpOffsetAddr + 2 + offset;
+									DISPATCH();
+								}
+								Value v = r->isFloat ? Value::Float(current) : Value::Int((long long)current);
+								if (constMask & 1)
+									v.isConst = true;
+								indexVal.iVal++; // before the push: it may move the stack
+								stack.push_back(std::move(v));
+								DISPATCH();
+							}
+							if (one.type == ValueType::LIST) {
+								auto *list = static_cast<ListObject *>(one.ref.get());
+								if (stepCount >= (long long)list->elements.size()) {
+									ip = jumpOffsetAddr + 2 + offset;
+									DISPATCH();
+								}
+								Value v = list->elements[stepCount];
+								if (!(refMask & 0x80) && v.type != ValueType::REFERENCE) {
+									if (v.ref)
+										v = shallowCopy(v);
+									v.isLocked = false;
+									v.isConst = false;
+								}
+								if (constMask & 1)
+									v.isConst = true;
+								indexVal.iVal++;
+								stack.push_back(std::move(v));
+								DISPATCH();
+							}
+						}
 						bool valid = true;
 						vector<Value> nextValues;
 						for (int i = 0; i < count; i++) {
@@ -3993,13 +4235,13 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t nameIdx = *ip++;
 						uint8_t argCount = *ip++;
-						string methodName = currentChunk->constants[nameIdx].asString();
+						const string &methodName = currentChunk->constants[nameIdx].asString();
 						Value receiver = stack[stack.size() - 1 - argCount];
 						bool shouldDispatch = false;
 
 						if (receiver.type == ValueType::DICT && static_cast<DictObject *>(receiver.ref.get())->isModule) {
 							auto &members = static_cast<DictObject *>(receiver.ref.get())->items;
-							auto member = members.find(Value::String(methodName));
+							auto member = members.find(currentChunk->constants[nameIdx]); // the name constant is already a string Value
 							if (member != members.end()) {
 								Value callee = member->second;
 								stack.erase(stack.end() - 1 - argCount);
@@ -4035,8 +4277,9 @@ void VM::run(Chunk &chunk) {
 
 							if (receiver.type == ValueType::INSTANCE) {
 								auto *inst = static_cast<InstanceObject *>(receiver.ref.get());
-								if (inst->fields.count(methodName)) {
-									Value dynamicMethod = inst->fields[methodName];
+								auto dynIt = inst->fields.empty() ? inst->fields.end() : inst->fields.find(methodName);
+								if (dynIt != inst->fields.end()) {
+									Value dynamicMethod = dynIt->second;
 									{
 										Value shown = dynamicMethod.type == ValueType::REFERENCE && dynamicMethod.get_ptr_safe() ? *dynamicMethod.get_ptr_safe() : dynamicMethod;
 										switch (shown.type) {
@@ -4058,26 +4301,41 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 
+							auto &slot = attrCacheOf(nameIdx).invoke;
+							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							bool siteHit = false;
 							if (!shouldDispatch) {
-								for (auto *ancestor : startClass->mro) {
-									if (ancestor->methods.count(methodName)) {
-										methodOwner = ancestor;
-										methodInfo = &ancestor->methods[methodName];
-										break;
+								if (slot.cls == startClass && slot.epoch == g_classEpoch && slot.caller == callerCls) {
+									methodOwner = slot.owner; // found and access-checked in this state of the classes
+									methodInfo = slot.method; // null: a static field of methodOwner holds the callable
+									siteHit = true;
+								} else {
+									for (auto *ancestor : startClass->mro) {
+										auto mit = ancestor->methods.find(methodName);
+										if (mit != ancestor->methods.end()) {
+											methodOwner = ancestor;
+											methodInfo = &mit->second;
+											break;
+										}
 									}
 								}
 
-								if (!methodOwner || !methodInfo) {
+								if (!methodInfo) {
 									bool foundStatic = false;
 									for (auto *ancestor : startClass->mro) {
-										if (ancestor->staticFields.count(methodName)) {
-											Value staticCallable = ancestor->staticFields[methodName];
-											vector<Value> tempArgs(argCount);
-											for (int i = argCount - 1; i >= 0; i--)
-												tempArgs[i] = pop();
-											pop();
-											for (const auto &v : tempArgs)
-												stack.push_back(v);
+										if (siteHit ? ancestor == methodOwner : ancestor->staticFields.count(methodName) != 0) {
+											auto sfIt = ancestor->staticFields.find(methodName);
+											if (sfIt == ancestor->staticFields.end())
+												continue;
+											if (!siteHit) {
+												slot.cls = startClass;
+												slot.caller = callerCls;
+												slot.epoch = g_classEpoch;
+												slot.owner = ancestor;
+												slot.method = nullptr;
+											}
+											Value staticCallable = sfIt->second;
+											stack.erase(stack.end() - 1 - argCount);
 											callSynced(staticCallable, argCount, line, col);
 											foundStatic = true;
 											shouldDispatch = true;
@@ -4094,28 +4352,30 @@ void VM::run(Chunk &chunk) {
 								}
 
 								if (!shouldDispatch) {
-									if (methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
+									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
 										bool priv = methodInfo->access == AccessLevel::PRIVATE;
 										throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " method '" + methodName + "' of '" + methodOwner->name + "'", line, col)
 											.help(priv ? "a private method can only be called by methods of '" + methodOwner->name + "'"
 														  : "a protected method can only be called by '" + methodOwner->name + "' and its subclasses");
 									}
 
+									if (!siteHit) {
+										slot.cls = startClass;
+										slot.caller = callerCls;
+										slot.epoch = g_classEpoch;
+										slot.owner = methodOwner;
+										slot.method = methodInfo;
+									}
 									methodToCall = methodInfo->func;
 									objVal.type = ValueType::CLASS;
 									// a native method sees the class it was called on (Color.names() lists Color, not Enum)
 									// obj: the class the call was made on (the instance's real class for super())
 									ClassObject *objClass = receiver.type == ValueType::SUPER ? static_cast<SuperObject *>(receiver.ref.get())->objClass : startClass;
-									objVal.ref = std::shared_ptr<HeapObject>(objClass, [](HeapObject *) {});
+									objVal.ref = borrowRef(objClass);
 
-									vector<Value> args(argCount);
-									for (int i = argCount - 1; i >= 0; i--)
-										args[i] = pop();
-									pop();
-									stack.push_back(selfVal);
-									stack.push_back(objVal);
-									for (const auto &v : args)
-										stack.push_back(v);
+									// [receiver, args...] becomes [self, obj, args...] in place
+									stack[stack.size() - 1 - argCount] = selfVal;
+									stack.insert(stack.end() - argCount, objVal);
 
 									callSynced(methodToCall, argCount + 2, line, col);
 									shouldDispatch = true;
@@ -4246,6 +4506,12 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t specIdx = *ip++;
 						uint8_t nameIdx = *ip++;
+						{ // a scalar that already has the declared type: nothing to check, widen or attach (and no message to build)
+							const TypeSpec &ts = *currentChunk->typeSpecs[specIdx];
+							ValueType vt = stack.back().type;
+							if (vt == ts.base && (vt == ValueType::INT || vt == ValueType::FLOAT || vt == ValueType::BOOL || vt == ValueType::STRING) && ts.isPlain() && !ts.isRef)
+								DISPATCH();
+						}
 						enforceType(stack.back(), currentChunk->typeSpecs[specIdx],
 							"'" + currentChunk->constants[nameIdx].asString() + "'", line, col);
 					}
@@ -4474,8 +4740,11 @@ void VM::run(Chunk &chunk) {
 							}
 							FunctionObject *func = frame->function;
 							if (func) {
-								if (func->name == magic_methods_to_string(
-															Magic_Methods::__construct__)) {
+								if (func->isCtor < 0) {
+									static const string ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+									func->isCtor = func->name == ctorName;
+								}
+								if (func->isCtor) {
 									result = stack[frame->basePointer];
 								} else {
 									if (result.type == ValueType::NOTYPE) {
@@ -4620,8 +4889,8 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								stack.resize(returnSlot);
-								stack.push_back(result);
+								stack.resize(returnSlot); // destroys the locals oldest first: __destruct__ order is observable
+								stack.push_back(std::move(result));
 							}
 						}
 					}
@@ -4632,6 +4901,204 @@ void VM::run(Chunk &chunk) {
 						raisePendingWarning(); // a local's destructor failed as the function returned
 					DISPATCH();
 				}
+#ifdef USE_COMPUTED_GOTOS
+				// ---- quickened instructions. ip is just past the first opcode byte; the operands are those of the original sequence. ----
+#define QFALLBACK()                                                                                                   \
+	do {                                                                                                               \
+		instruction = static_cast<OpCode>(currentChunk->quickOrig[instrStart - currentChunk->code.data()]);            \
+		goto *dispatch_table[static_cast<size_t>(instruction)];                                                         \
+	} while (false)
+#define QPUSH(r)                                  \
+	do {                                           \
+		Value &t_ = stack.emplace_back();           \
+		t_.type = (r).type;                         \
+		if ((r).type == ValueType::INT) t_.iVal = (r).i; \
+		else if ((r).type == ValueType::FLOAT) t_.fVal = (r).f; \
+		else t_.bVal = (r).b;                       \
+	} while (false)
+#define QKILL_TEMP(idx) \
+	do {                 \
+		StackLife &L_ = *stackLife; \
+		if (L_.any && (idx) < L_.gen.size()) L_.gen[idx] = 0; \
+	} while (false)
+				OP(OP_Q_GET2) : {
+					{
+						const Value &x = stack[frame->basePointer + ip[0]];
+						const Value &y = stack[frame->basePointer + ip[2]];
+						if (x.type == ValueType::REFERENCE || y.type == ValueType::REFERENCE || (isCTLE && (x.type == ValueType::NOTYPE || y.type == ValueType::NOTYPE)))
+							QFALLBACK();
+						push(x);
+						push(y);
+						ip += 3;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LL_BIN) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], stack[frame->basePointer + ip[2]], r))
+							QFALLBACK();
+						QPUSH(r);
+						ip += 4;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LK_BIN) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], currentChunk->constants[ip[2]], r))
+							QFALLBACK();
+						QPUSH(r);
+						ip += 4;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LL_CMPJ) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], stack[frame->basePointer + ip[2]], r))
+							QFALLBACK();
+						QKILL_TEMP(stack.size());
+						const uint16_t offset = (ip[5] << 8) | ip[6];
+						ip += 7;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LK_CMPJ) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], currentChunk->constants[ip[2]], r))
+							QFALLBACK();
+						QKILL_TEMP(stack.size());
+						const uint16_t offset = (ip[5] << 8) | ip[6];
+						ip += 7;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_CMPJ) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						const uint16_t offset = (ip[1] << 8) | ip[2];
+						ip += 3;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_BIN_SC_SLP) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						Value &slotVal = stack[frame->basePointer + ip[2]];
+						if (slotVal.isConst || slotVal.type != r.type || slotVal.ref)
+							QFALLBACK();
+						if (r.type == ValueType::INT) slotVal.iVal = r.i; else slotVal.fVal = r.f;
+						slotVal.isAddress = false;
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						ip += 3;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_BIN_SC_CT_SLP) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						const TypeSpec &ts = *currentChunk->typeSpecs[ip[2]];
+						Value &slotVal = stack[frame->basePointer + ip[5]];
+						if (r.type != ts.base || !ts.isPlain() || ts.isRef || slotVal.isConst || slotVal.type != r.type || slotVal.ref)
+							QFALLBACK();
+						if (r.type == ValueType::INT) slotVal.iVal = r.i; else slotVal.fVal = r.f;
+						slotVal.isAddress = false;
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						ip += 6;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_SC_SLP) : {
+					{
+						const Value &nv = stack.back();
+						Value &slotVal = stack[frame->basePointer + ip[1]];
+						if (!(nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) || nv.ref || slotVal.isConst || slotVal.type != nv.type || slotVal.ref)
+							QFALLBACK();
+						slotVal.iVal = nv.iVal;
+						slotVal.isAddress = nv.isAddress;
+						QKILL_TEMP(stack.size() - 1);
+						stack.pop_back();
+						ip += 2;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_SC_CT_SLP) : {
+					{
+						const Value &nv = stack.back();
+						const TypeSpec &ts = *currentChunk->typeSpecs[ip[1]];
+						Value &slotVal = stack[frame->basePointer + ip[4]];
+						if (!(nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) || nv.ref || nv.type != ts.base || !ts.isPlain() || ts.isRef ||
+							 slotVal.isConst || slotVal.type != nv.type || slotVal.ref)
+							QFALLBACK();
+						slotVal.iVal = nv.iVal;
+						slotVal.isAddress = nv.isAddress;
+						QKILL_TEMP(stack.size() - 1);
+						stack.pop_back();
+						ip += 5;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_POP_LOOP) : {
+					{
+						if (stack.empty())
+							QFALLBACK();
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
+						const uint16_t offset = (ip[1] << 8) | ip[2];
+						ip += 3;
+						ip -= offset;
+						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
+							gc_collect();
+							gc_alloc_count = 0;
+						}
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_GETVAR_CALL) : {
+					{
+						const uint8_t nameIndex = ip[0];
+						auto &cache = currentChunk->globalCache;
+						if (cache.size() <= nameIndex)
+							cache.resize(currentChunk->constants.size());
+						Chunk::GlobalSlot &slot = cache[nameIndex];
+						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get())
+							QFALLBACK();
+						Var &v = *slot.var;
+						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || frames.size() >= 20000 || stack.size() >= stackLimit)
+							QFALLBACK();
+						if (!inlineCall(static_cast<FunctionObject *>(v.value.ref.get()), ip[2], ip + 3))
+							QFALLBACK();
+					}
+					DISPATCH();
+				}
+#undef QFALLBACK
+#undef QPUSH
+#undef QKILL_TEMP
+#endif
 				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_INCREMENT) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : OP(OP_OMIT) : OP(OP_ASSERT) : {
 					throw InternalError("Optimized or unimplemented OpCode was executed!", line, col);
 					DISPATCH();

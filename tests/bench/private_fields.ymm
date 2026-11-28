@@ -1,0 +1,13 @@
+define class Cn: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function bump(): { self.n = self.n + 1 }
+      define function get(): { return self.n }
+   #private:
+   #protected:
+}
+define function main(): {
+   let c = Cn()
+   for i in 0..3000000 do: { c.bump() }
+   println(c.get())
+}

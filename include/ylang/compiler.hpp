@@ -95,9 +95,17 @@ struct ByteCodeCompiler {
 // 3. Define the jump mechanism!
 #ifdef USE_COMPUTED_GOTOS
 // currentChunk changes only with the frame (calls, returns, catches); the GC runs at loop back-edges and calls
+#ifdef YLANG_OPSTATS
+// dynamic opcode-pair counter (build with -DYLANG_OPSTATS): printed to stderr at exit
+void opStatHit(unsigned op);
+#define OPSTAT_HIT() opStatHit(*ip)
+#else
+#define OPSTAT_HIT() ((void)0)
+#endif
 #define DISPATCH()                                                      \
 	do {                                                                 \
 		RUN_DEBUGGER();                                                   \
+		OPSTAT_HIT();                                                     \
 		instrStart = ip;                                                  \
 		instruction = static_cast<OpCode>(*ip++);                         \
 		goto *dispatch_table[static_cast<size_t>(instruction)];           \

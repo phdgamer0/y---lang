@@ -101,15 +101,24 @@ struct VM {
 		return tempVM.stack.back();
 	}
 	// flatten: the hot pushes inline std::vector::push_back instead of calling it
-	[[gnu::flatten]] inline void push(const Value &v) { stack.push_back(v); }
+	[[gnu::always_inline]] inline void push(const Value &v) { stack.push_back(v); }
 	[[gnu::always_inline]] inline Value pop() {
 		// if (stack.empty()) throw UnderflowError("Stack underflow", 0, 0);
-		Value v = stack.back();
+		Value v = std::move(stack.back());
 		stack.pop_back();
 		return v;
 	}
 };
 
+// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
+inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
+	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
+	if (want && want != vm.globals) {
+		nf.switchedGlobals = true;
+		vm.globalsStack.push_back(std::move(vm.globals));
+		vm.globals = want;
+	}
+}
 std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 // only classes and objects have the reflection properties (__parents__, __mro__, ...)
 bool isReflectionName(const std::string &name);
@@ -117,8 +126,8 @@ void initErrorFields(InstanceObject *inst);
 // list(obj) for an object with __traverse__ (a list/tuple/string, or an iterator object driven through __advance__(step))
 std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver, int l, int c);
 bool setOrder(const Value &a, const Value &b, int mode, bool &res);
-bool orderLess(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
-bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
+bool orderLess(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
+bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);

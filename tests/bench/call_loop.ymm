@@ -1,0 +1,6 @@
+define function add(a, b): { return a + b }
+define function main(): {
+   let t = 0
+   for i in range(5000000) do: { t = add(t, i) }
+   println(t)
+}

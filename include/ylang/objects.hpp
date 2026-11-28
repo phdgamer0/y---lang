@@ -506,6 +506,11 @@ struct ErrorObject : HeapObject {
 			col(c) {}
 	string toString() const { return errType + ": " + message; }
 };
+// bumped whenever any class changes shape (method/field declared or replaced, MRO recomputed, class freed):
+// per-site attribute caches remember the epoch they were filled in and are dead once it moves
+inline uint64_t g_classEpoch = 1;
+// a Value::ref that points at an object owned elsewhere (a class): no control block, no refcount
+inline std::shared_ptr<HeapObject> borrowRef(HeapObject *p) { return std::shared_ptr<HeapObject>(std::shared_ptr<void>(), p); }
 struct ClassObject : HeapObject {
 	string name;
 	vector<Value> parents;
@@ -543,6 +548,7 @@ struct ClassObject : HeapObject {
 		auto b_ = std::move(staticFields);
 		auto c_ = std::move(methods);
 		mro.clear();
+		g_classEpoch++;
 	}
 };
 struct InstanceObject;
@@ -1125,7 +1131,7 @@ static inline std::string PrintProperty(const Value &v) {
 	return "failure";
 }
 std::string PrintStackForDebug(const std::vector<Value> &stack);
-bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
+bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
 struct CacheKeyCmp {
 	bool operator()(const vector<Value> &a, const vector<Value> &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) const {
 		return std::lexicographical_compare(
@@ -1161,6 +1167,8 @@ struct FunctionObject : HeapObject {
 	vector<Stmt *> body;
 	std::shared_ptr<Env> closure;
 	bool isCached;
+	int8_t isCtor = -1; // -1 unknown; set by OP_RETURN: the function is a __construct__
+	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
 	ClassObject *owner = nullptr;
 	Chunk *chunk;
 	std::unordered_map<vector<Value>, Value, VectorHash, VectorEqual> cache;
@@ -1517,7 +1525,23 @@ enum class OpCode : uint8_t {
 	OP_UNPACK_DICT_REF, // like UNPACK_DICT, but the values list holds a reference to each entry (`for k, @v in d`)
 	OP_INCDEC, // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
-	OP_JUMP_IF_NOT_OBJECT // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
+	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
+	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_JUMP_IF_NOT_OBJECT).
+	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
+	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
+	// operands of the original sequence, takes its int/float fast path, or re-dispatches the original first opcode (Chunk::quickOrig).
+	OP_Q_GET2,           // GET_LOCAL a, GET_LOCAL b
+	OP_Q_LL_BIN,         // GET_LOCAL a, GET_LOCAL b, BIN                 (BIN: + - * % < <= > >= === !==)
+	OP_Q_LK_BIN,         // GET_LOCAL a, CONSTANT k, BIN
+	OP_Q_LL_CMPJ,        // GET_LOCAL a, GET_LOCAL b, CMP, POP_JUMP_IF_FALSE
+	OP_Q_LK_CMPJ,        // GET_LOCAL a, CONSTANT k, CMP, POP_JUMP_IF_FALSE
+	OP_Q_CMPJ,           // CMP, POP_JUMP_IF_FALSE
+	OP_Q_BIN_SC_SLP,     // BIN, SHALLOW_COPY, SET_LOCAL_POP s            (BIN: + - *)
+	OP_Q_BIN_SC_CT_SLP,  // BIN, SHALLOW_COPY, CHECK_TYPE, SET_LOCAL_POP s
+	OP_Q_SC_SLP,         // SHALLOW_COPY, SET_LOCAL_POP s
+	OP_Q_SC_CT_SLP,      // SHALLOW_COPY, CHECK_TYPE, SET_LOCAL_POP s
+	OP_Q_POP_LOOP,       // POP, LOOP
+	OP_Q_GETVAR_CALL     // GET_VAR n, CALL argc
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
@@ -1530,8 +1554,24 @@ struct Chunk {
 		struct Env *env = nullptr;
 	};
 	vector<GlobalSlot> globalCache; // OP_GET_VAR: the Var each name constant resolved to
+	// OP_GET_PROPERTY / OP_SET_PROPERTY / OP_INVOKE: per name constant, what the last lookup decided for one
+	// (class, calling class); valid only while epoch == g_classEpoch
+	struct AttrSlot {
+		ClassObject *cls = nullptr, *caller = nullptr;
+		uint64_t epoch = 0;
+		ClassObject *owner = nullptr;
+		ClassObject::MethodInfo *method = nullptr;
+		uint8_t flags = 0; // set: fieldFlagsOf
+		bool hasSpec = false; // set: a declared collection/union type applies
+	};
+	struct AttrCache {
+		AttrSlot get, set, invoke;
+	};
+	vector<AttrCache> attrCache;
 	vector<int> lines;
 	vector<int> columns;
+	bool quickened = false;
+	vector<uint8_t> quickOrig; // per code offset: the opcode a quickened instruction replaced (empty: nothing quickened)
 	void write(uint8_t byte, int line, int col) {
 		code.push_back(byte);
 		lines.push_back(line);

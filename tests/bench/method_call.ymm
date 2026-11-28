@@ -1,0 +1,13 @@
+define class P: {
+   #public:
+      define function __construct__(): { let self.x = 3 }
+      define function get(): { return self.x }
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = P()
+   let t = 0
+   for i in 0..3000000 do: { t = t + p.get() }
+   println(t)
+}

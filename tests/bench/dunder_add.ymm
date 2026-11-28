@@ -1,0 +1,13 @@
+define class V: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __plus__(o): { return V(self.v + o.v) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = V(1)
+   let b = V(2)
+   for i in 0..1000000 do: { a = a + b }
+   println(a.v)
+}

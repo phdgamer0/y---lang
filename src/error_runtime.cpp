@@ -12,6 +12,7 @@ InstanceObject *asInstance(const Value &v) {
 }
 void addNative(ClassObject *cls, const string &name, NativeFunc f) {
 	cls->methods[name] = {Value::Native(std::move(f)), AccessLevel::PUBLIC};
+	g_classEpoch++;
 }
 // the code of the nearest built-in error class in the instance's ancestry
 long long defaultCode(ClassObject *cls) {
@@ -186,6 +187,7 @@ struct Registry {
 			obj->isErrorClass = true;
 			obj->staticFields["code"] = Value::Int(info.code, false, true);
 			obj->staticOrder.push_back("code");
+			g_classEpoch++;
 			classes[info.name] = cls;
 			order.push_back(info.name);
 		}

@@ -256,3 +256,22 @@ become C++ loops. Round 2 has a performance package for this.
 - `tp2/modules`: imports of `.ymm` files and libraries (89 + 29), functions as values / NameError (18), driver.
 - `tp2/diffs`: runtime_diff (212), cpp_error (49, overloads 15), unsupported expressions (17), crashes.
 - `tp2/perf`: native loops over ranges, typed locals in loops, benchmark set; no correctness loss.
+## VM speed work (2026-11-28 afternoon, on the owner's request)
+Merged into `unified` (`cad6c38`, tests 212 passed, 0 failed):
+- Type check of a scalar that already has the declared type no longer builds an error-message string; `for` over
+  one range or list no longer allocates a vector per step; stack push inlined; ordering (`lessValue`) takes its
+  callbacks by reference with int/string fast paths; int/string hashing skips the depth guard.
+- Inline caches for field access and method calls (agent, `docs/vm-caches.md`).
+User seconds, best of 3, busy machine: typed 20,000,000-step loop 5.5 -> 1.26; untyped 2.4 -> 1.35; sort 1.69 -> 0.97;
+dict 2.50 -> 1.97; method call 1.76 -> 1.16; `fib(32)` 1.39 -> 1.38 (calls not yet touched).
+Other languages, same machine: `fib(32)` Python 0.48, Lua 0.22, Node 0.09, LuaJIT 0.04; loop Python 1.72, Lua 0.46.
+
+Decision D24: no small-string / small-object optimisation in `Value`. Why: a research agent measured at most about
+12% for about 200 string sites and a change of aliasing; an intrusive non-atomic reference count gives 2.5 times
+on string copies for about 160 mechanical sites. That change is queued after the running VM agent.
+Decision D25: no one-process-per-bytecode scheme (measured 536 microseconds per vfork+execl against about 7 ns per
+opcode) and no copy-and-patch JIT for now (it removes only dispatch, which is not where the time goes).
+Decision D26: builds set `TMPDIR` to a folder on disk. Why: `/tmp` is a 7.8 GB RAM disk and an LTO link failed
+with "Disk quota exceeded" while agents were linking.
+Running: `vm/super` (call overhead, fused instructions), `tp2/modules`, `tp2/diffs`, `tp2/perf` (with type inference).
+Owner (2026-11-28): `let l = [s]; l[0].upper()` changing `s` is intended; a separate element is `[$s]`. Not a bug.
