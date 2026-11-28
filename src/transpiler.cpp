@@ -1889,29 +1889,69 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		return "__y_slice(" + part(sl->start) + ", " + part(sl->end) + ", " + part(sl->step) + ")";
 	}
 	case ExprType::COMPREHENSION: {
-		// same as the VM: iterate the stream, bind the variable in a fresh scope, filter, collect
+		// same as the VM: the clauses (`for` / `if`, in source order) nest; each `for` iterates the stream and binds its
+		// variable(s) in a fresh scope, the innermost body collects
 		auto c = static_cast<CompExpr *>(e);
-		if (!c->rest.empty())
-			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
-		std::string iter = "__y_iter_vector(__y_val(" + transpileExpr(c->iterable) + "))";
+		std::vector<CompClause> clauses;
+		{
+			CompClause f;
+			f.var = c->varName;
+			f.iterable = c->iterable;
+			clauses.push_back(f);
+			if (c->filter) {
+				CompClause g;
+				g.cond = c->filter;
+				clauses.push_back(g);
+			}
+			clauses.insert(clauses.end(), c->rest.begin(), c->rest.end());
+		}
 		beginScope("");
-		nativeScopes.back()[c->varName] = {"", false, false}; // the loop variable lives in current_env
-		std::string body = "        EnvRestorer _comp_env(current_env);\n";
-		body += "        current_env->set(" + cppStr(c->varName) + ", _it, false, false);\n";
-		if (c->filter)
-			body += "        if (!(" + transpileCond(c->filter) + ")) continue;\n";
+		for (const auto &cl : clauses) {
+			if (cl.var.empty())
+				continue;
+			size_t comma = cl.var.find(',');
+			if (comma == std::string::npos) {
+				nativeScopes.back()[cl.var] = {"", false, false}; // the loop variable lives in current_env
+			} else {
+				nativeScopes.back()[cl.var.substr(0, comma)] = {"", false, false};
+				nativeScopes.back()[cl.var.substr(comma + 1)] = {"", false, false};
+			}
+		}
+		std::string code;
+		std::string closes;
+		int level = 0;
+		for (const auto &cl : clauses) {
+			if (!cl.var.empty()) {
+				std::string it = "_it" + std::to_string(level++);
+				size_t comma = cl.var.find(',');
+				if (comma == std::string::npos) {
+					code += "        for (const Value &" + it + " : __y_iter_vector(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
+					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
+					code += "        current_env->set(" + cppStr(cl.var) + ", " + it + ", false, false);\n";
+				} else {
+					code += "        for (const auto &" + it + " : __y_pair_items(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
+					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(0, comma)) + ", " + it + ".first, false, false);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(comma + 1)) + ", " + it + ".second, false, false);\n";
+				}
+				closes += "        }\n";
+			} else {
+				code += "        if (" + transpileCond(cl.cond) + ") {\n";
+				closes += "        }\n";
+			}
+		}
 		if (isDict)
-			body += "        _out[__y_val(" + transpileExpr(c->expression) + ")] = __y_val(" + transpileExpr(c->valueExpr) + ");\n";
+			code += "        _out[__y_val(" + transpileExpr(c->expression) + ")] = __y_val(" + transpileExpr(c->valueExpr) + ");\n";
 		else if (isSet)
-			body += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else
-			body += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
 		endScope(false);
 		std::string container = isDict ? "std::unordered_map<Value, Value, ValueHash, ValueEqual>" : isSet ? "std::unordered_set<Value, ValueHash, ValueEqual>" : "std::vector<Value>";
 		std::string make = isDict ? "Value::Dict(_out)" : isSet ? "Value::Set(_out)" : c->typeToken == TokenType::LPAREN ? "Value::Tuple(_out)" : c->typeToken == TokenType::LT ? "Value::Vector(_out)" : "Value::List(_out)";
-		return "([&]() -> Value {\n        " + container + " _out;\n        for (const Value &_it : " + iter + ") {\n" + body + "        }\n        return " + make + ";\n    })()";
+		return "([&]() -> Value {\n        " + container + " _out;\n" + code + closes + "        return " + make + ";\n    })()";
 	}
 	case ExprType::FSTRING: {
 		auto fs = static_cast<FStringExpr *>(e);

@@ -123,9 +123,10 @@ if [ $update = 0 ]; then
 	"$ymm" nov.yb 2>&1 | grep -q "missing '.version'" || chk "versionless .yb accepted"
 	grep -q '^\.version 1' $f.yb || chk ".yb has no .version line"
 	"$ymm" -t $f.ymc 2>&1 | grep -q "^FATAL ERROR: -t transpiles" || chk "-t on .ymc message"
-	printf 'define function main(): { let xs = [a * b for a in [1, 2] for b in [3, 4]]\n   println(xs)\n}\n' > tclass.ymm
+	printf 'define function helper(): { return 1 }\n' > tmod.ymm
+	printf 'import "tmod"\ndefine function main(): { println(helper()) }\n' > tclass.ymm
 	out="$("$ymm" -t tclass.ymm 2>&1)"; rc=$?
-	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile a comprehension with more than one" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a program with a construct it cannot build: rc=$rc"
+	{ [ $rc = 1 ] && echo "$out" | grep -q "cannot transpile import of" && [ ! -e tclass ] && [ ! -e tclass.cpp ]; } || chk "-t on a program with a construct it cannot build: rc=$rc"
 	# a corrupt or hand-edited compiled file is refused before it runs; it never crashes the VM (fixed seed, so it is repeatable).
 	# the long version of this is scripts/fuzz_compiled.py
 	crashes=0 runs=0

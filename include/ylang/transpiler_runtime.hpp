@@ -1906,6 +1906,25 @@ inline std::vector<Value> __y_spread_args(const std::vector<Value> &in, int line
     if (out.size() > 255) throw TooManyArgumentsError("Too many arguments in a call with '*' / '**' (" + std::to_string(out.size()) + "; the limit is 255)", line, col);
     return out;
 }
+// `for k, v in x` of a comprehension: a dict's entries or a list of pairs (as OP_UNPACK_DICT)
+inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
+    Value x = x0;
+    while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
+    std::vector<std::pair<Value, Value>> out;
+    if (x.type == ValueType::DICT) {
+        for (auto &kv : static_cast<DictObject *>(x.ref.get())->items) out.push_back({kv.first, kv.second});
+    } else if (x.type == ValueType::LIST) {
+        for (auto &el : static_cast<ListObject *>(x.ref.get())->elements) {
+            const std::vector<Value> *pr = el.type == ValueType::LIST ? &static_cast<ListObject *>(el.ref.get())->elements : el.type == ValueType::TUPLE ? &static_cast<TupleObject *>(el.ref.get())->elements : nullptr;
+            if (!pr) throw TypeError("Cannot unpack " + std::string(typeName(el.type)) + "() into two variables (expected pairs)", 0, 0);
+            if (pr->size() != 2) throw TypeError("Cannot unpack a " + std::to_string(pr->size()) + "-element pair into two variables", 0, 0);
+            out.push_back({(*pr)[0], (*pr)[1]});
+        }
+    } else {
+        throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables (needs a dict or a list of pairs)", 0, 0);
+    }
+    return out;
+}
 [[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
     if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
     throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
