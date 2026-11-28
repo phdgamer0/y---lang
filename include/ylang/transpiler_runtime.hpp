@@ -1003,10 +1003,75 @@ template <typename A> inline bool __y_eq(const A &a, const Value &b) { return __
 template <typename B> inline bool __y_neq(const Value &a, const B &b) { return __y_neq(a, __y_val(b)); }
 template <typename A> inline bool __y_neq(const A &a, const Value &b) { return __y_neq(__y_val(a), b); }
 
-// --- operations on objects, run through an op bound to its site (see __YOp) ---
-inline Value __y_get_prop(__YOp &op, const Value &obj) { return op(obj); }
+// --- fast paths ---
+// The common cases of property reads and writes and of method calls are answered here, with the same checks the VM
+// makes (access, const, type locks); anything unusual (and every error) goes to the VM instruction, which then
+// raises exactly its error. A method call that stays in C++ also does not nest a VM run() (which is limited to 500).
+// the FunctionObject of a transpiled method: the C++ body behind it
+struct __YNative : FunctionObject {
+    NativeFunc body;
+    using FunctionObject::FunctionObject;
+};
+inline int __y_call_depth = 0; // nested method calls that stayed in C++
+struct __YDepth {
+    __YDepth() {
+        if (++__y_call_depth >= 20000) {
+            __y_call_depth--;
+            throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
+        }
+    }
+    ~__YDepth() { __y_call_depth--; }
+};
+inline bool __y_member_ok(AccessLevel access, ClassObject *decl, ClassObject *caller) { // as `memberAllowed` in the VM
+    if (access == AccessLevel::PUBLIC) return true;
+    if (!caller) return false;
+    if (access == AccessLevel::PRIVATE) return caller == decl;
+    return std::find(caller->mro.begin(), caller->mro.end(), decl) != caller->mro.end();
+}
+// may `caller` use field `name` of `cls` (as `checkFieldAccess`)? false also where the VM would raise AccessError
+inline bool __y_field_ok(ClassObject *cls, const std::string &name, ClassObject *caller) {
+    for (auto *decl : cls->mro) {
+        auto it = decl->fieldAccess.find(name);
+        if (it == decl->fieldAccess.end()) continue;
+        if (__y_member_ok(it->second, decl, caller)) return true;
+        return false;
+    }
+    return true;
+}
+inline Value __y_get_prop(__YOp &op, const Value &obj) {
+    if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_GET_PROPERTY && !(op.name[0] == '_' && op.name[1] == '_')) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        auto it = inst->fields.find(op.name);
+        if (it != inst->fields.end() && __y_field_ok(inst->klass, op.name, op.owner ? *op.owner : nullptr)) {
+            Value r = it->second;
+            if (obj.isConst) r.isConst = true; // a property of a const object is const
+            return r;
+        }
+    }
+    return op(obj);
+}
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
-inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) { return op(obj, val); }
+inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
+        val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) { // a plain assignment `o.f = v`
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        auto it = inst->fields.find(op.name);
+        if (it != inst->fields.end() && !it->second.isLocked && !(inst->klass->isErrorClass && (op.name == "code" || op.name == "line" || op.name == "col")) &&
+            __y_field_ok(inst->klass, op.name, op.owner ? *op.owner : nullptr)) {
+            bool plain = true;
+            for (auto *c : inst->klass->mro)
+            {
+                auto ff = c->fieldFlags.find(op.name);
+                if ((ff != c->fieldFlags.end() && ff->second) || c->fieldSpecs.count(op.name)) { plain = false; break; } // const / typed / declared-type fields: the VM checks
+            }
+            if (plain) {
+                it->second = val;
+                return val;
+            }
+        }
+    }
+    return op(obj, val);
+}
 // obj.name(args): objects, classes and super() go to the VM's OP_INVOKE; everything else keeps the built-in method path
 inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
     const Value &o = (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) ? *obj.get_ptr_safe() : obj;
@@ -1018,6 +1083,40 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
     }
     if (!viaVm) return __y_method_call(op.name, obj, std::move(args));
     if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (!inst->fields.count(op.name))
+            for (auto *anc : inst->klass->mro) {
+                auto mi = anc->methods.find(op.name);
+                if (mi == anc->methods.end()) continue;
+                if (!__y_member_ok(mi->second.access, anc, caller) || mi->second.func.type != ValueType::FUNCTION) break;
+                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
+                if (!nm || nm->isCached || nm->returnType != ValueType::NOTYPE || nm->returnSpec || nm->returnsConst || nm->params.size() != args.size() + 2) break;
+                bool fits = true;
+                for (size_t i = 0; i < args.size() && fits; i++) {
+                    const ParamSpec &p = nm->params[i + 2];
+                    const Value &a = args[i];
+                    fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
+                }
+                if (!fits) break;
+                std::vector<Value> full;
+                full.reserve(args.size() + 2);
+                full.push_back(obj);
+                full.push_back(__y_class_value(inst->klass));
+                for (size_t i = 0; i < args.size(); i++) {
+                    const Value &a = args[i];
+                    full.push_back((a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) ? (shallowCopy)(a) : a);
+                    const ParamSpec &p = nm->params[i + 2];
+                    if (p.isConst) full.back().isConst = true;
+                    if (p.type != ValueType::NOTYPE) full.back().isLocked = true; // a typed parameter is locked to its type
+                }
+                __YDepth depth;
+                Value r = nm->body(full, 0, 0);
+                if (r.type == ValueType::NOTYPE) r = Value::None();
+                return r;
+            }
+    }
     return op(obj, Value::List(std::move(args)));
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
@@ -1337,7 +1436,8 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     ch->write(OpCode::OP_CALL, 0, 0);
     ch->write((uint8_t)all.size(), 0, 0);
     ch->write(OpCode::OP_RETURN, 0, 0);
-    auto *f = new FunctionObject(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
+    auto *f = new __YNative(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
+    f->body = body;
     if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
     f->name = name;
     Value v;
