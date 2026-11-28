@@ -1613,7 +1613,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			items += (i ? ", " : "") + std::string("__y_val(") + transpileExpr(els[i]) + ")";
 		if (e->type == ExprType::VECTOR)
 			return "Value::Vector(std::vector<Value>{" + items + "})";
-		return "Value::Set(std::unordered_set<Value, ValueHash, ValueEqual>{" + items + "})";
+		return "__y_make_set({" + items + "})"; // a set holds const deep copies of its elements (as OP_BUILD_SET)
 	}
 	case ExprType::TERNARY: {
 		auto t = static_cast<TernaryExpr *>(e);
@@ -3147,7 +3147,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 
 	ss << constantsBlock;
 
-	ss << "int main(int argc, char* argv[]) {\n";
+	ss << "static int y_main_body(int argc, char* argv[]) {\n";
 	ss << "    __y_stack_init((char *)__builtin_frame_address(0));\n";
 	ss << "    __y_script_name = " << cppStr(scriptName + ".ymm") << ";\n";
 	ss << "    try {\n";
@@ -3185,6 +3185,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    }\n";
 	ss << "    return 0;\n";
 	ss << "}\n";
+	ss << "int main(int argc, char* argv[]) { return __y_run_big_stack(y_main_body, argc, argv); }\n";
 	// drop the block EnvRestorers whose block never declared anything in current_env
 	std::string code = ss.str(), out;
 	out.reserve(code.size());

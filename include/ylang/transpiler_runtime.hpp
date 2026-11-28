@@ -65,6 +65,11 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
 inline bool __y_obj_truthy(const Value &v);
 
 inline Value __y_as_const(Value v) { v.isConst = true; return v; }
+inline Value __y_make_set(std::initializer_list<Value> items) { // setAdd: every element is a const deep copy
+    std::unordered_set<Value, ValueHash, ValueEqual> elems;
+    for (const Value &v : items) setAdd(elems, v);
+    return Value::Set(elems);
+}
 
 // --- Generic Template Cast Utility ---
 template <typename Target, typename Source>
@@ -156,6 +161,7 @@ inline int __y_report_uncaught() {
 // deep recursion: throw the VM's RecursionError before the native stack runs out
 inline char *__y_stack_base = nullptr;
 inline long __y_stack_room = 0;
+inline long __y_big_stack = 0; // size of the stack the program runs on, when __y_run_big_stack made one
 inline void __y_stack_init(char *base) {
     __y_stack_base = base;
     long size = 1L << 20; // Windows default
@@ -163,12 +169,36 @@ inline void __y_stack_init(char *base) {
     struct rlimit rl;
     size = (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) ? (long)rl.rlim_cur : 8L << 20;
 #endif
+    if (__y_big_stack) size = __y_big_stack;
     __y_stack_room = size - (256L << 10);
 }
 inline void __y_stack_check() {
     if (__y_stack_base - (char *)__builtin_frame_address(0) > __y_stack_room)
         throw RecursionError("Stack Overflow Maximum call stack size exceeded.", 0, 0);
 }
+
+// The VM allows 20,000 nested calls; a native frame is bigger than a VM frame, so the program runs on a thread with a
+// large stack (address space only: pages are touched when used) instead of the default 8 MB.
+#if !defined(_WIN32)
+#include <pthread.h>
+struct __YMainArgs { int (*fn)(int, char **); int argc; char **argv; int rc; };
+inline int __y_run_big_stack(int (*fn)(int, char **), int argc, char **argv) {
+    __YMainArgs a{fn, argc, argv, 0};
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    __y_big_stack = 256L << 20;
+    pthread_t t;
+    if (pthread_attr_setstacksize(&at, (size_t)__y_big_stack) != 0 ||
+        pthread_create(&t, &at, [](void *p) -> void * { auto *m = (__YMainArgs *)p; m->rc = m->fn(m->argc, m->argv); return nullptr; }, &a) != 0) {
+        __y_big_stack = 0;
+        return fn(argc, argv);
+    }
+    pthread_join(t, nullptr);
+    return a.rc;
+}
+#else
+inline int __y_run_big_stack(int (*fn)(int, char **), int argc, char **argv) { return fn(argc, argv); }
+#endif
 
 // --- Untyped locals kept as a C++ Value instead of in current_env (mirror Env::get / Env::assign) ---
 inline Value &__y_rd(Value &v) {
@@ -1223,7 +1253,7 @@ inline void __y_obj_set_index(const Value& base, const Value& index, const Value
     Value a[3] = {base, index, val};
     op(a, 3);
 }
-// `@x` on an object with __ref__: the hook's result is what the reference stands for, unless it gives the object itself
+// `@x` on an object with __ref__: the hook's result is what the reference stands for
 inline bool __y_ref_hook(const Value &v, Value &out) {
     if (v.type != ValueType::INSTANCE) return false;
     auto *cls = static_cast<InstanceObject *>(v.ref.get())->klass;
@@ -1231,7 +1261,7 @@ inline bool __y_ref_hook(const Value &v, Value &out) {
         auto it = a->methods.find("__ref__");
         if (it == a->methods.end()) continue;
         out = __y_call_vm(it->second.func, {v, __y_class_value(cls)});
-        return !(out.type == v.type && v.ref && out.ref == v.ref);
+        return true; // (a hook that returns the object itself still gives the object by value: the VM's check for that runs before the method has returned)
     }
     return false;
 }
