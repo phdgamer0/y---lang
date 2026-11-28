@@ -465,7 +465,6 @@ int main(int argc, char *argv[]) {
 		if (transpileToCpp) {
 			CppTranspiler transpiler(&chunk);
 			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
-			transpiler.generateConstants();
 			transpiler.prePass(program);
 			for (Stmt *stmt : program)
 				transpiler.transpileStmt(stmt);
@@ -503,8 +502,9 @@ int main(int argc, char *argv[]) {
 			std::ofstream(outCpp) << cppOut; // kept for the user to read
 			// the cached transpiled_bin target always builds this one file
 			// shortcut: paths are baked in at build time, so -t needs ymm's source/build tree to still exist
-			const std::filesystem::path srcDir = YLANG_SOURCE_DIR, buildDir = YLANG_BUILD_DIR;
-			std::ofstream(srcDir / "build/release/transpiled.cpp") << cppOut;
+			const std::filesystem::path runDir = YLANG_RUNTIME_DIR, buildDir = YLANG_BUILD_DIR; // where CMake puts ymm and transpiled_bin
+			std::filesystem::create_directories(runDir);
+			std::ofstream(runDir / "transpiled.cpp") << cppOut;
 			std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\n";
 			std::cout << "Compiling with CMake (linking y-- core)...\n";
 			std::string cmd = "cmake --build \"" + buildDir.string() + "\" --target transpiled_bin > /dev/null 2>&1";
@@ -513,7 +513,7 @@ int main(int argc, char *argv[]) {
 				return 1; // system() returns a wait status; 256 would wrap to exit code 0
 			}
 			std::filesystem::path outBin = p.parent_path() / p.stem();
-			std::filesystem::copy_file(srcDir / "build/release/transpiled_bin", outBin, std::filesystem::copy_options::overwrite_existing);
+			std::filesystem::copy_file(runDir / "transpiled_bin", outBin, std::filesystem::copy_options::overwrite_existing);
 			std::cout << "Successfully built native executable: " << outBin.string() << "\n";
 			return 0;
 		}

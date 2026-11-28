@@ -1054,21 +1054,6 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 	}
 }
 
-void CppTranspiler::generateConstants() {
-	stringstream ss;
-	ss << "// --- Constant Pool ---\n";
-	if (chunk) {
-		for (size_t i = 0; i < chunk->constants.size(); i++) {
-			Value &val = chunk->constants[i];
-			ss << "static Value const_" << i << " = ";
-
-			ss << serializeValue(val) << ";\n";
-		}
-	}
-	ss << "// ---------------------\n\n";
-	constantsBlock = ss.str();
-}
-
 std::string CppTranspiler::getCppType(ValueType type, CopyMode mode, bool isConst, bool isReturn, bool isRef) {
 	if (isReturn) {
 		if (isRef)
@@ -3941,7 +3926,6 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "// --- User Function Definitions ---\n";
 	ss << userFunctionDefs << "\n";
 
-	ss << constantsBlock;
 
 	ss << "static int __y_main(int argc, char* argv[]) {\n";
 	ss << "    __y_stack_init((char *)__builtin_frame_address(0));\n";

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
@@ -194,15 +195,6 @@ inline Value __y_vm_prop(const Value &obj, const char *name) {
     return vm->stack.empty() ? Value::None() : vm->stack.back();
 }
 // `e.message` on a caught error instance (the only objects a transpiled program has)
-inline Value __y_get_field(const Value &obj, const char *name, int line, int col) {
-    if (obj.type == ValueType::INSTANCE) {
-        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
-        auto it = inst->fields.find(name);
-        if (it != inst->fields.end()) return it->second;
-    }
-    (void)line; (void)col;
-    return __y_vm_prop(obj, name); // everything else (module constants, dict keys, errors for unknown names) is the VM's own OP_GET_PROPERTY
-}
 // same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
     LangError e = __y_current_error();
@@ -543,12 +535,6 @@ inline Value& __y_env_val_ref(const std::shared_ptr<Env>& env, const std::string
     if (var.isConst) var.value.isConst = true; // the place is const: a parameter bound to it must see that
     return var.value;
 }
-inline Value* __y_env_ptr(const std::shared_ptr<Env>& env, const std::string& name) {
-    auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe();
-    return &var.value;
-}
 
 // --- Truthiness ---
 inline bool __y_is_truthy(bool b) { return b; }
@@ -559,11 +545,6 @@ inline bool __y_is_truthy(const Value& v) { return v.type == ValueType::INSTANCE
 
 // --- Runtime-behaviour helpers: the VM's own rules for what the fast paths do not cover ---
 // a native function is called as func(args, line, col) by the VM; keyword arguments are the PAIRED tail
-inline int __y_pos_count(const std::vector<Value> &a) {
-    int n = 0;
-    while (n < (int)a.size() && a[n].type != ValueType::PAIRED) n++;
-    return n;
-}
 // dict and set literals are built the way OP_BUILD_DICT / OP_BUILD_SET do (last entry first), so iteration order is the VM's
 inline Value __y_dict_lit(const std::vector<std::pair<Value, Value>> &kv) {
     auto dict = std::make_shared<DictObject>();
@@ -1234,15 +1215,6 @@ inline Value __y_range(const Value& start, const Value& end, const Value& step, 
     return Value::Range(start.asFloat(), end.asFloat(), step.asFloat(), si, ei, isFloat);
 }
 // @l[i]: a reference to a list element (negative i counts from the end, as in the VM)
-inline Value __y_list_ref(Value base, long long i) {
-    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
-    if (base.type != ValueType::LIST) throw TypeError("Only list elements can be referenced", 0, 0);
-    auto list = std::static_pointer_cast<ListObject>(base.ref);
-    long long n = (long long)list->elements.size();
-    if (i < 0) i += n;
-    if (i < 0 || i >= n) throw IndexError("List index out of range", 0, 0);
-    return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
-}
 
 inline long long& __y_ref_int(const Value &r, const char *param) {
     Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
@@ -1390,8 +1362,9 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
 inline std::vector<Env*> __y_live_envs;
 // A call or block ends: its locals die in the order they were made (the VM pops its stack slots that way; an Env
 // would free them in hash order), so the destructors run in that order. Heap objects are listed newest first.
+// While an error unwinds the VM pops the slots top down: then the newest local dies first.
 inline bool __y_has_destructors = false; // some class has a __destruct__
-inline void __y_release_env(Env *e) {
+inline void __y_release_env(Env *e, bool unwinding = false) {
     if (!__y_has_destructors || e->vars.size() < 2) return;
     std::unordered_map<HeapObject *, Var *> want;
     bool anyDtor = false;
@@ -1416,22 +1389,25 @@ inline void __y_release_env(Env *e) {
         auto it = want.find(h);
         if (it != want.end()) newestFirst.push_back(it->second);
     }
-    for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) (*it)->value = Value::None();
+    if (unwinding) for (auto *v : newestFirst) v->value = Value::None();
+    else for (auto it = newestFirst.rbegin(); it != newestFirst.rend(); ++it) (*it)->value = Value::None();
 }
 struct __YEnvReg {
     Env *env;
+    int uncaught = std::uncaught_exceptions(); // more at the destructor: an error is unwinding this scope
     explicit __YEnvReg(const std::shared_ptr<Env>& e) : env(e.get()) { __y_live_envs.push_back(env); }
-    ~__YEnvReg() { __y_release_env(env); __y_live_envs.pop_back(); }
+    ~__YEnvReg() { __y_release_env(env, std::uncaught_exceptions() > uncaught); __y_live_envs.pop_back(); }
 };
 struct EnvRestorer {
     std::shared_ptr<Env>& current_env;
     std::shared_ptr<Env> previous_env;
+    int uncaught = std::uncaught_exceptions();
     EnvRestorer(std::shared_ptr<Env>& ce) : current_env(ce), previous_env(ce) {
         current_env = std::make_shared<Env>();
         current_env->parent = previous_env;
         __y_live_envs.push_back(current_env.get());
     }
-    ~EnvRestorer() { __y_release_env(current_env.get()); __y_live_envs.pop_back(); current_env = previous_env; }
+    ~EnvRestorer() { __y_release_env(current_env.get(), std::uncaught_exceptions() > uncaught); __y_live_envs.pop_back(); current_env = previous_env; }
 };
 
 // --- Globals & Method Dispatch ---
@@ -1464,15 +1440,20 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
         if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
             return static_cast<NativeFunctionObject *>(it->second.ref.get())->func(args, 0, 0);
     }
-    std::vector<ValueExpr*> dummyArgs;
-    for (auto& arg : args) dummyArgs.push_back(new ValueExpr(arg));
-    ValueExpr* dummyObject = new ValueExpr(obj);
-    std::vector<Expr*> exprArgs(dummyArgs.begin(), dummyArgs.end());
-    MethodCallExpr mockAST(dummyObject, method, exprArgs);
-    Value result = transpiled_vm.methodResolver(&mockAST);
-    delete dummyObject;
-    for (auto* a : dummyArgs) delete a;
-    return result;
+    // the resolver takes AST nodes: wrap the values in stack nodes (nothing to free when the method throws)
+    std::optional<ValueExpr> small[4];
+    std::vector<ValueExpr> big;
+    std::vector<Expr*> exprArgs;
+    exprArgs.reserve(args.size());
+    if (args.size() <= 4) {
+        for (size_t i = 0; i < args.size(); i++) { small[i].emplace(args[i]); exprArgs.push_back(&*small[i]); }
+    } else {
+        big.reserve(args.size());
+        for (auto& arg : args) { big.emplace_back(arg); exprArgs.push_back(&big.back()); }
+    }
+    ValueExpr dummyObject(obj);
+    MethodCallExpr mockAST(&dummyObject, method, exprArgs);
+    return transpiled_vm.methodResolver(&mockAST);
 }
 
 // runs the chunk of an `import` statement (compiled by the transpiler) on the global scope

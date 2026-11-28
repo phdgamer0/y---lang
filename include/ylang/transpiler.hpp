@@ -124,9 +124,6 @@ struct CppTranspiler {
 		if (nativeScopes.empty()) topSpecs.erase(name); else nativeScopes.back()[name].si = SpecInfo{};
 	}
 
-	// Store generated C++ constants block
-	std::string constantsBlock = "";
-
 	CppTranspiler(Chunk *c) : chunk(c) {
 		constScopes.push_back({});
 	}
@@ -219,9 +216,6 @@ struct CppTranspiler {
 	void transpileClass(struct ClassStmt *c);
 	std::string transpileMethod(const std::string &className, struct FuncStmt *f, int access, const std::vector<Stmt *> &fieldInits);
 	void transpileFieldLet(struct LetStmt *let);
-
-	// Constant Pooling
-	void generateConstants();
 
 	// Final Assembly
 	std::string finalize(const std::string &scriptName);

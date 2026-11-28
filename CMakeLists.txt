@@ -132,7 +132,7 @@ target_include_directories(ylang_core PUBLIC include/ylang include src ${replxx_
 
 add_executable(ymm src/yrun.cpp)
 # ymm -t rebuilds transpiled_bin in this tree, whatever the caller's working directory
-target_compile_definitions(ymm PRIVATE YLANG_SOURCE_DIR="${CMAKE_SOURCE_DIR}" YLANG_BUILD_DIR="${CMAKE_BINARY_DIR}")
+target_compile_definitions(ymm PRIVATE YLANG_SOURCE_DIR="${CMAKE_SOURCE_DIR}" YLANG_BUILD_DIR="${CMAKE_BINARY_DIR}" YLANG_RUNTIME_DIR="${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 set_target_properties(ymm PROPERTIES BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "${YLANG_RPATH}")
 if(MINGW)
     # self-contained .exe: no libstdc++/libgcc/winpthread DLLs needed next to it
@@ -175,7 +175,7 @@ target_link_libraries(ymm PUBLIC ylang_core ${REPLXX_LIBRARY})
 
 # Add a permanent target for transpiled scripts to avoid CMake reconfiguration overhead
 # yrun overwrites this file on every `ymm -t`; create a stub so a fresh clone configures
-set(TRANSPILED_SRC "${CMAKE_SOURCE_DIR}/build/release/transpiled.cpp")
+set(TRANSPILED_SRC "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/transpiled.cpp")
 if(NOT EXISTS "${TRANSPILED_SRC}")
     file(WRITE "${TRANSPILED_SRC}" "int main() { return 0; }\n")
 endif()
@@ -183,7 +183,7 @@ endif()
 add_executable(transpiled_bin EXCLUDE_FROM_ALL "${TRANSPILED_SRC}")
 target_include_directories(transpiled_bin PRIVATE include/ylang include src)
 target_link_libraries(transpiled_bin PUBLIC ylang_core)
-set_target_properties(transpiled_bin PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/build/release")
+set_target_properties(transpiled_bin PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 if (NOT MSVC)
     target_compile_options(transpiled_bin PRIVATE -fno-lto)
     target_link_options(transpiled_bin PRIVATE -fno-lto)

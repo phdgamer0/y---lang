@@ -1,0 +1,109 @@
+define class Res: {
+   #public:
+      define function __construct__(n):{
+         let self.n = n
+         println("open", n)
+      }
+      define function __destruct__():{
+         println("close", self.n)
+      }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __construct__(n):{
+         let r = Res(n)
+         throw ValueError, "ctor failed"
+      }
+   #private:
+   #protected:
+}
+define class Boom: {
+   #public:
+      define function __destruct__():{
+         throw ValueError, "boom in destructor"
+      }
+   #private:
+   #protected:
+}
+define function thrower(x): {
+   if x == 3: { throw ValueError, "bad three" }
+   return x
+}
+define function fin_return(): {
+   try: {
+      return "try"
+   } finally do: {
+      println("finally runs")
+   }
+}
+define function fin_override(): {
+   try: {
+      throw ValueError, "lost"
+   } finally do: {
+      return "finally wins"
+   }
+}
+define function fin_break(): {
+   for i in range(5) do: {
+      try: {
+         if i == 2: { break }
+         println("i", i)
+      } finally do: {
+         println("fin", i)
+      }
+   }
+   return "done"
+}
+define function fin_continue(): {
+   for i in range(3) do: {
+      try: {
+         if i == 1: { continue }
+         println("body", i)
+      } finally do: {
+         println("fin", i)
+      }
+   }
+}
+define function nested(): {
+   try: {
+      try: {
+         throw ValueError, "inner"
+      } finally do: {
+         println("inner finally")
+      }
+   } catch ValueError as e do: {
+      println("caught", e.message)
+      return "from catch"
+   } finally do: {
+      println("outer finally")
+   }
+}
+define function unwind_dtor(): {
+   let a = Res(1)
+   let b = Res(2)
+   throw ValueError, "unwinding"
+}
+define function dtor_throws(): {
+   let b = Boom()
+   println("end of dtor_throws")
+}
+define function main(): {
+   try: { println([1, 2, 3, 4].map(thrower)) } catch ValueError as e do: { println("map:", e.message) }
+   try: { println([1, 2, 3, 4].select(thrower)) } catch ValueError as e do: { println("select:", e.message) }
+   try: { println([1, 2, 3, 4].reject(thrower)) } catch ValueError as e do: { println("reject:", e.message) }
+   try: { println([1, 2, 3, 4].reduce(define lambda function(a, b): { return thrower(b) + a })) } catch ValueError as e do: { println("reduce:", e.message) }
+   try: { println([3, 1, 2].partition(thrower)) } catch ValueError as e do: { println("partition:", e.message) }
+   try: { println([1, 2].find(define lambda function(x): { return x.nothing })) } catch Error as e do: { println("find:", e.message) }
+   try: { 5.times(thrower) } catch ValueError as e do: { println("times:", e.message) }
+   try: { let b = Bad(7) } catch ValueError as e do: { println("ctor:", e.message) }
+   println(fin_return())
+   println(fin_override())
+   println(fin_break())
+   fin_continue()
+   println(nested())
+   try: { unwind_dtor() } catch ValueError as e do: { println("unwound:", e.message) }
+   try: { dtor_throws() } catch ValueError as e do: { println("dtor:", e.message) }
+   println("end")
+}
