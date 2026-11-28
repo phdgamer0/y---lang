@@ -1538,15 +1538,41 @@ struct Chunk {
 		if (v.type == ValueType::STRING && v.ref)
 			static_cast<StringObject *>(v.ref.get())->literal = true;
 	}
+	// finding an equal constant is a hash lookup for scalars (a linear scan made compile time quadratic); everything else still scans
+	std::unordered_multimap<size_t, int> scalarIndex;
+	vector<int> otherIndex;
+	size_t indexed = 0; // constants below this are in the index (chunks loaded from a file fill `constants` directly)
+	static bool isScalarConst(const Value &v) {
+		return v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::STRING || v.type == ValueType::BOOL || v.type == ValueType::NONE;
+	}
+	static size_t scalarKey(const Value &v) { return ValueHash{}(v) * 31 + (size_t)v.type; }
 	int addConstant(Value v) {
-		for (size_t i = 0; i < constants.size(); i++) {
-			if (constants[i].strictEquals(v)) {
-				return static_cast<int>(i);
-			}
+		for (; indexed < constants.size(); indexed++) {
+			if (isScalarConst(constants[indexed]))
+				scalarIndex.emplace(scalarKey(constants[indexed]), (int)indexed);
+			else
+				otherIndex.push_back((int)indexed);
+		}
+		bool scalar = isScalarConst(v);
+		if (scalar) {
+			auto range = scalarIndex.equal_range(scalarKey(v));
+			for (auto it = range.first; it != range.second; ++it)
+				if (constants[it->second].strictEquals(v))
+					return it->second;
+		} else {
+			for (int i : otherIndex)
+				if (constants[i].strictEquals(v))
+					return i;
 		}
 		markLiteral(v);
 		constants.push_back(v);
-		return static_cast<int>(constants.size() - 1);
+		int idx = static_cast<int>(constants.size() - 1);
+		indexed = constants.size();
+		if (scalar)
+			scalarIndex.emplace(scalarKey(v), idx);
+		else
+			otherIndex.push_back(idx);
+		return idx;
 	}
 };
 
