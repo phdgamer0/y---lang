@@ -221,7 +221,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		for (const auto &sym : imp->symbols)
 			emitConstant(Value::String(sym), imp->line, 0);
 		emitByte(OpCode::OP_IMPORT, imp->line, 0);
-		chunk->write(countByte(imp->symbols.size(), imp->line, 0), imp->line, 0);
+		// an import inside a scope binds locals: bit 7 of the count tells the VM to leave the globals alone
+		const bool localImport = scopeDepth > 0 && !(imp->symbols.size() == 1 && imp->symbols[0] == "*");
+		if (localImport && imp->symbols.size() > 127)
+			throw RangeError("Too many names in one import (limit 127)", imp->line, 0);
+		chunk->write((uint8_t)(countByte(imp->symbols.size(), imp->line, 0) | (localImport ? 0x80 : 0)), imp->line, 0);
 		if (imp->symbols.empty()) {
 			auto getModuleName = [](const std::string &path) {
 				size_t slash = path.find_last_of("/\\");
@@ -258,7 +262,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			} else {
 				for (int i = (int)imp->symbols.size() - 1; i >= 0; i--) {
 					emitIdentifier(OpCode::OP_DEFINE_VAR, imp->symbols[i], imp->line, 0);
-					chunk->write(0, imp->line, 0);
+					chunk->write(0x20, imp->line, 0); // const when the name holds a function or a class
 				}
 			}
 			if (isCompileOnly && interp) {

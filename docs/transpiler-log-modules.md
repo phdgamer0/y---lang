@@ -29,8 +29,15 @@ Pieces needed on top of the sketch (all in `transpiler_runtime.hpp` unless noted
   globals (locals keep the unnamed text).
 - Calls on an expression (`fs[1]("z")`, `d["k"]()`, `table["a"](41)`) were refused (`call on an expression`); now
   `__y_call(<expr>, args)`.
-- An import written inside a function binds its names in the globals (the VM binds them as locals): only visible to
-  a program that reads the same name after the function returns, which the compiler rejects anyway.
+- An import inside a function or block binds its names as locals of that scope, as in the VM (branch lang/imports).
+  The same chunk runs on `transpiled_vm` with a scratch `Env` as its globals (`__y_run_import_scoped`), so the module
+  loads once per program and the const rules are the VM's; `__y_bind_import` then copies the requested names into
+  `current_env` (erasing a previous binding first, a loop body binds again each iteration) and `shadowWithEnv` marks
+  them as Env names. `import * from` inside a function still fills the globals, as in the VM. A named import of a
+  function or class is const: the VM chunk does it through `OP_DEFINE_VAR` flag 0x20, the direct built-in path calls
+  `__y_const_imports`. A module-level `import` of a built-in module stays on the direct `resolveImport` path.
+- Known difference outside imports: a lambda or nested function in the native program still reads the locals around
+  it (its `current_env` is captured); the VM gives a `NameError`. `tests/transpile/mod_scoped.ymm` leaves that case out.
 
 ## Functions as values
 
@@ -64,10 +71,13 @@ Import-related subset of the corpus (113 files with an `import "..."` or a non-b
 
 ## Not done / notes
 
-- `ch08/cachedlambda.ymm` (a `cached` lambda is not cached) is not a name problem; left.
+- A `cached` lambda (`ch08/cachedlambda.ymm`) memoizes natively: a static table in the generated lambda body (the VM keeps
+  the table on the lambda expression, so every value made by it shares one), key = the bound argument list after defaults
+  (`VectorHash`/`VectorEqual`, so `1`, `1.0`, `true`, `"1"` are different keys and lists, dicts, sets, tuples compare by
+  content), errors are not cached, a `None` result is. Keyword arguments to a lambda are not bound by transpiled lambdas
+  at all (separate gap).
 - The example programs that still fail (`this expression` x3, multi-clause comprehension, an overload cpp error) are
   other packages.
-- `import` inside a function binds globals (see above).
-- VM findings: a named import of a function (`import hello from "m.ymm"`) is not const (`hello = 5` works), only
-  consts of the module stay const, as the task describes. `Cannot assign to const variable` has a name for globals
+- VM rules now followed here: a named import of a function or class is const, a module variable is a snapshot the
+  importer may assign, imports inside a scope are local. `Cannot assign to const variable` has a name for globals
   and none for locals in the VM (two different throw sites).

@@ -1213,6 +1213,10 @@ static void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::st
 			for (auto &n : static_cast<MultiLetStmt *>(st)->names)
 				out.insert(n);
 			break;
+		case StmtType::IMPORT: // a local import binds its names
+			for (auto &n : static_cast<ImportStmt *>(st)->symbols)
+				out.insert(n);
+			break;
 		case StmtType::ASSIGN: {
 			auto a = static_cast<AssignStmt *>(st);
 			if (a->target && a->target->type == ExprType::VAR)
@@ -1681,6 +1685,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
+		// a `cached` lambda keeps its results per argument list (errors are not kept); in the VM the table belongs to the lambda
+		// expression, not to the value, so every lambda made by the same expression shares it: a static of the generated body
+		const bool memoLambda = lambda->isCached && !lambda->returnsRef;
+		string memoKey;
 		string lambdaStr = "Value::Native([current_env](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
 		lambdaStr += "        EnvRestorer env_restorer(current_env);\n";
 
@@ -1690,6 +1698,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		for (const auto &p : lambda->params) {
 			g_fnNames.insert(p.name);
 			shadowConst(p.name);
+			memoKey += string(memoKey.empty() ? "" : ", ") + (p.isVariadic ? "Value::Tuple(_rest_list)" : p.isKwargs ? "Value::Dict(_kw_items)" : "_arg_" + p.name);
 			bool isLocked = (p.type != ValueType::NOTYPE);
 			bool isConst = p.isConst;
 			if (p.isVariadic) {
@@ -1774,7 +1783,14 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		tryStack = std::move(oldTries);
 		funcDepth--;
 
-		lambdaStr += bodyOutput;
+		if (memoLambda) {
+			lambdaStr += "        static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> __memo;\n";
+			lambdaStr += "        std::vector<Value> _memo_key{" + memoKey + "};\n";
+			lambdaStr += "        { auto _hit = __memo.find(_memo_key); if (_hit != __memo.end()) return _hit->second; }\n";
+			lambdaStr += "        Value _memo_res = [&]() -> Value {\n" + bodyOutput + "        }();\n";
+			lambdaStr += "        __memo[_memo_key] = _memo_res;\n        return _memo_res;\n";
+		} else
+			lambdaStr += bodyOutput;
 		lambdaStr += "    })";
 		return lambdaStr;
 	}
@@ -2170,10 +2186,20 @@ void CppTranspiler::wrapReturn(size_t start) {
 	}
 }
 
+// the name `import Math` / `import "dir/f.ymm"` binds: the file name without directory and `.ymm` (as the VM's compiler derives it)
+static std::string importModuleName(const std::string &path) {
+	size_t slash = path.find_last_of("/\\");
+	std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+	if (name.length() > 4 && name.compare(name.length() - 4, 4, ".ymm") == 0)
+		name = name.substr(0, name.length() - 4);
+	return name;
+}
+
 // an import of a file or an installed library: the VM's own OP_IMPORT (and the binding code the compiler
 // emits after it) is compiled here and run at run time on transpiled_vm, so the module loader, const rules,
 // idempotence and the circular-import error are the VM's
-std::string CppTranspiler::emitVMImport(ImportStmt *imp) {
+// local: the import is inside a function or block, its names become locals (see __y_run_import_scoped)
+std::string CppTranspiler::emitVMImport(ImportStmt *imp, bool local) {
 	Chunk ic;
 	ByteCodeCompiler bc(&ic);
 	bc.compileStmt(imp);
@@ -2185,8 +2211,17 @@ std::string CppTranspiler::emitVMImport(ImportStmt *imp) {
 	for (const Value &v : ic.constants)
 		constLit += serializeValue(v) + ",";
 	std::string line = std::to_string(imp->line), col = std::to_string(imp->col);
-	return "    { static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
-		"); ic.columns.assign(ic.code.size(), " + col + "); } __y_run_import(ic); }\n";
+	std::string init = "static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
+		"); ic.columns.assign(ic.code.size(), " + col + "); } ";
+	if (!local)
+		return "    { " + init + "__y_run_import(ic); }\n";
+	std::string names = imp->symbols.empty() ? importModuleName(imp->libName) : "";
+	std::string bind;
+	for (const auto &n : imp->symbols.empty() ? std::vector<std::string>{names} : imp->symbols) {
+		bind += " __y_bind_import(_sc, current_env, " + cppStr(n) + ");";
+		shadowWithEnv(n);
+	}
+	return "    { " + init + "auto _sc = __y_run_import_scoped(ic);" + bind + " }\n";
 }
 
 void CppTranspiler::transpileStmt(Stmt *s) {
@@ -3246,6 +3281,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	case StmtType::IMPORT: {
 		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
 		auto imp = static_cast<ImportStmt *>(s);
+		if (funcDepth > 0 && !(imp->symbols.size() == 1 && imp->symbols[0] == "*")) { // inside a function or block: locals, as in the VM
+			output += emitVMImport(imp, true);
+			break;
+		}
 		if (!isBuiltinModule || !isBuiltinModule(imp->libName)) {
 			output += emitVMImport(imp);
 			break;
@@ -3255,6 +3294,12 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		for (size_t i = 0; i < imp->symbols.size(); i++)
 			output += (i ? ", " : "") + cppStr(imp->symbols[i]);
 		output += "}, y_transpile_globals);\n";
+		if (!imp->symbols.empty() && imp->symbols[0] != "*") { // a named import of a function or a class is const
+			output += "    __y_const_imports({";
+			for (size_t i = 0; i < imp->symbols.size(); i++)
+				output += (i ? ", " : "") + cppStr(imp->symbols[i]);
+			output += "});\n";
+		}
 		break;
 	}
 	case StmtType::DELETE: { // `delete x` / `delete xs[i]` / `delete obj.f`: the VM's own instructions

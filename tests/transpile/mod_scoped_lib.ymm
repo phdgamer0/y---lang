@@ -1,0 +1,16 @@
+~ helper module for mod_scoped.ymm: not run on its own
+define function note(): {
+   println("module body runs")
+   return 1
+}
+let ran = note()
+let total = 10
+let const LIMIT = 99
+define function hello(): { return "hi" }
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function get(): { return self.n }
+   #private:
+   #protected:
+}
