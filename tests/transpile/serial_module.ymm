@@ -1,0 +1,33 @@
+`
+  The Serial module (UART serial ports).
+  Shows how to open a port, write and read, and close it. No serial device
+  exists on most machines, so this program opens a port that does not exist and
+  demonstrates the error path, which is what every program must handle: a
+  missing or busy port raises RuntimeError. With a real device, change PORT.
+`
+
+import Serial
+
+let const PORT = "/dev/ttyDOESNOTEXIST0"
+let const BAUD = 9600
+
+define function talk(port): {
+   ~ With hardware this is the whole conversation.
+   let s = Serial.open(port, BAUD)
+   s.write("ping\n")
+   let reply = s.read(64)
+   s.close()
+   return reply
+}
+
+define function main(): {
+   try: {
+      println("reply:", talk(PORT))
+   } catch RuntimeError as e do: {
+      println("could not talk to", PORT)
+      println("reason:", e.message)
+   }
+
+   ~ Arguments are validated before any port is touched.
+   try: { Serial.open(PORT, "fast") } catch TypeError as e do: { println("bad baud rate:", e.message) }
+}

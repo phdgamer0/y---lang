@@ -1,0 +1,42 @@
+`
+  F-strings and their format specs.
+  Shows: {expr}, width/alignment/fill, precision, thousands separators, hex and
+  binary, percent, nested specs ({x:{w}}), expressions inside braces and
+  literal braces. A small price table is the real-world use.
+`
+
+define function main(): {
+   let name = "Ada"
+   let age = 36
+   let pi = 3.14159265
+
+   ~ Any expression can go inside the braces.
+   println(f"{name} is {age} and next year {age + 1}; {($name).upper()}, {len_of(name)} letters")
+
+   ~ Width and alignment: < left, > right, ^ centre. A character before it is the fill.
+   println(f"[{name:<8}] [{name:>8}] [{name:^8}] [{name:*^9}] [{age:05}]")
+
+   ~ Precision and kinds of numbers.
+   println(f"{pi:.0f} {pi:.2f} {pi:8.3f} {pi:e}")
+   println(f"{1234567:,} {255:x} {255:X} {5:b} {0.075:.1%}")
+
+   ~ The width itself may come from a variable.
+   let w = 10
+   println(f"[{name:{w}}] [{pi:{w}.{2}f}]")
+
+   ~ Braces are doubled to print them; quotes of the other kind work inside.
+   println(f"set: {{{age}}} and {"quoted"}")
+
+   ~ A small table: format specs keep the columns aligned.
+   let items = [("apple", 3, 0.5), ("melon", 1, 2.75), ("cherries", 12, 0.125)]
+   println(f"{"item":<10}{"qty":>4}{"price":>8}{"total":>9}")
+   for row in items do: {
+      let item, qty, price = row[0], row[1], row[2]
+      println(f"{item:<10}{qty:>4}{price:>8.2f}{qty * price:>9.2f}")
+   }
+
+   ~ A bad spec raises FormatError, which can be caught.
+   try: { println(f"{name:.2f}") } catch Error as e do: { println("error:", e.message) }
+}
+
+define function len_of(s): { return length(s) }

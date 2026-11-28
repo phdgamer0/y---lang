@@ -168,6 +168,15 @@ if [ $update = 0 ]; then
 	pass=$((pass + 1)); fail=$((fail + fails))
 fi
 
+# transpiler: these programs must keep passing `ymm --emit-cpp` + c++ + run with the VM's output (scripts/transpile_check.py)
+if [ $update = 0 ] && [ -z "${YMM_NO_TRANSPILE:-}" ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
+	if tc_out="$(python3 "$here/../scripts/transpile_check.py" --ymm "$ymm" --strict "$here/transpile" 2>&1)"; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL transpile check:"; echo "$tc_out" | grep "NOT PASSING" | head -10; fail=$((fail + 1))
+	fi
+fi
+
 # the example programs: each one exits 0, prints no warnings and matches its .expected file
 if [ $update = 0 ]; then
 	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then
