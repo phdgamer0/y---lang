@@ -232,3 +232,27 @@ Next actions, in order:
    comprehensions 11, spread and call on an expression 19, what the merge leaves of runtime_diff and cpp_error);
    repeat until every example and book program passes.
 4. Performance and code-quality review of the generated C++.
+
+## Transpiler round 1: merged (2026-11-28, 13:00)
+`tp/runtime` and `tp/classes` are merged into `feature-transpiler` (merge `d35a1dc`, fixes up to `2bd05e1`).
+Tests: 211 passed, 0 failed. Corpus (3,841 programs): pass 3,359 (87%; baseline 2,259), runtime_diff 212,
+unsupported 125, cpp_error 49, native_crash 5, timeout 1, vm_skip 90. Example programs: 50 of 72 pass, 13 skipped.
+Where both branches had a mechanism, one was kept: `__YTryReg` (warnings in try), `__YFrame` + 1 GB stack
+(recursion), one `__y_binop`, `compoundCall`, the runtime branch's typed-let handler.
+
+Decision D21: the merge was not compared program by program with the two branches. The merged run has 25 more
+runtime_diff and 12 more cpp_error than `tp/runtime` alone reported. Why not chased now: round 2 works on exactly
+these classes with the merged tree as its base, which finds them anyway.
+Decision D22: the checker's compile step has a 120 s limit that kills the compiler's process group. Why: one
+generated file of 100,043 lines kept GCC busy for 52 minutes at 8 GB and stalled the merge agent.
+Decision D23: `tp/modules` (53-line sketch) is not merged; round 2 redoes imports on the merged tree and may read it.
+
+Speed, measured once (-O3, same machine): `fib(35)` untyped VM 2.97 s, native 0.44 s; typed native 0.14 s; hand
+C++ 0.02 s. BUT `for i in range(100000000) do: { total = total + i % 7 }` with a typed total: VM 12.7 s, native
+15.7 s, hand C++ 0.08 s; list and dict loop VM 0.58 s, native 0.67 s. Loops over ranges and collections do not
+become C++ loops. Round 2 has a performance package for this.
+
+## Round 2 (started 13:00): three packages in worktrees
+- `tp2/modules`: imports of `.ymm` files and libraries (89 + 29), functions as values / NameError (18), driver.
+- `tp2/diffs`: runtime_diff (212), cpp_error (49, overloads 15), unsupported expressions (17), crashes.
+- `tp2/perf`: native loops over ranges, typed locals in loops, benchmark set; no correctness loss.
