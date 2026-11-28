@@ -88,6 +88,7 @@ Value deepCopy(const Value &v) {
 	return deepCopyImpl(v, memo);
 }
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
+	NestGuard nestGuard;
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
 	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
 	auto element = [&](const Value &x) {
@@ -209,6 +210,7 @@ Value applyCopy(const Value &v, CopyMode mode) {
 
 
 void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect) {
+	NestGuard nestGuard;
 	bool isContainer =
 		(v.type == ValueType::LIST || v.type == ValueType::SET ||
 			v.type == ValueType::VECTOR || v.type == ValueType::DICT);
@@ -1305,6 +1307,7 @@ static std::string nestedToString(const Value &v, int line, int col) {
 }
 
 std::string valueToString(const Value &v, int line, int col) {
+	NestGuard nestGuard;
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
 	static thread_local std::unordered_set<const HeapObject *> active;
 	const HeapObject *activeKey = nullptr;

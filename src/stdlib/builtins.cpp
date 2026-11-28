@@ -834,6 +834,7 @@ void Interpreter::registerBuiltins() {
 		Value total = Value::Int(0);
 		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
 		std::function<void(const Value &)> add = [&](const Value &v) {
+			NestGuard nestGuard;
 			switch (v.type) {
 			case ValueType::INT:
 			case ValueType::FLOAT:

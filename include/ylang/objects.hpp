@@ -163,6 +163,24 @@ struct HeapObject {
 	}
 	virtual void breakCycles() {}
 };
+// a container chain far deeper than the C stack frees recursively: past a depth the elements are parked and freed by the outermost destructor instead
+template <class C> void freeDeep(C &c) {
+	static thread_local int depth = 0;
+	static thread_local std::vector<std::shared_ptr<void>> backlog;
+	if (depth >= 200) {
+		backlog.push_back(std::make_shared<C>(std::move(c)));
+		return;
+	}
+	depth++;
+	c.clear();
+	if (depth == 1)
+		while (!backlog.empty()) {
+			auto b = std::move(backlog.back());
+			backlog.pop_back();
+			b.reset();
+		}
+	depth--;
+}
 struct StringObject : HeapObject {
 	string value;
 	bool literal = false; // lives in a constant pool: in-place methods must work on a copy
@@ -198,6 +216,7 @@ struct ListObject : HeapObject {
 	ListObject() : HeapObject(ValueType::LIST) {}
 	ListObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::LIST, locked), elements(elems) {}
+	~ListObject() { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct RangeObject : HeapObject {
@@ -221,6 +240,7 @@ struct SetObject : HeapObject {
 	SetObject(const std::unordered_set<Value, ValueHash, ValueEqual> &e,
 		bool locked = false)
 		 : HeapObject(ValueType::SET, locked), elements(e) {}
+	~SetObject() { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct TupleObject : HeapObject {
@@ -228,6 +248,7 @@ struct TupleObject : HeapObject {
 	TupleObject() : HeapObject(ValueType::TUPLE) {}
 	TupleObject(const std::vector<Value> &elems, bool locked = false)
 		 : HeapObject(ValueType::TUPLE, locked), elements(elems) {}
+	~TupleObject() { freeDeep(elements); }
 	void breakCycles() override { auto t_ = std::move(elements); }
 };
 struct DictObject : HeapObject {
@@ -239,6 +260,7 @@ struct DictObject : HeapObject {
 	DictObject(const std::unordered_map<Value, Value, ValueHash, ValueEqual> &m,
 		bool locked = false)
 		 : HeapObject(ValueType::DICT, locked), items(m) {}
+	~DictObject() { freeDeep(items); }
 	void breakCycles() override { auto t_ = std::move(items); }
 };
 struct PairedObject : HeapObject {
@@ -1071,6 +1093,20 @@ static inline std::string ptr_to_string(void *p) {
 	return oss.str();
 }
 std::string valueToString(const Value &v, int line = 0, int col = 0);
+// every recursive walk over nested containers (print, string, copy, compare, sum) holds one of these: past 5000 levels it raises RecursionError instead of overflowing the C stack
+struct NestGuard {
+	static int &depth() {
+		static thread_local int d = 0;
+		return d;
+	}
+	NestGuard() {
+		if (++depth() > 5000) {
+			--depth();
+			throw RecursionError("Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
+		}
+	}
+	~NestGuard() { --depth(); }
+};
 static inline std::string PrintProperty(const Value &v) {
 	if (v.isConst && v.isLocked)
 		return "Locked Const ";
