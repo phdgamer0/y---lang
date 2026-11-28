@@ -9,6 +9,7 @@ struct Linter {
 	std::vector<Diagnostic> out;
 	std::unordered_set<string> globals, builtins;
 	std::unordered_map<string, std::vector<string>> classParent; // parents of each class in the program
+	std::unordered_set<string> classCtor; // classes that define their own __construct__
 	int funcDepth = 0;		// inside a function body: a `define function` here is a nested function
 	bool methodNext = false; // the next statement is a class member
 	std::unordered_map<string, int> funcLine;				// top-level functions: where each is defined
@@ -932,7 +933,18 @@ struct Linter {
 			declare(c->name, s->line, s->col, false, true);
 			for (auto &p : c->parents)
 				use(p, s->line, s->col);
-			if (!c->parents.empty())
+			// an ancestor without any constructor leaves nothing to call (unknown/imported classes count as having one)
+			std::function<bool(const string &, int)> parentHasCtor = [&](const string &n, int d) {
+				if (!topClasses.count(n) || classCtor.count(n) || d > 50)
+					return true;
+				auto pp = classParent.find(n);
+				if (pp != classParent.end())
+					for (auto &q : pp->second)
+						if (parentHasCtor(q, d + 1))
+							return true;
+				return false;
+			};
+			if (!c->parents.empty() && parentHasCtor(c->parents[0], 0))
 				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 					for (auto *st : *body) {
 						if (!st || st->type != StmtType::FUNC || static_cast<FuncStmt *>(st)->name != "__construct__")
@@ -942,8 +954,11 @@ struct Linter {
 							if (x->type != StmtType::EXPR)
 								return;
 							Expr *ex = static_cast<ExprStmt *>(x)->expr;
-							if (ex && ex->type == ExprType::METHOD_CALL)
+							if (ex && ex->type == ExprType::METHOD_CALL) {
+								if (static_cast<MethodCallExpr *>(ex)->method == "__construct__")
+									callsSuper = true; // Parent.__construct__(...) is an explicit parent call
 								ex = static_cast<MethodCallExpr *>(ex)->object;
+							}
 							callsSuper = callsSuper || (ex && ex->type == ExprType::CALL && static_cast<CallExpr *>(ex)->name == "super");
 						});
 						if (!callsSuper)
@@ -1238,6 +1253,10 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 			l.topFuncs.erase(c->name);
 			if (!c->parents.empty())
 				l.classParent[c->name] = c->parents;
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+				for (auto *st : *body)
+					if (st && st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == "__construct__")
+						l.classCtor.insert(c->name);
 		} else if (s->type == StmtType::IMPORT) {
 			auto im = static_cast<ImportStmt *>(s);
 			for (auto &sym : im->symbols) {
