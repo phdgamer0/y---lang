@@ -259,7 +259,7 @@ $ ymm fib.ymm
 [0, 1, 4, 9, 16, 25, 36, 49, 64, 81]
 caught: List index out of range
 6765
-Program finished successfully in 0.00236694 seconds with code 0
+Program finished successfully in 0.00241456 seconds with code 0
 ```
 
 You do not need to understand every line yet. A few things are worth noticing now, because they set the tone for the rest of the book.
@@ -330,7 +330,7 @@ $ inst/bin/ymm hello.ymm
 
 ```text
 Hello, world
-Program finished successfully in 3.3995e-05 seconds with code 0
+Program finished successfully in 3.9651e-05 seconds with code 0
 ```
 
 The program printed its greeting and the timing line, so the library was found. If you copy only the `ymm` file somewhere and leave the library behind, you get an error from the system's dynamic loader, not from y--:
@@ -351,7 +351,7 @@ $ inst/lib/ymm hello.ymm
 
 ```text
 Hello, world
-Program finished successfully in 1.8255e-05 seconds with code 0
+Program finished successfully in 2.7749e-05 seconds with code 0
 ```
 
 On Windows, save the `.exe` in a folder that is on your `PATH`, and rename it to `ymm.exe` if you like.
@@ -427,6 +427,7 @@ usage: ymm                          start the interactive shell
        ymm file.ymm [args...]       run a program
        ymm -c file.ymm              compile to file.ymc (in the current directory)
        ymm -c -h file.ymm           compile to the readable file.yb
+       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm              transpile to C++ and build a native executable
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
@@ -465,7 +466,7 @@ $ ymm hello.ymm
 
 ```text
 Hello, world
-Program finished successfully in 3.7643e-05 seconds with code 0
+Program finished successfully in 3.9817e-05 seconds with code 0
 ```
 
 The first line is the greeting. The second line is printed by the runner, not by your program. Section 1.4 explains it. First, here is what each part of the program does.
@@ -509,7 +510,7 @@ a b 3
 a b 3
 
 end
-Program finished successfully in 5.4784e-05 seconds with code 0
+Program finished successfully in 5.6078e-05 seconds with code 0
 ```
 
 The first line was built from five calls: `print("Loading")`, three calls of `print(" .")` and `println(" done")`, which ended it. The call `print("a", "b", 3)` left the line open, and the following `println("")` wrote nothing and closed it. The last call to `println()` wrote the empty line before `end`. Every other program in this book uses `println`, unless it says why not.
@@ -558,7 +559,7 @@ Hello, y--
 one two 3 4.5
 
 done
-Program finished successfully in 2.8599e-05 seconds with code 0
+Program finished successfully in 3.9791e-05 seconds with code 0
 ```
 
 This program also shows the two kinds of comments. A tilde `~` starts a comment that runs to the end of the line. A pair of backticks encloses a block comment that may span many lines. Chapter 3 (Lexical Structure and Expressions) covers comments, strings and operators in full.
@@ -661,7 +662,7 @@ $ ymm oneline.ymm
 
 ```text
 3
-Program finished successfully in 2.206e-05 seconds with code 0
+Program finished successfully in 3.7993e-05 seconds with code 0
 ```
 
 That is legal, but nobody writes code this way. The point is that layout is yours to choose.
@@ -704,7 +705,7 @@ $ ymm m_nobrace.ymm
 
 ```text
 one-liner body
-Program finished successfully in 1.8522e-05 seconds with code 0
+Program finished successfully in 3.6403e-05 seconds with code 0
 ```
 
 When the body has more than one statement, the braces are required.
@@ -756,7 +757,7 @@ $ chmod +x shebang.ymm && ./shebang.ymm
 
 ```text
 shebang
-Program finished successfully in 1.8349e-05 seconds with code 0
+Program finished successfully in 3.6059e-05 seconds with code 0
 ```
 
 The shebang is only a convention of the operating system. `ymm shebang.ymm` runs the same file. Only the first line is special: `#` is not a comment character in y-- (comments start with `~`), so a `#!` line anywhere else is an error.
@@ -908,7 +909,7 @@ $ ymm hello.ymm 2>/dev/null
 
 ```text
 Hello, world
-Program finished successfully in 1.9823e-05 seconds with code 0
+Program finished successfully in 3.5343e-05 seconds with code 0
 ```
 
 Because the line is part of standard output, scripts that read the output of a y-- program will see it. Every other chapter of this book leaves the line out of its output blocks, to keep the examples short. When you run the examples yourself, it will be there.
@@ -979,7 +980,7 @@ $ ymm order.ymm
 
 ```text
 42
-Program finished successfully in 1.9292e-05 seconds with code 0
+Program finished successfully in 3.7847e-05 seconds with code 0
 ```
 
 That also means that you can put `main` first and its helpers after it, or the reverse. Pick the order that reads well. Many people put `main` last. The README example in this book puts the helper first and `main` last. Both work.
@@ -1051,7 +1052,7 @@ $ ymm args1.ymm
 
 ```text
 list []
-Program finished successfully in 2.3465e-05 seconds with code 0
+Program finished successfully in 4.1903e-05 seconds with code 0
 ```
 
 ```bash
@@ -1060,7 +1061,7 @@ $ ymm args1.ymm one "two words" 3
 
 ```text
 list ["one", "two words", "3"]
-Program finished successfully in 2.2568e-05 seconds with code 0
+Program finished successfully in 4.4721e-05 seconds with code 0
 ```
 
 The second command quotes `two words` so that the shell passes it as one argument. The list holds three values, and all of them are strings, including the `3`. To get a number, convert it with `int(...)`. A `main` with no parameters ignores the words:
@@ -1077,7 +1078,7 @@ $ ymm noargs.ymm x y
 
 ```text
 no params
-Program finished successfully in 1.7489e-05 seconds with code 0
+Program finished successfully in 3.4993e-05 seconds with code 0
 ```
 
 A parameter with a star in front, written `*args`, collects the arguments into a tuple instead. With that spelling `main` is called the way a C program is: the first value is the path of the script, followed by the words. Chapter 8 (Functions) covers variadic parameters.
@@ -1099,7 +1100,7 @@ arg: args.ymm
 arg: one
 arg: two words
 arg: 3
-Program finished successfully in 2.7609e-05 seconds with code 0
+Program finished successfully in 4.8261e-05 seconds with code 0
 ```
 
 Use `main(args)` unless you have a reason not to. Its list starts at the first real argument, so `args[0]` is what the user typed first, and `length(args)` is the number of arguments. The tour project in Section 1.8 does exactly that. The loop in the program above also shows a form you have not seen: `for a in args do: println(...)`. A one-statement body may drop its braces after `do:`.
@@ -1121,7 +1122,7 @@ $ echo Ada | ymm inp.ymm
 
 ```text
 Name? Hi, Ada
-Program finished successfully in 2.6576e-05 seconds with code 0
+Program finished successfully in 6.6978e-05 seconds with code 0
 ```
 
 The shell supplied `Ada` through a pipe, so the program saw a line of text without the user typing. This is the technique that this chapter uses to run interactive programs in a repeatable way.
@@ -1148,7 +1149,7 @@ a? 2.5 float
 b? 3 integer
 c? bad: Could not convert input 'xyz' to float
 d? None
-Program finished successfully in 0.000114861 seconds with code 0
+Program finished successfully in 0.000168285 seconds with code 0
 ```
 
 The first prompt read `2.5` as a float. The second read `3` as an int. The third line, `xyz`, was not a number, and the call threw a `ValueError`, which the `catch` block caught. Its message names the line and the type it could not become. The fourth call found the end of the input and returned `None`.
@@ -1172,8 +1173,10 @@ $ printf '\nAda\n' | ymm blank.ymm
 ```text
 first> second> true Ada
 third> None
-Program finished successfully in 2.9598e-05 seconds with code 0
+Program finished successfully in 8.2393e-05 seconds with code 0
 ```
+
+A line that ends in a carriage return and newline (`\r\n`, as many Windows tools write) keeps the `\r` at the end of the string: only the newline is removed. Strip it with `.trim()` when your input may come from such a file.
 
 And the prompt is printed to standard output with no newline, so when the input comes from a pipe, the prompts run together on one line with nothing between them, as in the outputs above.
 
@@ -1246,7 +1249,7 @@ warning[W0008 unreachable-code]: this code never runs
 
 warning: early.ymm (1 warning)
 before
-Program finished successfully in 1.7352e-05 seconds with code 0
+Program finished successfully in 4.2952e-05 seconds with code 0
 ```
 
 The program ended normally. The warning appears first, before the program starts, because the linter runs over the whole file before anything executes. The program still ran: lints never stop a program. Chapter 12 (Diagnostics and Lints) lists every lint.
@@ -1505,7 +1508,7 @@ $ ls -l hello.ymm hello.ymc
 ```
 
 ```text
--rw-r--r-- 1 phd phd 366 Nov 28 05:35 hello.ymc
+-rw-r--r-- 1 phd phd 366 Nov 28 06:55 hello.ymc
 -rw-r--r-- 1 phd phd  55 Nov 28 03:02 hello.ymm
 ```
 
@@ -1519,7 +1522,7 @@ $ ymm hello.ymc
 
 ```text
 Hello, world
-Program finished successfully in 2.3628e-05 seconds with code 0
+Program finished successfully in 4.4756e-05 seconds with code 0
 ```
 
 The timing line is printed as before. Command-line arguments work the same way too. This is the tour program from Section 1.8, compiled and run with input piped in, with the title as its first argument:
@@ -1549,7 +1552,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000217187 seconds with code 0
+Program finished successfully in 0.000287593 seconds with code 0
 ```
 
 The output equals what the source file gave. A compiled file does not contain the source text, but it remembers where the source was. Here is the same crashing program that Section 1.9 uses, compiled and run:
@@ -1685,7 +1688,7 @@ $ ymm hello.yb
 
 ```text
 Hello, world
-Program finished successfully in 2.2103e-05 seconds with code 0
+Program finished successfully in 3.9959e-05 seconds with code 0
 ```
 
 Because the format is text, you can read and even edit it. The same loader checks that your edit is well formed, and refuses the file when it is not. It cannot tell whether a well-formed edit does what you meant.
@@ -1738,6 +1741,58 @@ The compile ended with an error and wrote no `.ymc`. In the normal run, the same
 
 The compile-only mode catches mistakes in code paths that never run in your tests. A normal run catches them only if execution gets there.
 
+A compiled file does not contain the modules it imports. `import "file.ymm"` is resolved when the `.ymc` runs, relative to the folder the program is started from, not the folder that holds the `.ymc`. This pair of files is a program and a module:
+
+```ymm
+define function twice(n): {
+   return n * 2
+}
+```
+
+```ymm
+import "imp_mod.ymm"
+define function main(): {
+   println(imp_mod.twice(21))
+}
+```
+
+Compile the program, then run the result from the folder that holds both files and from another folder:
+
+```bash
+$ ymm -c imp_main.ymm
+```
+
+```text
+Successfully compiled to imp_main.ymc
+```
+
+```bash
+$ ymm imp_main.ymc
+```
+
+```text
+42
+Program finished successfully in 0.000193575 seconds with code 0
+```
+
+```bash
+$ cd inst && ymm ../imp_main.ymc
+```
+
+```text
+error[E0041 ModuleNotFoundError]: Module file not found: imp_mod.ymm
+ --> imp_main.ymm:1
+  |
+1 | import "imp_mod.ymm"
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: the path is relative to the directory the program is run from
+
+Program crashed: error code -3200100, process exit status 1
+```
+
+The second run could not find `imp_mod.ymm` from `inst`. Keep the `.ymm` modules next to where you run a compiled program, and ship them with it. Compiling does not read the module either: a syntax error inside `imp_mod.ymm` appears when the `.ymc` runs, not when `-c` runs.
+
 ### 1.6.4 Flags and file kinds at a glance
 
 | Command | What it does |
@@ -1750,6 +1805,7 @@ The compile-only mode catches mistakes in code paths that never run in your test
 | `ymm file.yb [args...]` | Runs readable bytecode. |
 | `ymm -c file.ymm` | Writes `file.ymc` into the current folder. Long form: `--compile`. |
 | `ymm -c -h file.ymm` | Writes `file.yb` instead. Long form of `-h`: `--humanreadable`. |
+| `ymm --emit-cpp file.ymm [-o out.cpp]` | Writes the C++ translation only and does not build it. |
 | `ymm -t file.ymm` | Transpiles to C++ and builds a native binary. Long form: `--transpile`. |
 
 All flags go before the file name. After the file name, every word belongs to your program. That is why `ymm lap7.ymm -c` ran the program and passed `-c` to it, instead of compiling.
@@ -1824,7 +1880,7 @@ $ ymm lap1.ymm
 ```text
 Laps: [72.5, 70.1, 69.8, 71.3]
 Count: 4
-Program finished successfully in 3.6432e-05 seconds with code 0
+Program finished successfully in 5.9751e-05 seconds with code 0
 ```
 
 A list is written with square brackets and commas. `laps` is a variable, introduced by `let`. `length(laps)` is a built-in function that returns the number of elements. `println` accepts several arguments and puts a space between them, so the label and the value appear on the same line. Notice how the floats print: `72.5` is shown as typed, and a whole-number float would keep its `.0`. Chapter 6 (Collections) covers lists in detail.
@@ -1864,7 +1920,7 @@ Worst: 72.5
 Average: 70.925
 Same as the built-ins: true true
 Average to one decimal: 70.9
-Program finished successfully in 4.2694e-05 seconds with code 0
+Program finished successfully in 8.4845e-05 seconds with code 0
 ```
 
 Here is how the loop works. `total` starts at the integer 0, and each `+=` adds a lap to it. After the first addition, `total` holds a float, because an int plus a float is a float. This is why `let total = 0` is enough: the variable was declared with plain `let`, so it may change type. `best` and `worst` start as the first lap. The loop then visits every lap. The line `for lap in laps do: {` means "for each element of `laps`, call it `lap` and run the block". Inside the block, `if lap < best: best = lap` is a one-statement `if`, so it needs no braces.
@@ -1915,7 +1971,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 5.7646e-05 seconds with code 0
+Program finished successfully in 9.1454e-05 seconds with code 0
 ```
 
 Take the new function apart.
@@ -1967,7 +2023,7 @@ $ ymm fl.ymm
 2.0 1000.0 0.30000000000000004 2.5 2.0 5.0 1000.0 0.5
 2.5 3.5 7 3 -4 1
 2.50    42|     ab| 1,234,567 ff 25.6%
-Program finished successfully in 4.2094e-05 seconds with code 0
+Program finished successfully in 9.4003e-05 seconds with code 0
 ```
 
 `.2f` fixes the number of decimals, a bare number such as `5` sets a minimum width, `>6` right-aligns text in six characters, `,` groups thousands, `x` prints hexadecimal and `.1%` prints a fraction as a percentage. The first line shows how plain floats print: `2.0` and `1000.0` keep their `.0`, and `10 / 5` is the float `2.0`. The second line shows that `float("2.5")` gives the float 2.5, and that `//` and `%` round toward minus infinity, so `-7 // 2` is `-4`. A specifier that does not make sense raises a `FormatError`; Chapter 3 (Lexical Structure and Expressions) lists the specifiers.
@@ -2039,7 +2095,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000100005 seconds with code 0
+Program finished successfully in 0.000140512 seconds with code 0
 ```
 
 Four laps were read, and the report is the same as in Step 3. Walk through the new code.
@@ -2088,7 +2144,7 @@ $ ymm lap4.ymm < /dev/null
 == Untitled session ==
 lap> 
 Laps recorded: 0
-Program finished successfully in 8.8576e-05 seconds with code 0
+Program finished successfully in 6.6494e-05 seconds with code 0
 ```
 
 The count is zero and the program stops quietly.
@@ -2188,7 +2244,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000131749 seconds with code 0
+Program finished successfully in 0.000212356 seconds with code 0
 ```
 
 The line `fast` produced the message `not a number, try again`, and then the loop went on to read the other laps. The bad line did not stop the run.
@@ -2339,7 +2395,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000155182 seconds with code 0
+Program finished successfully in 0.00021464 seconds with code 0
 ```
 
 The output is the same as in Step 5, except for the labels. A refactoring should change the structure and keep the behavior, and that is what happened. Now the pieces.
@@ -2406,7 +2462,7 @@ $ ymm lap6.ymm < /dev/null
 ```text
 lap> 
 No laps recorded.
-Program finished successfully in 3.8856e-05 seconds with code 0
+Program finished successfully in 7.4629e-05 seconds with code 0
 ```
 
 ### 1.8.7 Step 7: the table
@@ -2515,7 +2571,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000179908 seconds with code 0
+Program finished successfully in 0.000278004 seconds with code 0
 ```
 
 Compare the table rows with the laps in the input. Lap 3, at `1:09`, is the best, so it has a gap of zero, a bar of one `#` and the marker. Lap 1 is 2.7 seconds slower, so its bar is longer. The delta column uses the format specifier `.1f`, so every gap shows one decimal. Without it, subtraction noise would print `+2.700000000000003`. The bar grows by one `#` for every half second of gap, plus one so that even the best lap has a bar.
@@ -2570,7 +2626,7 @@ Total:   4:43
 Best:    1:09
 Worst:   1:12
 Average: 1:10
-Program finished successfully in 0.000203398 seconds with code 0
+Program finished successfully in 0.000332966 seconds with code 0
 ```
 
 You can ship `lap7.ymc` and your friends need only `ymm`. The behaviour is the same as the source version. And the readable form lets you inspect what the compiler produced. The listing for the lap timer is long, so here are only its first lines and a count of its size:
@@ -9022,6 +9078,27 @@ define function main(): {
 ```
 
 `1 << 63` is 9223372036854775808, a BigInt; `1 << 100` is 2 to the power 100. Shifting right by 70 gives 0 for a positive number and -1 for a negative one. The bitwise operators also accept BigInts as operands: `big >> 60` is 1024.
+
+BigInts behave as if they had infinitely many sign bits, the same two's complement view that the 64-bit operators use. `>>` rounds toward negative infinity, so `-(2 ** 70) >> 71` is -1 and not 0. `&&`, `||`, `^^` and `!!` give the result that the same operation would give on a very wide two's complement number, whatever the signs of the operands. A float that is whole and in range converts exactly with `int()`, even past 2 to the power 63:
+
+```ymm
+define function main(): {
+   let a = -(2 ** 70)
+   println(a >> 69, a >> 71, -(3 << 90) >> 90)
+   println(a || 1, a ^^ 0xFF, a && -(2 ** 65))
+   println(!!(2 ** 64), !!(-(2 ** 64)), -1 && 2 ** 64)
+   println(int(2.0 ** 63), int(-(2.0 ** 63)), int(2.0 ** 64))
+}
+```
+
+```text
+-2 -1 -3
+-1180591620717411303423 -1180591620717411303169 -1180591620717411303424
+-18446744073709551617 18446744073709551615 18446744073709551616
+9223372036854775808 -9223372036854775808 18446744073709551616
+```
+
+The first line shifts negative values: `a >> 69` is exactly -2, and `a >> 71` is -1. The second line mixes a negative BigInt with small and large operands; the result of `a || 1` is `a + 1`, because the lowest bit of `a` was clear. The third line shows `!!x === -x - 1` for BigInts (the identity of section 3.9) and a negative operand against a positive BigInt. The last line converts floats at and beyond the 64-bit limit.
 
 ### 3.9.2 What the bitwise operators reject
 
@@ -16339,6 +16416,25 @@ Exercise 5-17. Predict, then run: `let l = [1, 2]`, `let q = @l[0]`, `l = [5, 6]
 
 Exercise 5-18. A dict maps `"count"` to `0`. Write a function that increments the entry through a reference parameter. Then take a reference to the entry, give the variable a new dict, and predict what the reference reads. Run it.
 
+**A reference cannot be stored in its own target.** `x = @x` would make `x` refer to a place inside itself, so it is a RuntimeError, and `x` keeps its value:
+
+```ymm
+define function main(): {
+   let x = [1]
+   try: {
+      x = @x
+   } catch RuntimeError as e do: {
+      println("refused:", e.message)
+   }
+   println(x)
+}
+```
+
+```text
+refused: A reference cannot refer to the place it is stored in
+[1]
+```
+
 ## 5.7 References that outlive their target
 
 A reference is only as long-lived as the thing it refers to. Variables disappear when their function returns or their block ends. List elements disappear when you remove them. If a reference is still around when that happens, y-- does not crash, and it does not give you stale memory. The reference becomes **dead**, and reading it gives the value `NoType`.
@@ -18022,7 +18118,22 @@ The first loop multiplied every value in the dict. The second changed copies and
 
 ### 5.11.8 Strings
 
-A string loop variable is a one-character string; you can take a reference, but there is nothing to change, as a string is replaced and not edited:
+A string loop variable is a one-character string. A string, a range and a set do not store their items as places that a reference could point at, so `for @c in` over any of them is a TypeError. Loop without the `@`:
+
+```ymm
+define function main(): {
+   let s = "abc"
+   for c in s do: { println(c) }
+}
+```
+
+```text
+a
+b
+c
+```
+
+The reference form is refused, and the message names the type and says why:
 
 ```ymm
 define function main(): {
@@ -18032,10 +18143,18 @@ define function main(): {
 ```
 
 ```text
-a
-b
-c
+error[E0017 TypeError]: Cannot loop by reference over a string(): its items are not stored places
+ --> loop_string.ymm:3:4  in main()
+  |
+3 |    for @c in s do: { println(c) }
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = help: loop without @, or loop over a list
+
+Program crashed: error code -3030000, process exit status 1
 ```
+
+The same error comes from `for @c in range(3)` and `for @c in {1, 2}`. To change a string, build a new one and assign it.
 
 ### 5.11.9 Comprehensions
 
@@ -18144,9 +18263,9 @@ define function main(): {
 ```
 
 ```text
-shallow ms 140.653564453125
-ref ms     0.034423828125
-deep ms    640.13134765625
+shallow ms 302.5859375
+ref ms     0.035400390625
+deep ms    953.85595703125
 ```
 
 The numbers depend on the machine and change from run to run, so read them for their proportions and not their values. The proportions are stable: the reference costs next to nothing, the shallow copy costs time proportional to the list length, and the deep copy costs more than the shallow one, because it builds every element again.
@@ -19019,7 +19138,7 @@ sum() requires numeric values
 0 0.0 3.0
 ```
 
-There are also built-in functions, not methods, with the same names: `sum(...)`, `min(...)` and `max(...)`. The built-in `sum` accepts several collections at once, and even nested lists. The built-in `min` and `max` accept either several values or one collection, so `max([3, 9])`, `max(3, 9)` and `[3, 9].max()` all give `9`. They work on tuples, sets, vectors and ranges too. Chapter 13 describes the built-ins.
+There are also built-in functions, not methods, with the same names: `sum(...)`, `min(...)` and `max(...)`. The built-in `sum` accepts several collections at once. It adds the elements with `+`, so a list of lists is concatenated (`sum([[1, 2], [3]])` is `[1, 2, 3]`) and a list of vectors gives a vector. Sums of big integers are exact. The built-in `min` and `max` accept either several values or one collection, so `max([3, 9])`, `max(3, 9)` and `[3, 9].max()` all give `9`. They work on tuples, sets, vectors and ranges too. Chapter 13 describes the built-ins.
 
 ```ymm
 define function main(): {
@@ -19030,7 +19149,7 @@ define function main(): {
 ```
 
 ```text
-6 7 6 6
+6 7 6 [1, 2, 3]
 9 2 b
 9 9 2 5 1
 ```
@@ -19793,6 +19912,33 @@ pop from empty set
 Use `discard` when a missing element is fine and `remove` when it would be a bug. The same rule applies to `get` and the index operator on a list.
 
 A set cannot be indexed: `s[0]` is meaningless because there are no positions. Convert to a list if you need positions.
+
+A set stores its own copy of an object element, not the object you passed in. A list, tuple or dictionary stores the object itself, so a change made through the original name shows up inside them. A change made to the original after it went into a set does not reach the set:
+
+```ymm
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let b = Box(1)
+   let l = [b]
+   let s = {b}
+   b.v = 5
+   println(l[0].v)
+   for x in s do: { println(x.v) }
+}
+```
+
+```text
+5
+1
+```
+
+The set keeps the value the element had when it was added. The copy also means a class with a `__destruct__` runs that destructor for the temporary object and again, later, for the stored copy.
 
 ### 6.4.3 Set algebra
 
@@ -24232,6 +24378,31 @@ error[E0027 ConstError]: Cannot assign to const reference
 Program crashed: error code -3060000, process exit status 1
 ```
 
+A reference needs a stored place to point at. The items of a list, a tuple or a dict value are stored places. The characters of a string, the numbers of a range and the members of a set are not: they are produced or hashed on the fly. A loop by reference over them is a `TypeError`, so nothing is silently lost:
+
+```ymm
+define function main(): {
+    let s = "abc"
+    for @c in s do: {
+        c = "z"
+    }
+}
+```
+
+```text
+error[E0017 TypeError]: Cannot loop by reference over a string(): its items are not stored places
+ --> foreach_ref_string.ymm:3:5  in main()
+  |
+3 |     for @c in s do: {
+  |     ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = help: loop without @, or loop over a list
+
+Program crashed: error code -3030000, process exit status 1
+```
+
+To change a string, build a new one from its characters, or assign to `s[i]` with a one-character string.
+
 ### 7.7.3 Visiting two or more collections together
 
 Give the loop several variables and several collections, separated by commas, and the loop walks through them in step. This pairing is often called a zip. The loop ends when the shortest collection runs out.
@@ -25038,6 +25209,8 @@ big a
 ```
 
 The first loop prints every element, because `skip 0` changes nothing. The second prints only `a`, because `skip 100` moves past the end of the list and the loop ends normally. In effect, `skip` with a large count ends a for-each loop through its normal exit. Prefer `break` for that, which says what you mean.
+
+The count may be as large as an integer can be. `skip 9223372036854775807` ends the loop just as `skip 100` does, and a huge negative count moves back only as far as the first element.
 
 A negative count moves backwards. The next pass then visits the same element again:
 
@@ -31555,6 +31728,38 @@ This gives you a way to keep an invariant about a field's type inside the object
 
 Whole-object `const` is a different feature: it makes every field of an object constant at once. See section 9.7.5.
 
+Fields declared with a union (`int | string`) or a collection type (`list[int]`) are enforced the same way: the whole-field assignment is checked against the declared type. A typed `int` field also refuses to grow into a BigInt, so `++` at the integer limit is a `TypeError` instead of a silent change of type:
+
+```ymm
+define class Box: {
+   #public:
+      define function __construct__(): {
+         let self.items: list[int] = [1]
+         let self.tag: int | string = 1
+         let self.n: int = 9223372036854775807
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let b = Box()
+   try: { b.items = ["q"] } catch TypeError as e do: { println("items:", e.message) }
+   try: { b.tag = 1.5 } catch TypeError as e do: { println("tag:", e.message) }
+   b.tag = "ok"
+   println(b.items, b.tag)
+   try: { b.n++ } catch TypeError as e do: { println("n:", e.message) }
+   println(b.n)
+}
+```
+
+```text
+items: Type mismatch for field 'items': expected list()[int()], got list()[string()]
+tag: Type mismatch for field 'tag': expected int()|string(), got float()
+[1] ok
+n: Cannot change type of locked field 'n': it holds int(), got bigint()
+9223372036854775807
+```
+
 ### 9.3.4 Declaring fields in the class body
 
 You can also declare an instance field in the class body, not in a method, by writing `let self.name = value` under a section label. Such a declaration is a default: it runs once for every new object, before the constructor body starts:
@@ -35295,7 +35500,7 @@ __ref__ called
 9
 ```
 
-The value that `__ref__` returns is what the reference points at. Returning `self`, as above, behaves like no hook at all but lets you observe the event. Returning a different object redirects the reference to it:
+The value that `__ref__` returns is what the reference points at. Returning `self`, as above, lets you observe the event and keeps the reference on the same object (the next paragraphs show one difference from a class with no hook). Returning a different object redirects the reference to it:
 
 ```ymm
 define class T: {
@@ -35317,6 +35522,42 @@ define function main(): {
 ```
 
 Here `r` is a reference to the new `T(2)`, not an alias of `t`. A hook that does this breaks the promise of Chapter 5 that `@x` is an alias, so it is almost never what you want. Use `__ref__` only to observe.
+
+The difference from no hook shows when the whole variable is replaced through the reference. With a hook, the reference points at the *object* the hook returned, so changing a field through it works, but assigning a new value to the reference (or to a `@` parameter) does not rebind the original variable. Without a hook, the reference is an alias of the variable and the assignment goes through:
+
+```ymm
+define class Hooked: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __ref__(): { return self }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+define function reset(@o): { o = 0 }
+define function main(): {
+   let h = Hooked(1)
+   let p = Plain(1)
+   reset(@h)
+   reset(@p)
+   println(typeof(h), typeof(p))
+   let r = @h
+   r.n = 7
+   println(h.n)
+}
+```
+
+```text
+instance integer
+7
+```
+
+`reset(@p)` replaced `p` with `0`, because `Plain` has no hook. `reset(@h)` left `h` an instance: the reference held the object, not the name `h`. The field write `r.n = 7` still reached `h`, since both names share the one object. So a class that wants `@` parameters to rebind the caller's variable must not define `__ref__`.
 
 ### 10.2.3 The deep copy of an object
 
@@ -42549,6 +42790,31 @@ RecursionError: Maximum recursion depth exceeded (20000 nested calls). Check the
 
 The error is an ordinary one, so the handler can report it and the program goes on. Chapter 8, Functions, discusses the recursion limit and how to turn deep recursion into a loop.
 
+**Deep data recurses too.** A list that holds a list that holds a list, hundreds of levels down, is processed by code that calls itself once per level: printing it, `string()`, `repr()`, a `$` copy, a comparison, `sum` and `flatten` all walk the nesting. When the nesting is deeper than 1000 levels these operations raise a `RecursionError` instead of crashing. Freeing such a structure with `delete` needs no recursion and always works:
+
+```ymm
+define function main(): {
+   let shallow = [1]
+   for i in 0..500 do: { shallow = [shallow] }
+   println(length(string(shallow)))
+   let deep = [1]
+   for i in 0..2000 do: { deep = [deep] }
+   try: { println(string(deep)) } catch RecursionError as e do: { println("string:", e.__class_name__) }
+   try: { let _copy = $deep } catch RecursionError as e do: { println("copy:", e.__class_name__) }
+   delete deep
+   println("freed")
+}
+```
+
+```text
+1003
+string: RecursionError
+copy: RecursionError
+freed
+```
+
+A nesting of 500 levels prints without trouble. At 2000 levels `string()` and the `$` copy both raise a `RecursionError`, which the handlers catch, and `delete` still releases the whole structure. Throwing a message built from such a list fails the same way, because the message is made with `string()`. Real data rarely nests more than a few dozen levels; a depth near the limit usually means a loop that wraps a list in a list by mistake.
+
 ### 11.6.6 Errors inside destructors
 
 A destructor, the `__destruct__` method of Chapter 10, runs when the last reference to an object goes away. That can happen at a moment when no caller is waiting for a result: a `delete` statement, the end of a scope, the collector freeing an unreachable cycle, or the end of the program. An error thrown from a destructor is not allowed to unwind the program. ymm turns it into a `Warning` that names the class and the original error. If nothing catches that warning, it is printed and the program carries on:
@@ -43792,6 +44058,7 @@ usage: ymm                          start the interactive shell
        ymm file.ymm [args...]       run a program
        ymm -c file.ymm              compile to file.ymc (in the current directory)
        ymm -c -h file.ymm           compile to the readable file.yb
+       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm              transpile to C++ and build a native executable
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
@@ -51506,7 +51773,7 @@ Both `bump` calls change the same `count`, so the three results are 11, 12 and 1
 
 This is the late binding of Chapter 2 with one addition: a function does not capture the local variables of the place where it was written (there are no closures), but it does belong to a file, and the globals of that file are its globals. Nested functions and lambdas inside a module function follow the same rule.
 
-**What you get from an import is a copy of the values.** The dictionary from `import "counter.ymm"` and the names from `import * from "counter.ymm"` are filled when the import runs. Calling `bump` afterwards changes the module's `count`, not the entries you hold:
+**A module name reads the module's current value; a star import gives copies.** `counter.count` and `counter["count"]` ask the module each time. The names from `import * from "counter.ymm"` are filled once, when the import runs. Calling `bump` afterwards changes the module's `count`, not a star-imported copy:
 
 ```ymm
 import "counter.ymm"
@@ -51521,10 +51788,10 @@ define function main(): {
 
 ```text
 12
-10
+12
 ```
 
-`peek()` asks the module and sees the current value. `counter["count"]` is the value the dictionary received at import time. A star import behaves the same way for plain values:
+`peek()` and `counter["count"]` both see the module's current value, 12. A star import is different for plain values:
 
 ```ymm
 import * from "counter.ymm"
@@ -51641,6 +51908,37 @@ Cannot change property 'extra' of a const object
 ```
 
 Nothing a program does to the imported names can reach back into the module. To change a module's state, call one of its functions.
+
+This holds for the contents of a module's list or dictionary as well. A module that keeps a list of notes:
+
+```ymm
+let notes = []
+
+define function add(text): {
+   notes.append(text)
+   return length(notes)
+}
+```
+
+lets you read the list through the module name, but not change it there. Only its own function can:
+
+```ymm
+import "notebook.ymm"
+
+define function main(): {
+   println(notebook.add("first"), notebook.add("second"))
+   println(notebook.notes)
+   try: { notebook.notes.append("third") } catch ConstError as e do: { println(e.message) }
+   println(length(notebook.notes))
+}
+```
+
+```text
+1 2
+["first", "second"]
+Cannot call mutating method 'append' on const object
+2
+```
 
 ### 13.3.6 Where y-- looks for the file
 
@@ -52353,7 +52651,7 @@ false true false true
 
 ### 13.4.6 Working on values: sum, max, min, swap
 
-`sum` adds the numbers in a list, tuple, set or range; the sum of an empty container is `0`. An optional second argument is the start value: `sum([1, 2, 3], 10)` is `16`. A sum that overflows 64 bits becomes a BigInt. `max` and `min` take either one container or two or more arguments, and they compare any ordered values, including strings:
+`sum` adds the numbers in a list, tuple, set or range; the sum of an empty container is `0`. An optional second argument is the start value: `sum([1, 2, 3], 10)` is `16`. A sum that overflows 64 bits becomes a BigInt, and a sum of BigInts is exact. `sum` adds with `+`, so a list of vectors gives a vector (`<4, 6>` for `vector(1, 2)` and `vector(3, 4)`) and a list of lists joins them (`[[1, 2], [3]]` gives `[1, 2, 3]`). `max` and `min` take either one container or two or more arguments, and they compare any ordered values, including strings:
 
 ```ymm
 define function main(): {
@@ -52550,7 +52848,7 @@ Cannot order int() and string()
 range() step must not be zero
 ```
 
-`let q, r = divmod(...)` unpacks the returned tuple, and `for i, ch in enumerate(...)` unpacks each pair. A negative `digits` rounds to tens, hundreds and so on: `round(1234, -2)` is `1200`. `round` of an infinite or `nan` value is a `ValueError`, as are `Math.Floor` and `Math.Ceil` of one. Values of different kinds do not order: `max(1, "a")` is a `TypeError`, the same error as `1 < "a"`. A step of zero is a `ValueError`.
+`let q, r = divmod(...)` unpacks the returned tuple, and `for i, ch in enumerate(...)` unpacks each pair. A negative `digits` rounds to tens, hundreds and so on: `round(1234, -2)` is `1200`, and this works for a BigInt too (`round(2**70 + 500, -3)` is `1180591620717411304000`). `round` of an infinite or `nan` value is a `ValueError`, as are `Math.Floor` and `Math.Ceil` of one. Values of different kinds do not order: `max(1, "a")` is a `TypeError`, the same error as `1 < "a"`. A step of zero is a `ValueError`.
 
 ### Exercises
 
@@ -53099,7 +53397,7 @@ define function main(): {
 ```
 
 ```text
-{2, 3, 1}
+{2, 1, 3}
 float
 ```
 
@@ -54715,6 +55013,7 @@ usage: ymm                          start the interactive shell
        ymm file.ymm [args...]       run a program
        ymm -c file.ymm              compile to file.ymc (in the current directory)
        ymm -c -h file.ymm           compile to the readable file.yb
+       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile
        ymm -t file.ymm              transpile to C++ and build a native executable
        ymm file.ymc|file.yb         run a compiled program
        ymm fix file.ymm             apply the suggestions of the diagnostics to the file
@@ -56242,6 +56541,34 @@ Value stack exhausted: too many live values (deep recursion with many locals).
 
 The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. The second message names the cause, and it is the same error type: `catch RecursionError` handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for `for`, but a naive recursive walk of it would be.
 
+A second kind of depth limit applies to data. The VM walks containers recursively in `print`, `string()`, `repr()`, the `$` copy, `===`, `<`, `sum` and `flatten`, and it stops at **1,000 nested containers** with a `RecursionError`. Freeing a deep chain needs no recursion, so dropping a long linked list of objects is safe. A list that contains itself is not an error: it prints with `<self>` where the loop closes.
+
+```ymm
+define function main(): {
+    let l = []
+    for i in 0...6000 do: {
+        l = [l]
+    }
+    try: {
+        println(length(string(l)))
+    } catch RecursionError as e do: {
+        println("string:", e.message)
+    }
+    let self_ref = [1, 2]
+    self_ref.append(self_ref)
+    println(self_ref)
+    println(length(self_ref))
+}
+```
+
+```text
+string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+[1, 2, <self>]
+3
+```
+
+Real data is rarely nested more than a handful of levels. If you meet this error, look first for a container that holds itself; the message asks that question for the same reason.
+
 ### 14.2.9 What happens when an error is thrown
 
 When an instruction fails, for example `GET_INDEX` with a bad index, it throws a C++ exception inside the VM. The VM's main loop catches it and does the following, in order:
@@ -56317,8 +56644,8 @@ ymm perf1.ymm
 
 ```text
 14999995 14999995
-dynamic ms: 238
-locked  ms: 214
+dynamic ms: 269
+locked  ms: 250
 ```
 
 The typed version is a little faster, not dramatically. That is the honest result, and it matches what section 14.2.4 showed: the compiler already finds the integer fast path in simple loops, so locking the types removes two instructions per iteration, not the whole checking machinery. Where declarations help more is in code the compiler could not infer: values that come from function results, from collections, or from fields. Where they do not help is anywhere you would not have thought of the variable as typed in the first place.
@@ -56396,15 +56723,15 @@ ymm perf2.ymm
 ```
 
 ```text
-300 calls, copy arg   ms: 202
+300 calls, copy arg   ms: 492
 300 calls, @const arg ms: 0
 19999900000 19999900000
 196418
-plain fib(27) ms: 66
+plain fib(27) ms: 72
 196418
 cached fib(27) ms: 0
 20000 string appends ms: 1
-20000 list appends ms: 5
+20000 list appends ms: 6
 ```
 
 Look at the first two timings. Passing the big list by value costs hundreds of milliseconds for 300 calls (a copy of 200,000 elements each time); passing it as `@const` costs nothing measurable. The function body is identical. `@const` also keeps the callee from modifying the list, so you get speed and safety together. For any function that only reads a large collection, take it as `@const`.
@@ -56457,11 +56784,11 @@ ymm perf3.ymm
 ```
 
 ```text
-for row in rows     ms: 4 60000
-for @const row      ms: 2 60000
+for row in rows     ms: 6 60000
+for @const row      ms: 3 60000
 3^2999 as BigInt    ms: 1 1431 digits
-comprehension       ms: 9 50000
-manual loop         ms: 20 50000
+comprehension       ms: 13 50000
+manual loop         ms: 29 50000
 ```
 
 The reference loop is faster, but the rows here have only 50 elements, so both are quick. With rows of 50,000 elements the gap would be a thousand times larger. The same program also shows that a list comprehension is faster than the equivalent loop with `append` (it does not make a call per element), and that 3 to the 2,999th power, a number of 1,431 digits, takes about one millisecond by repeated multiplication.
@@ -56526,11 +56853,11 @@ ymm perf4.ymm
 ```
 
 ```text
-global counter ms: 79
-local counter  ms: 23 1000000 1000000
-method calls   ms: 400 499999500000
-function calls ms: 117 499999500000
-inline add     ms: 33 499999500000
+global counter ms: 127
+local counter  ms: 26 1000000 1000000
+method calls   ms: 537 499999500000
+function calls ms: 123 499999500000
+inline add     ms: 38 499999500000
 ```
 
 Read the five lines from the bottom.
@@ -56607,12 +56934,12 @@ ymm perf5.ymm
 ```
 
 ```text
-500 copies of a 1 MB string: 16 ms 500000000
+500 copies of a 1 MB string: 21 ms 500000000
 500 references to it:        0 ms 500000000
-1,000,000 plain additions:   25 ms 499999500000
-same inside a try:           33 ms 499999500000
-100000 acyclic pairs:        94 ms
-100000 cyclic pairs:         126 ms
+1,000,000 plain additions:   32 ms 499999500000
+same inside a try:           35 ms 499999500000
+100000 acyclic pairs:        108 ms
+100000 cyclic pairs:         172 ms
 ```
 
 - **`let copy = big` copies a string.** Assigning a string to another variable gives the new variable its own text, so that changing one can never change the other (Chapter 5). For a one-megabyte string that is a real copy: 500 of them cost about 15 milliseconds, and 500 references to the same string, `@big`, cost nothing measurable. If a loop only reads a large string, take a reference, or pass it to a function as `@const`.
@@ -58277,8 +58604,8 @@ ymm stage6.ymm | grep -E "ms$|lines"
 ```
 
 ```text
-2000 assignments: 275 ms
-2000 bigger expressions: 322 ms
+2000 assignments: 294 ms
+2000 bigger expressions: 346 ms
 4000 lines, 0 failed
 ```
 
@@ -58305,9 +58632,9 @@ ymm stage7.ymm
 ```
 
 ```text
-tokenize x2000: 83 ms
-tokenize + parse + evaluate x2000: 260 ms
-Fraction(i, 7) x20000: 21 ms
+tokenize x2000: 94 ms
+tokenize + parse + evaluate x2000: 310 ms
+Fraction(i, 7) x20000: 27 ms
 ```
 
 Lexing takes about a third of the time, the parser and evaluator the rest, and creating a `Fraction` costs about a microsecond. Tokenising a 27-character line allocates a `Token` object per token and runs a `while` loop with string tests per character. Using the guide of section 14.3, the cheapest improvements are: skipping the dictionary construction in `tokenize` by making `symbols` a global constant (a global lookup per use costs more than a local, but building a dictionary per call costs more than both), avoiding the creation of tokens for punctuation, or caching `evaluate` results by line text if the same lines come up repeatedly. None is needed: a tenth of a millisecond per line is far below what a person can type. The exercise is the point of the stage: you now know, for this program, which layer to look at if it ever mattered.
@@ -63305,15 +63632,17 @@ ymm s10_params_1001.yb
 FATAL ERROR: cannot load s10_params_1001.yb: bad directive in .yb file (expected one number from 0 to 1000): .params 1001
 ```
 
-The same file with `.params 1000` loads, and the program stops later, at the call of `main` without its 1000 arguments (`s10_params_1000.yb`, a MissingArgumentError-type error). Constants that contain constants (`LIST`, `TUPLE`, `SET`, `DICT`) are read recursively. `s13_pop_nest_12000.yb` holds a list nested 12000 levels and loads:
+The same file with `.params 1000` loads, and the program stops later, at the call of `main` without its 1000 arguments (`s10_params_1000.yb`, a MissingArgumentError-type error). Constants that contain constants (`LIST`, `TUPLE`, `SET`, `DICT`) are read recursively, and the loader stops at 200 levels (the same limit as the `.ymc` loader), so that a hand-made file cannot overflow the C stack. A list nested 199 times around an `INT` is 200 levels and loads (`nest_199.yb`); one more level is refused (`nest_200.yb`, and the 12000-level `s13_pop_nest_12000.yb`):
 
 ```bash
-ymm s13_pop_nest_12000.yb
-echo "exit $?"
+ymm nest_199.yb
+ymm nest_200.yb
+ymm ../p6/s13_pop_nest_12000.yb
 ```
 
 ```text
-exit 0
+FATAL ERROR: cannot load nest_200.yb: corrupt bytecode: constants nested too deeply
+FATAL ERROR: cannot load s13_pop_nest_12000.yb: corrupt bytecode: constants nested too deeply
 ```
 
 Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 names and constants per function for the compiler, 255 items per literal, 1000 parameters).
