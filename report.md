@@ -193,18 +193,35 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
 - `feature-transpiler` re-pointed at `unified` (forced update d659803 -> 655aac2; the old tip is the archive
   tag). Remote now has: `main`, `unified`, `feature-transpiler`.
 
-## STATE AT INTERRUPTION (usage limit reached, 2026-11-29)
-Done: bug loop (7 rounds), book passes 3-7, Chapter 15, examples (66), consolidation, transpiler baseline.
-Running when the limit hit (may be cut off; all commit to their own local branches, nothing pushed):
-- book refresh 8 (15 agents, output blocks only) in `../ylang-book-work/chapters`; afterwards run
-  `python3 assemble.py` there, copy `BOOK.md` into the repo, commit on `unified`.
-- transpiler round 1: local branches `tp/classes`, `tp/modules`, `tp/runtime` (worktrees under
-  `.claude/worktrees/`), each with `docs/transpiler-log-<name>.md`.
+## STATE AT PAUSE (owner restarts the machine, 2026-11-28 about 11:20)
+Done: bug loop (7 rounds), book passes 3-8 (`BOOK.md` committed), Chapter 15, examples (66), consolidation
+(remote: `main`, `unified`, `feature-transpiler`), local clean-up, transpiler baseline.
+
+Transpiler round 1 was stopped by hand at a point where two of three agents had a clean tree. Nothing is merged
+into `feature-transpiler`; nothing of round 1 is pushed. Local branches (worktrees under `.claude/worktrees/`):
+- `tp/classes` `bc9fd5b` (16 commits): classes on the VM's object model. Agent's figures: class programs passing
+  25 -> 493. Log: `docs/transpiler-log-classes.md`.
+- `tp/runtime` `a434744` (8 commits): output differences, crashes, timeouts. Agent's figures for the whole corpus:
+  pass 2,264 -> 2,824, runtime_diff 706 -> 187, native_crash 21 -> 4, timeout 0. Known regression:
+  `ch05/p4/g04.ymm`. Log: `docs/transpiler-log-runtime.md`.
+- `tp/modules` `0abce6e` (1 WIP commit by me, 53 lines, not built, not tested): `.ymm` imports and the driver
+  name check. Treat as a sketch; the package still has to be done.
+
+Decision D18: the per-branch figures are the agents' own and are not re-measured. Why: the owner asked for a pause;
+the merged tree is what counts and is measured first after the restart.
+Decision D19: stale cached binaries in `build/transpile_check/cache` are pruned at each merge
+(`find build/transpile_check/cache -type f -mmin +20 -delete`). Why: three worktrees grew to 8.2 GB and the disk
+reached 93%.
+
+Lost on restart (`/tmp` is a tmpfs): the session scratchpad and `/tmp/claude-1000/snap*` (throw-away copies).
+Nothing in them is needed.
+
 Next actions, in order:
-1. Merge `tp/classes`, `tp/modules`, `tp/runtime` into `feature-transpiler` (expect conflicts in
+1. Merge `tp/runtime`, then `tp/classes`, then finish `tp/modules`, into `feature-transpiler` (expect conflicts in
    `src/transpiler.cpp` and `include/ylang/transpiler_runtime.hpp`); build; `bash tests/run.sh build/release/ymm`.
-2. Re-measure: `python3 scripts/transpile_check.py build/release/ymm "example programs" ../ylang-book-work/examples -j 10`
+2. Re-measure: `python3 scripts/transpile_check.py --ymm build/release/ymm -j 10 "example programs" ../ylang-book-work/examples/ch*`
    (baseline: 2,259 of 3,835 pass).
-3. Next round on the largest remaining classes of failure; repeat until every example and book program passes.
-4. Local clean-up still to do: delete merged local branches (`fix*/*`, `feat/*`, `tp/harness`, `features`,
-   `worktree-agent-*`, `bugfixes`, `book`, ...) and old worktrees.
+3. Next round on the largest remaining classes of failure (imports 86, functions as values 17, multi-clause
+   comprehensions 11, spread and call on an expression 19, what the merge leaves of runtime_diff and cpp_error);
+   repeat until every example and book program passes.
+4. Performance and code-quality review of the generated C++.
