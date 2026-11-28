@@ -29,10 +29,40 @@ string fieldText(InstanceObject *inst, const string &name) {
 
 void setupError(ClassObject *err) {
 	// Error(message = "", code = <the built-in code>): also reachable through super().__construct__
-	addNative(err, "__construct__", [](const std::vector<Value> &args, int l, int c) -> Value {
-		InstanceObject *self = args.empty() ? nullptr : asInstance(args[0]);
+	addNative(err, "__construct__", [](const std::vector<Value> &argsIn, int l, int c) -> Value {
+		InstanceObject *self = argsIn.empty() ? nullptr : asInstance(argsIn[0]);
 		if (!self)
 			throw TypeError("Error.__construct__ needs an instance", l, c);
+		// keyword arguments arrive as a trailing pack: message= and code= fill the positions
+		std::vector<Value> args = argsIn;
+		std::vector<std::pair<Value, Value>> pairs;
+		while (args.size() > 2 && args.back().type == ValueType::PAIRED && !static_cast<PairedObject *>(args.back().ref.get())->plain) {
+			auto &more = static_cast<PairedObject *>(args.back().ref.get())->pairs;
+			pairs.insert(pairs.begin(), more.begin(), more.end());
+			args.pop_back();
+		}
+		if (!pairs.empty()) {
+			Value kwMsg, kwCode;
+			bool hasMsg = false, hasCode = false;
+			for (auto &kv : pairs) {
+				string k = kv.first.type == ValueType::STRING ? kv.first.asString() : "";
+				if (k == "message" && args.size() < 3 && !hasMsg)
+					kwMsg = kv.second, hasMsg = true;
+				else if (k == "code" && args.size() < 4 && !hasCode)
+					kwCode = kv.second, hasCode = true;
+				else if (k == "message" || k == "code")
+					throw TooManyArgumentsError("Error() got '" + k + "' twice", l, c);
+				else
+					throw UnknownArgumentError("Unknown keyword argument '" + k + "' for Error (use message= or code=)", l, c);
+			}
+			if (hasMsg)
+				args.push_back(kwMsg);
+			if (hasCode) {
+				if (args.size() < 3)
+					args.push_back(Value::String(""));
+				args.push_back(kwCode);
+			}
+		}
 		if (args.size() > 4)
 			throw TooManyArgumentsError("Error(message, code) takes at most 2 arguments, got " + std::to_string(args.size() - 2), l, c);
 		Value msg = args.size() > 2 ? args[2] : Value::String("");

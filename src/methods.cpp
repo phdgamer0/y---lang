@@ -172,6 +172,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		string kind = string(typeName(target.type)) + "()";
 		if (target.isConst || isConstView)
 			error("Cannot delete from a const " + kind, "ConstError");
+		if (m->args.size() != 1)
+			error("__delete__() takes one argument", "ArgumentError");
 		Value key = eval(m->args[0]);
 		if (target.type == ValueType::LIST) {
 			auto &elems = static_cast<ListObject *>(target.ref.get())->elements;

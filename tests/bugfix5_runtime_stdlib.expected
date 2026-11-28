@@ -1,0 +1,16 @@
+9223372036854775808 9223372036854775808
+[1111111111111111111111111111111111111111111111111111111111111111]
+[56BC75E2D630FFFFF]
+9223372036854775808 9223372036854775808 6 12 27670116110564327424
+0 1200
+Math.RoundToPower() result does not fit in an int, pass a float
+10000000000000000000 -10000000000000000000 10000000000000000000 2 1180591620717411303424
+1386.2943611198905 1.0715086071862673e+301 2000.0
+Vector items must be numbers, got string()
+String item assignment needs a string, got int()
+aXc <1, 2>
+cannot rename '/nonexistent': No such file or directory
+cannot copy '/nonexistent': No such file or directory
+file() has no attribute 'Nope'
+Program finished successfully in X seconds with code 0
+rc=0

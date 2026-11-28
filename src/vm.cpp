@@ -957,7 +957,8 @@ void VM::run(Chunk &chunk) {
 								}
 								if (!foundItem && (obj.type == ValueType::FUNCTION || obj.type == ValueType::NATIVE_FUNCTION || obj.type == ValueType::OVERLOAD ||
 														  ((obj.type == ValueType::LIST || obj.type == ValueType::TUPLE || obj.type == ValueType::SET ||
-															 obj.type == ValueType::DICT || obj.type == ValueType::STRING || obj.type == ValueType::RANGE) &&
+															 obj.type == ValueType::DICT || obj.type == ValueType::STRING || obj.type == ValueType::RANGE ||
+															 obj.type == ValueType::FILE || obj.type == ValueType::VECTOR) &&
 															!isMethodName(name))))
 									throw AttributeError(string(obj.type == ValueType::OVERLOAD ? "function" : typeName(obj.type)) + "() has no attribute '" + name + "'", line, col)
 										.help("methods are called with parentheses, e.g. xs.sort()");
@@ -3779,6 +3780,10 @@ void VM::run(Chunk &chunk) {
 								if (idx < 0 || idx >= (long long)str->value.size())
 									throw IndexError("String assignment index out of range",
 										line, col);
+								if (val.type != ValueType::STRING)
+									throw TypeError("String item assignment needs a string, got " + std::string(typeName(val.type)) + "()", line, col);
+								if (val.asString().empty())
+									throw ValueError("String item assignment needs a non-empty string", line, col);
 								str->value[idx] = val.asString()[0];
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());
@@ -3791,6 +3796,8 @@ void VM::run(Chunk &chunk) {
 								if (idx < 0 || idx >= (long long)vec->elements.size())
 									throw IndexError("Vector assignment index out of range",
 										line, col);
+								if (!val.isNumber())
+									throw TypeError("Vector items must be numbers, got " + std::string(typeName(val.type)) + "()", line, col);
 								checkElementWrite(base, val, line, col);
 								vec->elements[idx] = val;
 							} else if (base.type == ValueType::SET) {

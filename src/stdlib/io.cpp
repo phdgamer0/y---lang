@@ -226,6 +226,8 @@ void Interpreter::registerIoModules() {
 			string oldP = valueToString(args[0]);
 			string newP = valueToString(args[1]);
 			std::error_code ec;
+			if (fs::symlink_status(oldP, ec).type() == fs::file_type::not_found) // the kernel may report EXDEV before ENOENT
+				ioFail(ENOENT, "cannot rename", oldP, l, c);
 			fs::rename(oldP, newP, ec);
 			if (ec)
 				ioFail(ec.value(), "cannot rename", oldP, l, c);
@@ -250,7 +252,10 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "name:s, value:s");
 		define("Copy", [](const vector<Value> &args, int l, int c) {
-			fs::copy(args[0].asString(), args[1].asString(), fs::copy_options::overwrite_existing);
+			std::error_code ec;
+			fs::copy(args[0].asString(), args[1].asString(), fs::copy_options::overwrite_existing | fs::copy_options::recursive, ec);
+			if (ec)
+				ioFail(ec.value(), "cannot copy", args[0].asString(), l, c);
 			return Value::None();
 		}, "from:s, to:s");
 		define("FileSize", [](const vector<Value> &args, int l, int c) {
