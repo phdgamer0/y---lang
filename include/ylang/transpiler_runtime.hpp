@@ -1842,6 +1842,13 @@ inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& nam
         cur = next;
     }
 }
+[[noreturn]] inline void __y_too_many(const char *name, int takes, int given, int line, int col) {
+    throw TooManyArgumentsError("Too many arguments: '" + std::string(name) + "' takes " + std::to_string(takes) + " but " + std::to_string(given) + " were given", line, col);
+}
+[[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
+    if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
+    throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
+}
 // `let a, b = v` / `a, b = v`: one tuple or list unpacked into n variables (OP_UNPACK_N)
 inline std::vector<Value> __y_unpack(Value v, size_t n, int line, int col) {
     while (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
@@ -1987,6 +1994,27 @@ inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool
         p.defaultChunk = ch;
     }
     return p;
+}
+// the FunctionObject of a top-level function used as a value (typeof, printing, keyword calls through a variable)
+inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
+    auto *ch = new Chunk();
+    for (size_t i = 0; i < params.size(); i++) {
+        ch->write(params[i].mode == CopyMode::REF ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0);
+        ch->write((uint8_t)i, 0, 0);
+    }
+    ch->write(OpCode::OP_CONSTANT, 0, 0);
+    ch->write((uint8_t)ch->addConstant(Value::Native(body)), 0, 0);
+    ch->write(OpCode::OP_CALL, 0, 0);
+    ch->write((uint8_t)params.size(), 0, 0);
+    ch->write(OpCode::OP_RETURN, 0, 0);
+    auto *f = new __YNative(params, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
+    f->body = body;
+    if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
+    f->name = name;
+    Value v;
+    v.type = ValueType::FUNCTION;
+    v.ref = std::shared_ptr<HeapObject>(f);
+    return v;
 }
 // the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
 inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {

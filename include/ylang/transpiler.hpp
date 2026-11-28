@@ -5,6 +5,7 @@
 #include "ast.hpp"
 #include "objects.hpp"
 #include <functional>
+#include <unordered_set>
 #include <string>
 #include <vector>
 
@@ -79,6 +80,11 @@ struct CppTranspiler {
 	Expr *currentFuncDefaultRet = nullptr; // `-> int(5)`: returned by a bare return or falling off the end
 
 	std::unordered_map<std::string, UserFunctionInfo> userFunctions;
+	std::unordered_set<std::string> reassignedFuncs; // top-level functions the program assigns to: their calls go through the variable
+	std::unordered_map<std::string, UserFunctionInfo>::iterator findUserFn(const std::string &n) {
+		auto it = userFunctions.find(n);
+		return (it != userFunctions.end() && reassignedFuncs.count(n)) ? userFunctions.end() : it;
+	}
 	std::string userFunctionDecls = "";
 	std::string userFunctionDefs = "";
 	std::string userFunctionRegistrations = "";
@@ -169,6 +175,7 @@ struct CppTranspiler {
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
+	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
 	std::string newOp(const char *opcode, int nargs, const std::string &name, const std::string &imm, int line, int col, const std::string &spec = "");
