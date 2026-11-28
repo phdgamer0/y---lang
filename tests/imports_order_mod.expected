@@ -1,0 +1,10 @@
+warning[W0012 missing-main]: this program has no main() function
+ --> imports_order_mod.Y:1:1
+  |
+1 | define function announce(): {
+  | ^^^^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: imports_order_mod.Y (1 warning)
+module loads
+rc=0

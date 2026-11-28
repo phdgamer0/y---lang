@@ -25,7 +25,7 @@ CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "
 BY_NATURE = {
     "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch13/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
-    "ch13/scope_c.ymm": "the VM prints the output of an imported module (loaded in a function) before output main wrote earlier; native prints in program order",
+    "ch14/depth4.ymm": "probes the VM's value-stack size; a native program has no value stack",
     "ch13/random_range.ymm": "random output",
     "ch13/u1.ymm": "random output",
 }

@@ -1638,6 +1638,8 @@ void VM::run(Chunk &chunk) {
 				}
 				OP(OP_IMPORT) : {
 					{
+						if (isCTLE) // loading a module runs its code: never while the compiler is only trying to fold a constant
+							throw EnvironmentError("import during compile-time evaluation", line, col);
 						uint8_t count = *ip++;
 						const bool localImport = (count & 0x80) != 0; // inside a scope: the names become locals, the globals stay untouched
 						count &= 0x7f;
