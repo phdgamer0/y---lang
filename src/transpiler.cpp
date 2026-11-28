@@ -1606,7 +1606,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element
-						return "__y_tmp_lvalue(__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + ")))";
+						return "__y_tmp_lvalue(__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")))";
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET) {
 						auto g = static_cast<GetExpr *>(argExpr); // @obj.field: the callee aliases the field
 						return "__y_tmp_lvalue(__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")))";
@@ -1789,7 +1789,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				if (auto v = dynamic_cast<VarExpr *>(call->args[i])) {
 					argsStr += "__y_make_ref(current_env, \"" + v->name + "\")";
 				} else if (auto idx = dynamic_cast<IndexExpr *>(call->args[i])) {
-					argsStr += "__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + "))";
+					argsStr += "__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
 				} else if (auto g = dynamic_cast<GetExpr *>(call->args[i])) {
 					argsStr += "__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col) + ", __y_val(" + transpileExpr(g->object) + "))";
 				} else {
@@ -2520,7 +2520,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					default: val = transpileExpr(first->defaults[0]); break;
 					}
 				}
-				bool lock = have && (let->isLocked || let->spec->alts.empty());
+				bool lock = have && let->isLocked; // the VM locks only `:=`; a typed `let` is checked at its assignments (CHECK_TYPE)
 				output += "    { Value _tv = " + (have ? "__y_val(" + val + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(let->spec->str()) + ", " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); ";
@@ -2601,7 +2601,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			} else if (i < ml->specs.size() && ml->specs[i] && !ml->unpack) { // `let a, b: int = 1, 2`: each typed name is checked like a single typed let
 				const auto &sp = ml->specs[i];
 				bool have = val != nullptr;
-				bool lock = have && (isLocked || sp->alts.empty());
+				bool lock = have && isLocked;
 				output += "    { Value _tv = " + (have ? "__y_val(" + transpileExpr(val) + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
@@ -3022,7 +3022,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					valStr = "__y_make_ref(current_env, \"" + v->name + "\")";
 				}
 			} else if (auto idx = dynamic_cast<IndexExpr *>(ret->value)) {
-				valStr = "__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + "))";
+				valStr = "__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
 			} else {
 				valStr = transpileExpr(ret->value);
 			}
@@ -3257,7 +3257,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
-				funcDef += std::string(p.type != ValueType::NOTYPE ? "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
 		for (const auto &p : info.params) // typed `*args` / `**kwargs`: every element is checked
 			if ((p.isVariadic || p.isKwargs) && (p.type != ValueType::NOTYPE || p.spec))
 				funcDef += "    __y_check_pack(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";

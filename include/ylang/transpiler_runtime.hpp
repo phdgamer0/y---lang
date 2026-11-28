@@ -1221,6 +1221,30 @@ inline Value __y_list_ref(Value base, long long i) {
     return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
 }
 
+// `@base[index]` for a list, vector or dict (OP_REF_INDEX)
+inline Value __y_index_ref(Value base, const Value &index0) {
+    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
+    Value index = index0;
+    while (index.type == ValueType::REFERENCE && index.get_ptr_safe()) index = *index.get_ptr_safe();
+    Value r;
+    if (base.type == ValueType::LIST || base.type == ValueType::VECTOR) {
+        bool isList = base.type == ValueType::LIST;
+        if (isList && index.type == ValueType::BIGINT) throw IndexError("List index out of range", 0, 0);
+        if (isList && index.type != ValueType::INT) throw TypeError("List index must be an integer", 0, 0);
+        long long i = index.asInt();
+        long long n = isList ? (long long)static_cast<ListObject *>(base.ref.get())->elements.size() : (long long)static_cast<VectorObject *>(base.ref.get())->elements.size();
+        if (i < 0) i += n;
+        if (i < 0 || i >= n) throw IndexError(isList ? "List index out of range" : "Vector index out of range", 0, 0);
+        if (isList) r = Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), (int)i), ValueType::REFERENCE);
+        else r = Value::FromExisting(std::make_shared<VectorRefObject>(base.ref, (int)i), ValueType::REFERENCE);
+    } else if (base.type == ValueType::DICT) {
+        auto d = std::static_pointer_cast<DictObject>(base.ref);
+        if (d->items.find(index) == d->items.end()) throw KeyError("Cannot take a reference to a missing dictionary key", 0, 0);
+        r = Value::FromExisting(std::make_shared<DictRefObject>(d, index), ValueType::REFERENCE);
+    } else throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", 0, 0);
+    r.isConst = base.isConst;
+    return r;
+}
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
 inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
     Value base = base0;
