@@ -54,7 +54,10 @@ instead of 10 s per 1000) but touches every call site; not done.
 
 ## Numbers
 
-(see the end of the file)
+Whole corpus (3,870 entries, one run at the end): pass 3,359 -> 3,496; runtime_diff 212 -> 149 (of which about 75 are
+NameErrors/transpile failures of other packages); cpp_error 49 -> 13; unsupported 125 -> 91 (89 are imports, two are
+`example programs/` files my runner skipped because of the space in the path); native_crash 5 -> 0 (4 were `exit(255)`,
+1 a VM segfault); timeout 1 -> 1 (ch14/gc/cycle2). No program that passed before fails now.
 
 ## Not done / left
 
