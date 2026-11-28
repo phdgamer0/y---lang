@@ -2027,6 +2027,14 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::MULTI_LET: {
 		auto ml = static_cast<MultiLetStmt *>(s);
+		if (ml->unpack && !ml->values.empty() && ml->values[0]) { // one value unpacked into every name
+			for (auto &n : ml->names) { shadowWithEnv(n); g_varSpecs.erase(n); }
+			output += "    { auto _un = __y_unpack(__y_val(" + transpileExpr(ml->values[0]) + "), " + std::to_string(ml->names.size()) + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + ");\n";
+			for (size_t i = 0; i < ml->names.size(); i++)
+				output += "    current_env->set(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
+			output += "    }\n";
+			break;
+		}
 		for (size_t i = 0; i < ml->names.size(); i++) {
 			std::string name = ml->names[i];
 			shadowWithEnv(name);
@@ -2230,7 +2238,16 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "    {\n";
 		beginScope("");
 		std::vector<std::string> temps;
-		for (size_t i = 0; i < ma->values.size(); i++) {
+		bool unpackOne = ma->unpack && ma->values.size() == 1;
+		if (unpackOne) {
+			output += "    auto _mu = __y_unpack(__y_val(" + transpileExpr(ma->values[0]) + "), " + std::to_string(ma->targets.size()) + ", " + std::to_string(ma->line) + ", " + std::to_string(ma->col) + ");\n";
+			for (size_t i = 0; i < ma->targets.size(); i++) {
+				std::string tmp = getUniqueVar("_ma");
+				output += "    Value " + tmp + " = _mu[" + std::to_string(i) + "];\n";
+				temps.push_back(tmp);
+			}
+		}
+		for (size_t i = 0; i < ma->values.size() && !unpackOne; i++) {
 			std::string tmp = getUniqueVar("_ma");
 			output += "    Value " + tmp + " = __y_val(" + transpileExpr(ma->values[i]) + ");\n";
 			temps.push_back(tmp);
@@ -2732,8 +2749,20 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		std::string saved_output = output;
 		output = "";
-		for (auto stmt : func->body) {
-			transpileStmt(stmt);
+		// runs of 200 plain expression statements go into lambdas: GCC's time is quadratic in the size of one function
+		// (30,000 `println(1)` took 20 minutes in one function). They declare nothing and cannot return or break.
+		for (size_t i = 0; i < func->body.size();) {
+			size_t run = 0;
+			while (i + run < func->body.size() && func->body[i + run]->type == StmtType::EXPR && run < 200)
+				run++;
+			bool chunk = run == 200;
+			if (chunk)
+				output += "    [&]() {\n";
+			for (size_t k = 0; k < (chunk ? run : 1); k++)
+				transpileStmt(func->body[i + k]);
+			if (chunk)
+				output += "    }();\n";
+			i += chunk ? run : 1;
 		}
 		if (currentFuncDefaultRet && info.returnTypeStr != "void") {
 			ReturnStmt fallOff(nullptr); // emits the declared default

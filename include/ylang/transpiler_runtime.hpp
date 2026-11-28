@@ -1842,6 +1842,17 @@ inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& nam
         cur = next;
     }
 }
+// `let a, b = v` / `a, b = v`: one tuple or list unpacked into n variables (OP_UNPACK_N)
+inline std::vector<Value> __y_unpack(Value v, size_t n, int line, int col) {
+    while (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
+    const std::vector<Value> *elems = v.type == ValueType::LIST ? &static_cast<ListObject *>(v.ref.get())->elements
+                                    : v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements : nullptr;
+    if (!elems) throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
+    if (elems->size() != n) throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
+    std::vector<Value> out = *elems;
+    for (auto &e : out) e.isConst = false; // a tuple's elements are const; the new variables are not
+    return out;
+}
 // `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
 // references it can reach (globals, its stacks); the Envs of running calls and blocks are reached here.
 inline void __y_delete(__YOp &del, const Value &ref) {

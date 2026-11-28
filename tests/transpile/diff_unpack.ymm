@@ -1,0 +1,18 @@
+define function min_max(xs): {
+   return (xs.min(), xs.max())
+}
+
+define function main(): {
+   let r = min_max([4, 9, 2, 7])
+   let lo, hi = r
+   println(lo, hi)
+   let p, q, w = (1, 2, 3)
+   println(p + q + w)
+   try: { let _a, _b = (1, 2, 3) } catch ValueError as e do: { println(e.message) }
+   try: { let _c, _d = 5 } catch TypeError as e do: { println(e.message) }
+   let m, n = [10, 20]
+   m, n = n, m
+   println(m, n)
+   m, n = r
+   println(m, n)
+}
