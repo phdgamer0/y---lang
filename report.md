@@ -301,3 +301,19 @@ Known, not fixed: `s = s + "ab"` in a loop is quadratic in the VM (`s += "ab"` i
 flag is still in the code; 1,586 of 12,433 locals in the corpus still live in the Env (682 because the program
 uses `delete` or a destructor).
 Running: `tp2/modules`, `tp2/diffs`. Queued: intrusive reference count (after both are merged).
+
+## Corpus after round 2a (2026-11-28 15:30; `feature-transpiler` `def61e2` = VM work + `tp2/perf` + `tp2/modules`)
+Measured by me, 3,841 counted programs (29 helper modules not counted): pass 3,525 (91.8%; round 1: 3,359; baseline
+2,259), runtime_diff 138, cpp_error 52, unsupported 29, native_crash 4, timeout 3, vm_skip 90.
+Example programs: 54 pass, 13 skipped (stdin or library not installed), 5 fail (4 unsupported, 1 cpp_error).
+Regressions against round 1: 2 (`ch01/p5/n_add4000.ymm`, `ch14/cyc.ymm`), not yet looked at.
+Largest remaining groups: "this expression" 18, `redefinition of` 17, VM prints NoType but native a value 12,
+multi-clause comprehensions 11, ambiguous overload 9, TypeError message 9. `tp2/diffs` works on these.
+
+Owner's rules of 2026-11-28 (agent on `lang/imports`): named imports of functions are const; an import inside a
+function or block is local to that scope; a `cached` lambda memoizes natively.
+Decision D29: imported classes are const too, and a named import of a plain module variable stays a reassignable
+snapshot. Why: the owner named functions; classes are definitions like functions, variables were const-or-not by
+their own declaration before.
+Decision D30: an import in a loop body is re-bound each iteration without re-running the module. Why: imports are
+idempotent everywhere else.
