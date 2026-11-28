@@ -1,0 +1,64 @@
+# report.md: decision journal for the autonomous run
+
+Started 2026-11-28. The owner is away; every decision taken on their behalf is logged here with the reason.
+Newest status first, then the chronological log.
+
+## Current status
+
+- Phase: 1 (book third pass + bug loop) running.
+- Integration branch: `features` (pushed), built on `bugfixes`. 156 tests pass. ASan/UBSan clean. Fuzz clean.
+- Next: finish book pass 3, fix the bugs it finds, repeat until a round finds nothing; then bytecode chapter,
+  examples, branch consolidation, transpiler loop.
+
+## Plan (in the order the owner gave)
+
+1. Update the book for the `features` changes. Fix every bug the book agents find, update, repeat until a full
+   round finds no new bug.
+2. Add a chapter on reading and writing `.yb` / `.ymc` bytecode.
+3. Make the example programs work on the unified implementation; add a few dozen commented ones.
+4. Merge every side branch into `unified`; final branches: `main`, `unified`, `feature-transpiler`.
+5. Fast-forward the transpiler branch to `unified`.
+6. Transpiler loop: make `ymm -t` run the book programs and the examples; log decisions here.
+
+## Standing rules (from the owner)
+
+- Never push to `main`. No co-author trailers. Sibling library repos may be edited.
+- Do not stop to ask; decide, log, continue.
+
+## Decision log
+
+### D1. Integration happens on `features`, merged into `unified` at step 4
+- Decision: keep working on `features` until the book/bug loop settles, then merge it into `unified`.
+- Reason: `unified` is the baseline the `transpiler` branch tracks; merging once, after the loop, avoids
+  re-merging after each fix round.
+- Alternative: commit straight to `unified`. Rejected: a broken intermediate state would sit on the baseline.
+- Verification: `tests/run.sh` before every merge.
+
+### D2. The transpiler branch keeps the name `feature-transpiler`
+- Decision: the owner wrote "main, unified, feature transpiler". Two candidates exist: `transpiler` (currently
+  equal to `unified`) and the older `feature-transpiler`. The final branch is `feature-transpiler`; `transpiler`
+  is deleted after its commits are confirmed to be contained in `unified`.
+- Reason: it is the name the owner used.
+- Trade-off: the earlier instruction ("the transpiler branch should hold unified as baseline") named
+  `transpiler`; anything unique on either branch is merged before deletion, so nothing is lost.
+
+### D3. "Transpiler" means `ymm -t` (y-- to C++)
+- Decision: the pasted reference prompt describes the transpiler as a bytecode generator. In this repository the
+  transpiler is `src/transpiler.cpp`, which writes C++ and builds a native binary. Phase 6 targets that.
+- Reason: that is what the branch and the code are.
+
+### D4. Open design choices taken during the bug round (owner had not answered)
+- `obj.__super__` follows the actual object's class (consistent with the owner's ruling on `obj`).
+- Typed-field violations raise TypeError (same as variables).
+- Destructor order unchanged. `7.5 // 2` stays an int. `"text" + None` still concatenates.
+  `-> string()` still converts the return value.
+- Tuple membership became strict like `===`; vectors still compare numerically.
+- `Math.Sqrt(-1)` stays ValueError (DomainError is not a ValueError; switching would break `catch ValueError`).
+
+### D5. Diagnostic header format
+- Decision: `error[E0013 NameError]: message`; user-defined error classes have no code.
+- Reason: keeps the readable name next to the code; `ymm explain` accepts either.
+
+### D6. `print` / `println`
+- Decision: `print` no longer ends the line; `println` does (owner request). Every test, example and book
+  program was converted mechanically (`print(` -> `println(`), then reviewed through the test suite.
