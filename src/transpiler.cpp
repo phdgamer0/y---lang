@@ -1250,14 +1250,15 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
-		if (call->callee)
-			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
+		bool hasSpread = false;
+		for (Expr *a : call->args)
+			hasSpread |= a && a->type == ExprType::SPREAD;
 		if (call->name == "super") { // the next class in the MRO of the method's object
 			VarExpr selfVar("self"), objVar("obj");
 			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
 			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
 		}
-		auto it = findUserFn(call->name);
+		auto it = (call->callee || hasSpread) ? userFunctions.end() : findUserFn(call->name);
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;
 			std::string targetFunc = info.cppName;
@@ -1441,7 +1442,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					}
 					argsStr += "Value::Dict({" + dictElems + "})";
 				} else {
-					if (i < posArgs.size()) {
+					if (i < posArgs.size() && !(posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR)) {
 						argsStr += formatArg(paramType, posModes[i], posArgs[i]);
 					} else {
 						bool foundKw = false;
@@ -1454,6 +1455,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 							}
 						}
 						if (!foundKw) {
+							size_t mark = argsStr.size();
 							if (p.defaultValue) {
 								argsStr += formatArg(paramType, CopyMode::SHALLOW, p.defaultValue);
 							} else if (paramType == "long long" || paramType == "const long long") {
@@ -1467,6 +1469,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 							} else {
 								argsStr += "__y_missing_arg<Value>(" + cppStr(p.name) + ")";
 							}
+							if (i < posArgs.size() && posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR) // `omit` for a parameter without a default
+								for (size_t at; (at = argsStr.find("__y_missing_arg<", mark)) != std::string::npos;)
+									argsStr.replace(at, 16, "__y_omitted_arg<");
 						}
 					}
 				}
@@ -1538,7 +1543,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			// the flags live on the variable in the Env (a const variable is also a C++ constant): ask it
 			return "__y_var_flag(current_env, " + cppStr(static_cast<VarExpr *>(call->args[0])->name) + ", " + (call->name == "isConst" ? "true" : "false") + ")";
 		}
-		string calleeStr = "__y_get(current_env, \"" + call->name + "\")";
+		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get(current_env, \"" + call->name + "\")";
 		string argsStr = "";
 		for (size_t i = 0; i < call->args.size(); i++) {
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
@@ -1554,11 +1559,18 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				}
 			} else if (mode == CopyMode::DEEP) {
 				argsStr += "__y_deep(__y_val(" + transpileExpr(call->args[i]) + "))";
+			} else if (call->args[i] && call->args[i]->type == ExprType::SPREAD) {
+				auto sp = static_cast<SpreadExpr *>(call->args[i]); // `*xs` / `**d`: the elements join the argument list
+				argsStr += "__y_spread_marker(" + std::string(sp->isDict ? "2" : "1") + ", __y_val(" + transpileExpr(sp->expr) + "))";
 			} else {
 				argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 			}
 			if (i < call->args.size() - 1)
 				argsStr += ", ";
+		}
+		if (hasSpread) { // the VM builds one list of the arguments, then expands it
+			std::string spreadOp = inMethod() ? "__y_call_in(" + newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col) + ", " + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_call(" + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))";
+			return spreadOp;
 		}
 		// For standard function calls (inside a method a constructor call must see the method's class: private constructors)
 		if (inMethod()) {
@@ -1915,6 +1927,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
 		return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
 	}
+	case ExprType::OMIT_MARKER_EXPR:
+		return "Value::Omit()"; // an argument left out: the callee's default applies
 	default:
 		unsupportedAt("this expression", e->line, e->col);
 		return "Value::None() /* Unimplemented Expr */";

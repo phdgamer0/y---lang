@@ -1,0 +1,20 @@
+define function count(*args): { return length(args) }
+define function add3(a, b, c): { return a + b + c }
+define function connect(host = "localhost", port = 8080, secure = false): { println(host, port, secure) }
+define function need(a): { return a }
+define function make(): { return define lambda function(x): { return x * 2 } }
+
+define function main(): {
+   let l = [1, 2, 3]
+   println(count(*l), count(0, *l, 9), count(*(4, 5)), count(*[]))
+   println(add3(*l))
+   try: { add3(*[1, 2]) } catch MissingArgumentError as e do: { println(e.message) }
+   try: { add3(*[1, 2, 3, 4]) } catch TooManyArgumentsError as e do: { println(e.message) }
+   let d = {"b": 2, "c": 3}
+   println(add3(1, **d))
+   connect(omit, omit, true)
+   try: { need(omit) } catch MissingArgumentError as e do: { println(e.message) }
+   println(make()(21))
+   let fs = [define lambda function(x): { return x + 1 }]
+   println(fs[0](1))
+}

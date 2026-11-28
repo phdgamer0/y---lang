@@ -375,6 +375,9 @@ inline std::string __y_arg_str(const Value &v0, const char *n) {
     if (v.type == ValueType::STRING) return v.asString();
     __y_type_mismatch(n, "string()", v);
 }
+template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
+    throw MissingArgumentError(std::string("Argument '") + name + "' cannot be omitted.", 0, 0);
+}
 template <class T> [[noreturn]] inline T __y_missing_arg(const char *name) {
     throw MissingArgumentError(std::string("Missing required argument '") + name + "'", 0, 0);
 }
@@ -1873,6 +1876,35 @@ inline void __y_define_function(const char *name, const Value &val) {
     ovVal.type = ValueType::OVERLOAD;
     ovVal.ref = ov;
     g->set(name, ovVal, false, false);
+}
+// `f(a, *xs, **d)`: the argument list with the spread markers expanded (OP_SPREAD_ARG / OP_SPREAD_EXPAND)
+struct __YSpread { int kind; Value v; };
+inline Value __y_spread_marker(int kind, const Value &v) { Value m = Value::Paired({{Value::String("\x01spread"), Value::Int(kind)}, {Value::String("\x01v"), v}}); return m; }
+inline std::vector<Value> __y_spread_args(const std::vector<Value> &in, int line, int col) {
+    std::vector<Value> out;
+    for (const Value &a : in) {
+        if (a.type != ValueType::PAIRED || static_cast<PairedObject *>(a.ref.get())->pairs.size() != 2 || static_cast<PairedObject *>(a.ref.get())->pairs[0].first.type != ValueType::STRING || static_cast<PairedObject *>(a.ref.get())->pairs[0].first.asString() != "\x01spread") { out.push_back(a); continue; }
+        auto &pr = static_cast<PairedObject *>(a.ref.get())->pairs;
+        int kind = (int)pr[0].second.iVal;
+        Value v = pr[1].second;
+        const Value *src = &v;
+        if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) src = v.get_ptr_safe();
+        if (kind == 1) {
+            if (src->type == ValueType::LIST) for (auto &x : static_cast<ListObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::TUPLE) for (auto &x : static_cast<TupleObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::VECTOR) for (auto &x : static_cast<VectorObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::SET) for (auto &x : static_cast<SetObject *>(src->ref.get())->elements) out.push_back(x);
+            else throw TypeError("Cannot unpack a " + std::string(typeName(src->type)) + "() with '*' in a call", line, col).help("'*' takes a list, tuple, set or vector; to pass keyword arguments from a dict write '**d'");
+        } else {
+            if (src->type != ValueType::DICT) throw TypeError("Cannot unpack a " + std::string(typeName(src->type)) + "() with '**' in a call", line, col).help("'**' takes a dict whose keys are strings");
+            for (auto &kv : static_cast<DictObject *>(src->ref.get())->items) {
+                if (kv.first.type != ValueType::STRING) throw TypeError("'**' needs a dict with string keys (got a " + std::string(typeName(kv.first.type)) + "() key)", line, col);
+                out.push_back(Value::Paired({{kv.first, kv.second}}));
+            }
+        }
+    }
+    if (out.size() > 255) throw TooManyArgumentsError("Too many arguments in a call with '*' / '**' (" + std::to_string(out.size()) + "; the limit is 255)", line, col);
+    return out;
 }
 [[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
     if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
