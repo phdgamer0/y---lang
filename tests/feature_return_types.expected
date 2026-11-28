@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'k' is never read
- --> feature_return_types.Y:3:118
+ --> feature_return_types.Y:3:122
   |
 3 | define function main(args): { println(f(0)) println(f(3)) println(g(0)) println(g(3)) let q = 1 q = "str" println(q) let k := 1 try: { k = "x" } catch TypeError do: { println("ce") } let big = 9223372036854775807 println(big + 1) }
   |                                                                                                                          ^

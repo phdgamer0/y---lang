@@ -1,5 +1,5 @@
 warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
- --> loop_refs.Y:4:23
+ --> loop_refs.Y:4:25
   |
 4 |    for v in l do: { v = v * 10 }
   |                         ^

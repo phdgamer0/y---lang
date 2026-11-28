@@ -19,6 +19,55 @@ warning[W0023 unused-result]: the result of sorted() is thrown away
    |         ^^^^^^
    = help: sorted() only computes a value; store it (`let v = sorted(...)`), print it, or remove the call
 
+warning[W0023 unused-result]: the result of reversed() is thrown away
+  --> stdlib_builtin_functions.Y:13:9
+   |
+13 |  try: { reversed(None) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^^^
+   = help: reversed() only computes a value; store it (`let v = reversed(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of enumerate() is thrown away
+  --> stdlib_builtin_functions.Y:18:9
+   |
+18 |  try: { enumerate(3) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^^^^
+   = help: enumerate() only computes a value; store it (`let v = enumerate(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of enumerate() is thrown away
+  --> stdlib_builtin_functions.Y:19:9
+   |
+19 |  try: { enumerate([1], "a") } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^^^^
+   = help: enumerate() only computes a value; store it (`let v = enumerate(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of zip() is thrown away
+  --> stdlib_builtin_functions.Y:20:9
+   |
+20 |  try: { zip() } catch MissingArgumentError as e do: { println(e.message) }
+   |         ^^^
+   = help: zip() only computes a value; store it (`let v = zip(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of zip() is thrown away
+  --> stdlib_builtin_functions.Y:21:9
+   |
+21 |  try: { zip([1], 2) } catch TypeError as e do: { println(e.message) }
+   |         ^^^
+   = help: zip() only computes a value; store it (`let v = zip(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of any() is thrown away
+  --> stdlib_builtin_functions.Y:25:9
+   |
+25 |  try: { any(5) } catch TypeError as e do: { println(e.message) }
+   |         ^^^
+   = help: any() only computes a value; store it (`let v = any(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of all() is thrown away
+  --> stdlib_builtin_functions.Y:26:9
+   |
+26 |  try: { all() } catch MissingArgumentError as e do: { println(e.message) }
+   |         ^^^
+   = help: all() only computes a value; store it (`let v = all(...)`), print it, or remove the call
+
 warning[W0023 unused-result]: the result of abs() is thrown away
   --> stdlib_builtin_functions.Y:31:9
    |
@@ -47,7 +96,98 @@ warning[W0023 unused-result]: the result of round() is thrown away
    |         ^^^^^
    = help: round() only computes a value; store it (`let v = round(...)`), print it, or remove the call
 
-warning: stdlib_builtin_functions.Y (7 warnings)
+warning[W0023 unused-result]: the result of clamp() is thrown away
+  --> stdlib_builtin_functions.Y:37:9
+   |
+37 |  try: { clamp(1, 5, 0) } catch ValueError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: clamp() only computes a value; store it (`let v = clamp(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of clamp() is thrown away
+  --> stdlib_builtin_functions.Y:38:9
+   |
+38 |  try: { clamp(1, 0) } catch MissingArgumentError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: clamp() only computes a value; store it (`let v = clamp(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of clamp() is thrown away
+  --> stdlib_builtin_functions.Y:39:9
+   |
+39 |  try: { clamp("a", 0, 1) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^
+   = help: clamp() only computes a value; store it (`let v = clamp(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of divmod() is thrown away
+  --> stdlib_builtin_functions.Y:41:9
+   |
+41 |  try: { divmod(1, 0) } catch MathError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: divmod() only computes a value; store it (`let v = divmod(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of divmod() is thrown away
+  --> stdlib_builtin_functions.Y:42:9
+   |
+42 |  try: { divmod(1.0, 0) } catch MathError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: divmod() only computes a value; store it (`let v = divmod(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of divmod() is thrown away
+  --> stdlib_builtin_functions.Y:43:9
+   |
+43 |  try: { divmod("a", 1) } catch TypeError as e do: { println(e.message) }
+   |         ^^^^^^
+   = help: divmod() only computes a value; store it (`let v = divmod(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of chr() is thrown away
+  --> stdlib_builtin_functions.Y:48:9
+   |
+48 |  try: { chr(-1) } catch ValueError as e do: { println(e.message) }
+   |         ^^^
+   = help: chr() only computes a value; store it (`let v = chr(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of chr() is thrown away
+  --> stdlib_builtin_functions.Y:49:9
+   |
+49 |  try: { chr(1114112) } catch ValueError as e do: { println(e.message) }
+   |         ^^^
+   = help: chr() only computes a value; store it (`let v = chr(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of chr() is thrown away
+  --> stdlib_builtin_functions.Y:50:9
+   |
+50 |  try: { chr(55296) } catch ValueError as e do: { println(e.message) }
+   |         ^^^
+   = help: chr() only computes a value; store it (`let v = chr(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of chr() is thrown away
+  --> stdlib_builtin_functions.Y:51:9
+   |
+51 |  try: { chr("a") } catch TypeError as e do: { println(e.message) }
+   |         ^^^
+   = help: chr() only computes a value; store it (`let v = chr(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of ord() is thrown away
+  --> stdlib_builtin_functions.Y:52:9
+   |
+52 |  try: { ord("") } catch ValueError as e do: { println(e.message) }
+   |         ^^^
+   = help: ord() only computes a value; store it (`let v = ord(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of ord() is thrown away
+  --> stdlib_builtin_functions.Y:53:9
+   |
+53 |  try: { ord("ab") } catch ValueError as e do: { println(e.message) }
+   |         ^^^
+   = help: ord() only computes a value; store it (`let v = ord(...)`), print it, or remove the call
+
+warning[W0023 unused-result]: the result of ord() is thrown away
+  --> stdlib_builtin_functions.Y:54:9
+   |
+54 |  try: { ord(65) } catch TypeError as e do: { println(e.message) }
+   |         ^^^
+   = help: ord() only computes a value; store it (`let v = ord(...)`), print it, or remove the call
+
+warning: stdlib_builtin_functions.Y (27 warnings)
 [1, 2, 3] [3, 1, 2] [3, 2, 1] [4, 5] [1, 2, 3] ["a", "b", "c"] [3, 4, 5, 6] [] ["a", "b"]
 [2, 1, 3] [2, 1] ["c", "b", "a"] [4, 3, 2, 1] []
 sorted() needs an iterable (list, tuple, set, range, string), got int()

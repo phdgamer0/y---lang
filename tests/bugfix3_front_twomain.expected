@@ -1,0 +1,9 @@
+error[duplicate-definition]: 'main' is defined twice
+ --> bugfix3_front_twomain.Y:3:17
+  |
+3 | define function main(): { println(2) }
+  |                 ^^^^
+  = help: the earlier definition is on line 2; a program has one main()
+
+error: could not compile bugfix3_front_twomain.Y (1 error)
+rc=1

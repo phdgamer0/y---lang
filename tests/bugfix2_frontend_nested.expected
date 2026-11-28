@@ -1,5 +1,5 @@
-error[W0043 nested-function-clash]: nested function 'speak' has the same name as a global function
- --> bugfix2_frontend_nested.Y:4:4
+error[nested-function-clash]: nested function 'speak' has the same name as a global function
+ --> bugfix2_frontend_nested.Y:4:20
   |
 4 |    define function speak(n): { println(n) }
   |                    ^^^^^

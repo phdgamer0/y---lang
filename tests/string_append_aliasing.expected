@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'u' is never read
- --> string_append_aliasing.Y:7:4
+ --> string_append_aliasing.Y:7:8
   |
 7 |    let u = s + "c"
   |        ^

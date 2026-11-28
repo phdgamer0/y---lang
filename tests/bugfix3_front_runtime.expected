@@ -1,0 +1,26 @@
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+ --> bugfix3_front_runtime.Y:2:30
+  |
+2 |     let d = {"a": 1, "b": 2, "a": 3}
+  |                              ^^^
+  = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0001 unused-variable]: 'e' is never read
+ --> bugfix3_front_runtime.Y:9:44
+  |
+9 |     try: { g() } catch NotCallableError as e do: { println("not callable") }
+  |                                            ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+9 ~     try: { g() } catch NotCallableError as _e do: { println("not callable") }
+
+warning: bugfix3_front_runtime.Y (2 warnings)
+3
+skip amount must be an int, got float()
+Invalid literal for bigint(): 'x1'
+Unsupported operand type for unary -: None
+not callable
+exit() needs an int status, got string()
+exit() status must be between 0 and 255, got 256
+Program finished successfully in X seconds with code 0
+rc=0

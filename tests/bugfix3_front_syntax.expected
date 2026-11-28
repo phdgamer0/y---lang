@@ -1,0 +1,27 @@
+error[E0008 SyntaxError]: A conditional expression needs 'else' (value if condition else other)
+ --> bugfix3_front_syntax.Y:4:17
+  |
+4 |     let r = "a" if n > 3
+  |                 ^^
+
+error[E0008 SyntaxError]: Expected ':' after the if condition; '=' assigns and cannot be used as a condition
+ --> bugfix3_front_syntax.Y:6:10
+  |
+6 |     if n = 1: println("assign")
+  |          ^ found '='
+  = help: to compare, write `===` (same value) or `==` (both truthy or both falsy)
+
+error[E0008 SyntaxError]: Unreachable catch block: the catch before it ends with 'do', which closes the try. To chain several catches, write 'catch X then do: { ... }' on every catch except the last.
+ --> bugfix3_front_syntax.Y:7:67
+  |
+7 |     try: { println(1) } catch ValueError do: { println(2) } catch TypeError do: { println(3) }
+  |                                                                   ^^^^^^^^^ found 'TypeError'
+
+error[E0008 SyntaxError]: Unreachable case: the case before it ends with 'do', which closes the switch. Write 'case X then do: { ... }' on every case except the last.
+  --> bugfix3_front_syntax.Y:10:9
+   |
+10 |         case 2 do: { println(2) }
+   |         ^^^^
+
+error: could not compile bugfix3_front_syntax.Y (4 errors)
+rc=1

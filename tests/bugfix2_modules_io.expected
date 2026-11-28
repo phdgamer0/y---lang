@@ -1,12 +1,12 @@
 warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
- --> bugfix2_modules_io.Y:7:7
+ --> bugfix2_modules_io.Y:7:23
   |
 7 |       define function __construct__(): { }
   |                       ^^^^^^^^^^^^^
   = help: the fields 'Error' sets up are missing from the new object; call `super().__construct__(...)` first
 
 warning[W0001 unused-variable]: 'dir' is never read
-  --> bugfix2_modules_io.Y:12:4
+  --> bugfix2_modules_io.Y:12:8
    |
 12 |    let dir = Os.Cwd()
    |        ^^^
@@ -15,7 +15,7 @@ warning[W0001 unused-variable]: 'dir' is never read
 12 ~    let _dir = Os.Cwd()
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> bugfix2_modules_io.Y:15:46
+  --> bugfix2_modules_io.Y:15:63
    |
 15 |    try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
    |                                                               ^
@@ -24,7 +24,7 @@ warning[W0001 unused-variable]: 'e' is never read
 15 ~    try: { Os.RmDir("bugfix2_io_dir/a.txt") } catch IOError as _e do: { println("IOError", Os.IsFile("bugfix2_io_dir/a.txt")) }
 
 warning[W0001 unused-variable]: 'e' is never read
-  --> bugfix2_modules_io.Y:16:41
+  --> bugfix2_modules_io.Y:16:58
    |
 16 |    try: { Os.Remove("bugfix2_io_dir") } catch IOError as e do: { println("IOError", Os.IsDir("bugfix2_io_dir")) }
    |                                                          ^

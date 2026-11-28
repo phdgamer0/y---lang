@@ -6,7 +6,7 @@ warning[W0008 unreachable-code]: this code never runs
   = help: the 'return' on line 3 always leaves the block first
 
 warning[W0001 unused-variable]: 'unused' is never read
- --> lints.Y:7:4
+ --> lints.Y:7:8
   |
 7 |    let unused = 1
   |        ^^^^^^
@@ -15,7 +15,7 @@ warning[W0001 unused-variable]: 'unused' is never read
 7 ~    let _unused = 1
 
 warning[W0006 self-assignment]: 'counter' is assigned to itself
-  --> lints.Y:10:12
+  --> lints.Y:10:14
    |
 10 |    counter = counter
    |              ^^^^^^^
@@ -36,14 +36,14 @@ warning[W0009 constant-condition]: this if condition is always true
    = help: the condition does nothing; remove it and keep the body
 
 warning[W0014 unreachable-catch]: 'catch ValueError' can never run
-  --> lints.Y:13:81
+  --> lints.Y:13:87
    |
 13 |    try: { throw ValueError, "x" } catch RuntimeError then do: { println("rt") } catch ValueError do: { println("v") }
    |                                                                                       ^^^^^^^^^^
    = help: an earlier 'catch RuntimeError' already takes every ValueError; move this catch above it
 
 warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
-  --> lints.Y:14:24
+  --> lints.Y:14:30
    |
 14 |    try: { println(1) } catch ZeroDivisionError do: { }
    |                              ^^^^^^^^^^^^^^^^^
@@ -57,7 +57,7 @@ warning[W0015 empty-catch]: errors caught here are silently ignored
    = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
 
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
-  --> lints.Y:17:4
+  --> lints.Y:17:8
    |
 17 |    let length = 3
    |        ^^^^^^

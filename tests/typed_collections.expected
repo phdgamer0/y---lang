@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'u' is never read
-  --> typed_collections.Y:28:11
+  --> typed_collections.Y:28:15
    |
 28 |    try: { let u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
    |               ^
@@ -8,7 +8,7 @@ warning[W0001 unused-variable]: 'u' is never read
 28 ~    try: { let _u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
 
 warning[W0001 unused-variable]: 'bad' is never read
-  --> typed_collections.Y:38:11
+  --> typed_collections.Y:38:15
    |
 38 |    try: { let bad: list()[int()] = [1, "oops"] } catch TypeError do: { println("bad initial value") }
    |               ^^^

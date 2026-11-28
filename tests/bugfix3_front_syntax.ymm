@@ -1,0 +1,13 @@
+~ no-compile: syntax errors with clearer messages
+define function main(): {
+    let n = 5
+    let r = "a" if n > 3
+    println(r)
+    if n = 1: println("assign")
+    try: { println(1) } catch ValueError do: { println(2) } catch TypeError do: { println(3) }
+    switch n: {
+        case 1 do: { println(1) }
+        case 2 do: { println(2) }
+        default do: { return }
+    }
+}

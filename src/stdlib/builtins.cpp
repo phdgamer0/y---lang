@@ -226,7 +226,11 @@ void Interpreter::registerBuiltins() {
 	// ========= CASTING ==========
 	env->set("exit", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("exit", args, 0, 1, l, c);
-		exit(args.empty() ? 0 : args[0].asInt());
+		if (!args.empty() && args[0].type != ValueType::INT)
+			throw TypeError("exit() needs an int status, got " + string(typeName(args[0].type)) + "()", l, c);
+		if (!args.empty() && (args[0].iVal < 0 || args[0].iVal > 255))
+			throw ValueError("exit() status must be between 0 and 255, got " + std::to_string(args[0].iVal), l, c);
+		exit(args.empty() ? 0 : (int)args[0].iVal);
 		return Value::None();
 	}),
 		false);

@@ -159,8 +159,13 @@ static int fixCommand(const std::string &path, bool dryRun) {
 			start = end + 1;
 		}
 		int now = 0;
+		bool renames = false; // a rename can make a "never read" variable used: fix those on the next round
+		for (const auto &d : diags)
+			renames |= d.kind == "undefined-name" && !d.fixes.empty();
 		for (const auto &d : diags)
 			for (const auto &f : d.fixes) {
+				if (renames && d.kind == "unused-variable")
+					continue;
 				if (f.line < 1 || f.line > (int)lines.size())
 					continue;
 				std::string before = lines[f.line - 1];
@@ -199,12 +204,14 @@ int main(int argc, char *argv[]) {
 		runREPL();
 		return 0;
 	}
-	if (std::string(argv[1]) == "explain") {
-		if (argc > 3) {
-			std::cerr << "usage: ymm explain [code or name]   (one at a time)\n";
-			return 1;
+	if (std::string(argv[1]) == "explain")
+	{
+		int rc = explainCommand(argc > 2 ? argv[2] : "", std::cout, std::cerr);
+		for (int i = 3; i < argc; i++) { // every code given, not only the first
+			std::cout << "\n";
+			rc |= explainCommand(argv[i], std::cout, std::cerr);
 		}
-		return explainCommand(argc > 2 ? argv[2] : "", std::cout, std::cerr);
+		return rc;
 	}
 	if (std::string(argv[1]) == "fix") {
 		bool dry = argc > 2 && std::string(argv[2]) == "--dry-run";
@@ -237,6 +244,9 @@ int main(int argc, char *argv[]) {
 			humanReadable = true;
 		} else if (scriptArgs.empty() && (arg == "-t" || arg == "--transpile")) {
 			transpileToCpp = true;
+		} else if (scriptArgs.empty() && arg.size() > 1 && arg[0] == '-') {
+			std::cerr << "FATAL ERROR: unknown option '" << arg << "' (ymm --help lists the options)\n";
+			return 1;
 		} else {
 			scriptArgs.push_back(arg);
 		}

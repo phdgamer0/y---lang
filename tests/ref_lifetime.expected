@@ -6,7 +6,7 @@ warning[W0009 constant-condition]: this if condition is always true
    = help: the condition does nothing; remove it and keep the body
 
 warning[W0001 unused-variable]: 'reuse' is never read
-  --> ref_lifetime.Y:28:4
+  --> ref_lifetime.Y:28:8
    |
 28 |    let reuse = 99
    |        ^^^^^

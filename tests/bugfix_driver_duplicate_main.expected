@@ -1,5 +1,5 @@
-error[W0011 duplicate-definition]: 'main' is defined twice with the same parameters
- --> bugfix_driver_duplicate_main.Y:5:1
+error[duplicate-definition]: 'main' is defined twice
+ --> bugfix_driver_duplicate_main.Y:5:17
   |
 5 | define function main(): {
   |                 ^^^^

@@ -1,12 +1,12 @@
 warning[W0024 unused-parameter]: parameter 'xs' is never read
-  --> typed_functions.Y:17:1
+  --> typed_functions.Y:17:22
    |
 17 | define function kind(xs: list()[int()]) -> string(): { return "ints" }
    |                      ^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'xs' is never read
-  --> typed_functions.Y:18:1
+  --> typed_functions.Y:18:22
    |
 18 | define function kind(xs: list()[string()]) -> string(): { return "strings" }
    |                      ^^

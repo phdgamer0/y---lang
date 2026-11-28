@@ -27,28 +27,28 @@ warning[W0008 unreachable-code]: this code never runs
    = help: the 'continue' on line 37 always leaves the block first
 
 warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
-  --> bugfix_linter_lints.Y:43:4
+  --> bugfix_linter_lints.Y:43:8
    |
 43 |    let a = 2
    |        ^
    = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
 
 warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
-  --> bugfix_linter_lints.Y:46:1
+  --> bugfix_linter_lints.Y:46:17
    |
 46 | define function pair(): { return 1 }
    |                 ^^^^
    = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
 
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
-  --> bugfix_linter_lints.Y:47:1
+  --> bugfix_linter_lints.Y:47:23
    |
 47 | define function takes(length, items): {
    |                       ^^^^^^
    = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
 warning[W0024 unused-parameter]: parameter 'items' is never read
-  --> bugfix_linter_lints.Y:47:1
+  --> bugfix_linter_lints.Y:47:31
    |
 47 | define function takes(length, items): {
    |                               ^^^^^
@@ -106,7 +106,7 @@ warning[W0009 constant-condition]: this if condition is always true
    = help: the condition does nothing; remove it and keep the body
 
 warning[W0014 unreachable-catch]: 'catch Both' can never run
-  --> bugfix_linter_lints.Y:72:67
+  --> bugfix_linter_lints.Y:72:73
    |
 72 |    try: { println(1) } catch ValueError then do: { println("v") } catch Both do: { println("both") }
    |                                                                         ^^^^

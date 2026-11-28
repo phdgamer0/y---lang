@@ -1199,9 +1199,8 @@ Stmt *Parser::parseStmt() {
 				if (!expectingMore) {
 					Token errTok = tokens[pos - 1];
 					throw SyntaxError(
-						"Unreachable case. Previous case used 'do' (implying "
-						"terminal), "
-						"expected 'then do'.",
+						"Unreachable case: the case before it ends with 'do', which closes the switch. "
+						"Write 'case X then do: { ... }' on every case except the last.",
 						errTok.line, errTok.col);
 				}
 				Expr *val = parseExpr();
@@ -1761,7 +1760,17 @@ Stmt *Parser::parseStmt() {
 			Token t = tokens[pos - 1];
 			if (peek().type == TokenType::COLON)
 				error("'if' needs a condition before ':'");
+			if (pos >= 2 && tokens[pos - 2].line == t.line) { // `let r = a if c` with no else: the `if` after a value starts no statement
+				TokenType before = tokens[pos - 2].type;
+				if (before == TokenType::IDENTIFIER || before == TokenType::NUMBER || before == TokenType::STRING || before == TokenType::RPAREN || before == TokenType::RBRACKET || before == TokenType::TRUE || before == TokenType::FALSE)
+					throw SyntaxError("A conditional expression needs 'else' (value if condition else other)", t.line, t.col);
+			}
 			Expr *cond = parseExpr();
+			if (peek().type == TokenType::ASSIGN) {
+				SyntaxError e("Expected ':' after the if condition; '=' assigns and cannot be used as a condition", peek().line, peek().col);
+				e.label = "found '='";
+				throw e.help("to compare, write `===` (same value) or `==` (both truthy or both falsy)");
+			}
 			consume(TokenType::COLON, "Expected ':' after the if condition");
 			vector<Stmt *> body = parseBlock();
 			vector<std::pair<Expr *, vector<Stmt *>>> elifs;
@@ -1789,9 +1798,8 @@ Stmt *Parser::parseStmt() {
 			while (match(TokenType::CATCH)) {
 				if (!expectingMore) {
 					error(
-						"Unreachable catch block. Previous catch used 'do' "
-						"(implying "
-						"terminal), expected 'then do'.");
+						"Unreachable catch block: the catch before it ends with 'do', which closes the try. "
+						"To chain several catches, write 'catch X then do: { ... }' on every catch except the last.");
 				}
 				Token catchTok = tokens[pos - 1];
 				vector<string> types;

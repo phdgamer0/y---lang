@@ -1,5 +1,5 @@
-error[W0011 duplicate-definition]: 'speak' is defined twice with the same parameters
- --> bugfix2_frontend_dupfunc.Y:3:1
+error[duplicate-definition]: 'speak' is defined twice with the same parameters
+ --> bugfix2_frontend_dupfunc.Y:3:17
   |
 3 | define function speak(): { println(2) }
   |                 ^^^^^

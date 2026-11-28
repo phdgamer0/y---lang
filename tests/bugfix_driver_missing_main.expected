@@ -1,5 +1,5 @@
 warning[W0012 missing-main]: this program has no main() function
- --> bugfix_driver_missing_main.Y:3:1
+ --> bugfix_driver_missing_main.Y:3:17
   |
 3 | define function Main(): {
   |                 ^^^^

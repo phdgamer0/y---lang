@@ -1,0 +1,12 @@
+define function main(): {
+    let d = {"a": 1, "b": 2, "a": 3}
+    println(d["a"])
+    try: { for i in range(4) do: { skip 1.5
+        println(i) } } catch TypeError as e do: { println(e.message) }
+    try: { println(bigint("x1")) } catch ValueError as e do: { println(e.message) }
+    try: { println(-None) } catch TypeError as e do: { println(e.message) }
+    let g = 5
+    try: { g() } catch NotCallableError as e do: { println("not callable") }
+    try: { exit("x") } catch TypeError as e do: { println(e.message) }
+    try: { exit(256) } catch ValueError as e do: { println(e.message) }
+}

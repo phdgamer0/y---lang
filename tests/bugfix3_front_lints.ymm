@@ -1,0 +1,20 @@
+define function area(width, height, unit): { return 1 }
+define function duo(a, b: int): { return 1 }
+define function spin(x): {
+    switch x: {
+        case 1 then do: { return "one" }
+        case 1.0 then do: { return "float one" }
+        default do: { }
+    }
+}
+define function never(): {
+    do: { println(1) } while true
+    while true do: { for i in [1, 2] do: { break } }
+}
+define function main(): {
+    let x = 2
+    let y = true
+    if x != 2: { println("no") }
+    if y != false: { println("yes") }
+    println(f"{"a"}")
+}
