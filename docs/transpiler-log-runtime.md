@@ -98,8 +98,31 @@ Tuple literals refuse reference elements (OwnershipError).
 such as `Math.PI`, dict keys, the AttributeError texts of lists, numbers, functions) to a one-instruction
 chunk running `OP_GET_PROPERTY` on a private VM.
 
+## Numbers (full run, 3,835 counted programs, same machine, `-j 5`)
+
+| class | baseline | after round 1 | after round 2 | final |
+|---|---:|---:|---:|---:|
+| pass | 2,264 | 2,389 | 2,802 | 2,824 |
+| runtime_diff | 706 | 576 | 207 | 187 |
+| native_crash | 21 | 10 | 5 | 4 |
+| timeout | 4 | 16 (reference loops) | 4 | 0 |
+| cpp_error | 58 | 58 | 37 | 37 |
+
+536 programs of the three classes of this package now pass; regressions against the baseline: one
+(`ch05/p4/g04.ymm`, `swap(@a, @b)` on two `let x: int = ...` variables: the VM does not lock a bare
+`int` annotation the way `int()` is locked, the transpiler does). `cpp_error` fell by 21 as a side effect
+(const element writes no longer bind a const Value to `Value&`). The numbers of the intermediate rounds
+were taken before the last batches of fixes listed above.
+
 ## Not done / found wrong
 
+- The 187 remaining `runtime_diff` programs: 17 use a function as a value (`println(main)`,
+  `typeof(f)`, see below), about 30 are transpile-time NameErrors from the driver (`ch07/for_scope.ymm`, imports:
+  other packages), the rest are single behaviours: typed collections written through references
+  (`let x: list[int]` then `@x = ["s"]`), `%`-formatting of `String` escapes (`\x00` in strings: C strings in
+  `Value::String(const char*)` cut at NUL), return types of collection specs, dead references after `pop`
+  (`ch05/ex/dead_*`: the VM invalidates references to removed elements, the transpiled lists do not tell),
+  `import X from Math` followed by a function of the same name.
 - Function values print as `<native function>` and `typeof` gives `native function` (the VM:
   `<function name>`, `function`): `NativeFunctionObject` has no name; fixing it needs a field in the VM.
 - `main` and other functions used as values (`println(main)`) are not in the global env.
