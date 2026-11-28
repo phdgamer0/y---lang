@@ -350,6 +350,15 @@ std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 		}
 		return transpileExpr(e);
 	}
+	case ExprType::TERNARY: { // both branches in the native type of the whole expression
+		auto t = static_cast<TernaryExpr *>(e);
+		std::string rtp = exprType(e, checked);
+		auto branch = [&](Expr *x) {
+			std::string code = emitNative(x, checked);
+			return rtp == "double" ? asDouble(code, exprType(x, checked)) : code;
+		};
+		return "(" + transpileCond(t->condition) + " ? " + branch(t->trueBranch) + " : " + branch(t->falseBranch) + ")";
+	}
 	default:
 		return transpileExpr(e); // VAR / CALL / INC_DEC already produce the native value
 	}
