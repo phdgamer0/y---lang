@@ -1137,14 +1137,14 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		auto func = static_cast<FuncStmt *>(s);
 		UserFunctionInfo info;
 		info.name = func->name;
-		info.cppName = (func->name == "main") ? "y_user_main" : func->name;
+		info.cppName = (func->name == "main") ? "y_user_main" : "yf_" + func->name; // a prefix: a user name may be a C++ keyword or clash with a library name
 		std::string fkey = func->name;
 		if (userFunctions.count(fkey) && func->name != "main") { // an overload
 			int n = 2;
 			while (userFunctions.count(func->name + "#" + std::to_string(n)))
 				n++;
 			fkey = func->name + "#" + std::to_string(n);
-			info.cppName = func->name + "__ov" + std::to_string(n);
+			info.cppName = "yf_" + func->name + "__ov" + std::to_string(n);
 			reassignedFuncs.insert(func->name);
 		}
 		g_funcKey[s] = fkey;
@@ -2974,7 +2974,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncDefaultRet = oldDefaultRet;
 
 		// Generate reflection wrapper for globals in main()
-		if (func->name != "main") {
+		if (func->name != "main" || (!func->params.empty() && !func->params[0].isVariadic)) { // main(args): the binder checks what the VM checks
 			// the function value is a FunctionObject: the VM's own binder does defaults, keywords, *args/**kw, copy modes
 			// and the type checks, then calls the C++ body with the bound parameters
 			std::string specs, call;
@@ -3428,7 +3428,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 		} else {
 			ss << "    std::vector<Value> args_vec;\n";
 			ss << "    for (int i = 1; i < argc; i++) args_vec.push_back(Value::String(argv[i]));\n";
-			ss << "    y_user_main(Value::List(args_vec));\n";
+			ss << "    __y_call(y_transpile_globals->get(\"main\"), {Value::List(args_vec)});\n";
 		}
 	}
 
