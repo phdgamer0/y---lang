@@ -882,7 +882,12 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		auto specAt = [&](size_t i) { return i < m->specs.size() ? m->specs[i] : nullptr; };
 		vector<char> hasDef(m->values.size(), 0); // `let x: int(7), y: str("s")`: the declared default is the value
 		auto lockAt = [&](size_t i) { return m->isLocked && (m->values[i] || hasDef[i] || !specAt(i)); }; // a typed name without a value is not locked yet
-		for (size_t i = 0; i < m->values.size(); i++) {
+		if (m->unpack) { // one value, unpacked at run time into every name
+			compileWithMode(m->values[0], m->line, m->col);
+			emitByte(OpCode::OP_UNPACK_N, m->line, m->col);
+			chunk->write((uint8_t)m->names.size(), m->line, m->col);
+		}
+		for (size_t i = 0; i < m->values.size() && !m->unpack; i++) {
 			Expr *val = m->values[i];
 			if (val)
 				compileWithMode(val, val->line, val->col);
@@ -898,7 +903,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			pushTemp();
 		}
-		popTemps((int)m->values.size());
+		popTemps(m->unpack ? 0 : (int)m->values.size());
 		if (scopeDepth > 0) {
 			for (size_t i = 0; i < m->names.size(); i++) {
 				addLocal(m->names[i]);
@@ -951,6 +956,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			pushTemp();
 		}
 		popTemps((int)ma->values.size());
+		if (ma->unpack) {
+			emitByte(OpCode::OP_UNPACK_N, ma->line, ma->col);
+			chunk->write((uint8_t)ma->targets.size(), ma->line, ma->col);
+		}
 		for (int i = (int)ma->targets.size() - 1; i >= 0; i--) {
 			if (ma->targets[i]->type != ExprType::VAR)
 				throw SyntaxError("Cannot assign to this expression", ma->line, ma->col).help("only variables can be assigned in a multiple assignment");

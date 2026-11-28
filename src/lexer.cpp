@@ -488,6 +488,13 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 				} else if (code[i] == '.' && !isFloat) {
 					if (i + 1 < code.size() && code[i + 1] == '.')
 						break;
+					if (i + 1 < code.size() && (isalpha((unsigned char)code[i + 1]) || code[i + 1] == '_')) { // `5.abs(`: a method call on the integer
+						size_t j = i + 1;
+						while (j < code.size() && (isalnum((unsigned char)code[j]) || code[j] == '_'))
+							j++;
+						if (j < code.size() && code[j] == '(')
+							break;
+					}
 					isFloat = true;
 					num += code[i++];
 					col++;

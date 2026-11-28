@@ -1338,10 +1338,18 @@ Stmt *Parser::parseStmt() {
 					values.push_back(parseExpr());
 				} while (match(TokenType::COMMA));
 			}
+			auto canUnpack = [&]() { // one value for several plain names: unpacked at run time
+				if (values.size() != 1 || !values[0] || isLocked)
+					return false;
+				for (size_t k = 0; k < names.size(); k++)
+					if (specs[k] || consts[k])
+						return false;
+				return true;
+			};
 			if (values.empty())
 				for (size_t i = 0; i < names.size(); i++)
 					values.push_back(nullptr);
-			else if (names.size() != values.size())
+			else if (names.size() != values.size() && !canUnpack())
 				throw SyntaxError("Mismatch in number of variables and values",
 					t.line, t.col);
 			if (names.size() == 1) {
@@ -1350,7 +1358,11 @@ Stmt *Parser::parseStmt() {
 				let->accessExplicit = tagged;
 				return setPos(let, t);
 			}
+			bool unpackOne = names.size() != values.size();
+			if (unpackOne)
+				values.resize(names.size(), nullptr);
 			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);
+			ml->unpack = unpackOne;
 			ml->specs = specs;
 			return setPos(ml, t);
 		}
@@ -1861,10 +1873,13 @@ Stmt *Parser::parseStmt() {
 			do {
 				values.push_back(parseExpr());
 			} while (match(TokenType::COMMA));
-			if (targets.size() != values.size())
+			bool unpackOne = targets.size() != values.size() && values.size() == 1;
+			if (targets.size() != values.size() && !unpackOne)
 				throw SyntaxError("Mismatch in number of targets and values",
 					t.line, t.col);
-			return setPos(new MultiAssignStmt(targets, values), t);
+			auto *ma = new MultiAssignStmt(targets, values);
+			ma->unpack = unpackOne;
+			return setPos(ma, t);
 		}
 		if (peek().type == TokenType::BITWISE_NOT_EQ)
 			error("'!!=' is not an operator: write 'a = !!a' instead");

@@ -1889,6 +1889,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_POP_JUMP_IF_FALSE";
 	case OpCode::OP_INCDEC:
 		return "OP_INCDEC";
+	case OpCode::OP_UNPACK_N:
+		return "OP_UNPACK_N";
 	case OpCode::OP_JUMP_IF_NOT_OBJECT:
 		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_UNPACK_DICT_REF:

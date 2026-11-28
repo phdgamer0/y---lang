@@ -1620,7 +1620,9 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
 		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
 		auto *r = static_cast<RangeObject *>(index.ref.get());
-		if (r->isFloat || !r->isValid || r->step <= 0)
+		if (!r->isFloat && !r->isValid) // an empty range selects nothing, like an empty slice
+			return indexValue(base, Value::Slice(Value::Int(0), Value::Int(0), Value::Int(1)), line, col);
+		if (r->isFloat || r->step <= 0)
 			throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
 		long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
 		long long hi = (long long)r->end + (r->endInclusive ? 1 : 0);
@@ -1696,7 +1698,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newList->elements.push_back(list->elements[i]);
 				return (Value::List(newList->elements));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError("List index must be int or slice",
 						line, col);
 				long long idx = index.asInt();
@@ -1723,7 +1725,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(vec->elements[i]);
 				return (Value::Vector(newElems));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"Vector index must be int or slice", line,
 						col);
@@ -1749,7 +1751,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(tuple->elements[i]);
 				return (Value::Tuple(newElems));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"Tuple index must be int or slice", line,
 						col);
@@ -1783,7 +1785,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newStr += s[i];
 				return (Value::String(newStr));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"String index must be int or slice", line,
 						col);
@@ -1812,7 +1814,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					picked.push_back(elem(i));
 				return Value::List(picked);
 			}
-			if (!index.isNumber() || index.type == ValueType::FLOAT)
+			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 				throw TypeError("Range index must be int or slice", line, col);
 			long long idx = index.asInt();
 			if (idx < 0)
