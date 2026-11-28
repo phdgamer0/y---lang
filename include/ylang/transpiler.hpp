@@ -160,7 +160,7 @@ struct CppTranspiler {
 	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built
 	struct Unsupported { std::string what; int line, col; };
 	std::vector<Unsupported> unsupported;
-	std::string emitVMImport(ImportStmt *imp);
+	std::string emitVMImport(ImportStmt *imp, bool local = false);
 	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
 	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 

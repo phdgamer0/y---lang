@@ -1,0 +1,68 @@
+define function make(): {
+   return define cached lambda function(x): {
+      println("made", x)
+      return x + 1
+   }
+}
+define function main(): {
+   let m1 = make()
+   let m2 = make()
+   m1(1)
+   m1(1)
+   m2(1)
+   m2(1)
+   define cached function inner(n): {
+      println("inner", n)
+      return n * 3
+   }
+   inner(2)
+   inner(2)
+   let f = define cached lambda function(x): {
+      println("lam", x)
+      return x
+   }
+   let xs = [1, 2]
+   f(xs)
+   f(xs)
+   xs.append(3)
+   f(xs)
+   f([1, 2, 3])
+   f({"a": 1})
+   f({"a": 1})
+   f({1, 2})
+   f({1, 2})
+   f((1, 2))
+   f((1, 2))
+   f(1)
+   f(1.0)
+   f(true)
+   f("1")
+   f(1)
+   let g = define cached lambda function(a, b = 5): {
+      println("g", a, b)
+      return a + b
+   }
+   g(1)
+   g(1, 5)
+   g(2)
+   let h = define cached lambda function(): {
+      println("h")
+      return 1
+   }
+   h()
+   h()
+   let e = define cached lambda function(x): {
+      println("e", x)
+      if x == 0: { throw ValueError, "zero" }
+      return x
+   }
+   try: { e(0) } catch ValueError as err do: { println("caught") }
+   try: { e(0) } catch ValueError as err do: { println("caught") }
+   e(1)
+   e(1)
+   let v = define cached lambda function(x): {
+      println("v", x)
+   }
+   v(1)
+   v(1)
+}

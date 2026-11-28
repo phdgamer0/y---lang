@@ -1351,6 +1351,34 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
 // runs the chunk of an `import` statement (compiled by the transpiler) on the global scope
 inline void __y_run_import(Chunk &c) { transpiled_vm.run(c); }
 
+// an `import` inside a function or block: the VM runs the same chunk with a scratch scope as its globals (the module is
+// loaded once however often it is imported, and the const rules are the VM's); the caller binds the names it asked for
+// into the local scope with __y_bind_import
+inline std::shared_ptr<Env> __y_run_import_scoped(Chunk &c) {
+    auto scratch = std::make_shared<Env>();
+    auto home = transpiled_vm.globals;
+    if (!transpiled_vm.homeGlobals) transpiled_vm.homeGlobals = home; // the VM records the globals of its first module load
+    transpiled_vm.globals = scratch;
+    try { transpiled_vm.run(c); } catch (...) { transpiled_vm.globals = home; throw; }
+    transpiled_vm.globals = home;
+    return scratch;
+}
+inline void __y_bind_import(const std::shared_ptr<Env>& scratch, const std::shared_ptr<Env>& env, const char *name) {
+    auto it = scratch->vars.find(name);
+    if (it == scratch->vars.end()) return;
+    env->vars.erase(name); // bound again by the next iteration of a loop body: a const from the last one must not block it
+    env->set(name, it->second.value, it->second.isLocked, it->second.isConst);
+}
+// a named import of a function or a class is const (the VM's OP_DEFINE_VAR does this for the imports it runs)
+inline void __y_const_imports(std::initializer_list<const char *> names) {
+    for (const char *n : names) {
+        auto it = y_transpile_globals->vars.find(n);
+        if (it == y_transpile_globals->vars.end()) continue;
+        ValueType t = it->second.value.type;
+        if (t == ValueType::FUNCTION || t == ValueType::NATIVE_FUNCTION || t == ValueType::OVERLOAD || t == ValueType::CLASS) it->second.isConst = true;
+    }
+}
+
 // `for k, v in x` of a comprehension: the (key, value) pairs as tuples, read back with __y_tuple_at
 inline std::vector<Value> __y_iter_pairs(const Value &x) {
     std::vector<Value> out;
