@@ -213,6 +213,13 @@ Decision D19: stale cached binaries in `build/transpile_check/cache` are pruned 
 (`find build/transpile_check/cache -type f -mmin +20 -delete`). Why: three worktrees grew to 8.2 GB and the disk
 reached 93%.
 
+Decision D20 (owner's rule, 2026-11-28: "tuples are comparable by their first element only"): `<`, `>`, `<=`, `>=` on two
+tuples compare the first elements only (`orderLess` in `src/vm_ops.cpp`). I kept three things as they were, because the
+owner's sentence does not cover them: (a) `===` still compares every element; (b) `sorted`/`sort`/`min`/`max` and the
+internal keys of `cached` functions keep the full element-by-element order, otherwise `f((1, 2))` and `f((1, 3))` would
+share one cache entry, and the full order never contradicts the first-element order; (c) lists stay lexicographic.
+An empty tuple is smaller than a non-empty one. Book 3.6 and 6.3.4, the example and one test were updated.
+
 Lost on restart (`/tmp` is a tmpfs): the session scratchpad and `/tmp/claude-1000/snap*` (throw-away copies).
 Nothing in them is needed.
 

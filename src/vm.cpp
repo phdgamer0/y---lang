@@ -2574,7 +2574,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater__", "__less__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if (!setOrder(a, b, 2, result)) result = lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 2, result)) result = orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2604,7 +2604,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2634,7 +2634,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less__", "__greater__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if (!setOrder(a, b, 0, result)) result = lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if (!setOrder(a, b, 0, result)) result = orderLess(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2664,7 +2664,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !orderLess(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}

@@ -1227,6 +1227,20 @@ void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
 }
 
 // sets order by inclusion: mode 0 `<` proper subset, 1 `<=`, 2 `>`, 3 `>=`; false when the operands are not both sets
+// the comparison operators order tuples by their FIRST element only; sorting and internal keys keep lessValue's full order
+bool orderLess(const Value &a0, const Value &b0, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
+	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+	if (a.type == ValueType::TUPLE && b.type == ValueType::TUPLE) {
+		const auto &x = static_cast<TupleObject *>(a.ref.get())->elements;
+		const auto &y = static_cast<TupleObject *>(b.ref.get())->elements;
+		if (x.empty() || y.empty())
+			return x.size() < y.size();
+		NestGuard nestGuard;
+		return orderLess(x[0], y[0], globals, methodResolver, importResolver);
+	}
+	return lessValue(a0, b0, globals, methodResolver, importResolver);
+}
 bool setOrder(const Value &a0, const Value &b0, int mode, bool &res) {
 	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
 	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;

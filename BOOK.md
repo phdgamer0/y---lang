@@ -8064,7 +8064,7 @@ warning: cmp2.ymm (1 warning)
 
 The messages have the form `Cannot order <left> and <right>`, with the types named. A string and an integer are never ordered, `None` is not ordered against anything, and a list is not ordered against a tuple. The last two lines show two things that are not errors. A boolean is a number here, as everywhere in arithmetic (`true < 2` is true, `1 < true` is false). And `==` and `===` never raise an error: they accept any pair of values, and `1 == "a"` is true, and `ymm` warns about it, because both sides are truthy (section 3.7).
 
-Tuples compare like lists: element by element, and the shorter one is smaller when all earlier elements are equal. Sets compare by inclusion: `a < b` is true when `a` is a proper subset of `b`, and `a <= b` when it is a subset. Two sets that each hold something the other lacks are not ordered, so `<`, `>` and `<=` are all false for them.
+Tuples are ordered by their first element only: when the first elements are equal, neither tuple is the smaller, whatever follows. Lists compare element by element, and the shorter one is smaller when all earlier elements are equal. Sets compare by inclusion: `a < b` is true when `a` is a proper subset of `b`, and `a <= b` when it is a subset. Two sets that each hold something the other lacks are not ordered, so `<`, `>` and `<=` are all false for them.
 
 ```ymm
 define function main(): {
@@ -8077,14 +8077,14 @@ define function main(): {
 ```
 
 ```text
-true false true true
+false false false true
 true false true true
 false false false
 true true
 true false
 ```
 
-The first line orders tuples: `(1, 2) < (1, 3)` is true, the reverse is false, and `(1, 2) < (1, 2, 0)` is true because the shorter tuple is a prefix. The second line is subset testing, and the third shows two sets, `{1, 2}` and `{2, 3}`, for which every comparison is false. The fourth line shows that the first differing element decides: `(2, 1) < (10,)` because 2 < 10, whatever follows. Vectors compare like tuples.
+The first line orders tuples: `(1, 2) < (1, 3)` is false and so is the reverse, because the first elements are equal and the rest is not looked at. `(1, 2) < (1, 2, 0)` is false for the same reason, and `<=` is true. The second line is subset testing, and the third shows two sets, `{1, 2}` and `{2, 3}`, for which every comparison is false. The fourth line shows that the first element decides: `(2, 1) < (10,)` because 2 < 10, whatever follows. Vectors compare element by element, like lists.
 
 ### 3.6.1 Comparisons do not chain
 
@@ -19738,17 +19738,19 @@ define function main(): {
 tuple tuple
 ```
 
-Tuples are ordered lexicographically: the first elements decide, the next ones break ties, and a tuple that is a prefix of another is the smaller. That makes a list of tuples sortable, which is the usual way to sort records by several keys.
+The comparison operators order tuples by their first element only. `(1, 2) < (1, 3)` is false, and so is `(1, 2) > (1, 3)`: the first elements are equal, so neither tuple is the smaller, while `<=` and `>=` are both true. An empty tuple is smaller than any tuple with elements. Use `===` to ask whether two tuples hold the same values.
+
+Sorting is finer than the operators: `sorted` and `sort` order tuples by the first element and break ties with the next ones, which is the usual way to sort records by several keys.
 
 ```ymm
 define function main(): {
-   println((1, 2) < (1, 3), (1, 2) < (1, 2, 0), (2,) > (1, 9), (1, 2) <= (1, 2))
+   println((1, 2) < (1, 3), (1, 2) <= (1, 3), (1, 9) < (2, 0), (2,) > (1, 9), () < (1,))
    println(sorted([(2, "b"), (1, "z"), (2, "a")]))
 }
 ```
 
 ```text
-true true true true
+false true true true true
 [(1, "z"), (2, "a"), (2, "b")]
 ```
 
@@ -20723,7 +20725,7 @@ define function main(): {
 
 ### 6.6.6 Comparing vectors and the limits
 
-`===` compares vectors component by component, and by numeric value: `<1, 2> === <1.0, 2.0>` is true, because a vector holds numbers and `1` and `1.0` are the same number there. Vectors order lexicographically like tuples, so `<1, 2> < <1, 3>` is true. `==` is loose as always. `length(v)` is the dimension, `x is in v` searches the components by numeric value, and the built-ins `sum`, `min` and `max` accept a vector. A vector has no `sum()` method of its own: call the built-in, `sum(v)`.
+`===` compares vectors component by component, and by numeric value: `<1, 2> === <1.0, 2.0>` is true, because a vector holds numbers and `1` and `1.0` are the same number there. Vectors order lexicographically, so `<1, 2> < <1, 3>` is true. `==` is loose as always. `length(v)` is the dimension, `x is in v` searches the components by numeric value, and the built-ins `sum`, `min` and `max` accept a vector. A vector has no `sum()` method of its own: call the built-in, `sum(v)`.
 
 ```ymm
 define function main(): {
