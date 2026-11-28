@@ -1,0 +1,81 @@
+let hello = "outer hello"
+let total = 1
+
+define function const_function(): {
+   import hello from "imports_scoped_mod.ymm"
+   try: { hello = 5 } catch ConstError as e do: { println("ConstError", e.message) }
+   println(hello())
+}
+define function const_class(): {
+   import Box from "imports_scoped_mod.ymm"
+   try: { Box = 5 } catch ConstError as e do: { println("ConstError", e.message) }
+   println(Box(7).get())
+}
+define function snapshot(): {
+   import total, LIMIT from "imports_scoped_mod.ymm"
+   total = total + 1
+   println(total)
+   try: { LIMIT = 1 } catch ConstError as e do: { println("ConstError", e.message) }
+}
+define function not_outside(): {
+   import Math
+   import "imports_scoped_mod.ymm"
+   println(Math.Sqrt(16), imports_scoped_mod.total)
+}
+define function shadowing(): {
+   println(hello, total)
+   import hello, total from "imports_scoped_mod.ymm"
+   println(hello(), total)
+}
+define function in_loop(): {
+   let i = 0
+   while i < 3 do: {
+      import Box from "imports_scoped_mod.ymm"
+      println(Box(i).get())
+      i += 1
+   }
+   for k in 0..2 do: {
+      import Math
+      println(Math.Floor(k + 0.5))
+   }
+}
+define function captured(): {
+   import Box from "imports_scoped_mod.ymm"
+   ~ no closures: a lambda or nested function gets the imported class as an argument or imports it itself
+   let make = define lambda function(cls, n): { return cls(n) }
+   define function inner(n): {
+      import Box from "imports_scoped_mod.ymm"
+      return Box(n).get() * 2
+   }
+   println(make(Box, 3).get(), inner(4))
+   try: {
+      let peek = define lambda function(n): { return Box(n) }
+      peek(1)
+   } catch NameError as e do: { println("NameError", e.message) }
+   return define lambda function(n): {
+      import Box from "imports_scoped_mod.ymm"
+      return Box(n).get() + 100
+   }
+}
+define function bad_name(): {
+   import nothing_here from "imports_scoped_mod.ymm"
+}
+define function main(): {
+   const_function()
+   const_class()
+   snapshot()
+   not_outside()
+   try: { println(Math.Sqrt(9)) } catch NameError as e do: { println("NameError", e.message) }
+   try: { println(imports_scoped_mod.total) } catch NameError as e do: { println("NameError", e.message) }
+   shadowing()
+   println(hello, total)
+   in_loop()
+   let later = captured()
+   println(later(5))
+   if true: {
+      import Time
+      println(Time.Now() > 0)
+   }
+   try: { println(Time) } catch NameError as e do: { println("NameError", e.message) }
+   try: { bad_name() } catch InvalidImportError as e do: { println("InvalidImportError", e.message) }
+}

@@ -897,8 +897,8 @@ static void checkFlow(Chunk *c, int initDepth) {
 			pushes = 1;
 			break;
 		case OpCode::OP_IMPORT:
-			pops = code[i + 1] + 1;
-			pushes = code[i + 1] ? code[i + 1] : 1;
+			pops = (code[i + 1] & 0x7f) + 1; // bit 7: a local import
+			pushes = (code[i + 1] & 0x7f) ? (code[i + 1] & 0x7f) : 1;
 			break;
 		case OpCode::OP_CATCH:
 			need = 1;

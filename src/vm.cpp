@@ -1639,6 +1639,11 @@ void VM::run(Chunk &chunk) {
 				OP(OP_IMPORT) : {
 					{
 						uint8_t count = *ip++;
+						const bool localImport = (count & 0x80) != 0; // inside a scope: the names become locals, the globals stay untouched
+						count &= 0x7f;
+						// a local import loads a library into a scratch scope and hands its names to the compiler's local slots
+						std::shared_ptr<Env> importTarget = localImport ? std::make_shared<Env>() : globals;
+						std::shared_ptr<ModuleInfo> importedMod;
 						std::vector<std::string> symbols;
 						for (int i = 0; i < count; i++)
 							symbols.push_back(pop().asString());
@@ -1736,6 +1741,7 @@ void VM::run(Chunk &chunk) {
 								loadedModules.push_back(info);
 								mod = info;
 							}
+							importedMod = mod;
 							if (mod->exportVal.type != ValueType::DICT) {
 								auto exportDict = std::make_shared<DictObject>();
 								for (const auto &[key, var] : mod->env->vars)
@@ -1748,6 +1754,8 @@ void VM::run(Chunk &chunk) {
 							}
 							moduleResult = mod->exportVal;
 							for (const auto &[key, var] : mod->env->vars) {
+								if (localImport)
+									break;
 								if (isStar && !globals->exists(key))
 									globals->set(key, var.value, var.isLocked, var.isConst);
 								else if (!isStar && var.isConst && !globals->exists(key) && std::find(symbols.begin(), symbols.end(), key) != symbols.end())
@@ -1756,7 +1764,7 @@ void VM::run(Chunk &chunk) {
 						} else {
 							if (this->importResolver) {
 								try {
-									if (!isStar) // a name that is already bound would hide that the module has no such symbol: load into a scratch scope to check
+									if (!isStar && !localImport) // a name that is already bound would hide that the module has no such symbol: load into a scratch scope to check
 										for (const auto &sym : symbols)
 											if (globals->exists(sym)) {
 												auto scratch = std::make_shared<Env>();
@@ -1764,7 +1772,7 @@ void VM::run(Chunk &chunk) {
 												if (!scratch->existsLocal(sym))
 													throw InvalidImportError("Module '" + libName + "' does not export '" + sym + "'", line, col);
 											}
-									this->importResolver(libName, symbols, globals);
+									this->importResolver(libName, symbols, importTarget);
 								} catch (LangError &e) {
 									if (e.line == 0) { // the resolver does not know where the import is
 										e.line = line;
@@ -1773,8 +1781,8 @@ void VM::run(Chunk &chunk) {
 									throw;
 								}
 								if (count == 0) {
-									if (globals->exists(libName))
-										moduleResult = globals->get(libName);
+									if (importTarget->exists(libName))
+										moduleResult = importTarget->get(libName);
 									else
 										moduleResult = Value::None();
 								} else
@@ -1797,8 +1805,8 @@ void VM::run(Chunk &chunk) {
 											return d->items.at(k);
 										}
 									}
-									if (!isFile && globals->exists(key)) // built-in modules define their symbols in globals
-										return globals->get(key);
+									if (!isFile && importTarget->exists(key)) // built-in modules define their symbols in the scope they load into
+										return importTarget->get(key);
 									auto err = InvalidImportError("Module '" + libName + "' does not export '" + key + "'", line, col);
 									if (moduleResult.type == ValueType::DICT) {
 										std::vector<std::string> names;
@@ -1810,10 +1818,20 @@ void VM::run(Chunk &chunk) {
 									}
 									throw err;
 								};
-								for (const auto &sym : symbols)
-									stack.push_back(findVal(sym));
+								for (const auto &sym : symbols) {
+									Value v = findVal(sym);
+									if (localImport) { // locals carry their const flag on the value
+										auto &srcVars = importedMod ? importedMod->env->vars : importTarget->vars;
+										auto sv = srcVars.find(sym);
+										if ((sv != srcVars.end() && sv->second.isConst) || v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION || v.type == ValueType::OVERLOAD || v.type == ValueType::CLASS)
+											v.isConst = true;
+									}
+									stack.push_back(v);
+								}
 							}
 						}
+						if (localImport && count == 0)
+							stack.back().isConst = true; // the module name is a constant
 					}
 					DISPATCH();
 				}
@@ -3239,6 +3257,11 @@ void VM::run(Chunk &chunk) {
 #endif
 						bool isConst = (flags & 0x01) != 0;
 						bool isLocked = (flags & 0x02) != 0;
+						if ((flags & 0x20) && (val.type == ValueType::FUNCTION || val.type == ValueType::NATIVE_FUNCTION || val.type == ValueType::OVERLOAD || val.type == ValueType::CLASS)) {
+							isConst = true; // a named import of a function or a class
+							if (globals->exists(name) && !globals->lookup(name).alias)
+								globals->lookup(name).isConst = true;
+						}
 						if (globals->exists(name)) {
 							Value existing = globals->get(name);
 							bool identical = false;
@@ -3440,7 +3463,7 @@ void VM::run(Chunk &chunk) {
 						if (!globals->exists(name))
 							throw undefinedName(name, globals.get(), line, col);
 						Var &v = globals->lookup(name);
-						if (v.value.type == ValueType::CLASS && !v.alias) // its instances point at it
+						if (v.value.type == ValueType::CLASS && !v.alias && !v.isConst) // its instances point at it
 							throw NameError("Cannot reassign class '" + name + "'", line, col);
 						checkRefLoop(val, &v.value, line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
