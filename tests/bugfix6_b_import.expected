@@ -1,0 +1,9 @@
+error[E0043 InvalidImportError]: Module 'Os' does not export 'Abs'
+ --> bugfix6_b_import.Y:3
+  |
+3 | import Abs from Os
+  | ^^^^^^
+  = note: InvalidImportError (code -3200300): an import statement names something that is not there
+
+Program crashed: error code -3200300, process exit status 1
+rc=1

@@ -941,6 +941,25 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 	return {false, v};
 }
 
+// lexicographic order: skip equal elements, decide at the first different one with ONE call of less
+// (asking less(x, y) and less(y, x) at every level of nested lists costs 2^depth)
+template <class Less>
+static bool lessSeq(const std::vector<Value> &a, const std::vector<Value> &b, Less less) {
+	size_t n = std::min(a.size(), b.size());
+	for (size_t i = 0; i < n; i++) {
+		const Value &x = a[i], &y = b[i];
+		if ((x.type == ValueType::LIST || x.type == ValueType::TUPLE) && x.type == y.type) { // nested sequences: one call, not two
+			if (x.strictEquals(y))
+				continue;
+			return less(x, y);
+		}
+		if (less(x, y))
+			return true;
+		if (less(y, x))
+			return false;
+	}
+	return a.size() < b.size();
+}
 static std::string opTypeName(const Value &v);
 static int numCompare(const Value &a, const Value &b);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
@@ -1055,9 +1074,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	case ValueType::TUPLE: {
 		auto *t1 = static_cast<TupleObject *>(a.ref.get());
 		auto *t2 = static_cast<TupleObject *>(b.ref.get());
-		return std::lexicographical_compare(
-			t1->elements.begin(), t1->elements.end(), t2->elements.begin(), t2->elements.end(),
-			[&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
+		return lessSeq(t1->elements, t2->elements, [&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
 	}
 	case ValueType::VECTOR: {
 		auto *v1 = static_cast<VectorObject *>(a.ref.get());
@@ -1097,11 +1114,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 	case ValueType::LIST: {
 		auto *l1 = static_cast<ListObject *>(a.ref.get());
 		auto *l2 = static_cast<ListObject *>(b.ref.get());
-		return std::lexicographical_compare(
-			l1->elements.begin(), l1->elements.end(), l2->elements.begin(),
-			l2->elements.end(),
-			// Recursive call for elements
-			[&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
+		return lessSeq(l1->elements, l2->elements, [&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
 	}
 	case ValueType::INSTANCE:
 		throw TypeError("Cannot order " + static_cast<InstanceObject *>(a.ref.get())->klass->name + " objects: the class defines no __less__ or __greater__", 0, 0);

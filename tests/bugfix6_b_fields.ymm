@@ -1,0 +1,47 @@
+~ typed fields keep their union / collection type on whole-field writes; ++ keeps int an int; local classes outlive their function
+define class A: {
+   #public:
+      let s: list[int] = [1]
+      define function __construct__(): {
+         let self.l: list[int] = [1]
+         let self.x: int | string = 1
+         let self.n: A | None = None
+         let self.f: float = 1.5
+         let self.i: int = 9223372036854775807
+      }
+   #protected:
+   #private:
+}
+define function make(): {
+   define class M: { #public: define function hi(): { return 6 } #private: #protected: }
+   return M()
+}
+define function main(): {
+   let a = A()
+   try: { a.l = ["q"] } catch TypeError as e do: { println(e.message) }
+   try: { a.x = [1] } catch TypeError as e do: { println(e.message) }
+   try: { a.x = 1.5 } catch TypeError as e do: { println(e.message) }
+   try: { a.x = None } catch TypeError as e do: { println(e.message) }
+   try: { a.n = 5 } catch TypeError as e do: { println(e.message) }
+   try: { A.s = ["s"] } catch TypeError as e do: { println(e.message) }
+   a.l = [2, 3]
+   a.x = "ok"
+   a.n = A()
+   a.n = None
+   a.f = 2
+   A.s = [7]
+   println(a.l, a.x, a.n is None, a.f, A.s)
+   try: { a.l.append("z") } catch TypeError as e do: { println(e.message) }
+   a.l.append(4)
+   println(a.l)
+   try: { a.i++ } catch TypeError as e do: { println(e.message) }
+   try: { a.i += 1 } catch TypeError as e do: { println(e.message) }
+   println(a.i)
+   let x: int = 9223372036854775807
+   try: { x++ } catch TypeError as e do: { println(e.message) }
+   println(x)
+   let y: int = 5
+   y++
+   println(y)
+   println(make().hi())
+}

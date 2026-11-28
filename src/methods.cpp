@@ -259,7 +259,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			error("reverse() accepts 2 optional arguments (modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool modifyOriginal = true;
 		if (m->args.size() >= 1) {
-			modifyOriginal = eval(m->args[0]).asBool();
+			Value b = eval(m->args[0]);
+			if (b.type != ValueType::BOOL)
+				error("reverse() needs a bool for 'modify_original', got " + string(typeName(b.type)) + "()", "TypeError");
+			modifyOriginal = b.asBool();
 		}
 		Value customLambda = Value::None();
 		if (m->args.size() == 2) {
@@ -1351,6 +1354,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			std::function<void(const vector<Value> &)> recursiveFlatten;
 			std::unordered_set<const void *> onPath{&elems}; // lists being flattened right now: meeting one again is a cycle
 			recursiveFlatten = [&](const vector<Value> &currentElems) {
+				NestGuard nestGuard;
 				for (const auto &el : currentElems) {
 					if (el.type == ValueType::LIST) {
 						auto *sub = static_cast<ListObject *>(el.ref.get());

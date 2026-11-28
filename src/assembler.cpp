@@ -370,6 +370,16 @@ static std::shared_ptr<TypeSpec> parseSpecLine(const std::string &text) {
 static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<int, FunctionObject *> &funcs) {
 	if (k >= t.size())
 		throw std::runtime_error("truncated constant in .yb file");
+	static int depth = 0; // same limit as the .ymc loader: a hand-made file must not overflow the C stack
+	struct Depth {
+		Depth() {
+			if (++depth > 200) {
+				depth = 0;
+				throw std::runtime_error("corrupt bytecode: constants nested too deeply");
+			}
+		}
+		~Depth() { if (depth > 0) --depth; }
+	} depthGuard;
 	const std::string tag = t[k++];
 	auto next = [&]() -> const std::string & {
 		if (k >= t.size())

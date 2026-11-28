@@ -22,10 +22,10 @@ warning[W0005 self-comparison]: 't' is compared with itself
 warning: bugfix6_a_nesting.Y (3 warnings)
 string: RecursionError
 copy: RecursionError
-less: RecursionError
-self less: RecursionError
+false
+false
 sum: RecursionError
-tuple less: RecursionError
+false
 1 [1, <self>]
 A reference cannot refer to the place it is stored in
 A reference cannot refer to the place it is stored in

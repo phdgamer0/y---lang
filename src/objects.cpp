@@ -132,6 +132,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 			}
 		}
 		auto fresh = std::make_shared<InstanceObject>(old->klass);
+		fresh->klassHold = old->klassHold;
 		out = v;
 		out.ref = fresh;
 		memo[old] = out;
@@ -846,6 +847,7 @@ Value Value::Instance(Value classDef) {
 	v.__DEBUGGING__NAME__ = clsPtr->name;
 #endif
 	v.ref = make_shared<InstanceObject>(clsPtr);
+	static_cast<InstanceObject *>(v.ref.get())->klassHold = classDef.ref;
 	return v;
 }
 
@@ -920,18 +922,20 @@ bool Value::strictEquals(const Value &other) const {
 	static thread_local int eqDepth = 0;
 	struct EqDepth {
 		bool on;
-		EqDepth(bool o) : on(o) {
-			if (on && ++eqDepth > 1000) {
-				eqDepth--;
+		EqDepth(int &d, bool o) : on(o) {
+			if (on)
+				d++;
+			if (on && d > 5000) {
+				d--;
 				on = false;
-				throw RuntimeError("Cannot compare values nested this deeply (does a container contain itself?)", 0, 0);
+				throw RecursionError("Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
 			}
 		}
 		~EqDepth() {
 			if (on)
 				eqDepth--;
 		}
-	} eqGuard(type > ValueType::BOOL && type != ValueType::BIGINT);
+	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
 		Value na = Value::NoType();
 		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;

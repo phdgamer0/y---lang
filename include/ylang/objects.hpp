@@ -513,6 +513,7 @@ struct ClassObject : HeapObject {
 	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
 	unordered_map<std::string, uint8_t> fieldFlags; // per declared field: 1 const, 2 locked to its type
+	unordered_map<std::string, std::shared_ptr<TypeSpec>> fieldSpecs; // declared union / collection types: whole-field writes must fit them
 	struct MethodInfo {
 		Value func;
 		AccessLevel access;
@@ -547,6 +548,7 @@ struct InstanceObject;
 void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
 struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
+	std::shared_ptr<HeapObject> klassHold; // keeps a class alive that was defined in a function that has returned
 	unordered_map<string, Value> fields;
 	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
 	bool destructed = false;

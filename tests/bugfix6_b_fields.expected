@@ -1,0 +1,18 @@
+Type mismatch for field 'l': expected list()[int()], got list()[string()]
+Type mismatch for field 'x': expected int()|string(), got list()[int()]
+Type mismatch for field 'x': expected int()|string(), got float()
+Type mismatch for field 'x': expected int()|string(), got None()
+Type mismatch for field 'n': expected A|None(), got int()
+Type mismatch for field 'A.s': expected list()[int()], got list()[string()]
+[2, 3] ok true 2.0 [7]
+Cannot put string() into list()[int()]
+[2, 3, 4]
+Cannot change type of locked field 'i': it holds int(), got bigint()
+Cannot change type of locked field 'i': it holds int(), got bigint()
+9223372036854775807
+Type mismatch for 'x': expected int(), got bigint()
+9223372036854775807
+6
+6
+Program finished successfully in X seconds with code 0
+rc=0

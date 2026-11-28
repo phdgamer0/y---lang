@@ -40,6 +40,7 @@ void Interpreter::registerFfi() {
 		}
 		std::sort(sorted_keys.begin(), sorted_keys.end());
 		std::function<std::string(const Value &, int, int)> getDeepCppType = [&](const Value &v, int l, int c) -> std::string {
+			NestGuard nestGuard;
 			if (v.type == ValueType::INT)
 				return "long long";
 			if (v.type == ValueType::FLOAT)

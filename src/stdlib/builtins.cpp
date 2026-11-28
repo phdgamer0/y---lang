@@ -319,8 +319,8 @@ void Interpreter::registerBuiltins() {
 		if (dunder.first) {
 			if (!dunder.second.isNumber())
 				throw TypeError("__to_float__ must return a number, not " + string(typeName(dunder.second.type)), l, c);
-			if (dunder.second.type == ValueType::INT)
-				return Value::Float(dunder.second.asInt());
+			if (dunder.second.type == ValueType::INT || dunder.second.type == ValueType::BIGINT)
+				return Value::Float(dunder.second.asFloat());
 			return dunder.second;
 		}
 		Value v = dunder.second;

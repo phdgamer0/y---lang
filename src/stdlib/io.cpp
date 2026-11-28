@@ -252,7 +252,13 @@ void Interpreter::registerIoModules() {
 			return Value::None();
 		}, "name:s, value:s");
 		define("Copy", [](const vector<Value> &args, int l, int c) {
-			std::error_code ec;
+			std::error_code ec, ec1, ec2;
+			fs::path from = fs::weakly_canonical(args[0].asString(), ec1), to = fs::weakly_canonical(args[1].asString(), ec2);
+			if (!ec1 && !ec2 && fs::is_directory(from, ec)) { // a directory copied into itself would recurse until the path is too long
+				fs::path rel = to.lexically_relative(from);
+				if (!rel.empty() && *rel.begin() != "..")
+					throw IOError("cannot copy '" + args[0].asString() + "' into itself ('" + args[1].asString() + "' is inside it)", l, c);
+			}
 			fs::copy(args[0].asString(), args[1].asString(), fs::copy_options::overwrite_existing | fs::copy_options::recursive, ec);
 			if (ec)
 				ioFail(ec.value(), "cannot copy", args[0].asString(), l, c);

@@ -1,0 +1,25 @@
+~ deep and self-containing values: a clean RecursionError, never a crash
+define function deep(n): {
+   let h = []
+   for i in range(n) do: { h = [h] }
+   return h
+}
+define function main(): {
+   let h = deep(100000)
+   try: { let k = $h println(typeof(k)) } catch RecursionError as e do: { println("copy:", e.message) }
+   try: { println(length(string(h))) } catch RecursionError as e do: { println("string:", e.message) }
+   try: { println(length(repr(h))) } catch RecursionError as e do: { println("repr:", e.message) }
+   try: { println(sorted([h, h]) is None) } catch RecursionError as e do: { println("sorted:", e.message) }
+   try: { println(h < [h]) } catch RecursionError as e do: { println("less:", e.message) }
+   try: { println(sum([h])) } catch RecursionError as e do: { println("sum:", e.message) }
+   try: { throw h } catch RecursionError as e do: { println("throw:", e.message) }
+   try: { println(h === [h]) } catch RecursionError as e do: { println("equal:", e.message) }
+   let ok = deep(4000)
+   println(typeof($ok), length(string(ok)), sorted([ok, ok]) is None, ok === $ok)
+   let a = [1]
+   a.append(a)
+   println(a, string(a), repr(a))
+   try: { println(sum(a)) } catch RecursionError as e do: { println("sum:", e.message) }
+   let b = $a
+   println(b)
+}
