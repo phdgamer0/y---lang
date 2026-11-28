@@ -1524,7 +1524,23 @@ enum class OpCode : uint8_t {
 	OP_UNPACK_DICT_REF, // like UNPACK_DICT, but the values list holds a reference to each entry (`for k, @v in d`)
 	OP_INCDEC, // inc: top = top + 1 (inc=1) or top - 1 (inc=0) the way `x++` / `x--` do on any value (objects: __increment__/__decrement__, __plus_eq__/__minus_eq__, __plus__/__minus__)
 	OP_UNPACK_N, // n: pops a tuple or list of exactly n elements and pushes them in order (ValueError otherwise); `let a, b = f()`
-	OP_JUMP_IF_NOT_OBJECT // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
+	OP_JUMP_IF_NOT_OBJECT, // hi lo: jump unless the value on top (left on the stack) is an instance; `nand`/`nor` use it to keep short-circuiting plain values
+	// ---- quickened instructions: never emitted, never stored in .ymc/.yb (the loaders reject any opcode above OP_JUMP_IF_NOT_OBJECT).
+	// quickenChunk() overwrites only the first opcode byte of a recognised sequence when a chunk first runs; the rest of the
+	// sequence stays in place, so jumps into it, instruction lengths and the line/column table are untouched. Each handler reads the
+	// operands of the original sequence, takes its int/float fast path, or re-dispatches the original first opcode (Chunk::quickOrig).
+	OP_Q_GET2,           // GET_LOCAL a, GET_LOCAL b
+	OP_Q_LL_BIN,         // GET_LOCAL a, GET_LOCAL b, BIN                 (BIN: + - * % < <= > >= === !==)
+	OP_Q_LK_BIN,         // GET_LOCAL a, CONSTANT k, BIN
+	OP_Q_LL_CMPJ,        // GET_LOCAL a, GET_LOCAL b, CMP, POP_JUMP_IF_FALSE
+	OP_Q_LK_CMPJ,        // GET_LOCAL a, CONSTANT k, CMP, POP_JUMP_IF_FALSE
+	OP_Q_CMPJ,           // CMP, POP_JUMP_IF_FALSE
+	OP_Q_BIN_SC_SLP,     // BIN, SHALLOW_COPY, SET_LOCAL_POP s            (BIN: + - *)
+	OP_Q_BIN_SC_CT_SLP,  // BIN, SHALLOW_COPY, CHECK_TYPE, SET_LOCAL_POP s
+	OP_Q_SC_SLP,         // SHALLOW_COPY, SET_LOCAL_POP s
+	OP_Q_SC_CT_SLP,      // SHALLOW_COPY, CHECK_TYPE, SET_LOCAL_POP s
+	OP_Q_POP_LOOP,       // POP, LOOP
+	OP_Q_GETVAR_CALL     // GET_VAR n, CALL argc
 };
 std::string OpCodeToString(OpCode num);
 struct Chunk {
@@ -1553,6 +1569,8 @@ struct Chunk {
 	vector<AttrCache> attrCache;
 	vector<int> lines;
 	vector<int> columns;
+	bool quickened = false;
+	vector<uint8_t> quickOrig; // per code offset: the opcode a quickened instruction replaced (empty: nothing quickened)
 	void write(uint8_t byte, int line, int col) {
 		code.push_back(byte);
 		lines.push_back(line);

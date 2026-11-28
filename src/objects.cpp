@@ -1975,6 +1975,30 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_SPREAD_ARG";
 	case OpCode::OP_SPREAD_EXPAND:
 		return "OP_SPREAD_EXPAND";
+	case OpCode::OP_Q_GET2:
+		return "OP_Q_GET2";
+	case OpCode::OP_Q_LL_BIN:
+		return "OP_Q_LL_BIN";
+	case OpCode::OP_Q_LK_BIN:
+		return "OP_Q_LK_BIN";
+	case OpCode::OP_Q_LL_CMPJ:
+		return "OP_Q_LL_CMPJ";
+	case OpCode::OP_Q_LK_CMPJ:
+		return "OP_Q_LK_CMPJ";
+	case OpCode::OP_Q_CMPJ:
+		return "OP_Q_CMPJ";
+	case OpCode::OP_Q_BIN_SC_SLP:
+		return "OP_Q_BIN_SC_SLP";
+	case OpCode::OP_Q_BIN_SC_CT_SLP:
+		return "OP_Q_BIN_SC_CT_SLP";
+	case OpCode::OP_Q_SC_SLP:
+		return "OP_Q_SC_SLP";
+	case OpCode::OP_Q_SC_CT_SLP:
+		return "OP_Q_SC_CT_SLP";
+	case OpCode::OP_Q_POP_LOOP:
+		return "OP_Q_POP_LOOP";
+	case OpCode::OP_Q_GETVAR_CALL:
+		return "OP_Q_GETVAR_CALL";
 	default:
 		return "UNKNOWN";
 	}
