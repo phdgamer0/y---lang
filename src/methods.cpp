@@ -355,7 +355,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			break;
 		}
 		default:
-			error("reserve() can only bee used on Lists, Sets, Dictionaries and Strings", "TypeError");
+			error("reserve() can only be used on Lists, Sets, Dictionaries and Strings", "TypeError");
 			break;
 		}
 		return target;
@@ -384,13 +384,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
 			bool shrinks = v.asInt() < (long long)val->value.size();
-			val->value.resize(v.asInt());
+			val->value.resize(v.asInt(), ' '); // growing pads with spaces, not NUL bytes
 			if (shrinks)
 				return warnAndReturn(DeprecationWarning("Using a value smaller than the length of the container might cause loss of data...", m->line, m->col));
 			break;
 		}
 		default: {
-			error("resize() can only bee used on Lists and Strings", "TypeError");
+			error("resize() can only be used on Lists and Strings", "TypeError");
 			break;
 		}
 		}

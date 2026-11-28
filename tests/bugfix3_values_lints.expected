@@ -1,0 +1,64 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bugfix3_values_lints.Y:7:1
+  |
+7 | define function trio(a, b, c): {
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bugfix3_values_lints.Y:7:1
+  |
+7 | define function trio(a, b, c): {
+  |                         ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'c' is never read
+ --> bugfix3_values_lints.Y:7:1
+  |
+7 | define function trio(a, b, c): {
+  |                            ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bugfix3_values_lints.Y:12:4
+   |
+12 |    let u, v: int = 1, 2
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+12 ~    let _u, v: int = 1, 2
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> bugfix3_values_lints.Y:12:4
+   |
+12 |    let u, v: int = 1, 2
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+12 ~    let u, _v: int = 1, 2
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix3_values_lints.Y:19:47
+   |
+19 |    println(vector(1, 2), r, t, trio(1, 2, 3), 1..1)
+   |                                               ^
+   = help: an exclusive range with equal bounds is always empty; use 1...1 to include the value
+
+warning[W0036 argument-count]: 'combine' is called with 0 arguments, but it takes 2 or 1
+  --> bugfix3_values_lints.Y:20:12
+   |
+20 |    println(combine())
+   |            ^^^^^^^
+   = help: the definition is on line 3; this call raises an argument error when it runs
+
+warning: bugfix3_values_lints.Y (7 warnings)
+<1, 2> [3, 2, 1] AB 1 [1..1)
+error[E0017 TypeError]: No matching overload found with provided arguments
+  --> bugfix3_values_lints.Y:20:12  in main()
+   |
+20 |    println(combine())
+   |            ^^^^^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

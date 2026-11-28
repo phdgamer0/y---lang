@@ -1,0 +1,17 @@
+define function main(): {
+   let x = 1
+   delete x
+   try: { x += 1 } catch TypeError as e do: { println("caught:", e.message) }
+   let y = 1
+   delete y
+   try: { y++ } catch TypeError as e do: { println("caught:", e.message) }
+   try: { println(length(1...5..0)) } catch ValueError as e do: { println("caught:", e.message) }
+   for i, v in enumerate(["a", "b"]) do: { println(i, v) }
+   println([i * v for i, v in enumerate([5, 6])])
+   for k, v in zip([1, 2], [3, 4]) do: { println(k, v) }
+   let m = "hel"
+   m.resize(5)
+   println(m.char_codes())
+   try: { println(sorted([3, 1, 2], reverse = true)) } catch UnknownArgumentError as e do: { println("caught:", e.message) }
+   println(sorted([3, 1, 2], true))
+}

@@ -1,5 +1,6 @@
 #include "ylang/linter.hpp"
 #include "ylang/vm.hpp"
+#include <algorithm>
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -35,7 +36,9 @@ struct Linter {
 		bool isFunc = false; // nested functions stay callable from other nested functions (and themselves)
 		bool isLet = false;	// declared by a `let` statement (a second one in the same scope is a redeclaration)
 		bool isParam = false, isConst = false, isLoopVar = false;
+		int seq = 0; // declaration order, for deterministic reports
 	};
+	int declSeq = 0;
 	std::vector<std::unordered_map<string, Decl>> scopes;
 
 	Diagnostic &warn(const char *kind, const string &title, int line, int col, const string &help = "", const string &label = "", const string &focus = "") {
@@ -83,6 +86,7 @@ struct Linter {
 		else {
 			scopes.back()[name] = {line, col, false, report && name[0] != '_'};
 			scopes.back()[name].isLet = isLet;
+			scopes.back()[name].seq = ++declSeq;
 		}
 	}
 	bool lookedUp(const string &name) {
@@ -93,7 +97,12 @@ struct Linter {
 	}
 	void pushScope() { scopes.emplace_back(); }
 	void popScope() {
+		std::vector<std::pair<const string, Decl> *> ordered; // declaration order, not hash order
 		for (auto &kv : scopes.back())
+			ordered.push_back(&kv);
+		std::stable_sort(ordered.begin(), ordered.end(), [](auto *x, auto *y) { return x->second.seq < y->second.seq; });
+		for (auto *pkv : ordered) {
+			auto &kv = *pkv;
 			if (kv.second.report && !kv.second.used) {
 				Diagnostic &d = warn("unused-variable", "'" + kv.first + "' is never read", kv.second.line, kv.second.col,
 					"remove it, or start its name with '_' if it is unused on purpose", "", kv.first);
@@ -103,6 +112,7 @@ struct Linter {
 			else if (kv.second.isParam && !kv.second.used && kv.first[0] != '_' && kv.second.line > 0)
 				warn("unused-parameter", "parameter '" + kv.first + "' is never read", kv.second.line, kv.second.col,
 					"remove it (and the argument at every call), or start its name with '_' if the signature must stay", "", kv.first);
+		}
 		scopes.pop_back();
 	}
 	void use(const string &name, int line, int col) {
@@ -269,7 +279,9 @@ struct Linter {
 			bool tooFew = keywords == 0 && positional < required;
 			if (!tooMany && !tooFew && (kwargs || positional + keywords <= most || variadic))
 				return;
-			takes += (takes.empty() ? "" : " or ") + (required == most && !variadic ? std::to_string(most) : std::to_string(required) + (variadic ? " or more" : " to " + std::to_string(most)));
+			string one = required == most && !variadic ? std::to_string(most) : std::to_string(required) + (variadic ? " or more" : " to " + std::to_string(most));
+			if ((" or " + takes + " or ").find(" or " + one + " or ") == string::npos) // overloads with the same count are listed once
+				takes += (takes.empty() ? "" : " or ") + one;
 		}
 		warn("argument-count", "'" + c->name + "' is called with " + std::to_string(positional + keywords) + " argument" + (positional + keywords == 1 ? "" : "s") + ", but it takes " + takes, line, col,
 			"the definition is on line " + std::to_string(f->second[0]->line) + "; this call raises an argument error when it runs", "", c->name);
@@ -510,7 +522,8 @@ struct Linter {
 				double a = static_cast<NumberExpr *>(r->start)->val, z = static_cast<NumberExpr *>(r->end)->val;
 				if (a > z || (a == z && !r->endInclusive))
 					warn("negative-step-range", "this range is empty", e->line > 0 ? e->line : r->start->line, e->line > 0 ? e->col : r->start->col,
-						"a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + targetText(r->end) + ", -1)");
+						a == z ? "an exclusive range with equal bounds is always empty; use " + targetText(r->start) + "..." + targetText(r->end) + " to include the value"
+								 : "a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + targetText(r->end) + ", -1)");
 			}
 			expr(r->start);
 			expr(r->end);
@@ -776,7 +789,7 @@ struct Linter {
 	static string signature(const FuncStmt *f) {
 		string sig;
 		for (auto &p : f->params)
-			sig += p.name + (p.isVariadic ? "*" : "") + (p.isKwargs ? "**" : "") + ":" + std::to_string((int)p.type) + (p.spec ? p.spec->str() : string()) + ",";
+			sig += string(p.isVariadic ? "*" : "") + (p.isKwargs ? "**" : "") + ":" + std::to_string((int)p.type) + (p.spec ? p.spec->str() : string()) + ",";
 		return sig;
 	}
 	// declarations that make the file's meaning unclear: no main, two mains, one name defined twice
@@ -835,7 +848,9 @@ struct Linter {
 					"reverse", "sort", "unique", "flatten", "rotate", "shuffle", "fill", "compact", "dedup", "intersperse", "interleave", "sort_by", "title", "swapcase", "trim", "squeeze"};
 				if (m->object && m->object->type == ExprType::VAR && inPlace.count(m->method)) {
 					const string &recv = static_cast<VarExpr *>(m->object)->name;
-					if (recv != "self" && recv != "obj" && recv != l->name && !topClasses.count(recv))
+					size_t keepArg = m->method == "sort" ? 1 : 0; // the modify_original argument; a literal false means a copy is returned
+					bool copies = m->args.size() > keepArg && m->args[keepArg]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[keepArg])->value;
+					if (!copies && recv != "self" && recv != "obj" && recv != l->name && !topClasses.count(recv))
 						addFix(warn("inplace-result", "'" + m->method + "' also changes '" + recv + "' itself", m->object->line, m->object->col,
 									 "methods work in place and return the receiver, so '" + l->name + "' and '" + recv + "' both hold the new value; `($" + recv + ")." + m->method + "(...)` works on a copy", "", recv),
 							m->object->line, m->object->col, recv, "($" + recv + ")", "work on a copy: `($" + recv + ")." + m->method + "(...)`");

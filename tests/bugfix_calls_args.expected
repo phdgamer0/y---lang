@@ -1,15 +1,15 @@
-warning[W0024 unused-parameter]: parameter 'x' is never read
- --> bugfix_calls_args.Y:2:1
-  |
-2 | define function setref(a, @x): { x = 100 }
-  |                            ^
-  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
 warning[W0024 unused-parameter]: parameter 'a' is never read
  --> bugfix_calls_args.Y:2:1
   |
 2 | define function setref(a, @x): { x = 100 }
   |                        ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> bugfix_calls_args.Y:2:1
+  |
+2 | define function setref(a, @x): { x = 100 }
+  |                            ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'x' is never read
@@ -33,6 +33,13 @@ warning[W0024 unused-parameter]: parameter 'x' is never read
    |                    ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0024 unused-parameter]: parameter 'a' is never read
+  --> bugfix_calls_args.Y:11:1
+   |
+11 | define function amb(a: int(), b): { return 1 }
+   |                     ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
 warning[W0024 unused-parameter]: parameter 'b' is never read
   --> bugfix_calls_args.Y:11:1
    |
@@ -41,9 +48,9 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'a' is never read
-  --> bugfix_calls_args.Y:11:1
+  --> bugfix_calls_args.Y:12:1
    |
-11 | define function amb(a: int(), b): { return 1 }
+12 | define function amb(a, b: int()): { return 2 }
    |                     ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
@@ -52,13 +59,6 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
    |
 12 | define function amb(a, b: int()): { return 2 }
    |                        ^
-   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
-warning[W0024 unused-parameter]: parameter 'a' is never read
-  --> bugfix_calls_args.Y:12:1
-   |
-12 | define function amb(a, b: int()): { return 2 }
-   |                     ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0036 argument-count]: 'two' is called with 1 argument, but it takes 2

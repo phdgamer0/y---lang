@@ -1770,7 +1770,12 @@ void VM::run(Chunk &chunk) {
 							target->isLocked = l;
 							ip += 2;
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
-							Value r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
+							Value r;
+							try {
+								r = EvaluateConstBinary(TokenType::PLUS, *target, Value::Int(1));
+							} catch (const std::runtime_error &e) {
+								throwOpError(e, line, col);
+							}
 							if (target->isLocked && r.type != target->type)
 								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 							bool c = target->isConst, l = target->isLocked;
@@ -3033,6 +3038,22 @@ void VM::run(Chunk &chunk) {
 				OP(OP_UNPACK_DICT) : {
 					{
 						Value v = pop();
+						if (v.type == ValueType::LIST || v.type == ValueType::TUPLE) { // `for i, x in enumerate(l)`: a sequence of pairs
+							const auto &els = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements : static_cast<TupleObject *>(v.ref.get())->elements;
+							std::vector<Value> ks, vs;
+							for (const Value &e : els) {
+								if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+									throw TypeError("Cannot unpack " + string(typeName(e.type)) + "() into two variables (expected pairs)", line, col);
+								const auto &pr = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+								if (pr.size() != 2)
+									throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", line, col);
+								ks.push_back(pr[0]);
+								vs.push_back(pr[1]);
+							}
+							stack.push_back(Value::List(ks));
+							stack.push_back(Value::List(vs));
+							DISPATCH();
+						}
 						if (v.type != ValueType::DICT) {
 							throw TypeError("Cannot unpack non-dictionary", line, col);
 						}
@@ -3474,6 +3495,8 @@ void VM::run(Chunk &chunk) {
 						Value end = pop();
 						Value start = pop();
 						bool isFloat = (start.type == ValueType::FLOAT || end.type == ValueType::FLOAT || step.type == ValueType::FLOAT);
+						if (step.asFloat() == 0)
+							throw ValueError("range step must not be zero", line, col);
 						stack.push_back(Value::Range(start.asFloat(), end.asFloat(),
 							step.asFloat(), si, ei,
 							isFloat));
@@ -4062,7 +4085,12 @@ void VM::run(Chunk &chunk) {
 							double d = r.type == ValueType::FLOAT ? r.fVal : (double)r.iVal;
 							t->fVal = kind == 0 ? t->fVal + d : kind == 1 ? t->fVal - d : t->fVal * d;
 						} else { // overflow into BigInt, mixed types: same result as `x = x op e`, then the lock check
-							Value v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
+							Value v;
+							try {
+								v = EvaluateConstBinary(kind == 0 ? TokenType::PLUS : kind == 1 ? TokenType::MINUS : TokenType::STAR, *t, r);
+							} catch (const std::runtime_error &e) {
+								throwOpError(e, line, col);
+							}
 							if (t->isLocked && v.type != t->type)
 								throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
 							bool c = t->isConst, l = t->isLocked;
