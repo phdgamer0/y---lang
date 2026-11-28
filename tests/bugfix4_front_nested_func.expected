@@ -1,0 +1,12 @@
+warning[W0009 constant-condition]: this if condition is always true
+ --> bugfix4_front_nested_func.Y:2:7
+  |
+2 |    if true: { define function k(): { return 1 } }
+  |       ^^^^
+  = help: the condition does nothing; remove it and keep the body
+
+warning: bugfix4_front_nested_func.Y (1 warning)
+1
+3
+Program finished successfully in X seconds with code 0
+rc=0

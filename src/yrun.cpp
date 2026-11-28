@@ -270,7 +270,6 @@ int main(int argc, char *argv[]) {
 
 	if (ext != ".ymm" && ext != ".ymc" && ext != ".yb") {
 		std::cerr << "FATAL ERROR: " << n << " must end with .ymm, .ymc, or .yb extension.\n";
-		std::cerr << "Interpretation aborted...\n";
 		return 1;
 	}
 	if ((compileOnly || transpileToCpp) && ext != ".ymm") {
@@ -280,7 +279,7 @@ int main(int argc, char *argv[]) {
 
 	std::ifstream file(path, std::ios::binary);
 	if (!file) {
-		std::cerr << "FATAL ERROR: Cannot open file at path:" << path << "\n";
+		std::cerr << "FATAL ERROR: Cannot open file at path: " << path << "\n";
 		return 1;
 	}
 

@@ -1,0 +1,7 @@
+define function main(): {
+   if true: { define function k(): { return 1 } }
+   println(k())
+   let n = 0
+   while [1] do: { n++ if n > 2: { break } }
+   println(n)
+}

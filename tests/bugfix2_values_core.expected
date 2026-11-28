@@ -3,7 +3,7 @@ warning[W0042 negative-step-range]: this range is empty
    |
 18 |    for i in 5...1 do: { println("never") }
    |             ^
-   = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 1, -1)
+   = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 0, -1)
 
 warning[W0023 unused-result]: the result of range() is thrown away
   --> bugfix2_values_core.Y:19:11

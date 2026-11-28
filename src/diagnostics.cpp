@@ -176,6 +176,11 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 				i++;
 				continue;
 			}
+			auto &nx = d.trace[std::min(i + 1, d.trace.size() - 1)];
+			if (d.trace[i].function.empty() && i + 1 < d.trace.size() && nx.line == d.trace[i].line && nx.col == d.trace[i].col && nx.file == d.trace[i].file) { // the entry frame of a callback a native ran: the call that follows is the real one
+				i++;
+				continue;
+			}
 			size_t j = i;
 			while (j + 1 < d.trace.size() && d.trace[j + 1].function == d.trace[i].function && d.trace[j + 1].line == d.trace[i].line && d.trace[j + 1].file == d.trace[i].file)
 				j++;
