@@ -1282,6 +1282,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				if (i < info.params.size() - 1)
 					argsStr += ", ";
 			}
+			if (programHasDelete) // a local's destructor that failed as the function returned is raised at the call (as OP_RETURN does)
+				return "__y_pend([&]() -> decltype(auto) { return " + targetFunc + "(" + argsStr + "); })";
 			return targetFunc + "(" + argsStr + ")";
 		}
 
@@ -1862,7 +1864,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				output += "    current_env->set(\"" + let->name + "\", Value::String(" + cppVar + "), true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::STRING, false};
 			} else {
-				std::string valStr = letValue(let->value, transpileExpr(let->value));
+				std::string valStr = "__y_as_const(" + letValue(let->value, transpileExpr(let->value)) + ")"; // reading a const variable gives a const value
 				declConst("Value", cppVar, valStr);
 				output += "    current_env->set(\"" + let->name + "\", " + cppVar + ", true, true);\n";
 				constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
@@ -2436,8 +2438,20 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
 		output += beginScope("env_restorer");
+		if (programHasDelete && !tstmt->catches.empty()) { // let a failing destructor see this try's catch types
+			std::string types;
+			for (const auto &cb : tstmt->catches)
+				for (const auto &t : cb.types)
+					types += (types.empty() ? "" : ", ") + cppStr(t);
+			if (!types.empty()) {
+				std::string id = std::to_string(opCounter++);
+				output += "    static Chunk *_tc_" + id + " = __y_try_chunk({" + types + "});\n    __YTryReg _tr_" + id + "(_tc_" + id + ");\n";
+			}
+		}
 		for (auto stmt : tstmt->tryBlock)
 			transpileStmt(stmt);
+		if (programHasDelete)
+			output += "    __y_pending();\n"; // a destructor that failed inside this try is raised while its catch is still active
 		endScope(true);
 		output += "    }\n";
 		if (!tstmt->catches.empty()) {
@@ -3106,6 +3120,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 		}
 	}
 
+	ss << "    __y_pending();\n";
 	ss << "    runExitDestructors();\n"; // objects still alive get their __destruct__, oldest first, before the program ends
 	ss << "    } catch (...) {\n";
 	ss << "        return __y_report_uncaught();\n";

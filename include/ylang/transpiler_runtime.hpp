@@ -64,6 +64,8 @@ struct __YOp;
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
 
+inline Value __y_as_const(Value v) { v.isConst = true; return v; }
+
 // --- Generic Template Cast Utility ---
 template <typename Target, typename Source>
 [[nodiscard]] inline constexpr auto __y_as(Source&& val) {
@@ -1125,6 +1127,45 @@ inline bool __y_ref_hook(const Value &v, Value &out) {
     }
     return false;
 }
+// A Warning thrown by a destructor is only an error if some try on the call stack catches it (the VM looks at the
+// handlers of its frames). A transpiled try is C++ code, so while its body runs a stand-in frame with a handler for
+// its catch types sits in transpiled_vm: the OP_CATCH list `warningCaught` reads.
+inline Chunk *__y_try_chunk(const std::vector<std::string> &types) {
+    auto *c = new Chunk();
+    c->write(OpCode::OP_CATCH, 0, 0);
+    c->write((uint8_t)types.size(), 0, 0);
+    for (auto &t : types) c->write((uint8_t)c->addConstant(Value::String(t)), 0, 0);
+    c->write(OpCode::OP_JUMP_IF_FALSE, 0, 0);
+    c->write((uint8_t)0, 0, 0);
+    c->write((uint8_t)0, 0, 0);
+    c->write(OpCode::OP_POP, 0, 0);
+    c->write(OpCode::OP_RETURN, 0, 0);
+    return c;
+}
+struct __YTryReg {
+    explicit __YTryReg(Chunk *c) {
+        CallFrame f;
+        f.function = nullptr;
+        f.ip = nullptr;
+        f.basePointer = 0;
+        ExceptionHandler h;
+        h.chunk = c;
+        h.catchAddress = 0;
+        h.finallyAddress = -1;
+        h.stackDepth = 0;
+        h.scopeDepth = 0;
+        f.handlerStack.push_back(h);
+        transpiled_vm.frames.push_back(std::move(f));
+    }
+    ~__YTryReg() { transpiled_vm.frames.pop_back(); }
+};
+// a destructor that failed under a `catch Warning` waits for the next point where the VM raises it (end of a try, a
+// return, a delete); here those points call this
+inline void __y_pending() { if (g_pendingWarning) transpiled_vm.raisePendingWarning(); }
+template <class F> inline decltype(auto) __y_pend(F &&f) {
+    if constexpr (std::is_void_v<decltype(f())>) { f(); __y_pending(); }
+    else { decltype(auto) r = f(); __y_pending(); return r; }
+}
 // `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
 // references it can reach (globals, its stacks); the Envs of running calls and blocks are reached here.
 inline void __y_delete(__YOp &del, const Value &ref) {
@@ -1137,6 +1178,7 @@ inline void __y_delete(__YOp &del, const Value &ref) {
         for (Env *e : __y_live_envs) transpiled_vm.markEnv(e);
         gcKillTarget = nullptr;
     }
+    __y_pending();
 }
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
