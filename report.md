@@ -125,3 +125,16 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
   get one last fix pass without another full re-check round.
 - Reason for the stop rule: each round costs about 15 agents and finds fewer and shallower items (151, 104, ...);
   the transpiler phase is the owner's main goal and must get the remaining time.
+
+### D13. Bug loop, rounds 5 and 6; the book is in the repository
+- Round 5: 58 items, fixed by `fix5/*` (194 tests pass after the merge). Two fixers had implemented the same
+  check (typed-collection writes through references); one implementation was kept and the other reduced to a
+  wrapper around it.
+- Round 6 (serious defects only): 28 items. Most share one root cause: unbounded C++ recursion over deeply
+  nested (30,000+) or self-containing containers in print/string/copy/compare. Two fixers (`fix6/a`, `fix6/b`)
+  are fixing that class everywhere with cycle guards and a depth limit (RecursionError), plus the rest
+  (`int(2.0**63)`, BigInt shifts, `sort` argument checks, typed union fields, `x = @x`).
+- Trend per round: 151, 104, 58, 28. After round 6 one last check round (7) runs; then the loop ends whatever it
+  finds that is not a crash on ordinary input, because remaining items are stress-only (see the stop rule in D12).
+- `BOOK.md` (15 chapters, about 420,000 words) is committed on `features`; the separate `book` branch is
+  superseded and will be deleted at consolidation.
