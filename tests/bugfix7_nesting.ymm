@@ -1,0 +1,14 @@
+~ depth 900 works everywhere, depth 1100 raises RecursionError
+define function deep(n): {
+   let h = []
+   for i in range(n) do: { h = [h] }
+   return h
+}
+define function main(): {
+   let ok = deep(900)
+   println(typeof($ok), length(string(ok)), ok === $ok)
+   let bad = deep(1100)
+   try: { println(length(string(bad))) } catch RecursionError as e do: { println("string:", e.message) }
+   try: { let _k = $bad } catch RecursionError as e do: { println("copy:", e.message) }
+   try: { println(bad === [bad]) } catch RecursionError as e do: { println("equal:", e.message) }
+}

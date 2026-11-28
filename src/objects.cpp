@@ -925,10 +925,10 @@ bool Value::strictEquals(const Value &other) const {
 		EqDepth(int &d, bool o) : on(o) {
 			if (on)
 				d++;
-			if (on && d > 5000) {
+			if (on && d > MAX_NEST_DEPTH) {
 				d--;
 				on = false;
-				throw RecursionError("Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
+				throw RecursionError("Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
 			}
 		}
 		~EqDepth() {

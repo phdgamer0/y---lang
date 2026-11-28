@@ -1097,16 +1097,17 @@ static inline std::string ptr_to_string(void *p) {
 	return oss.str();
 }
 std::string valueToString(const Value &v, int line = 0, int col = 0);
-// every recursive walk over nested containers (print, string, copy, compare, sum) holds one of these: past 5000 levels it raises RecursionError instead of overflowing the C stack
+// every recursive walk over nested containers (print, string, copy, compare, sum) holds one of these: past MAX_NEST_DEPTH levels it raises RecursionError instead of overflowing the C stack
+constexpr int MAX_NEST_DEPTH = 1000;
 struct NestGuard {
 	static int &depth() {
 		static thread_local int d = 0;
 		return d;
 	}
 	NestGuard() {
-		if (++depth() > 5000) {
+		if (++depth() > MAX_NEST_DEPTH) {
 			--depth();
-			throw RecursionError("Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
+			throw RecursionError("Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
 		}
 	}
 	~NestGuard() { --depth(); }

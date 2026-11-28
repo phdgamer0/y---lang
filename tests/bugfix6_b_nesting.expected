@@ -1,14 +1,14 @@
-copy: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-string: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-repr: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
+copy: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+repr: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 false
-less: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-sum: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-throw: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-equal: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
-list 8002 false true
+less: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+sum: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+throw: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+equal: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+list 1802 false true
 [1, <self>] [1, <self>] [1, <self>]
-sum: Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?
+sum: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 [1, <self>]
 Program finished successfully in X seconds with code 0
 rc=0
