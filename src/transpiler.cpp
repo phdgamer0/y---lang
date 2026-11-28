@@ -1012,9 +1012,11 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 				if (exprType(a, false) != "long long")
 					ok = false;
 		if (!ok) {
-			decls[id].escapes = true;
 			decls[id].fixed = true;
 			decls[id].type = "Value";
+			// bounds of unknown type: the variable is a boxed C++ local (see __YRangeLoop) unless the body assigns it or reaches it by name
+			if (decls[id].stores.empty() && !decls[id].incDec && fe) decls[id].kind = LocalDecl::VALUE;
+			else decls[id].escapes = true;
 			again = true;
 		}
 	}
@@ -2899,6 +2901,36 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		int loopId = loopIdCounter++;
 		loopStack.push_back({loopId, true});
 		auto rl = letDecl.find(s);
+		bool nativeBounds = true;
+		if (rl != letDecl.end() && decls[rl->second].init == &g_loopInit)
+			for (auto a : static_cast<CallExpr *>(fe->collections[0])->args)
+				if (exprType(a, false) != "long long") nativeBounds = false;
+		if (rl != letDecl.end() && decls[rl->second].init == &g_loopInit && decls[rl->second].kind == LocalDecl::VALUE && !nativeBounds) {
+			// `for i in range(..)` with bounds of any type: the loop variable is a boxed local, the bounds are evaluated once (__YRangeLoop)
+			auto call = static_cast<CallExpr *>(fe->collections[0]);
+			std::string id = std::to_string(loopId), idx = "_iter_idx_" + id, args;
+			for (size_t i = 0; i < call->args.size(); i++)
+				args += (i ? ", " : "") + std::string("__y_val(") + transpileExpr(call->args[i]) + ")";
+			std::string cpp = getUniqueVar("y_" + fe->loopVars[0]);
+			output += "    {\n";
+			output += beginScope("env_restorer_outer");
+			output += "        __YRangeLoop _rl_" + id + "(__y_site<__COUNTER__>(), current_env, {" + args + "});\n";
+			output += "        long long " + idx + " = 0;\n";
+			output += "        for (;; " + idx + "++) {\n";
+			output += "            Value " + cpp + ";\n";
+			output += "            if (!_rl_" + id + ".next(" + idx + ", " + cpp + ")) break;\n";
+			beginScope("");
+			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, cpp};
+			shadowConst(fe->loopVars[0]);
+			for (auto stmt : fe->body)
+				transpileStmt(stmt);
+			endScope(false);
+			output += "        }\n";
+			endScope(true);
+			output += "    }\n";
+			loopStack.pop_back();
+			break;
+		}
 		if (rl != letDecl.end() && decls[rl->second].init == &g_loopInit && (decls[rl->second].kind == LocalDecl::NATIVE || decls[rl->second].kind == LocalDecl::VALUE)) {
 			// `for i in range(..)` with a variable nothing reaches by name: a C++ loop on long long (range arguments and counter as the VM's range does)
 			const LocalDecl &d = decls[rl->second];
@@ -3937,7 +3969,8 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    transpiled_vm.globals = y_transpile_globals;\n";
 	ss << "    transpiled_vm.methodResolver = [&](MethodCallExpr *m) { return transpiled_interp.Resolve_methods(m); };\n";
 	ss << "    transpiled_vm.importResolver = [&](std::string l, std::vector<std::string> sy, std::shared_ptr<Env> te) { transpiled_interp.resolveImport(l, sy, te); };\n";
-	ss << "    std::shared_ptr<Env> current_env = y_transpile_globals;\n\n";
+	ss << "    std::shared_ptr<Env> current_env = y_transpile_globals;\n";
+	ss << "    { auto _r = y_transpile_globals->vars.find(\"range\"); if (_r != y_transpile_globals->vars.end()) __y_range_builtin = _r->second.value.ref; }\n\n";
 
 	ss << userFunctionRegistrations << "\n";
 	ss << output;

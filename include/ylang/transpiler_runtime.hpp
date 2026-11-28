@@ -2418,6 +2418,40 @@ inline bool __y_range_at(long long start, long long step, long long i, long long
     if (__builtin_mul_overflow(step, i, &m) || __builtin_add_overflow(start, m, &cur)) return false; // far past any bound (limit 2**53)
     return step > 0 ? cur < end : cur > end;
 }
+// `for i in range(a, b, c)` with bounds of any type: the arguments are values (evaluated once, in order). When every one is a plain int
+// and `range` still is the built-in, the loop runs on long long like the native-bound loop; otherwise the loop walks what the call returns.
+inline std::shared_ptr<HeapObject> __y_range_builtin; // the built-in `range`, taken when the program starts
+struct __YRangeLoop {
+    bool nat = false;
+    long long s = 0, e = 0, t = 1;
+    std::unique_ptr<__YLoop> gen;
+    __YRangeLoop(__YSite &site, const std::shared_ptr<Env> &env, const std::vector<Value> &args) {
+        bool ints = args.size() >= 1 && args.size() <= 3;
+        for (const Value &a : args) ints = ints && a.type == ValueType::INT;
+        Value fn = __y_get_site(site, env, "range");
+        if (ints && fn.type == ValueType::NATIVE_FUNCTION && fn.ref == __y_range_builtin) {
+            if (args.size() == 1) e = args[0].iVal;
+            else { s = args[0].iVal; e = args[1].iVal; if (args.size() == 3) t = args[2].iVal; }
+            __y_range_check(s, e, t);
+            nat = true;
+        } else {
+            gen = std::make_unique<__YLoop>(std::vector<Value>{__y_call(fn, args)}, 0u, 0u);
+        }
+    }
+    // step i of the loop (the body may move i with `skip`)
+    bool next(long long &i, Value &out) {
+        if (!nat) {
+            if (!gen->next(i)) return false;
+            out = gen->v[0];
+            return true;
+        }
+        if (i < 0) i = 0; // `skip -n` past the start begins again
+        long long cur;
+        if (!__y_range_at(s, t, i, e, cur)) return false;
+        out = Value::Int(cur);
+        return true;
+    }
+};
 // `length(x)` of the built-in on a plain container: the size; objects, references and every error take the built-in itself
 inline long long __y_length_ll(const Value &v) {
     switch (v.type) {
