@@ -136,6 +136,10 @@ static std::string specRef(const std::string &text) {
 	return "[]() -> const std::shared_ptr<TypeSpec>& { static const auto s = parseTypeSpecText(" + cppStr(text) + "); return s; }()";
 }
 
+// open switches, innermost last: {id, a `continue` inside left it}. A switch is a loop in the VM (the target is evaluated again after a case body, `break` leaves).
+static std::vector<std::pair<int, bool>> g_openSwitches;
+static int g_switchCounter = 0;
+
 static bool isNativeType(const std::string &t) { return t == "long long" || t == "double" || t == "bool"; }
 
 static std::string baseCppType(std::string t) {
@@ -161,6 +165,33 @@ static TokenType compoundOp(TokenType op) {
 	case TokenType::STAR_EQ: return TokenType::STAR;
 	case TokenType::DIV_EQ: return TokenType::SLASH;
 	default: return TokenType::ASSIGN;
+	}
+}
+
+// the binary operator behind `x op= v` for the operators compoundOp leaves out (`%=`, `//=`, `**=`, `&&=`, `||=`, `^^=`, `<<=`, `>>=`)
+static TokenType otherCompoundOp(TokenType op) {
+	switch (op) {
+	case TokenType::MOD_EQ: return TokenType::MOD;
+	case TokenType::FLOOR_DIV_EQ: return TokenType::FLOOR_DIV;
+	case TokenType::POW_EQ: return TokenType::POW;
+	case TokenType::BITWISE_AND_EQ: return TokenType::BITWISE_AND;
+	case TokenType::BITWISE_OR_EQ: return TokenType::BITWISE_OR;
+	case TokenType::BITWISE_XOR_EQ: return TokenType::BITWISE_XOR;
+	case TokenType::BITWISE_SHL_EQ: return TokenType::BITWISE_SHL;
+	case TokenType::BITWISE_SHR_EQ: return TokenType::BITWISE_SHR;
+	default: return TokenType::ASSIGN;
+	}
+}
+static std::string tokenCpp(TokenType t) {
+	switch (t) {
+	case TokenType::MOD: return "TokenType::MOD";
+	case TokenType::FLOOR_DIV: return "TokenType::FLOOR_DIV";
+	case TokenType::POW: return "TokenType::POW";
+	case TokenType::BITWISE_AND: return "TokenType::BITWISE_AND";
+	case TokenType::BITWISE_OR: return "TokenType::BITWISE_OR";
+	case TokenType::BITWISE_XOR: return "TokenType::BITWISE_XOR";
+	case TokenType::BITWISE_SHL: return "TokenType::BITWISE_SHL";
+	default: return "TokenType::BITWISE_SHR";
 	}
 }
 
@@ -276,7 +307,7 @@ std::string CppTranspiler::exprType(Expr *e, bool checked) {
 			return (num || (l == "bool" && r == "bool")) ? "bool" : "";
 		case TokenType::AND:
 		case TokenType::OR:
-			return unknown ? "?" : "bool"; // both sides native: truthiness is static
+			return unknown ? "?" : (l == "bool" && r == "bool") ? "bool" : ""; // `a and b` / `a or b` give an operand (the VM), only bool/bool stays bool
 		default:
 			return "";
 		}
@@ -1446,10 +1477,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return "Value::Bool(__y_gt(" + left + ", " + right + "))";
 		case TokenType::GTE:
 			return "Value::Bool(__y_gte(" + left + ", " + right + "))";
-		case TokenType::AND:
-			return "Value::Bool(__y_is_truthy(" + left + ") && __y_is_truthy(" + right + "))";
+		case TokenType::AND: // short-circuit, the result is the deciding operand itself
+			return "[&]() -> Value { Value _l = __y_val(" + left + "); if (!__y_is_truthy(_l)) return _l; return __y_val(" + right + "); }()";
 		case TokenType::OR:
-			return "Value::Bool(__y_is_truthy(" + left + ") || __y_is_truthy(" + right + "))";
+			return "[&]() -> Value { Value _l = __y_val(" + left + "); if (__y_is_truthy(_l)) return _l; return __y_val(" + right + "); }()";
 		case TokenType::FLOOR_DIV:
 			return "__y_binop(TokenType::FLOOR_DIV, __y_val(" + left + "), __y_val(" + right + "))";
 		case TokenType::MOD:
@@ -1474,14 +1505,14 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return "Value::Bool(__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
 		case TokenType::IS_NOT:
 			return "Value::Bool(!__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
-		case TokenType::XOR:
-			return "Value::Bool(__y_is_truthy(" + left + ") != __y_is_truthy(" + right + "))";
+		case TokenType::XOR: // no short circuit: both sides are evaluated, left first (a braced list is evaluated in order)
+			return "__y_logic(0, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::NXOR:
-			return "Value::Bool(__y_is_truthy(" + left + ") == __y_is_truthy(" + right + "))";
+			return "__y_logic(1, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::NAND:
-			return "Value::Bool(!(__y_is_truthy(" + left + ") && __y_is_truthy(" + right + ")))";
+			return "__y_logic(2, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::NOR:
-			return "Value::Bool(!(__y_is_truthy(" + left + ") || __y_is_truthy(" + right + ")))";
+			return "__y_logic(3, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::COLON:
 			return "Value::Paired({ {__y_val(" + left + "), __y_val(" + right + ")} })";
 		default:
@@ -1864,7 +1895,17 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					output += "    current_env->set(\"" + name + "\", " + cppVar + ", true, true);\n";
 					constScopes.back()[name] = {cppVar, ConstType::VALUE, false};
 				}
+			} else if (i < ml->specs.size() && ml->specs[i] && !ml->unpack) { // `let a, b: int = 1, 2`: each typed name is checked like a single typed let
+				const auto &sp = ml->specs[i];
+				bool have = val != nullptr;
+				bool lock = have && (isLocked || sp->alts.empty());
+				output += "    { Value _tv = " + (have ? "__y_val(" + transpileExpr(val) + ")" : std::string("Value::NoType()")) + "; ";
+				if (have)
+					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
+				output += "current_env->set(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
+				g_varSpecs[name] = sp->str();
 			} else {
+				g_varSpecs.erase(name);
 				std::string valStr = val ? transpileExpr(val) : "Value::NoType()";
 				output += "    current_env->set(\"" + name + "\", " + valStr + ", " +
 							 (isLocked ? "true" : "false") + ", " +
@@ -1875,6 +1916,15 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::ASSIGN: {
 		auto assign = static_cast<AssignStmt *>(s);
+		if (assign->op == TokenType::AND_EQ || assign->op == TokenType::OR_EQ || assign->op == TokenType::XOR_EQ) {
+			// `x &= v` / `|=` / `^=` are logical (`x = x and v`, the operand semantics of and / or, a bool for xor)
+			BinExpr logical(assign->target, assign->value, assign->op == TokenType::AND_EQ ? TokenType::AND : assign->op == TokenType::OR_EQ ? TokenType::OR : TokenType::XOR);
+			AssignStmt plain(assign->target, TokenType::ASSIGN, &logical);
+			plain.line = assign->line;
+			plain.col = assign->col;
+			transpileStmt(&plain);
+			break;
+		}
 		if (assign->target->type == ExprType::VAR) {
 			auto v = static_cast<VarExpr *>(assign->target);
 			if (assign->op == TokenType::ASSIGN && assign->value && assign->value->type == ExprType::OWNERSHIP &&
@@ -1889,7 +1939,13 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					break;
 			}
 			if (lookupConst(v->name)) {
-				output += "    throw ConstError(\"Cannot assign to const variable\", 0, 0);\n";
+				bool global = false; // a global const names itself in the error, a local one does not
+				for (auto it = constScopes.rbegin(); it != constScopes.rend(); ++it)
+					if (it->count(v->name)) {
+						global = (std::next(it) == constScopes.rend());
+						break;
+					}
+				output += "    throw ConstError(" + cppStr(global ? "Cannot assign to const variable '" + v->name + "'" : "Cannot assign to const variable") + ", 0, 0);\n";
 				break;
 			}
 			if (auto *nv = lookupNativeVar(v->name)) {
@@ -1903,6 +1959,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_add" : assign->op == TokenType::MINUS_EQ ? "__y_sub" : assign->op == TokenType::STAR_EQ ? "__y_mul" : assign->op == TokenType::DIV_EQ ? "__y_div" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
+					else if (otherCompoundOp(assign->op) != TokenType::ASSIGN)
+						val = "__y_binop(" + tokenCpp(otherCompoundOp(assign->op)) + ", __y_rd(" + cpp + "), " + val + ")";
 					output += "    __y_assign_local(" + cpp + ", " + val + ");\n";
 					break;
 				}
@@ -1935,6 +1993,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					output += "    " + cpp + " *= " + valStr + ";\n";
 				} else if (assign->op == TokenType::DIV_EQ) {
 					output += "    " + cpp + " /= " + valStr + ";\n";
+				} else if (otherCompoundOp(assign->op) != TokenType::ASSIGN && (nv->cppType == "long long" || nv->cppType == "double" || nv->cppType == "bool")) {
+					output += "    " + cpp + " = " + (nv->cppType == "long long" ? "__y_to_int" : nv->cppType == "double" ? "__y_to_float" : "__y_to_bool") + "(__y_binop(" +
+								 tokenCpp(otherCompoundOp(assign->op)) + ", __y_val(" + cpp + "), __y_val(" + transpileExpr(assign->value) + ")));\n";
 				} else {
 					output += "    " + cpp + " = " + valStr + ";\n";
 				}
@@ -1954,6 +2015,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				output += "    __y_assign(current_env, " + varName + ", __y_mul(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::DIV_EQ) {
 				output += "    __y_assign(current_env, " + varName + ", __y_div(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+			} else if (otherCompoundOp(assign->op) != TokenType::ASSIGN) {
+				output += "    __y_assign(current_env, " + varName + ", __y_binop(" + tokenCpp(otherCompoundOp(assign->op)) + ", __y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
 			}
@@ -1965,6 +2028,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_add" : assign->op == TokenType::MINUS_EQ ? "__y_sub" : assign->op == TokenType::STAR_EQ ? "__y_mul" : assign->op == TokenType::DIV_EQ ? "__y_div" : nullptr;
 			if (helper)
 				valStr = std::string(helper) + "(__y_get_index(" + baseStr + ", " + idxStr + "), " + valStr + ")";
+			else if (otherCompoundOp(assign->op) != TokenType::ASSIGN)
+				valStr = "__y_binop(" + tokenCpp(otherCompoundOp(assign->op)) + ", __y_get_index(" + baseStr + ", " + idxStr + "), " + valStr + ")";
 			output += "    __y_set_index(" + baseStr + ", " + idxStr + ", " + valStr + ");\n";
 		}
 		break;
@@ -2088,22 +2153,25 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "        long long _iter_idx_" + std::to_string(loopId) + " = 0;\n";
 		bool isDictUnpack = (fe->collections.size() == 1 && fe->loopVars.size() == 2);
 		std::string idxVar = "_iter_idx_" + std::to_string(loopId), lp = "_lp_" + std::to_string(loopId);
-		unsigned refMask = 0;
+		unsigned refMask = 0, constMask = 0;
 		for (size_t i = 0; i < fe->loopVars.size() && i < fe->isRef.size(); i++)
 			if (fe->isRef[i])
 				refMask |= 1u << i;
+		for (size_t i = 0; i < fe->loopVars.size() && i < fe->isConst.size(); i++)
+			if (fe->isConst[i])
+				constMask |= 1u << i;
 		if (isDictUnpack) {
-			output += "        __YLoop " + lp + "(" + transpileExpr(fe->collections[0]) + ", " + std::to_string(refMask) + "u, true);\n";
+			output += "        __YLoop " + lp + "(" + transpileExpr(fe->collections[0]) + ", " + std::to_string(refMask) + "u, true, " + std::to_string(constMask) + "u);\n";
 		} else {
 			std::string cols;
 			for (auto col : fe->collections)
 				cols += (cols.empty() ? "" : ", ") + std::string("__y_val(") + transpileExpr(col) + ")";
-			output += "        __YLoop " + lp + "(std::vector<Value>{" + cols + "}, " + std::to_string(refMask) + "u);\n";
+			output += "        __YLoop " + lp + "(std::vector<Value>{" + cols + "}, " + std::to_string(refMask) + "u, " + std::to_string(constMask) + "u);\n";
 		}
 		output += "        for (; " + lp + ".next(" + idxVar + "); " + idxVar + "++) {\n";
 		beginScope("");
 		for (size_t i = 0; i < fe->loopVars.size(); i++)
-			output += "            current_env->set(\"" + fe->loopVars[i] + "\", " + lp + ".v[" + std::to_string(i) + "], false, false);\n";
+			output += "            __y_bind_loop(current_env, \"" + fe->loopVars[i] + "\", " + lp + ".v[" + std::to_string(i) + "]);\n";
 		for (auto stmt : fe->body)
 			transpileStmt(stmt);
 		endScope(false);
@@ -2120,7 +2188,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			break;
 		}
 		int loopId = loopStack.back().first;
-		output += "    _iter_idx_" + std::to_string(loopId) + " += __y_to_int(" + transpileExpr(sk->count) + ");\n";
+		output += "    __y_skip(_iter_idx_" + std::to_string(loopId) + ", __y_val(" + transpileExpr(sk->count) + "));\n";
 		break;
 	}
 
@@ -2134,7 +2202,12 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::CONTINUE: {
 		output += unwindTries(0, [](const TryCtx &t, size_t, size_t ld) { return t.loopDepth >= ld; }, (size_t)-1, loopStack.size());
-		output += "    continue;\n";
+		if (!switchLoops.empty() && switchLoops.back() == loopStack.size() && !g_openSwitches.empty()) { // `continue` in a switch continues the loop around it
+			g_openSwitches.back().second = true;
+			output += "    { __swc_" + std::to_string(g_openSwitches.back().first) + " = true; break; }\n";
+		} else {
+			output += "    continue;\n";
+		}
 		break;
 	}
 	case StmtType::RETURN: {
@@ -2215,7 +2288,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		auto sw = static_cast<SwitchStmt *>(s);
 		string targetStr = transpileExpr(sw->target);
 		switchLoops.push_back(loopStack.size());
-		output += "    switch(0) { case 0: {\n";
+		int swId = g_switchCounter++;
+		g_openSwitches.push_back({swId, false});
+		output += "    { bool __swc_" + std::to_string(swId) + " = false;\n";
+		output += "    for (;;) {\n";
 		output += "        Value __switch_target = __y_val(" + targetStr + ");\n";
 		bool firstCase = true;
 		for (const auto &c : sw->cases) {
@@ -2244,7 +2320,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			endScope(true);
 			output += "        }\n";
 		}
-		output += "    } break; }\n";
+		output += "    }\n"; // end of for (;;)
+		if (g_openSwitches.back().second)
+			output += "    if (__swc_" + std::to_string(swId) + ") continue;\n";
+		output += "    }\n";
+		g_openSwitches.pop_back();
 		switchLoops.pop_back();
 		break;
 	}

@@ -4,6 +4,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/ast.hpp"
+#include <array>
 #include <cmath>
 #include <vector>
 #include <unordered_map>
@@ -57,7 +58,7 @@ template <class T> inline T &__y_tmp_lvalue(T &&v) { return v; }
 
 // --- Native arithmetic for inferred int/float locals (same errors as the VM) ---
 // only emitted when storing into a type-locked int: the VM would turn the result into a BigInt, which a locked int rejects
-[[noreturn]] inline void __y_int_overflow() { throw ConstError("Cannot change type of locked variable", 0, 0); }
+[[noreturn]] inline void __y_int_overflow() { throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", 0, 0); }
 inline long long __y_ck_add(long long a, long long b) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
 inline long long __y_ck_sub(long long a, long long b) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
 inline long long __y_ck_mul(long long a, long long b) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
@@ -257,7 +258,7 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
 }
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
-    __y_store_val(var, var.isConst, var.isLocked, v);
+    __y_store_val(var, false, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
 }
 
 inline long long __y_to_int(long long v) { return v; }
@@ -378,6 +379,7 @@ inline Value __y_deep(Value v) {
         Value *t = v.get_ptr_safe();
         v = t ? *t : Value::NoType();
     }
+    CloneDunderScope scope; // like OP_DEEP_COPY: elements keep their own const flags
     Value r = deepCopy(v);
     r.isConst = r.isLocked = false;
     return r;
@@ -509,8 +511,8 @@ inline Value __y_ref_index(Value base, const Value &index) {
 struct __YLoop {
     std::vector<Value> streams;
     std::vector<Value> v;
-    unsigned refMask = 0;
-    __YLoop(const std::vector<Value> &cols, unsigned refs) : refMask(refs) {
+    unsigned refMask = 0, constMask = 0;
+    __YLoop(const std::vector<Value> &cols, unsigned refs, unsigned consts = 0) : refMask(refs), constMask(consts) {
         for (size_t i = 0; i < cols.size(); i++) {
             if ((refs & (1u << i))) { // `for @v in d` is refused for a dict
                 const Value *p = &cols[i];
@@ -521,7 +523,7 @@ struct __YLoop {
         }
     }
     // `for k, v in x`: a dict (keys, values; values as references with `@v`) or a sequence of pairs
-    __YLoop(const Value &x0, unsigned refs, bool dictUnpack) : refMask(refs & 1u) {
+    __YLoop(const Value &x0, unsigned refs, bool dictUnpack, unsigned consts = 0) : refMask(refs & 1u), constMask(consts) {
         (void)dictUnpack;
         if (refs & 1u) throw OwnershipError("Cannot loop over the keys of a dictionary by reference", 0, 0);
         Value x = x0;
@@ -564,8 +566,8 @@ struct __YLoop {
         }
         return transpiled_vm.prepareIterable(c, 0, 0);
     }
-    bool next(long long i) {
-        if (i < 0) i = 0;
+    bool next(long long &i) {
+        if (i < 0) i = 0; // `skip -n` past the start begins again at the first element
         v.clear();
         for (size_t k = 0; k < streams.size(); k++) {
             Value &s = streams[k];
@@ -612,11 +614,35 @@ struct __YLoop {
                 v[k].isLocked = false;
                 v[k].isConst = false;
             }
+            if (constMask & (1u << k)) v[k].isConst = true;
         }
         return true;
     }
 };
 
+// `skip n` inside a for-each: moves the loop counter, saturating like OP_SKIP_ITER
+inline void __y_skip(long long &idx, const Value &amount) {
+    if (amount.type == ValueType::BIGINT) throw ValueError("skip amount is too large (it must fit a 64-bit int)", 0, 0);
+    if (amount.type != ValueType::INT) throw TypeError("skip amount must be an int, got " + std::string(typeName(amount.type)) + "()", 0, 0);
+    if (__builtin_add_overflow(idx, amount.iVal, &idx)) idx = amount.iVal > 0 ? LLONG_MAX - 1 : LLONG_MIN;
+    else if (idx == LLONG_MAX) idx = LLONG_MAX - 1;
+}
+// binds a loop variable for one step: a const one (`for @const v`, or a tuple element read by reference) is a fresh const binding
+inline void __y_bind_loop(const std::shared_ptr<Env> &env, const char *name, const Value &v) {
+    auto it = env->vars.find(name);
+    if (it != env->vars.end() && (v.isConst || it->second.isConst)) env->vars.erase(it);
+    env->set(name, v, false, v.isConst);
+}
+// xor (0), nxor (1), nand (2), nor (3) of two already evaluated operands
+inline Value __y_logic(int kind, const std::array<Value, 2> &v) {
+    bool a = v[0].isTruthy(), b = v[1].isTruthy();
+    switch (kind) {
+    case 0: return Value::Bool(a != b);
+    case 1: return Value::Bool(a == b);
+    case 2: return Value::Bool(!(a && b));
+    default: return Value::Bool(!(a || b));
+    }
+}
 // `a is b`: identity for objects, an instance test for `e is SomeClass`, equal value for scalars (OP_IS)
 inline bool __y_is(const Value &a0, const Value &b0) {
     const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
@@ -1032,14 +1058,29 @@ inline std::vector<Value> __y_to_vector(const Value& val) {
 
 // --- Optimized Indexing ---
 // same lookup and errors as the VM's OP_GET_INDEX (slices included)
-inline Value __y_get_index(const Value& base, const Value& index) { return indexValue(base, index, 0, 0); }
-inline Value __y_get_index(const Value& base, long long idx) {
-    if (base.type == ValueType::LIST) {
-        const auto &el = static_cast<ListObject *>(base.ref.get())->elements;
-        if (idx >= 0 && idx < (long long)el.size()) return el[idx];
+// base[index] as OP_GET_INDEX: an element of a const value is const
+inline Value __y_get_index(const Value& base0, const Value& index) {
+    if (base0.type == ValueType::LIST && index.type == ValueType::INT) {
+        const auto &el = static_cast<ListObject *>(base0.ref.get())->elements;
+        long long k = index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal;
+        if (k >= 0 && k < (long long)el.size()) {
+            Value e = el[k];
+            if (base0.isConst) e.isConst = true;
+            return e;
+        }
     }
-    return indexValue(base, Value::Int(idx), 0, 0);
+    bool baseConst = base0.isConst;
+    Value base = base0;
+    while (base.type == ValueType::REFERENCE) {
+        if (!base.get_ptr_safe()) throw RuntimeError("Dead-end reference", 0, 0);
+        baseConst = baseConst || base.get_ptr_safe()->isConst;
+        base = *base.get_ptr_safe();
+    }
+    Value r = indexValue(base, index, 0, 0);
+    if (baseConst) r.isConst = true;
+    return r;
 }
+inline Value __y_get_index(const Value& base, long long idx) { return __y_get_index(base, Value::Int(idx)); }
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
     Value v;
     v.type = ValueType::SLICE;
@@ -1047,7 +1088,9 @@ inline Value __y_slice(const Value& start, const Value& end, const Value& step) 
     return v;
 }
 inline Value __y_range(const Value& start, const Value& end, const Value& step, bool si, bool ei) {
+    checkRangeBounds(start, end, step, 0, 0);
     bool isFloat = start.type == ValueType::FLOAT || end.type == ValueType::FLOAT || step.type == ValueType::FLOAT;
+    if (step.asFloat() == 0) throw ValueError("range step must not be zero", 0, 0);
     return Value::Range(start.asFloat(), end.asFloat(), step.asFloat(), si, ei, isFloat);
 }
 // @l[i]: a reference to a list element (negative i counts from the end, as in the VM)
