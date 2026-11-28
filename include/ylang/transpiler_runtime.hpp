@@ -299,6 +299,15 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
     slot.isConst = c;
     slot.isLocked = l;
 }
+// a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
+inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
+    if (ref.ref && (dynamic_cast<ListRefObject *>(ref.ref.get()) || dynamic_cast<DictRefObject *>(ref.ref.get()))) {
+        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst;
+        env->vars[name] = v;
+    } else {
+        env->setAlias(name, ref.get_ptr_safe(), locked, isConst);
+    }
+}
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
     __y_store_val(var, var.type == ValueType::REFERENCE && var.isConst, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
@@ -472,7 +481,9 @@ inline void __y_rebind(Value &slot, const Value &ref) {
 inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &name, const Value &ref) {
     Var &var = __y_lookup(env, name);
     checkRefLoop(ref, &var.value, 0, 0);
-    env->set(name, ref, var.isLocked, var.isConst);
+    Env *owner = env.get(); // the variable lives in an enclosing scope: rebind it there, not in this block
+    while (owner && !owner->vars.count(name)) owner = owner->parent.get();
+    owner->set(name, ref, var.isLocked, var.isConst);
     var.alias = nullptr;
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
@@ -712,7 +723,7 @@ struct __YLoop {
         }
         for (size_t k = 0; k < v.size(); k++) { // `for v in l` binds a copy; `@v` aliases
             if (!(refMask & (1u << k)) && v[k].type != ValueType::REFERENCE) {
-                v[k] = shallowCopy(v[k]);
+                v[k] = (shallowCopy)(v[k]);
                 v[k].isLocked = false;
                 v[k].isConst = false;
             }
@@ -1386,7 +1397,14 @@ inline void __y_release_env(Env *e) {
     bool anyDtor = false;
     for (auto &kv : e->vars) {
         Var &v = kv.second;
-        if (v.alias || !v.value.ref || v.value.type == ValueType::REFERENCE) continue;
+        if (v.value.type == ValueType::REFERENCE && v.value.ref) { // `let r = @obj.f` keeps obj alive: it goes where the VM pops the slot of r
+            if (auto *pr = dynamic_cast<PropRefObject *>(v.value.ref.get())) {
+                want[pr] = &v;
+                if (pr->inst && pr->inst->needsDestruct) anyDtor = true;
+            }
+            continue;
+        }
+        if (v.alias || !v.value.ref) continue;
         ValueType vt = v.value.type; // a class or a function was made long ago: looking for it would walk the whole heap list on every call
         if (vt == ValueType::CLASS || vt == ValueType::FUNCTION || vt == ValueType::NATIVE_FUNCTION || vt == ValueType::OVERLOAD) continue;
         want[v.value.ref.get()] = &v;
@@ -1439,7 +1457,7 @@ inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Valu
 inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
-    if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) obj = *obj.get_ptr_safe();
+    if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
     if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
         auto *cls = static_cast<ClassObject *>(obj.ref.get());
         auto it = cls->staticFields.find(method);
@@ -2317,6 +2335,8 @@ inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool
         ch->write((uint8_t)prior, 0, 0);
         ch->write(OpCode::OP_RETURN, 0, 0);
         p.defaultChunk = ch;
+        static VarExpr marker("<default>"); // the VM's overload matching asks only `defaultValue != nullptr` (is the parameter optional)
+        p.defaultValue = &marker;
     }
     return p;
 }

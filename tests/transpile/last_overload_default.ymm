@@ -1,0 +1,8 @@
+define function f(_a, _b = 1): { return "a+default" }
+define function f(_a, _b, _c): { return "three" }
+
+define function main(): {
+   println(f(1))
+   println(f(1, 2))
+   println(f(1, 2, 3))
+}

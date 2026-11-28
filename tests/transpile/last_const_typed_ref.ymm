@@ -1,0 +1,11 @@
+define function f(@a): { a = "s" }
+
+define function main(): {
+   let l = [1, 2]
+   let const r = @l
+   try: { r.append(3) } catch ConstError as e do: { println("const:", e.message) }
+   println(l)
+   let x: list[int] = [1]
+   try: { f(@x[0]) } catch TypeError as e do: { println("type:", e.message) }
+   println(x)
+}

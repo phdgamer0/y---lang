@@ -1,0 +1,13 @@
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __destruct__(): { println("d", self.v) }
+   #private:
+   #protected:
+}
+define function main(): {
+let l=[Box(1)]
+let r=@l[0].v
+l[0]=Box(3)
+println(r)
+}

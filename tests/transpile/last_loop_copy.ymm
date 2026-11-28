@@ -1,0 +1,26 @@
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __copy__(): {
+         println("  __copy__", self.n)
+         return Box(self.n + 100)
+      }
+   #private:
+   #protected:
+}
+define function take(x): { return x.n }
+define function main(): {
+   println("1: let a = Box(1)")
+   let a = Box(1)
+   println("2: let b = a")
+   let b = a
+   println("3: take(a)")
+   println(take(a))
+   println("4: a = Box(2)")
+   a = Box(2)
+   println("5: list")
+   let l = [a]
+   println("6: for")
+   for x in l do: { println(x.n) }
+   println(a.n, b.n)
+}

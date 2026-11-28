@@ -1,0 +1,18 @@
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __destruct__(): { println("d", self.v) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let r = 0
+   if true: {
+      let b = Box(1)
+      r = @b.v
+      println("in", r)
+   }
+   println("out")
+   println(r)
+   println("end")
+}
