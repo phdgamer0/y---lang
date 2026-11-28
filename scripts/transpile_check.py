@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Check `ymm --emit-cpp` against the VM on many programs.
+
+usage: transpile_check.py --ymm build/release/ymm [-j N] [--json results.json] [--md report.md]
+                          [--scratch DIR] [--strict] PATH...
+
+PATH is a .ymm file or a directory (searched recursively). For every program the VM is run (the
+reference), the C++ is emitted into the scratch dir (never next to the source), compiled with a
+precompiled header at -O0 (cached by content hash) and the native binary is run the same way.
+Programs run in a throw-away copy of their directory, with stdin from /dev/null.
+
+Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_skip.
+(module = helper file that another program imports; listed but not counted.)
+Exit status: 0, or with --strict 1 if any counted program is not `pass`.
+"""
+import argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+
+TIMEOUT = 10
+CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip"]
+
+
+def sha1(*parts):
+    h = hashlib.sha1()
+    for p in parts:
+        h.update(p if isinstance(p, bytes) else p.encode("utf-8", "replace"))
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+class Env:
+    def __init__(self, ymm, scratch):
+        self.ymm = os.path.abspath(ymm)
+        self.libdir = os.path.dirname(self.ymm)
+        self.repo = os.path.dirname(os.path.dirname(self.libdir))  # <repo>/build/release/ymm
+        self.scratch = os.path.abspath(scratch)
+        inc = os.path.join(self.repo, "include")
+        self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES",
+                      "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
+        hh = hashlib.sha1()
+        for f in sorted(os.listdir(os.path.join(inc, "ylang"))):
+            if f.endswith(".hpp"):
+                hh.update(open(os.path.join(inc, "ylang", f), "rb").read())
+        hh.update(" ".join(self.flags).encode())
+        self.hdr_hash = hh.hexdigest()[:16]
+        self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
+        for d in ("cpp", "cache", "run"):
+            os.makedirs(os.path.join(self.scratch, d), exist_ok=True)
+
+    def ensure_pch(self):
+        gch = os.path.join(self.pch_dir, "pch.hpp.gch")
+        if os.path.exists(gch):
+            return
+        os.makedirs(self.pch_dir, exist_ok=True)
+        with open(os.path.join(self.pch_dir, "pch.hpp"), "w") as f:
+            f.write('#include "ylang/transpiler_runtime.hpp"\n')
+        r = subprocess.run(["c++"] + self.flags + ["-x", "c++-header", os.path.join(self.pch_dir, "pch.hpp"), "-o", gch + ".tmp"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("cannot build the precompiled header:\n" + r.stderr[:2000])
+        os.replace(gch + ".tmp", gch)
+
+
+def sandbox(env, src_dir):
+    """Fresh cwd for one run: files of the program's folder copied, sub-folders and big files linked."""
+    d = tempfile.mkdtemp(dir=os.path.join(env.scratch, "run"))
+    for name in os.listdir(src_dir):
+        s = os.path.join(src_dir, name)
+        try:
+            if os.path.isfile(s) and os.path.getsize(s) < 256 * 1024:
+                shutil.copyfile(s, os.path.join(d, name))
+            else:
+                os.symlink(s, os.path.join(d, name))
+        except OSError:
+            pass
+    return d
+
+
+def run(cmd, cwd, timeout=TIMEOUT):
+    """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
+    with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e:
+        p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
+        try:
+            rc = p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, 9)
+            except OSError:
+                pass
+            p.wait()
+            rc = None
+        def rd(f):
+            f.seek(0)
+            return f.read(4 << 20).decode("utf-8", "replace")
+        return rc, rd(o), rd(e)
+
+
+def norm_out(s):
+    s = s.replace("\r\n", "\n")
+    return "\n".join(l for l in s.split("\n") if not l.startswith("Program finished"))
+
+
+HEADER = re.compile(r"^error\[([^\]]*)\]: (.*)$", re.M)
+
+
+def err_header(stderr):
+    m = HEADER.search(re.sub(r"\x1b\[[0-9;]*m", "", stderr))
+    if not m:
+        return None
+    code = m.group(1).split()
+    return (code[-1] if code else "", m.group(2).strip())
+
+
+def generalize(s):
+    s = re.sub(r"'[^']*'|\"[^\"]*\"|‘[^’]*’", "'X'", s)
+    return re.sub(r"\d+", "N", s)[:160]
+
+
+def first_diff(a, b):
+    la, lb = a.split("\n"), b.split("\n")
+    for i in range(max(len(la), len(lb))):
+        x = la[i] if i < len(la) else "<end of output>"
+        y = lb[i] if i < len(lb) else "<end of output>"
+        if x != y:
+            return f"line {i + 1}: vm={x[:100]!r} native={y[:100]!r}"
+    return "?"
+
+
+def compile_cpp(env, cpp_path, text):
+    """-> (binary path or None, first error line). Cached by content hash."""
+    key = sha1(text, env.hdr_hash)
+    bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
+    if os.path.exists(bin_):
+        return bin_, ""
+    if os.path.exists(errf):
+        return None, open(errf).read()
+    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", bin_ + ".tmp",
+            "-no-pie", "-rdynamic", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+    if r.returncode == 0:
+        os.replace(bin_ + ".tmp", bin_)
+        return bin_, ""
+    lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
+    first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
+    first = re.sub(r"^\S+?:\d+:\d+: ", "", first)
+    open(errf, "w").write(first)
+    return None, first
+
+
+def check(env, path, is_module):
+    rec = {"path": path, "class": None, "reason": "", "detail": ""}
+    if is_module:
+        rec["class"] = "module"
+        return rec
+    src = open(path, encoding="utf-8", errors="replace").read()
+    if re.search(r"^~ needs:", src, re.M):
+        return skip(rec, "needs a library that is not installed")
+    if re.search(r"\binput\s*\(", src):
+        return skip(rec, "reads stdin")
+    name = os.path.basename(path)
+    sdir = os.path.dirname(os.path.abspath(path))
+    cleanup = []
+    try:
+        sb = sandbox(env, sdir); cleanup.append(sb)
+        t0 = time.time()
+        vrc, vout, verr = run([env.ymm, name], sb)
+        rec["vm_seconds"] = round(time.time() - t0, 2)
+        if vrc is None:
+            return skip(rec, "VM timeout")
+        if "is not installed" in verr:
+            return skip(rec, "library not installed")
+        vout = norm_out(vout)
+        vh = err_header(verr)
+        # emit the C++ (in a sandbox: the transpiler may look at imported files)
+        h = sha1(os.path.abspath(path))[:12]
+        cpp = os.path.join(env.scratch, "cpp", h + ".cpp")
+        if os.path.exists(cpp):
+            os.remove(cpp)
+        sb2 = sandbox(env, sdir); cleanup.append(sb2)
+        erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
+        if erc != 0:
+            plain = re.sub(r"\x1b\[[0-9;]*m", "", eerr)
+            cons = re.findall(r"cannot transpile (.*)", plain)
+            if cons:
+                rec["class"] = "unsupported"
+                rec["reasons"] = sorted({generalize(c) for c in cons})
+                rec["examples"] = cons[:3]
+                rec["reason"] = rec["reasons"][0]
+                return rec
+            th = err_header(eerr)
+            if th and vh and th[0] == vh[0] and th[1] == vh[1] and vout == "" and vrc != 0:
+                rec["class"], rec["reason"] = "pass", "same compile-time error"
+                return rec
+            rec["class"], rec["reason"] = "runtime_diff", "transpile failed: " + (f"{th[0]}: {th[1]}" if th else plain.strip()[:120])
+            rec["detail"] = f"vm rc={vrc} header={vh}"
+            return rec
+        text = open(cpp, encoding="utf-8", errors="replace").read()
+        bin_, cerr = compile_cpp(env, cpp, text)
+        if bin_ is None:
+            rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
+            return rec
+        sb3 = sandbox(env, sdir); cleanup.append(sb3)
+        nrc, nout, nerr = run([bin_], sb3)
+        if nrc is None:
+            rec["class"], rec["reason"] = "timeout", "native timeout (VM finished in %ss)" % rec["vm_seconds"]
+            return rec
+        if nrc < 0 or nrc >= 128:
+            rec["class"], rec["reason"] = "native_crash", f"signal/exit {nrc}"
+            rec["detail"] = nerr.strip()[:200]
+            return rec
+        nout = norm_out(nout)
+        nh = err_header(nerr)
+        problem = None
+        if nout != vout:
+            problem = first_diff(vout, nout)
+        elif nrc != vrc:
+            problem = f"exit status vm={vrc} native={nrc}"
+        elif vrc != 0 and vh and nh != vh:
+            problem = f"error vm={vh} native={nh}"
+        if problem is None:
+            rec["class"] = "pass"
+            return rec
+        # a program whose own output changes between two VM runs (time, random) is not comparable
+        sb4 = sandbox(env, sdir); cleanup.append(sb4)
+        vrc2, vout2, _ = run([env.ymm, name], sb4)
+        if vrc2 is None or norm_out(vout2) != vout or vrc2 != vrc:
+            return skip(rec, "VM output not deterministic")
+        if nh and not vh:
+            why = f"native raised {nh[0]}: {generalize(nh[1])}"
+        elif problem.startswith("line"):
+            why = "output differs: " + re.sub(r"\d+", "N", problem.split(": ", 1)[1])[:110]
+        else:
+            why = generalize(problem)
+        rec["class"], rec["reason"] = "runtime_diff", why
+        rec["detail"] = problem
+        return rec
+    except Exception as ex:  # keep going: one broken program must not stop the run
+        rec["class"], rec["reason"], rec["detail"] = "vm_skip", "checker error", repr(ex)
+        return rec
+    finally:
+        for d in cleanup:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def skip(rec, why):
+    rec["class"], rec["reason"] = "vm_skip", why
+    return rec
+
+
+def find_programs(paths):
+    progs = []
+    for p in paths:
+        if os.path.isdir(p):
+            for root, dirs, files in os.walk(p):
+                dirs.sort()
+                progs += [os.path.join(root, f) for f in sorted(files) if f.endswith(".ymm")]
+        elif p.endswith(".ymm"):
+            progs.append(p)
+    return progs
+
+
+IMPORT = re.compile(r'^\s*(?:import|from)\b[^\n"]*"([^"\n]+\.ymm)"', re.M)
+
+
+def find_modules(progs):
+    """Files with no `main` that another program imports by path."""
+    imported = set()
+    for p in progs:
+        try:
+            src = open(p, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        for m in IMPORT.finditer(src):
+            imported.add(os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(p)), m.group(1))))
+    mods = set()
+    for p in progs:
+        if os.path.normpath(os.path.abspath(p)) in imported and not re.search(r"function\s+main\b", open(p, encoding="utf-8", errors="replace").read()):
+            mods.add(p)
+    return mods
+
+
+def top(counter, examples, n=40):
+    rows = []
+    for k, c in counter.most_common(n):
+        rows.append((c, k, examples[k]))
+    return rows
+
+
+def report(recs, elapsed):
+    counted = [r for r in recs if r["class"] != "module"]
+    cnt = collections.Counter(r["class"] for r in counted)
+    out = [f"programs counted: {len(counted)} (modules not counted: {len(recs) - len(counted)}), wall time {elapsed:.0f}s", "",
+           "| class | programs |", "|---|---:|"]
+    out += [f"| {c} | {cnt.get(c, 0)} |" for c in CLASSES]
+    # per top-level folder
+    byroot = collections.defaultdict(collections.Counter)
+    for r in counted:
+        parts = r["path"].split(os.sep)
+        key = next((x for x in parts if re.fullmatch(r"ch\d+\w*|example programs", x)), parts[-2] if len(parts) > 1 else ".")
+        byroot[key][r["class"]] += 1
+    out += ["", "| folder | " + " | ".join(CLASSES) + " |", "|---|" + "---:|" * len(CLASSES)]
+    for k in sorted(byroot):
+        out.append(f"| {k} | " + " | ".join(str(byroot[k].get(c, 0)) for c in CLASSES) + " |")
+    for cls, title in (("unsupported", "unsupported (programs containing the construct / programs blocked by it alone)"),
+                       ("cpp_error", "cpp_error (first compiler error)"), ("runtime_diff", "runtime_diff"),
+                       ("native_crash", "native_crash"), ("vm_skip", "vm_skip")):
+        c, ex, sole = collections.Counter(), {}, collections.Counter()
+        for r in counted:
+            if r["class"] != cls:
+                continue
+            rs = r.get("reasons") or [r["reason"]]
+            for x in rs:
+                c[x] += 1
+                ex.setdefault(x, r["path"])
+                if len(rs) == 1:
+                    sole[x] += 1
+        if not c:
+            continue
+        out += ["", f"### {title}: top {min(40, len(c))} of {len(c)} reasons", "", "| programs | alone | reason | example |", "|---:|---:|---|---|"]
+        for n_, k, e in top(c, ex):
+            out.append(f"| {n_} | {sole[k]} | {k.replace('|', '/')} | {e} |")
+    return "\n".join(out)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("paths", nargs="+")
+    ap.add_argument("--ymm", required=True)
+    ap.add_argument("-j", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("--scratch", default=None, help="default: <repo>/build/transpile_check")
+    ap.add_argument("--json", default=None)
+    ap.add_argument("--md", default=None)
+    ap.add_argument("--strict", action="store_true")
+    a = ap.parse_args()
+    env = Env(a.ymm, a.scratch or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
+    t0 = time.time()
+    env.ensure_pch()
+    progs = find_programs(a.paths)
+    mods = find_modules(progs)
+    with cf.ThreadPoolExecutor(a.j) as ex:
+        recs = list(ex.map(lambda p: check(env, p, p in mods), progs))
+    rep = report(recs, time.time() - t0)
+    print(rep)
+    if a.md:
+        open(a.md, "w").write(rep + "\n")
+    if a.json:
+        cnt = collections.Counter(r["class"] for r in recs)
+        json.dump({"summary": dict(cnt), "programs": recs}, open(a.json, "w"), indent=1)
+    bad = [r for r in recs if r["class"] not in ("pass", "module")]
+    if a.strict:
+        for r in bad:
+            print(f"NOT PASSING {r['class']}: {r['path']}: {r['reason']} {r['detail'][:200]}", file=sys.stderr)
+        sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

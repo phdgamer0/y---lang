@@ -23,6 +23,7 @@ static void printUsage(std::ostream &out) {
 		 << "       ymm file.ymm [args...]       run a program\n"
 		 << "       ymm -c file.ymm              compile to file.ymc (in the current directory)\n"
 		 << "       ymm -c -h file.ymm           compile to the readable file.yb\n"
+		 << "       ymm --emit-cpp file.ymm [-o out.cpp]   write the C++ only, do not compile\n"
 		 << "       ymm -t file.ymm              transpile to C++ and build a native executable\n"
 		 << "       ymm file.ymc|file.yb         run a compiled program\n"
 		 << "       ymm fix file.ymm             apply the suggestions of the diagnostics to the file\n"
@@ -225,6 +226,8 @@ int main(int argc, char *argv[]) {
 	bool compileOnly = false;
 	bool humanReadable = false;
 	bool transpileToCpp = false;
+	bool emitOnly = false; // --emit-cpp: write the C++ and stop
+	std::string emitPath;
 	std::vector<std::string> scriptArgs;
 
 	// flags only before the script path; everything after it belongs to the script
@@ -244,6 +247,10 @@ int main(int argc, char *argv[]) {
 			humanReadable = true;
 		} else if (scriptArgs.empty() && (arg == "-t" || arg == "--transpile")) {
 			transpileToCpp = true;
+		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
+			transpileToCpp = emitOnly = true;
+		} else if (emitOnly && arg == "-o" && i + 1 < argc) { // may follow the file name
+			emitPath = argv[++i];
 		} else if (scriptArgs.empty() && arg.size() > 1 && arg[0] == '-') {
 			std::cerr << "FATAL ERROR: unknown option '" << arg << "' (ymm --help lists the options)\n";
 			return 1;
@@ -476,6 +483,15 @@ int main(int argc, char *argv[]) {
 				return 1;
 			}
 			std::string cppOut = transpiler.finalize(p.stem().string());
+			if (emitOnly) {
+				std::ofstream out(emitPath.empty() ? (p.parent_path() / (p.stem().string() + ".cpp")).string() : emitPath, std::ios::binary);
+				out << cppOut;
+				if (!out) {
+					std::cerr << "FATAL ERROR: cannot write the C++ output file\n";
+					return 1;
+				}
+				return 0;
+			}
 			std::filesystem::path outCpp = p.parent_path() / (p.stem().string() + ".cpp");
 			std::filesystem::path outBinPath = p.parent_path() / p.stem();
 			if (std::filesystem::is_directory(outBinPath)) {
