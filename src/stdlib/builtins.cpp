@@ -67,7 +67,7 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 	string body;
 	if (!isInt && !isFloat) { // text (and anything else that prints as text)
 		if (type != 0 && type != 's')
-			bad(string("format code '") + type + "' needs a number, not a " + (v.type == ValueType::STRING ? "string" : "non-number value"));
+			bad(string("format code '") + type + "' needs a number, not " + (v.type == ValueType::STRING ? string("a string") : v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"));
 		if (sign != '-' || group || alt || zero)
 			bad("sign, '#', '0' and ',' only apply to numbers");
 		body = v.type == ValueType::STRING ? v.asString() : valueToString(v);
@@ -408,9 +408,7 @@ void Interpreter::registerBuiltins() {
 		false);
 	// ======== CONSTRUCTOR ========
 	env->set("range", Value::Native([this](const vector<Value> &args, int l, int c) {
-		checkArgs("range", args, 0, 3, l, c);
-		if (args.empty())
-			return Value::Range(0, 0, 1, false, false, false);
+		checkArgs("range", args, 1, 3, l, c);
 		std::vector<Value> safeArgs = args;
 		if (args.size() == 1) {
 			auto mRes = [this](MethodCallExpr *m) {
@@ -429,6 +427,7 @@ void Interpreter::registerBuiltins() {
 		for (const auto &a : safeArgs)
 			if (a.type != ValueType::INT && a.type != ValueType::FLOAT && a.type != ValueType::BOOL && a.type != ValueType::BIGINT)
 				throw TypeError("range() arguments must be numbers, got " + std::string(typeName(a.type)) + "()", l, c);
+		checkRangeBounds(safeArgs[0], safeArgs.size() > 1 ? safeArgs[1] : safeArgs[0], safeArgs.size() > 2 ? safeArgs[2] : safeArgs[0], l, c);
 		double start = 0, end = 0, step = 1;
 		bool isFloat = false;
 		auto checkFloat = [&](const Value &v) {
@@ -864,7 +863,7 @@ void Interpreter::registerBuiltins() {
 				break;
 			}
 			default:
-				throw TypeError("sum() encountered non-numeric type: " + valueToString(v), l, c);
+				throw TypeError("sum() encountered non-numeric type: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), l, c);
 			}
 		};
 		for (const auto &arg : args)

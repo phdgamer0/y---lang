@@ -1,0 +1,22 @@
+define function main(): {
+   let x = [1, 2, 3]
+   let big = 10 ** 20
+   try: { println(x[big]) } catch IndexError as e do: { println(e.message) }
+   try: { println("abc"[2 ** 64 + 2]) } catch IndexError as e do: { println(e.message) }
+   try: { x[big] = 1 } catch IndexError as e do: { println(e.message) }
+   try: { println(big..big + 3) } catch OverflowError as e do: { println(e.message) }
+   try: { println(range(big)) } catch OverflowError as e do: { println(e.message) }
+   try: { for i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println(e.message) }
+   try: { println("a".."c") } catch TypeError as e do: { println(e.message) }
+   try: { println(range()) } catch MissingArgumentError as e do: { println(e.message) }
+   println(!!(10 ** 30), !!5)
+   println(f"{12}"[0], f"{12}"[1])
+   try: { println(5 >> 1.0) } catch TypeError as e do: { println(e.message) }
+   try: { println(5 && "a") } catch TypeError as e do: { println(e.message) }
+   try: { println("a" * big) } catch TypeError as e do: { println(e.message) }
+   try: { println(sum(["a"])) } catch TypeError as e do: { println(e.message) }
+   println(abs(true), abs(-3))
+   try: { println(f"{true:d}") } catch FormatError as e do: { println(e.message) }
+   let n = 5
+   try: { println(n()) } catch NotCallableError as e do: { println(e.message) }
+}

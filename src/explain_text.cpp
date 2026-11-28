@@ -425,7 +425,7 @@ Example:
         println(n(2))
     }
 
-ymm says: Object is not callable
+ymm says: Object is not callable: int()
 
 How to fix:
 Remove the call parentheses, or store a function in the variable. A variable holds a
@@ -1698,7 +1698,9 @@ False alarm: A body that calls a function can change a global variable; ymm assu
 may and stays silent when the switch value is global or contains a call.
 )TXT"},
 		{"duplicate-definition", R"TXT(One function (with the same parameters) or one class is defined twice at top level. The
-program is rejected with an error; functions with different parameter lists are
+program is rejected with an error for a function; a repeated class is a warning, and
+the program then stops with a NameError ("Cannot redefine class") when it reaches
+the second definition. Functions with different parameter lists are
 overloads, and are fine. Two `main` functions are also reported.
 
 Example:

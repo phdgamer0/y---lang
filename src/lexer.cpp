@@ -464,6 +464,16 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 					num += code[i++];
 					col++;
 				}
+				if (i < code.size() && isalnum((unsigned char)code[i])) { // `0b102`, `0o8`: one error naming the bad digit, not a cascade
+					lexErrors.push_back(SyntaxError(string("invalid digit '") + code[i] + "' in number literal '0" + kind + "'", line, col)
+												  .help(base == 2 ? "a binary literal uses only 0 and 1" : base == 8 ? "an octal literal uses only 0 to 7" : "a hex literal uses 0-9 and a-f"));
+					while (i < code.size() && isalnum((unsigned char)code[i])) {
+						i++;
+						col++;
+					}
+					tokens.push_back({TokenType::NUMBER, "0", line, startCol});
+					continue;
+				}
 				if (num.empty()) {
 					lexErrors.push_back(SyntaxError(string("number literal '0") + kind + "' has no digits", line, startCol)
 												  .help(string("write at least one digit after 0") + kind));

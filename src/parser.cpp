@@ -495,6 +495,10 @@ Expr *Parser::parseFString() {
 					j = k + 1;
 					continue;
 				}
+				if (cj == '~' && specAt < 0) { // (in a format spec '~' is an ordinary fill character)
+					auto pp = posAt(j);
+					throw SyntaxError("'~' starts a comment and cannot be used inside an f-string field", pp.first, pp.second);
+				}
 				if (cj == '(' || cj == '[' || cj == '{')
 					depth++;
 				else if (cj == ')' || cj == ']' || cj == '}') {
@@ -528,7 +532,14 @@ Expr *Parser::parseFString() {
 					tk.col += base.second - 1;
 			}
 			Parser subParser(subTokens);
-			Expr *e = subParser.parseExpr();
+			Expr *e = nullptr;
+			try {
+				e = subParser.parseExpr();
+			} catch (SyntaxError &err) { // the sub-parser's end is the end of the field, not of the file
+				if (err.label == "found end of file")
+					err.label = "found the end of the {} field";
+				throw;
+			}
 			if (!subParser.isAtEnd()) {
 				Token &bad = subParser.peek();
 				throw SyntaxError("Unexpected '" + bad.value + "' in f-string expression",
@@ -733,9 +744,8 @@ Expr *Parser::parsePrimary() {
 			return new OmitExpr(tokens[pos - 1].line, tokens[pos - 1].col);
 		}
 		if (match(TokenType::FSTRING)) {
-			return parseFString();
-		}
-		if (match(TokenType::NUMBER)) {
+			expr = parseFString();
+		} else if (match(TokenType::NUMBER)) {
 			string v = tokens[pos - 1].value;
 			bool isFloat = v.find_first_of(".eE") != string::npos;
 			double parsedVal = 0.0;
@@ -1181,6 +1191,8 @@ Stmt *Parser::parseStmt() {
 		if (!isReplMode && scopeDepth == 0 && classDepth == 0 && !isAtEnd()) {
 			TokenType t = peek().type;
 			if (t != TokenType::IMPORT && t != TokenType::LET && t != TokenType::DEFINE && t != TokenType::CLASS) {
+				if (t == TokenType::RBRACE)
+					error("Unmatched '}': no block is open here; remove it");
 				string hint;
 				if (t == TokenType::FROM)
 					hint = " (to import names write 'import Sin, Cos from Math')";
@@ -1239,6 +1251,11 @@ Stmt *Parser::parseStmt() {
 		if (match(TokenType::IMPORT)) {
 			Token t = tokens[pos - 1];
 			vector<string> symbols;
+			auto noAs = [&]() {
+				if (peek().type == TokenType::IDENTIFIER && peek().value == "as" && peek().line == tokens[pos - 1].line)
+					throw SyntaxError("'as' is not part of the import syntax: a module cannot be renamed", peek().line, peek().col)
+						.help("import it as it is (`import Math`, `import \"file.ymm\"`) or pick names with `import Sin from Math`");
+			};
 			if (peek().type == TokenType::IDENTIFIER || peek().type == TokenType::STAR) {
 				string firstWord = advance().value;
 				if (peek().type == TokenType::COMMA ||
@@ -1256,12 +1273,15 @@ Stmt *Parser::parseStmt() {
 						consume(TokenType::IDENTIFIER, "Expected library name");
 						libName = tokens[pos - 1].value;
 					}
+					noAs();
 					return setPos(new ImportStmt(libName, symbols), t);
 				}
 				if (peek().type == TokenType::COLON)
 					throw SyntaxError("Expected 'from' after the imported names (write `import Name from " + firstWord + "`)", peek().line, peek().col);
+				noAs();
 				return setPos(new ImportStmt(firstWord, {}), t);
 			} else if (match(TokenType::STRING)) {
+				noAs();
 				return setPos(new ImportStmt(tokens[pos - 1].value, {}), t);
 			} else
 				throw SyntaxError("Expected library name or identifier after 'import'", t.line, t.col);

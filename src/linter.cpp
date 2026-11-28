@@ -36,6 +36,7 @@ struct Linter {
 		bool isFunc = false; // nested functions stay callable from other nested functions (and themselves)
 		bool isLet = false;	// declared by a `let` statement (a second one in the same scope is a redeclaration)
 		bool isParam = false, isConst = false, isLoopVar = false;
+		bool isArg = false; // a parameter of the function being checked (isParam is only set when unused parameters are reported)
 		int seq = 0; // declaration order, for deterministic reports
 	};
 	int declSeq = 0;
@@ -67,8 +68,11 @@ struct Linter {
 			warn("shadowed-builtin", "'" + name + "' hides the built-in of the same name", line, col,
 				"rename it; while it exists, calls to the built-in '" + name + "' reach this variable instead", "", name);
 		if (isLet && line > 0) {
-			bool again = scopes.empty() ? !letGlobals.insert(name).second : scopes.back().count(name) && scopes.back()[name].isLet;
-			if (again)
+			bool again = scopes.empty() ? !letGlobals.insert(name).second : scopes.back().count(name) && (scopes.back()[name].isLet || scopes.back()[name].isArg);
+			if (again && !scopes.empty() && scopes.back()[name].isArg)
+				warn("redeclared-variable", "'" + name + "' is declared again in the same scope", line, col,
+					"'" + name + "' is already a parameter; assign with `" + name + " = ...` instead, or use another name", "", name);
+			else if (again)
 				warn("redeclared-variable", "'" + name + "' is declared again in the same scope", line, col,
 					"the second `let` replaces the first; assign with `" + name + " = ...` instead, or use another name", "", name);
 		}
@@ -548,6 +552,8 @@ struct Linter {
 					warn("negative-step-range", "this range is empty", e->line > 0 ? e->line : r->start->line, e->line > 0 ? e->col : r->start->col,
 						a == z ? "an exclusive range with equal bounds is always empty; use " + targetText(r->start) + "..." + targetText(r->end) + " to include the value"
 								 : "a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + targetText(r->end) + ", -1)");
+				if (a > z && r->endInclusive && z == std::floor(z)) // range() excludes its end: step one past it to keep the inclusive end
+					out.back().helps.back() = "a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + std::to_string((long long)z - 1) + ", -1)";
 			}
 			expr(r->start);
 			expr(r->end);
@@ -635,8 +641,15 @@ struct Linter {
 				break;
 			}
 		}
-		if (scoped)
+		if (scoped) {
+			if (scopes.size() > 1) // a function defined in a nested block stays callable in the enclosing one at run time
+				for (auto &kv : scopes.back())
+					if (kv.second.isFunc && !scopes[scopes.size() - 2].count(kv.first)) {
+						scopes[scopes.size() - 2][kv.first] = kv.second;
+						scopes[scopes.size() - 2][kv.first].report = false;
+					}
 			popScope();
+		}
 	}
 	void function(const std::vector<ParamSpec> &params, const std::vector<Stmt *> &body, int line, int col) {
 		// functions and lambdas see globals, not the locals of the function around them (no closures)
@@ -654,6 +667,7 @@ struct Linter {
 			declare(p.name, line, col, false, true);
 			auto d = scopes.back().find(p.name);
 			if (d != scopes.back().end()) {
+				d->second.isArg = true;
 				d->second.isParam = report && !p.isVariadic && !p.isKwargs;
 				d->second.isConst = p.isConst && p.mode != CopyMode::REF;
 				d->second.isRef = p.mode == CopyMode::REF; // writing through an @ parameter is its purpose
@@ -684,9 +698,23 @@ struct Linter {
 			warn("empty-block", string("this ") + what + " has an empty body", line, col,
 				"it does nothing; write the body, or remove the statement", "", what);
 	}
+	// 1 / 0 for a literal that is always truthy / falsy (bool, number, string, list), -1 otherwise
+	int constTruth(Expr *c) {
+		if (!c)
+			return -1;
+		if (c->type == ExprType::BOOL)
+			return static_cast<BoolExpr *>(c)->value;
+		if (c->type == ExprType::NUMBER)
+			return static_cast<NumberExpr *>(c)->val != 0;
+		if (c->type == ExprType::STRING)
+			return !static_cast<StringExpr *>(c)->val.empty();
+		if (c->type == ExprType::LIST)
+			return !static_cast<ListExpr *>(c)->elements.empty();
+		return -1;
+	}
 	void condition(Expr *c, const char *keyword, bool otherBranches = true) {
-		if (c && (c->type == ExprType::BOOL || c->type == ExprType::NUMBER)) {
-			bool truthy = c->type == ExprType::BOOL ? static_cast<BoolExpr *>(c)->value : static_cast<NumberExpr *>(c)->val != 0;
+		if (int t = constTruth(c); t >= 0) {
+			bool truthy = t == 1;
 			warn("constant-condition", string("this ") + keyword + " condition is always " + (truthy ? "true" : "false"), c->line, c->col,
 				truthy ? (otherBranches ? "the other branches never run; remove the condition or the dead branches" : "the condition does nothing; remove it and keep the body")
 						 : "the body never runs; remove it or fix the condition");
@@ -841,6 +869,8 @@ struct Linter {
 				key = "f " + f->name + (f->name == "main" ? "" : "(" + signature(f) + ")"); // main cannot be overloaded
 			} else if (s->type == StmtType::CLASS)
 				key = "c " + static_cast<ClassStmt *>(s)->name;
+			else if (s->type == StmtType::LET && static_cast<LetStmt *>(s)->name == "main")
+				hasMain = true; // there is a `main`, just not a function: the run-time error says so
 			if (key.empty())
 				continue;
 			auto it = seen.find(key);
@@ -857,6 +887,10 @@ struct Linter {
 			if (isFunc) // the program would stop with a NameError on startup anyway
 				out.back().severity = Severity::Error;
 		}
+		for (Stmt *s : program) // `let f` next to `define function f`: one hides the other and the call fails at run time
+			if (s && s->type == StmtType::LET && funcLine.count(static_cast<LetStmt *>(s)->name) && static_cast<LetStmt *>(s)->name != "main")
+				warn("duplicate-definition", "'" + static_cast<LetStmt *>(s)->name + "' is both a variable and a function", s->line, s->col,
+					"the function is on line " + std::to_string(funcLine[static_cast<LetStmt *>(s)->name]) + "; rename one of them", "", static_cast<LetStmt *>(s)->name);
 		for (Stmt *s : program)
 			if (s && !anchor)
 				anchor = s;
@@ -1049,12 +1083,12 @@ struct Linter {
 		case StmtType::WHILE: {
 			auto w = static_cast<WhileStmt *>(s);
 			Expr *c = w->condition;
-			if (c && ((c->type == ExprType::BOOL && !static_cast<BoolExpr *>(c)->value) || (c->type == ExprType::NUMBER && static_cast<NumberExpr *>(c)->val == 0)))
+			if (constTruth(c) == 0)
 				condition(c, "while");
 			else
 				expr(c);
 			emptyBody(w->body, "while", s->line, s->col);
-			if (c && ((c->type == ExprType::BOOL && static_cast<BoolExpr *>(c)->value) || (c->type == ExprType::NUMBER && static_cast<NumberExpr *>(c)->val != 0)) && !w->body.empty()) {
+			if (constTruth(c) == 1 && !w->body.empty()) {
 				bool leaves = loopLeaves(w->body);
 				if (!leaves)
 					warn("infinite-loop", "this loop never ends", s->line, s->col,
@@ -1066,7 +1100,7 @@ struct Linter {
 		case StmtType::DO_WHILE: {
 			auto w = static_cast<DoWhileStmt *>(s);
 			block(w->body);
-			if (Expr *c = w->condition; c && ((c->type == ExprType::BOOL && static_cast<BoolExpr *>(c)->value) || (c->type == ExprType::NUMBER && static_cast<NumberExpr *>(c)->val != 0)) && !w->body.empty() && !loopLeaves(w->body))
+			if (constTruth(w->condition) == 1 && !w->body.empty() && !loopLeaves(w->body))
 				warn("infinite-loop", "this loop never ends", s->line, s->col,
 					"the condition is always true and the body has no break, return or throw; add a way out");
 			expr(w->condition);
@@ -1319,7 +1353,8 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 				l.fileImport = true;
 			string lib = Linter::libShortName(im->libName);
 			static const std::unordered_set<string> pureModules = {"Math", "Random", "Time", "System", "Os", "Regex", "Serial", "FileStream", "Vector"};
-			if (pureModules.count(im->libName)) { // other modules may be imported for what loading them does
+			bool fileNames = !im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0; // `import f from "x.ymm"`: the names are the point
+			if (pureModules.count(im->libName) || fileNames) { // other modules may be imported for what loading them does
 				bool star = false;
 				for (auto &sym : im->symbols)
 					star = star || sym == "*";

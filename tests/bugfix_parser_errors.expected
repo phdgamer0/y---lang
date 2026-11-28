@@ -105,7 +105,7 @@ error[E0008 SyntaxError]: Expected expression
   --> bugfix_parser_errors.Y:51:21
    |
 51 |    println(f"ok {1 + } here")
-   |                     ^ found end of file
+   |                     ^ found the end of the {} field
 
 error[E0008 SyntaxError]: Single '}' in f-string; write '}}' for a literal brace
   --> bugfix_parser_errors.Y:54:21

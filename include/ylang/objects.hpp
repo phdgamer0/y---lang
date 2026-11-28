@@ -2,6 +2,7 @@
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -800,6 +801,8 @@ inline long long Value::asInt() const {
 		return (long long)fVal;
 	if (type == ValueType::BOOL)
 		return bVal ? 1 : 0;
+	if (type == ValueType::BIGINT) // saturate: a BigInt never fits, so an index with it is out of range
+		return static_cast<BigIntObject *>(ref.get())->isNegative ? LLONG_MIN : LLONG_MAX;
 	return 0;
 }
 inline void *Value::aspInt() const { return adress; }
@@ -1555,6 +1558,7 @@ void printWarning(const LangError &w); // a Warning: thrown if an enclosing try 
 void runExitDestructors(); // program end: __destruct__ of every object still alive, oldest first
 bool warningCaught(const LangError &w); // does a try anywhere on the call stack catch it?
 long long rangeLength(const RangeObject *r);
+void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col); // numbers only, integers up to 2**53
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 // ------------ AST WALKER -------------
 struct Interpreter {

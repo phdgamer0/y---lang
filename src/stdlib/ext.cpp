@@ -125,6 +125,8 @@ void registerExtBuiltins(Interpreter &in) {
 			return v.iVal >= 0 ? v : v.iVal == LLONG_MIN ? BigIntObject::sub(Value::Int(0), v) : Value::Int(-v.iVal);
 		if (v.type == ValueType::BIGINT)
 			return static_cast<BigIntObject *>(v.ref.get())->isNegative ? BigIntObject::sub(Value::Int(0), v) : v;
+		if (v.type == ValueType::BOOL) // a bool is the number 0 / 1 in arithmetic
+			return Value::Int(v.bVal ? 1 : 0);
 		throw TypeError("abs() needs a number, got " + nativeTypeName(v), l, c);
 	});
 	def("round", "x:a, ?digits:i", [](Args a, int l, int c) {
