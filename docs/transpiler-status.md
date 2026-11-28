@@ -151,15 +151,11 @@ built-in error classes, `main(args)`.
 
 | construct | where | message |
 |---|---|---|
-| import of a non-built-in library or a `.ymm` file | T:2525-2530 | `import of 'X' (only built-in modules)` |
-| comprehension with more than one `for`/`if` clause | T:1498 | `a comprehension with more than one \`for\` / \`if\`` |
 | any expression kind without a case (`default:` of `transpileExpr`) | T:1534 | `this expression` |
 | any statement kind without a case | T:2541 | `this statement` |
 
-Not through that channel: a call whose callee is an expression (`f(x)(y)`, `obj.fn(x)` stored in a
-field, etc.) throws `SyntaxError: -t cannot transpile a call on an expression` from inside
-`transpileExpr` (T:996). The user sees a `SyntaxError` header instead of `error[unsupported]`.
-`scripts/transpile_check.py` counts it as `unsupported`.
+Imports of `.ymm` files and installed libraries (loaded through the VM), comprehensions with several clauses and calls on
+expressions are no longer refused (docs/transpiler-log-modules.md, docs/transpiler-log-diffs.md).
 
 ## Silently wrong or missing (found by reading and by the baseline run)
 
