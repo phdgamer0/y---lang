@@ -62,6 +62,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
 	};
+	auto needArgs = [&](size_t lo, size_t hi) { // MissingArgumentError / TooManyArgumentsError for a method that reads args[0..hi)
+		string usage = m->method + "() takes " + (lo == hi ? std::to_string(lo) : std::to_string(lo) + " to " + std::to_string(hi)) + " argument" + (hi == 1 ? "" : "s") + ", got " + std::to_string(m->args.size());
+		if (m->args.size() < lo)
+			throw MissingArgumentError(usage, m->line, m->col);
+		if (m->args.size() > hi)
+			throw TooManyArgumentsError(usage, m->line, m->col);
+	};
 	auto noMethod = [&](const char *kind) {
 		LangError e = AttributeError(string(kind) + "() has no method '" + m->method + "'", m->line, m->col + 1); // m->col is the dot
 		string guess = closestMatch(m->method, methodNames(kind));
@@ -104,7 +111,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	// a Warning must not abort the method: it is printed and the call carries on
 	auto warnAndReturn = [&](const LangError &w) {
 		printWarning(w);
-		return Value::None();
+		return target; // reserve()/resize() hand back the receiver, like the other mutators
 	};
 	auto checkConst = [&]() {
 		if (target.isConst || isConstView) {
@@ -351,7 +358,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			error("reserve() can only bee used on Lists, Sets, Dictionaries and Strings", "TypeError");
 			break;
 		}
-		return Value::None();
+		return target;
 	}
 	//----------------- RESIZE ----------------
 	if (m->method == "resize") {
@@ -387,7 +394,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			break;
 		}
 		}
-		return Value::None();
+		return target;
 	}
 	// ---------------- APPEND ----------------
 	if (m->method == "append") {
@@ -1141,7 +1148,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (auto it = elems.begin(); it != elems.end(); ++it) {
 				if (it->strictEquals(val)) {
 					elems.erase(it);
-					return Value::None();
+					return target;
 				}
 			}
 			error("list.remove(x): x not in list", "ValueError");
@@ -1260,13 +1267,14 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "shuffle") {
 			checkConst();
 			if (elems.empty())
-				return Value::None();
+				return target;
 			static std::random_device rd;
 			static std::mt19937 gen(rd());
 			std::shuffle(elems.begin(), elems.end(), gen);
 			return target;
 		}
 		if (m->method == "sample") {
+			needArgs(1, 1);
 			int k = eval(m->args[0]).asInt();
 			if (k > (int)elems.size())
 				error("Sample larger than population", "ValueError");
@@ -1303,6 +1311,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return target;
 		}
 		if (m->method == "chunk") {
+			needArgs(1, 1);
 			int size = eval(m->args[0]).asInt();
 			if (size <= 0)
 				error("Chunk size must be > 0", "ValueError");
@@ -1320,6 +1329,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::List(chunks);
 		}
 		if (m->method == "rotate") {
+			needArgs(1, 1);
 			checkConst();
 			if (elems.empty())
 				return target;
@@ -1362,6 +1372,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::String(res);
 		}
 		if (m->method == "fill") {
+			needArgs(1, 2);
 			checkConst();
 			Value val = eval(m->args[0]);
 			checkElementWrite(target, val, m->line, m->col);
@@ -1735,6 +1746,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::Float(total / elems.size());
 		}
 		if (m->method == "sample") {
+			needArgs(1, 1);
 			int k = eval(m->args[0]).asInt();
 			if (k > (int)elems.size())
 				error("Sample larger than population", "ValueError");
@@ -1790,7 +1802,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			d->items.clear();
 			++d->gen;
-			return Value::None();
+			return target;
 		}
 		if (m->method == "update") {
 			checkConst();
@@ -1805,7 +1817,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (const auto &[k, v] : otherDict->items) {
 				d->items[k] = v;
 			}
-			return Value::None();
+			return target;
 		}
 		if (m->method == "pop") {
 			checkConst();

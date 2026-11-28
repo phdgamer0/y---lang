@@ -1,0 +1,16 @@
+sample() takes 1 argument, got 0
+chunk() takes 1 argument, got 0
+rotate() takes 1 argument, got 0
+fill() takes 1 to 2 arguments, got 0
+sample() takes 1 argument, got 0
+rotate() takes 1 argument, got 2
+[9, 1, 2, 3, 5, 7] [9, 1, 2, 3, 5, 7] [9, 1, 2, 3, 5, 7] [9, 1, 2, 3, 5, 7]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[0, 0, 0] [0, 0, 0] [0, 0, 0]
+{:} {:}
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+ab ab
+[]
+[2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

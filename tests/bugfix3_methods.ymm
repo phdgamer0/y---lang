@@ -1,0 +1,21 @@
+define function main(): {
+   let l = [3, 1, 2]
+   ~ too few or too many arguments are errors, not crashes
+   try: { l.sample() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { l.chunk() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { l.rotate() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { l.fill() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { (1, 2).sample() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { l.rotate(1, 2) } catch TooManyArgumentsError as e do: { println(e.message) }
+   ~ mutating methods hand back the receiver
+   let m = [1, 2, 2, 3]
+   println(m.remove(2), m.insert(0, 9), m.append(5), m.extend([7]))
+   println(m.reserve(20), m.resize(3), m.fill(0))
+   let d = {"a": 1}
+   println(d.update({"b": 2}), d.clear())
+   let s = "abc"
+   println(s.reserve(30), s.resize(2))
+   let e = []
+   println(e.shuffle())
+   println([3, 1, 2].remove(1).sort())
+}
