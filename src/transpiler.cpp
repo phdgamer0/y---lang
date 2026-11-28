@@ -2601,8 +2601,28 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			} else if (i < ml->specs.size() && ml->specs[i] && !ml->unpack) { // `let a, b: int = 1, 2`: each typed name is checked like a single typed let
 				const auto &sp = ml->specs[i];
 				bool have = val != nullptr;
+				std::string valCode = have ? transpileExpr(val) : "";
+				if (!have) { // `let a: int(7), b: str("s")`: the declared default is the value
+					const TypeSpec *first = sp->alts.empty() ? sp.get() : nullptr;
+					for (auto &alt : sp->alts)
+						if (!first && !alt->defaults.empty())
+							first = alt.get();
+					if (first && !first->defaults.empty() && first->base != ValueType::DICT) {
+						have = true;
+						std::string items;
+						for (Expr *d : first->defaults)
+							items += (items.empty() ? "" : ", ") + std::string("__y_val(") + transpileExpr(d) + ")";
+						switch (first->base) {
+						case ValueType::LIST: valCode = "Value::List(std::vector<Value>{" + items + "})"; break;
+						case ValueType::SET: valCode = "__y_set_lit({" + items + "})"; break;
+						case ValueType::TUPLE: valCode = "Value::Tuple(std::vector<Value>{" + items + "})"; break;
+						case ValueType::VECTOR: valCode = "Value::Vector(std::vector<Value>{" + items + "})"; break;
+						default: valCode = transpileExpr(first->defaults[0]); break;
+						}
+					}
+				}
 				bool lock = have && isLocked;
-				output += "    { Value _tv = " + (have ? "__y_val(" + transpileExpr(val) + ")" : std::string("Value::NoType()")) + "; ";
+				output += "    { Value _tv = " + (have ? "__y_val(" + valCode + ")" : std::string("Value::NoType()")) + "; ";
 				if (have)
 					output += "enforceType(_tv, " + specRef(sp->str()) + ", " + cppStr("'" + name + "'") + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + "); ";
 				output += "current_env->set(" + cppStr(name) + ", _tv, " + (lock ? "true" : "false") + ", false); }\n";
