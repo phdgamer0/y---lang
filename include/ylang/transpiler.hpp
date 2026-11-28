@@ -186,6 +186,7 @@ struct CppTranspiler {
 		return base + "_" + std::to_string(varCounter++);
 	}
 
+	bool posTracking = false; // the program reads an error's `.line` / `.col`: operators, calls and assignments stamp positions (see wantsPosExpr)
 	void prePass(const std::vector<Stmt *> &program);
 	std::string getCppType(ValueType type, CopyMode mode, bool isConst, bool isReturn, bool isRef);
 
