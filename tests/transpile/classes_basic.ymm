@@ -1,0 +1,53 @@
+~ classes: fields, constructors, methods, inheritance, super(), static fields, access control, magic methods
+define class Shape: {
+   #public:
+      let obj.count = 0
+      define function __construct__(name): {
+         let self.name = name
+         obj.count += 1
+      }
+      define function area(): { return 0 }
+      define function describe(): { return f"{self.name} with area {self.area()}" }
+      define function __display__(): { return f"Shape<{self.name}>" }
+   #protected:
+      define function tag(): { return "shape" }
+   #private:
+      define function secret(): { return 42 }
+}
+
+define class Rect: inherits Shape: {
+   #public:
+      define function __construct__(w, h = 2): {
+         super().__construct__("rect")
+         let self.w = w
+         let self.h = h
+         let private self.id := 7
+      }
+      define function area(): { return self.w * self.h }
+      define function kind(): { return self.tag() }
+      define function ident(): { return self.id }
+      define function __plus__(o): { return Rect(self.w + o.w, self.h + o.h) }
+      define function __equals__(o): { return self.area() == o.area() }
+      define function __negative__(): { return Rect(0 - self.w, self.h) }
+   #protected:
+   #private:
+}
+
+define function main(): {
+   let r = Rect(3)
+   let s = Shape("blob")
+   println(r.describe(), s.describe())
+   println(r.kind(), r.ident(), Shape.count)
+   println(r)
+   let t = r + Rect(1, 1)
+   println(t.w, t.h, t.area())
+   println(r == Rect(3), -r.w)
+   println((-r).w)
+   r.w += 4
+   r.h++
+   println(r.w, r.h)
+   try: { println(r.id) } catch AccessError as e do: { println("access:", e.message) }
+   try: { s.secret() } catch AccessError as e do: { println("access:", e.message) }
+   try: { s.nothing } catch AttributeError as e do: { println("attr:", e.message) }
+   try: { Rect() } catch MissingArgumentError as e do: { println("missing:", e.message) }
+}

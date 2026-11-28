@@ -994,6 +994,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		auto call = static_cast<CallExpr *>(e);
 		if (call->callee)
 			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
+		if (call->name == "super") { // the next class in the MRO of the method's object
+			VarExpr selfVar("self"), objVar("obj");
+			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
+			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
+		}
 		auto it = userFunctions.find(call->name);
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;
@@ -1203,7 +1208,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			if (i < call->args.size() - 1)
 				argsStr += ", ";
 		}
-		// For standard function calls
+		// For standard function calls (inside a method a constructor call must see the method's class: private constructors)
+		if (inMethod()) {
+			std::string op = newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col);
+			return "__y_call_in(" + op + ", " + calleeStr + ", {" + argsStr + "})";
+		}
 		return "__y_call(" + calleeStr + ", {" + argsStr + "})";
 	}
 	case ExprType::LAMBDA: {
@@ -1313,7 +1322,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			if (i < mc->args.size() - 1)
 				argsStr += ", ";
 		}
-		return "__y_method_call(\"" + mc->method + "\", " + objStr + ", {" + argsStr + "})";
+		std::string op = newOp("OP_INVOKE", 1 + (int)mc->args.size(), mc->method, std::to_string(mc->args.size()), e->line, e->col);
+		return "__y_invoke(" + op + ", " + objStr + ", {" + argsStr + "})";
 	}
 	case ExprType::INDEX: {
 		auto idx = static_cast<IndexExpr *>(e);
@@ -1355,6 +1365,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				return "[&]() { Value tmp = __y_get(current_env, " + varName + "); __y_assign(current_env, " + varName + ", " + helper + "(tmp, Value::Int(1LL))); return tmp; }()";
 			}
 		}
+		if (incDec->expr->type == ExprType::GET) {
+			auto g = static_cast<GetExpr *>(incDec->expr);
+			std::string op = newOp("OP_INC_PROPERTY", 1, g->name, std::string(incDec->isIncrement ? "1" : "0") + ", " + (incDec->isPrefix ? "1" : "0"), e->line, e->col);
+			return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
+		}
 		return "Value::None() /* Unsupported IncDec expr */";
 	}
 	case ExprType::DICT: {
@@ -1375,6 +1390,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				return "__y_make_ref(current_env, \"" + v->name + "\")";
 			} else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
 				return "__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + "))";
+			} else if (auto g = dynamic_cast<GetExpr *>(o->expr)) { // @obj.field
+				std::string op = newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col);
+				return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
 			}
 		} else if (o->mode == CopyMode::DEEP) {
 			return "deepCopy(__y_val(" + transpileExpr(o->expr) + "))";
@@ -1385,6 +1403,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		auto bin = static_cast<BinExpr *>(e);
 		if (isNativeType(exprType(e, false)))
 			return emitNative(e, false);
+		if (bin->op == TokenType::MINUS && bin->unary) // an object answers with __negative__
+			return "__y_neg(__y_val(" + transpileExpr(bin->right) + "))";
 		if (!bin->left && bin->op == TokenType::NOT) {
 			return "Value::Bool(!__y_is_truthy(" + transpileExpr(bin->right) + "))";
 		}
@@ -1526,9 +1546,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		return s;
 	}
 	case ExprType::GET: {
-		// only the fields of a caught error (`e.message`) exist without classes
 		auto g = static_cast<GetExpr *>(e);
-		return "__y_get_field(__y_val(" + transpileExpr(g->object) + "), " + cppStr(g->name) + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
+		return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
 	}
 	default:
 		unsupportedAt("this expression", e->line, e->col);
@@ -1652,6 +1672,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	switch (s->type) {
 	case StmtType::LET: {
 		auto let = static_cast<LetStmt *>(s);
+		if (let->name.rfind("self.", 0) == 0 || let->name.rfind("obj.", 0) == 0) {
+			transpileFieldLet(let);
+			break;
+		}
 		auto declIt = letDecl.find(s);
 		if (!let->isConst && declIt != letDecl.end() && !nativeScopes.empty() &&
 			 (decls[declIt->second].kind == LocalDecl::NATIVE || decls[declIt->second].kind == LocalDecl::VALUE)) {
@@ -1885,6 +1909,34 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			if (helper)
 				valStr = std::string(helper) + "(__y_get_index(" + baseStr + ", " + idxStr + "), " + valStr + ")";
 			output += "    __y_set_index(" + baseStr + ", " + idxStr + ", " + valStr + ");\n";
+		} else if (assign->target->type == ExprType::GET) {
+			auto g = static_cast<GetExpr *>(assign->target);
+			std::string setOp = newOp("OP_SET_PROPERTY", 2, g->name, std::to_string(assign->lockType ? 8 : 0), s->line, s->col);
+			std::string tmp = getUniqueVar("_o");
+			std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
+			if (assign->op != TokenType::ASSIGN) {
+				// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
+				struct InPlace { TokenType t; const char *iop; const char *plain; };
+				static const InPlace table[] = {
+					{TokenType::PLUS_EQ, "OP_IADD", "PLUS"}, {TokenType::MINUS_EQ, "OP_ISUB", "MINUS"}, {TokenType::STAR_EQ, "OP_IMUL", "STAR"},
+					{TokenType::DIV_EQ, "OP_IDIV", "SLASH"}, {TokenType::FLOOR_DIV_EQ, "OP_IFLOOR_DIV", "FLOOR_DIV"}, {TokenType::MOD_EQ, "OP_IMOD", "MOD"},
+					{TokenType::POW_EQ, "OP_IPOW", "POW"}, {TokenType::BITWISE_AND_EQ, "OP_BITWISE_AND", "BITWISE_AND"}, {TokenType::BITWISE_OR_EQ, "OP_BITWISE_OR", "BITWISE_OR"},
+					{TokenType::BITWISE_XOR_EQ, "OP_BITWISE_XOR", "BITWISE_XOR"}, {TokenType::BITWISE_SHL_EQ, "OP_BITWISE_SHL", "BITWISE_SHL"}, {TokenType::BITWISE_SHR_EQ, "OP_BITWISE_SHR", "BITWISE_SHR"}};
+				const InPlace *ip = nullptr;
+				for (const auto &row : table)
+					if (row.t == assign->op)
+						ip = &row;
+				std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
+				std::string cur = "__y_get_prop(" + getOp + ", " + tmp + ")";
+				if (!ip) { // &= |= ^=: the right side is only evaluated when the field's truthiness asks for it (as the VM compiles them)
+					if (assign->op == TokenType::XOR_EQ)
+						val = "__y_binop(TokenType::XOR, " + cur + ", " + val + ")";
+					else
+						val = "[&]() -> Value { Value _c = " + cur + "; if (" + std::string(assign->op == TokenType::AND_EQ ? "" : "!") + "__y_is_truthy(_c)) return " + val + "; return _c; }()";
+				} else
+					val = std::string("__y_iop(OpCode::") + ip->iop + ", TokenType::" + ip->plain + ", " + cur + ", " + val + ")";
+			}
+			output += "    { Value " + tmp + " = __y_val(" + transpileExpr(g->object) + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
 		}
 		break;
 	}
@@ -2520,7 +2572,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		break;
 	}
 	case StmtType::CLASS:
-		unsupportedAt("class definition", s->line, s->col);
+		transpileClass(static_cast<ClassStmt *>(s));
 		break;
 	case StmtType::IMPORT: {
 		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
@@ -2542,6 +2594,322 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "    // Unimplemented Stmt type: " + to_string((int)s->type) + "\n";
 		break;
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Classes and objects. A class is built at run time as the VM's own ClassObject (see "Classes and objects" in
+// transpiler_runtime.hpp); its methods are C++ functions registered on it, every operation on an object is a
+// __YOp bound to the class whose method contains it.
+// ---------------------------------------------------------------------------
+
+// a static __YOp for one VM instruction at this site; returns its C++ name
+std::string CppTranspiler::newOp(const char *opcode, int nargs, const std::string &name, const std::string &imm, int line, int col, const std::string &spec) {
+	std::string id = "__op" + std::to_string(opCounter++);
+	globalDecls += "static __YOp " + id + "(OpCode::" + opcode + ", " + std::to_string(nargs) + ", " + (name.empty() ? "nullptr" : cppStr(name)) + ", std::vector<uint8_t>{" + imm + "}, " + std::to_string(line) + ", " + std::to_string(col) + ", " + (inMethod() ? classOwner : "nullptr") + ", " + cppStr(spec) + ");\n";
+	return id;
+}
+
+// `let self.x = v` / `let obj.x = v` in a method: declares the field (access, const, locked) and stores the value
+void CppTranspiler::transpileFieldLet(LetStmt *let) {
+	bool isSelf = let->name.rfind("self.", 0) == 0;
+	std::string prop = let->name.substr(isSelf ? 5 : 4);
+	int declAccess = (int)(let->accessExplicit ? let->access : sectionAccess);
+	int flags = declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0) | 16;
+	std::string op = newOp("OP_SET_PROPERTY", 2, prop, std::to_string(flags), let->line, let->col, let->spec ? let->spec->str() : "");
+	VarExpr holder(isSelf ? "self" : "obj");
+	std::string val = let->value ? letValue(let->value, transpileExpr(let->value)) : "Value::NoType()";
+	output += "    __y_set_prop(" + op + ", __y_val(" + transpileExpr(&holder) + "), __y_val(" + val + "));\n";
+}
+
+// the C++ function of one method, and the expression that makes its FunctionObject
+std::string CppTranspiler::transpileMethod(const std::string &className, FuncStmt *f, int access, const std::vector<Stmt *> &fieldInits) {
+	(void)access;
+	std::vector<ParamSpec> params;
+	params.push_back({"self", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+	params.push_back({"obj", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+	for (const auto &p : f->params)
+		params.push_back(p);
+	std::vector<Stmt *> body = fieldInits;
+	body.insert(body.end(), f->body.begin(), f->body.end());
+	std::string safe = f->name;
+	for (char &ch : safe)
+		if (!isalnum((unsigned char)ch))
+			ch = '_';
+	std::string cppName = "m_" + className + "_" + safe + "_" + std::to_string(opCounter++);
+	std::string key = className + "::" + f->name + "#" + cppName;
+	FuncStmt syn(key, params, f->defaultRetArgs, body, f->returnType, f->returnsConst, f->isCached, f->returnsRef);
+	UserFunctionInfo info;
+	info.name = key;
+	info.cppName = cppName;
+	info.returnTypeStr = "Value"; // the VM checks and converts the result (OP_RETURN of the method's FunctionObject)
+	info.returnType = f->returnType;
+	info.returnsRef = false;
+	info.returnsConst = false;
+	info.params = params;
+	for (size_t i = 0; i < params.size(); i++) {
+		const auto &p = params[i];
+		if (p.isVariadic)
+			info.variadicIdx = (int)i;
+		if (p.isKwargs)
+			info.kwargsIdx = (int)i;
+		info.paramTypeStrs.push_back((p.isVariadic || p.isKwargs) ? "Value" : getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF));
+	}
+	userFunctions[key] = info;
+
+	std::string paramsStr;
+	for (size_t i = 0; i < params.size(); i++)
+		paramsStr += (i ? ", " : "") + info.paramTypeStrs[i] + " " + params[i].name;
+	userFunctionDecls += "inline auto " + cppName + "(" + paramsStr + ") -> Value;\n";
+
+	// the enclosing code (a class defined inside a function) keeps its analysis and scopes
+	auto savedDecls = decls;
+	auto savedLetDecl = letDecl;
+	auto savedVarDecl = varDecl;
+	auto savedParamDecl = paramDecl;
+	auto savedNativeScopes = std::move(nativeScopes);
+	auto savedConstScopes = std::move(constScopes);
+	auto savedEnvScopes = std::move(envScopeStack);
+	auto savedTries = std::move(tryStack);
+	auto savedLoops = std::move(loopStack);
+	auto savedSwitchLoops = std::move(switchLoops);
+	nativeScopes.clear();
+	constScopes.clear();
+	constScopes.push_back({});
+	envScopeStack.clear();
+	tryStack.clear();
+	loopStack.clear();
+	switchLoops.clear();
+	bool oldReturnsConst = currentFuncReturnsConst, oldReturnsRef = currentFuncReturnsRef;
+	std::string oldNativeReturnType = currentFuncNativeReturnType;
+	Expr *oldDefaultRet = currentFuncDefaultRet;
+	int oldMethodDepth = methodDepth;
+	std::string oldOwner = classOwner;
+	AccessLevel oldSection = sectionAccess;
+
+	analyzeFunction(&syn);
+	funcDepth++;
+	methodDepth = funcDepth;
+	classOwner = "&__cls_" + className;
+	nativeScopes.push_back({});
+	constScopes.push_back({});
+
+	std::string funcDef = "inline auto " + cppName + "(" + paramsStr + ") -> Value {\n";
+	funcDef += "    __y_stack_check();\n";
+	funcDef += "    auto current_env = std::make_shared<Env>();\n";
+	funcDef += "    current_env->parent = y_transpile_globals;\n";
+	for (size_t i = 0; i < params.size(); i++) {
+		const auto &p = params[i];
+		const std::string &pType = info.paramTypeStrs[i];
+		shadowConst(p.name);
+		if (p.isVariadic) {
+			funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, true);\n";
+		} else if (p.isKwargs) {
+			funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, " + (p.isConst ? "true" : "false") + ");\n";
+		} else if (isNativeType(baseCppType(pType)) || baseCppType(pType) == "std::string") {
+			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst};
+		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
+			nativeScopes.back()[p.name] = {"Value", false, false, p.name};
+		} else {
+			bool isLocked = (p.type != ValueType::NOTYPE);
+			if (p.mode == CopyMode::REF) {
+				funcDef += "    if (" + p.name + ".type == ValueType::REFERENCE && " + p.name + ".get_ptr_safe()) {\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", " + p.name + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    } else {\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + p.name + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    }\n";
+			} else {
+				funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+			}
+		}
+	}
+	currentFuncReturnsConst = f->returnsConst;
+	currentFuncReturnsRef = false;
+	currentFuncNativeReturnType = "Value";
+	currentFuncDefaultRet = f->defaultRetArgs.empty() ? nullptr : f->defaultRetArgs[0];
+	std::string savedOutput = output;
+	output = "";
+	sectionAccess = AccessLevel::PUBLIC; // body-level fields of the class already carry their section's access
+	for (auto *st : fieldInits)
+		transpileStmt(st);
+	sectionAccess = (AccessLevel)access;
+	for (auto *st : f->body)
+		transpileStmt(st);
+	if (currentFuncDefaultRet) {
+		ReturnStmt fallOff(nullptr);
+		transpileStmt(&fallOff);
+	} else {
+		output += "    return Value::NoType();\n";
+	}
+	std::string bodyText;
+	for (size_t pos = 0; pos < output.size();) {
+		size_t end = output.find('\n', pos);
+		end = (end == std::string::npos) ? output.size() : end + 1;
+		std::string_view line(output.data() + pos, end - pos);
+		if (line.find("EnvRestorer ") == std::string_view::npos)
+			bodyText += line;
+		pos = end;
+	}
+	if (funcDef.find("current_env->set") == std::string::npos && bodyText.find("current_env") == std::string::npos) {
+		funcDef.erase(funcDef.find("    auto current_env"));
+		funcDef += bodyText;
+	} else {
+		funcDef += output;
+	}
+	funcDef += "}\n\n";
+	userFunctionDefs += funcDef;
+
+	output = savedOutput;
+	funcDepth--;
+	methodDepth = oldMethodDepth;
+	classOwner = oldOwner;
+	sectionAccess = oldSection;
+	nativeScopes = std::move(savedNativeScopes);
+	constScopes = std::move(savedConstScopes);
+	envScopeStack = std::move(savedEnvScopes);
+	tryStack = std::move(savedTries);
+	loopStack = std::move(savedLoops);
+	switchLoops = std::move(savedSwitchLoops);
+	decls = std::move(savedDecls);
+	letDecl = std::move(savedLetDecl);
+	varDecl = std::move(savedVarDecl);
+	paramDecl = std::move(savedParamDecl);
+	currentFuncReturnsConst = oldReturnsConst;
+	currentFuncReturnsRef = oldReturnsRef;
+	currentFuncNativeReturnType = oldNativeReturnType;
+	currentFuncDefaultRet = oldDefaultRet;
+
+	// the FunctionObject: parameters as the VM binds them, and a lambda that calls the C++ body with them
+	std::string specs;
+	std::string call;
+	for (size_t i = 0; i < f->params.size(); i++) {
+		const auto &p = f->params[i];
+		std::string dflt = "nullptr";
+		if (p.defaultValue) { // evaluated by the VM at each call that omits the argument
+			auto sn = std::move(nativeScopes);
+			nativeScopes.clear();
+			funcDepth++;
+			std::string saved = output;
+			dflt = "[]() -> Value { auto current_env = y_transpile_globals; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+			output = saved;
+			funcDepth--;
+			nativeScopes = std::move(sn);
+		}
+		specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
+	}
+	for (size_t i = 0; i < params.size(); i++) {
+		const auto &pType = info.paramTypeStrs[i];
+		std::string a = "_a[" + std::to_string(i) + "]";
+		std::string conv;
+		if (pType == "long long" || pType == "const long long")
+			conv = a + ".asInt()";
+		else if (pType == "double" || pType == "const double")
+			conv = a + ".asFloat()";
+		else if (pType == "bool" || pType == "const bool")
+			conv = a + ".isTruthy()";
+		else if (pType == "std::string" || pType == "const std::string&")
+			conv = a + ".asString()";
+		else if (pType == "long long&" || pType == "const long long&")
+			conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->iVal : const_cast<Value&>(" + a + ").iVal)";
+		else if (pType == "double&" || pType == "const double&")
+			conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->fVal : const_cast<Value&>(" + a + ").fVal)";
+		else if (pType == "bool&" || pType == "const bool&")
+			conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->bVal : const_cast<Value&>(" + a + ").bVal)";
+		else if (pType == "std::string&")
+			conv = "const_cast<Value&>(" + a + ").asString()";
+		else if (pType == "Value&" || pType == "const Value&")
+			conv = "(" + a + ".get_ptr_safe() ? *" + a + ".get_ptr_safe() : const_cast<Value&>(" + a + "))";
+		else
+			conv = a;
+		call += (i ? ", " : "") + conv;
+	}
+	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); })";
+}
+
+void CppTranspiler::transpileClass(ClassStmt *c) {
+	const std::string &cn = c->name;
+	std::string var = "__cls_" + cn;
+	if (globalDecls.find("ClassObject *" + var + " ") == std::string::npos)
+		globalDecls += "static ClassObject *" + var + " = nullptr;\n";
+	std::string line = std::to_string(c->line), col = "0";
+	output += "    { // class " + cn + "\n";
+	std::string parents;
+	for (const auto &p : c->parents)
+		parents += (parents.empty() ? "" : ", ") + std::string("__y_get(current_env, ") + cppStr(p) + ")";
+	output += "    Value __k = __y_class_new(" + cppStr(cn) + ", {" + parents + "}, " + line + ", " + col + ");\n";
+
+	// instance fields (`let self.x` in the class body): declared at class level, initialised by the constructor
+	std::vector<Stmt *> instanceFields;
+	auto collect = [&](const std::vector<Stmt *> &body, AccessLevel access) {
+		for (auto *st : body)
+			if (st->type == StmtType::LET) {
+				auto let = static_cast<LetStmt *>(st);
+				if (let->name.rfind("self.", 0) == 0) {
+					if (!let->accessExplicit) {
+						let->access = access;
+						let->accessExplicit = true;
+					}
+					instanceFields.push_back(let);
+				}
+			}
+	};
+	collect(c->publicBody, AccessLevel::PUBLIC);
+	collect(c->privateBody, AccessLevel::PRIVATE);
+	collect(c->protectedBody, AccessLevel::PROTECTED);
+
+	auto emitField = [&](const std::string &rawName, Expr *value, int flags, const std::shared_ptr<TypeSpec> &spec, int ln) {
+		std::string prop = rawName;
+		bool isInstance = false;
+		if (prop.rfind("self.", 0) == 0) {
+			prop = prop.substr(5);
+			isInstance = true;
+		} else if (prop.rfind("obj.", 0) == 0)
+			prop = prop.substr(4);
+		std::string val = (isInstance || !value) ? "Value::NoType()" : transpileExpr(value);
+		std::string sp = (!isInstance && value && spec) ? spec->str() : "";
+		output += "    __y_class_field(__k, __y_val(" + val + "), " + std::to_string(flags) + ", " + cppStr(prop) + ", " + cppStr(sp) + ", " + std::to_string(ln) + ", 0);\n";
+	};
+	auto body = [&](const std::vector<Stmt *> &stmts, AccessLevel access) {
+		for (auto *st : stmts) {
+			if (st->type == StmtType::FUNC) {
+				auto *fn = static_cast<FuncStmt *>(st);
+				std::vector<Stmt *> inits;
+				if (fn->name == "__construct__")
+					inits = instanceFields;
+				sectionAccess = access;
+				std::string expr = transpileMethod(cn, fn, (int)access, inits);
+				sectionAccess = AccessLevel::PUBLIC;
+				output += "    __y_class_method(__k, " + expr + ", " + std::to_string((int)access) + ", " + std::to_string(st->line) + ", 0);\n";
+			} else if (st->type == StmtType::LET) {
+				auto let = static_cast<LetStmt *>(st);
+				int flags = (int)(let->accessExplicit ? let->access : access) | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0);
+				emitField(let->name, let->value, flags, let->spec, let->line);
+			} else if (st->type == StmtType::MULTI_LET) {
+				auto ml = static_cast<MultiLetStmt *>(st);
+				for (size_t i = 0; i < ml->names.size(); i++) {
+					int flags = (int)(ml->accesses[i] != AccessLevel::PUBLIC ? ml->accesses[i] : access) | (ml->isConsts[i] ? 4 : 0) | (ml->isLocked ? 8 : 0);
+					emitField(ml->names[i], i < ml->values.size() ? ml->values[i] : nullptr, flags, nullptr, ml->line);
+				}
+			}
+		}
+	};
+	body(c->publicBody, AccessLevel::PUBLIC);
+	body(c->privateBody, AccessLevel::PRIVATE);
+	body(c->protectedBody, AccessLevel::PROTECTED);
+	bool ownCtor = false;
+	for (auto *b : {&c->publicBody, &c->privateBody, &c->protectedBody})
+		for (auto *st : *b)
+			if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == "__construct__")
+				ownCtor = true;
+	if (!ownCtor && !instanceFields.empty()) { // no constructor to carry the field declarations: a hidden initialiser runs them
+		FuncStmt init("__fields__", {}, {}, {}, ValueType::NOTYPE, false, false);
+		init.line = c->line;
+		std::string expr = transpileMethod(cn, &init, (int)AccessLevel::PRIVATE, instanceFields);
+		output += "    __y_class_method(__k, " + expr + ", " + std::to_string((int)AccessLevel::PRIVATE) + ", " + line + ", 0);\n";
+	}
+	output += "    " + var + " = static_cast<ClassObject *>(__k.ref.get());\n";
+	output += "    current_env->set(" + cppStr(cn) + ", __k, false, false);\n";
+	output += "    }\n";
+	shadowWithEnv(cn);
 }
 
 std::string CppTranspiler::finalize(const std::string &scriptName) {

@@ -162,6 +162,17 @@ struct CppTranspiler {
 	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
 	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 
+	// Classes and objects (docs/transpiler-status.md, "Classes")
+	std::string classOwner = "nullptr"; // C++ expression: the ClassObject* variable of the class being emitted
+	int methodDepth = 0;					// funcDepth inside the method body; a lambda in it is deeper and has no class
+	int opCounter = 0;
+	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
+	std::string newOp(const char *opcode, int nargs, const std::string &name, const std::string &imm, int line, int col, const std::string &spec = "");
+	bool inMethod() const { return methodDepth > 0 && funcDepth == methodDepth; }
+	void transpileClass(struct ClassStmt *c);
+	std::string transpileMethod(const std::string &className, struct FuncStmt *f, int access, const std::vector<Stmt *> &fieldInits);
+	void transpileFieldLet(struct LetStmt *let);
+
 	// Constant Pooling
 	void generateConstants();
 

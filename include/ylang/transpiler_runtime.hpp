@@ -28,6 +28,24 @@ inline Value __y_val(bool v) { return Value::Bool(v); }
 inline Value __y_val(const std::string& v) { return Value::String(v); }
 inline Value __y_val(const char* v) { return Value::String(std::string(v)); }
 
+// --- Objects in operators ---
+// An object takes part in an operator through its dunder (__plus__, __less__, ...): the VM runs those, so every
+// operator helper of this file reaches the VM instruction through __y_binop (see "Classes and objects" at the end).
+// Plain values still go to EvaluateConstBinary (the macro below routes every later use through __y_binop).
+inline Value __y_obj_binop(TokenType op, const Value &a, const Value &b);
+inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
+    auto isObj = [](const Value &v) {
+        return v.type == ValueType::INSTANCE ||
+               (v.type == ValueType::REFERENCE && v.get_ptr_safe() && v.get_ptr_safe()->type == ValueType::INSTANCE);
+    };
+    if (isObj(a) || isObj(b)) return __y_obj_binop(op, a, b);
+    return EvaluateConstBinary(op, a, b);
+}
+#define EvaluateConstBinary(op, a, b) __y_binop(op, a, b)
+struct __YOp;
+inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
+inline bool __y_obj_truthy(const Value &v);
+
 // --- Generic Template Cast Utility ---
 template <typename Target, typename Source>
 [[nodiscard]] inline constexpr auto __y_as(Source&& val) {
@@ -219,7 +237,7 @@ inline bool __y_is_truthy(bool b) { return b; }
 inline bool __y_is_truthy(long long n) { return n != 0; }
 inline bool __y_is_truthy(double d) { return d != 0.0; }
 inline bool __y_is_truthy(const std::string& s) { return !s.empty(); }
-inline bool __y_is_truthy(const Value& v) { return v.isTruthy(); }
+inline bool __y_is_truthy(const Value& v) { return v.type == ValueType::INSTANCE ? __y_obj_truthy(v) : v.isTruthy(); }
 
 // --- Comparisons ---
 inline bool __y_lt(long long a, long long b) { return a < b; }
@@ -303,7 +321,10 @@ template <typename A, typename B> inline bool __y_eq(const A& a, const B& b) { r
 template <typename A, typename B> inline bool __y_neq(const A& a, const B& b) { return !__y_eq(a, b); }
 
 // --- Strict Equality Helpers ---
-inline bool __y_strict_eq(const Value& a, const Value& b) { return a.strictEquals(b); }
+inline bool __y_strict_eq(const Value& a, const Value& b) {
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
+    return a.strictEquals(b);
+}
 inline bool __y_strict_eq(long long a, long long b) { return a == b; }
 inline bool __y_strict_eq(double a, double b) { return a == b; }
 inline bool __y_strict_eq(bool a, bool b) { return a == b; }
@@ -337,6 +358,7 @@ inline bool __y_strict_neq(const T1& a, const T2& b) {
 
 // --- Membership Helpers ---
 inline bool __y_is_in(const Value& lhs, const Value& rhs) {
+    if (rhs.type == ValueType::INSTANCE) return __y_binop(TokenType::IS_IN, lhs, rhs).isTruthy(); // __has__, else __traverse__
     if (rhs.type == ValueType::STRING) {
         if (lhs.type != ValueType::STRING) return false;
         return rhs.asString().find(lhs.asString()) != std::string::npos;
@@ -681,25 +703,9 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
         while (pos_count < (int)args.size() && args[pos_count].type != ValueType::PAIRED) pos_count++;
         int kw_count = (int)args.size() - pos_count;
         return nf->func(args, pos_count, kw_count);
-    } else if (callee.type == ValueType::CLASS) {
-        auto* cls = static_cast<ClassObject*>(callee.ref.get());
-        Value instance = Value::Instance(callee);
-        ClassObject* owner = nullptr;
-        for (auto* anc : cls->mro) if (anc->methods.count("__construct__")) { owner = anc; break; }
-        if (owner) {
-            Value initMethod = owner->methods["__construct__"].func;
-            if (initMethod.type == ValueType::NATIVE_FUNCTION) {
-                // native constructors (the built-in errors) take (instance, class, args...) like in the VM
-                std::vector<Value> full{instance, callee};
-                full.insert(full.end(), args.begin(), args.end());
-                int pos_count = 0;
-                while (pos_count < (int)full.size() && full[pos_count].type != ValueType::PAIRED) pos_count++;
-                int kw_count = (int)full.size() - pos_count;
-                static_cast<NativeFunctionObject*>(initMethod.ref.get())->func(full, pos_count, kw_count);
-            }
-        }
-        return instance;
     }
+    if (callee.type == ValueType::CLASS || callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
+        return __y_call_vm(callee, args);
     return Value::None();
 }
 
@@ -736,4 +742,304 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
     delete dummyObject;
     for (auto* a : dummyArgs) delete a;
     return result;
+}
+
+// ===================== Classes and objects =====================
+// A transpiled class is the VM's own ClassObject (instances, MRO, access tables, static fields, magic methods all live
+// in libylang_core). Its methods are C++ functions wrapped as FunctionObjects whose chunk only calls the C++ body, so
+// the VM's call machinery binds arguments (defaults, keywords, *args, types, copy modes), checks the return type and
+// runs constructors exactly as for bytecode methods. Every operation on an object (property read/write, method call,
+// super(), constructing, operators) runs the VM's own instruction through a __YOp on a VM taken from a small pool
+// (a VM cannot be re-entered while it has frames; each nested call takes the next one). An op is bound to the class
+// whose method contains it: private/protected checks look at that class, as they do for bytecode.
+
+// one VM from the pool; given back (and wiped) when the lease ends, also by an exception
+struct __YLease {
+    static inline std::vector<std::unique_ptr<VM>> pool;
+    static inline size_t depth = 0;
+    VM *vm;
+    __YLease() {
+        if (depth == pool.size()) {
+            auto v = std::make_unique<VM>();
+            v->globals = transpiled_vm.globals;
+            v->methodResolver = transpiled_vm.methodResolver;
+            v->importResolver = transpiled_vm.importResolver;
+            pool.push_back(std::move(v));
+        }
+        vm = pool[depth++].get();
+    }
+    ~__YLease() {
+        vm->frames.clear();
+        vm->stack.clear();
+        vm->stackLife->kill(0);
+        vm->globalsStack.clear();
+        vm->globals = transpiled_vm.globals;
+        depth--;
+    }
+};
+
+inline Value __y_class_value(ClassObject *c) {
+    Value v;
+    v.type = ValueType::CLASS;
+    v.ref = std::shared_ptr<HeapObject>(c, [](HeapObject *) {});
+    return v;
+}
+inline const Value &__y_any_class() { // what `obj` is for an op that does not use it (never an instance: see callValue)
+    static Value v = Value::Class("");
+    return v;
+}
+
+struct __YOp {
+    OpCode op;
+    int nargs;                  // operands taken from the stack (the callee last for OP_CALL)
+    std::string name;           // name constant that follows the opcode (property / method), if named
+    bool named;
+    std::vector<uint8_t> imm;   // operand bytes after the name
+    std::string spec;           // OP_CHECK_TYPE before the instruction (a declared collection / union type)
+    int line, col;
+    ClassObject **owner;        // class of the method the site is in; null outside a class
+    bool built = false;
+    Value fn;
+    Chunk caller;
+    __YOp(OpCode o, int n, const char *nm = nullptr, std::vector<uint8_t> im = {}, int l = 0, int c = 0, ClassObject **ow = nullptr, const char *sp = "")
+        : op(o), nargs(n), name(nm ? nm : ""), named(nm != nullptr), imm(std::move(im)), spec(sp), line(l), col(c), owner(ow) {}
+    void build() {
+        auto *ch = new Chunk();
+        for (int i = 0; i < nargs; i++) {
+            ch->write(OpCode::OP_GET_LOCAL, line, col);
+            ch->write((uint8_t)(2 + i), line, col);
+        }
+        if (!spec.empty()) {
+            ch->typeSpecs.push_back(parseTypeSpecText(spec));
+            int nameIdx = ch->addConstant(Value::String(name));
+            ch->write(OpCode::OP_CHECK_TYPE, line, col);
+            ch->write((uint8_t)0, line, col);
+            ch->write((uint8_t)nameIdx, line, col);
+        }
+        ch->write(op, line, col);
+        if (named) ch->write((uint8_t)ch->addConstant(Value::String(name)), line, col);
+        for (uint8_t b : imm) ch->write(b, line, col);
+        ch->write(OpCode::OP_RETURN, line, col);
+        std::vector<ParamSpec> ps;
+        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+        auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
+        f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
+        f->owner = owner ? *owner : nullptr;
+        // a NoType result (a field that holds none) must stay NoType: OP_RETURN would make it None
+        auto *keep = new Chunk();
+        keep->write(OpCode::OP_NOTYPE, line, col);
+        keep->write(OpCode::OP_RETURN, line, col);
+        f->defaultRetChunks.push_back(keep);
+        fn.type = ValueType::FUNCTION;
+        fn.ref = std::shared_ptr<HeapObject>(f);
+        caller.write(OpCode::OP_CONSTANT, line, col);
+        caller.write((uint8_t)caller.addConstant(fn), line, col);
+        caller.write(OpCode::OP_CALL, line, col);
+        caller.write((uint8_t)(nargs + 2), line, col);
+        caller.write(OpCode::OP_RETURN, line, col);
+        built = true;
+    }
+    Value run(const Value &self, const Value &objCls, const Value *args, size_t n) {
+        if (!built) build();
+        __YLease lease;
+        VM &vm = *lease.vm;
+        vm.stack.push_back(self);
+        vm.stack.push_back(objCls);
+        for (size_t i = 0; i < n; i++) vm.stack.push_back(args[i]);
+        vm.run(caller);
+        return vm.stack.back();
+    }
+    Value operator()(const Value *args, size_t n) { return run(Value::None(), __y_any_class(), args, n); }
+    Value operator()(const std::vector<Value> &args) { return run(Value::None(), __y_any_class(), args.data(), args.size()); }
+    Value operator()(const Value &a) { return run(Value::None(), __y_any_class(), &a, 1); }
+    Value operator()(const Value &a, const Value &b) { Value v[2] = {a, b}; return run(Value::None(), __y_any_class(), v, 2); }
+};
+
+// operators with an object operand: the VM's instruction, so dunders, fallbacks and errors are the VM's
+inline OpCode __y_opcode_of(TokenType t) {
+    switch (t) {
+    case TokenType::PLUS: return OpCode::OP_ADD;
+    case TokenType::MINUS: return OpCode::OP_SUB;
+    case TokenType::STAR: return OpCode::OP_MUL;
+    case TokenType::SLASH: return OpCode::OP_DIV;
+    case TokenType::FLOOR_DIV: return OpCode::OP_FLOOR_DIV;
+    case TokenType::MOD: return OpCode::OP_MOD;
+    case TokenType::POW: return OpCode::OP_POW;
+    case TokenType::BITWISE_AND: return OpCode::OP_BITWISE_AND;
+    case TokenType::BITWISE_OR: return OpCode::OP_BITWISE_OR;
+    case TokenType::BITWISE_XOR: return OpCode::OP_BITWISE_XOR;
+    case TokenType::BITWISE_SHL: return OpCode::OP_BITWISE_SHL;
+    case TokenType::BITWISE_SHR: return OpCode::OP_BITWISE_SHR;
+    case TokenType::GT: return OpCode::OP_GT;
+    case TokenType::GTE: return OpCode::OP_GTE;
+    case TokenType::LT: return OpCode::OP_LT;
+    case TokenType::LTE: return OpCode::OP_LTE;
+    case TokenType::EQ: return OpCode::OP_EQ;
+    case TokenType::NEQ: return OpCode::OP_NEQ;
+    case TokenType::STRICT_EQ: return OpCode::OP_STRICT_EQ;
+    case TokenType::STRICT_NEQ: return OpCode::OP_STRICT_NEQ;
+    case TokenType::IS: return OpCode::OP_IS;
+    case TokenType::IS_NOT: return OpCode::OP_IS_NOT;
+    case TokenType::IS_IN: return OpCode::OP_IS_IN;
+    case TokenType::IS_NOT_IN: return OpCode::OP_IS_NOT_IN;
+    case TokenType::XOR: return OpCode::OP_XOR;
+    case TokenType::NXOR: return OpCode::OP_NXOR;
+    default: throw InternalError("operator not supported on objects in transpiled code", 0, 0);
+    }
+}
+inline Value __y_obj_binop(TokenType op, const Value &a, const Value &b) {
+    static std::unordered_map<int, __YOp *> ops; // one op per operator, shared by every site
+    auto &slot = ops[(int)op];
+    if (!slot) slot = new __YOp(__y_opcode_of(op), 2);
+    return (*slot)(a, b);
+}
+inline Value __y_unop(OpCode op, const Value &a) {
+    static std::unordered_map<int, __YOp *> ops;
+    auto &slot = ops[(int)op];
+    if (!slot) slot = new __YOp(op, 1);
+    return (*slot)(a);
+}
+inline bool __y_obj_truthy(const Value &v) { return !__y_unop(OpCode::OP_NOT, v).isTruthy(); }
+// == and != are truthiness comparisons for plain values; an object answers with __equals__ / __differs__
+inline bool __y_eq(const Value &a, const Value &b) {
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::EQ, a, b).isTruthy();
+    return __y_is_truthy(a) == __y_is_truthy(b);
+}
+inline bool __y_neq(const Value &a, const Value &b) {
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::NEQ, a, b).isTruthy();
+    return __y_is_truthy(a) != __y_is_truthy(b);
+}
+template <typename B> inline bool __y_eq(const Value &a, const B &b) { return __y_eq(a, __y_val(b)); }
+template <typename A> inline bool __y_eq(const A &a, const Value &b) { return __y_eq(__y_val(a), b); }
+template <typename B> inline bool __y_neq(const Value &a, const B &b) { return __y_neq(a, __y_val(b)); }
+template <typename A> inline bool __y_neq(const A &a, const Value &b) { return __y_neq(__y_val(a), b); }
+
+// --- operations on objects, run through an op bound to its site (see __YOp) ---
+inline Value __y_get_prop(__YOp &op, const Value &obj) { return op(obj); }
+inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) { return op(obj, val); }
+// obj.name(args): objects, classes and super() go to the VM's OP_INVOKE; everything else keeps the built-in method path
+inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
+    const Value &o = (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) ? *obj.get_ptr_safe() : obj;
+    bool viaVm = o.type == ValueType::INSTANCE || o.type == ValueType::SUPER;
+    if (o.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
+        auto *cls = static_cast<ClassObject *>(o.ref.get());
+        auto it = cls->staticFields.find(op.name);
+        viaVm = !(it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION);
+    }
+    if (!viaVm) return __y_method_call(op.name, obj, std::move(args));
+    args.insert(args.begin(), obj);
+    return op(args);
+}
+inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
+// calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
+inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
+    static std::vector<std::unique_ptr<__YOp>> byArity(256);
+    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (site) {
+        std::vector<Value> all = args;
+        all.push_back(callee);
+        return (*site)(all);
+    }
+    auto &slot = byArity[args.size()];
+    if (!slot) slot.reset(new __YOp(OpCode::OP_CALL, (int)args.size() + 1, nullptr, {(uint8_t)args.size()}));
+    std::vector<Value> all = args;
+    all.push_back(callee);
+    return (*slot)(all);
+}
+
+// a call inside a method: same as __y_call, but a class is constructed on behalf of the method's class
+inline Value __y_call_in(__YOp &site, Value callee, const std::vector<Value> &args) {
+    if (callee.type == ValueType::REFERENCE && callee.get_ptr_safe()) callee = *callee.get_ptr_safe();
+    if (callee.type == ValueType::CLASS || callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
+        return __y_call_vm(callee, args, &site);
+    return __y_call(callee, args);
+}
+// `o.f op= v`: an object on the left runs its in-place dunder (__plus_eq__, ...); anything else is the plain operator
+inline Value __y_iop(OpCode inplace, TokenType plain, const Value &a, const Value &b) {
+    if (a.type == ValueType::INSTANCE) {
+        static std::unordered_map<int, __YOp *> ops;
+        auto &slot = ops[(int)inplace];
+        if (!slot) slot = new __YOp(inplace, 2);
+        return (*slot)(a, b);
+    }
+    return __y_binop(plain, a, b);
+}
+inline Value __y_neg(const Value &v) {
+    if (v.type == ValueType::INSTANCE) return __y_unop(OpCode::OP_NEGATE, v);
+    return __y_sub(Value::Int(0), v);
+}
+
+// --- building a class ---
+// one VM instruction that is run once (class construction): [pushes] op bytes
+inline Value __y_run_once(const std::vector<Value> &pushes, OpCode op, const std::function<void(Chunk &)> &operands, int line, int col, const char *spec = nullptr, const char *specName = "") {
+    Chunk ch;
+    for (auto &v : pushes) {
+        ch.write(OpCode::OP_CONSTANT, line, col);
+        ch.write((uint8_t)ch.addConstant(v), line, col);
+    }
+    if (spec && *spec) {
+        ch.typeSpecs.push_back(parseTypeSpecText(spec));
+        ch.write(OpCode::OP_CHECK_TYPE, line, col);
+        ch.write((uint8_t)0, line, col);
+        ch.write((uint8_t)ch.addConstant(Value::String(specName)), line, col);
+    }
+    ch.write(op, line, col);
+    operands(ch);
+    ch.write(OpCode::OP_RETURN, line, col);
+    __YLease lease;
+    lease.vm->run(ch);
+    return lease.vm->stack.back();
+}
+inline Value __y_class_new(const char *name, const std::vector<Value> &parents, int line, int col) {
+    std::vector<Value> pushes = parents;
+    pushes.push_back(Value::String(name));
+    return __y_run_once(pushes, OpCode::OP_CLASS, [&](Chunk &c) { c.write((uint8_t)parents.size(), line, col); }, line, col);
+}
+// a declared (static or instance) field; `value` is NoType for an instance field (only its access and flags are recorded)
+inline void __y_class_field(const Value &cls, const Value &value, int flags, const char *name, const char *spec, int line, int col) {
+    __y_run_once({cls, value}, OpCode::OP_CLASS_FIELD, [&](Chunk &c) {
+        c.write((uint8_t)flags, line, col);
+        c.write((uint8_t)c.addConstant(Value::String(name)), line, col);
+    }, line, col, spec, name);
+}
+inline void __y_class_method(const Value &cls, const Value &fn, int access, int line, int col) {
+    __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
+}
+inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value()> dflt = nullptr, const char *spec = "") {
+    ParamSpec p{name, mode, type, nullptr, nullptr, isConst, isVariadic, isKwargs};
+    if (*spec) p.spec = parseTypeSpecText(spec);
+    if (dflt) { // the default is evaluated by the VM at each call that omits it: a chunk that calls the C++ expression
+        auto *ch = new Chunk();
+        ch->write(OpCode::OP_CONSTANT, 0, 0);
+        ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &, int, int) { return dflt(); })), 0, 0);
+        ch->write(OpCode::OP_CALL, 0, 0);
+        ch->write((uint8_t)0, 0, 0);
+        ch->write(OpCode::OP_RETURN, 0, 0);
+        p.defaultChunk = ch;
+    }
+    return p;
+}
+// the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
+inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
+    std::vector<ParamSpec> all;
+    all.push_back({"self", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+    all.push_back({"obj", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+    for (auto &p : params) all.push_back(p);
+    auto *ch = new Chunk();
+    for (size_t i = 0; i < all.size(); i++) {
+        ch->write(all[i].mode == CopyMode::REF ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0);
+        ch->write((uint8_t)i, 0, 0);
+    }
+    ch->write(OpCode::OP_CONSTANT, 0, 0);
+    ch->write((uint8_t)ch->addConstant(Value::Native(body)), 0, 0);
+    ch->write(OpCode::OP_CALL, 0, 0);
+    ch->write((uint8_t)all.size(), 0, 0);
+    ch->write(OpCode::OP_RETURN, 0, 0);
+    auto *f = new FunctionObject(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
+    if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
+    f->name = name;
+    Value v;
+    v.type = ValueType::FUNCTION;
+    v.ref = std::shared_ptr<HeapObject>(f);
+    return v;
 }
