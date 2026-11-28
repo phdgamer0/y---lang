@@ -1,0 +1,23 @@
+~ deep or self-containing containers raise RecursionError instead of overflowing the C stack; references cannot point at themselves
+define function main(): {
+   let l = []
+   for i in range(100000) do: { l = [l] }
+   let a = [1]
+   a.append(a)
+   let t = (a, 1)
+   try: { println(length(string(l))) } catch RecursionError as _e do: { println("string: RecursionError") }
+   try: { let _d = $l } catch RecursionError as _e do: { println("copy: RecursionError") }
+   try: { println(l < l) } catch RecursionError as _e do: { println("less: RecursionError") }
+   try: { println(a < a) } catch RecursionError as _e do: { println("self less: RecursionError") }
+   try: { println(sum(a)) } catch RecursionError as _e do: { println("sum: RecursionError") }
+   try: { println(t < t) } catch RecursionError as _e do: { println("tuple less: RecursionError") }
+   println(length(l), a)
+   let x = 1
+   try: { x = @x } catch RuntimeError as e do: { println(e.message) }
+   let xs = [1]
+   try: { xs[0] = @xs[0] } catch RuntimeError as e do: { println(e.message) }
+   println(x, xs)
+   try: { [3, 1, 2].sort(5) } catch TypeError as e do: { println(e.message) }
+   try: { [3, 1, 2].sort(false, 7) } catch TypeError as e do: { println(e.message) }
+   try: { list(range(3)).resize(2**40) } catch MemoryError as e do: { println(e.message) }
+}

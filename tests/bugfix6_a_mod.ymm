@@ -1,0 +1,4 @@
+~ module used by bugfix6_a_modvar
+let total = 0
+define function add(n): { total += n return total }
+define function main(): { println("module main") }

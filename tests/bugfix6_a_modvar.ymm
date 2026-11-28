@@ -1,0 +1,7 @@
+~ mod.x reads the module variable's current value (needs the module file next to it)
+import "bugfix6_a_mod.ymm"
+define function main(): {
+   bugfix6_a_mod.add(1)
+   bugfix6_a_mod.add(2)
+   println(bugfix6_a_mod.total, bugfix6_a_mod["total"])
+}

@@ -1,0 +1,37 @@
+warning[W0005 self-comparison]: 'l' is compared with itself
+  --> bugfix6_a_nesting.Y:10:21
+   |
+10 |    try: { println(l < l) } catch RecursionError as _e do: { println("less: RecursionError") }
+   |                     ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'a' is compared with itself
+  --> bugfix6_a_nesting.Y:11:21
+   |
+11 |    try: { println(a < a) } catch RecursionError as _e do: { println("self less: RecursionError") }
+   |                     ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 't' is compared with itself
+  --> bugfix6_a_nesting.Y:13:21
+   |
+13 |    try: { println(t < t) } catch RecursionError as _e do: { println("tuple less: RecursionError") }
+   |                     ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: bugfix6_a_nesting.Y (3 warnings)
+string: RecursionError
+copy: RecursionError
+less: RecursionError
+self less: RecursionError
+sum: RecursionError
+tuple less: RecursionError
+1 [1, <self>]
+A reference cannot refer to the place it is stored in
+A reference cannot refer to the place it is stored in
+1 [1]
+sort() needs a bool for 'reverse_sort', got int()
+sort() needs a bool for 'modify_original', got int()
+List resize too large
+Program finished successfully in X seconds with code 0
+rc=0
