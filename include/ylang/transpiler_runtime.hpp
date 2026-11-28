@@ -502,23 +502,23 @@ inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& nam
     return env->get(name);
 }
 
-inline long long& __y_env_int_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline long long& __y_env_int_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->iVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->iVal;
-    return var.value.iVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::INT) throw TypeError(std::string("Type mismatch for '") + param + "': expected int(), got " + typeSpecName(t.type), 0, 0);
+    return t.iVal;
 }
-inline double& __y_env_float_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline double& __y_env_float_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->fVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->fVal;
-    return var.value.fVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::FLOAT) throw TypeError(std::string("Type mismatch for '") + param + "': expected float(), got " + typeSpecName(t.type), 0, 0);
+    return t.fVal;
 }
-inline bool& __y_env_bool_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline bool& __y_env_bool_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->bVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->bVal;
-    return var.value.bVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::BOOL) throw TypeError(std::string("Type mismatch for '") + param + "': expected bool(), got " + typeSpecName(t.type), 0, 0);
+    return t.bVal;
 }
 inline Value& __y_env_val_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
@@ -1886,6 +1886,18 @@ inline void __y_check_param(const Value &v, ValueType want, const char *name) {
     Value c = v;
     if (!coerceToType(c, want))
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+}
+// `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does
+inline void __y_check_pack(const Value &pack, ValueType want, const char *specText, const char *name) {
+    std::shared_ptr<TypeSpec> sp;
+    if (*specText) sp = parseTypeSpecText(specText);
+    auto one = [&](Value &v) {
+        if (sp) enforceType(v, sp, std::string("'") + name + "'", 0, 0);
+        else if (!coerceToType(v, want))
+            throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+    };
+    if (pack.type == ValueType::TUPLE) for (auto &v : static_cast<TupleObject *>(pack.ref.get())->elements) one(v);
+    else if (pack.type == ValueType::DICT) for (auto &kv : static_cast<DictObject *>(pack.ref.get())->items) one(kv.second);
 }
 // `-> Point`: the value a function returns must fit its declared type
 inline Value __y_ret_spec(Value v, const char *specText, const char *fn) {

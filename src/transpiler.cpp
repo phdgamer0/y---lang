@@ -1553,7 +1553,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 								return transpileExpr(argExpr);
 							return "__y_arg_int(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
 						} else {
-							return "__y_env_int_ref(current_env, \"" + v->name + "\")";
+							return "__y_env_int_ref(current_env, \"" + v->name + "\", " + cppStr(curParamName) + ")";
 						}
 					} else {
 						return "__y_arg_int(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
@@ -1565,7 +1565,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 								return transpileExpr(argExpr);
 							return "__y_arg_float(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
 						} else {
-							return "__y_env_float_ref(current_env, \"" + v->name + "\")";
+							return "__y_env_float_ref(current_env, \"" + v->name + "\", " + cppStr(curParamName) + ")";
 						}
 					} else {
 						return "__y_arg_float(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
@@ -1577,7 +1577,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 								return transpileExpr(argExpr);
 							return "__y_arg_bool(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
 						} else {
-							return "__y_env_bool_ref(current_env, \"" + v->name + "\")";
+							return "__y_env_bool_ref(current_env, \"" + v->name + "\", " + cppStr(curParamName) + ")";
 						}
 					} else {
 						return "__y_arg_bool(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
@@ -3238,7 +3238,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
-				funcDef += "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+				funcDef += std::string(p.type != ValueType::NOTYPE ? "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+		for (const auto &p : info.params) // typed `*args` / `**kwargs`: every element is checked
+			if ((p.isVariadic || p.isKwargs) && (p.type != ValueType::NOTYPE || p.spec))
+				funcDef += "    __y_check_pack(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";
 		funcDef += "    auto current_env = std::make_shared<Env>();\n";
 		funcDef += "    current_env->parent = y_transpile_globals;\n";
 		if (programHasDelete)
