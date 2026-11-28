@@ -264,7 +264,7 @@ void Interpreter::registerBuiltins() {
 				throw ValueError("Cannot convert nan to int", l, c);
 			if (std::isinf(d))
 				throw OverflowError("Cannot convert " + std::string(d < 0 ? "-inf" : "inf") + " to int", l, c);
-			if (d >= (double)LLONG_MIN && d <= (double)LLONG_MAX)
+			if (d >= (double)LLONG_MIN && d < 9223372036854775808.0) // (double)LLONG_MAX is 2**63 itself
 				return Value::Int((long long)d);
 			std::ostringstream ss;
 			ss << std::fixed << std::setprecision(0) << std::abs(d);
@@ -834,6 +834,7 @@ void Interpreter::registerBuiltins() {
 		Value total = Value::Int(0);
 		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
 		std::function<void(const Value &)> add = [&](const Value &v) {
+			NestGuard nestGuard;
 			switch (v.type) {
 			case ValueType::INT:
 			case ValueType::FLOAT:

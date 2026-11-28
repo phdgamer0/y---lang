@@ -88,6 +88,7 @@ Value deepCopy(const Value &v) {
 	return deepCopyImpl(v, memo);
 }
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
+	NestGuard nestGuard;
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
 	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
 	auto element = [&](const Value &x) {
@@ -209,6 +210,7 @@ Value applyCopy(const Value &v, CopyMode mode) {
 
 
 void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect) {
+	NestGuard nestGuard;
 	bool isContainer =
 		(v.type == ValueType::LIST || v.type == ValueType::SET ||
 			v.type == ValueType::VECTOR || v.type == ValueType::DICT);
@@ -587,47 +589,48 @@ void BigIntObject::lshift(int shift) {
 		trim();
 	}
 
+// & | ^ work on two's complement, so a negative operand needs its chunks inverted (+1) first; n chunks is enough for both plus a sign bit
+static std::vector<uint32_t> toTwos(const BigIntObject &x, size_t n) {
+	std::vector<uint32_t> w(n, 0);
+	std::copy(x.chunks.begin(), x.chunks.end(), w.begin());
+	if (x.isNegative) {
+		uint64_t carry = 1;
+		for (auto &c : w) {
+			uint64_t t = (uint64_t)(uint32_t)~c + carry;
+			c = (uint32_t)t;
+			carry = t >> 32;
+		}
+	}
+	return w;
+}
+static BigIntObject fromTwos(std::vector<uint32_t> w) {
+	bool neg = !w.empty() && (w.back() & 0x80000000u);
+	if (neg) {
+		uint64_t carry = 1;
+		for (auto &c : w) {
+			uint64_t t = (uint64_t)(uint32_t)~c + carry;
+			c = (uint32_t)t;
+			carry = t >> 32;
+		}
+	}
+	return BigIntObject(w, neg);
+}
+template <class F> static BigIntObject bitwiseOp(const BigIntObject &a, const BigIntObject &b, F f) {
+	size_t n = std::max(a.chunks.size(), b.chunks.size()) + 1;
+	auto x = toTwos(a, n), y = toTwos(b, n);
+	for (size_t i = 0; i < n; ++i)
+		x[i] = f(x[i], y[i]);
+	return fromTwos(std::move(x));
+}
 BigIntObject BigIntObject::operator&(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a & b;
-		}
-		result.isNegative = isNegative & other.isNegative;
-		result.trim();
-		return result;
-	}
-
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a & b; });
+}
 BigIntObject BigIntObject::operator|(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a | b;
-		}
-		result.isNegative = isNegative | other.isNegative;
-		result.trim();
-		return result;
-	}
-
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a | b; });
+}
 BigIntObject BigIntObject::operator^(const BigIntObject &other) const {
-		BigIntObject result(0);
-		size_t maxLen = std::max(chunks.size(), other.chunks.size());
-		result.chunks.resize(maxLen, 0);
-		for (size_t i = 0; i < maxLen; ++i) {
-			uint32_t a = (i < chunks.size()) ? chunks[i] : (isNegative ? 0xFFFFFFFF : 0);
-			uint32_t b = (i < other.chunks.size()) ? other.chunks[i] : (other.isNegative ? 0xFFFFFFFF : 0);
-			result.chunks[i] = a ^ b;
-		}
-		result.isNegative = isNegative ^ other.isNegative;
-		result.trim();
-		return result;
-	}
+	return bitwiseOp(*this, other, [](uint32_t a, uint32_t b) { return a ^ b; });
+}
 
 BigIntObject BigIntObject::operator<<(long long shift) const {
 		if (shift < 0)
@@ -654,6 +657,13 @@ BigIntObject BigIntObject::operator>>(long long shift) const {
 			return operator<<(-shift);
 		if (shift == 0 || chunks.empty())
 			return *this;
+		if (isNegative) { // floor shift: -((|x| - 1) >> s) - 1
+			BigIntObject m = *this;
+			m.isNegative = false;
+			BigIntObject r = ((m - BigIntObject(1)) >> shift) + BigIntObject(1);
+			r.isNegative = true;
+			return r;
+		}
 		BigIntObject result(0);
 		size_t chunkShift = shift / 32;
 		size_t bitShift = shift % 32;
@@ -1047,6 +1057,18 @@ bool Value::strictEquals(const Value &other) const {
 	return false;
 }
 
+void DictObject::refreshModule(const Value &key) {
+	if (!isModule || key.type != ValueType::STRING)
+		return;
+	auto env = moduleEnv.lock();
+	auto it = items.find(key);
+	if (!env || it == items.end() || !env->vars.count(key.asString()))
+		return;
+	const Var &var = env->vars.at(key.asString());
+	if (!var.isConst && !var.alias && var.value.type != ValueType::REFERENCE)
+		it->second = var.value;
+}
+
 std::size_t ValueHash::operator()(const Value &v) const {
 	// containers hash their contents; past this depth (an object that holds itself) stop descending: equal values still hash alike
 	static thread_local int depth = 0;
@@ -1305,6 +1327,7 @@ static std::string nestedToString(const Value &v, int line, int col) {
 }
 
 std::string valueToString(const Value &v, int line, int col) {
+	NestGuard nestGuard;
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
 	static thread_local std::unordered_set<const HeapObject *> active;
 	const HeapObject *activeKey = nullptr;

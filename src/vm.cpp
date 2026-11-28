@@ -511,6 +511,7 @@ void VM::run(Chunk &chunk) {
 	auto storeLocal = [&](Value &slotVal) {
 		Value newVal = stack.back();
 		if (newVal.type == ValueType::REFERENCE) {
+			checkRefLoop(newVal, &slotVal, line, col);
 			bool wasConst = slotVal.isConst;
 			bool wasLocked = slotVal.isLocked;
 			slotVal = newVal;
@@ -942,6 +943,7 @@ void VM::run(Chunk &chunk) {
 									auto *dictObj = static_cast<DictObject *>(obj.ref.get());
 									Value key = Value::String(name);
 									if (dictObj->items.count(key)) {
+										dictObj->refreshModule(key);
 										stack.push_back(dictObj->items[key]);
 										foundItem = true;
 									}
@@ -1102,6 +1104,8 @@ void VM::run(Chunk &chunk) {
 								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
 									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
 							}
+							if (val.type == ValueType::REFERENCE)
+								checkRefLoop(val, &instance->fields[name], line, col);
 							instance->fields[name] = val;
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
@@ -1478,6 +1482,7 @@ void VM::run(Chunk &chunk) {
 								mod->exportVal = Value::Dict(exportDict->items);
 								auto *md = static_cast<DictObject *>(mod->exportVal.ref.get());
 								md->isModule = true;
+								md->moduleEnv = mod->env;
 								mod->exportVal.isConst = true;
 							}
 							moduleResult = mod->exportVal;
@@ -1518,8 +1523,10 @@ void VM::run(Chunk &chunk) {
 									if (moduleResult.type == ValueType::DICT) {
 										auto *d = static_cast<DictObject *>(moduleResult.ref.get());
 										Value k = Value::String(key);
-										if (d->items.count(k))
+										if (d->items.count(k)) {
+											d->refreshModule(k);
 											return d->items.at(k);
+										}
 									}
 									if (!isFile && globals->exists(key)) // built-in modules define their symbols in globals
 										return globals->get(key);
@@ -3164,6 +3171,7 @@ void VM::run(Chunk &chunk) {
 						Var &v = globals->lookup(name);
 						if (v.value.type == ValueType::CLASS && !v.alias) // its instances point at it
 							throw NameError("Cannot reassign class '" + name + "'", line, col);
+						checkRefLoop(val, &v.value, line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
 							bool c = v.value.isConst, l = v.value.isLocked;
@@ -3309,6 +3317,9 @@ void VM::run(Chunk &chunk) {
 							int stackPos = stack.size() - 1 - count + i;
 							Value &stream = stack[stackPos];
 							std::shared_ptr<HeapObject> owner = stream.ref;
+							if ((refMask & (1u << i)) && (stream.type == ValueType::STRING || stream.type == ValueType::RANGE || stream.type == ValueType::SET)) // there is no stored element to write to: the write would be silently lost
+								throw TypeError(std::string("Cannot loop by reference over a ") + typeName(stream.type) + "(): its items are not stored places", line, col)
+									.help("loop without @, or loop over a list");
 							if (stream.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(stream.ref.get());
 								if (stepCount >= (long long)list->elements.size()) {
@@ -3460,7 +3471,10 @@ void VM::run(Chunk &chunk) {
 								col);
 						if (stack[absoluteSlot].type != ValueType::INT)
 							throw InternalError("skip target is not a for-each loop counter", line, col);
-						stack[absoluteSlot].iVal += skipN;
+						if (__builtin_add_overflow(stack[absoluteSlot].iVal, skipN, &stack[absoluteSlot].iVal)) // saturate: a wrapped counter never ends the loop
+							stack[absoluteSlot].iVal = skipN > 0 ? LLONG_MAX - 1 : LLONG_MIN;
+						else if (stack[absoluteSlot].iVal == LLONG_MAX)
+							stack[absoluteSlot].iVal = LLONG_MAX - 1; // the loop's own ++ must not wrap either
 					}
 					DISPATCH();
 				}
@@ -3779,6 +3793,7 @@ void VM::run(Chunk &chunk) {
 									throw IndexError("List assignment index out of range",
 										line, col);
 								checkElementWrite(base, val, line, col);
+								checkRefLoop(val, &list->elements[idx], line, col);
 								list->elements[idx] = val;
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
@@ -3788,6 +3803,8 @@ void VM::run(Chunk &chunk) {
 									index.isConst = true;
 								}
 								checkDictWrite(base, index, val, line, col);
+								if (auto it = dict->items.find(index); it != dict->items.end())
+									checkRefLoop(val, &it->second, line, col);
 								dict->items[index] = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
