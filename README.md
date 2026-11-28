@@ -104,7 +104,7 @@ tests/run.sh "" --update  # rewrite the .expected files after an intended change
 | `src/compiler.cpp` | AST to bytecode |
 | `src/vm.cpp`, `src/vm_ops.cpp` | the bytecode VM |
 | `src/error_runtime.cpp`, `src/reflection.cpp` | built-in `Error` and `Enum` classes, class reflection |
-| `src/transpiler.cpp` | AST to C++ (`-t`) |
+| `src/transpiler/*.cpp` | AST to C++ (`-t`) |
 | `src/stdlib/` | Math, IO, Time, Regex, FFI, Events and the other modules |
 | `src/serialization.cpp`, `src/assembler.cpp` | `.ymc` and `.yb` formats |
 

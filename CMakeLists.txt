@@ -102,7 +102,14 @@ set(CORE_SOURCES
     src/compiler.cpp
     src/assembler.cpp
     src/serialization.cpp
-    src/transpiler.cpp
+    src/transpiler/helpers.cpp
+    src/transpiler/analysis.cpp
+    src/transpiler/prepass.cpp
+    src/transpiler/expressions.cpp
+    src/transpiler/statements.cpp
+    src/transpiler/imports.cpp
+    src/transpiler/classes.cpp
+    src/transpiler/finalize.cpp
     src/interpreter.cpp
     src/methods.cpp
     src/methods_ext.cpp
