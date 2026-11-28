@@ -1221,6 +1221,8 @@ inline Value __y_list_ref(Value base, long long i) {
     return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
 }
 
+// `return a` of a `-> @T` function where `a` is a C++ Value (or Value&): a reference to that place (a reference stays one)
+inline Value __y_ref_of(Value &a) { return a.type == ValueType::REFERENCE ? a : Value::Reference(&a, nullptr); }
 // `@base[index]` for a list, vector or dict (OP_REF_INDEX)
 inline Value __y_index_ref(Value base, const Value &index0) {
     while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();

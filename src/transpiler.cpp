@@ -1066,17 +1066,8 @@ void CppTranspiler::generateConstants() {
 
 std::string CppTranspiler::getCppType(ValueType type, CopyMode mode, bool isConst, bool isReturn, bool isRef) {
 	if (isReturn) {
-		if (isRef) {
-			if (type == ValueType::INT)
-				return isConst ? "const long long&" : "long long&";
-			if (type == ValueType::FLOAT)
-				return isConst ? "const double&" : "double&";
-			if (type == ValueType::BOOL)
-				return isConst ? "const bool&" : "bool&";
-			if (type == ValueType::STRING)
-				return isConst ? "const std::string&" : "std::string&";
-			return "Value";
-		}
+		if (isRef)
+			return "Value"; // a REFERENCE value: the caller binds its variable to the returned place
 		if (type == ValueType::INT)
 			return "long long";
 		if (type == ValueType::FLOAT)
@@ -2475,29 +2466,6 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				constScopes.back()[let->name] = {cppVar, ConstType::VALUE, false};
 			}
 		} else {
-			if (let->value && let->value->type == ExprType::CALL) {
-				auto call = static_cast<CallExpr *>(let->value);
-				auto it = findUserFn(call->name);
-				if (it != userFunctions.end() && it->second.returnsRef) {
-					std::string refVarName = "";
-					for (size_t i = 0; i < call->args.size(); i++) {
-						CopyMode m = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
-						if (m == CopyMode::REF) {
-							if (auto v = dynamic_cast<VarExpr *>(call->args[i])) {
-								refVarName = v->name;
-								break;
-							}
-						}
-					}
-					string callStr = transpileExpr(let->value);
-					output += "    " + callStr + ";\n";
-					if (!refVarName.empty()) {
-						output += "    current_env->setAlias(\"" + let->name + "\", __y_env_ptr(current_env, \"" + refVarName + "\"), " + (let->isLocked ? "true" : "false") + ", " + (let->isConst ? "true" : "false") + ");\n";
-					}
-					shadowWithEnv(let->name);
-					break;
-				}
-			}
 			if (let->spec) { // `let x: int(5)`: declared default, the value must fit the type, a plain type locks the variable
 				const TypeSpec *first = let->spec->alts.empty() ? let->spec.get() : nullptr;
 				for (auto &alt : let->spec->alts)
@@ -3014,8 +2982,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		if (currentFuncReturnsRef && ret->value) {
 			if (auto v = dynamic_cast<VarExpr *>(ret->value)) {
 				std::string rt = baseCppType(currentFuncNativeReturnType);
-				if (lookupNativeVar(v->name)) {
-					valStr = v->name;
+				if (auto *nv = lookupNativeVar(v->name)) {
+					const std::string &cpp = nv->cppName.empty() ? v->name : nv->cppName;
+					valStr = baseCppType(nv->cppType) == "Value" && nv->cppType.back() != '&' ? "__y_ref_of(" + cpp + ")" : nv->cppType == "Value&" ? "__y_ref_of(" + cpp + ")" : "__y_val(" + cpp + ")";
 				} else if (currentFuncNativeReturnType.back() == '&') { // bind the caller's variable itself
 					valStr = std::string(rt == "long long" ? "__y_env_int_ref" : rt == "double" ? "__y_env_float_ref" : rt == "bool" ? "__y_env_bool_ref" : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")";
 				} else {
@@ -3642,7 +3611,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		}
 	}
 	currentFuncReturnsConst = f->returnsConst;
-	currentFuncReturnsRef = false;
+	currentFuncReturnsRef = f->returnsRef;
 	currentFuncNativeReturnType = "Value";
 	currentFuncDefaultRet = f->defaultRetArgs.empty() ? nullptr : f->defaultRetArgs[0];
 	std::string savedOutput = output;
