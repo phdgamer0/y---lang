@@ -1,0 +1,19 @@
+~ __count__ / __to_float__ / __traverse__ results, long object chains
+define class C: {#public: define function __count__(): {return -1} #protected: #private:}
+define class B: {#public: define function __count__(): {return 2 ** 70} #protected: #private:}
+define class F: {#public: define function __to_float__(): {return 1} #protected: #private:}
+define class T: {#public: define function __traverse__(): {return 5} #protected: #private:}
+define class N: {#public: define function __construct__(v): {let self.v = v let self.next = None} #protected: #private:}
+define function main(): {
+   try: { println(length(C())) } catch ValueError as e do: { println(e.message) }
+   try: { println(length(B())) } catch ValueError as e do: { println(e.message) }
+   println(typeof(float(F())))
+   try: { for z in T() do: { println(z) } } catch TypeError as e do: { println(e.message) }
+   try: { println(list(T())) } catch TypeError as e do: { println(e.message) }
+   let h = N(0)
+   let c = h
+   for i in 1..200000 do: { c.next = N(i) c = c.next }
+   h = None
+   c = None
+   println("freed")
+}

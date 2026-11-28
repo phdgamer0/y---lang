@@ -6,6 +6,29 @@
 void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
 			return;
+		// a very long chain of objects would recurse until the C stack is gone: past a depth, objects wait in a list
+		static thread_local int depth = 0;
+		static thread_local bool draining = false;
+		static thread_local std::vector<HeapObject *> pending;
+		if (depth >= 500) {
+			pending.push_back(obj);
+			return;
+		}
+		struct Scope {
+			VM *vm;
+			~Scope() {
+				if (--depth == 0 && !draining) {
+					draining = true;
+					while (!pending.empty()) {
+						HeapObject *o = pending.back();
+						pending.pop_back();
+						vm->markObject(o);
+					}
+					draining = false;
+				}
+			}
+		} scope{this};
+		depth++;
 		obj->gc_marked = true;
 		switch (obj->type) {
 		case ValueType::LIST: {
@@ -223,14 +246,31 @@ void registerDestructible(InstanceObject *inst) { destructibles()[inst] = ++dest
 // the last reference is gone: the fields are moved to a stand-in object (still whole, nothing cleared yet) and __destruct__
 // runs on that. If it stores `self` somewhere the stand-in lives on as an ordinary object whose destructor never runs again.
 InstanceObject::~InstanceObject() {
-	if (!needsDestruct)
+	if (needsDestruct) {
+		destructibles().erase(this);
+		if (!destructed) {
+			auto stand = std::make_shared<InstanceObject>(klass, false);
+			stand->fields = std::move(fields);
+			runDestructor(instanceValue(stand));
+		}
+	}
+	// a long chain of objects (linked list) would free recursively and overflow the C stack: past a depth the fields
+	// are queued and freed by the outermost destructor instead
+	static thread_local int depth = 0;
+	static thread_local std::vector<unordered_map<string, Value>> backlog;
+	if (depth >= 200) {
+		backlog.push_back(std::move(fields));
 		return;
-	destructibles().erase(this);
-	if (destructed)
-		return;
-	auto stand = std::make_shared<InstanceObject>(klass, false);
-	stand->fields = std::move(fields);
-	runDestructor(instanceValue(stand));
+	}
+	depth++;
+	fields.clear();
+	if (depth == 1)
+		while (!backlog.empty()) {
+			auto m = std::move(backlog.back());
+			backlog.pop_back();
+			m.clear();
+		}
+	depth--;
 }
 
 void runExitDestructors() {
@@ -2132,6 +2172,15 @@ void checkElementWrite(const Value &container, const Value &elem, int line, int 
 	}
 	if (*spec)
 		checkWrite(*spec, (*spec)->args, elem, "", line, col);
+}
+
+void ListRefObject::checkStore(const Value &v, int l, int c) {
+	if (list && get_ptr() != deadRefTarget())
+		checkElementWrite(Value::FromExisting(list, ValueType::LIST), v, l, c);
+}
+void DictRefObject::checkStore(const Value &v, int l, int c) {
+	if (dict && get_ptr() != deadRefTarget())
+		checkDictWrite(Value::FromExisting(dict, ValueType::DICT), key, v, l, c);
 }
 
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col) {

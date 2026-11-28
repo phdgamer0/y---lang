@@ -1,0 +1,8 @@
+__count__ must return a non-negative int that fits in 64 bits
+__count__ must return a non-negative int that fits in 64 bits
+float
+__traverse__ must return a list, tuple, string or an iterator object
+__traverse__ must return a list, tuple, string or an iterator object
+freed
+Program finished successfully in X seconds with code 0
+rc=0
