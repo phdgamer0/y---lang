@@ -55,6 +55,11 @@ inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
     return EvaluateConstBinary(op, a, b);
 }
 #define EvaluateConstBinary(op, a, b) __y_binop(op, a, b)
+// `let b = a` / `$a`: an object may define __copy__ / __clone__, which the VM's copy instructions run
+inline Value __y_shallow_copy(const Value &v);
+inline Value __y_deep_copy(const Value &v);
+#define shallowCopy(v) __y_shallow_copy(v)
+#define deepCopy(v) __y_deep_copy(v)
 struct __YOp;
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
@@ -816,11 +821,19 @@ struct __YOp {
     Chunk caller;
     __YOp(OpCode o, int n, const char *nm = nullptr, std::vector<uint8_t> im = {}, int l = 0, int c = 0, ClassObject **ow = nullptr, const char *sp = "")
         : op(o), nargs(n), name(nm ? nm : ""), named(nm != nullptr), imm(std::move(im)), spec(sp), line(l), col(c), owner(ow) {}
+    // calls take their arguments as ONE list (keyword packs inside it are not seen by the binder of this op's own function);
+    // OP_SPREAD_EXPAND pushes them and patches the count of the call that follows, as for `f(*xs)`
+    bool spread() const { return op == OpCode::OP_INVOKE || op == OpCode::OP_CALL; }
     void build() {
         auto *ch = new Chunk();
+        if (spread()) nargs = 2; // [receiver, list] for OP_INVOKE, [list, callee] for OP_CALL
         for (int i = 0; i < nargs; i++) {
             ch->write(OpCode::OP_GET_LOCAL, line, col);
             ch->write((uint8_t)(2 + i), line, col);
+        }
+        if (spread()) {
+            ch->write(OpCode::OP_SPREAD_EXPAND, line, col);
+            ch->write((uint8_t)(op == OpCode::OP_CALL ? 0 : 1), line, col);
         }
         if (!spec.empty()) {
             ch->typeSpecs.push_back(parseTypeSpecText(spec));
@@ -831,7 +844,8 @@ struct __YOp {
         }
         ch->write(op, line, col);
         if (named) ch->write((uint8_t)ch->addConstant(Value::String(name)), line, col);
-        for (uint8_t b : imm) ch->write(b, line, col);
+        if (spread()) ch->write((uint8_t)0, line, col); // the argument count, patched
+        else for (uint8_t b : imm) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
         for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
@@ -941,24 +955,15 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         viaVm = !(it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION);
     }
     if (!viaVm) return __y_method_call(op.name, obj, std::move(args));
-    args.insert(args.begin(), obj);
-    return op(args);
+    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    return op(obj, Value::List(std::move(args)));
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
-    static std::vector<std::unique_ptr<__YOp>> byArity(256);
+    static __YOp anywhere(OpCode::OP_CALL, 2);
     if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
-    if (site) {
-        std::vector<Value> all = args;
-        all.push_back(callee);
-        return (*site)(all);
-    }
-    auto &slot = byArity[args.size()];
-    if (!slot) slot.reset(new __YOp(OpCode::OP_CALL, (int)args.size() + 1, nullptr, {(uint8_t)args.size()}));
-    std::vector<Value> all = args;
-    all.push_back(callee);
-    return (*slot)(all);
+    return (site ? *site : anywhere)(Value::List(args), callee);
 }
 
 // a call inside a method: same as __y_call, but a class is constructed on behalf of the method's class
@@ -988,6 +993,51 @@ inline Value __y_iadd(const Value &a, const Value &b) { return __y_iop(OpCode::O
 inline Value __y_isub(const Value &a, const Value &b) { return __y_iop(OpCode::OP_ISUB, TokenType::MINUS, a, b); }
 inline Value __y_imul(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b); }
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
+inline Value __y_shallow_copy(const Value &v) {
+    if (v.type == ValueType::INSTANCE) {
+        if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
+        static __YOp op(OpCode::OP_SHALLOW_COPY, 1);
+        return op(v);
+    }
+    return (shallowCopy)(v);
+}
+inline Value __y_deep_copy(const Value &v) {
+    if (v.type == ValueType::INSTANCE) {
+        static __YOp op(OpCode::OP_DEEP_COPY, 1);
+        return op(v);
+    }
+    return (deepCopy)(v);
+}
+// `!==` has its own dunder (__distinct__), not the negation of __identical__
+inline bool __y_strict_neq(const Value &a, const Value &b) {
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
+    return !a.strictEquals(b);
+}
+// `for x in obj`: an object gives its __traverse__ (a list, ... or an iterator object); anything else is left alone
+inline Value __y_to_stream(const Value &v) {
+    if (v.type != ValueType::INSTANCE) return v;
+    static __YOp op(OpCode::OP_TO_STREAM, 1);
+    return op(v);
+}
+// one step of an iterator object (OP_FOR_ITER): its __advance__(step); false when it raises IteratorError
+inline bool __y_advance(const Value &stream, long long step, Value &out) {
+    auto *inst = static_cast<InstanceObject *>(stream.ref.get());
+    ClassObject *cls = inst->klass;
+    const Value *adv = nullptr;
+    for (auto *a : cls->mro)
+        if (a->methods.count("__advance__")) { adv = &a->methods["__advance__"].func; break; }
+    if (!adv) throw TypeError("Iterator object missing '__advance__' method", 0, 0);
+    try {
+        out = __y_call_vm(*adv, {stream, __y_class_value(cls), Value::Int(step)});
+    } catch (const LangError &e) {
+        if (e.type == "IteratorError") return false;
+        throw;
+    }
+    out = (shallowCopy)(out);
+    out.isLocked = false;
+    out.isConst = false;
+    return true;
+}
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {

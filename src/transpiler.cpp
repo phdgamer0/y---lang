@@ -157,6 +157,25 @@ static TokenType compoundOp(TokenType op) {
 	}
 }
 
+// the C++ call for `cur op= val` on a value that may be an object (in-place dunders); "" for a plain `=`
+static std::string compoundCall(TokenType op, const std::string &cur, const std::string &val) {
+	struct Row { TokenType t; const char *iop; const char *plain; };
+	static const Row table[] = {
+		{TokenType::PLUS_EQ, "OP_IADD", "PLUS"}, {TokenType::MINUS_EQ, "OP_ISUB", "MINUS"}, {TokenType::STAR_EQ, "OP_IMUL", "STAR"},
+		{TokenType::DIV_EQ, "OP_IDIV", "SLASH"}, {TokenType::FLOOR_DIV_EQ, "OP_IFLOOR_DIV", "FLOOR_DIV"}, {TokenType::MOD_EQ, "OP_IMOD", "MOD"},
+		{TokenType::POW_EQ, "OP_IPOW", "POW"}, {TokenType::BITWISE_AND_EQ, "OP_BITWISE_AND", "BITWISE_AND"}, {TokenType::BITWISE_OR_EQ, "OP_BITWISE_OR", "BITWISE_OR"},
+		{TokenType::BITWISE_XOR_EQ, "OP_BITWISE_XOR", "BITWISE_XOR"}, {TokenType::BITWISE_SHL_EQ, "OP_BITWISE_SHL", "BITWISE_SHL"}, {TokenType::BITWISE_SHR_EQ, "OP_BITWISE_SHR", "BITWISE_SHR"}};
+	for (const auto &r : table)
+		if (r.t == op)
+			return std::string("__y_iop(OpCode::") + r.iop + ", TokenType::" + r.plain + ", " + cur + ", " + val + ")";
+	// &= |= ^=: the right side is only evaluated when the left one's truthiness asks for it (as the VM compiles them)
+	if (op == TokenType::XOR_EQ)
+		return "__y_binop(TokenType::XOR, " + cur + ", " + val + ")";
+	if (op == TokenType::AND_EQ || op == TokenType::OR_EQ)
+		return "[&]() -> Value { Value _c = " + cur + "; if (" + std::string(op == TokenType::AND_EQ ? "" : "!") + "__y_is_truthy(_c)) return " + val + "; return _c; }()";
+	return "";
+}
+
 static bool intLiteral(NumberExpr *n) {
 	if (n->isFloat)
 		return false;
@@ -1856,6 +1875,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_iadd" : assign->op == TokenType::MINUS_EQ ? "__y_isub" : assign->op == TokenType::STAR_EQ ? "__y_imul" : assign->op == TokenType::DIV_EQ ? "__y_idiv" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
+					else if (!compoundCall(assign->op, "x", "y").empty())
+						val = compoundCall(assign->op, "__y_rd(" + cpp + ")", val);
 					output += "    __y_assign_local(" + cpp + ", " + val + ");\n";
 					break;
 				}
@@ -1905,6 +1926,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				output += "    __y_assign(current_env, " + varName + ", __y_imul(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::DIV_EQ) {
 				output += "    __y_assign(current_env, " + varName + ", __y_idiv(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+			} else if (!compoundCall(assign->op, "x", "y").empty()) {
+				output += "    __y_assign(current_env, " + varName + ", " + compoundCall(assign->op, "__y_get(current_env, " + varName + ")", "__y_val(" + valStr + ")") + ");\n";
 			} else {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
 			}
@@ -1924,25 +1947,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
 			if (assign->op != TokenType::ASSIGN) {
 				// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
-				struct InPlace { TokenType t; const char *iop; const char *plain; };
-				static const InPlace table[] = {
-					{TokenType::PLUS_EQ, "OP_IADD", "PLUS"}, {TokenType::MINUS_EQ, "OP_ISUB", "MINUS"}, {TokenType::STAR_EQ, "OP_IMUL", "STAR"},
-					{TokenType::DIV_EQ, "OP_IDIV", "SLASH"}, {TokenType::FLOOR_DIV_EQ, "OP_IFLOOR_DIV", "FLOOR_DIV"}, {TokenType::MOD_EQ, "OP_IMOD", "MOD"},
-					{TokenType::POW_EQ, "OP_IPOW", "POW"}, {TokenType::BITWISE_AND_EQ, "OP_BITWISE_AND", "BITWISE_AND"}, {TokenType::BITWISE_OR_EQ, "OP_BITWISE_OR", "BITWISE_OR"},
-					{TokenType::BITWISE_XOR_EQ, "OP_BITWISE_XOR", "BITWISE_XOR"}, {TokenType::BITWISE_SHL_EQ, "OP_BITWISE_SHL", "BITWISE_SHL"}, {TokenType::BITWISE_SHR_EQ, "OP_BITWISE_SHR", "BITWISE_SHR"}};
-				const InPlace *ip = nullptr;
-				for (const auto &row : table)
-					if (row.t == assign->op)
-						ip = &row;
 				std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
-				std::string cur = "__y_get_prop(" + getOp + ", " + tmp + ")";
-				if (!ip) { // &= |= ^=: the right side is only evaluated when the field's truthiness asks for it (as the VM compiles them)
-					if (assign->op == TokenType::XOR_EQ)
-						val = "__y_binop(TokenType::XOR, " + cur + ", " + val + ")";
-					else
-						val = "[&]() -> Value { Value _c = " + cur + "; if (" + std::string(assign->op == TokenType::AND_EQ ? "" : "!") + "__y_is_truthy(_c)) return " + val + "; return _c; }()";
-				} else
-					val = std::string("__y_iop(OpCode::") + ip->iop + ", TokenType::" + ip->plain + ", " + cur + ", " + val + ")";
+				val = compoundCall(assign->op, "__y_get_prop(" + getOp + ", " + tmp + ")", val);
 			}
 			output += "    { Value " + tmp + " = __y_val(" + transpileExpr(g->object) + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
 		}
@@ -2082,8 +2088,16 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			std::string bodyOutput = output;
 			output = saved_output;
 
-			output += "        Value " + colVar + " = " + colExpr + ";\n";
-			output += "        if (const auto* " + vecVar + " = __y_get_vector_ptr(" + colVar + ")) {\n";
+			output += "        Value " + colVar + " = __y_to_stream(" + colExpr + ");\n";
+			// an iterator object (its __traverse__ gave another object): one __advance__ call per step, as OP_FOR_ITER
+			output += "        if (" + colVar + ".type == ValueType::INSTANCE) {\n";
+			output += "            for (;; " + idxVar + "++) {\n";
+			output += "                Value _nv_" + std::to_string(loopId) + ";\n";
+			output += "                if (!__y_advance(" + colVar + ", " + idxVar + ", _nv_" + std::to_string(loopId) + ")) break;\n";
+			output += "                current_env->set(\"" + loopVar + "\", _nv_" + std::to_string(loopId) + ", false, false);\n";
+			output += bodyOutput;
+			output += "            }\n";
+			output += "        } else if (const auto* " + vecVar + " = __y_get_vector_ptr(" + colVar + ")) {\n";
 			output += "            size_t _len_" + std::to_string(loopId) + " = " + vecVar + "->size();\n";
 			output += "            for (; (size_t)" + idxVar + " < _len_" + std::to_string(loopId) + "; " + idxVar + "++) {\n";
 			output += "                current_env->set(\"" + loopVar + "\", (*" + vecVar + ")[" + idxVar + "], false, false);\n";
