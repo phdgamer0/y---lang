@@ -42,6 +42,7 @@ struct NativeVar {
 	bool isRef;
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
+	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
 };
 
 // one declaration (param or `let`) inside the function being transpiled
@@ -82,8 +83,12 @@ struct CppTranspiler {
 
 	std::unordered_map<std::string, UserFunctionInfo> userFunctions;
 	std::unordered_set<std::string> reassignedFuncs; // top-level functions the program assigns to: their calls go through the variable
+	bool inTopFunc = false, nestedEnvUsed = false; // a top-level function body is being generated; its nested functions share one Env (_nenv)
+	int topCode = 0;							// > 0 while a top-level statement (not a definition) is transpiled
+	std::unordered_set<std::string> topDefined; // top-level functions whose definition has been passed: the VM does not hoist them
 	std::unordered_map<std::string, UserFunctionInfo>::iterator findUserFn(const std::string &n) {
 		auto it = userFunctions.find(n);
+		if (it != userFunctions.end() && topCode > 0 && !topDefined.count(n)) return userFunctions.end(); // called before its definition: the VM's NameError
 		return (it != userFunctions.end() && reassignedFuncs.count(n)) ? userFunctions.end() : it;
 	}
 	std::string userFunctionDecls = "";

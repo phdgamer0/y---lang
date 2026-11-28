@@ -1,0 +1,9 @@
+define function main(): {
+   let u, v: int = 1, 2
+   try: { u = "one" } catch TypeError as e do: { println("u:", e.message) }
+   try: { v = "two" } catch TypeError as e do: { println("v:", e.message) }
+   let a: int(7), b: str("s")
+   println(a, b)
+   a = 8
+   println(a, b, typeof(b), u, v)
+}

@@ -339,6 +339,7 @@ inline std::string __y_to_str(const Value& v) { return v.asString(); }
         throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
     throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
 }
+inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out); // below, after y_transpile_globals
 inline long long __y_arg_int(long long v, const char *) { return v; }
 inline long long __y_arg_int(bool v, const char *) { return v ? 1 : 0; }
 inline long long __y_arg_int(double v, const char *n) {
@@ -350,6 +351,7 @@ inline long long __y_arg_int(const Value &v0, const char *n) {
     if (v.type == ValueType::INT) return v.iVal;
     if (v.type == ValueType::BOOL) return v.bVal ? 1 : 0;
     if (v.type == ValueType::FLOAT) return __y_arg_int(v.fVal, n);
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "int", ValueType::INT, c)) return c.iVal; }
     __y_type_mismatch(n, "int()", v);
 }
 inline double __y_arg_float(double v, const char *) { return v; }
@@ -360,12 +362,14 @@ inline double __y_arg_float(const Value &v0, const char *n) {
     if (v.type == ValueType::FLOAT) return v.fVal;
     if (v.type == ValueType::INT) return (double)v.iVal;
     if (v.type == ValueType::BOOL) return v.bVal ? 1.0 : 0.0;
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "float", ValueType::FLOAT, c)) return c.fVal; }
     __y_type_mismatch(n, "float()", v);
 }
 inline bool __y_arg_bool(bool v, const char *) { return v; }
 inline bool __y_arg_bool(const Value &v0, const char *n) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::BOOL) return v.bVal;
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "bool", ValueType::BOOL, c)) return c.bVal; }
     __y_type_mismatch(n, "bool()", v);
 }
 inline std::string __y_arg_str(const std::string &v, const char *) { return v; }
@@ -373,6 +377,7 @@ inline std::string __y_arg_str(const char *v, const char *) { return v; }
 inline std::string __y_arg_str(const Value &v0, const char *n) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::STRING) return v.asString();
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "string", ValueType::STRING, c)) return c.asString(); }
     __y_type_mismatch(n, "string()", v);
 }
 template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
@@ -502,23 +507,23 @@ inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& nam
     return env->get(name);
 }
 
-inline long long& __y_env_int_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline long long& __y_env_int_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->iVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->iVal;
-    return var.value.iVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::INT) throw TypeError(std::string("Type mismatch for '") + param + "': expected int(), got " + typeSpecName(t.type), 0, 0);
+    return t.iVal;
 }
-inline double& __y_env_float_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline double& __y_env_float_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->fVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->fVal;
-    return var.value.fVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::FLOAT) throw TypeError(std::string("Type mismatch for '") + param + "': expected float(), got " + typeSpecName(t.type), 0, 0);
+    return t.fVal;
 }
-inline bool& __y_env_bool_ref(const std::shared_ptr<Env>& env, const std::string& name) {
+inline bool& __y_env_bool_ref(const std::shared_ptr<Env>& env, const std::string& name, const char *param = nullptr) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return var.alias->bVal;
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe()->bVal;
-    return var.value.bVal;
+    Value &t = var.alias ? *var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? *var.value.get_ptr_safe() : var.value;
+    if (param && t.type != ValueType::BOOL) throw TypeError(std::string("Type mismatch for '") + param + "': expected bool(), got " + typeSpecName(t.type), 0, 0);
+    return t.bVal;
 }
 inline Value& __y_env_val_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
@@ -900,6 +905,11 @@ inline bool __y_is_in(const Value& lhs, const Value& rhs) {
         }
         return false;
     }
+    if (rhs.type == ValueType::VECTOR) {
+        for (const auto& item : static_cast<VectorObject*>(rhs.ref.get())->elements)
+            if (item.strictEquals(lhs) || (item.isNumber() && lhs.isNumber() && item.asFloat() == lhs.asFloat())) return true;
+        return false;
+    }
     if (rhs.type == ValueType::DICT) {
         auto* d = static_cast<DictObject*>(rhs.ref.get());
         return d->items.count(lhs) > 0;
@@ -971,6 +981,9 @@ inline Value __y_add(const Value& a, const Value& b) {
     }
     return __y_binop(TokenType::PLUS, a, b);
 }
+
+inline Value __y_add(const Value& a, const std::string& b) { return __y_add(a, Value::String(b)); }
+inline Value __y_add(const std::string& a, const Value& b) { return __y_add(Value::String(a), b); }
 
 inline Value __y_sub(long long a, long long b) {
     long long res;
@@ -1163,7 +1176,7 @@ inline std::vector<Value> __y_to_vector(const Value& val) {
 inline Value __y_obj_index(const Value& base, const Value& index); // objects: __at__ (see "Classes and objects")
 inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val); // objects: __put__
 // base[index] as OP_GET_INDEX: an element of a const value is const
-inline Value __y_get_index(const Value& base0, const Value& index) {
+inline Value __y_get_index(const Value& base0, const Value& index, int line = 0, int col = 0) {
     if (base0.type == ValueType::LIST && index.type == ValueType::INT) {
         const auto &el = static_cast<ListObject *>(base0.ref.get())->elements;
         long long k = index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal;
@@ -1190,11 +1203,11 @@ inline Value __y_get_index(const Value& base0, const Value& index) {
         base = *base.get_ptr_safe();
     }
     if (base.type == ValueType::INSTANCE) return __y_obj_index(base, index);
-    Value r = indexValue(base, index, 0, 0);
+    Value r = indexValue(base, index, line, col);
     if (baseConst) r.isConst = true;
     return r;
 }
-inline Value __y_get_index(const Value& base, long long idx) { return __y_get_index(base, Value::Int(idx)); }
+inline Value __y_get_index(const Value& base, long long idx, int line = 0, int col = 0) { return __y_get_index(base, Value::Int(idx), line, col); }
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
     Value v;
     v.type = ValueType::SLICE;
@@ -1218,6 +1231,50 @@ inline Value __y_list_ref(Value base, long long i) {
     return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
 }
 
+inline long long& __y_ref_int(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::INT) throw TypeError(std::string("Type mismatch for '") + param + "': expected int(), got " + typeSpecName(p->type), 0, 0);
+    return p->iVal;
+}
+inline double& __y_ref_float(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::FLOAT) throw TypeError(std::string("Type mismatch for '") + param + "': expected float(), got " + typeSpecName(p->type), 0, 0);
+    return p->fVal;
+}
+inline bool& __y_ref_bool(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::BOOL) throw TypeError(std::string("Type mismatch for '") + param + "': expected bool(), got " + typeSpecName(p->type), 0, 0);
+    return p->bVal;
+}
+// `return a` of a `-> @T` function where `a` is a C++ Value (or Value&): a reference to that place (a reference stays one)
+inline Value __y_ref_of(Value &a) { return a.type == ValueType::REFERENCE ? a : Value::Reference(&a, nullptr); }
+// `@base[index]` for a list, vector or dict (OP_REF_INDEX)
+inline Value __y_index_ref(Value base, const Value &index0) {
+    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
+    Value index = index0;
+    while (index.type == ValueType::REFERENCE && index.get_ptr_safe()) index = *index.get_ptr_safe();
+    Value r;
+    if (base.type == ValueType::LIST || base.type == ValueType::VECTOR) {
+        bool isList = base.type == ValueType::LIST;
+        if (isList && index.type == ValueType::BIGINT) throw IndexError("List index out of range", 0, 0);
+        if (isList && index.type != ValueType::INT) throw TypeError("List index must be an integer", 0, 0);
+        long long i = index.asInt();
+        long long n = isList ? (long long)static_cast<ListObject *>(base.ref.get())->elements.size() : (long long)static_cast<VectorObject *>(base.ref.get())->elements.size();
+        if (i < 0) i += n;
+        if (i < 0 || i >= n) throw IndexError(isList ? "List index out of range" : "Vector index out of range", 0, 0);
+        if (isList) r = Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), (int)i), ValueType::REFERENCE);
+        else r = Value::FromExisting(std::make_shared<VectorRefObject>(base.ref, (int)i), ValueType::REFERENCE);
+    } else if (base.type == ValueType::DICT) {
+        auto d = std::static_pointer_cast<DictObject>(base.ref);
+        if (d->items.find(index) == d->items.end()) throw KeyError("Cannot take a reference to a missing dictionary key", 0, 0);
+        r = Value::FromExisting(std::make_shared<DictRefObject>(d, index), ValueType::REFERENCE);
+    } else throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", 0, 0);
+    r.isConst = base.isConst;
+    return r;
+}
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
 inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
     Value base = base0;
@@ -1328,6 +1385,8 @@ inline void __y_release_env(Env *e) {
     for (auto &kv : e->vars) {
         Var &v = kv.second;
         if (v.alias || !v.value.ref || v.value.type == ValueType::REFERENCE) continue;
+        ValueType vt = v.value.type; // a class or a function was made long ago: looking for it would walk the whole heap list on every call
+        if (vt == ValueType::CLASS || vt == ValueType::FUNCTION || vt == ValueType::NATIVE_FUNCTION || vt == ValueType::OVERLOAD) continue;
         want[v.value.ref.get()] = &v;
         if (v.value.type == ValueType::INSTANCE && static_cast<InstanceObject *>(v.value.ref.get())->needsDestruct) anyDtor = true;
     }
@@ -1357,6 +1416,24 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+inline void __y_check_imports(const char *lib, std::initializer_list<const char *> syms, int line, int col) {
+    for (const char *sym : syms)
+        if (!y_transpile_globals->exists(sym)) {
+            throw InvalidImportError(std::string("Module '") + lib + "' does not export '" + sym + "'", line, col);
+        }
+}
+inline std::shared_ptr<Env> __y_fresh_env() { auto e = std::make_shared<Env>(); e->parent = y_transpile_globals; return e; }
+
+inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out) {
+    if (v.type == ValueType::BIGINT && want == ValueType::INT) return false; // int() never takes a BigInt
+    auto it = y_transpile_globals->vars.find(tname);
+    if (it == y_transpile_globals->vars.end() || it->second.value.type != ValueType::NATIVE_FUNCTION) return false;
+    std::vector<Value> args;
+    if (v.type != ValueType::NONE && v.type != ValueType::NOTYPE) args.push_back(v);
+    try { out = static_cast<NativeFunctionObject *>(it->second.value.ref.get())->func(args, 0, 0); } catch (...) { return false; }
+    return out.type == want;
+}
+
 inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
@@ -1500,7 +1577,7 @@ struct __YOp {
         for (uint8_t b : tail) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
-        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", op == OpCode::OP_INC_INDEX ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
         f->owner = owner ? *owner : nullptr;
@@ -1681,7 +1758,7 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         }
         return __y_method_call(op.name, obj, std::move(args));
     }
-    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         ClassObject *caller = op.owner ? *op.owner : nullptr;
@@ -1716,9 +1793,72 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
+// Cycles of objects. The VM's collector cannot be used (it does not see C++ locals and temporaries), so this one asks the
+// reference counts instead (trial deletion): an instance that holds more references than the instances in the heap hold
+// of it is held from outside (an Env variable, a C++ temporary, a container) and is live, with everything it reaches.
+// What no outside reference reaches is garbage: destructors run oldest first, then the cycle is cut. Only instances are
+// followed (a cycle through a list or dict is left alone: those references count as outside ones, which is safe).
+inline int __y_gc_threshold = 50000;
+inline size_t __y_gc_seen = 0;
+inline std::vector<std::shared_ptr<InstanceObject>> __y_gc_garbage() {
+    std::vector<std::shared_ptr<InstanceObject>> all;
+    for (HeapObject *c = gc_head; c; c = c->gc_next)
+        if (c->type == ValueType::INSTANCE)
+            if (auto sp = static_cast<InstanceObject *>(c)->weak_from_this().lock()) all.push_back(std::move(sp));
+    __y_gc_seen = all.size();
+    std::unordered_map<InstanceObject *, long> internal;
+    for (auto &i : all)
+        for (auto &kv : i->fields)
+            if (kv.second.type == ValueType::INSTANCE && kv.second.ref) internal[static_cast<InstanceObject *>(kv.second.ref.get())]++;
+    std::unordered_set<InstanceObject *> live;
+    std::vector<InstanceObject *> work;
+    for (auto &i : all) {
+        long ext = (long)i.use_count() - 1 /* the lock in `all` */ - internal[i.get()];
+        if (ext > 0 && live.insert(i.get()).second) work.push_back(i.get());
+    }
+    while (!work.empty()) {
+        InstanceObject *i = work.back();
+        work.pop_back();
+        for (auto &kv : i->fields)
+            if (kv.second.type == ValueType::INSTANCE && kv.second.ref) {
+                auto *t = static_cast<InstanceObject *>(kv.second.ref.get());
+                if (live.insert(t).second) work.push_back(t);
+            }
+    }
+    std::vector<std::shared_ptr<InstanceObject>> garbage;
+    for (size_t k = all.size(); k-- > 0;) // gc_head is the newest: oldest first
+        if (!live.count(all[k].get())) garbage.push_back(std::move(all[k]));
+    return garbage;
+}
+inline void __y_gc_cycles() {
+    gc_alloc_count = 0;
+    auto garbage = __y_gc_garbage();
+    if (garbage.empty()) return;
+    bool ran = false;
+    for (auto &g : garbage)
+        if (g->needsDestruct && !g->destructed) {
+            g->destructed = true;
+            ran = true;
+            Value self;
+            self.type = ValueType::INSTANCE;
+            self.ref = g;
+            try { tryCastDunder(self, "__destruct__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver); } catch (...) {}
+        }
+    if (ran) { // a destructor may have stored an object somewhere: look again
+        garbage.clear();
+        garbage = __y_gc_garbage();
+    }
+    std::vector<std::unordered_map<std::string, Value>> parked;
+    for (auto &g : garbage) parked.push_back(std::move(g->fields));
+    garbage.clear();
+    parked.clear();
+    __y_gc_threshold = (int)std::max<size_t>(50000, 2 * __y_gc_seen);
+}
+inline void __y_gc_poll() { if (__builtin_expect(gc_alloc_count > __y_gc_threshold, 0) && __y_has_destructors) __y_gc_cycles(); }
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
+    if (__y_has_destructors && gc_alloc_count > __y_gc_threshold) __y_gc_cycles();
     static __YOp anywhere(OpCode::OP_CALL, 2);
-    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     return (site ? *site : anywhere)(Value::List(args), callee);
 }
 
@@ -1741,6 +1881,11 @@ inline Value __y_iop(OpCode inplace, TokenType plain, const Value &a, const Valu
 }
 inline Value __y_neg(const Value &v) {
     if (v.type == ValueType::INSTANCE) return __y_unop(OpCode::OP_NEGATE, v);
+    const Value &d = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+    switch (d.type) {
+    case ValueType::INT: case ValueType::BIGINT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::VECTOR: case ValueType::INSTANCE: break;
+    default: throw TypeError("Unsupported operand type for unary -: " + (d.type == ValueType::NONE ? std::string("None") : std::string(typeName(d.type)) + "()"), 0, 0);
+    }
     return __y_sub(Value::Int(0), v);
 }
 
@@ -1883,6 +2028,18 @@ inline void __y_check_param(const Value &v, ValueType want, const char *name) {
     Value c = v;
     if (!coerceToType(c, want))
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+}
+// `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does
+inline void __y_check_pack(const Value &pack, ValueType want, const char *specText, const char *name) {
+    std::shared_ptr<TypeSpec> sp;
+    if (*specText) sp = parseTypeSpecText(specText);
+    auto one = [&](Value &v) {
+        if (sp) enforceType(v, sp, std::string("'") + name + "'", 0, 0);
+        else if (!coerceToType(v, want))
+            throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+    };
+    if (pack.type == ValueType::TUPLE) for (auto &v : static_cast<TupleObject *>(pack.ref.get())->elements) one(v);
+    else if (pack.type == ValueType::DICT) for (auto &kv : static_cast<DictObject *>(pack.ref.get())->items) one(kv.second);
 }
 // `-> Point`: the value a function returns must fit its declared type
 inline Value __y_ret_spec(Value v, const char *specText, const char *fn) {
@@ -2146,19 +2303,28 @@ inline void __y_class_method(const Value &cls, const Value &fn, int access, int 
     if (static_cast<FunctionObject *>(fn.ref.get())->name == "__destruct__") __y_has_destructors = true;
     __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
 }
-inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value()> dflt = nullptr, const char *spec = "") {
+inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0) {
     ParamSpec p{name, mode, type, nullptr, nullptr, isConst, isVariadic, isKwargs};
     if (*spec) p.spec = parseTypeSpecText(spec);
     if (dflt) { // the default is evaluated by the VM at each call that omits it: a chunk that calls the C++ expression
         auto *ch = new Chunk();
+        for (int k = 0; k < prior; k++) { ch->write(OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
         ch->write(OpCode::OP_CONSTANT, 0, 0);
-        ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &, int, int) { return dflt(); })), 0, 0);
+        ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &a, int, int) { return dflt(a); })), 0, 0);
         ch->write(OpCode::OP_CALL, 0, 0);
-        ch->write((uint8_t)0, 0, 0);
+        ch->write((uint8_t)prior, 0, 0);
         ch->write(OpCode::OP_RETURN, 0, 0);
         p.defaultChunk = ch;
     }
     return p;
+}
+// a default value sees the parameters before it (the VM's `prior`) as locals of its own scope
+inline std::shared_ptr<Env> __y_dflt_env(const std::shared_ptr<Env> &base, std::initializer_list<const char *> names, const std::vector<Value> &prior) {
+    auto env = std::make_shared<Env>();
+    env->parent = base;
+    size_t i = 0;
+    for (const char *n : names) { if (i < prior.size()) __y_let(env, n, prior[i], false, false); i++; }
+    return env;
 }
 // the FunctionObject of a top-level function used as a value (typeof, printing, keyword calls through a variable)
 inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {

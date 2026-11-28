@@ -1,0 +1,7 @@
+define function main(): {
+   let fact = define lambda function(n): {
+      if n <= 1: { return 1 }
+      return n * fact(n - 1)
+   }
+   try: { println(fact(4)) } catch NameError as e do: { println(e.message) }
+}

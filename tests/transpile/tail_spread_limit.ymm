@@ -1,0 +1,9 @@
+define function count(*xs): { return length(xs) }
+define function total(xs): { return length(xs) }
+
+define function main(): {
+   let big = list(0..300)
+   println(count(*list(0..255)))
+   println(total(big))
+   try: { println(count(*big)) } catch TooManyArgumentsError as e do: { println(e.message) }
+}

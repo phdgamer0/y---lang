@@ -1,0 +1,7 @@
+define function main(): {
+   let a = 1
+   let const c = 2
+   println(isConst(a), isConst(c), isLocked(a))
+   let b := 5
+   println(isLocked(b))
+}

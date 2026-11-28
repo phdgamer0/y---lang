@@ -1,0 +1,21 @@
+let freed = 0
+
+define class Node: {
+    #public:
+        define function __construct__(): { let self.other = None }
+        define function __destruct__(): { freed += 1 }
+    #private:
+    #protected:
+}
+
+define function link(): {
+    let a = Node()
+    let b = Node()
+    a.other = b
+    b.other = a
+}
+
+define function main(): {
+    for let i = 0 if i < 100000 then i++ do: { link() }
+    println("destructors run before the loop ended:", freed > 0)
+}
