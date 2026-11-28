@@ -21,6 +21,7 @@ static bool isSharedMutable(const Value &e) {
 	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
+std::function<bool(const Value &, std::string &)> instanceInspectHook;
 bool g_cloneDunders = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {
@@ -1889,6 +1890,8 @@ std::string OpCodeToString(OpCode num) {
 		return "OP_POP_JUMP_IF_FALSE";
 	case OpCode::OP_INCDEC:
 		return "OP_INCDEC";
+	case OpCode::OP_UNPACK_N:
+		return "OP_UNPACK_N";
 	case OpCode::OP_JUMP_IF_NOT_OBJECT:
 		return "OP_JUMP_IF_NOT_OBJECT";
 	case OpCode::OP_UNPACK_DICT_REF:

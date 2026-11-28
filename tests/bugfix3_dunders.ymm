@@ -1,0 +1,45 @@
+define class T: {
+ #public:
+  define function __construct__(): { }
+  define function __r_nand__(o): { return "rnand" }
+  define function __r_nor__(o): { return "rnor" }
+  define function __display__(): { return "T!" }
+  define function __inspect__(): { return "INSPECT" }
+ #private:
+ #protected:
+}
+define class I: {
+ #public:
+  define function __construct__(): { }
+  define function __inspect__(): { return "INSPECT" }
+ #private:
+ #protected:
+}
+define class D: {
+ #public:
+  define function __construct__(): { }
+  define function __to_string__(): { return "TS" }
+  define function __inspect__(): { return "INSPECT" }
+ #private:
+ #protected:
+}
+define function main(): {
+   ~ nand / nor evaluate both sides, so __r_nand__ / __r_nor__ run for a plain left value
+   let t = T()
+   println(false nand t, true nand t, true nor t, false nor t)
+   println(true nand true, false nor false, true nand false, true nor false)
+   ~ only __display__, then __to_string__, show up in print / string() / f-strings
+   let i = I()
+   println(i)
+   print(i)
+   println("")
+   println(string(i), f"{i}", repr(i), [i])
+   println(t, string(t), f"{t}", repr(t), [t])
+   let d = D()
+   println(d, string(d), f"{d}", repr(d), [d])
+   ~ mixed-type sorts fail like 1 < "a"
+   try: { let a = [1, "a"] a.sort() } catch TypeError as e do: { println("sort", e.message) }
+   try: { println(sorted([1, "a"])) } catch TypeError as e do: { println("sorted", e.message) }
+   try: { println(1 < "a") } catch TypeError as e do: { println("lt", e.message) }
+   println(sorted([2, 1.5, 3]), sorted(["b", "a"]), [3, 1, 2].sort())
+}

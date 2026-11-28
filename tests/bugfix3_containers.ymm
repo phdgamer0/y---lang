@@ -1,0 +1,55 @@
+define function f(): { return [[0]] }
+define function d(): { return {"k": [0]} }
+define function s(): { return ([0], [1]) }
+define function v(): { return [(1, [2])] }
+define function g(xs = [[1]]): {
+   xs[0][0] += 1
+   return xs
+}
+define function grid(): { return [[0 for c in 0..2] for r in 0..2] }
+define function pair(): { return (1, 2) }
+define function lst(): { return [3, 4] }
+let g1, g2 = pair()
+
+define function main(): {
+   let a = f()
+   let b = f()
+   b[0][0] = 9
+   println(a, b)
+   let x = d()
+   let y = d()
+   y["k"][0] = 7
+   println(x, y)
+   let t1 = s()
+   let t2 = s()
+   println(t1, t2)
+   let w1 = v()
+   let w2 = v()
+   println(w1, w2)
+   println(g(), g())
+   let m = grid()
+   let n = grid()
+   n[0][0] = 5
+   println(m, n)
+   let p = [<1, 2>]
+   p[0] = <3, 4>
+   println(p)
+   ~ empty range index selects nothing
+   println([1, 2][2..2], (1, 2)[1..1], "abc"[0..0] === "")
+   ~ a bool is not an index
+   for t in [[1, 2], (1, 2), "ab", <1, 2>, range(0, 3)] do: {
+      try: { println(t[true]) } catch TypeError do: { println("TypeError") }
+   }
+   ~ multi-let / multi-assign from one call
+   let p1, p2 = pair()
+   println(p1, p2, g1, g2)
+   let c, e = lst()
+   c, e = e, c
+   println(c, e)
+   c, e = pair()
+   println(c, e)
+   try: { let q1, q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+   try: { c, e = (1, 2, 3) } catch ValueError as err do: { println(err.message) }
+   ~ a number literal can be a method receiver
+   println(5.abs(), (-5).abs(), 5., 5.0, 5..9, 5...9)
+}

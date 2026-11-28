@@ -381,6 +381,7 @@ struct MultiLetStmt : Stmt {
 	bool isLocked;
 	vector<AccessLevel> accesses;
 	vector<std::shared_ptr<TypeSpec>> specs; // per name; nullptr = untyped
+	bool unpack = false; // `let a, b = f()`: one value unpacked at run time (values is padded with nullptr)
 	MultiLetStmt(const vector<string> &n, const vector<Expr *> &v,
 		const vector<bool> &c, bool l, vector<AccessLevel> a)
 		 : Stmt(StmtType::MULTI_LET),
@@ -393,6 +394,7 @@ struct MultiLetStmt : Stmt {
 struct MultiAssignStmt : Stmt {
 	vector<Expr *> targets;
 	vector<Expr *> values;
+	bool unpack = false; // `a, b = f()`: one value unpacked at run time
 	MultiAssignStmt(const vector<Expr *> &t, const vector<Expr *> &v)
 		 : Stmt(StmtType::MULTI_ASSIGN), targets(t), values(v) {}
 };

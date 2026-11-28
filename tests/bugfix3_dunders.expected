@@ -1,0 +1,13 @@
+rnand rnand rnor rnor
+false true true false
+<I instance>
+<I instance>
+<I instance> <I instance> INSPECT [INSPECT]
+T! T! T! INSPECT [INSPECT]
+TS TS TS INSPECT [INSPECT]
+sort Cannot order string() and int()
+sorted Cannot order string() and int()
+lt Cannot order int() and string()
+[1.5, 2, 3] ["a", "b"] [1, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

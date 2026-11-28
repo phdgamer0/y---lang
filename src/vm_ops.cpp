@@ -314,8 +314,10 @@ bool coerceToType(Value &v, ValueType want) {
 		v = Value::Float((double)v.asInt());
 	else if (want == ValueType::FLOAT && v.type == ValueType::BOOL)
 		v = Value::Float(v.bVal ? 1.0 : 0.0);
+	else if (want == ValueType::INT && v.type == ValueType::FLOAT && v.fVal == std::floor(v.fVal) && std::fabs(v.fVal) < 9.2e18)
+		v = Value::Int((long long)v.fVal); // only a whole float converts; 2.5 would silently lose its fraction
 	else if (want == ValueType::INT && v.type == ValueType::FLOAT)
-		v = Value::Int((long long)v.asFloat());
+		return false;
 	else if (want == ValueType::INT && v.type == ValueType::BOOL)
 		v = Value::Int(v.bVal ? 1 : 0);
 	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
@@ -841,6 +843,7 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 	return {false, v};
 }
 
+static std::string opTypeName(const Value &v);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
 	if (a.type == ValueType::REFERENCE) {
 		if (b.type == ValueType::REFERENCE) {
@@ -933,7 +936,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 			BigIntObject *bb = (b.type == ValueType::BIGINT) ? static_cast<BigIntObject *>(b.ref.get()) : &(tempB = BigIntObject(b.asInt()));
 			return *ba < *bb;
 		}
-		return a.type < b.type;
+		throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), 0, 0); // as `1 < "a"` does
 	}
 	switch (a.type) {
 	case ValueType::INT:
@@ -1620,7 +1623,9 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 	if (index.type == ValueType::RANGE && (base.type == ValueType::LIST || base.type == ValueType::TUPLE || base.type == ValueType::VECTOR || base.type == ValueType::STRING)) {
 		// a range index slices like a[lo:hi:step]; an inclusive end becomes hi + 1
 		auto *r = static_cast<RangeObject *>(index.ref.get());
-		if (r->isFloat || !r->isValid || r->step <= 0)
+		if (!r->isFloat && !r->isValid) // an empty range selects nothing, like an empty slice
+			return indexValue(base, Value::Slice(Value::Int(0), Value::Int(0), Value::Int(1)), line, col);
+		if (r->isFloat || r->step <= 0)
 			throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
 		long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
 		long long hi = (long long)r->end + (r->endInclusive ? 1 : 0);
@@ -1696,7 +1701,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newList->elements.push_back(list->elements[i]);
 				return (Value::List(newList->elements));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError("List index must be int or slice",
 						line, col);
 				long long idx = index.asInt();
@@ -1723,7 +1728,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(vec->elements[i]);
 				return (Value::Vector(newElems));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"Vector index must be int or slice", line,
 						col);
@@ -1749,7 +1754,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newElems.push_back(tuple->elements[i]);
 				return (Value::Tuple(newElems));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"Tuple index must be int or slice", line,
 						col);
@@ -1783,7 +1788,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					newStr += s[i];
 				return (Value::String(newStr));
 			} else {
-				if (!index.isNumber() || index.type == ValueType::FLOAT)
+				if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 					throw TypeError(
 						"String index must be int or slice", line,
 						col);
@@ -1812,7 +1817,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 					picked.push_back(elem(i));
 				return Value::List(picked);
 			}
-			if (!index.isNumber() || index.type == ValueType::FLOAT)
+			if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 				throw TypeError("Range index must be int or slice", line, col);
 			long long idx = index.asInt();
 			if (idx < 0)
@@ -1931,6 +1936,8 @@ static string describeValue(const Value &v, int depth = 0) {
 		prefix = "@";
 		x = *x.get_ptr_safe();
 	}
+	if (x.type == ValueType::INSTANCE && static_cast<InstanceObject *>(x.ref.get())->klass)
+		return prefix + static_cast<InstanceObject *>(x.ref.get())->klass->name; // the class, as the annotation spells it
 	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : typeName(x.type)) + "()";
 	const vector<Value> *seq = nullptr;
 	vector<Value> tmp;

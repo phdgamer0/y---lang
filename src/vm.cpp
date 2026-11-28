@@ -62,6 +62,17 @@ static LangError noAttribute(const string &what, const string &name, ClassObject
 	return err;
 }
 
+// a container constant (folded literal, comprehension, default) must be a fresh object on every load
+static Value freshConstant(const Value &c) {
+	switch (c.type) {
+	case ValueType::LIST: case ValueType::DICT: case ValueType::SET:
+	case ValueType::TUPLE: case ValueType::VECTOR:
+		return deepCopy(c);
+	default:
+		return c;
+	}
+}
+
 // NameError with a "did you mean" for the closest defined name
 static LangError undefinedName(const string &name, Env *env, int line, int col) {
 	std::vector<string> names;
@@ -255,7 +266,7 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_JUMP_IF_NOT_OBJECT};
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -1675,7 +1686,7 @@ void VM::run(Chunk &chunk) {
 						std::shared_ptr<HeapObject> owner = base.ref;
 						if (base.type == ValueType::LIST) {
 							auto *list = static_cast<ListObject *>(base.ref.get());
-							if (index.type == ValueType::FLOAT) throw TypeError("List index must be an integer", line, col);
+							if (index.type == ValueType::FLOAT || index.type == ValueType::BOOL) throw TypeError("List index must be an integer", line, col);
 							long long idx = index.asInt();
 							if (idx < 0)
 								idx += (long long)list->elements.size();
@@ -1805,7 +1816,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CONSTANT) : {
 					{
 						uint8_t index = *ip++;
-						push(currentChunk->constants[index]);
+						push(freshConstant(currentChunk->constants[index]));
 					}
 					DISPATCH();
 				}
@@ -1814,7 +1825,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t hi = *ip++;
 						uint8_t lo = *ip++;
 						uint16_t index = (hi << 8) | lo;
-						push(currentChunk->constants[index]);
+						push(freshConstant(currentChunk->constants[index]));
 					}
 					DISPATCH();
 				}
@@ -3603,7 +3614,7 @@ void VM::run(Chunk &chunk) {
 									base = Value::NoType();
 									DISPATCH();
 								}
-								if (!index.isNumber() || index.type == ValueType::FLOAT)
+								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 									throw TypeError("List index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -3625,7 +3636,7 @@ void VM::run(Chunk &chunk) {
 								dict->items[index] = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
-								if (!index.isNumber() || index.type == ValueType::FLOAT)
+								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 									throw TypeError("String index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -3637,7 +3648,7 @@ void VM::run(Chunk &chunk) {
 								str->value[idx] = val.asString()[0];
 							} else if (base.type == ValueType::VECTOR) {
 								auto *vec = static_cast<VectorObject *>(base.ref.get());
-								if (!index.isNumber() || index.type == ValueType::FLOAT)
+								if (!index.isNumber() || index.type == ValueType::FLOAT || index.type == ValueType::BOOL)
 									throw TypeError("Vector index must be a number", line,
 										col);
 								long long idx = index.asInt();
@@ -4087,6 +4098,27 @@ void VM::run(Chunk &chunk) {
 					}
 					DISPATCH();
 				}
+				OP(OP_UNPACK_N) : {
+					{
+						size_t n = *ip++;
+						Value v = pop();
+						while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+							v = *(v.get_ptr_safe());
+						const std::vector<Value> *elems = v.type == ValueType::LIST	 ? &static_cast<ListObject *>(v.ref.get())->elements
+																: v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements
+																									  : nullptr;
+						if (!elems)
+							throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
+						if (elems->size() != n)
+							throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
+						std::vector<Value> copy = *elems; // the stack grows below: do not read from a container that may be freed
+						for (auto &e : copy) {
+							e.isConst = false; // a tuple's elements are const; the new variables are not
+							stack.push_back(e);
+						}
+					}
+					DISPATCH();
+				}
 				OP(OP_INCDEC) : {
 					{
 						uint8_t flags = *ip++; // bit 0: increment, bit 1: postfix (stack: [old, value])
@@ -4207,6 +4239,11 @@ void VM::run(Chunk &chunk) {
 											converted = true;
 										} else if (func->returnType == ValueType::INT &&
 													  result.type == ValueType::FLOAT) {
+											if (result.fVal != std::floor(result.fVal) || std::fabs(result.fVal) >= 9.2e18)
+												throw TypeError(
+													"Return type mismatch in '" + func->name + "': expected " +
+														typeSpecName(func->returnType) + ", got " + typeSpecName(result.type),
+													line, col);
 											result = Value::Int((long long)result.asFloat());
 											converted = true;
 										} else if (func->returnType == ValueType::BIGINT &&

@@ -1,0 +1,77 @@
+warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
+  --> bugfix3_containers.Y:10:1
+   |
+10 | define function pair(): { return (1, 2) }
+   |                 ^^^^
+   = help: rename it; while it exists, calls to the built-in 'pair' reach this variable instead
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix3_containers.Y:38:19
+   |
+38 |    println([1, 2][2..2], (1, 2)[1..1], "abc"[0..0] === "")
+   |                   ^
+   = help: a range counts upwards: 2 to 2 holds nothing; swap the bounds, or count down with range(2, 2, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix3_containers.Y:38:33
+   |
+38 |    println([1, 2][2..2], (1, 2)[1..1], "abc"[0..0] === "")
+   |                                 ^
+   = help: a range counts upwards: 1 to 1 holds nothing; swap the bounds, or count down with range(1, 1, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix3_containers.Y:38:46
+   |
+38 |    println([1, 2][2..2], (1, 2)[1..1], "abc"[0..0] === "")
+   |                                              ^
+   = help: a range counts upwards: 0 to 0 holds nothing; swap the bounds, or count down with range(0, 0, -1)
+
+warning[W0001 unused-variable]: 'q3' is never read
+  --> bugfix3_containers.Y:51:11
+   |
+51 |    try: { let q1, q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+   |                       ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q3`
+51 ~    try: { let q1, q2, _q3 = pair() } catch ValueError as err do: { println(err.message) }
+
+warning[W0001 unused-variable]: 'q2' is never read
+  --> bugfix3_containers.Y:51:11
+   |
+51 |    try: { let q1, q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+   |                   ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q2`
+51 ~    try: { let q1, _q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+
+warning[W0001 unused-variable]: 'q1' is never read
+  --> bugfix3_containers.Y:51:11
+   |
+51 |    try: { let q1, q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+   |               ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q1`
+51 ~    try: { let _q1, q2, q3 = pair() } catch ValueError as err do: { println(err.message) }
+
+warning: bugfix3_containers.Y (7 warnings)
+[[0]] [[9]]
+{"k" : [0]} {"k" : [7]}
+([0], [1]) ([0], [1])
+[(1, [2])] [(1, [2])]
+[[2]] [[2]]
+[[0, 0], [0, 0]] [[5, 0], [0, 0]]
+[<3, 4>]
+[] () true
+TypeError
+TypeError
+TypeError
+TypeError
+TypeError
+1 2 1 2
+4 3
+1 2
+Cannot unpack 2 values into 3 variables
+Cannot unpack 3 values into 2 variables
+5 5 5.0 5.0 [5..9) [5..9]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -16,6 +16,7 @@ Interpreter::Interpreter() {
 		instanceTextHook = [this](const Value &v, std::string &out) {
 			return runInstanceMethod(v, "__display__", out, 0, 0) || runInstanceMethod(v, "__to_string__", out, 0, 0);
 		};
+		instanceInspectHook = [this](const Value &v, std::string &out) { return runInstanceMethod(v, "__inspect__", out, 0, 0); };
 	}
 
 LValue Interpreter::resolveLValue(Expr *e) {
@@ -2779,10 +2780,10 @@ Value Interpreter::nativePrint(const vector<Value> &args, int l, int c, bool new
 	for (size_t i = 0; i < args.size(); i++) {
 		std::unordered_set<const HeapObject *> seen;
 		std::string output;
-		if (runMagic(args[i], "__display__", output))
+		if (runMagic(args[i], "__display__", output) || runMagic(args[i], "__to_string__", output))
 			std::cout << output;
-		else
-			printValue(args[i], seen, false, &containerInspector);
+		else // __inspect__ is only for objects shown inside a container: a bare instance prints as <Class instance>
+			printValue(args[i], seen, false, args[i].type == ValueType::INSTANCE ? nullptr : &containerInspector);
 		if (i < args.size() - 1)
 			std::cout << " ";
 	}

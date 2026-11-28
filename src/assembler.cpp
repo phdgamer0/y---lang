@@ -40,6 +40,7 @@ static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	case OpCode::OP_IMPORT:
 	case OpCode::OP_INC_LOCAL:
 	case OpCode::OP_INCDEC:
+	case OpCode::OP_UNPACK_N:
 	case OpCode::OP_SPREAD_ARG:
 	case OpCode::OP_SPREAD_EXPAND:
 	case OpCode::OP_LIST_APPEND:
@@ -794,6 +795,10 @@ static void checkFlow(Chunk *c, int initDepth) {
 		case OpCode::OP_SPREAD_ARG: // [list, value] -> [list]
 			pops = 1;
 			need = 2;
+			break;
+		case OpCode::OP_UNPACK_N:
+			pops = 1;
+			pushes = code[i + 1];
 			break;
 		case OpCode::OP_INCDEC: // postfix keeps the old value under the new one
 			pops = pushes = 1;
