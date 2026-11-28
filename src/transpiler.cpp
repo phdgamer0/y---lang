@@ -141,6 +141,43 @@ static std::string specRef(const std::string &text) {
 static std::vector<std::pair<int, bool>> g_openSwitches;
 static int g_switchCounter = 0;
 
+// does evaluating this expression run user code (a call)? Two such operands of one operator must run left first: C++ leaves the order of
+// function arguments and operands unspecified (GCC goes right to left).
+static bool hasCall(Expr *e) {
+	if (!e)
+		return false;
+	switch (e->type) {
+	case ExprType::CALL:
+	case ExprType::METHOD_CALL:
+		return true;
+	case ExprType::BINARY: {
+		auto b = static_cast<BinExpr *>(e);
+		return hasCall(b->left) || hasCall(b->right);
+	}
+	case ExprType::INDEX:
+		return hasCall(static_cast<IndexExpr *>(e)->base) || hasCall(static_cast<IndexExpr *>(e)->index);
+	case ExprType::GET:
+		return hasCall(static_cast<GetExpr *>(e)->object);
+	case ExprType::TERNARY: {
+		auto t = static_cast<TernaryExpr *>(e);
+		return hasCall(t->condition) || hasCall(t->trueBranch) || hasCall(t->falseBranch);
+	}
+	default:
+		return false;
+	}
+}
+static bool needsOrder(BinExpr *b) {
+	if (!b->left || !b->right || !hasCall(b->left) || !hasCall(b->right))
+		return false;
+	switch (b->op) {
+	case TokenType::AND: case TokenType::OR: case TokenType::XOR: case TokenType::NXOR: case TokenType::NAND: case TokenType::NOR:
+	case TokenType::COLON:
+		return false; // short circuit (already sequential) or built with braces
+	default:
+		return true;
+	}
+}
+
 static bool isNativeType(const std::string &t) { return t == "long long" || t == "double" || t == "bool"; }
 
 static std::string baseCppType(std::string t) {
@@ -338,6 +375,11 @@ std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 		auto b = static_cast<BinExpr *>(e);
 		if (!b->left)
 			return "(!__y_is_truthy(" + emitNative(b->right, checked) + "))";
+		if (needsOrder(b)) {
+			std::string t = exprType(e, checked);
+			std::string conv = t == "long long" ? "__y_to_int" : t == "double" ? "__y_to_float" : "__y_to_bool";
+			return conv + "(" + transpileExpr(e) + ")";
+		}
 		std::string lt = exprType(b->left, checked), rt = exprType(b->right, checked);
 		std::string L = emitNative(b->left, checked), R = emitNative(b->right, checked);
 		bool ints = lt == "long long" && rt == "long long";
@@ -1015,6 +1057,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::VAR: {
 		auto v = static_cast<VarExpr *>(e);
+		if (v->name == "\x01L") return "_sl"; // operand temporaries of a sequenced operator
+		if (v->name == "\x01R") return "_sr";
 		if (auto *nv = lookupNativeVar(v->name)) {
 			const std::string &cpp = nv->cppName.empty() ? v->name : nv->cppName;
 			return nv->cppType == "Value" ? "__y_rd(" + cpp + ")" : cpp;
@@ -1456,6 +1500,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::BINARY: {
 		auto bin = static_cast<BinExpr *>(e);
+		if (needsOrder(bin)) { // both operands call user code: evaluate them in source order, then apply the operator to the two temporaries
+			VarExpr phl("\x01L"), phr("\x01R");
+			BinExpr tmp(&phl, &phr, bin->op);
+			std::string body = transpileExpr(&tmp);
+			return "[&]() -> Value { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); return __y_val(" + body + "); }()";
+		}
 		if (isNativeType(exprType(e, false)))
 			return emitNative(e, false);
 		if (!bin->left && bin->op == TokenType::NOT) {
@@ -2467,7 +2517,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				paramsStr += ", ";
 		}
 
-		funcDef += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
+		// a `cached` function: the definition becomes <name>__impl, <name> is a memo wrapper (results are kept per argument list, errors are not)
+		const bool memoized = func->isCached && info.returnTypeStr != "void" && info.returnTypeStr.find('&') == std::string::npos;
+		funcDef += "inline auto " + info.cppName + (memoized ? "__impl" : "") + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __YFrame __y_frame;\n";
 		funcDef += "    auto current_env = std::make_shared<Env>();\n";
 		funcDef += "    current_env->parent = y_transpile_globals;\n";
@@ -2562,6 +2614,21 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			funcDef += output;
 		}
 		funcDef += "}\n\n";
+		if (memoized) {
+			std::string keys, names;
+			for (size_t i = 0; i < info.params.size(); i++) {
+				keys += (i ? ", " : "") + std::string("__y_val(") + info.params[i].name + ")";
+				names += (i ? ", " : "") + info.params[i].name;
+			}
+			funcDef += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
+			funcDef += "    static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> memo;\n";
+			funcDef += "    std::vector<Value> key{" + keys + "};\n";
+			funcDef += "    auto hit = memo.find(key);\n";
+			funcDef += "    if (hit != memo.end()) return __y_as<" + info.returnTypeStr + ">(hit->second);\n";
+			funcDef += "    " + info.returnTypeStr + " r = " + info.cppName + "__impl(" + names + ");\n";
+			funcDef += "    memo[key] = __y_val(r);\n";
+			funcDef += "    return r;\n}\n\n";
+		}
 
 		userFunctionDefs += funcDef;
 
