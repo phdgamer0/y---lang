@@ -179,3 +179,32 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
 - Order note: the owner's order puts consolidation before transpiler work. Consolidation only waits for the
   last VM fixer (`fix7/final`); transpiler branches start from `features`, which becomes `unified` unchanged,
   so starting them now does not change the result, only saves time.
+
+### D17. Consolidation done (2026-11-29)
+- `fix7/final` merged (211 tests pass): nesting limit 1000, hostile-size and non-int-index checks, exact sums,
+  `sum` adds with `+`. Not fixed, by decision: a by-name import of a module VARIABLE is a snapshot (a live
+  binding needs reference semantics that would change `typeof`); an untyped `@a` parameter pointing at a typed
+  scalar can still grow into a BigInt (typed scalars carry no runtime type).
+- `unified` fast-forwarded to the integrated branch and pushed (8a01971..655aac2). `main` untouched.
+- Old tips kept as tags: `archive/feature-transpiler-2026-11-19`, `archive/ci-portability-check-2026-11-19`,
+  `archive/book-2026-11-28`.
+- Remote branches deleted (all contained in `unified`, or archived by tag): `transpiler`, `bugfixes`, `book`,
+  `typed-collections`, `error-handling`, `ci/portability-check`, `features`. `core-fixes` was already gone.
+- `feature-transpiler` re-pointed at `unified` (forced update d659803 -> 655aac2; the old tip is the archive
+  tag). Remote now has: `main`, `unified`, `feature-transpiler`.
+
+## STATE AT INTERRUPTION (usage limit reached, 2026-11-29)
+Done: bug loop (7 rounds), book passes 3-7, Chapter 15, examples (66), consolidation, transpiler baseline.
+Running when the limit hit (may be cut off; all commit to their own local branches, nothing pushed):
+- book refresh 8 (15 agents, output blocks only) in `../ylang-book-work/chapters`; afterwards run
+  `python3 assemble.py` there, copy `BOOK.md` into the repo, commit on `unified`.
+- transpiler round 1: local branches `tp/classes`, `tp/modules`, `tp/runtime` (worktrees under
+  `.claude/worktrees/`), each with `docs/transpiler-log-<name>.md`.
+Next actions, in order:
+1. Merge `tp/classes`, `tp/modules`, `tp/runtime` into `feature-transpiler` (expect conflicts in
+   `src/transpiler.cpp` and `include/ylang/transpiler_runtime.hpp`); build; `bash tests/run.sh build/release/ymm`.
+2. Re-measure: `python3 scripts/transpile_check.py build/release/ymm "example programs" ../ylang-book-work/examples -j 10`
+   (baseline: 2,259 of 3,835 pass).
+3. Next round on the largest remaining classes of failure; repeat until every example and book program passes.
+4. Local clean-up still to do: delete merged local branches (`fix*/*`, `feat/*`, `tp/harness`, `features`,
+   `worktree-agent-*`, `bugfixes`, `book`, ...) and old worktrees.
