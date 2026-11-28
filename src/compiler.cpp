@@ -2346,6 +2346,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 					emitByte(OpCode::OP_DUP, e->line, e->col);
 				emitByte(OpCode::OP_INCDEC, e->line, e->col);
 				chunk->write((incdec->isIncrement ? 1 : 0) | (incdec->isPrefix ? 0 : 2), e->line, e->col);
+				if (auto sp = specOf(v->name)) { // `x++` past INT_MAX must not grow a typed `int` into a BigInt
+					int sl = resolveLocal(v->name);
+					emitTypeCheck(sp, sl != -1 && !locals[sl].specOwner.empty() ? locals[sl].specOwner : v->name, e->line, e->col);
+				}
 				if (arg != -1) {
 					emitByte(OpCode::OP_SET_LOCAL, e->line, e->col);
 					chunk->write((uint8_t)arg, e->line, e->col);

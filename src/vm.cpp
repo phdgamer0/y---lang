@@ -26,12 +26,24 @@ static bool isConstView(const Value &v) {
 
 // a value as it would be written in source: strings in quotes, also inside collections
 static std::string replRepr(const Value &v) {
+	static thread_local int nest = 0;
+	NestGuard nestGuard(nest);
 	auto join = [](const std::vector<Value> &items) {
 		std::string s;
 		for (size_t i = 0; i < items.size(); i++)
 			s += (i ? ", " : "") + replRepr(items[i]);
 		return s;
 	};
+	static thread_local std::unordered_set<const HeapObject *> active; // a list that holds itself echoes <self>
+	struct Release {
+		const HeapObject *k;
+		~Release() { if (k) active.erase(k); }
+	} release{nullptr};
+	if (v.ref && (v.type == ValueType::LIST || v.type == ValueType::TUPLE)) {
+		if (!active.insert(v.ref.get()).second)
+			return "<self>";
+		release.k = v.ref.get();
+	}
 	switch (v.type) {
 	case ValueType::STRING: return "\"" + v.asString() + "\"";
 	case ValueType::LIST: return "[" + join(static_cast<ListObject *>(v.ref.get())->elements) + "]";
@@ -383,6 +395,24 @@ void VM::run(Chunk &chunk) {
 		}
 		return 0;
 	};
+	// declared union / collection type of a field (`let self.l: list[int]`): the OP_CHECK_TYPE right before this declaration holds it
+	auto declSpec = [&](const string &name) -> std::shared_ptr<TypeSpec> {
+		const uint8_t *p = ip - 6;
+		if (p >= currentChunk->code.data() && p[0] == (uint8_t)OpCode::OP_CHECK_TYPE && currentChunk->constants[p[2]].asString() == name) {
+			const auto &sp = currentChunk->typeSpecs[p[1]];
+			if (!sp->args.empty() || !sp->alts.empty())
+				return sp;
+		}
+		return nullptr;
+	};
+	auto fieldSpecOf = [&](ClassObject *cls, const string &name) -> std::shared_ptr<TypeSpec> {
+		for (auto *c : cls->mro) {
+			auto it = c->fieldSpecs.find(name);
+			if (it != c->fieldSpecs.end())
+				return it->second;
+		}
+		return nullptr;
+	};
 	// a plain assignment `x.f = v` may not touch a const field or change the type of a locked one
 	auto checkFieldWrite = [&](ClassObject *cls, const string &name, const Value *old, Value &val, const string &what, int line, int col) {
 		uint8_t fl = fieldFlagsOf(cls, name);
@@ -591,7 +621,10 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CLASS) : {
 					{
 						uint8_t parentCount = *ip++;
-						string name = pop().asString();
+						Value nameVal = pop();
+						if (nameVal.type != ValueType::STRING)
+							throw InternalError("CLASS needs the class name (a string) on the stack, got " + string(typeName(nameVal.type)), line, col);
+						string name = nameVal.asString();
 						Value classVal = Value::Class(name);
 						auto *newClassObj =
 							static_cast<ClassObject *>(classVal.ref.get());
@@ -1090,12 +1123,18 @@ void VM::run(Chunk &chunk) {
 								if (!declCls->fieldAccess.count(name)) // access is fixed by the first declaration; a later untagged `let self.x` keeps it
 									declCls->fieldAccess[name] = access;
 								declCls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+								if (auto sp = declSpec(name))
+									declCls->fieldSpecs[name] = sp;
+								else
+									declCls->fieldSpecs.erase(name);
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))
 									throw ConstError(std::string(instance->klass->staticFields.count(name) ? "Cannot change member '" : "Cannot add member '") + name + (instance->klass->staticFields.count(name) ? "' of enum '" : "' to enum '") + instance->klass->name + "'", line, col)
 										.help("declare every member inside the enum body");
 								checkFieldWrite(instance->klass, name, old == instance->fields.end() ? nullptr : &old->second, val, name, line, col);
+								if (auto sp = fieldSpecOf(instance->klass, name))
+									enforceType(val, sp, "field '" + name + "'", line, col);
 								// the Error constructor insists on an int code; keep code/line/col ints afterwards too
 								if (old != instance->fields.end() && old->second.type == ValueType::INT && val.type != ValueType::INT && (name == "code" || name == "line" || name == "col") && classIsA(instance->klass, "Error"))
 									throw TypeError("an error's " + name + " must be an int, got " + valueToString(val), line, col);
@@ -1113,12 +1152,18 @@ void VM::run(Chunk &chunk) {
 							if (isDecl) {
 								cls->fieldAccess[name] = access;
 								cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+								if (auto sp = declSpec(name))
+									cls->fieldSpecs[name] = sp;
+								else
+									cls->fieldSpecs.erase(name);
 							} else {
 								if (old == cls->staticFields.end() && cls->mro.size() > 1 && classIsA(cls, "Enum"))
 									throw ConstError("Cannot add member '" + name + "' to enum '" + cls->name + "'", line, col)
 										.help("declare every member inside the enum body");
 								checkFieldAccess(cls, name, line, col);
 								checkFieldWrite(cls, name, old == cls->staticFields.end() ? nullptr : &old->second, val, cls->name + "." + name, line, col);
+								if (auto sp = fieldSpecOf(cls, name))
+									enforceType(val, sp, "field '" + cls->name + "." + name + "'", line, col);
 							}
 							cls->staticFields[name] = val;
 						} else if (obj.type == ValueType::DICT) {
@@ -1193,6 +1238,7 @@ void VM::run(Chunk &chunk) {
 
 						if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
+							checkFieldWrite(instance->klass, name, &oldVal, newVal, name, line, col); // `a.x++` past INT_MAX must not grow a locked int
 							instance->fields[name] = newVal;
 						} else if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
@@ -1223,6 +1269,8 @@ void VM::run(Chunk &chunk) {
 						cls->fieldAccess[name] = access;
 						if (accessByte & 12)
 							cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+						if (auto sp = declSpec(name))
+							cls->fieldSpecs[name] = sp;
 						if (cls->mro.size() > 1 && classIsA(cls, "Enum")) {
 							// enum members are constants; `let RED` without a value is the previous int member + 1 (first: 0)
 							if (val.type == ValueType::NOTYPE) {
@@ -1490,6 +1538,14 @@ void VM::run(Chunk &chunk) {
 						} else {
 							if (this->importResolver) {
 								try {
+									if (!isStar) // a name that is already bound would hide that the module has no such symbol: load into a scratch scope to check
+										for (const auto &sym : symbols)
+											if (globals->exists(sym)) {
+												auto scratch = std::make_shared<Env>();
+												this->importResolver(libName, symbols, scratch);
+												if (!scratch->existsLocal(sym))
+													throw InvalidImportError("Module '" + libName + "' does not export '" + sym + "'", line, col);
+											}
 									this->importResolver(libName, symbols, globals);
 								} catch (LangError &e) {
 									if (e.line == 0) { // the resolver does not know where the import is
@@ -3734,8 +3790,8 @@ void VM::run(Chunk &chunk) {
 									auto *r = static_cast<RangeObject *>(index.ref.get());
 									if (r->isFloat || (r->isValid && r->step <= 0))
 										throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
-									long long lo = r->isValid ? (long long)r->start + (r->startInclusive ? 0 : (long long)r->step) : 0;
-									long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : 0;
+									long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step); // an empty range inserts at its start
+									long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : lo;
 									index = Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)(r->isValid ? r->step : 1)));
 								}
 								if (index.type == ValueType::SLICE) {

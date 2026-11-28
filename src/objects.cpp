@@ -88,6 +88,8 @@ Value deepCopy(const Value &v) {
 	return deepCopyImpl(v, memo);
 }
 static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
+	static thread_local int nest = 0;
+	NestGuard nestGuard(nest);
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
 	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
 	auto element = [&](const Value &x) {
@@ -131,6 +133,7 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 			}
 		}
 		auto fresh = std::make_shared<InstanceObject>(old->klass);
+		fresh->klassHold = old->klassHold;
 		out = v;
 		out.ref = fresh;
 		memo[old] = out;
@@ -209,6 +212,8 @@ Value applyCopy(const Value &v, CopyMode mode) {
 
 
 void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect) {
+	static thread_local int nest = 0;
+	NestGuard nestGuard(nest);
 	bool isContainer =
 		(v.type == ValueType::LIST || v.type == ValueType::SET ||
 			v.type == ValueType::VECTOR || v.type == ValueType::DICT);
@@ -836,6 +841,7 @@ Value Value::Instance(Value classDef) {
 	v.__DEBUGGING__NAME__ = clsPtr->name;
 #endif
 	v.ref = make_shared<InstanceObject>(clsPtr);
+	static_cast<InstanceObject *>(v.ref.get())->klassHold = classDef.ref;
 	return v;
 }
 
@@ -910,18 +916,20 @@ bool Value::strictEquals(const Value &other) const {
 	static thread_local int eqDepth = 0;
 	struct EqDepth {
 		bool on;
-		EqDepth(bool o) : on(o) {
-			if (on && ++eqDepth > 1000) {
-				eqDepth--;
+		EqDepth(int &d, bool o) : on(o) {
+			if (on)
+				d++;
+			if (on && d > 5000) {
+				d--;
 				on = false;
-				throw RuntimeError("Cannot compare values nested this deeply (does a container contain itself?)", 0, 0);
+				throw RecursionError("Value nested more than 5000 levels deep (does a container contain itself?)", 0, 0);
 			}
 		}
 		~EqDepth() {
 			if (on)
 				eqDepth--;
 		}
-	} eqGuard(type > ValueType::BOOL && type != ValueType::BIGINT);
+	} eqGuard(eqDepth, type > ValueType::BOOL && type != ValueType::BIGINT);
 	if (type == ValueType::REFERENCE || other.type == ValueType::REFERENCE) { // compare targets; a dead reference is NoType
 		Value na = Value::NoType();
 		Value a = type == ValueType::REFERENCE ? (get_ptr_safe() && get_ptr_safe() != this ? *get_ptr_safe() : na) : *this;
@@ -1305,6 +1313,8 @@ static std::string nestedToString(const Value &v, int line, int col) {
 }
 
 std::string valueToString(const Value &v, int line, int col) {
+	static thread_local int nest = 0;
+	NestGuard nestGuard(nest);
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
 	static thread_local std::unordered_set<const HeapObject *> active;
 	const HeapObject *activeKey = nullptr;

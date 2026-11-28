@@ -264,7 +264,7 @@ void Interpreter::registerBuiltins() {
 				throw ValueError("Cannot convert nan to int", l, c);
 			if (std::isinf(d))
 				throw OverflowError("Cannot convert " + std::string(d < 0 ? "-inf" : "inf") + " to int", l, c);
-			if (d >= (double)LLONG_MIN && d <= (double)LLONG_MAX)
+			if (d >= (double)LLONG_MIN && d < (double)LLONG_MAX) // (double)LLONG_MAX is 2^63: out of range
 				return Value::Int((long long)d);
 			std::ostringstream ss;
 			ss << std::fixed << std::setprecision(0) << std::abs(d);
@@ -319,8 +319,8 @@ void Interpreter::registerBuiltins() {
 		if (dunder.first) {
 			if (!dunder.second.isNumber())
 				throw TypeError("__to_float__ must return a number, not " + string(typeName(dunder.second.type)), l, c);
-			if (dunder.second.type == ValueType::INT)
-				return Value::Float(dunder.second.asInt());
+			if (dunder.second.type == ValueType::INT || dunder.second.type == ValueType::BIGINT)
+				return Value::Float(dunder.second.asFloat());
 			return dunder.second;
 		}
 		Value v = dunder.second;
@@ -833,7 +833,9 @@ void Interpreter::registerBuiltins() {
 		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
 		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
+		int nest = 0;
 		std::function<void(const Value &)> add = [&](const Value &v) {
+			NestGuard nestGuard(nest);
 			switch (v.type) {
 			case ValueType::INT:
 			case ValueType::FLOAT:

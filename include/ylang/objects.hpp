@@ -24,6 +24,17 @@ inline long long wrapSub(long long a, long long b) { return (long long)((unsigne
 inline long long wrapMul(long long a, long long b) { return (long long)((unsigned long long)a * (unsigned long long)b); }
 using NativeFunc = std::function<Value(const std::vector<Value> &, int, int)>;
 using Inspector = std::function<std::string(const Value &)>;
+// every recursive walk over nested containers counts its depth with one of these: past the limit a clean RecursionError, not a C stack overflow
+struct NestGuard {
+	int &d;
+	explicit NestGuard(int &depth, int limit = 5000) : d(depth) {
+		if (++d > limit) {
+			--d;
+			throw RecursionError("Value nested more than " + std::to_string(limit) + " levels deep (does a container contain itself?)", 0, 0);
+		}
+	}
+	~NestGuard() { --d; }
+};
 struct ValueHash {
 	std::size_t operator()(const Value &v) const;
 };
@@ -489,6 +500,7 @@ struct ClassObject : HeapObject {
 	vector<string> staticOrder; // static field names in declaration order (Enum members)
 	unordered_map<std::string, AccessLevel> fieldAccess;
 	unordered_map<std::string, uint8_t> fieldFlags; // per declared field: 1 const, 2 locked to its type
+	unordered_map<std::string, std::shared_ptr<TypeSpec>> fieldSpecs; // declared union / collection types: whole-field writes must fit them
 	struct MethodInfo {
 		Value func;
 		AccessLevel access;
@@ -523,6 +535,7 @@ struct InstanceObject;
 void registerDestructible(InstanceObject *inst); // src/vm_ops.cpp: instances of classes with __destruct__ are tracked for the exit pass
 struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject> {
 	ClassObject *klass;
+	std::shared_ptr<HeapObject> klassHold; // keeps a class alive that was defined in a function that has returned
 	unordered_map<string, Value> fields;
 	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
 	bool destructed = false;

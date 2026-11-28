@@ -258,7 +258,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			error("reverse() accepts 2 optional arguments (modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool modifyOriginal = true;
 		if (m->args.size() >= 1) {
-			modifyOriginal = eval(m->args[0]).asBool();
+			Value b = eval(m->args[0]);
+			if (b.type != ValueType::BOOL)
+				error("reverse() needs a bool for 'modify_original', got " + string(typeName(b.type)) + "()", "TypeError");
+			modifyOriginal = b.asBool();
 		}
 		Value customLambda = Value::None();
 		if (m->args.size() == 2) {
@@ -461,11 +464,19 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->args.size() > 3)
 			error("sort() accepts up to 3 arguments (reverse_sort:bool(false), modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool reverseSort = false;
-		if (m->args.size() >= 1)
-			reverseSort = eval(m->args[0]).asBool();
+		if (m->args.size() >= 1) {
+			Value b = eval(m->args[0]);
+			if (b.type != ValueType::BOOL)
+				error("sort() needs a bool for 'reverse_sort', got " + string(typeName(b.type)) + "()", "TypeError");
+			reverseSort = b.asBool();
+		}
 		bool modifyOriginal = true;
-		if (m->args.size() >= 2)
-			modifyOriginal = eval(m->args[1]).asBool();
+		if (m->args.size() >= 2) {
+			Value b = eval(m->args[1]);
+			if (b.type != ValueType::BOOL)
+				error("sort() needs a bool for 'modify_original', got " + string(typeName(b.type)) + "()", "TypeError");
+			modifyOriginal = b.asBool();
+		}
 		Value customLambda = Value::None();
 		if (m->args.size() == 3) {
 			customLambda = eval(m->args[2]);
@@ -1337,7 +1348,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			vector<Value> flatResult;
 			std::function<void(const vector<Value> &)> recursiveFlatten;
 			std::unordered_set<const void *> onPath{&elems}; // lists being flattened right now: meeting one again is a cycle
+			int nest = 0;
 			recursiveFlatten = [&](const vector<Value> &currentElems) {
+				NestGuard nestGuard(nest);
 				for (const auto &el : currentElems) {
 					if (el.type == ValueType::LIST) {
 						auto *sub = static_cast<ListObject *>(el.ref.get());

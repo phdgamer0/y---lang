@@ -1,0 +1,14 @@
+copy: Value nested more than 5000 levels deep (does a container contain itself?)
+string: Value nested more than 5000 levels deep (does a container contain itself?)
+repr: Value nested more than 5000 levels deep (does a container contain itself?)
+false
+less: Value nested more than 5000 levels deep (does a container contain itself?)
+sum: Value nested more than 5000 levels deep (does a container contain itself?)
+throw: Value nested more than 5000 levels deep (does a container contain itself?)
+equal: Value nested more than 5000 levels deep (does a container contain itself?)
+list 8002 false true
+[1, <self>] [1, <self>] [1, <self>]
+sum: Value nested more than 5000 levels deep (does a container contain itself?)
+[1, <self>]
+Program finished successfully in X seconds with code 0
+rc=0

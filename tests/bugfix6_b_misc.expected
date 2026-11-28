@@ -1,0 +1,48 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix6_b_misc.Y:14:24
+   |
+14 |    let m = [1,2,3,4] m[1..1] = [8] println(m)
+   |                        ^
+   = help: an exclusive range with equal bounds is always empty; use 1...1 to include the value
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix6_b_misc.Y:15:20
+   |
+15 |    m = [1,2,3,4] m[2..1] = [7] println(m)
+   |                    ^
+   = help: a range counts upwards: 2 to 1 holds nothing; swap the bounds, or count down with range(2, 1, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+  --> bugfix6_b_misc.Y:16:20
+   |
+16 |    m = [1,2,3,4] m[3..0] = [5] println(m)
+   |                    ^
+   = help: a range counts upwards: 3 to 0 holds nothing; swap the bounds, or count down with range(3, 0, -1)
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> bugfix6_b_misc.Y:27:72
+   |
+27 |    try: { Os.Copy("scratch_b6", "scratch_b6/inner") } catch IOError as e do: { println("refused") }
+   |                                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+27 ~    try: { Os.Copy("scratch_b6", "scratch_b6/inner") } catch IOError as _e do: { println("refused") }
+
+warning: bugfix6_b_misc.Y (4 warnings)
+9223372036854775808 9223372036854775808 9223372036854775808 18446744073709551616 -9223372036854775808 -9223372036854777856
+float
+[1, 8, 2, 3, 4]
+[1, 2, 7, 3, 4]
+[1, 2, 3, 5, 4]
+[1, 0, 4]
+[1, 2, 3, 4, 0]
+sort() needs a bool for 'reverse_sort', got int()
+sort() needs a bool for 'reverse_sort', got string()
+sort() needs a bool for 'modify_original', got int()
+reverse() needs a bool for 'modify_original', got int()
+[1, 2, 3] [1, 2, 3] [1, 2, 3]
+2.0
+refused
+false
+Program finished successfully in X seconds with code 0
+rc=0
