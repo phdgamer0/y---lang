@@ -1,0 +1,26 @@
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+  --> rev_speed_rebind.Y:19:8
+   |
+19 |    let abs = define lambda function(x): { return 7 }
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'max' hides the built-in of the same name
+  --> rev_speed_rebind.Y:23:8
+   |
+23 |    let max = define lambda function(a, b): { return a + b }
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'max' reach this variable instead
+
+warning: rev_speed_rebind.Y (2 warnings)
+3 6
+100
+Object is not callable: NoType()
+7
+Object is not callable: NoType()
+2
+3
+0 0
+1 1
+Program finished successfully in X seconds with code 0
+rc=0

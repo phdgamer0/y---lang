@@ -1,0 +1,26 @@
+warning[W0036 argument-count]: 'f' is called with 1 argument, but it takes 0
+  --> diff_functions_values.Y:15:11
+   |
+15 |    try: { f(1) } catch TooManyArgumentsError as e do: { println(e.message) }
+   |           ^
+   = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'add' is called with 3 arguments, but it takes 2
+  --> diff_functions_values.Y:16:11
+   |
+16 |    try: { add(1, 2, 3) } catch ArgumentError as e do: { println(e.message) }
+   |           ^^^
+   = help: the definition is on line 2; this call raises an argument error when it runs
+
+warning: diff_functions_values.Y (2 warnings)
+<function f> function
+function 3
+11 6
+Too many arguments: 'f' takes 0 but 1 were given
+Too many arguments: 'add' takes 2 but 3 were given
+hello
+HELLO
+abab
+cdecde
+Program finished successfully in X seconds with code 0
+rc=0

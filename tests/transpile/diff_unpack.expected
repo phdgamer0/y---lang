@@ -1,0 +1,8 @@
+2 9
+6
+Cannot unpack 3 values into 2 variables
+Cannot unpack int into 2 variables: expected a tuple or list
+20 10
+2 9
+Program finished successfully in X seconds with code 0
+rc=0

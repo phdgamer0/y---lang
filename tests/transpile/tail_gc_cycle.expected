@@ -1,0 +1,6 @@
+cycle unreachable, not freed yet
+free a linked to b
+free b linked to a
+after churn
+Program finished successfully in X seconds with code 0
+rc=0

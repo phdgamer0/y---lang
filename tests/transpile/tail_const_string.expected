@@ -1,0 +1,15 @@
+warning[W0039 const-reassignment]: 's' is const and cannot be assigned
+ --> tail_const_string.Y:4:13
+  |
+4 |    try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
+  |             ^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: tail_const_string.Y (1 warning)
+index: Cannot modify a const value
+append: Cannot assign to const variable
+ab abc
+ab Xb!
+true false
+Program finished successfully in X seconds with code 0
+rc=0

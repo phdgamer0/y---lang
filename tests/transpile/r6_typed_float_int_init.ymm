@@ -1,0 +1,6 @@
+define function main(): {
+   let f: float() = 1
+   println(f + 0.5, f * 2, typeof(f))
+   let g: float() = 2.5
+   println(g + 1)
+}

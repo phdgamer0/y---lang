@@ -1,0 +1,6 @@
+u: Type mismatch for 'u': expected int(), got string()
+v: Type mismatch for 'v': expected int(), got string()
+7 s
+8 s string 1 2
+Program finished successfully in X seconds with code 0
+rc=0

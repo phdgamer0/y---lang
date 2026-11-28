@@ -1,0 +1,16 @@
+  finally for 10 / 4
+2.5
+  caught: Division by zero
+  finally for 1 / 0
+None
+bad index bad key 2
+family catch: List index out of range -3080000
+  parsed 42
+  no error for 42
+  not a number: forty
+custom problem true
+inner saw it
+outer saw it: inner failure
+assert: arithmetic broke
+Program finished successfully in X seconds with code 0
+rc=0

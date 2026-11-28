@@ -1,0 +1,5 @@
+could not talk to /dev/ttyDOESNOTEXIST0
+reason: Failed to open port
+bad baud rate: Serial.open() needs an integer for 'baud', got string()
+Program finished successfully in X seconds with code 0
+rc=0

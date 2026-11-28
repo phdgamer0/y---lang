@@ -1,0 +1,87 @@
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> rt_const_typed.Y:3:33
+  |
+3 | define function typed(n: int(), x: float(), s: string()): { return n }
+  |                                 ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 's' is never read
+ --> rt_const_typed.Y:3:45
+  |
+3 | define function typed(n: int(), x: float(), s: string()): { return n }
+  |                                             ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0001 unused-variable]: 'k' is never read
+ --> rt_const_typed.Y:7:14
+  |
+7 |    let const k = 1
+  |              ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_k`
+7 ~    let const _k = 1
+
+warning[W0039 const-reassignment]: 'k' is const and cannot be assigned
+ --> rt_const_typed.Y:8:13
+  |
+8 |    try: { k = 2 } catch ConstError as e do: { println(e.message) }
+  |             ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'LIMIT' is const and cannot be assigned
+ --> rt_const_typed.Y:9:17
+  |
+9 |    try: { LIMIT = 2 } catch ConstError as e do: { println(e.message) }
+  |                 ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> rt_const_typed.Y:12:8
+   |
+12 |    let q := 5
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+12 ~    let _q := 5
+
+warning[W0001 unused-variable]: 't' is never read
+  --> rt_const_typed.Y:14:8
+   |
+14 |    let t: int() = 3
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+14 ~    let _t: int() = 3
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> rt_const_typed.Y:16:15
+   |
+16 |    try: { let u: int() = "s" } catch TypeError as e do: { println(e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+16 ~    try: { let _u: int() = "s" } catch TypeError as e do: { println(e.message) }
+
+warning[W0036 argument-count]: 'needs' is called with 1 argument, but it takes 2
+  --> rt_const_typed.Y:23:11
+   |
+23 |    try: { needs(1) } catch MissingArgumentError as e do: { println(e.message) }
+   |           ^^^^^
+   = help: the definition is on line 4; this call raises an argument error when it runs
+
+warning: rt_const_typed.Y (9 warnings)
+Cannot assign to const variable
+Cannot assign to const variable 'LIMIT'
+Cannot modify a const value
+Cannot change type of locked variable: it holds int(), got string()
+Type mismatch for 't': expected int(), got string()
+Type mismatch for 'u': expected int(), got string()
+5 [1, 2] 2
+Type mismatch for 'n': expected int(), got string()
+Type mismatch for 'n': expected int(), got float()
+Type mismatch for 's': expected string(), got int()
+Missing required argument 'b'
+1a
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Program finished successfully in X seconds with code 0
+rc=0

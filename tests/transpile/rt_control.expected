@@ -1,0 +1,20 @@
+evaluating, call 1
+saw 1
+evaluating, call 2
+saw 2
+evaluating, call 3
+saw 3
+computing 4
+computing 3
+computing 2
+computing 1
+computing 0
+3 3
+5 5 0 x 2
+3 3 5 false
+evaluating, call 4
+evaluating, call 5
+-1
+10
+Program finished successfully in X seconds with code 0
+rc=0

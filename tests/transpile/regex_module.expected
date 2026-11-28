@@ -1,0 +1,10 @@
+true false true
+["bob@host", "bob", "host"] []
+["1", "22", "333"] ["H", "W"]
+too many spaces
+world hello
+day 01 -> disk full
+day 05 -> timeout
+bad pattern raised an error
+Program finished successfully in X seconds with code 0
+rc=0

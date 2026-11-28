@@ -1,0 +1,15 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> last_field_ref_block.Y:10:7
+   |
+10 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: last_field_ref_block.Y (1 warning)
+in 1
+out
+1
+end
+d 1
+Program finished successfully in X seconds with code 0
+rc=0

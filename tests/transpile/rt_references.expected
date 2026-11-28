@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: 'self' is reserved: it names the current object inside class methods, so it cannot be used as a variable name
+  --> rt_references.Y:33:4
+   |
+33 |    let self = [1]
+   |    ^^^
+
+error: could not compile rt_references.Y (1 error)
+rc=1

@@ -1,0 +1,41 @@
+warning[W0007 use-before-definition]: 'twice' is called before it is defined
+ --> tail_hoist.Y:3:9
+  |
+3 | let C = twice(B)
+  |         ^^^^^
+  = help: functions are not hoisted: move `define function twice` (line 4) above this line
+
+warning[W0004 redeclared-variable]: 'a' is declared again in the same scope
+ --> tail_hoist.Y:8:8
+  |
+8 |    let a = "again"
+  |        ^
+  = help: the second `let` replaces the first; assign with `a = ...` instead, or use another name
+
+warning[W0001 unused-variable]: 'secret' is never read
+  --> tail_hoist.Y:12:8
+   |
+12 |    let secret = 1
+   |        ^^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_secret`
+12 ~    let _secret = 1
+
+warning[W0002 undefined-name]: 'secret' is not defined
+  --> tail_hoist.Y:13:38
+   |
+13 |    define function peek(): { println(secret) }
+   |                                      ^^^^^^ not found in this scope
+   = help: define it with `let secret = ...` before this line
+
+warning: tail_hoist.Y (4 warnings)
+error[E0013 NameError]: Undefined variable 'twice'
+ --> tail_hoist.Y:3:9
+  |
+3 | let C = twice(B)
+  |         ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let twice = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

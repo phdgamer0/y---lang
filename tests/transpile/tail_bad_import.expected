@@ -1,0 +1,17 @@
+warning[W0025 unused-import]: 'Pow' is imported but never used
+ --> tail_bad_import.Y:1:14
+  |
+1 | import Sqrt, Pow from Math
+  |              ^^^
+  = help: remove the import, or use the name
+
+warning: tail_bad_import.Y (1 warning)
+error[E0043 InvalidImportError]: Module 'Math' does not export 'Pow'
+ --> tail_bad_import.Y:1
+  |
+1 | import Sqrt, Pow from Math
+  | ^^^^^^
+  = note: InvalidImportError (code -3200300): an import statement names something that is not there
+
+Program crashed: error code -3200300, process exit status 1
+rc=1

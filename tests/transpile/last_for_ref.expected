@@ -1,0 +1,28 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> last_for_ref.Y:6:27
+  |
+6 |    for @v in l do: { if v == 1: l.sort() println(v) }
+  |                           ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+6 ~    for @v in l do: { if v === 1: l.sort() println(v) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> last_for_ref.Y:15:31
+   |
+15 |    println(typeof(r[0]), r[0] == None)
+   |                               ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+15 ~    println(typeof(r[0]), r[0] === None)
+
+warning: last_for_ref.Y (2 warnings)
+NoType
+NoType
+NoType
+[2, 3, 4]
+NoType
+[]
+NoType true
+Program finished successfully in X seconds with code 0
+rc=0

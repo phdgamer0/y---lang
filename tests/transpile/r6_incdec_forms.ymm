@@ -1,0 +1,21 @@
+define class Counter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __increment__(): { self.n = self.n + 1 println("inc") }
+      define function __decrement__(): { self.n = self.n - 1 println("dec") }
+   #private:
+   #protected:
+}
+define function main(): {
+   let c = Counter(5)
+   c -= 1
+   c += 1
+   println(c.n)
+   let i = 5
+   let k = i-- - --i
+   println(i, k)
+   let big = 9223372036854775807
+   println(++big > 9223372036854775807)
+   let lo = -9223372036854775807 - 1
+   println(--lo < -9223372036854775807)
+}

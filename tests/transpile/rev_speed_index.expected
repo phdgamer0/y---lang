@@ -1,0 +1,52 @@
+warning[W0002 undefined-name]: 'l' is not defined
+ --> rev_speed_index.Y:7:47
+  |
+7 |    attempt(define lambda function(): { return l[3] })
+  |                                               ^ not found in this scope
+  = help: define it with `let l = ...` before this line
+
+warning[W0002 undefined-name]: 'l' is not defined
+ --> rev_speed_index.Y:8:47
+  |
+8 |    attempt(define lambda function(): { return l[0 - 4] })
+  |                                               ^ not found in this scope
+  = help: define it with `let l = ...` before this line
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> rev_speed_index.Y:24:8
+   |
+24 |    let c = [1, 2, 3]
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+24 ~    let _c = [1, 2, 3]
+
+warning: rev_speed_index.Y (3 warnings)
+10 30 30 10
+Undefined variable 'l'
+Undefined variable 'l'
+[10, 99, 77]
+List assignment index out of range
+List assignment index out of range
+List index must be a number
+[10, "str", [1, 2]]
+[5, "x", 3, "y", 4]
+Cannot modify a const value
+Cannot call mutating method 'append' on const object
+5
+1000
+NoType
+1 two
+{5 : 5, "b" : 3, "a" : 11, 2 : "two"}
+Key not found: zz
+Key not found: 7
+{3 : 1, "z" : "s", "y" : 2, "x" : 1}
+Cannot modify a const value
+1
+e o
+2
+Tuple object does not support item assignment
+[[1, 2], [9, 4]] 2
+[1, 7, 3]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,23 @@
+warning[W0029 duplicate-key]: key "b" appears twice in this literal
+ --> rt_literals_warnings.Y:5:40
+  |
+5 |    println({3, 1, 2}, {"b": 1, "a": 2, "b": 3})
+  |                                        ^^^
+  = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: rt_literals_warnings.Y (1 warning)
+{1, 2, 3, 4, 5} {"x" : 1, "y" : 2, "z" : 3, "w" : 4}
+{3, 1, 2} {"a" : 2, "b" : 3}
+[1, 2]
+warning[E0062 Warning]: careful
+ --> rt_literals_warnings.Y:7:4
+  |
+7 |    throw Warning, "careful"
+  |    ^^^^^
+
+after the warning
+caught: caught
+Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+1
+Program finished successfully in X seconds with code 0
+rc=0

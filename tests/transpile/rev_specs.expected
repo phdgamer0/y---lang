@@ -1,0 +1,32 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'x' is overwritten
+  --> rev_specs.Y:16:9
+   |
+16 |         x = "loop"
+   |         ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @x in ...` to change the elements, or use another name
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> rev_specs.Y:21:8
+   |
+21 |     if true: {
+   |        ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> rev_specs.Y:25:8
+   |
+25 |     if true: {
+   |        ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: rev_specs.Y (3 warnings)
+5
+hello
+str
+loop
+loop
+3
+4.5
+z
+Program finished successfully in X seconds with code 0
+rc=0

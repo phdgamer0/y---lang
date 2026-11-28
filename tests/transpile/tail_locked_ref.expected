@@ -1,0 +1,10 @@
+Type mismatch for 'a': expected int(), got bigint()
+Type mismatch for 'a': expected int(), got bigint()
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Type mismatch for 'b': expected int(), got bigint()
+9223372036854775808
+Type mismatch for 'x': expected int(), got string()
+Type mismatch for 'x': expected int(), got float()
+7
+Program finished successfully in X seconds with code 0
+rc=0

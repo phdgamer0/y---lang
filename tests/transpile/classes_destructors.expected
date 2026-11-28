@@ -1,0 +1,16 @@
+work body done
+close first
+close second
+close held
+NoType
+one
+caught: __destruct__ of Boom failed: ValueError: cannot close
+bad 77 more
+Type mismatch for 'r': expected Res, got int()
+close arg
+arg
+2 3 0 5 true
+end of main
+close last
+Program finished successfully in X seconds with code 0
+rc=0

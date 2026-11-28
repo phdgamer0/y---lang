@@ -1,0 +1,48 @@
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+ --> rev_speed_builtins.Y:1:30
+  |
+1 | define function shadow_param(abs): {
+  |                              ^^^
+  = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+ --> rev_speed_builtins.Y:9:8
+  |
+9 |    let abs = 10
+  |        ^^^
+  = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'string' hides the built-in of the same name
+  --> rev_speed_builtins.Y:20:8
+   |
+20 |    let string = "local"
+   |        ^^^^^^
+   = help: rename it; while it exists, calls to the built-in 'string' reach this variable instead
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> rev_speed_builtins.Y:45:12
+   |
+45 |       if i == 2: { skip 2 }
+   |            ^^
+   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+45 ~       if i === 2: { skip 2 }
+
+warning: rev_speed_builtins.Y (4 warnings)
+4 2 16 5
+["0", "1", "2", "local"]
+10 0 0
+[1, 2, 3] [1.5, 2.5, 3.5] [-2, -1, 0, 1]
+[0, 3, 6, 9] [10, 6, 2] [0.5, 1.0, 1.5, 2.0, 2.5]
+[0, 1, 4]
+range bound is too large (limit 2**53)
+0
+range() step must not be zero
+range() arguments must be numbers, got string()
+range() takes at most 3 arguments
+012
+321
+01
+1
+Program finished successfully in X seconds with code 0
+rc=0

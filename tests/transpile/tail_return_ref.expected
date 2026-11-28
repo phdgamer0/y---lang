@@ -1,0 +1,38 @@
+warning[W0001 unused-variable]: 'l' is never read
+  --> tail_return_ref.Y:31:8
+   |
+31 |    let l = ulast(@nums)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_l`
+31 ~    let _l = ulast(@nums)
+
+warning[W0001 unused-variable]: 'p' is never read
+  --> tail_return_ref.Y:34:8
+   |
+34 |    let p = pick(@x, @y, false)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_p`
+34 ~    let _p = pick(@x, @y, false)
+
+warning[W0001 unused-variable]: 'q' is never read
+  --> tail_return_ref.Y:37:8
+   |
+37 |    let q = pick(@x, @y, true)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_q`
+37 ~    let _q = pick(@x, @y, true)
+
+warning: tail_return_ref.Y (3 warnings)
+[1, 5]
+Type mismatch for 'a': expected int(), got string()
+3 0 0
+4
+[99, 5, 6]
+[99, 5, 7]
+3 11
+12 11
+Program finished successfully in X seconds with code 0
+rc=0

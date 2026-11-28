@@ -1,0 +1,6 @@
+Return type mismatch in 'ret_big': expected int(), got bigint()
+10000000000000000000 -10000000000000000000 3
+Slice bounds and steps must be int, got string()
+Slice bounds and steps must be int, got float()
+Program finished successfully in X seconds with code 0
+rc=0

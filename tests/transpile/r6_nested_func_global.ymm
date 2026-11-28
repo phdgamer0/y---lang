@@ -1,0 +1,6 @@
+define function main(): {
+   if true: { define function k(): { return 1 } }
+   println(k())
+   for i in range(2) do: { define function q(): { return 2 } }
+   println(q())
+}

@@ -1,0 +1,24 @@
+warning[W0002 undefined-name]: 'never_defined' is not defined
+  --> mod_names.Y:18:12
+   |
+18 |    println(never_defined)
+   |            ^^^^^^^^^^^^^ not found in this scope
+   = help: define it with `let never_defined = ...` before this line
+
+warning: mod_names.Y (1 warning)
+hello
+HELLO <function shout>
+3 function
+42 2
+["x=1", "y=2"]
+before the missing name
+error[E0013 NameError]: Undefined variable 'never_defined'
+  --> mod_names.Y:18:12  in main()
+   |
+18 |    println(never_defined)
+   |            ^^^^^^^^^^^^^
+   = note: NameError (code -3010000): a name is not defined
+   = help: declare it first: let never_defined = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

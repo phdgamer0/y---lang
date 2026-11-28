@@ -1,0 +1,57 @@
+warning[W0030 division-by-zero]: division by zero
+  --> r6_error_positions.Y:11:21
+   |
+11 |    try: { println(i % 0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |                     ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> r6_error_positions.Y:12:23
+   |
+12 |    try: { println(1.5 % 0.0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |                       ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0036 argument-count]: 'typed' is called with 1 argument, but it takes 2
+  --> r6_error_positions.Y:14:11
+   |
+14 |    try: { typed(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |           ^^^^^
+   = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0002 undefined-name]: 'nosuch' is not defined
+  --> r6_error_positions.Y:15:11
+   |
+15 |    try: { nosuch(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |           ^^^^^^ not found in this scope
+   = help: define it with `let nosuch = ...` before this line
+
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+  --> r6_error_positions.Y:17:15
+   |
+17 |    try: { c = c + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   |               ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0001 unused-variable]: 't' is never read
+  --> r6_error_positions.Y:18:8
+   |
+18 |    let t: int = 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+18 ~    let _t: int = 1
+
+warning: r6_error_positions.Y (6 warnings)
+3ab
+Cannot order int() and string() 10 21
+Modulo by zero 11 21
+Modulo by zero 12 23
+Type mismatch for 'a': expected int(), got string() 13 11
+Missing required argument 'b' 14 11
+Undefined variable 'nosuch' 15 11
+Cannot assign to const variable 17 13
+Type mismatch for 't': expected int(), got bigint() 20 13
+Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 4 15
+Program finished successfully in X seconds with code 0
+rc=0

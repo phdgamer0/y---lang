@@ -1,4 +1,5 @@
 #define REPLXX_STATIC
+#include <cstring>
 #include <replxx.hxx>
 #include "ylang/assembler.hpp"
 #include "ylang/compiler.hpp"
@@ -502,6 +503,14 @@ int main(int argc, char *argv[]) {
 		if (transpileToCpp) {
 			CppTranspiler transpiler(&chunk);
 			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
+			for (const char *prop : {".line", ".col"}) // does the program read an error's position?
+				for (size_t at = code.find(prop); at != std::string::npos; at = code.find(prop, at + 1)) {
+					size_t after = at + strlen(prop);
+					if (after >= code.size() || !(std::isalnum((unsigned char)code[after]) || code[after] == '_'))
+						transpiler.posTracking = true;
+				}
+			if (std::getenv("YMM_TP_POS"))
+				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
 			onBigStack([&] {
 				transpiler.prePass(program);
 				for (Stmt *stmt : program)

@@ -1,0 +1,22 @@
+define function typed(a: int, b: int): { return a * b }
+define function deep(n): {
+   if n === 0: { return 0 }
+   return 1 + deep(n - 1)
+}
+define function main(): {
+   let i = 3
+   let s = "ab"
+   try: { println(i + s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i < s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i % 0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(1.5 % 0.0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { typed("a", 1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { typed(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { nosuch(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let const c = 5
+   try: { c = c + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   let t: int = 1
+   let big = 9223372036854775807
+   try: { t = big + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(deep(100000)) } catch RecursionError as e do: { println(e.message, e.line, e.col) }
+}

@@ -1,0 +1,45 @@
+warning[W0003 shadowed-builtin]: 'int' hides the built-in of the same name
+ --> rev_names.Y:1:39
+  |
+1 | define function f1(new, long, struct, int, double, auto, this, template): {
+  |                                       ^^^
+  = help: rename it; while it exists, calls to the built-in 'int' reach this variable instead
+
+warning[W0003 shadowed-builtin]: 'bool' hides the built-in of the same name
+  --> rev_names.Y:11:38
+   |
+11 | define function f4(virtual: int = 3, bool = true): {
+   |                                      ^^^^
+   = help: rename it; while it exists, calls to the built-in 'bool' reach this variable instead
+
+warning[W0036 argument-count]: 'f1' is called with 7 arguments, but it takes 8
+  --> rev_names.Y:33:11
+   |
+33 |    try: { f1(1, 2, 3, 4, 5, 6, 7) } catch MissingArgumentError as e do: { println(e.message) }
+   |           ^^
+   = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0003 shadowed-builtin]: 'int' hides the built-in of the same name
+  --> rev_names.Y:39:8
+   |
+39 |    let int = 4
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'int' reach this variable instead
+
+warning: rev_names.Y (4 warnings)
+[1, 2, 3, 4, 5, 6, 7, 8]
+1 2 3 4 5 6 7 8 9
+8 9 5 4 6 7 2 1 3
+2 w [1] (5, 6) {"k" : 7}
+3x 5x
+Missing required argument 'template'
+Unknown keyword argument 'void' for 'f1'
+8 1 3 200
+1 13 10
+3 4 5 6
+12
+01
+boom
+3 6
+Program finished successfully in X seconds with code 0
+rc=0

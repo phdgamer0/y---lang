@@ -101,7 +101,8 @@ built-in method, `main(args)`. Refused with `error[unsupported]`: an expression 
   printed with `<input>` as file name and without a source excerpt.
 - An uncaught error has no source excerpt, and errors raised by runtime helpers can carry position 0:0, so the `-->`
   line differs; the error kind and message are the same. The checker compares stdout, exit status and the error header.
-- Recursion limit: `ch08/limit` and `ch14/depth4` count one level differently from the VM.
+- Recursion limit: `ch14/depth4` probes the VM's value stack (by nature). Recursion through function values deeper than about 500 levels fails natively (every such call re-enters `VM::run`, limit 500); the VM allows 20,000 (round 6 log).
+- Error `line` / `col` are exact only in programs that read them (`__Y_AT` wrappers, round 6 log); elsewhere they are 0.
 - Cycles of objects are not collected during the run (the VM's collector would free live C++ locals); a destructor of an
   unreachable cycle runs at the end.
 - Other references to a deleted object are scrubbed only in globals, Envs and VM stacks.
