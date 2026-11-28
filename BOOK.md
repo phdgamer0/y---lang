@@ -50999,7 +50999,7 @@ define function main(): {
 4.0
 ```
 
-Notice where the `import` line sits. Chapter 2 explained that only declarations may appear at the top level of a program, and an import is a declaration. Imports normally come first, before any function, but the language only requires that they appear at the top level (an import inside a function also works; see section 13.2.6).
+Notice where the `import` line sits. Chapter 2 explained that only declarations may appear at the top level of a program, and an import is a declaration. Imports normally come first, before any function, but the language only requires that they appear at the top level (an import inside a function or a block also works and is local to it; see section 13.2.6).
 
 ### 13.1.1 What modules exist
 
@@ -51162,7 +51162,7 @@ Program crashed: error code -3200300, process exit status 1
 
 `Pow` is not part of `Math` (the module has no power function in this version). The error is raised before `main` starts, so a typo in an import list never leaves a program half-run.
 
-Names you import this way are **type-locked**. They behave as if they had been declared with `:=`, which you met in Chapter 4: you can read them and call them, but you cannot assign a value of another type. Defining your own function with the same name is also refused:
+A name you import this way that holds a function or a class is **const**: you can read it and call it, but assigning to it is a `ConstError`. A name that holds a plain variable of the module is an ordinary copy (section 13.2.7). Defining your own function with the same name as an imported one is refused:
 
 ```ymm
 import Sqrt from Math
@@ -51333,11 +51333,11 @@ error[E0027 ConstError]: Cannot change property 'PI' of a const object
 Program crashed: error code -3060000, process exit status 1
 ```
 
-The error is a `ConstError`, and it also covers adding a new member to the module and deleting one. A star import protects the constants too (assigning to `PI` after `import * from Math` is a `ConstError`). A function you import by name is type-locked instead: you can call it, but you cannot replace it with a value of another type.
+The error is a `ConstError`, and it also covers adding a new member to the module and deleting one. A star import protects the constants too (assigning to `PI` after `import * from Math` is a `ConstError`). A function or class you import by name is const as well: you can call it, but assigning to it is a `ConstError` too (section 13.2.7).
 
-### 13.2.6 Imports inside functions
+### 13.2.6 Imports inside functions and blocks
 
-An import may also appear inside a function body:
+An import may also appear inside a function body or inside any block (`if`, a loop body, `try`). The names it creates are **locals** of that scope. They obey the rules for any local: they exist from the import to the end of the enclosing block, they hide a global of the same name, and they are gone afterwards. `import Sqrt from Math` inside `hyp` creates a local `Sqrt` in `hyp`; `main` cannot see it:
 
 ```ymm
 define function hyp(a, b): {
@@ -51348,15 +51348,134 @@ define function hyp(a, b): {
 define function main(): {
    println(hyp(3, 4))
    println(hyp(6, 8))
+   println(Sqrt(4))
 }
 ```
 
 ```text
 5.0
 10.0
+warning[W0002 undefined-name]: 'Sqrt' is not defined
+ --> scope_a.ymm:9:12
+  |
+9 |    println(Sqrt(4))
+  |            ^^^^ not found in this scope
+  = help: define it with `let Sqrt = ...` before this line
+
+warning: scope_a.ymm (1 warning)
+error[E0013 NameError]: Undefined variable 'Sqrt'
+ --> scope_a.ymm:9:12  in main()
+  |
+9 |    println(Sqrt(4))
+  |            ^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let Sqrt = ...
+
+Program crashed: error code -3010000, process exit status 1
 ```
 
-The program works and the linter is silent. Treat this form with care, though. The import does not create names that exist only for the duration of the call: the imported names go into the global scope of the file. A second function can use `Sqrt` after `hyp` has run once, and the linter will warn about it, because it does not know that the call order makes the name available. The whole-module form is stricter: the const name `Math` can be created only once per scope, so two functions that each say `import Math` fail when the second one runs. Put your imports at the top of the file, where one statement serves the whole file.
+The linter reports the use in `main` as an `undefined-name` before the program runs, and the run stops with a `NameError` at that line. The same holds for a block. The `Time` module below is visible inside the `if` and nowhere after it:
+
+```ymm
+define function main(): {
+   if true: {
+      import Time
+      println(Time.Now() > 0)
+   }
+   println("after the block")
+   println(Time.Now() > 0)
+}
+```
+
+```text
+true
+after the block
+warning[W0009 constant-condition]: this if condition is always true
+ --> scope_b.ymm:2:7
+  |
+2 |    if true: {
+  |       ^^^^
+  = help: the condition does nothing; remove it and keep the body
+
+warning[W0002 undefined-name]: 'Time' is not defined
+ --> scope_b.ymm:7:12
+  |
+7 |    println(Time.Now() > 0)
+  |            ^^^^ not found in this scope
+  = help: define it with `let Time = ...` before this line
+
+warning: scope_b.ymm (2 warnings)
+error[E0013 NameError]: Undefined variable 'Time'
+ --> scope_b.ymm:7:12  in main()
+  |
+7 |    println(Time.Now() > 0)
+  |            ^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let Time = ...
+
+Program crashed: error code -3010000, process exit status 1
+```
+
+A local import lets two functions each say `import Math` without any clash, and it leaves the global scope alone. The imports of the top level of a file are the only ones that create globals. (`import * from ...` cannot list its names, so it always copies them into the global scope.)
+
+The module itself is not loaded again for each scope: a module's body runs once per program, however many functions or loop iterations import it. The next program has a global called `hello`, and a function that imports a different `hello` from `scope_mod.ymm` (the module is shown after the program). The local one hides the global inside `first`, and the global is back afterwards. The second function imports inside a loop body, and the name is bound again at each iteration without running the module again. The line printed by the module's own initialiser appears once:
+
+```ymm
+let hello = "the global hello"
+
+define function first(): {
+   import hello, Box from "scope_mod.ymm"
+   println(hello())
+   println(Box(7).get())
+}
+
+define function second(): {
+   for i in 0..3 do: {
+      import Box from "scope_mod.ymm"
+      println(Box(i).get())
+   }
+}
+
+define function main(): {
+   println(hello)
+   first()
+   println(hello)
+   second()
+}
+```
+
+```text
+scope_mod loads
+the global hello
+hi from scope_mod
+7
+the global hello
+0
+1
+2
+```
+
+`scope_mod.ymm`, the module used here and in the next section:
+
+```ymm
+define function announce(): {
+   println("scope_mod loads")
+   return true
+}
+let loaded = announce()
+let total = 10
+let const LIMIT = 99
+define function hello(): { return "hi from scope_mod" }
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function get(): { return self.n }
+   #private:
+   #protected:
+}
+```
+
+A function or lambda defined inside a scope does not see the scope's locals, imported or not (Chapter 8 explains why: y-- has no closures). If it needs the imported name, it imports it itself or receives it as an argument.
 
 An import statement can also fail while the program runs, and you can catch the failure like any error. The failing import below is inside a `try` block:
 
@@ -51385,7 +51504,43 @@ The code `-3200100` belongs to `ModuleNotFoundError`. The import errors are a sm
 
 Catching `ImportError` catches all of them, since the others inherit from it. See Chapter 11, Errors and Exceptions, for the full hierarchy.
 
-### 13.2.7 Common mistakes
+### 13.2.7 Const imports and copies of variables
+
+A name brought in by a named import is const when it holds a function or a class, at the top level of a file and in a local import alike. The module's variables are different: `import total from "scope_mod.ymm"` copies the value at the moment of the import, and the copy may be assigned. A `let const` of the module stays const. The module name of the whole-module forms (`import Math`, `import "dir/f.ymm"`) is const too.
+
+```ymm
+import hello, Box, total, LIMIT from "scope_mod.ymm"
+
+define function main(): {
+   total = total + 1
+   println(total)
+   try: { LIMIT = 1 } catch ConstError as e do: { println(e.message) }
+   try: { hello = 5 } catch ConstError as e do: { println(e.message) }
+   try: { Box = 5 } catch ConstError as e do: { println(e.message) }
+   println(hello(), Box(2).get())
+}
+```
+
+```text
+scope_mod loads
+11
+Cannot assign to const variable 'LIMIT'
+Cannot assign to const variable 'hello'
+Cannot assign to const variable 'Box'
+hi from scope_mod 2
+warning[W0025 unused-import]: 'LIMIT' is imported but never used
+ --> scope_d.ymm:1:27
+  |
+1 | import hello, Box, total, LIMIT from "scope_mod.ymm"
+  |                           ^^^^^
+  = help: remove the import, or use the name
+
+warning: scope_d.ymm (1 warning)
+```
+
+`total` was assigned and printed `11`; the module's own `total` is still `10`. The three other assignments fail with a `ConstError`, caught here so that the program goes on.
+
+### 13.2.8 Common mistakes
 
 **Mistake 1: using the Python import order.** Shown in 13.2.2. Write the members first and `from Module` last.
 
@@ -54878,7 +55033,7 @@ Exercise 13-44. Add the time of the summary to the output, using `Time.Format(Ti
 | Statement | Creates |
 |---|---|
 | `import Math` | `Math` |
-| `import A, B from Math` | `A`, `B` (type-locked) |
+| `import A, B from Math` | `A`, `B` (const: functions and classes; a module variable is a copy) |
 | `import * from Math` | every member |
 | `import "dir/file.ymm"` | `file` (a dictionary) |
 | `import A from "file.ymm"` | `A` |
@@ -61765,7 +61920,7 @@ Successfully compiled to t_import.yb
 0027  RETURN @4:1
 ```
 
-`import Math` is `CONSTANT 0` (the name `Math`), `IMPORT 0`, `DEFINE_VAR 0 1`: the module object is stored in the global `Math`, const, so it cannot be replaced. `import Sqrt, Abs from Math` pushes the module name and the two member names and runs `IMPORT 2`. The two functions come back in order, and the two `DEFINE_VAR`s store them in reverse. A module that is a `.ymm` file is imported with a string ending in `.ymm`, and the VM loads and compiles it at that moment, so a `.ymc` or a `.yb` of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules.
+`import Math` is `CONSTANT 0` (the name `Math`), `IMPORT 0`, `DEFINE_VAR 0 1`: the module object is stored in the global `Math`, const, so it cannot be replaced. `import Sqrt, Abs from Math` pushes the module name and the two member names and runs `IMPORT 2`. The two functions come back in order, and the two `DEFINE_VAR`s store them in reverse. A module that is a `.ymm` file is imported with a string ending in `.ymm`, and the VM loads and compiles it at that moment, so a `.ymc` or a `.yb` of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules. An import inside a function or block is the same instruction with bit 7 of its count set. The VM then loads the module without touching the global table and leaves the values on the stack, where the compiler has already given them local slots; the const flag of a function, class or whole-module name travels with the value.
 
 ### 15.5.13 Opcodes that exist but never run
 
