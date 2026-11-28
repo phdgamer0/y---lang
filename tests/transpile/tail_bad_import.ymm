@@ -1,0 +1,4 @@
+import Sqrt, Pow from Math
+define function main(): {
+   println(Sqrt(16))
+}

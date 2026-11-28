@@ -1414,6 +1414,12 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+inline void __y_check_imports(const char *lib, std::initializer_list<const char *> syms, int line, int col) {
+    for (const char *sym : syms)
+        if (!y_transpile_globals->exists(sym)) {
+            throw InvalidImportError(std::string("Module '") + lib + "' does not export '" + sym + "'", line, col);
+        }
+}
 inline std::shared_ptr<Env> __y_fresh_env() { auto e = std::make_shared<Env>(); e->parent = y_transpile_globals; return e; }
 
 inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out) {

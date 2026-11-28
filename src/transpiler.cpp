@@ -3491,6 +3491,12 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		for (size_t i = 0; i < imp->symbols.size(); i++)
 			output += (i ? ", " : "") + cppStr(imp->symbols[i]);
 		output += "}, y_transpile_globals);\n";
+		if (!imp->symbols.empty() && imp->symbols[0] != "*") { // the VM raises InvalidImportError for a name the module does not define
+			output += "    __y_check_imports(" + cppStr(imp->libName) + ", {";
+			for (size_t i = 0; i < imp->symbols.size(); i++)
+				output += (i ? ", " : "") + cppStr(imp->symbols[i]);
+			output += "}, " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
+		}
 		if (!imp->symbols.empty() && imp->symbols[0] != "*") { // a named import of a function or a class is const
 			output += "    __y_const_imports({";
 			for (size_t i = 0; i < imp->symbols.size(); i++)
