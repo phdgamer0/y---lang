@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: 'else' must come after the last 'catch' block
+ --> bugfix4_runtime_trysyntax.Y:2:72
+  |
+2 | define function main(): { try: { } catch ValueError do: {} else do: {} catch KeyError do: {} }
+  |                                                                        ^^^^^ found 'catch'
+
+error: could not compile bugfix4_runtime_trysyntax.Y (1 error)
+rc=1

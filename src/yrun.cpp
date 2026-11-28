@@ -269,7 +269,7 @@ int main(int argc, char *argv[]) {
 	scriptArgs.insert(scriptArgs.begin() + 1, path);
 
 	if (ext != ".ymm" && ext != ".ymc" && ext != ".yb") {
-		std::cerr << "FATAL ERROR: " << n << " must end with .ymm, .ymc, or .yb extension.\n";
+		std::cerr << "FATAL ERROR: " << (n.empty() ? path : n) << " must end with .ymm, .ymc, or .yb extension.\n";
 		std::cerr << "Interpretation aborted...\n";
 		return 1;
 	}

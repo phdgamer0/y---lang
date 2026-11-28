@@ -1844,6 +1844,14 @@ Stmt *Parser::parseStmt() {
 				consume(TokenType::COLON, "Expected ':'");
 				finallyBody = parseBlock();
 			}
+			if (hasElse && peek().type == TokenType::CATCH)
+				error("'else' must come after the last 'catch' block");
+			if (hasElse && peek().type == TokenType::ELSE)
+				error("only one 'else' is allowed after a try");
+			if (hasFinally && peek().type == TokenType::FINALLY)
+				error("only one 'finally' is allowed after a try");
+			if (hasFinally && (peek().type == TokenType::CATCH || peek().type == TokenType::ELSE))
+				error("'finally' must be the last block of a try");
 			if (catches.empty() && (!hasFinally || hasElse))
 				throw SyntaxError(hasElse ? "'else' after 'try' needs at least one 'catch' block" : "'try' needs at least one 'catch' or a 'finally' block", t.line, t.col)
 					.help("add `catch Error do: { ... }` after the try block");

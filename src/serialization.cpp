@@ -74,6 +74,8 @@ Chunk *loadCompiled(std::istream &is, CompiledSource &src) {
 	src.size = rdv<uint64_t>(is);
 	src.hash = rdv<uint64_t>(is);
 	std::unique_ptr<Chunk> chunk(loadChunk(is));
+	if (is.peek() != std::char_traits<char>::eof())
+		throw std::runtime_error("damaged compiled file: unexpected bytes after the program; recompile it from the .ymm source with `ymm -c`");
 	return chunk.release();
 }
 
@@ -211,6 +213,8 @@ FunctionObject *loadFunction(std::istream &is) {
 		rd(is, &p.isConst, sizeof(p.isConst));
 		rd(is, &p.isVariadic, sizeof(p.isVariadic));
 		rd(is, &p.isKwargs, sizeof(p.isKwargs));
+		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::INSTANCE)
+			throw std::runtime_error("damaged compiled file: bad parameter type");
 		p.spec = loadSpec(is);
 		bool hasDefault = rdv<bool>(is);
 		p.defaultChunk = hasDefault ? loadChunk(is) : nullptr;
@@ -219,6 +223,8 @@ FunctionObject *loadFunction(std::istream &is) {
 	}
 
 	ValueType returnType = rdv<ValueType>(is);
+	if ((int)returnType < 0 || (int)returnType > (int)ValueType::INSTANCE)
+		throw std::runtime_error("damaged compiled file: bad return type");
 	std::shared_ptr<TypeSpec> returnSpec = loadSpec(is);
 
 	uint32_t numRetChunks = rdCount(is, 4, "return chunk count");

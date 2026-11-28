@@ -14,6 +14,9 @@
 static string regexMessage(const string &pattern, const std::regex_error &e) {
 	if (e.code() == std::regex_constants::error_paren && pattern.find_first_of("()") == string::npos)
 		return "Regex error: invalid pattern '" + pattern + "' (for example nothing before a repeat like '*')";
+	for (size_t i = pattern.find("(?"); i != string::npos; i = pattern.find("(?", i + 1))
+		if (i + 2 < pattern.size() && string(":=!<").find(pattern[i + 2]) == string::npos)
+			return "Regex error: unsupported syntax '(?" + string(1, pattern[i + 2]) + "...' in '" + pattern + "' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)";
 	return string("Regex error: ") + e.what();
 }
 

@@ -1085,6 +1085,9 @@ void VM::run(Chunk &chunk) {
 									throw ConstError(std::string(instance->klass->staticFields.count(name) ? "Cannot change member '" : "Cannot add member '") + name + (instance->klass->staticFields.count(name) ? "' of enum '" : "' to enum '") + instance->klass->name + "'", line, col)
 										.help("declare every member inside the enum body");
 								checkFieldWrite(instance->klass, name, old == instance->fields.end() ? nullptr : &old->second, val, name, line, col);
+								// the Error constructor insists on an int code; keep code/line/col ints afterwards too
+								if (old != instance->fields.end() && old->second.type == ValueType::INT && val.type != ValueType::INT && (name == "code" || name == "line" || name == "col") && classIsA(instance->klass, "Error"))
+									throw TypeError("an error's " + name + " must be an int, got " + valueToString(val), line, col);
 								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
 									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
 							}
@@ -1981,6 +1984,10 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("FAST_IDIV needs two int operands", line, col);
 						if (b.iVal == 0) {
 							throw DivisionByZeroError("Division by zero", line, col);
+						}
+						if (b.iVal == -1 && a.iVal == LLONG_MIN) { // the one quotient that does not fit: no hardware trap
+							stack.push_back(BigIntObject::sub(Value::Int(0), Value::BigInt(a.iVal)));
+							DISPATCH();
 						}
 						long long q = a.iVal / b.iVal, r = wrapSub(a.iVal, wrapMul(q, b.iVal));
 						stack.push_back(Value::Int((r != 0 && ((r ^ b.iVal) < 0)) ? q - 1 : q));

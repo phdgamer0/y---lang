@@ -1,0 +1,8 @@
+import System
+
+define function main(): {
+    try: { System.Exit(256) } catch ValueError as e do: { println(e.message) }
+    try: { System.Exit(-1) } catch ValueError as e do: { println(e.message) }
+    println(2 ** 2 ** 3)
+    System.Exit(3)
+}

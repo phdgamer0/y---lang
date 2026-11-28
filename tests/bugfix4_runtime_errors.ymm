@@ -1,0 +1,42 @@
+import Math
+import Random
+import Regex
+
+define function main(): {
+    ~ huge exponent: MemoryError, not a hang
+    try: { println(2 ** 100000 ** 2) } catch MemoryError as e do: { println("MemoryError:", e.message) }
+    println(length(string(2 ** 1000)))
+
+    ~ Error fields keep their type
+    try: { throw ValueError("m") } catch Error as e do: {
+        try: { e.code = "s" } catch TypeError as t do: { println(t.message) }
+        e.code = 5
+        println(e.code)
+    }
+
+    ~ set.remove message
+    try: { set([1]).remove(9) } catch KeyError as e do: { println(e.message) }
+
+    ~ BigInt in divmod and clamp
+    println(divmod(2 ** 63, 3))
+    println(divmod(-(2 ** 65), 7))
+    println(clamp(2 ** 63, 0, 5))
+
+    ~ Math messages name the function
+    try: { Math.Sqrt("4") } catch TypeError as e do: { println(e.message) }
+    try: { Math.Log(-1) } catch ValueError as e do: { println(e.message) }
+    try: { Math.Sgn(Math.NAN) } catch ValueError as e do: { println(e.message) }
+
+
+    ~ empty range
+    try: { Random.RandChoice(range(0, 0)) } catch EmptyContainerError as e do: { println(e.message) }
+    try: { Regex.match("(?i)a", "A") } catch Error as e do: { println(e.message) }
+
+    ~ containers
+    let l = [1]
+    l.append(l)
+    println(string(l), repr(l), f"{l}")
+    let a = [1]
+    println([a, a])
+    println(string([a, a]))
+}

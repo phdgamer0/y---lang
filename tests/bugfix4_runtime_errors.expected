@@ -1,0 +1,18 @@
+MemoryError: Integer result too large for **
+302
+an error's code must be an int, got s
+5
+Element not found in set: 9
+(3074457345618258602, 2)
+(-5270498306774157605, 3)
+5
+Math.Sqrt() needs a number, got string()
+Math.Log() argument cannot be negative
+Math.Sgn() needs a number that is not NaN
+Cannot choose from empty range
+Regex error: unsupported syntax '(?i...' in '(?i)a' (inline flags such as (?i) are not supported; only (?: (?= (?! groups are)
+[1, <self>] [1, <self>] [1, <self>]
+[[1], [1]]
+[[1], [1]]
+Program finished successfully in X seconds with code 0
+rc=0
