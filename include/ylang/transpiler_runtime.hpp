@@ -649,7 +649,7 @@ struct __YLoop {
                 if (i >= (long long)l->elements.size()) return false;
                 v.push_back(l->elements[i]);
             } else if (s.type == ValueType::STRING) {
-                std::string str = s.asString();
+                const std::string &str = s.asString();
                 if (i >= (long long)str.size()) return false;
                 v.push_back(Value::String(std::string(1, str[i])));
             } else if (s.type == ValueType::VECTOR) {
@@ -1139,6 +1139,15 @@ inline Value __y_get_index(const Value& base0, const Value& index) {
             return e;
         }
     }
+    if (base0.type == ValueType::STRING && index.type == ValueType::INT) { // indexValue copies the whole string for one character; read it in place
+        const std::string &str = static_cast<StringObject *>(base0.ref.get())->value;
+        long long k = index.iVal < 0 ? index.iVal + (long long)str.size() : index.iVal;
+        if (k >= 0 && k < (long long)str.size()) {
+            Value e = Value::String(std::string(1, str[k]));
+            if (base0.isConst) e.isConst = true;
+            return e;
+        }
+    }
     bool baseConst = base0.isConst;
     Value base = base0;
     while (base.type == ValueType::REFERENCE) {
@@ -1586,7 +1595,13 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         auto it = cls->staticFields.find(op.name);
         viaVm = !(it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION);
     }
-    if (!viaVm) return __y_method_call(op.name, obj, std::move(args));
+    if (!viaVm) {
+        if (o.type == ValueType::LIST && args.size() == 1 && !o.isConst && !obj.isConst && op.name == "append" && !static_cast<ListObject *>(o.ref.get())->elemSpec) { // the resolver's own append
+            static_cast<ListObject *>(o.ref.get())->elements.push_back(std::move(args[0]));
+            return o;
+        }
+        return __y_method_call(op.name, obj, std::move(args));
+    }
     if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
@@ -1987,4 +2002,25 @@ inline bool __y_range_at(long long start, long long step, long long i, long long
     long long m;
     if (__builtin_mul_overflow(step, i, &m) || __builtin_add_overflow(start, m, &cur)) return false; // far past any bound (limit 2**53)
     return step > 0 ? cur < end : cur > end;
+}
+// `length(x)` of the built-in on a plain container: the size; objects, references and every error take the built-in itself
+inline long long __y_length_ll(const Value &v) {
+    switch (v.type) {
+    case ValueType::LIST: return (long long)static_cast<ListObject *>(v.ref.get())->elements.size();
+    case ValueType::STRING: return (long long)static_cast<StringObject *>(v.ref.get())->value.size();
+    case ValueType::DICT: return (long long)static_cast<DictObject *>(v.ref.get())->items.size();
+    case ValueType::TUPLE: return (long long)static_cast<TupleObject *>(v.ref.get())->elements.size();
+    case ValueType::SET: return (long long)static_cast<SetObject *>(v.ref.get())->elements.size();
+    case ValueType::VECTOR: return (long long)static_cast<VectorObject *>(v.ref.get())->elements.size();
+    default: break;
+    }
+    return __y_call(__y_get(y_transpile_globals, "length"), {v}).iVal; // the built-in always answers with an int (or throws)
+}
+// `s += x` on a local kept as a Value: a string nobody else holds grows in place, everything else is the plain path
+inline void __y_iadd_to(Value &var, const Value &rhs) {
+    if (var.type == ValueType::STRING && rhs.type == ValueType::STRING && !var.isConst && var.ref.use_count() == 1 && !static_cast<StringObject *>(var.ref.get())->literal) {
+        static_cast<StringObject *>(var.ref.get())->value += static_cast<StringObject *>(rhs.ref.get())->value;
+        return;
+    }
+    __y_assign_local(var, __y_iadd(__y_rd(var), rhs));
 }

@@ -5,6 +5,7 @@
 R=$(cd "$(dirname "$0")/.." && pwd)
 YMM=${1:-$R/build/release/ymm}
 [ $# -gt 0 ] && shift
+YMM=$(readlink -f "$YMM")
 S=${BENCH_SCRATCH:-$R/build/transpile_bench}
 mkdir -p "$S/pch"
 F="-w -O3 -std=c++17 -fPIE -DYLANG_NO_HEAVY_INCLUDES -I$R/include/ylang -I$R/include -I$R/src"
