@@ -1970,7 +1970,7 @@ string TypeSpec::str() const {
 		out += "const ";
 	if (isRef)
 		out += "@";
-	out += (!className.empty() ? className : base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
+	out += !className.empty() ? className : (base == ValueType::BIGINT ? "bigint" : typeName(base)) + string("()");
 	if (!args.empty()) {
 		out += "[";
 		for (size_t i = 0; i < args.size(); i++)

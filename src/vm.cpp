@@ -4239,6 +4239,11 @@ void VM::run(Chunk &chunk) {
 											converted = true;
 										} else if (func->returnType == ValueType::INT &&
 													  result.type == ValueType::FLOAT) {
+											if (result.fVal != std::floor(result.fVal) || std::fabs(result.fVal) >= 9.2e18)
+												throw TypeError(
+													"Return type mismatch in '" + func->name + "': expected " +
+														typeSpecName(func->returnType) + ", got " + typeSpecName(result.type),
+													line, col);
 											result = Value::Int((long long)result.asFloat());
 											converted = true;
 										} else if (func->returnType == ValueType::BIGINT &&

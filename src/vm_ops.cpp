@@ -314,8 +314,10 @@ bool coerceToType(Value &v, ValueType want) {
 		v = Value::Float((double)v.asInt());
 	else if (want == ValueType::FLOAT && v.type == ValueType::BOOL)
 		v = Value::Float(v.bVal ? 1.0 : 0.0);
+	else if (want == ValueType::INT && v.type == ValueType::FLOAT && v.fVal == std::floor(v.fVal) && std::fabs(v.fVal) < 9.2e18)
+		v = Value::Int((long long)v.fVal); // only a whole float converts; 2.5 would silently lose its fraction
 	else if (want == ValueType::INT && v.type == ValueType::FLOAT)
-		v = Value::Int((long long)v.asFloat());
+		return false;
 	else if (want == ValueType::INT && v.type == ValueType::BOOL)
 		v = Value::Int(v.bVal ? 1 : 0);
 	else if (want == ValueType::BIGINT && v.type == ValueType::INT)
@@ -1933,6 +1935,8 @@ static string describeValue(const Value &v, int depth = 0) {
 		prefix = "@";
 		x = *x.get_ptr_safe();
 	}
+	if (x.type == ValueType::INSTANCE && static_cast<InstanceObject *>(x.ref.get())->klass)
+		return prefix + static_cast<InstanceObject *>(x.ref.get())->klass->name; // the class, as the annotation spells it
 	string out = prefix + (x.type == ValueType::BIGINT ? "bigint" : typeName(x.type)) + "()";
 	const vector<Value> *seq = nullptr;
 	vector<Value> tmp;

@@ -1,0 +1,37 @@
+define class Point: {
+ #public:
+  define function __construct__(): { }
+ #private:
+ #protected:
+}
+define class Circle: {
+ #public:
+  define function __construct__(): { }
+ #private:
+ #protected:
+}
+define function take(p: Point): { return p }
+define function give() -> Point: { return Circle() }
+define function half() -> int: { return 7 / 2 }
+define function whole() -> int: { return 4.0 }
+define function pint(x: int): { return x }
+
+define function main(): {
+   ~ native functions and bound methods as callbacks
+   println([1, -2].map(abs), [1, -2].select(abs), ["a", "b"].map(string))
+   println([1, -2, 0].find(abs), [1, 2].All_Of(abs))
+   let s = "x"
+   println(["a", "b"].map(s.upper))
+   println([1, 2, 3].reduce(max), [1, -2, 3].reverse(false, abs))
+   ~ class names in type errors
+   try: { let v: Point = Circle() } catch TypeError as e do: { println(e.message) }
+   try: { take(Circle()) } catch TypeError as e do: { println(e.message) }
+   try: { give() } catch TypeError as e do: { println(e.message) }
+   try: { let v: Point = 5 } catch TypeError as e do: { println(e.message) }
+   ~ a float with a fraction is never silently cut to int
+   try: { println(half()) } catch TypeError as e do: { println(e.message) }
+   println(whole())
+   try: { println(pint(2.5)) } catch TypeError as e do: { println(e.message) }
+   println(pint(2.0))
+   try: { let u: int = 3.5 } catch TypeError as e do: { println(e.message) }
+}

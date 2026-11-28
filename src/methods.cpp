@@ -14,6 +14,8 @@
 
 // method names per receiver type, for "did you mean" on a typo
 // shortcut: copied from the dispatch below; add a name here when a method is added
+static bool isCallable(const Value &v) { return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION; }
+
 static const std::vector<string> &methodNames(const string &kind) {
 	static const std::map<string, std::vector<string>> names = {
 		{"string", {"ascii", "capitalize", "chars", "casefold", "center", "count", "endswith", "index", "isalnum", "isalpha", "isdecimal", "islower", "isupper", "ljust", "lower", "lstrip", "rstrip", "rjust", "strip", "split", "upper", "reverse", "reserve", "resize", "append", "sort", "All_Of", "Any_Of", "None_Of", "One_Of", "find", "select", "reject", "partition", "map"}},
@@ -218,7 +220,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value customLambda = Value::None();
 		if (m->args.size() == 2) {
 			customLambda = eval(m->args[1]);
-			if (customLambda.type != ValueType::FUNCTION && customLambda.type != ValueType::NONE) {
+			if (!isCallable(customLambda) && customLambda.type != ValueType::NONE) {
 				error("reverse() second argument must be a function/lambda or None", "TypeError");
 			}
 		}
@@ -226,7 +228,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 		}
 		VM tempVM;
-		if (customLambda.type == ValueType::FUNCTION) {
+		if (isCallable(customLambda)) {
 			tempVM.globals = this->env;
 			tempVM.methodResolver = [&](MethodCallExpr *expr) {
 				return this->Resolve_methods(expr);
@@ -251,7 +253,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *strObj = static_cast<StringObject *>(target.ref.get());
 			string s = strObj->value;
 			std::reverse(s.begin(), s.end());
-			if (customLambda.type == ValueType::FUNCTION) {
+			if (isCallable(customLambda)) {
 				string mappedStr = "";
 				for (char c : s) {
 					Value charVal = Value::String(string(1, c));
@@ -270,7 +272,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *listObj = static_cast<ListObject *>(target.ref.get());
 			vector<Value> elems = listObj->elements;
 			std::reverse(elems.begin(), elems.end());
-			if (customLambda.type == ValueType::FUNCTION) {
+			if (isCallable(customLambda)) {
 				for (auto &elem : elems) {
 					applyLambda(elem);
 				}
@@ -282,7 +284,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::List(elems);
 		}
 		if (target.type == ValueType::RANGE) {
-			if (customLambda.type == ValueType::FUNCTION) {
+			if (isCallable(customLambda)) {
 				error("Cannot apply a lambda to a reversed Range directly. Cast to a list first.", "TypeError");
 			}
 			auto *rang = static_cast<RangeObject *>(target.ref.get());
@@ -419,7 +421,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		Value customLambda = Value::None();
 		if (m->args.size() == 3) {
 			customLambda = eval(m->args[2]);
-			if (customLambda.type != ValueType::FUNCTION && customLambda.type != ValueType::NONE)
+			if (!isCallable(customLambda) && customLambda.type != ValueType::NONE)
 				error("sort() third argument must be a function/lambda or None", "TypeError");
 		}
 		if (modifyOriginal) {
@@ -445,7 +447,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (elems.size() > 1) {
 				VM tempVM;
 				Chunk callChunk;
-				if (customLambda.type == ValueType::FUNCTION) {
+				if (isCallable(customLambda)) {
 					tempVM.globals = this->env;
 					tempVM.methodResolver = [&](MethodCallExpr *expr) {
 						return this->Resolve_methods(expr);
@@ -455,7 +457,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					callChunk.write(OpCode::OP_RETURN, m->line, m->col);
 				}
 				auto cmp = [&](const Value &a, const Value &b) {
-					if (customLambda.type == ValueType::FUNCTION) {
+					if (isCallable(customLambda)) {
 						tempVM.stack.clear();
 						tempVM.stack.push_back(a);
 						tempVM.stack.push_back(b);
@@ -486,7 +488,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				m->method + "() expects exactly one argument (a lambda function)",
 				"ArgumentError");
 		Value lambda = eval(m->args[0]);
-		if (lambda.type != ValueType::FUNCTION)
+		if (!isCallable(lambda))
 			error(m->method + "() argument must be a function or lambda",
 				"TypeError");
 		vector<Value> elements;

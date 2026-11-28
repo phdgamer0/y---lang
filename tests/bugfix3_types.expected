@@ -1,0 +1,43 @@
+warning[W0001 unused-variable]: 'v' is never read
+  --> bugfix3_types.Y:27:11
+   |
+27 |    try: { let v: Point = Circle() } catch TypeError as e do: { println(e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+27 ~    try: { let _v: Point = Circle() } catch TypeError as e do: { println(e.message) }
+
+warning[W0001 unused-variable]: 'v' is never read
+  --> bugfix3_types.Y:30:11
+   |
+30 |    try: { let v: Point = 5 } catch TypeError as e do: { println(e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_v`
+30 ~    try: { let _v: Point = 5 } catch TypeError as e do: { println(e.message) }
+
+warning[W0001 unused-variable]: 'u' is never read
+  --> bugfix3_types.Y:36:11
+   |
+36 |    try: { let u: int = 3.5 } catch TypeError as e do: { println(e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_u`
+36 ~    try: { let _u: int = 3.5 } catch TypeError as e do: { println(e.message) }
+
+warning: bugfix3_types.Y (3 warnings)
+[1, 2] [1, -2] ["a", "b"]
+1 true
+["X", "X"]
+3 [3, 2, 1]
+Type mismatch for 'v': expected Point, got Circle
+Type mismatch for 'p': expected Point, got Circle
+Type mismatch for the return value of 'give': expected Point, got Circle
+Type mismatch for 'v': expected Point, got int()
+Return type mismatch in 'half': expected int(), got float()
+4
+Type mismatch for 'x': expected int(), got float()
+2
+Type mismatch for 'u': expected int(), got float()
+Program finished successfully in X seconds with code 0
+rc=0
