@@ -394,10 +394,35 @@ inline Value __y_get(const std::shared_ptr<Env>& env, const std::string& name) {
 }
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
-    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); return; }
+    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); var.alias = nullptr; return; } // no raw alias: a reference must be able to die
     __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
 }
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
+// a reference to an Env variable dies when the variable is deleted (the VM: reads NoType, writes are dropped)
+inline std::unordered_map<const Var*, unsigned> __y_var_gen;
+struct __YVarRef : RefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
+    std::weak_ptr<Env> env; std::string name; unsigned gen;
+    __YVarRef(const std::shared_ptr<Env>& start, const std::string& n) : name(n) {
+        Env *e = start.get();
+        while (e && !e->vars.count(n)) e = e->parent.get();
+        std::shared_ptr<Env> owner;
+        for (std::shared_ptr<Env> c = start; c; c = c->parent) if (c.get() == e) { owner = c; break; }
+        env = owner;
+        auto it = e ? __y_var_gen.find(&e->vars.at(n)) : __y_var_gen.end(); gen = it == __y_var_gen.end() ? 0 : it->second;
+    }
+    Value *get_ptr() override {
+        auto e = env.lock();
+        if (!e) return deadRefTarget();
+        auto vi = e->vars.find(name);
+        if (vi == e->vars.end()) return deadRefTarget();
+        Var &var = vi->second;
+        auto it = __y_var_gen.find(&var);
+        if ((it == __y_var_gen.end() ? 0 : it->second) != gen) return deadRefTarget();
+        if (var.alias) return var.alias;
+        if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe();
+        return &var.value;
+    }
+};
 inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
     {
@@ -407,7 +432,7 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     Value r;
     if (var.alias) r = Value::Reference(var.alias, nullptr);
     else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
-    else r = Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
+    else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
     if (var.isConst) r.isConst = true; // a reference to a const variable is const
     return r;
 }
@@ -421,6 +446,7 @@ inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& na
 // `let r = @x`: a reference that is const (it points at a const place) makes a const binding
 inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Value &v, bool locked, bool isConst) {
     env->set(name, v, locked, isConst || (v.type == ValueType::REFERENCE && v.isConst));
+    if (v.type == ValueType::REFERENCE) __y_lookup(env, name).alias = nullptr; // read through the reference object, which can die
 }
 
 // `r = @y`: r now refers to y's place (a reference may not point at the place it is stored in)
@@ -435,6 +461,7 @@ inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &n
     Var &var = __y_lookup(env, name);
     checkRefLoop(ref, &var.value, 0, 0);
     env->set(name, ref, var.isLocked, var.isConst);
+    var.alias = nullptr;
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
 // `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
@@ -1797,6 +1824,23 @@ inline void __y_pending() { if (g_pendingWarning) transpiled_vm.raisePendingWarn
 template <class F> inline decltype(auto) __y_pend(F &&f) {
     if constexpr (std::is_void_v<decltype(f())>) { f(); __y_pending(); }
     else { decltype(auto) r = f(); __y_pending(); return r; }
+}
+// after `delete x`: references to x (their ref objects die by generation; a variable that took the pointer as an
+// alias is pointed at the dead target)
+inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& name) {
+    Var *cur = &__y_lookup(env, name);
+    for (int hops = 0; cur && hops < 64; hops++) { // `delete b` with b = @a deletes a: every variable on the way dies
+        Value *target = cur->alias ? cur->alias : &cur->value;
+        ++__y_var_gen[cur];
+        auto scrub = [&](Env *e) { for (auto &kv : e->vars) if (&kv.second != cur && kv.second.alias == target) kv.second.alias = deadRefTarget(); };
+        scrub(y_transpile_globals.get());
+        for (Env *e : __y_live_envs) scrub(e);
+        Var *next = nullptr;
+        if (cur->value.type == ValueType::REFERENCE)
+            if (auto *vr = dynamic_cast<__YVarRef *>(cur->value.ref.get()))
+                if (auto e = vr->env.lock()) { auto it = e->vars.find(vr->name); if (it != e->vars.end()) next = &it->second; }
+        cur = next;
+    }
 }
 // `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
 // references it can reach (globals, its stacks); the Envs of running calls and blocks are reached here.

@@ -1,0 +1,34 @@
+define function leak() -> list(): {
+   let a = 1
+   let refs = [@a]
+   return refs
+}
+
+define function main(): {
+   let x = 1  let r = @x  delete x  r = 2  println(x)
+   let d = {"a": 1}
+   let rd = @d["a"]
+   delete d["a"]
+   println(rd)
+   d["a"] = 3
+   println(rd)
+   let keep = []
+   if true: {
+      let inner = 42
+      keep.append(@inner)
+      println(keep)
+   }
+   println(keep)
+   let refs = []
+   for let i = 0 if i < 3 then i++ do: { let sq = i * i  refs.append(@sq) }
+   println(refs)
+   let lk = leak()
+   println(lk[0])
+   let a = 1
+   let b = @a
+   let c = @b
+   delete b
+   println(c)
+   c = 3
+   println(a)
+}

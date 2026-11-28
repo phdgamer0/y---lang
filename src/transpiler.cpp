@@ -2893,6 +2893,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		std::string del = newOp("OP_DELETE", 1, "", "", s->line, s->col);
 		if (auto v = dynamic_cast<VarExpr *>(d->target)) {
 			output += "    __y_delete(" + del + ", __y_make_ref(current_env, " + cppStr(v->name) + "));\n";
+			output += "    __y_kill_var(current_env, " + cppStr(v->name) + ");\n";
 		} else if (auto ix = dynamic_cast<IndexExpr *>(d->target)) { // the same as pop(i) / pop(k)
 			std::string op = newOp("OP_INVOKE", 2, "__delete__", "1", s->line, s->col);
 			output += "    __y_invoke(" + op + ", __y_val(" + transpileExpr(ix->base) + "), {__y_val(" + transpileExpr(ix->index) + ")});\n";
