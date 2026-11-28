@@ -280,6 +280,8 @@ inline std::string __y_to_str(const Value& v) { return v.asString(); }
 
 // arguments for typed parameters: the VM's fit rules (coerceToType) and its error text
 [[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {
+    if (n[0] == '^') // "^fname": a return value, not a parameter
+        throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
     throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
 }
 inline long long __y_arg_int(long long v, const char *) { return v; }
@@ -342,9 +344,23 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
 }
 inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return Value::Reference(var.alias, nullptr);
-    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value;
-    return Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
+    Value r;
+    if (var.alias) r = Value::Reference(var.alias, nullptr);
+    else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
+    else r = Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
+    if (var.isConst) r.isConst = true; // a reference to a const variable is const
+    return r;
+}
+// isConst(x) / isLocked(x) of a variable that lives in the Env
+inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& name, bool constFlag) {
+    auto& var = __y_lookup(env, name);
+    const Value *v = var.alias ? var.alias : &var.value;
+    if (constFlag) return Value::Bool(var.isConst || (var.value.type == ValueType::REFERENCE && var.value.isConst) || (!var.alias && v->type != ValueType::REFERENCE && v->isConst));
+    return Value::Bool(var.isLocked || (!var.alias && v->isLocked));
+}
+// `let r = @x`: a reference that is const (it points at a const place) makes a const binding
+inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Value &v, bool locked, bool isConst) {
+    env->set(name, v, locked, isConst || (v.type == ValueType::REFERENCE && v.isConst));
 }
 
 // `r = @y`: r now refers to y's place (a reference may not point at the place it is stored in)
@@ -384,6 +400,10 @@ inline Value __y_deep(Value v) {
     r.isConst = r.isLocked = false;
     return r;
 }
+inline Value __y_typed_arg(Value v, const std::shared_ptr<TypeSpec> &sp, const char *name) {
+    enforceType(v, sp, std::string("'") + name + "'", 0, 0);
+    return v;
+}
 // the value of `name` as a call argument: a variable that is a reference stays one, anything else is read (copied) as usual
 inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
@@ -414,6 +434,7 @@ inline Value& __y_env_val_ref(const std::shared_ptr<Env>& env, const std::string
     auto& var = __y_lookup(env, name);
     if (var.alias) return *var.alias;
     if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return *var.value.get_ptr_safe();
+    if (var.isConst) var.value.isConst = true; // the place is const: a parameter bound to it must see that
     return var.value;
 }
 inline Value* __y_env_ptr(const std::shared_ptr<Env>& env, const std::string& name) {

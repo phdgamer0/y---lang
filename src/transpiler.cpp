@@ -132,6 +132,7 @@ static std::string letValue(Expr *value, const std::string &code) {
 // ---------------------------------------------------------------------------
 // `let x: T`: variable name -> canonical text of its declared type (scope-insensitive: an untyped `let` of the name forgets it)
 static std::map<std::string, std::string> g_varSpecs;
+static std::string g_curFuncName; // the function whose body is being emitted (for return type errors)
 static std::string specRef(const std::string &text) {
 	return "[]() -> const std::shared_ptr<TypeSpec>& { static const auto s = parseTypeSpecText(" + cppStr(text) + "); return s; }()";
 }
@@ -1175,12 +1176,20 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 
 			std::string argsStr = "";
 			std::vector<bool> kwConsumed(kwArgs.size(), false);
+			const ParamSpec *curParam = nullptr;
+			auto wrapSpec = [&](const std::string &arg, const std::string &paramType) -> std::string {
+				// `xs: list()[int()]`, `v: int()|string()`: the argument must fit the declared type (the VM's own enforceType)
+				if (!curParam || !curParam->spec || curParam->spec->isPlain() || (paramType != "Value" && paramType != "const Value&"))
+					return arg;
+				return "__y_typed_arg(" + arg + ", " + specRef(curParam->spec->str()) + ", " + cppStr(curParam->name) + ")";
+			};
 
 			for (size_t i = 0; i < info.params.size(); i++) {
 				const auto &p = info.params[i];
 				const std::string &paramType = info.paramTypeStrs[i];
 				curParamName = p.name;
 				curParamMode = p.mode;
+				curParam = &p;
 
 				if (p.isVariadic) {
 					if (posArgs.size() > normalParamCount) {
@@ -1208,12 +1217,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					argsStr += "Value::Dict({" + dictElems + "})";
 				} else {
 					if (i < posArgs.size()) {
-						argsStr += formatArg(paramType, posModes[i], posArgs[i]);
+						argsStr += wrapSpec(formatArg(paramType, posModes[i], posArgs[i]), paramType);
 					} else {
 						bool foundKw = false;
 						for (size_t j = 0; j < kwArgs.size(); j++) {
 							if (!kwConsumed[j] && kwArgs[j].first == p.name) {
-								argsStr += formatArg(paramType, CopyMode::SHALLOW, kwArgs[j].second);
+								argsStr += wrapSpec(formatArg(paramType, CopyMode::SHALLOW, kwArgs[j].second), paramType);
 								kwConsumed[j] = true;
 								foundKw = true;
 								break;
@@ -1221,7 +1230,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 						}
 						if (!foundKw) {
 							if (p.defaultValue) {
-								argsStr += formatArg(paramType, CopyMode::SHALLOW, p.defaultValue);
+								argsStr += wrapSpec(formatArg(paramType, CopyMode::SHALLOW, p.defaultValue), paramType);
 							} else if (paramType == "long long" || paramType == "const long long") {
 								argsStr += "__y_missing_arg<long long>(" + cppStr(p.name) + ")";
 							} else if (paramType == "double" || paramType == "const double") {
@@ -1242,6 +1251,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return targetFunc + "(" + argsStr + ")";
 		}
 
+		if ((call->name == "isConst" || call->name == "isLocked") && call->args.size() == 1 && call->args[0]->type == ExprType::VAR &&
+			 !lookupNativeVar(static_cast<VarExpr *>(call->args[0])->name)) {
+			// the flags live on the variable in the Env (a const variable is also a C++ constant): ask it
+			return "__y_var_flag(current_env, " + cppStr(static_cast<VarExpr *>(call->args[0])->name) + ", " + (call->name == "isConst" ? "true" : "false") + ")";
+		}
 		string calleeStr = "__y_get(current_env, \"" + call->name + "\")";
 		string argsStr = "";
 		for (size_t i = 0; i < call->args.size(); i++) {
@@ -1837,7 +1851,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			}
 			g_varSpecs.erase(let->name);
 			string valStr = let->value ? letValue(let->value, transpileExpr(let->value)) : "Value::NoType()";
-			output += "    current_env->set(\"" + let->name + "\", __y_val(" + valStr + "), " +
+			output += "    __y_let(current_env, \"" + let->name + "\", __y_val(" + valStr + "), " +
 						 (let->isLocked ? "true" : "false") + ", " +
 						 (let->isConst ? "true" : "false") + ");\n";
 			shadowWithEnv(let->name);
@@ -2257,13 +2271,13 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			 exprType(retExpr, true) == currentFuncNativeReturnType) {
 			output += "    return " + emitNative(retExpr, true) + ";\n";
 		} else if (currentFuncNativeReturnType == "long long") {
-			output += "    return __y_to_int(" + valStr + ");\n";
+			output += "    return __y_arg_int(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
 		} else if (currentFuncNativeReturnType == "double") {
-			output += "    return __y_to_float(" + valStr + ");\n";
+			output += "    return __y_arg_float(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
 		} else if (currentFuncNativeReturnType == "bool") {
-			output += "    return __y_to_bool(" + valStr + ");\n";
+			output += "    return __y_arg_bool(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
 		} else if (currentFuncNativeReturnType == "std::string") {
-			output += "    return __y_to_str(" + valStr + ");\n";
+			output += "    return __y_arg_str(" + valStr + ", " + cppStr("^" + g_curFuncName) + ");\n";
 		} else if (currentFuncNativeReturnType == "long long&" ||
 					  currentFuncNativeReturnType == "const long long&" ||
 					  currentFuncNativeReturnType == "double&" ||
@@ -2487,9 +2501,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				bool isLocked = (p.type != ValueType::NOTYPE);
 				if (p.mode == CopyMode::REF) {
 					funcDef += "    if (" + p.name + ".type == ValueType::REFERENCE && " + p.name + ".get_ptr_safe()) {\n";
-					funcDef += "        current_env->setAlias(\"" + p.name + "\", " + p.name + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+					funcDef += "        current_env->setAlias(\"" + p.name + "\", " + p.name + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : p.name + ".isConst") + ");\n";
 					funcDef += "    } else {\n";
-					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + p.name + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + p.name + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : p.name + ".isConst") + ");\n";
 					funcDef += "    }\n";
 				} else {
 					funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
@@ -2504,6 +2518,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncReturnsConst = func->returnsConst;
 		currentFuncReturnsRef = func->returnsRef;
 		currentFuncNativeReturnType = info.returnTypeStr;
+		g_curFuncName = func->name;
 		auto oldTries = std::move(tryStack);
 		tryStack.clear();
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
