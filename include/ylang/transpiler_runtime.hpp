@@ -401,6 +401,29 @@ inline Value __y_get(const std::shared_ptr<Env>& env, const std::string& name) {
     __y_lookup(env, name);
     return env->get(name);
 }
+// A read of an Env variable by name (built-ins, loop variables kept in the Env, ...) remembers where it found the Var:
+// the cache holds while no Env gained or lost a name anywhere (g_envShape, the VM's own guard for its global slots) and the
+// lookup starts in the same Env; the value is read from the Var every time, so a rebinding is seen. An alias, a reference
+// and a name that is not bound take the general path (and its errors).
+struct __YSite { Var *var = nullptr; Env *env = nullptr; uint64_t shape = 0; std::string name; };
+template <int N> inline __YSite &__y_site() { static __YSite s; return s; }
+inline Value __y_get_site(__YSite &s, const std::shared_ptr<Env>& env, const char *name) {
+    if (s.var == nullptr || s.shape != g_envShape || s.env != env.get()) {
+        s.var = nullptr;
+        if (s.name.empty()) s.name = name;
+        for (Env *e = env.get(); e; e = e->parent.get()) {
+            auto it = e->vars.find(s.name);
+            if (it != e->vars.end()) { s.var = &it->second; s.env = env.get(); s.shape = g_envShape; break; }
+        }
+        if (!s.var) return __y_get(env, s.name);
+    }
+    Var &v = *s.var;
+    if (v.alias || v.value.type == ValueType::REFERENCE) return env->get(s.name);
+    Value val = v.value;
+    val.isConst = v.isConst;
+    val.isLocked = v.isLocked;
+    return val;
+}
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
     if (var.isConst && !var.alias && v.type != ValueType::REFERENCE && transpiled_vm.globals) { // a global const names itself in the VM's message

@@ -1460,7 +1460,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return cs->cppName;
 		}
 		// Dynamic variable lookup
-		return "__y_get(current_env, \"" + v->name + "\")";
+		return "__y_get_site(__y_site<__COUNTER__>(), current_env, \"" + v->name + "\")";
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
@@ -1781,7 +1781,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		}
 		if (!call->callee && lenBuiltin(this, call))
 			return "__y_length_ll(__y_val(" + transpileExpr(call->args[0]) + "))";
-		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get(current_env, \"" + call->name + "\")";
+		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get_site(__y_site<__COUNTER__>(), current_env, \"" + call->name + "\")";
 		string argsStr = "";
 		for (size_t i = 0; i < call->args.size(); i++) {
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
