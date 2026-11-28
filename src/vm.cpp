@@ -4889,8 +4889,7 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								while ((int)stack.size() > returnSlot)
-									stack.pop_back();
+								stack.resize(returnSlot); // destroys the locals oldest first: __destruct__ order is observable
 								stack.push_back(std::move(result));
 							}
 						}
