@@ -2027,7 +2027,7 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt)
-		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + describeValue(v), line, col);
+		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + describeValue(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v), line, col); // the value, not the `@` it came through
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param
 	attachSpec(v, alt, spec);
