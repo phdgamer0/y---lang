@@ -4740,8 +4740,11 @@ void VM::run(Chunk &chunk) {
 							}
 							FunctionObject *func = frame->function;
 							if (func) {
-								static const string ctorName = magic_methods_to_string(Magic_Methods::__construct__);
-								if (func->name == ctorName) {
+								if (func->isCtor < 0) {
+									static const string ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+									func->isCtor = func->name == ctorName;
+								}
+								if (func->isCtor) {
 									result = stack[frame->basePointer];
 								} else {
 									if (result.type == ValueType::NOTYPE) {
@@ -4886,8 +4889,9 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								stack.resize(returnSlot);
-								stack.push_back(result);
+								while ((int)stack.size() > returnSlot)
+									stack.pop_back();
+								stack.push_back(std::move(result));
 							}
 						}
 					}

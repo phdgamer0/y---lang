@@ -1167,6 +1167,7 @@ struct FunctionObject : HeapObject {
 	vector<Stmt *> body;
 	std::shared_ptr<Env> closure;
 	bool isCached;
+	int8_t isCtor = -1; // -1 unknown; set by OP_RETURN: the function is a __construct__
 	int8_t plainCall = -1; // -1 unknown, 1: no variadic/kwargs/typed-collection/`$` parameter (OP_CALL binds positionally)
 	ClassObject *owner = nullptr;
 	Chunk *chunk;
