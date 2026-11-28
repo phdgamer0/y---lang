@@ -1,0 +1,9 @@
+23 words
+top five:
+fox       4 ####
+the       4 ####
+a         2 ##
+dog       2 ##
+quick     2 ##
+seen once: ["away", "barks", "brown", "happy", "is", "jumps", "lazy", "over", "runs"]
+distinct: 14 | longest word: quick

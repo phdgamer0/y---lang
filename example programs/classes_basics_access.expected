@@ -1,0 +1,7 @@
+ada 175 ["+50", "+25"]
+false true 100
+true false
+private field: Cannot access private field 'pin' of 'Account'
+private method: Cannot access private method 'audit' of 'Account'
+locked field: Cannot change type of locked field 'balance': it holds int(), got string()
+5 100 true instance Account

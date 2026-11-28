@@ -168,6 +168,15 @@ if [ $update = 0 ]; then
 	pass=$((pass + 1)); fail=$((fail + fails))
 fi
 
+# the example programs: each one exits 0, prints no warnings and matches its .expected file
+if [ $update = 0 ]; then
+	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL example programs:"; echo "$examples_out" | head -10; fail=$((fail + 1))
+	fi
+fi
+
 [ $update = 1 ] && echo "updated expected output for $pass tests"
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

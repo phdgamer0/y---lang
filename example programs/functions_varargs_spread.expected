@@ -1,0 +1,10 @@
+0 1 10
+only label () []
+mixed (1, 2) ["colour", "size"]
+5.0
+typed varargs: Type mismatch for 'nums': expected int(), got string()
+6 24 6
+30
+calling box with (2, 3) ["depth"]
+24
+21

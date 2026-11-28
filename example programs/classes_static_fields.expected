@@ -1,0 +1,5 @@
+T-1 T-2 2
+T- T- true
+VIP-3 VipTicket VIP- T-
+tickets issued: 2 3
+const: Cannot assign to const field 'Ticket.PREFIX'

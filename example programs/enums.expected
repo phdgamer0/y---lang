@@ -1,0 +1,13 @@
+0 1 10 11
+["RED", "GREEN", "BLUE", "CYAN"] [0, 1, 10, 11] 4
+BLUE 1 true false
+[("RED", 0), ("GREEN", 1), ("BLUE", 10), ("CYAN", 11)]
+RED = 0
+GREEN = 1
+BLUE = 10
+CYAN = 11
+12 ["RED", "GREEN", "BLUE", "CYAN", "ORANGE"]
+ok FAILED ["ok", "failed"]
+red paint green paint some other paint
+const: Cannot assign to const field 'Color.RED'
+no such value: Color has no member with value 99

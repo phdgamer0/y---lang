@@ -1,0 +1,9 @@
+Dog ("Animal",) instance true
+["__construct__", "speak"] ["helper"] ["secret"]
+["name"] ["LEGS"] ["tag"]
+fields of d:
+   name = rex
+after adding a field:
+   mood = happy
+   name = rex
+read-only: Cannot call mutating method 'append' on const object

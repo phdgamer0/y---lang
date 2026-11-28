@@ -1,0 +1,7 @@
+intro ; theme ; outro ; 
+["intro", "theme", "outro"] theme outro
+true false true
+Playlist(intro, theme, outro) 3 true false
+(copy hook)
+(clone hook)
+3 4 4

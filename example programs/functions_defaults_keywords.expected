@@ -1,0 +1,11 @@
+Hello, Ada!
+Good morning, Bob!
+Hi, Cy?
+Yo, Di!
+20 36
+(2, 9) 2 9
+120 15511210043330985984000000
+-3 is negative 0 is zero 8 is positive
+missing: Missing required argument 'name'
+too many: Too many arguments: 'greet' takes 3 but 4 were given
+unknown: Unknown keyword argument 'colour' for 'greet'

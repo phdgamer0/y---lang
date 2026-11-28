@@ -1,0 +1,16 @@
+open temp
+working with temp
+close temp
+-- after scoped()
+open first
+open second
+close first
+-- after reassignment
+open shared
+-- two references
+close second
+-- after delete r
+open held until the end
+-- end of main held until the end shared
+close shared
+close held until the end

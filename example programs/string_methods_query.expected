@@ -1,0 +1,18 @@
+t g quick lazy dog 43
+ababab xy true true
+0 31 4 true
+index failed: substring not found
+true true
+key value=more ("key", "=", "value=more") ("key=value", "=", "more")
+bold ("key", "=value=more")
+true true true true false true
+true
+["the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog"] 9
+the-quick-brown 1, 2, 3
+["a", "b", "", "c"] ["many", "spaces", "here"] ["line1", "line2", "line3"]
+["a", "b", "c"] 9
+hll wrld
+HELLO
+true
+["h", "e", "l", "l", "o"] [104, 101, 108, 108, 111] 97 b 99
+42 255 2.5 6

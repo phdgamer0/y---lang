@@ -1,0 +1,7 @@
+rect with area 6
+square! rect with area 16
+circle with area 3.14
+[6, 16, 3.14]
+true true true false
+("Rect",) ("Shape",) Square
+Type mismatch for 's': expected Shape(), got string()

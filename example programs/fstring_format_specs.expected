@@ -1,0 +1,11 @@
+Ada is 36 and next year 37; ADA, 3 letters
+[Ada     ] [     Ada] [  Ada   ] [***Ada***] [00036]
+3 3.14    3.142 3.141593e+00
+1,234,567 ff FF 101 7.5%
+[Ada       ] [      3.14]
+set: {36} and quoted
+item       qty   price    total
+apple        3    0.50     1.50
+melon        1    2.75     2.75
+cherries    12    0.12     1.50
+error: Invalid format specifier '.2f': format code 'f' needs a number, not a string

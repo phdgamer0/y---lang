@@ -1,0 +1,9 @@
+locked --push--> locked
+locked --coin--> unlocked
+unlocked --coin--> unlocked
+unlocked --push--> locked
+locked --push--> locked
+people passed: 1 | final state: locked
+error: no transition for kick in locked
+["waiting for coin", "choose item", "item out", "ready again"]
+["LOCKED", "UNLOCKED", "BROKEN"] the gate is locked | the gate is open | out of order

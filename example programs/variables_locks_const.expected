@@ -1,0 +1,9 @@
+now a string
+2 1
+5
+locked: Cannot change type of locked variable: it holds int(), got string()
+0 [anon] 0.5
+3
+const: Cannot assign to const reference
+const list: Cannot call mutating method 'append' on const object
+[2, 3, 5, 7] [2, 3, 5]
