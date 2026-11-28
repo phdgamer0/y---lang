@@ -13,7 +13,7 @@ Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_s
 (module = helper file that another program imports; listed but not counted.)
 Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 """
-import argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 TIMEOUT = 10
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip"]
@@ -136,10 +136,14 @@ def compile_cpp(env, cpp_path, text):
         return None, open(errf).read()
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", bin_ + ".tmp",
             "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=dict(os.environ, TMPDIR=env.tmp))
+        out, err = proc.communicate(timeout=120)
     except subprocess.TimeoutExpired:
-        return None, "c++ did not finish in 300 s"  # not cached: it may only have been a loaded machine
+        os.killpg(proc.pid, signal.SIGKILL)  # c++ runs cc1plus and ld as children: kill the whole group
+        proc.communicate()
+        return None, "compiler timeout"
+    r = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
     if r.returncode == 0:
         os.replace(bin_ + ".tmp", bin_)
         return bin_, ""
