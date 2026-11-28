@@ -1,0 +1,26 @@
+define function shallow(n): {
+   if n === 0: { return 0 }
+   return 1 + shallow(n - 1)
+}
+
+define function heavy(n): {
+   let a = n
+   let b = a
+   if n === 0: { return b - n }
+   return 1 + heavy(n - 1)
+}
+
+define function deepest(f, lo, hi): {
+   while lo < hi do: {
+      let mid = (lo + hi + 1) // 2
+      let ok = true
+      try: { f(mid) } catch RecursionError do: { ok = false }
+      if ok: { lo = mid } else: { hi = mid - 1 }
+   }
+   return lo
+}
+
+define function main(): {
+   println("one parameter:", deepest(shallow, 1000, 60000))
+   println("two more locals:", deepest(heavy, 1000, 60000))
+}
