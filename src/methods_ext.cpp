@@ -480,7 +480,7 @@ const XTable &extListTable() {
 		t["remove_if"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (!x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
 		t["retain"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
 		t["repeat"] = XF(x.mut(); x.argc(1, 1); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
-			vector<Value> out; for (long long i = 0; i < n; i++) for (auto &e : x.elems()) out.push_back(deepCopy(e)); x.elems() = out; return x.self;);
+			x.sizeCap(n, x.elems().size()); vector<Value> out; for (long long i = 0; !x.elems().empty() && i < n; i++) for (auto &e : x.elems()) out.push_back(deepCopy(e)); x.elems() = out; return x.self;);
 		t["sort_by"] = XF(x.mut(); x.argc(1, 2); Value f = x.fnArg(0); bool rev = x.a.size() > 1 ? x.a[1].asBool() : false;
 			Value r = sortedCopy(x, &f, rev); x.elems() = static_cast<ListObject *>(r.ref.get())->elements; return x.self;);
 		return t;

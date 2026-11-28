@@ -22,6 +22,11 @@ struct XCtx {
 	void argc(size_t lo, size_t hi) const;
 	void mut() const;
 	long long intArg(size_t i, const char *what) const;
+	// MemoryError when n units of `unit` elements would be absurdly large (a user-supplied size or repeat count)
+	void sizeCap(long long n, size_t unit = 1) const {
+		if (n > 0 && unit && (unsigned long long)n > 500000000ULL / unit)
+			throw MemoryError("result would be too large (" + std::to_string(n) + " x " + std::to_string(unit) + ")", m->line, m->col);
+	}
 	double numArg(size_t i, const char *what) const;
 	const string &strArg(size_t i, const char *what) const;
 	Value fnArg(size_t i) const;

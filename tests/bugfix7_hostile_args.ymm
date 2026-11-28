@@ -1,0 +1,19 @@
+~ huge sizes and shift counts raise a y-- error (MemoryError / ValueError), never an internal error or a crash
+define function attempt(f): {
+   try: { f() } catch Error as e do: { println(e.message) }
+}
+define function main(): {
+   attempt(define lambda function(): { "ab".pad_left(2**62) })
+   attempt(define lambda function(): { "ab".pad_right(2**62) })
+   attempt(define lambda function(): { "ab".zfill(2**62) })
+   attempt(define lambda function(): { "ab".indent(2**62) })
+   attempt(define lambda function(): { "ab".repeat(2**62) })
+   attempt(define lambda function(): { [1, 2].repeat(2**62) })
+   attempt(define lambda function(): { "ab".center(2**40) })
+   attempt(define lambda function(): { [1].fill(0, 2**40) })
+   attempt(define lambda function(): { let _r = 2**70 << 1e308 })
+   attempt(define lambda function(): { let _r = 2**70 >> float("nan") })
+   attempt(define lambda function(): { let _r = 2**70 << (-(2**63)) })
+   attempt(define lambda function(): { let _r = 2**70 >> (-1) })
+   println(length("".repeat(2**62)), length([].repeat(2**62)), "ab".repeat(3), 2**70 >> 3, 1 << 70)
+}

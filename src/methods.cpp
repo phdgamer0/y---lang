@@ -786,7 +786,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "center") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("center() needs 1 to 3 arguments (width, fillchar:string(' '), modify_original:bool(true))", "ArgumentError");
-			int width = intArg(0);
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;
@@ -891,7 +893,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "ljust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("ljust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			int width = intArg(0);
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;
@@ -1001,7 +1005,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "rjust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("rjust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			int width = intArg(0);
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;

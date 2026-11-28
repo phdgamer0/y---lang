@@ -1666,16 +1666,22 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 				return BigIntObject::bit_shl(Value::BigInt(a.iVal), b);
 			return Value::Int(r);
 		}
-		else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+		else if ((a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) && isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::BIGINT || b.iVal < 0)
+				throw std::runtime_error(b.type == ValueType::BIGINT && !static_cast<BigIntObject *>(b.ref.get())->isNegative ? "Shift count too large" : "Negative shift count");
 			return BigIntObject::bit_shl(a, b);
+		}
 	} else if (op == TokenType::BITWISE_SHR) {
 		if (a.type == ValueType::INT && b.type == ValueType::INT) {
 			if (b.iVal < 0)
 				throw std::runtime_error("Negative shift count");
 			return Value::Int(b.iVal >= 63 ? (a.iVal < 0 ? -1 : 0) : a.iVal >> b.iVal);
 		}
-		else if (a.type == ValueType::BIGINT || b.type == ValueType::BIGINT)
+		else if ((a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) && isIntLike(a) && isIntLike(b)) {
+			if (b.type == ValueType::BIGINT || b.iVal < 0)
+				throw std::runtime_error(b.type == ValueType::BIGINT && !static_cast<BigIntObject *>(b.ref.get())->isNegative ? "Shift count too large" : "Negative shift count");
 			return BigIntObject::bit_shr(a, b);
+		}
 	} else if (op == TokenType::POW) {
 		if (isIntLike(a) && b.type == ValueType::INT && b.iVal < 0) {
 			// a negative exponent has no integer result: 2 ** -1 == 0.5

@@ -23,6 +23,7 @@ static Value pad(XCtx &x, int where) { // 0 left, 1 right
 	long long n = x.intArg(0, "width");
 	char c = padChar(x, 1);
 	string s = x.str();
+	x.sizeCap(n);
 	if (n > (long long)s.size())
 		s = where == 0 ? string(n - s.size(), c) + s : s + string(n - s.size(), c);
 	return self(x, s);
@@ -294,10 +295,10 @@ const XTable &extStringTable() {
 		{"contains", XF(x.argc(1, 1); return Value::Bool(x.str().find(x.strArg(0, "sub")) != string::npos);)},
 		{"pad_left", XF(return pad(x, 0);)},
 		{"pad_right", XF(return pad(x, 1);)},
-		{"zfill", XF(x.argc(1, 1); long long n = x.intArg(0, "width"); string s = x.str(); size_t sign = (!s.empty() && (s[0] == '-' || s[0] == '+')) ? 1 : 0;
+		{"zfill", XF(x.argc(1, 1); long long n = x.intArg(0, "width"); string s = x.str(); x.sizeCap(n); size_t sign = (!s.empty() && (s[0] == '-' || s[0] == '+')) ? 1 : 0;
 			if (n > (long long)s.size()) s.insert(sign, string(n - s.size(), '0')); return self(x, s);)},
 		{"repeat", XF(x.argc(1, 1); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
-			string s, o = x.str(); for (long long i = 0; i < n; i++) s += o; return self(x, s);)},
+			string s, o = x.str(); x.sizeCap(n, o.size()); for (long long i = 0; !o.empty() && i < n; i++) s += o; return self(x, s);)},
 		{"isdigit", XF(return is_all(x, std::isdigit);)},
 		{"is_digit", XF(return is_all(x, std::isdigit);)},
 		{"is_alpha", XF(return is_all(x, std::isalpha);)},
@@ -333,6 +334,7 @@ const XTable &extStringTable() {
 			if ((long long)s.size() > n) s = n < (long long)e.size() ? e.substr(0, n) : s.substr(0, n - e.size()) + e; return self(x, s);)},
 		{"wrap", XF(return wrapText(x);)},
 		{"indent", XF(x.argc(1, 2); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
+			x.sizeCap(n);
 			string pre(n, padChar(x, 1)), out; for (auto &l : splitLines(x.str())) out += (l.empty() ? "" : pre) + l + "\n"; if (!x.str().empty() && x.str().back() != '\n') out.pop_back(); return self(x, out);)},
 		{"dedent", XF(x.argc(0, 0); auto ls = splitLines(x.str()); size_t common = string::npos;
 			for (auto &l : ls) { size_t k = l.find_first_not_of(" \t"); if (k != string::npos) common = std::min(common, k); }

@@ -1,0 +1,15 @@
+result would be too large (4611686018427387904 x 1)
+result would be too large (4611686018427387904 x 1)
+result would be too large (4611686018427387904 x 1)
+result would be too large (4611686018427387904 x 1)
+result would be too large (4611686018427387904 x 2)
+result would be too large (4611686018427387904 x 2)
+center() width too large
+fill() count too large
+Unsupported operand types for <<: bigint() and float()
+Unsupported operand types for >>: bigint() and float()
+Negative shift count
+Negative shift count
+0 0 ababab 147573952589676412928 1180591620717411303424
+Program finished successfully in X seconds with code 0
+rc=0
