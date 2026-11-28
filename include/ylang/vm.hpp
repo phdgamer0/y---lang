@@ -127,6 +127,7 @@ int typeFitScore(ValueType want, ValueType got);
 bool coerceToType(Value &v, ValueType want);
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const std::string &what, int line, int col);
 bool valueFitsType(const Value &v, const TypeSpec &spec);
+void checkRefWrite(const Value &ref, const Value &v, int line, int col); // write through @xs[i] / @d[k]
 void checkElementWrite(const Value &container, const Value &elem, int line, int col); // list/set/vector
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col);
 bool errorTypeMatches(const std::string &errType, const std::string &catchType);

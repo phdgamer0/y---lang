@@ -1154,11 +1154,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 2)
 				error("insert() takes exactly two arguments (index, value)",
 					"ArgumentError");
-			int idx = eval(m->args[0]).asInt();
+			long long idx = eval(m->args[0]).asInt();
 			Value val = eval(m->args[1]);
 			if (idx < 0)
-				idx += (int)elems.size();
-			if (idx < 0 || idx > (int)elems.size())
+				idx += (long long)elems.size();
+			if (idx < 0 || idx > (long long)elems.size())
 				error("Index out of bounds", "IndexError");
 			checkElementWrite(target, val, m->line, m->col);
 			elems.insert(elems.begin() + idx, val);
@@ -1170,12 +1170,12 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("pop() takes at most one argument", "ArgumentError");
 			if (elems.empty())
 				error("pop from empty list", "EmptyContainerError");
-			int idx = elems.size() - 1;
+			long long idx = (long long)elems.size() - 1;
 			if (!m->args.empty())
 				idx = eval(m->args[0]).asInt();
 			if (idx < 0)
-				idx += (int)elems.size();
-			if (idx < 0 || idx >= (int)elems.size())
+				idx += (long long)elems.size();
+			if (idx < 0 || idx >= (long long)elems.size())
 				error("pop index out of bounds", "IndexError");
 			Value val = elems[idx];
 			elems.erase(elems.begin() + idx);

@@ -1,7 +1,7 @@
 #include "methods_ext.hpp"
 #include <numeric>
 
-static string tn(const Value &v) { return string(typeName(v.type)) + "()"; }
+static string tn(const Value &v) { return v.type == ValueType::BIGINT ? string("a big int") : string(typeName(v.type)) + "()"; }
 static Value deref(Value v) {
 	while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
 		v = *v.get_ptr_safe();

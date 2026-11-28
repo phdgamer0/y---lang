@@ -168,7 +168,7 @@ struct Linter {
 			return sameTarget(x->base, y->base) && sameTarget(x->index, y->index);
 		}
 		case ExprType::NUMBER:
-			return static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val;
+			return static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val && static_cast<NumberExpr *>(a)->isFloat == static_cast<NumberExpr *>(b)->isFloat;
 		case ExprType::STRING:
 			return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
 		case ExprType::BOOL:

@@ -460,14 +460,56 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							else if (p.defaultValue == nullptr)
 								minArgs++;
 						}
-						if (argCount < minArgs && !isVariadic)
+						// a keyword pack (`x = 1`, `**d`) counts once on the stack but binds one parameter per entry
+						int effArgs = argCount;
+						for (int i2 = 0; i2 < argCount; i2++) {
+							const Value &pa = stack[stack.size() - argCount + i2];
+							if (isKwPack(pa)) {
+								effArgs += (int)static_cast<PairedObject *>(pa.ref.get())->pairs.size() - 1;
+								valueDependent = true; // the keyword names are not part of the cache key
+							}
+						}
+						if (effArgs < (int)minArgs && !isVariadic)
 							continue;
-						if (!isVariadic && argCount > candidate->params.size())
+						if (!isVariadic && effArgs > (int)candidate->params.size())
 							continue;
 						bool typesMatch = true;
 						int currentScore = 0;
 						size_t paramIdx = 0;
-						for (int argIdx = 0; argIdx < argCount; argIdx++) {
+						auto fitsParam = [&](const ParamSpec &p, const Value &argVal) {
+							ValueType checkType = argVal.type;
+							if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
+								checkType = argVal.get_ptr_safe()->type;
+							}
+							if (p.spec && !valueFitsType(argVal, *p.spec))
+								return false;
+							int fit = typeFitScore(p.type, checkType);
+							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
+								valueDependent = true;
+								Value probe = argVal; // a whole float converts for `int`, as in a direct call
+								if (coerceToType(probe, ValueType::INT))
+									fit = 4;
+							}
+							if (fit < 0)
+								return false;
+							currentScore += fit;
+							return true;
+						};
+						for (int argIdx = 0; argIdx < argCount && typesMatch; argIdx++) {
+							const Value &argVal = stack[stack.size() - argCount + argIdx];
+							if (isKwPack(argVal)) {
+								for (const auto &entry : static_cast<PairedObject *>(argVal.ref.get())->pairs) {
+									const ParamSpec *named = nullptr;
+									for (const auto &q : candidate->params)
+										if (!q.isKwargs && !q.isVariadic && q.name == entry.first.asString())
+											named = &q;
+									if (named && !fitsParam(*named, entry.second)) {
+										typesMatch = false;
+										break;
+									}
+								}
+								continue;
+							}
 							if (paramIdx >= candidate->params.size()) {
 								if (!isVariadic) {
 									typesMatch = false;
@@ -479,27 +521,10 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							const ParamSpec &p = candidate->params[paramIdx];
 							if (p.isVariadic || p.isKwargs)
 								break;
-							Value argVal = stack[stack.size() - argCount + argIdx];
-							ValueType checkType = argVal.type;
-							if (argVal.type == ValueType::REFERENCE && argVal.get_ptr_safe() != nullptr) {
-								checkType = argVal.get_ptr_safe()->type;
-							}
-							if (p.spec && !valueFitsType(argVal, *p.spec)) {
+							if (!fitsParam(p, argVal)) {
 								typesMatch = false;
 								break;
 							}
-							int fit = typeFitScore(p.type, checkType);
-							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
-								valueDependent = true;
-								Value probe = argVal; // a whole float converts for `int`, as in a direct call
-								if (coerceToType(probe, ValueType::INT))
-									fit = 4;
-							}
-							if (fit < 0) {
-								typesMatch = false;
-								break;
-							}
-							currentScore += fit;
 							paramIdx++;
 						}
 						if (typesMatch && currentScore > bestScore) {
@@ -747,9 +772,12 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				}
 				if (!foundValue) {
 					if (Value *kw = findKeyword(p.name)) {
-						argVal = applyMode(*kw, p);
 						usedKeys.insert(p.name);
-						foundValue = true;
+						if (kw->type != ValueType::OMIT_MARKER) { // `name = omit` means the default, like a positional omit
+							argVal = applyMode(*kw, p);
+							foundValue = true;
+						} else if (!p.defaultChunk)
+							throw MissingArgumentError("Argument '" + p.name + "' cannot be omitted.", line, col);
 					}
 				}
 				if (!foundValue) {
@@ -2181,6 +2209,11 @@ void ListRefObject::checkStore(const Value &v, int l, int c) {
 void DictRefObject::checkStore(const Value &v, int l, int c) {
 	if (dict && get_ptr() != deadRefTarget())
 		checkDictWrite(Value::FromExisting(dict, ValueType::DICT), key, v, l, c);
+}
+// a write through a reference value (`@xs[i]`, `@d[k]`): the element type of a typed collection still applies
+void checkRefWrite(const Value &ref, const Value &v, int line, int col) {
+	if (ref.type == ValueType::REFERENCE && ref.ref)
+		static_cast<RefObject *>(ref.ref.get())->checkStore(v, line, col);
 }
 
 void checkDictWrite(const Value &dict, const Value &key, const Value &val, int line, int col) {

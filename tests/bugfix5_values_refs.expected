@@ -1,0 +1,19 @@
+Cannot put float() into list()[int()]
+Cannot put string() into list()[int()]
+Cannot put string() into list()[int()]
+[7, 2]
+Cannot put string() into dict()[string(), int()] as a value
+{"a" : 1}
+12 12 15
+a! 1 1 2 10
+pop index out of bounds
+Index out of bounds
+Index out of bounds
+[1, 2, 3]
+list.take() needs an int for 'n', got a big int
+Cannot change type of locked variable: it holds int(), got float()
+3
+Cannot unpack a set() into two variables (needs a dict or a list of pairs)
+Cannot unpack a list() into two variables with '@' (only a dict gives references; a list of pairs is a copy)
+Program finished successfully in X seconds with code 0
+rc=0
