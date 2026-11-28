@@ -104,12 +104,21 @@ struct VM {
 	[[gnu::always_inline]] inline void push(const Value &v) { stack.push_back(v); }
 	[[gnu::always_inline]] inline Value pop() {
 		// if (stack.empty()) throw UnderflowError("Stack underflow", 0, 0);
-		Value v = stack.back();
+		Value v = std::move(stack.back());
 		stack.pop_back();
 		return v;
 	}
 };
 
+// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
+inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
+	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
+	if (want && want != vm.globals) {
+		nf.switchedGlobals = true;
+		vm.globalsStack.push_back(std::move(vm.globals));
+		vm.globals = want;
+	}
+}
 std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int l, int c, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
 // only classes and objects have the reflection properties (__parents__, __mro__, ...)
 bool isReflectionName(const std::string &name);

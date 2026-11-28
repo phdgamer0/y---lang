@@ -372,16 +372,6 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
-// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
-static inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
-	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
-	if (want && want != vm.globals) {
-		nf.switchedGlobals = true;
-		vm.globalsStack.push_back(std::move(vm.globals));
-		vm.globals = want;
-	}
-}
-
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if (frames.size() >= 20000) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", line, col);

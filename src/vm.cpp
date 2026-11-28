@@ -1400,7 +1400,55 @@ void VM::run(Chunk &chunk) {
 								line, col);
 						uint8_t argCount = *ip++;
 						Value callee = pop();
-						if (callee.type == ValueType::NATIVE_FUNCTION) {
+						bool calledInline = false;
+						if (callee.type == ValueType::FUNCTION) { // positional call of a plain function: bind the arguments where they lie
+							auto *fn = static_cast<FunctionObject *>(callee.ref.get());
+							if (fn->plainCall < 0) {
+								fn->plainCall = 1;
+								for (const ParamSpec &p : fn->params)
+									if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
+										fn->plainCall = 0;
+							}
+							const size_t base = stack.size() - argCount;
+							if (fn->plainCall && !fn->isCached && (size_t)argCount == fn->params.size() && (!fn->owner || argCount < 2 || stack[base + 1].type == ValueType::CLASS)) {
+								bool ok = true;
+								for (int i = 0; i < argCount; i++) {
+									const Value &a = stack[base + i];
+									const ValueType pt = fn->params[i].type;
+									if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt)) {
+										ok = false;
+										break;
+									}
+								}
+								if (ok) {
+									for (int i = 0; i < argCount; i++) {
+										Value &a = stack[base + i];
+										const ParamSpec &p = fn->params[i];
+										if (p.mode == CopyMode::SHALLOW && a.ref)
+											a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+										if (p.isConst)
+											a.isConst = true;
+										if (p.type != ValueType::NOTYPE)
+											a.isLocked = true;
+									}
+									if (frame)
+										frame->ip = ip;
+									frames.emplace_back();
+									CallFrame &nf = frames.back();
+									nf.function = fn;
+									nf.ip = fn->chunk->code.data();
+									nf.basePointer = (int)base;
+									if (anyModuleLoaded)
+										switchGlobals(*this, fn, nf);
+									frame = &nf;
+									ip = nf.ip;
+									currentChunk = fn->chunk;
+									calledInline = true;
+								}
+							}
+						}
+						if (calledInline) {
+						} else if (callee.type == ValueType::NATIVE_FUNCTION) {
 							vector<Value> args(stack.end() - argCount, stack.end());
 							stack.erase(stack.end() - argCount, stack.end());
 							auto native =
@@ -4590,8 +4638,8 @@ void VM::run(Chunk &chunk) {
 							}
 							FunctionObject *func = frame->function;
 							if (func) {
-								if (func->name == magic_methods_to_string(
-															Magic_Methods::__construct__)) {
+								static const string ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+								if (func->name == ctorName) {
 									result = stack[frame->basePointer];
 								} else {
 									if (result.type == ValueType::NOTYPE) {
