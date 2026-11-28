@@ -99,3 +99,87 @@ Deleted: `generateConstants`, `constantsBlock`, the constant pool block of every
 import code uses it). `docs/transpiler-status.md` rewritten. `-t` writes `transpiled.cpp` and takes `transpiled_bin`
 from the CMake runtime output directory (`YLANG_RUNTIME_DIR`, defined from `CMAKE_RUNTIME_OUTPUT_DIRECTORY`; CMake
 uses the same variable for the target) instead of the string `build/release`.
+
+## Part C: speed
+
+Machine idle, best single run of `scripts/transpile_bench.sh` (VM seconds / native -O3 seconds; native is the generated
+program, library built Release). "Before" is the tree after A and B.
+
+| program | VM before | native before | VM after | native after |
+|---|---:|---:|---:|---:|
+| sieve, 2,000,000, list of bools (`prime_sieve`) | 0.45 | 0.46 | 0.46 | 0.23 |
+| n_queens 1..10 (`bench/n_queens`) | 0.32 | 0.37 | 0.33 | 0.29 |
+| 1,000,000 method calls | 0.21 | 0.17 | 0.22 | 0.17 |
+| untyped loop, 10,000,000 steps | 0.29 | 0.08 | 0.28 | 0.08 |
+| untyped `fib(32)` | 0.32 | 0.11 | 0.32 | 0.11 |
+| dict, 200,000 entries | 0.39 | 0.22 | 0.41 | 0.18 |
+
+Per change (measured after each build):
+
+| change | kept | effect |
+|---|---|---|
+| C1 per-site cache for Env reads and built-in callee lookups (`__y_get_site`) | yes | n_queens 0.37 -> 0.30, dict 0.22 -> 0.19, sieve 0.46 -> 0.45 |
+| C2 range loops with bounds of unknown type (`__YRangeLoop`) | yes | sieve 0.45 -> 0.37 (`for k in range(2, n + 1)`); nested untyped loops keep the variable out of the Env |
+| C3 untyped int locals as native `long long` | no, design below | - |
+| C4 list / dict index read and write fast paths | yes | sieve 0.37 -> 0.23 (VM 0.46: native is now twice as fast), dict 0.19 -> 0.18 |
+
+### C1
+
+`__y_get_site(__y_site<__COUNTER__>(), current_env, "name")` replaces `__y_get(current_env, "name")` for every variable
+read that stays in the Env and for the callee of every call that is not a user function. The site keeps `Var*`, the Env the
+lookup started in and `g_envShape` (bumped by any Env that gains or loses a name or dies; the VM's `OP_GET_GLOBAL` slots use
+the same guard); a hit reads the value from the `Var` (const and lock flags as `Env::get` does), a miss walks the Env chain once.
+Aliases, references and unbound names take the old path, so errors are the old errors. No static analysis of shadowing is
+needed, which is why it is exact for locals, parameters, imports, `g_globalNames`, a later assignment and `delete`
+(`rev_speed_builtins`, `rev_speed_rebind`).
+
+### C2
+
+When the bounds of `for i in range(...)` are not all native ints, the loop variable used to go to the Env and the range was
+built by a call by name. Now (variable not assigned in the body, not reached by name) the variable is a boxed C++ local, the
+arguments are evaluated once, in order, into `Value`s, and `__YRangeLoop` runs on `long long` when all are `INT` and the
+`range` found by name is the built-in captured at program start (`__y_range_builtin`); otherwise it calls whatever `range`
+is and walks the result with the old `__YLoop` (floats, BigInt, a step of any kind, a rebound `range`, errors). `skip` moves
+the same index as before. Test: `rev_speed_builtins`.
+
+### C3 untyped int locals as native (not done: design and blocking cases)
+
+Goal: `let i = 0; ... i += 1` as `long long` with the VM's promotion to BigInt on overflow and a fallback when a non-int is
+stored. Today an untyped local is native only if the analysis proves that no store can overflow; otherwise it is a boxed
+`Value` whose int paths are already inlined (`__y_add(Value, long long)` and friends are a type test and a checked add).
+A design that is exact: a `__YInt` local `{ long long i; Value *boxed; }` where `boxed != nullptr` means "this variable
+holds something else now" (a BigInt after an overflow, a float, a string); every operation is
+`boxed ? generic(Value) : checked-int-op(i), on overflow box the exact BigInt result`. Reads in a `Value` context give
+`Value::Int(i)` or `*boxed`. This is exact because the slow path is the existing generic helper on the same values.
+What blocks it in this round:
+
+1. Every place that takes a boxed local (`__y_rd(x)`, `__y_assign_local`, `__y_iadd_to`, references `@x`, loop variables,
+   the type-lock and const flags kept on the `Value`, `__y_release_env`, `delete`, closures-by-name through the Env) needs
+   a `__YInt` overload or a decision "this declaration is not eligible": about 60 emission sites in `transpileStmt` /
+   `transpileExpr` and the `LocalDecl` kinds in `analyzeFunction`.
+2. Locals that are returned, passed as arguments, stored in containers or captured by `@` must be boxed again at each of
+   those points (a copy per use), which can lose against the present `Value` local when the variable is mostly passed around.
+3. The type analysis would have to prove "never a float / string" only to avoid the `boxed` test, not for correctness; the
+   gain is therefore the removal of the `Value` construction and destruction per operation, which I did not measure;
+   the review's 2-4 times is an estimate for fully native locals, which the overflow rule forbids.
+A change this size needs its own round; nothing was done that could change a result on overflow.
+
+### C4
+
+`__y_get_index` answers a present int / string key of a plain dict in one lookup (a module, a missing key and every error
+take the general path, which raises the VM's errors); `__y_set_index` stores into an in-range element of a plain list, or
+into a dict with an int / string key, without copying base, index and value, calling the type checks only when the
+collection has an element spec (`elemSpec`) and the reference-loop check only for a reference value; constants,
+references as base, typed collections, out-of-range and non-int indexes take the old code. The emitter reads a boxed
+local used as the base of an index in place (no `__y_val` copy) when the index expression has no effects. Test:
+`rev_speed_index` (bounds, negative index, const list and dict, typed list and dict, a live `@l[i]` after `clear`,
+missing keys, tuples, strings, nested lists).
+`append` already had a fast path in `__y_invoke` (plain list, no element spec, not const).
+
+## VM findings (not changed)
+
+- `==` compares truthiness (`i == 1` is true for every non-zero `i`; `===` is the strict comparison), which surprised me
+  while writing tests; VM and native agree. Not a bug.
+- `delete abs` on a built-in and then calling it raises `NotCallableError: Object is not callable: NoType()` (not a NameError).
+  Native behaves the same.
+- `ch08/limit` and `ch14/depth4` recursion limits still differ by one level / by the VM's value-stack limit.

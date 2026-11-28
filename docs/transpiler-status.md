@@ -40,6 +40,14 @@ The transpiler is not a separate compiler: it runs after the normal front end.
    `__y_method_call`, which hands the VM's own method resolver a `MethodCallExpr` of stack nodes, so every built-in
    method behaves as in the VM; indexing, literals (`__y_dict_lit` / set literals build in the VM's order), `++/--`,
    ownership (`@x`, `$x`), binary operators, ternary, ranges, slices, comprehensions, f-strings.
+   Speed paths, all with the general path as fallback: a read of an Env variable or the callee of a built-in call
+   (`println`, `abs`, ...) goes through `__y_get_site`, a per-site cache of the `Var*` guarded by `g_envShape` (the
+   VM's own guard for its global slots; the value is read from the `Var` every time, so rebinding, shadowing and
+   `delete` are seen); `for i in range(a, b, c)` with bounds of unknown type evaluates them once into `Value`s and
+   runs on `long long` when all are ints and `range` still is the built-in (`__YRangeLoop`, the variable is a boxed
+   local); `l[i]` / `d[k]` reads and writes of a plain list or dict skip the copies and the general path when the
+   index is an int (or a string key) that is present / in range (`__y_get_index`, `__y_set_index`; typed
+   collections, constants, references, modules, missing keys and every error take the general path).
 7. Statements (`transpileStmt`): let / multi-let, assignment, if, while, do-while, for, for-each, skip / break /
    continue, return, switch, assert, throw, try / catch / finally (finally also runs for return / break / continue:
    `wrapReturn` uses the shape the return emitter recorded in `lastRetKind`), function definitions (nested ones become
@@ -73,8 +81,9 @@ wrapped in a `FunctionObject`, so the VM's binder does defaults, keywords, type 
 operation on an object is one VM instruction run by a `__YOp` (a static object per source site, bound to the class that
 contains it) on a pooled VM (`__YLease`); `__y_get_prop`, `__y_set_prop` and `__y_invoke` answer the common case in C++
 with the same checks. When a program has a `__destruct__` or a `delete`, every local lives in an `Env`
-(`programHasDelete`); a call or block ends by releasing its locals oldest first, or newest first while an error unwinds
-(`__y_release_env`), as the VM pops its slots. Details: `docs/transpiler-log-classes.md`.
+(`programHasDelete`); a call or block ends by releasing its locals oldest first, or newest first while an error unwinds towards an open try block
+(`__y_release_env`, `__y_try_depth`), as the VM pops its slots; an error no try block can take is not unwound by the
+VM, and the survivors die at the end oldest first. A try that has a typed catch is approximated: any open try counts. Details: `docs/transpiler-log-classes.md`.
 
 ## What is supported
 
