@@ -4118,7 +4118,7 @@ void VM::run(Chunk &chunk) {
 							if (!shouldDispatch) {
 								if (slot.cls == startClass && slot.epoch == g_classEpoch && slot.caller == callerCls) {
 									methodOwner = slot.owner; // found and access-checked in this state of the classes
-									methodInfo = slot.method;
+									methodInfo = slot.method; // null: a static field of methodOwner holds the callable
 									siteHit = true;
 								} else {
 									for (auto *ancestor : startClass->mro) {
@@ -4131,17 +4131,22 @@ void VM::run(Chunk &chunk) {
 									}
 								}
 
-								if (!methodOwner || !methodInfo) {
+								if (!methodInfo) {
 									bool foundStatic = false;
 									for (auto *ancestor : startClass->mro) {
-										if (ancestor->staticFields.count(methodName)) {
-											Value staticCallable = ancestor->staticFields[methodName];
-											vector<Value> tempArgs(argCount);
-											for (int i = argCount - 1; i >= 0; i--)
-												tempArgs[i] = pop();
-											pop();
-											for (const auto &v : tempArgs)
-												stack.push_back(v);
+										if (siteHit ? ancestor == methodOwner : ancestor->staticFields.count(methodName) != 0) {
+											auto sfIt = ancestor->staticFields.find(methodName);
+											if (sfIt == ancestor->staticFields.end())
+												continue;
+											if (!siteHit) {
+												slot.cls = startClass;
+												slot.caller = callerCls;
+												slot.epoch = g_classEpoch;
+												slot.owner = ancestor;
+												slot.method = nullptr;
+											}
+											Value staticCallable = sfIt->second;
+											stack.erase(stack.end() - 1 - argCount);
 											callSynced(staticCallable, argCount, line, col);
 											foundStatic = true;
 											shouldDispatch = true;
