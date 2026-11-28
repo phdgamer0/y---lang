@@ -102,7 +102,7 @@ How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Clas
 - Fast paths in C++ (`__y_get_prop`, `__y_set_prop`, `__y_invoke`) answer the common case with the same checks (access,
   const, locks, declared types, exact argument fit) and call the method body directly; everything unusual, and every
   error, goes to the VM instruction. This is also why recursion through methods is not limited by the VM's 500 nested
-  `run()` calls (a 20,000 depth counter gives the VM's own RecursionError text).
+  `run()` calls (`__YFrame`, at the top of every function and method body, counts to 20,000 and gives the VM's own RecursionError text).
 - `EvaluateConstBinary` is a macro in the runtime header that routes object operands to the VM (`__y_binop`); `==`,
   `<`, ... return the dunder's own value (`__y_veq` ...); `x and y` returns an operand.
 - Objects with destructors: when the program has a `__destruct__` or a `delete`, every local lives in an `Env`
@@ -111,7 +111,7 @@ How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Clas
   a destructor is seen by `warningCaught` through a stand-in frame per C++ `try` (`__YTryReg`), and raised at the points
   the VM raises it (`__y_pending`). `runExitDestructors()` runs at the end and on an uncaught error.
 
-The program runs on a thread with a 256 MB stack (`__y_run_big_stack`, generated `main` calls `y_main_body`), because a
+The program runs on a thread with a 1 GB reserved stack (`__y_run_big_stack`, generated `main` calls `__y_main`), because a
 native frame is bigger than a VM frame and the VM allows 20,000 nested calls.
 
 Known limits (see docs/transpiler-log-classes.md): cycles of objects are not collected (the VM's collector would free
