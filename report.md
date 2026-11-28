@@ -376,3 +376,26 @@ files before merging, and `.git` went from 1.4 GB back to 29 MB. Briefs now tell
 `.git/info/exclude` and to stage files by name. Tracking `.gitignore` is the owner's call (not done).
 VM findings, not changed: `isLocked(x)` is false for `let x: int = 1` although assigning a string is rejected;
 frame counting for calls through a function value differs by one from direct calls.
+
+## Transpiler round 4: merged and measured (2026-11-28 late evening, `feature-transpiler` `e9e3fc7`)
+Measured by me (`build/round4.json`), 3,846 counted programs: pass 3,747, runtime_diff 2, by_nature 5, vm_skip 92;
+cpp_error, unsupported, native_crash, timeout all 0. Of the 3,754 programs the VM can run in the check, 3,747 pass
+(99.8%). No program that passed in round 3 fails. Tests: 215 passed, 0 failed. Example programs: none failing.
+History of pass: 2,259 -> 3,359 -> 3,647 -> 3,736 -> 3,747.
+Not matching: `ch08/limit` (the VM counts one frame fewer for calls through a function value), `ch14/depth4` (the
+VM's value-stack limit); by nature `ch13/h1`, `ch13/system_args` (script path / arguments), `ch13/u1`,
+`ch13/random_range` (random output).
+Decision D34: `ch13/scope_c` is in the by-nature table, but its cause is a VM question, not the program: the VM
+prints an imported module's output (import inside a function) before earlier output of `main`. Open VM item.
+
+## Review (`docs/transpiler-review.md`) and round 5
+An independent read-only review found bugs the corpus does not catch: declared types leak between functions through
+name-keyed globals; named arguments evaluated in parameter order; parameter names emitted raw (C++ keywords fail);
+a string containing ` //@envr0` crashes `--emit-cpp`; a leak when a built-in method throws. Speed: typed loops are
+native (1.54 s VM, 0.06 s native); 73% of locals are still boxed, 9% looked up by name; the 2,000,000 sieve is
+slower natively (0.89 s) than in the VM (0.80 s); hand-written C++ is 20 to 100 times faster on untyped code.
+Decision D35: round 5 (`tp5/review`) fixes all reproduced bugs, deletes the dead code, rewrites the status
+document, then does three speed changes (cached built-in lookups, native loops for untyped range bounds, direct
+list/dict indexing). Untyped ints as native `long long` only if the overflow fallback is exact. Why this order:
+correctness that the corpus cannot see comes before speed. Not started: splitting `src/transpiler.cpp` into files
+(1,193-line and 844-line switches), a standalone `ymm -t` without the source tree, expected-output tests.
