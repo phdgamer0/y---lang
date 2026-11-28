@@ -1042,7 +1042,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			}
 
 			std::string curParamName;
+			CopyMode curParamMode = CopyMode::SHALLOW;
 			auto formatArg = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
+				// the callee declared the parameter `@x`: a variable / element argument binds a reference even without `@` at the call site
+				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
+					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
+					mode = CopyMode::REF;
 				// `f(x)` to an @ param passes a copy (only `f(@x)` aliases); bind a temporary that lives for the call
 				if (mode != CopyMode::REF && paramType.back() == '&' && paramType.rfind("const ", 0) != 0) {
 					if (paramType == "Value&") // a variable that itself is a reference (`for @v`, `let r = @x`) passes that reference on
@@ -1125,8 +1130,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 						} else {
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						}
-					} else if (mode == CopyMode::DEEP) {
-						return "deepCopy(__y_val(" + transpileExpr(argExpr) + "))";
+					} else if (mode == CopyMode::DEEP || curParamMode == CopyMode::DEEP) {
+						return "__y_deep(__y_val(" + transpileExpr(argExpr) + "))";
+					} else if (curParamMode == CopyMode::SHALLOW && argExpr && argExpr->type != ExprType::LIST && argExpr->type != ExprType::DICT &&
+								  argExpr->type != ExprType::SET && argExpr->type != ExprType::VECTOR && argExpr->type != ExprType::LAMBDA &&
+								  argExpr->type != ExprType::NUMBER && argExpr->type != ExprType::BOOL) {
+						return "__y_shallow(__y_val(" + transpileExpr(argExpr) + "))"; // a plain parameter binds a copy
 					} else {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
 					}
@@ -1140,6 +1149,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				const auto &p = info.params[i];
 				const std::string &paramType = info.paramTypeStrs[i];
 				curParamName = p.name;
+				curParamMode = p.mode;
 
 				if (p.isVariadic) {
 					if (posArgs.size() > normalParamCount) {
@@ -1214,7 +1224,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 				}
 			} else if (mode == CopyMode::DEEP) {
-				argsStr += "deepCopy(__y_val(" + transpileExpr(call->args[i]) + "))";
+				argsStr += "__y_deep(__y_val(" + transpileExpr(call->args[i]) + "))";
 			} else {
 				argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 			}
@@ -1395,7 +1405,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				return "__y_ref_index(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + "))";
 			}
 		} else if (o->mode == CopyMode::DEEP) {
-			return "deepCopy(__y_val(" + transpileExpr(o->expr) + "))";
+			return "__y_deep(__y_val(" + transpileExpr(o->expr) + "))";
 		}
 		return transpileExpr(o->expr);
 	}
@@ -1872,9 +1882,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				// `r = @y` rebinds the reference variable (a plain `r = 9` writes through it)
 				auto *nv = lookupNativeVar(v->name);
 				if (nv && nv->cppType == "Value" && !nv->isConst)
-					output += "    " + (nv->cppName.empty() ? v->name : nv->cppName) + " = __y_val(" + transpileExpr(assign->value) + ");\n";
+					output += "    __y_rebind(" + (nv->cppName.empty() ? v->name : nv->cppName) + ", __y_val(" + transpileExpr(assign->value) + "));\n";
 				else if (!nv)
-					output += "    current_env->set(\"" + v->name + "\", __y_val(" + transpileExpr(assign->value) + "), false, false);\n";
+					output += "    __y_rebind_env(current_env, \"" + v->name + "\", __y_val(" + transpileExpr(assign->value) + "));\n";
 				if (!nv || (nv->cppType == "Value" && !nv->isConst))
 					break;
 			}

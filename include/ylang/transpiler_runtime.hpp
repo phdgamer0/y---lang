@@ -131,6 +131,25 @@ inline void __y_throw_value(const Value &v, int line, int col) {
 inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
     __y_raise(makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col));
 }
+// one VM kept for running single instructions whose rules are too many to copy (OP_GET_PROPERTY)
+inline Value __y_vm_prop(const Value &obj, const char *name) {
+    static std::unique_ptr<VM> vm;
+    if (!vm) {
+        vm = std::make_unique<VM>();
+        vm->globals = transpiled_vm.globals;
+        vm->methodResolver = transpiled_vm.methodResolver;
+        vm->importResolver = transpiled_vm.importResolver;
+    }
+    Chunk ch;
+    int idx = ch.addConstant(Value::String(name));
+    ch.write(OpCode::OP_GET_PROPERTY, 0, 0);
+    ch.write((uint8_t)idx, 0, 0);
+    ch.write(OpCode::OP_RETURN, 0, 0);
+    vm->stack.clear();
+    vm->stack.push_back(obj);
+    vm->run(ch);
+    return vm->stack.empty() ? Value::None() : vm->stack.back();
+}
 // `e.message` on a caught error instance (the only objects a transpiled program has)
 inline Value __y_get_field(const Value &obj, const char *name, int line, int col) {
     if (obj.type == ValueType::INSTANCE) {
@@ -138,9 +157,8 @@ inline Value __y_get_field(const Value &obj, const char *name, int line, int col
         auto it = inst->fields.find(name);
         if (it != inst->fields.end()) return it->second;
     }
-    if (obj.type == ValueType::INSTANCE)
-        throw AttributeError("Instance of '" + static_cast<InstanceObject *>(obj.ref.get())->klass->name + "' has no attribute '" + name + "'", line, col);
-    throw AttributeError(std::string("no field '") + name + "' on " + valueToString(obj), line, col);
+    (void)line; (void)col;
+    return __y_vm_prop(obj, name); // everything else (module constants, dict keys, errors for unknown names) is the VM's own OP_GET_PROPERTY
 }
 // same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
@@ -328,11 +346,41 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     return Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
 }
 
+// `r = @y`: r now refers to y's place (a reference may not point at the place it is stored in)
+inline void __y_rebind(Value &slot, const Value &ref) {
+    checkRefLoop(ref, &slot, 0, 0);
+    bool c = slot.isConst, l = slot.isLocked;
+    slot = ref;
+    slot.isConst = c;
+    slot.isLocked = l;
+}
+inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &name, const Value &ref) {
+    Var &var = __y_lookup(env, name);
+    checkRefLoop(ref, &var.value, 0, 0);
+    env->set(name, ref, var.isLocked, var.isConst);
+}
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
 // `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
 inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char *name) {
     enforceType(v, sp, std::string("'") + name + "'", 0, 0);
     return v;
+}
+// a plain parameter binds a shallow copy, a `$` parameter a deep one (a reference argument is read through first for `$`)
+inline Value __y_shallow(Value v) {
+    if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
+    if (!v.ref) { v.isConst = v.isLocked = false; return v; }
+    Value r = shallowCopy(v);
+    r.isConst = r.isLocked = false;
+    return r;
+}
+inline Value __y_deep(Value v) {
+    if (v.type == ValueType::REFERENCE) {
+        Value *t = v.get_ptr_safe();
+        v = t ? *t : Value::NoType();
+    }
+    Value r = deepCopy(v);
+    r.isConst = r.isLocked = false;
+    return r;
 }
 // the value of `name` as a call argument: a variable that is a reference stays one, anything else is read (copied) as usual
 inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& name) {
