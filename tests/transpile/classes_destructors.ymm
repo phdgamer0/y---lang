@@ -1,0 +1,64 @@
+~ classes: destructors (order, delete, failing ones, program end), static fields, enums, error classes, typed parameters
+define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+define class Boom: {
+   #public:
+      define function __destruct__(): { throw ValueError, "cannot close" }
+   #private:
+   #protected:
+}
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN = 5
+   #private:
+   #protected:
+}
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(msg, extra): {
+         super().__construct__(msg, 77)
+         let self.extra = extra
+      }
+   #private:
+   #protected:
+}
+define class Counter: {
+   #public:
+      let obj.made = 0
+      define function __construct__(): { obj.made += 1 }
+      define function total(): { return Counter.made }
+   #private:
+   #protected:
+}
+define function work(): {
+   let _first = Res("first")
+   let _second = Res("second")
+   println("work body done")
+}
+define function use(r: Res): { return r.name }
+define function main(): {
+   work()
+   let held = Res("held")
+   let alias = held
+   delete held
+   println(alias)
+   try: {
+      let _b = Boom()
+      _b = None
+      println("one")
+   } catch Warning as w do: { println("caught:", w.message) }
+   try: { throw AppError("bad", "more") } catch AppError as e do: { println(e.message, e.code, e.extra) }
+   try: { println(use(5)) } catch TypeError as e do: { println(e.message) }
+   println(use(Res("arg")))
+   Counter()
+   Counter()
+   println(Counter.made, Counter().total(), Color.RED, Color.GREEN, Color.has(5))
+   let _last = Res("last")
+   println("end of main")
+}
