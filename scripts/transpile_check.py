@@ -262,7 +262,7 @@ def find_programs(paths):
     for p in paths:
         if os.path.isdir(p):
             for root, dirs, files in os.walk(p):
-                dirs.sort()
+                dirs[:] = sorted(d for d in dirs if d != "bench")  # tests/transpile/bench: timing programs (scripts/transpile_bench.sh), too slow at -O0
                 progs += [os.path.join(root, f) for f in sorted(files) if f.endswith(".ymm")]
         elif p.endswith(".ymm"):
             progs.append(p)

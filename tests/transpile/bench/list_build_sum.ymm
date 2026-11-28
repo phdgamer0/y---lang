@@ -1,0 +1,9 @@
+define function main(): {
+   let xs = []
+   for i in range(1000000) do: { xs.append(i * 2) }
+   let s = 0
+   for x in xs do: { s += x }
+   let t = 0
+   for i in range(length(xs)) do: { t += xs[i] }
+   println(s, t, length(xs))
+}

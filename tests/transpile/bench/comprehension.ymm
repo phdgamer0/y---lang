@@ -1,0 +1,6 @@
+define function main(): {
+   let xs = [i * 2 for i in range(1000000)]
+   let s = 0
+   for x in xs do: { s += x }
+   println(s, length(xs))
+}

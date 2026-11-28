@@ -1,0 +1,63 @@
+~ range loops on native ints, typed lets kept native: same output as the VM
+define function sum_to(n: int) -> int: {
+   let s: int = 0
+   for i in range(n) do: { s += i }
+   return s
+}
+define function main(): {
+   println(sum_to(10), sum_to(0), sum_to(-3))
+   let lo = 2
+   let hi = 12
+   let acc = 0
+   for i in range(lo, hi, 3) do: { acc += i }
+   println(acc)
+   let down = []
+   for i in range(10, 0, -4) do: { down.append(i) }
+   println(down)
+   let out = ""
+   for i in range(10) do: {
+      if i === 2: { skip 3 }
+      if i === 8: { break }
+      if i % 2 === 0: { continue }
+      out += string(i) + " "
+   }
+   println(out)
+   let tot = 0
+   for i in range(5) do: {
+      i = i * 10
+      tot += i
+   }
+   println(tot)
+   for i in range(3) do: {
+      for j in range(i) do: { print(i, j, "") }
+   }
+   println("")
+   let i = 100
+   for i in range(2) do: { print(i, "") }
+   println(i)
+   let fl: float = 0.0
+   for k in range(4) do: { fl = fl + 0.5 * 2.0 }
+   println(fl)
+   let ok: bool = true
+   for k in range(3) do: { ok = ok and k < 5 }
+   println(ok)
+   let big = 9223372036854775807
+   let n = 0
+   for k in range(3) do: { big += 1
+      n += 1 }
+   println(big, n)
+   let t: int = 9223372036854775800
+   try: { for k in range(20) do: { t = t + 1 } } catch TypeError as e do: { println(e.message) }
+   try: { for k in range(0, 5, 0) do: { println(k) } } catch ValueError as e do: { println(e.message) }
+   let huge = 9007199254740993
+   try: { for k in range(huge) do: { println(k) } } catch OverflowError as e do: { println(e.message) }
+   let e1 = 0
+   for k in range(5, 5) do: { e1 += 1 }
+   for k in range(5, 1) do: { e1 += 1 }
+   println(e1)
+   let r = range(4)
+   for k in r do: { print(k, "") }
+   println("")
+   for k in range(2.5) do: { print(k, "") }
+   println("")
+}

@@ -1,0 +1,52 @@
+~ length / append / for-each variable / comprehension variable / string += fast paths keep the VM's behaviour
+define class Bag: {
+   #public:
+      define function __construct__(): { let self.items = [1, 2, 3] }
+      define function __count__(): { return length(self.items) }
+   #protected:
+   #private:
+}
+define function shadow(length): {
+   return length * 2
+}
+define function main(): {
+   let xs = []
+   for i in range(5) do: { xs.append(i * i) }
+   println(xs, length(xs), length("héllo"), length({"a": 1}), length((1, 2)), length(range(4)))
+   let total = 0
+   for x in xs do: { total += x }
+   println(total)
+   for x in xs do: { x = x + 1 }
+   println(xs)
+   let ys = [x + 1 for x in xs if x > 0]
+   println(ys)
+   let x = "outer"
+   let zs = [x * 2 for x in range(3)]
+   println(zs, x)
+   let s = ""
+   for i in range(5) do: { s += "ab" }
+   let t = s
+   s += "c"
+   println(s, t, length(s))
+   let const k = [1, 2]
+   try: { k.append(3) } catch ConstError as e do: { println(e.message) }
+   let typed: list[int] = [1, 2]
+   try: { typed.append("x") } catch TypeError as e do: { println(e.message) }
+   println(length(Bag()), shadow(4))
+   try: { println(length(5)) } catch TypeError as e do: { println(e.message) }
+   let n = 0
+   for i in range(length(xs)) do: { n += xs[i] }
+   println(n)
+   let u = 1
+   u += 2
+   u -= 1
+   u *= 5
+   println(u)
+   let big = 9223372036854775807
+   big += 1
+   println(big)
+   let f = 1.5
+   f += 2.5
+   f *= 2.0
+   println(f)
+}

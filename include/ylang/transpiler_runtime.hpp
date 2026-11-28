@@ -649,7 +649,7 @@ struct __YLoop {
                 if (i >= (long long)l->elements.size()) return false;
                 v.push_back(l->elements[i]);
             } else if (s.type == ValueType::STRING) {
-                std::string str = s.asString();
+                const std::string &str = s.asString();
                 if (i >= (long long)str.size()) return false;
                 v.push_back(Value::String(std::string(1, str[i])));
             } else if (s.type == ValueType::VECTOR) {
@@ -1139,6 +1139,15 @@ inline Value __y_get_index(const Value& base0, const Value& index) {
             return e;
         }
     }
+    if (base0.type == ValueType::STRING && index.type == ValueType::INT) { // indexValue copies the whole string for one character; read it in place
+        const std::string &str = static_cast<StringObject *>(base0.ref.get())->value;
+        long long k = index.iVal < 0 ? index.iVal + (long long)str.size() : index.iVal;
+        if (k >= 0 && k < (long long)str.size()) {
+            Value e = Value::String(std::string(1, str[k]));
+            if (base0.isConst) e.isConst = true;
+            return e;
+        }
+    }
     bool baseConst = base0.isConst;
     Value base = base0;
     while (base.type == ValueType::REFERENCE) {
@@ -1586,7 +1595,13 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         auto it = cls->staticFields.find(op.name);
         viaVm = !(it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION);
     }
-    if (!viaVm) return __y_method_call(op.name, obj, std::move(args));
+    if (!viaVm) {
+        if (o.type == ValueType::LIST && args.size() == 1 && !o.isConst && !obj.isConst && op.name == "append" && !static_cast<ListObject *>(o.ref.get())->elemSpec) { // the resolver's own append
+            static_cast<ListObject *>(o.ref.get())->elements.push_back(std::move(args[0]));
+            return o;
+        }
+        return __y_method_call(op.name, obj, std::move(args));
+    }
     if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
@@ -1651,9 +1666,22 @@ inline Value __y_neg(const Value &v) {
 }
 
 // `x op= v` on a variable: an object runs its in-place dunder
-inline Value __y_iadd(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IADD, TokenType::PLUS, a, b); }
-inline Value __y_isub(const Value &a, const Value &b) { return __y_iop(OpCode::OP_ISUB, TokenType::MINUS, a, b); }
-inline Value __y_imul(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b); }
+// int/int and float/float answer directly (the plain operator's own result, overflow into a BigInt included); everything else goes the long way
+inline Value __y_iadd(const Value &a, const Value &b) {
+    if (a.type == ValueType::INT && b.type == ValueType::INT) { long long r; if (!__builtin_add_overflow(a.iVal, b.iVal, &r)) return Value::Int(r); }
+    else if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return Value::Float(a.fVal + b.fVal);
+    return __y_iop(OpCode::OP_IADD, TokenType::PLUS, a, b);
+}
+inline Value __y_isub(const Value &a, const Value &b) {
+    if (a.type == ValueType::INT && b.type == ValueType::INT) { long long r; if (!__builtin_sub_overflow(a.iVal, b.iVal, &r)) return Value::Int(r); }
+    else if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return Value::Float(a.fVal - b.fVal);
+    return __y_iop(OpCode::OP_ISUB, TokenType::MINUS, a, b);
+}
+inline Value __y_imul(const Value &a, const Value &b) {
+    if (a.type == ValueType::INT && b.type == ValueType::INT) { long long r; if (!__builtin_mul_overflow(a.iVal, b.iVal, &r)) return Value::Int(r); }
+    else if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return Value::Float(a.fVal * b.fVal);
+    return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b);
+}
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
 inline Value __y_shallow_copy(const Value &v) {
     if (v.type == ValueType::INSTANCE) {
@@ -1957,4 +1985,42 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     v.type = ValueType::FUNCTION;
     v.ref = std::shared_ptr<HeapObject>(f);
     return v;
+}
+
+// --- Performance helpers (round 2, package perf) ---
+// `let x: int` store that overflows: the Env path's error text (a plain `:=` lock uses __y_int_overflow)
+[[noreturn]] inline void __y_int_overflow_n(const char *name) { throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
+inline long long __y_ckn_add(long long a, long long b, const char *n) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
+inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
+inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
+// `for i in range(a, b, c)` on native ints: the builtin's argument checks, then step i of the loop (start + step * i, as the VM's range stream computes it)
+inline void __y_range_check(long long a, long long b, long long c) {
+    checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);
+    if (c == 0) throw ValueError("range() step must not be zero", 0, 0);
+}
+inline bool __y_range_at(long long start, long long step, long long i, long long end, long long &cur) {
+    long long m;
+    if (__builtin_mul_overflow(step, i, &m) || __builtin_add_overflow(start, m, &cur)) return false; // far past any bound (limit 2**53)
+    return step > 0 ? cur < end : cur > end;
+}
+// `length(x)` of the built-in on a plain container: the size; objects, references and every error take the built-in itself
+inline long long __y_length_ll(const Value &v) {
+    switch (v.type) {
+    case ValueType::LIST: return (long long)static_cast<ListObject *>(v.ref.get())->elements.size();
+    case ValueType::STRING: return (long long)static_cast<StringObject *>(v.ref.get())->value.size();
+    case ValueType::DICT: return (long long)static_cast<DictObject *>(v.ref.get())->items.size();
+    case ValueType::TUPLE: return (long long)static_cast<TupleObject *>(v.ref.get())->elements.size();
+    case ValueType::SET: return (long long)static_cast<SetObject *>(v.ref.get())->elements.size();
+    case ValueType::VECTOR: return (long long)static_cast<VectorObject *>(v.ref.get())->elements.size();
+    default: break;
+    }
+    return __y_call(__y_get(y_transpile_globals, "length"), {v}).iVal; // the built-in always answers with an int (or throws)
+}
+// `s += x` on a local kept as a Value: a string nobody else holds grows in place, everything else is the plain path
+inline void __y_iadd_to(Value &var, const Value &rhs) {
+    if (var.type == ValueType::STRING && rhs.type == ValueType::STRING && !var.isConst && var.ref.use_count() == 1 && !static_cast<StringObject *>(var.ref.get())->literal) {
+        static_cast<StringObject *>(var.ref.get())->value += static_cast<StringObject *>(rhs.ref.get())->value;
+        return;
+    }
+    __y_assign_local(var, __y_iadd(__y_rd(var), rhs));
 }
