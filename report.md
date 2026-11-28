@@ -421,3 +421,22 @@ native program does not have. Why: copying an internal VM limit into native code
 Finding: the checker run over `tests/*.ymm` (the VM regression tests, not part of the corpus) gives 16 native
 differences (type checks on int/bigint stores, const receivers, destructor order, number formatting). Round 6
 works on these, on `ch08/limit`, and on the not-started items of D35.
+
+## Transpiler round 6: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp6/tests`. Measured by me (`build/round6.json`, `build/round6_tests.json`):
+corpus pass 3,751, runtime_diff 0, by_nature 4, vm_skip 91, all error classes 0. The one program that left `pass`
+against round 5 is `ch13/random_range` (random output; it matched by chance before). `tests/*.ymm` (the VM
+regression tests): pass 277, vm_skip 1, nothing else; before the round: 16 runtime_diff, 1 unsupported, 1 cpp_error.
+`tests/run.sh`: 217 passed, 0 failed. History of corpus pass: 2,259 -> 3,359 -> 3,647 -> 3,736 -> 3,747 -> 3,750 ->
+3,751. Every program the VM can run with stable output now gives the same output natively.
+Done by the agent: the 16 differences (class name reassignment, nested function visibility, `omit` as keyword
+argument, exact int/float comparison above 2^53, `++`/`--` overflow and type checks, const receivers, destructor
+order for an uncaught error, BigInt arithmetic, error `line`/`col`), spread in method calls, `ch08/limit` (a call
+through a function value takes one frame, as in the VM), 88 `.expected` files and `tests/transpile/run.sh`.
+The VM was not changed in this round.
+Decision D38: round 7 takes the gaps the agent reported, in this order: (1) native recursion through a function
+value stops at about 500 levels because each such call re-enters `VM::run` (the VM allows 20,000); (2) wire
+`tests/transpile/run.sh` into `tests/run.sh`; (3) split `src/transpiler.cpp` into files without changing the
+generated code (checked byte for byte on the corpus); (4) `ymm -t` usable without the source tree. Why: (1) is the
+only known behaviour gap; (3) and (4) are the open items of the review. VM findings left for the owner: nested
+functions have dynamic scope in the VM; `int == float` above 2^53 is inexact while `<` and `>` are exact.
