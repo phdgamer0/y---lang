@@ -112,7 +112,9 @@ struct Linter {
 				return;
 			}
 		}
-		auto imp = importUse.find(name == "vector" ? "Vector" : name);
+		auto imp = importUse.find(name);
+		if (imp == importUse.end() && name == "vector")
+			imp = importUse.find("Vector");
 		if (imp != importUse.end())
 			imp->second.used = true;
 		if (globals.count(name) || builtins.count(name) || dynamicNames || name == "self" || name == "obj" || name == "super")
@@ -1106,7 +1108,11 @@ struct Linter {
 				for (auto &type : c.types) {
 					if (importUse.count(type))
 						importUse[type].used = true;
-					if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !fileImport && !importedNames.count(type) && !globals.count(type) && !lookedUp(type)) {
+					if (lookedUp(type) && !findErrorType(type) && !classParent.count(type)) { // `catch cls`: a variable is not looked up, the name itself is matched
+						use(type, c.line, c.col);
+						warn("unknown-error-type", "'" + type + "' is a variable, so this catch never matches", c.line, c.col,
+							"catch matches error types by name; write the error type itself (catch ValueError ...)", "", type);
+					} else if (!findErrorType(type) && !classParent.count(type) && !dynamicNames && !fileImport && !importedNames.count(type) && !globals.count(type) && !lookedUp(type)) {
 						std::vector<string> names;
 						for (auto &info : builtinErrorTypes())
 							names.push_back(info.name);
@@ -1184,7 +1190,8 @@ struct Linter {
 			if (im->symbols.empty() && im->libName.size() > 4 && im->libName.compare(im->libName.size() - 4, 4, ".ymm") == 0)
 				fileImport = true; // `import "f.ymm"`: its error classes can be caught by name
 			string lib = libShortName(im->libName);
-			declare(lib, s->line, s->col, false);
+			if (im->symbols.empty() || !globals.count(lib)) // a local `import X from Math` must not hide the top-level `import Math`
+				declare(lib, s->line, s->col, false);
 			if (lib == "Vector")
 				declare("vector", s->line, s->col, false);
 			break;

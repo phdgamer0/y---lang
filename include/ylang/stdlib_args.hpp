@@ -51,6 +51,9 @@ inline NativeFunc guardNative(const std::string &fn, const std::string &spec, Na
 		usage += (usage.empty() ? "" : ", ") + std::string(optional ? "[" : "") + params->back().name + (optional ? "]" : "");
 	}
 	return [=](const std::vector<Value> &args, int l, int c) {
+		for (const auto &a : args) // `f(x, name = 1)` reaches a native as a pair object, which no spec type matches
+			if (isKwPack(a))
+				throw UnknownArgumentError(fn + "() does not take keyword arguments", l, c).help("usage: " + fn + "(" + usage + ")");
 		for (size_t i = 0; i < params->size(); i++) {
 			const NativeParam &p = (*params)[i];
 			if (i >= args.size()) {

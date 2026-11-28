@@ -161,11 +161,6 @@ static int fixCommand(const std::string &path, bool dryRun) {
 		int now = 0;
 		for (const auto &d : diags)
 			for (const auto &f : d.fixes) {
-				if (d.kind == "truthiness-comparison") { // `==` to `===` changes what the program does; only the author knows which was meant
-					if (round == 0)
-						std::cout << name << ":" << f.line << ": truthiness-comparison: not changed by `fix` (`" << f.oldText << "` and `" << f.newText << "` mean different things), decide by hand\n";
-					continue;
-				}
 				if (f.line < 1 || f.line > (int)lines.size())
 					continue;
 				std::string before = lines[f.line - 1];

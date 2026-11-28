@@ -35,7 +35,7 @@ static Value roundHalfAway(double v, long long digits, bool given, int l, int c)
 static Value floorDivMod(const Value &a, const Value &b, int l, int c) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
 		if (b.iVal == 0)
-			throw MathError("divmod() by zero", l, c);
+			throw DivisionByZeroError("divmod() by zero", l, c);
 		if (a.iVal == LLONG_MIN && b.iVal == -1)
 			return Value::Tuple({BigIntObject::sub(Value::Int(0), a), Value::Int(0)});
 		long long q = a.iVal / b.iVal, r = a.iVal % b.iVal;
@@ -47,7 +47,7 @@ static Value floorDivMod(const Value &a, const Value &b, int l, int c) {
 	}
 	double x = a.asFloat(), y = b.asFloat();
 	if (y == 0)
-		throw MathError("divmod() by zero", l, c);
+		throw DivisionByZeroError("divmod() by zero", l, c);
 	double q = std::floor(x / y);
 	return Value::Tuple({Value::Float(q), Value::Float(x - q * y)});
 }
@@ -124,6 +124,21 @@ void registerExtBuiltins(Interpreter &in) {
 	});
 	def("round", "x:a, ?digits:i", [](Args a, int l, int c) {
 		num(a[0], "round", l, c);
+		if (a[0].type == ValueType::INT && a.size() > 1 && a[1].iVal < 0) { // round(1234, -2) is 1200, half away from zero
+			if (a[1].iVal < -18)
+				return Value::Int(0);
+			long long p = 1, x = a[0].iVal, half;
+			for (long long i = 0; i < -a[1].iVal; i++)
+				p *= 10;
+			half = p / 2;
+			long long q = x / p, r = x % p; // truncated toward zero
+			if (r >= half)
+				q++;
+			else if (r <= -half)
+				q--;
+			long long out;
+			return __builtin_mul_overflow(q, p, &out) ? Value::Float((double)q * (double)p) : Value::Int(out);
+		}
 		if (a[0].type != ValueType::FLOAT)
 			return a[0];
 		return roundHalfAway(a[0].fVal, a.size() > 1 ? a[1].iVal : 0, a.size() > 1, l, c);

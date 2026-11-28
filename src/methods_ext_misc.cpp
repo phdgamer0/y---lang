@@ -260,7 +260,7 @@ const XTable &extNumberTable() {
 		{"to_hex", XF(x.argc(0, 0); return Value::String(toBase(x, 16));)},
 		{"to_base", XF(x.argc(1, 1); long long b = reqIntArg(x, 0, "base"); if (b < 2 || b > 36) x.fail<ValueError>(x.recv() + " base must be between 2 and 36, got " + std::to_string(b)); return Value::String(toBase(x, b));)},
 		{"times", XF(x.argc(1, 1); long long n = reqInt(x); Value f = x.fnArg(0); for (long long i = 0; i < n; i++) x.call(f, {Value::Int(i)}); return x.self;)},
-		{"divmod", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); if (b == 0) x.fail<MathError>("divmod by zero");
+		{"divmod", XF(x.argc(1, 1); long long a = reqInt(x), b = reqIntArg(x, 0, "n"); if (b == 0) x.fail<DivisionByZeroError>("divmod by zero");
 			if (a == LLONG_MIN && b == -1) return Value::Tuple({BigIntObject::sub(Value::Int(0), Value::Int(a)), Value::Int(0)});
 			long long q = a / b, r = a % b; if (r != 0 && ((r < 0) != (b < 0))) { q--; r += b; } return Value::Tuple({Value::Int(q), Value::Int(r)});)},
 		{"is_between", XF(x.argc(2, 2); x.numArg(0, "lo"); x.numArg(1, "hi"); double v = x.self.asFloat(); return Value::Bool(v >= x.a[0].asFloat() && v <= x.a[1].asFloat());)},

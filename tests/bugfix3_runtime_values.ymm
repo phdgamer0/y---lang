@@ -1,0 +1,51 @@
+import Math
+
+define class Box: {
+    #public:
+        define function get(): { return 1 }
+    #private:
+    #protected:
+}
+
+define class Shown: {
+    #public:
+        define function __display__(): { return 1 }
+    #private:
+    #protected:
+}
+
+define class Rec: {
+    #public:
+        define function __construct__(d): { let self.d = d }
+        define function walk(n): { return self.walk(n + 1) }
+        define function __display__(): {
+            if self.d === 0: return "end"
+            return "t" + string(Rec(self.d - 1))
+        }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let xs = [10, 20, 30]
+    let e = @xs[1]
+    e = 99
+    println(xs)
+    let nan = Math.INF - Math.INF
+    let nan2 = nan + 1
+    println(1 <= nan, 1 >= nan, nan <= 1, nan >= nan2, 1 < nan, 1 > nan)
+    println(round(1234, -2), round(-1250, -2), round(1234, -9), round(1234.5, -2))
+    try: { println(Math.Floor(Math.INF)) } catch ValueError as e do: { println(e.message) }
+    try: { println(Math.Ceil(Math.NAN)) } catch ValueError as e do: { println(e.message) }
+    try: { println(bigint("x")) } catch ValueError as e do: { println(e.message) }
+    try: { println(length(Math)) } catch TypeError as e do: { println(e.message) }
+    try: { println(float(2 ** 10000)) } catch OverflowError as e do: { println(e.message) }
+    try: { println(divmod(1, 0)) } catch DivisionByZeroError as e do: { println(e.message) }
+    try: { println(sorted(xs, reverse=true)) } catch UnknownArgumentError as e do: { println(e.message) }
+    try: { println(Shown()) } catch TypeError as e do: { println(e.message) }
+    try: { Rec(0).walk(0) } catch RecursionError as _e do: { println("method recursion stopped") }
+    try: { println(length(string(Rec(5000)))) } catch RecursionError as _e do: { println("display recursion stopped") }
+    println(length(string(Rec(100))))
+    let big = [1,2,3]
+    println(big)
+}
