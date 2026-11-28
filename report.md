@@ -159,3 +159,23 @@ Checked every branch against `features` (which contains `unified` and `bugfixes`
   every example and book program, and a baseline report with a prioritised work list.
 - Reason: `ymm -t` builds through one shared CMake target, so checking about 2,500 programs needs a parallel
   path; and the work list decides how the transpiler work is split.
+
+### D16. Transpiler baseline and round 1 (2026-11-29)
+- `tp/harness` merged into `features`: `ymm --emit-cpp file.ymm -o out.cpp` (transpile only),
+  `scripts/transpile_check.py` (parallel, cached; compares native output with the VM), `docs/transpiler-status.md`,
+  `docs/transpiler-baseline.md`, a 13-program regression set in `tests/transpile/`.
+- Baseline over 3,835 programs (66 examples + 3,769 book programs; helper modules excluded):
+  pass 2,259 (59%; 424 of them are programs that fail at compile time on purpose), unsupported 690,
+  cpp_error 58, runtime_diff 707, native_crash 22, timeout 11, vm_skip 88.
+  A full check takes about 12 minutes cold, 4 minutes with the compile cache.
+- Work packages by programs blocked: classes 519; output differences needing triage 243; VM fails but native
+  runs 89; imports 86; operand errors 86; error type/message 69; const/locked 64; `delete` 55; driver name
+  check 54.
+- Decision: three agents in parallel on separate branches (`tp/classes`, `tp/modules`, `tp/runtime`), each
+  with file ownership rules, a decision log (`docs/transpiler-log-<name>.md`) and the rule "the VM is the
+  reference; never change the VM or the tests to make the transpiler look better".
+- Alternative: one agent at a time (no merge conflicts). Rejected: classes alone is a large package and the
+  owner wants as much progress as possible overnight; ownership rules keep the overlap small.
+- Order note: the owner's order puts consolidation before transpiler work. Consolidation only waits for the
+  last VM fixer (`fix7/final`); transpiler branches start from `features`, which becomes `unified` unchanged,
+  so starting them now does not change the result, only saves time.
