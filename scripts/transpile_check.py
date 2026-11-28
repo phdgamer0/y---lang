@@ -2,7 +2,7 @@
 """Check `ymm --emit-cpp` against the VM on many programs.
 
 usage: transpile_check.py --ymm build/release/ymm [-j N] [--json results.json] [--md report.md]
-                          [--scratch DIR] [--strict] PATH...
+                          [--scratch DIR] [--strict] [--expected | --write-expected] PATH...
 
 PATH is a .ymm file or a directory (searched recursively). For every program the VM is run (the
 reference), the C++ is emitted into the scratch dir (never next to the source), compiled with a
@@ -174,12 +174,134 @@ def compile_cpp(env, cpp_path, text):
 
 
 def check(env, path, is_module):
-    rec = check_one(env, path, is_module)
+    rec = check_expected(env, path, is_module) if env.expected else check_one(env, path, is_module)
     for suffix, why in BY_NATURE.items():
         if path.endswith(suffix) and rec["class"] not in ("pass", "module"):
             rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
             rec["class"], rec["reason"] = "by_nature", why
     return rec
+
+
+def build_native(env, path, name, sdir, cleanup):
+    """Emit the C++ (in a sandbox: the transpiler may look at imported files) and compile it.
+    -> (emit exit status, emit stderr, binary or None, first compiler error)."""
+    h = sha1(os.path.abspath(path))[:12]
+    cpp = os.path.join(env.scratch, "cpp", h + ".cpp")
+    if os.path.exists(cpp):
+        os.remove(cpp)
+    sb2 = sandbox(env, sdir); cleanup.append(sb2)
+    erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
+    if erc != 0:
+        return erc, eerr, None, ""
+    bin_, cerr = compile_cpp(env, cpp, open(cpp, encoding="utf-8", errors="replace").read())
+    return 0, eerr, bin_, cerr
+
+
+# --- expected-output files (tests/transpile/*.expected): the text tests/run.sh keeps, "output 2>&1" then "rc=N" ---
+def run_norm(s):
+    """tests/run.sh `norm`: no timings, colors, CR or file extensions."""
+    out = []
+    for l in s.replace("\r\n", "\n").split("\n"):
+        l = re.sub(r"in [0-9.e+-]+ seconds", "in X seconds", l, count=1)
+        l = re.sub(r"\x1b\[[0-9;]*m", "", l)
+        l = re.sub(r"\.(ymm|ymc|yb)([^A-Za-z0-9_]|$)", r".Y\2", l)
+        out.append(l)
+    return "\n".join(out)
+
+
+def expected_view(s):
+    """What a native program can reproduce: tests/run.sh `no_trace` (warnings, quoted source), plus the `-->` position
+    lines, the help / call-stack lines of an error report (the native one has no excerpt) and the VM's closing 'Program finished' line."""
+    out, skip, diag = [], False, False
+    for l in run_norm(s).split("\n"):
+        if l.startswith("warning["):
+            skip = True
+        if skip:
+            skip = l != ""
+            continue
+        if l.startswith("warning: ") or l.startswith("Program finished") or re.match(r" *[0-9]* \|", l) or re.match(r" *--> ", l):
+            continue
+        if l.startswith("error["):
+            diag = True
+        elif diag:  # inside an error report: the header, the `= note:` line and the exit line are what a native program prints too
+            if re.match(r"\s*= note:", l):
+                l = "  " + l.strip()
+            elif not l.startswith("Program crashed"):
+                continue
+        out.append(l)
+    return "\n".join(out).strip("\n")
+
+
+def vm_text(env, name, sdir, cleanup):
+    sb = sandbox(env, sdir); cleanup.append(sb)
+    with tempfile.TemporaryFile() as o:
+        p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            rc = p.wait(timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, 9); p.wait()
+            return None
+        o.seek(0)
+        return run_norm(o.read(4 << 20).decode("utf-8", "replace") + f"rc={rc}\n")
+
+
+def check_expected(env, path, is_module):
+    """--expected: the native program must print what <name>.expected says; --write-expected: (re)write that file from the VM."""
+    rec = {"path": path, "class": None, "reason": "", "detail": ""}
+    if is_module:
+        rec["class"] = "module"
+        return rec
+    src = open(path, encoding="utf-8", errors="replace").read()
+    if re.search(r"^~ needs:", src, re.M):
+        return skip(rec, "needs a library that is not installed")
+    if re.search(r"\binput\s*\(", src):
+        return skip(rec, "reads stdin")
+    name = os.path.basename(path)
+    sdir = os.path.dirname(os.path.abspath(path))
+    expf = path[:-len(".ymm")] + ".expected"
+    cleanup = []
+    try:
+        if env.expected == "write":
+            a = vm_text(env, name, sdir, cleanup)
+            if a is None or a != vm_text(env, name, sdir, cleanup):
+                return skip(rec, "VM timeout or output not deterministic")
+            with open(expf, "w", encoding="utf-8", newline="\n") as f:
+                f.write(a)
+            rec["class"] = "pass"
+            return rec
+        if not os.path.exists(expf):
+            rec["class"], rec["reason"] = "runtime_diff", "no .expected file (run with --write-expected)"
+            return rec
+        exp = expected_view(open(expf, encoding="utf-8", errors="replace").read())
+        erc, eerr, bin_, cerr = build_native(env, path, name, sdir, cleanup)
+        if erc != 0:
+            plain = re.sub(r"\x1b\[[0-9;]*m", "", eerr)
+            th = err_header(eerr)
+            if "cannot transpile" not in plain and th and th[1] in exp:
+                rec["class"], rec["reason"] = "pass", "same compile-time error"
+                return rec
+            rec["class"], rec["reason"] = "unsupported" if "cannot transpile" in plain else "runtime_diff", "transpile failed: " + plain.strip()[:120]
+            return rec
+        if bin_ is None:
+            rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
+            return rec
+        sb3 = sandbox(env, sdir); cleanup.append(sb3)
+        nrc, nout, nerr = run([bin_], sb3)
+        if nrc is None:
+            rec["class"], rec["reason"] = "timeout", "native timeout"
+            return rec
+        got = expected_view(run_norm(nout + nerr + f"rc={nrc}\n"))
+        if got != exp:
+            rec["class"], rec["reason"], rec["detail"] = "runtime_diff", "output differs from .expected", first_diff(exp, got).replace("vm=", "expected=")
+        else:
+            rec["class"] = "pass"
+        return rec
+    except Exception as ex:
+        rec["class"], rec["reason"], rec["detail"] = "vm_skip", "checker error", repr(ex)
+        return rec
+    finally:
+        for d in cleanup:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def check_one(env, path, is_module):
@@ -207,13 +329,7 @@ def check_one(env, path, is_module):
             return skip(rec, "library not installed")
         vout = norm_out(vout)
         vh = err_header(verr)
-        # emit the C++ (in a sandbox: the transpiler may look at imported files)
-        h = sha1(os.path.abspath(path))[:12]
-        cpp = os.path.join(env.scratch, "cpp", h + ".cpp")
-        if os.path.exists(cpp):
-            os.remove(cpp)
-        sb2 = sandbox(env, sdir); cleanup.append(sb2)
-        erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
+        erc, eerr, bin_, cerr = build_native(env, path, name, sdir, cleanup)
         if erc != 0:
             plain = re.sub(r"\x1b\[[0-9;]*m", "", eerr)
             cons = re.findall(r"cannot transpile (.*)", plain)
@@ -230,8 +346,6 @@ def check_one(env, path, is_module):
             rec["class"], rec["reason"] = "runtime_diff", "transpile failed: " + (f"{th[0]}: {th[1]}" if th else plain.strip()[:120])
             rec["detail"] = f"vm rc={vrc} header={vh}"
             return rec
-        text = open(cpp, encoding="utf-8", errors="replace").read()
-        bin_, cerr = compile_cpp(env, cpp, text)
         if bin_ is None:
             rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
             rec["timed_out"] = cerr == "compiler timeout"
@@ -371,8 +485,11 @@ def main():
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
+    ap.add_argument("--write-expected", action="store_true", help="write <name>.expected from the VM (tests/run.sh format) for every program")
     a = ap.parse_args()
     env = Env(a.ymm, a.scratch or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
+    env.expected = "write" if a.write_expected else "check" if a.expected else None
     t0 = time.time()
     env.ensure_pch()
     progs = find_programs(a.paths)

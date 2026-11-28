@@ -1,0 +1,120 @@
+warning[W0001 unused-variable]: 'r' is never read
+  --> rev_exceptions.Y:16:14
+   |
+16 |          let r = Res(n)
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_r`
+16 ~          let _r = Res(n)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> rev_exceptions.Y:31:9
+   |
+31 |    if x == 3: { throw ValueError, "bad three" }
+   |         ^^
+   = help: `x == 3` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+31 ~    if x === 3: { throw ValueError, "bad three" }
+
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+  --> rev_exceptions.Y:45:7
+   |
+45 |       return "finally wins"
+   |       ^^^^^^
+   = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> rev_exceptions.Y:51:15
+   |
+51 |          if i == 2: { break }
+   |               ^^
+   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+51 ~          if i === 2: { break }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> rev_exceptions.Y:62:15
+   |
+62 |          if i == 1: { continue }
+   |               ^^
+   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+62 ~          if i === 1: { continue }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> rev_exceptions.Y:84:8
+   |
+84 |    let a = Res(1)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+84 ~    let _a = Res(1)
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> rev_exceptions.Y:85:8
+   |
+85 |    let b = Res(2)
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+85 ~    let _b = Res(2)
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> rev_exceptions.Y:89:8
+   |
+89 |    let b = Boom()
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+89 ~    let _b = Boom()
+
+warning[W0001 unused-variable]: 'b' is never read
+   --> rev_exceptions.Y:100:15
+    |
+100 |    try: { let b = Bad(7) } catch ValueError as e do: { println("ctor:", e.message) }
+    |               ^
+    = help: remove it, or start its name with '_' if it is unused on purpose
+    = suggestion: mark it as unused on purpose: `_b`
+100 ~    try: { let _b = Bad(7) } catch ValueError as e do: { println("ctor:", e.message) }
+
+warning: rev_exceptions.Y (9 warnings)
+map: bad three
+select: bad three
+reject: bad three
+reduce: bad three
+partition: bad three
+find: int() has no attribute 'nothing'
+times: bad three
+open 7
+close 7
+ctor: ctor failed
+finally runs
+try
+finally wins
+i 0
+fin 0
+fin 1
+done
+body 0
+fin 0
+fin 1
+fin 2
+inner finally
+caught inner
+outer finally
+from catch
+open 1
+open 2
+close 2
+close 1
+unwound: unwinding
+end of dtor_throws
+warning[E0062 Warning]: __destruct__ of Boom failed: ValueError: boom in destructor
+  --> rev_exceptions.Y:25:10
+   |
+25 |          throw ValueError, "boom in destructor"
+   |          ^^^^^
+
+end
+Program finished successfully in X seconds with code 0
+rc=0

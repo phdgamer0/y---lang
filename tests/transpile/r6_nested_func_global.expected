@@ -1,0 +1,19 @@
+warning[W0009 constant-condition]: this if condition is always true
+ --> r6_nested_func_global.Y:2:7
+  |
+2 |    if true: { define function k(): { return 1 } }
+  |       ^^^^
+  = help: the condition does nothing; remove it and keep the body
+
+warning[W0002 undefined-name]: 'q' is not defined
+ --> r6_nested_func_global.Y:5:12
+  |
+5 |    println(q())
+  |            ^ not found in this scope
+  = help: define it with `let q = ...` before this line
+
+warning: r6_nested_func_global.Y (2 warnings)
+1
+2
+Program finished successfully in X seconds with code 0
+rc=0

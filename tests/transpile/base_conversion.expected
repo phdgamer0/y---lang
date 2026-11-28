@@ -1,0 +1,12 @@
+2024 in base  2 = 11111101000
+2024 in base  8 = 3750
+2024 in base 10 = 2024
+2024 in base 16 = 7E8
+2024 in base 36 = 1K8
+2024 2024 2024
+11111101000 3750 7E8 1K8 255 11111101000
+100000000000000000000 true
+300 round trips ok: true
+error: '2' is not a base-2 digit
+Program finished successfully in X seconds with code 0
+rc=0

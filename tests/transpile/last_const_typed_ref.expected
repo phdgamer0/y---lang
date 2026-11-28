@@ -1,0 +1,6 @@
+const: Cannot call mutating method 'append' on const object
+[1, 2]
+type: Cannot put string() into list()[int()]
+[1]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,26 @@
+warning[W0040 loop-variable-reassigned]: the loop variable 'i' is overwritten
+  --> perf_range_loops.Y:27:7
+   |
+27 |       i = i * 10
+   |       ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @i in ...` to change the elements, or use another name
+
+warning: perf_range_loops.Y (1 warning)
+45 0 0
+26
+[10, 6, 2]
+1 7 
+100
+1 0 2 0 2 1 
+0 1 100
+4.0
+true
+9223372036854775810 3
+Type mismatch for 't': expected int(), got bigint()
+range() step must not be zero
+range bound is too large (limit 2**53)
+0
+0 1 2 3 
+0.0 1.0 2.0 
+Program finished successfully in X seconds with code 0
+rc=0

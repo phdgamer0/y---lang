@@ -1,0 +1,8 @@
+Return type mismatch in 'a': expected int(), got string()
+3 integer
+3.0 float
+5 string
+12 integer
+false boolean
+Program finished successfully in X seconds with code 0
+rc=0

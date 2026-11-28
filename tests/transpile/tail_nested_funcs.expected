@@ -1,0 +1,31 @@
+warning[W0001 unused-variable]: 'k' is never read
+ --> tail_nested_funcs.Y:7:8
+  |
+7 |    let k = 10
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_k`
+7 ~    let _k = 10
+
+warning[W0002 undefined-name]: 'k' is not defined
+ --> tail_nested_funcs.Y:8:54
+  |
+8 |    let bad = define lambda function(n): { return n * k }
+  |                                                      ^ not found in this scope
+  = help: define it with `let k = ...` before this line
+
+warning: tail_nested_funcs.Y (2 warnings)
+2
+9
+error[E0013 NameError]: Undefined variable 'k'
+ --> tail_nested_funcs.Y:8:54
+  |
+8 |    let bad = define lambda function(n): { return n * k }
+  |                                                      ^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let k = ...
+  = called from:
+      main() at tail_nested_funcs.Y:9:12
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

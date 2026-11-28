@@ -1,0 +1,5 @@
+Cannot call mutating method 'pad_left' on const object
+Cannot call mutating method 'title' on const object
+CONST
+Program finished successfully in X seconds with code 0
+rc=0

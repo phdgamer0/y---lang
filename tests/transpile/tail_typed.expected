@@ -1,0 +1,12 @@
+(1, 2) ()
+Type mismatch for 'nums': expected int(), got string()
+{"a" : 1}
+Type mismatch for 'opts': expected int(), got string()
+6
+Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]
+Type mismatch for 'xs': expected list(), got string()
+2
+Type mismatch for 'x': expected int(), got string()
+text
+Program finished successfully in X seconds with code 0
+rc=0

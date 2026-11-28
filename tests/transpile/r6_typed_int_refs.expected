@@ -1,0 +1,7 @@
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775807
+Type mismatch for 'y': expected int(), got bigint()
+-9223372036854775808
+Program finished successfully in X seconds with code 0
+rc=0

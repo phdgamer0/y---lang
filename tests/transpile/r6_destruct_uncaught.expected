@@ -1,0 +1,11 @@
+destruct global
+destruct local
+error[E0031 IndexError]: List index out of range
+  --> r6_destruct_uncaught.Y:17:14  in main()
+   |
+17 |    println(_l[5])
+   |              ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

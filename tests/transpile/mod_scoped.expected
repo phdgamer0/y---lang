@@ -1,0 +1,54 @@
+warning[W0002 undefined-name]: 'Math' is not defined
+  --> mod_scoped.Y:64:19
+   |
+64 |    try: { println(Math.Sqrt(9)) } catch NameError as e do: { println("NameError", e.message) }
+   |                   ^^^^ not found in this scope
+   = help: define it with `let Math = ...` before this line
+
+warning[W0002 undefined-name]: 'mod_scoped_lib' is not defined
+  --> mod_scoped.Y:65:19
+   |
+65 |    try: { println(mod_scoped_lib.total) } catch NameError as e do: { println("NameError", e.message) }
+   |                   ^^^^^^^^^^^^^^ not found in this scope
+   = help: define it with `let mod_scoped_lib = ...` before this line
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> mod_scoped.Y:71:7
+   |
+71 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0002 undefined-name]: 'Time' is not defined
+  --> mod_scoped.Y:75:19
+   |
+75 |    try: { println(Time) } catch NameError as e do: { println("NameError", e.message) }
+   |                   ^^^^ not found in this scope
+   = help: define it with `let Time = ...` before this line
+
+warning: mod_scoped.Y (4 warnings)
+module body runs
+ConstError Cannot assign to const variable
+hi
+ConstError Cannot assign to const variable
+7
+11
+ConstError Cannot assign to const variable
+4.0 10
+NameError Undefined variable 'Math'
+NameError Undefined variable 'mod_scoped_lib'
+outer hello 1
+hi 10
+outer hello 1
+0
+1
+2
+0
+1
+3 8
+105
+true
+NameError Undefined variable 'Time'
+InvalidImportError Module 'mod_scoped_lib.Y' does not export 'nothing_here'
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,51 @@
+warning[W0001 unused-variable]: 'e' is never read
+ --> rev_specs2.Y:4:43
+  |
+4 |     try: { g = "bad" } catch TypeError as e do: { println("g rejected") }
+  |                                           ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_e`
+4 ~     try: { g = "bad" } catch TypeError as _e do: { println("g rejected") }
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'k' is overwritten
+  --> rev_specs2.Y:16:24
+   |
+16 |     for k in [1] do: { k = "loopvar"
+   |                        ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @k in ...` to change the elements, or use another name
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> rev_specs2.Y:18:41
+   |
+18 |     try: { k = "x" } catch TypeError as e do: { println("k rejected") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~     try: { k = "x" } catch TypeError as _e do: { println("k rejected") }
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> rev_specs2.Y:23:8
+   |
+23 |     if true: { let k = 1
+   |        ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0026 shadowed-variable]: 'k' hides the variable of the same name
+  --> rev_specs2.Y:23:20
+   |
+23 |     if true: { let k = 1
+   |                    ^
+   = help: the outer 'k' (line 15) is untouched and comes back when this block ends; assign with `k = ...` to change it, or pick another name
+
+warning: rev_specs2.Y (5 warnings)
+g rejected
+1 ok
+param
+loopvar
+k rejected
+catchvar
+Type mismatch for 'k': expected int(), got string()
+inner
+lam
+Program finished successfully in X seconds with code 0
+rc=0

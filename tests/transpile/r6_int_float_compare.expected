@@ -1,0 +1,16 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r6_int_float_compare.Y:10:33
+   |
+10 |    println(i < 3.5, 2.5 >= i, i == 3.0)
+   |                                 ^^
+   = help: `x == 3.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+10 ~    println(i < 3.5, 2.5 >= i, i === 3.0)
+
+warning: r6_int_float_compare.Y (1 warning)
+true false true true false true true false true
+true true true true false
+exact
+true false true
+Program finished successfully in X seconds with code 0
+rc=0

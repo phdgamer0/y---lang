@@ -1,0 +1,11 @@
+warning[W0002 undefined-name]: 'fact' is not defined
+ --> tail_lambda_scope.Y:4:18
+  |
+4 |       return n * fact(n - 1)
+  |                  ^^^^ not found in this scope
+  = help: define it with `let fact = ...` before this line
+
+warning: tail_lambda_scope.Y (1 warning)
+Undefined variable 'fact'
+Program finished successfully in X seconds with code 0
+rc=0

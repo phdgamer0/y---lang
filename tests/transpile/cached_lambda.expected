@@ -1,0 +1,50 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> cached_lambda.Y:56:12
+   |
+56 |       if x == 0: { throw ValueError, "zero" }
+   |            ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+56 ~       if x === 0: { throw ValueError, "zero" }
+
+warning[W0001 unused-variable]: 'err' is never read
+  --> cached_lambda.Y:59:38
+   |
+59 |    try: { e(0) } catch ValueError as err do: { println("caught") }
+   |                                      ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_err`
+59 ~    try: { e(0) } catch ValueError as _err do: { println("caught") }
+
+warning[W0001 unused-variable]: 'err' is never read
+  --> cached_lambda.Y:60:38
+   |
+60 |    try: { e(0) } catch ValueError as err do: { println("caught") }
+   |                                      ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_err`
+60 ~    try: { e(0) } catch ValueError as _err do: { println("caught") }
+
+warning: cached_lambda.Y (3 warnings)
+made 1
+inner 2
+lam [1, 2]
+lam [1, 2, 3]
+lam {"a" : 1}
+lam {1, 2}
+lam (1, 2)
+lam 1
+lam 1.0
+lam true
+lam 1
+g 1 5
+g 2 5
+h
+e 0
+caught
+e 0
+caught
+e 1
+v 1
+Program finished successfully in X seconds with code 0
+rc=0

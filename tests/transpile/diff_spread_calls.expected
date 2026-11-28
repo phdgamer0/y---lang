@@ -1,0 +1,11 @@
+3 5 2 0
+6
+Missing required argument 'c'
+Too many arguments: 'add3' takes 3 but 4 were given
+6
+localhost 8080 true
+Argument 'a' cannot be omitted.
+42
+2
+Program finished successfully in X seconds with code 0
+rc=0

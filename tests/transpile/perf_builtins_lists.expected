@@ -1,0 +1,31 @@
+warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
+ --> perf_builtins_lists.Y:9:24
+  |
+9 | define function shadow(length): {
+  |                        ^^^^^^
+  = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
+
+warning[W0040 loop-variable-reassigned]: the loop variable 'x' is overwritten
+  --> perf_builtins_lists.Y:19:22
+   |
+19 |    for x in xs do: { x = x + 1 }
+   |                      ^
+   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @x in ...` to change the elements, or use another name
+
+warning: perf_builtins_lists.Y (2 warnings)
+[0, 1, 4, 9, 16] 5 6 1 2 4
+30
+[0, 1, 4, 9, 16]
+[2, 5, 10, 17]
+[0, 2, 4] outer
+abababababc ababababab 11
+Cannot call mutating method 'append' on const object
+Cannot put string() into list()[int()]
+3 8
+Object of type int has no length
+30
+10
+9223372036854775808
+8.0
+Program finished successfully in X seconds with code 0
+rc=0

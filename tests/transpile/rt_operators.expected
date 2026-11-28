@@ -1,0 +1,30 @@
+warning[W0030 division-by-zero]: division by zero
+  --> rt_operators.Y:11:21
+   |
+11 |    try: { println(1 // 0) } catch DivisionByZeroError as e do: { println(e.message) }
+   |                     ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> rt_operators.Y:12:21
+   |
+12 |    try: { println(5 % 0) } catch DivisionByZeroError as e do: { println(e.message) }
+   |                     ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning: rt_operators.Y (2 warnings)
+[0, 0, 0] [1, 2, 1, 2]
+3 -4 -1 1 0.5 3
+1 7 4 16 64 -6
+false false true false
+false false true true
+false false true
+Unsupported operand types for -: list() and int()
+Division by zero
+Modulo by zero
+Cannot order list() and int()
+Object is not callable: int()
+9223372036854775808 1180591620717411303424
+false true true false true
+Program finished successfully in X seconds with code 0
+rc=0

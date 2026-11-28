@@ -1,0 +1,21 @@
+warning[W0016 useless-expression]: this expression has no effect
+  --> classes_basic.Y:51:11
+   |
+51 |    try: { s.nothing } catch AttributeError as e do: { println("attr:", e.message) }
+   |           ^
+   = help: an expression statement is evaluated and thrown away; use its value, or remove it
+
+warning: classes_basic.Y (1 warning)
+rect with area 6 blob with area 0
+shape 7 1
+Shape<rect>
+4 3 12
+true -3
+-3
+7 3
+access: Cannot access private field 'id' of 'Rect'
+access: Cannot access private method 'secret' of 'Shape'
+attr: Instance of 'Shape' has no attribute 'nothing'
+missing: Missing required argument 'w'
+Program finished successfully in X seconds with code 0
+rc=0
