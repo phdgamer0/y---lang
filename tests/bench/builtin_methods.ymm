@@ -1,0 +1,11 @@
+define function main(): {
+   let xs = []
+   let s = "abc"
+   let n = 0
+   for i in 0..3000000 do: {
+      xs.append(i)
+      n = n + length(s.upper())
+   }
+   println(length(xs))
+   println(n)
+}

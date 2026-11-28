@@ -1,0 +1,25 @@
+A 2
+B 2
+C 3.5
+err Cannot access private field 'p' of 'A'
+err Cannot access private field 'p' of 'A'
+err Cannot assign to const field 'k'
+err Cannot change type of locked field 't': it holds int(), got string()
+err Cannot change type of locked field 't': it holds int(), got string()
+err Cannot access private method 'hidden' of 'C'
+A 3
+B 3
+C 4.5
+err Cannot access private field 'p' of 'A'
+err Cannot access private field 'p' of 'A'
+err Cannot assign to const field 'k'
+err Cannot change type of locked field 't': it holds int(), got string()
+err Cannot change type of locked field 't': it holds int(), got string()
+err Cannot access private method 'hidden' of 'C'
+10 10
+5 3 3
+0
+1
+2
+Program finished successfully in X seconds with code 0
+rc=0
