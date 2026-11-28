@@ -942,6 +942,7 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 }
 
 static std::string opTypeName(const Value &v);
+static int numCompare(const Value &a, const Value &b);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
 	NestGuard nestGuard;
 	if (a.type == ValueType::REFERENCE) {
@@ -1028,7 +1029,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 		bool bIsNum = (b.type == ValueType::INT || b.type == ValueType::FLOAT || b.type == ValueType::BIGINT || b.type == ValueType::BOOL);
 		if (aIsNum && bIsNum) {
 			if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT) {
-				return a.asFloat() < b.asFloat();
+				return numCompare(a, b) == -1;
 			}
 			BigIntObject tempA(0), tempB(0);
 			BigIntObject *ba = (a.type == ValueType::BIGINT) ? static_cast<BigIntObject *>(a.ref.get()) : &(tempA = BigIntObject(a.asInt()));
@@ -1230,6 +1231,7 @@ bool setOrder(const Value &a0, const Value &b0, int mode, bool &res) {
 }
 
 // -1 / 0 / 1, or 2 when unordered (nan); exact for BigInt
+static Value floorToInt(double q);
 static int numCompare(const Value &a, const Value &b) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT)
 		return a.iVal < b.iVal ? -1 : (a.iVal > b.iVal ? 1 : 0);
@@ -1237,6 +1239,11 @@ static int numCompare(const Value &a, const Value &b) {
 		double x = a.asFloat(), y = b.asFloat();
 		if (std::isnan(x) || std::isnan(y))
 			return 2;
+		if (x == y && std::isfinite(x) && (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)) { // an int beyond 2**53 rounded onto the float: compare exactly
+			double f = a.type == ValueType::FLOAT ? x : y;
+			Value fv = floorToInt(f); // f is whole here (it equals a rounded int)
+			return a.type == ValueType::FLOAT ? numCompare(fv, b) : numCompare(a, fv);
+		}
 		return x < y ? -1 : (x > y ? 1 : 0);
 	}
 	BigIntObject tx(0), ty(0);
