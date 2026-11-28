@@ -1,0 +1,15 @@
+define function a() -> int(): { return "s" }
+define function b() -> int(): { return 3.0 }
+define function c() -> float(): { return 3 }
+define function d() -> string(): { return 5 }
+define function e() -> int(): { return "12" }
+define function g() -> bool(): { return 0 }
+
+define function main(): {
+   try: { a() } catch TypeError as err do: { println(err.message) }
+   println(b(), typeof(b()))
+   println(c(), typeof(c()))
+   println(d(), typeof(d()))
+   println(e(), typeof(e()))
+   println(g(), typeof(g()))
+}

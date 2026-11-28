@@ -339,6 +339,7 @@ inline std::string __y_to_str(const Value& v) { return v.asString(); }
         throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
     throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
 }
+inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out); // below, after y_transpile_globals
 inline long long __y_arg_int(long long v, const char *) { return v; }
 inline long long __y_arg_int(bool v, const char *) { return v ? 1 : 0; }
 inline long long __y_arg_int(double v, const char *n) {
@@ -350,6 +351,7 @@ inline long long __y_arg_int(const Value &v0, const char *n) {
     if (v.type == ValueType::INT) return v.iVal;
     if (v.type == ValueType::BOOL) return v.bVal ? 1 : 0;
     if (v.type == ValueType::FLOAT) return __y_arg_int(v.fVal, n);
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "int", ValueType::INT, c)) return c.iVal; }
     __y_type_mismatch(n, "int()", v);
 }
 inline double __y_arg_float(double v, const char *) { return v; }
@@ -360,12 +362,14 @@ inline double __y_arg_float(const Value &v0, const char *n) {
     if (v.type == ValueType::FLOAT) return v.fVal;
     if (v.type == ValueType::INT) return (double)v.iVal;
     if (v.type == ValueType::BOOL) return v.bVal ? 1.0 : 0.0;
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "float", ValueType::FLOAT, c)) return c.fVal; }
     __y_type_mismatch(n, "float()", v);
 }
 inline bool __y_arg_bool(bool v, const char *) { return v; }
 inline bool __y_arg_bool(const Value &v0, const char *n) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::BOOL) return v.bVal;
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "bool", ValueType::BOOL, c)) return c.bVal; }
     __y_type_mismatch(n, "bool()", v);
 }
 inline std::string __y_arg_str(const std::string &v, const char *) { return v; }
@@ -373,6 +377,7 @@ inline std::string __y_arg_str(const char *v, const char *) { return v; }
 inline std::string __y_arg_str(const Value &v0, const char *n) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::STRING) return v.asString();
+    { Value c; if (n[0] == '^' && __y_ret_conv(v, "string", ValueType::STRING, c)) return c.asString(); }
     __y_type_mismatch(n, "string()", v);
 }
 template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
@@ -1404,6 +1409,16 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out) {
+    if (v.type == ValueType::BIGINT && want == ValueType::INT) return false; // int() never takes a BigInt
+    auto it = y_transpile_globals->vars.find(tname);
+    if (it == y_transpile_globals->vars.end() || it->second.value.type != ValueType::NATIVE_FUNCTION) return false;
+    std::vector<Value> args;
+    if (v.type != ValueType::NONE && v.type != ValueType::NOTYPE) args.push_back(v);
+    try { out = static_cast<NativeFunctionObject *>(it->second.value.ref.get())->func(args, 0, 0); } catch (...) { return false; }
+    return out.type == want;
+}
+
 inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
