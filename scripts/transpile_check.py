@@ -43,7 +43,8 @@ class Env:
         hh.update(" ".join(self.flags).encode())
         self.hdr_hash = hh.hexdigest()[:16]
         self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
-        for d in ("cpp", "cache", "run"):
+        self.tmp = os.path.join(self.scratch, "tmp")  # c++ temp files: /tmp may be a small tmpfs
+        for d in ("cpp", "cache", "run", "tmp"):
             os.makedirs(os.path.join(self.scratch, d), exist_ok=True)
 
     def ensure_pch(self):
@@ -134,15 +135,19 @@ def compile_cpp(env, cpp_path, text):
     if os.path.exists(errf):
         return None, open(errf).read()
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", bin_ + ".tmp",
-            "-no-pie", "-rdynamic", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+            "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=dict(os.environ, TMPDIR=env.tmp))
+    except subprocess.TimeoutExpired:
+        return None, "c++ did not finish in 300 s"  # not cached: it may only have been a loaded machine
     if r.returncode == 0:
         os.replace(bin_ + ".tmp", bin_)
         return bin_, ""
     lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
     first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
     first = re.sub(r"^\S+?:\d+:\d+: ", "", first)
-    open(errf, "w").write(first)
+    if not re.search(r"No space left|quota|Killed|Cannot allocate", r.stderr):  # machine trouble is not a result
+        open(errf, "w").write(first)
     return None, first
 
 
@@ -215,7 +220,7 @@ def check(env, path, is_module):
         elif nrc != vrc:
             problem = f"exit status vm={vrc} native={nrc}"
         elif vrc != 0 and vh and nh != vh:
-            problem = f"error vm={vh} native={nh}"
+            problem = f"error type vm={vh[0]} native={nh[0] if nh else None}" if not nh or nh[0] != vh[0] else f"error message differs ({vh[0]}): vm={vh[1][:60]!r} native={nh[1][:60]!r}"
         if problem is None:
             rec["class"] = "pass"
             return rec
@@ -228,8 +233,10 @@ def check(env, path, is_module):
             why = f"native raised {nh[0]}: {generalize(nh[1])}"
         elif problem.startswith("line"):
             why = "output differs: " + re.sub(r"\d+", "N", problem.split(": ", 1)[1])[:110]
+        elif problem.startswith("error message differs"):
+            why = problem.split(": ")[0]
         else:
-            why = generalize(problem)
+            why = problem
         rec["class"], rec["reason"] = "runtime_diff", why
         rec["detail"] = problem
         return rec

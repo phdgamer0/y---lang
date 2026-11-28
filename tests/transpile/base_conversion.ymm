@@ -1,0 +1,59 @@
+`
+  Converting numbers between bases.
+  Shows: the repeated-division algorithm written by hand (to any base 2..36),
+  parsing text in a base by hand with a digit table, the built-in helpers
+  (to_binary, to_hex, to_base, to_int(base), Math.ConvertToBase), and checking
+  that the hand-written code and the built-ins agree on many values.
+`
+
+import Math
+
+let const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+~ Repeated division: the remainders are the digits, last one first.
+define function to_base(n, base): {
+   if n === 0: { return "0" }
+   let negative = n < 0
+   let rest = abs(n)
+   let out = ""
+   while rest > 0 do: {
+      out = DIGITS[rest % base] + out
+      rest = rest // base
+   }
+   return "-" + out if negative else out
+}
+
+~ The reverse: result = result * base + digit, left to right.
+define function from_base(text, base): {
+   let result = 0
+   for ch in ($text).upper() do: {
+      let d = DIGITS.index(ch)
+      if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
+      result = result * base + d
+   }
+   return result
+}
+
+define function main(): {
+   let n = 2024
+   for base in [2, 8, 10, 16, 36] do: { println(f"{n} in base {base:>2} = {to_base(n, base)}") }
+   println(from_base("7E8", 16), from_base("11111101000", 2), from_base("1K8", 36))
+
+   ~ The built-in equivalents on a variable.
+   println(n.to_binary(), n.to_octal(), n.to_hex(), n.to_base(36), "ff".to_int(16), Math.ConvertToBase("2024", 10, 2))
+
+   ~ The hand-written version also works on BigInt (the built-in methods need 64 bits).
+   let big = 2 ** 80
+   println(to_base(big, 16), from_base(to_base(big, 16), 16) === big)
+
+   ~ Round trip and agreement with the built-ins over many numbers.
+   let ok = true
+   for k in 0...300 do: {
+      let value = k * 7919
+      if from_base(to_base(value, 7), 7) !== value: { ok = false }
+      if to_base(value, 16) !== value.to_hex(): { ok = false }
+   }
+   println("300 round trips ok:", ok)
+
+   try: { from_base("12", 2) } catch ValueError as e do: { println("error:", e.message) }
+}

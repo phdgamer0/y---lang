@@ -1,0 +1,48 @@
+`
+  Strings: editing methods and the in-place convention.
+  Shows: that methods change the receiver AND return it, how to work on a copy
+  with ($s), case conversion, padding, trimming, replace, truncate, wrap,
+  indent/dedent and the naming-style converters.
+`
+
+define function main(): {
+   ~ In place: after s.upper(), s itself is upper case.
+   let s = "Hello, World"
+   s.upper()
+   println(s)
+
+   ~ A copy keeps the original untouched.
+   let original = "Hello, World"
+   let shout = ($original).upper()
+   println(original, shout)
+
+   ~ Because methods return the receiver, they chain.
+   let t = "  padded text  "
+   t.trim().title()
+   println(f"[{t}]")
+
+   ~ Case and padding.
+   println("MiXed".lower(), "MiXed".swapcase(), "hello world".capitalize(), "hello world".title())
+   println("7".zfill(3), "ab".pad_left(5, "."), "ab".pad_right(5, "."), "mid".center(9, "*"), "x".ljust(3, "-"), "x".rjust(3, "-"))
+
+   ~ Replacing, removing, inserting.
+   println("a-b-c".replace("-", "+"), "a-b-c".replace_first("-", "+"), "a-b-c".replace_last("-", "+"))
+   println("file.txt".remove_suffix(".txt"), "prefix_name".remove_prefix("prefix_"), "hello".insert(2, "XX"), "hello".remove("l"))
+
+   ~ Shortening and re-flowing long text.
+   println("The quick brown fox".truncate(10), "The quick brown fox".truncate(10, "~"))
+   println("the quick brown fox jumps over the lazy dog".wrap(16))
+   println("a\nb".indent(3, ">"))
+   println("    four\n      six".dedent())
+   println("too    many   spaces".squeeze())
+
+   ~ Naming styles.
+   println("helloWorldFoo".snake_case(), "helloWorldFoo".kebab_case(), "hello_world_foo".camel_case(), "Hello, World & Co!".slug())
+
+   ~ Escapes made visible and back again.
+   let raw = "tab\there\nnewline"
+   println(($raw).escape(), ($raw).escape().unescape() === raw)
+
+   ~ reverse and sort work on the characters.
+   println(("stressed").reverse(), ("python").sort(), "abc".repeat(2))
+}
