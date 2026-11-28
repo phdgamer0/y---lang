@@ -317,3 +317,27 @@ snapshot. Why: the owner named functions; classes are definitions like functions
 their own declaration before.
 Decision D30: an import in a loop body is re-bound each iteration without re-running the module. Why: imports are
 idempotent everywhere else.
+
+## Transpiler round 2: merged (2026-11-28 about 17:00, `feature-transpiler` `bb435ba`)
+All of `tp2/perf`, `tp2/modules`, `lang/imports`, `tp2/diffs` are merged. Tests: 215 passed, 0 failed.
+Corpus (3,846 counted; `build/round2b.json`): pass 3,647 (94.8%; round 2a 3,525; round 1 3,359; baseline 2,259),
+runtime_diff 92, cpp_error 13, timeout 1, unsupported 0, native_crash 0, vm_skip 93. No program that passed in
+round 2a fails. Example programs: 57 pass, 13 skipped (stdin / library not installed), 2 differ
+(`functions_defaults_keywords`, `functions_varargs_spread`).
+Native speed at -O3 (merge agent): loop_sum 0.03 s, while_loop 0.02 s, fib_typed 0.08 s.
+Where two branches had a mechanism, one was kept: `__y_func` (function values), `reassignedFuncs` + `findUserFn`
+(calls through a reassigned name), the diffs branch's multi-clause comprehension loop with the perf branch's C++
+local for the simple case, `yf_` prefix everywhere, one memo table per `cached` lambda expression.
+`ymm -t` refuses no construct any more; the test in `tests/run.sh` now checks that a syntax error makes `-t` fail
+cleanly. The two round-2a regressions were load (time limits), not transpiler faults.
+
+Owner's rules, done (VM on `unified` `e5d7407`, transpiler on `feature-transpiler`): named imports of functions and
+classes are const; imports inside a function or block are local; `cached` lambdas memoize natively.
+Decision D31 (agent's choices, accepted): `import * from` inside a function still fills the globals; a nested
+function or lambda cannot see the enclosing scope's imported names (y-- has no closures).
+
+Running (started 17:00): `tp3/tail` (the last 106 failing programs, compile time of the 100,000-statement program,
+object cycles) and `vm/ref` (intrusive non-atomic reference count in place of `std::shared_ptr<HeapObject>`, gated:
+dropped if it does not save at least 5% of instructions on string and collection benchmarks; ASan run required).
+Regex module gaps found (not queued, owner undecided): no flags, no multi-line anchors, no lookbehind or named
+groups, byte-based UTF-8, `find_all` drops groups, no positions, no function replacement.
