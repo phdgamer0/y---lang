@@ -353,3 +353,26 @@ Ported from it to `unified`: `cppCompile` no longer compiles against `value_for_
 of the object layout that crashed on lists returned from compiled code (`ch13/q2.ymm` now prints
 `[10, 20, 30] list`); the file only includes `objects.hpp` now. Also: `for ch in s` copied the string on every
 step (1,000,000 characters: about 33 s -> 0.15 s).
+
+## Transpiler round 3: merged and measured (2026-11-28 about 19:30, `feature-transpiler` `f420419`)
+Measured by me on an idle machine (`build/round3.json`), 3,846 counted programs: pass 3,736, runtime_diff 17,
+cpp_error 0, unsupported 0, native_crash 0, timeout 0, vm_skip 93. That is 97.1% of all counted programs and 99.5%
+of the 3,753 the VM can run in the check. No program that passed in round 2 fails. Example programs: none failing.
+Tests: 215 passed, 0 failed. History: baseline 2,259 -> round 1 3,359 -> round 2 3,647 -> round 3 3,736.
+
+The 17 left:
+- By nature (7): `ch13/h1`, `ch13/system_args` (print the script path / arguments), `ch13/scope_c` (module by
+  relative path), `ch14/depth4` (the VM's value-stack limit), `ch08/limit` (the VM counts frames differently for
+  calls through a function value), `ch01/p6/.ymm` and `ch01/p6/many_let` (same compile error in both; the checker
+  misfiles them).
+- Real (10): `ch05/ex/d5`, `ch05/p4/c16`, `ch05/p5/b05`, `ch07/p7/h14` (`for @x` while the body changes the
+  list); `ch05/p6/c02`, `c19` (destructor timing with `@obj.field`); `ch05/p6/b12` (ConstError through a const
+  reference); `ch05/p5/c11` (type check on `@x[0]` into an untyped `@a`); `ch10/copy3` (`__copy__` for a loop
+  variable); `ch08/overloaddefault` (overload with a defaulted parameter).
+
+Decision D33: agents' worktrees have no ignore rules because `.gitignore` is not tracked (its first line ignores
+itself); one agent committed 4.6 GB of checker output to its branch. It rewrote the branch, I verified 0 build
+files before merging, and `.git` went from 1.4 GB back to 29 MB. Briefs now tell agents to add rules to
+`.git/info/exclude` and to stage files by name. Tracking `.gitignore` is the owner's call (not done).
+VM findings, not changed: `isLocked(x)` is false for `let x: int = 1` although assigning a string is rejected;
+frame counting for calls through a function value differs by one from direct calls.
