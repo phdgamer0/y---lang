@@ -1,5 +1,6 @@
 #include "ylang/linter.hpp"
 #include "ylang/vm.hpp"
+#include <algorithm>
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -34,8 +35,10 @@ struct Linter {
 		bool isFunc = false; // nested functions stay callable from other nested functions (and themselves)
 		bool isLet = false;	// declared by a `let` statement (a second one in the same scope is a redeclaration)
 		bool isParam = false, isConst = false, isLoopVar = false;
+		int seq = 0; // declaration order
 	};
 	std::vector<std::unordered_map<string, Decl>> scopes;
+	int declSeq = 0;
 
 	Diagnostic &warn(const char *kind, const string &title, int line, int col, const string &help = "", const string &label = "", const string &focus = "") {
 		Diagnostic d;
@@ -82,6 +85,7 @@ struct Linter {
 		else {
 			scopes.back()[name] = {line, col, false, report && name[0] != '_'};
 			scopes.back()[name].isLet = isLet;
+			scopes.back()[name].seq = ++declSeq;
 		}
 	}
 	bool lookedUp(const string &name) {
@@ -92,8 +96,12 @@ struct Linter {
 	}
 	void pushScope() { scopes.emplace_back(); }
 	void popScope() {
+		std::vector<std::pair<const string, Decl> *> ordered; // declaration order, not hash order
 		for (auto &kv : scopes.back())
-			if (kv.second.report && !kv.second.used)
+			ordered.push_back(&kv);
+		std::sort(ordered.begin(), ordered.end(), [](auto *a, auto *b) { return a->second.seq < b->second.seq; });
+		for (auto *p : ordered)
+			if (auto &kv = *p; kv.second.report && !kv.second.used)
 				addFix(warn("unused-variable", "'" + kv.first + "' is never read", kv.second.line, kv.second.col,
 							 "remove it, or start its name with '_' if it is unused on purpose", "", kv.first),
 					kv.second.line, kv.second.col, kv.first, "_" + kv.first, "mark it as unused on purpose: `_" + kv.first + "`");
@@ -221,6 +229,26 @@ struct Linter {
 			}
 		}
 	}
+	// can a `while true` body end the loop? a `break` of an inner loop only ends that loop
+	static bool loopLeaves(const std::vector<Stmt *> &body) {
+		std::unordered_set<Stmt *> innerBreaks;
+		eachStmt(body, [&](Stmt *x) {
+			const std::vector<Stmt *> *b = x->type == StmtType::WHILE ? &static_cast<WhileStmt *>(x)->body : x->type == StmtType::DO_WHILE ? &static_cast<DoWhileStmt *>(x)->body : x->type == StmtType::FOR ? &static_cast<ForStmt *>(x)->body : x->type == StmtType::FOR_EACH ? &static_cast<ForEachStmt *>(x)->body : nullptr;
+			if (b)
+				eachStmt(*b, [&](Stmt *y) { innerBreaks.insert(y); });
+		});
+		bool leaves = false;
+		eachStmt(body, [&](Stmt *x) {
+			if ((x->type == StmtType::BREAK && !innerBreaks.count(x)) || x->type == StmtType::RETURN || x->type == StmtType::THROW)
+				leaves = true;
+			if (x->type == StmtType::EXPR) { // System.Exit(), exit()
+				Expr *ex = static_cast<ExprStmt *>(x)->expr;
+				string callee = !ex ? "" : ex->type == ExprType::CALL ? static_cast<CallExpr *>(ex)->name : ex->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(ex)->method : "";
+				leaves = leaves || callee == "Exit" || callee == "exit" || callee == "Quit";
+			}
+		});
+		return leaves;
+	}
 	template <class Elements, class Key>
 	void duplicateKeys(const Elements &items, Key key, const char *what) {
 		for (size_t i = 0; i < items.size(); i++) {
@@ -330,11 +358,11 @@ struct Linter {
 		string opText = b->op == TokenType::EQ ? "==" : "!=";
 		if (loose && ((b->left && b->left->type == ExprType::BOOL) || (b->right && b->right->type == ExprType::BOOL)))
 			warn("redundant-bool-comparison", "comparing with a boolean literal adds nothing", line, col,
-				"`" + opText + "` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to test for the value `true` itself");
+				"`" + opText + "` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `" + opText + "=` to compare the boolean value itself");
 		else if (loose && (valueLiteral(b->left) || valueLiteral(b->right))) {
 			Expr *lit = valueLiteral(b->right) ? b->right : b->left;
 			addFix(warn("truthiness-comparison", "`" + opText + "` compares truthiness, not values", line, col,
-						 "`x " + opText + " " + targetText(lit) + "` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `" + opText + "=` compares the values",
+						 "`x " + opText + " " + targetText(lit) + "` only asks whether both sides are truthy or both falsy (`2 " + opText + " 5` is " + (b->op == TokenType::EQ ? "true" : "false") + "); `" + opText + "=` compares the values",
 						 "", ""),
 				line, col, opText, opText + "=", "compare the values with `" + opText + "=`");
 		}
@@ -430,7 +458,7 @@ struct Linter {
 		case ExprType::FSTRING: {
 			bool fields = false;
 			for (auto p : static_cast<FStringExpr *>(e)->parts) {
-				fields = fields || (p && p->type != ExprType::STRING);
+				fields = fields || (p && (p->type != ExprType::STRING || p->line != e->line || p->col != e->col)); // literal text carries the f-string position, a `{"a"}` field its own
 				expr(p);
 			}
 			if (!fields)
@@ -505,7 +533,8 @@ struct Linter {
 				double a = static_cast<NumberExpr *>(r->start)->val, z = static_cast<NumberExpr *>(r->end)->val;
 				if (a > z || (a == z && !r->endInclusive))
 					warn("negative-step-range", "this range is empty", e->line > 0 ? e->line : r->start->line, e->line > 0 ? e->col : r->start->col,
-						"a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + targetText(r->end) + ", -1)");
+						a == z ? "`..` leaves out its end, so equal bounds hold nothing; write " + targetText(r->start) + "..." + targetText(r->end) + " to include the end"
+								 : "a range counts upwards: " + targetText(r->start) + " to " + targetText(r->end) + " holds nothing; swap the bounds, or count down with range(" + targetText(r->start) + ", " + targetText(r->end) + ", -1)");
 			}
 			expr(r->start);
 			expr(r->end);
@@ -793,7 +822,7 @@ struct Linter {
 					anchor = s;
 				}
 				funcLine.emplace(f->name, s->line);
-				key = "f " + f->name + "(" + signature(f) + ")";
+				key = "f " + f->name + (f->name == "main" ? "" : "(" + signature(f) + ")"); // main cannot be overloaded
 			} else if (s->type == StmtType::CLASS)
 				key = "c " + static_cast<ClassStmt *>(s)->name;
 			if (key.empty())
@@ -805,7 +834,7 @@ struct Linter {
 			}
 			string name = s->type == StmtType::FUNC ? static_cast<FuncStmt *>(s)->name : static_cast<ClassStmt *>(s)->name;
 			bool isFunc = s->type == StmtType::FUNC;
-			warn("duplicate-definition", "'" + name + "' is defined twice" + (isFunc ? " with the same parameters" : ""), s->line, s->col,
+			warn("duplicate-definition", "'" + name + "' is defined twice" + (isFunc && name != "main" ? " with the same parameters" : ""), s->line, s->col,
 				isFunc ? "the earlier definition is on line " + std::to_string(it->second) + (name == "main" ? "; a program has one main()" : "; remove one, or give the two different parameters (an overload)")
 						 : "the earlier definition on line " + std::to_string(it->second) + " is silently replaced; remove one or rename it",
 				"", name);
@@ -878,6 +907,8 @@ struct Linter {
 				warn("self-assignment", "'" + targetText(a->target) + "' is assigned to itself", s->line, s->col,
 					"this does nothing; remove it or assign the value you meant", "", a->target->type == ExprType::VAR ? targetText(a->target) : "");
 			expr(a->value);
+			if ((a->op == TokenType::DIV_EQ || a->op == TokenType::FLOOR_DIV_EQ || a->op == TokenType::MOD_EQ) && a->value && a->value->type == ExprType::NUMBER && static_cast<NumberExpr *>(a->value)->val == 0)
+				warn("division-by-zero", "division by zero", s->line, s->col, "this raises DivisionByZeroError every time it runs");
 			if (a->target && a->target->type == ExprType::VAR) {
 				// a plain store is not a read: x = 1 alone still leaves x unused
 				if (a->op != TokenType::ASSIGN && a->op != TokenType::COLON_EQ)
@@ -992,16 +1023,7 @@ struct Linter {
 				expr(c);
 			emptyBody(w->body, "while", s->line, s->col);
 			if (c && ((c->type == ExprType::BOOL && static_cast<BoolExpr *>(c)->value) || (c->type == ExprType::NUMBER && static_cast<NumberExpr *>(c)->val != 0)) && !w->body.empty()) {
-				bool leaves = false;
-				eachStmt(w->body, [&](Stmt *x) {
-					if (x->type == StmtType::BREAK || x->type == StmtType::RETURN || x->type == StmtType::THROW)
-						leaves = true;
-					if (x->type == StmtType::EXPR) { // System.Exit(), exit()
-						Expr *ex = static_cast<ExprStmt *>(x)->expr;
-						string callee = !ex ? "" : ex->type == ExprType::CALL ? static_cast<CallExpr *>(ex)->name : ex->type == ExprType::METHOD_CALL ? static_cast<MethodCallExpr *>(ex)->method : "";
-						leaves = leaves || callee == "Exit" || callee == "exit" || callee == "Quit";
-					}
-				});
+				bool leaves = loopLeaves(w->body);
 				if (!leaves)
 					warn("infinite-loop", "this loop never ends", s->line, s->col,
 						"the condition is always true and the body has no break, return or throw; add a way out");
@@ -1012,6 +1034,9 @@ struct Linter {
 		case StmtType::DO_WHILE: {
 			auto w = static_cast<DoWhileStmt *>(s);
 			block(w->body);
+			if (Expr *c = w->condition; c && ((c->type == ExprType::BOOL && static_cast<BoolExpr *>(c)->value) || (c->type == ExprType::NUMBER && static_cast<NumberExpr *>(c)->val != 0)) && !w->body.empty() && !loopLeaves(w->body))
+				warn("infinite-loop", "this loop never ends", s->line, s->col,
+					"the condition is always true and the body has no break, return or throw; add a way out");
 			expr(w->condition);
 			break;
 		}
@@ -1056,7 +1081,7 @@ struct Linter {
 				for (auto &c : sw->cases) {
 					string key;
 					if (c.value && c.value->type == ExprType::NUMBER)
-						key = "n" + std::to_string(static_cast<NumberExpr *>(c.value)->val);
+						key = (static_cast<NumberExpr *>(c.value)->isFloat ? "f" : "n") + std::to_string(static_cast<NumberExpr *>(c.value)->val); // case is strict: 1 and 1.0 differ
 					else if (c.value && c.value->type == ExprType::STRING)
 						key = "s" + static_cast<StringExpr *>(c.value)->val;
 					else if (c.value && c.value->type == ExprType::BOOL)
@@ -1092,6 +1117,9 @@ struct Linter {
 				switchExit(sw, c.body, c.value ? c.value->line : s->line, c.value ? c.value->col : s->col, "case");
 			}
 			block(sw->defaultBody);
+			if (sw->defaultBody.empty() && !targetCall)
+				warn("switch-without-exit", "this default body is empty, so the switch repeats forever for a value no case matches", s->line, s->col,
+					"a switch matches again after each body: end the default with `break` or `return`");
 			if (!sw->defaultBody.empty())
 				switchExit(sw, sw->defaultBody, sw->defaultBody[0]->line, sw->defaultBody[0]->col, "default");
 			break;
@@ -1160,7 +1188,7 @@ struct Linter {
 					help = "the result of this operation is never used; did you mean to assign it, or to compare in an if?";
 				warn("useless-expression", "this expression has no effect", ul, uc, help);
 			} else if (x && x->type == ExprType::CALL && !static_cast<CallExpr *>(x)->callee) {
-				static const std::unordered_set<string> valueOnly = {"length", "string", "int", "float", "bool", "typeof", "abs", "min", "max", "sum", "list", "tuple", "set", "dict", "range", "sorted", "round"};
+				static const std::unordered_set<string> valueOnly = {"length", "string", "int", "float", "bool", "typeof", "abs", "min", "max", "sum", "list", "tuple", "set", "dict", "range", "sorted", "round", "reversed", "zip", "enumerate", "chr", "ord", "divmod", "repr", "clamp", "any", "all"};
 				const string &fn = static_cast<CallExpr *>(x)->name;
 				if (valueOnly.count(fn) && builtins.count(fn) && !globals.count(fn) && !lookedUp(fn))
 					warn("unused-result", "the result of " + fn + "() is thrown away", x->line, x->col,

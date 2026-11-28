@@ -1,0 +1,3 @@
+~ no-compile: two main() with different parameters are a compile error
+define function main(args): { println(1) }
+define function main(): { println(2) }

@@ -1,5 +1,5 @@
 warning[W0025 unused-import]: 'Math' is imported but never used
- --> bugfix2_modules_imports.Y:2:1
+ --> bugfix2_modules_imports.Y:2:8
   |
 2 | import Math
   |        ^^^^

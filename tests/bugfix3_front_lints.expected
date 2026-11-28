@@ -1,0 +1,77 @@
+warning[W0024 unused-parameter]: parameter 'width' is never read
+ --> bugfix3_front_lints.Y:1:22
+  |
+1 | define function area(width, height, unit): { return 1 }
+  |                      ^^^^^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'height' is never read
+ --> bugfix3_front_lints.Y:1:29
+  |
+1 | define function area(width, height, unit): { return 1 }
+  |                             ^^^^^^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'unit' is never read
+ --> bugfix3_front_lints.Y:1:37
+  |
+1 | define function area(width, height, unit): { return 1 }
+  |                                     ^^^^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bugfix3_front_lints.Y:2:21
+  |
+2 | define function duo(a, b: int): { return 1 }
+  |                     ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bugfix3_front_lints.Y:2:24
+  |
+2 | define function duo(a, b: int): { return 1 }
+  |                        ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0010 switch-without-exit]: this default body is empty, so the switch repeats forever for a value no case matches
+ --> bugfix3_front_lints.Y:4:5
+  |
+4 |     switch x: {
+  |     ^^^^^^
+  = help: a switch matches again after each body: end the default with `break` or `return`
+
+warning[W0035 infinite-loop]: this loop never ends
+  --> bugfix3_front_lints.Y:11:5
+   |
+11 |     do: { println(1) } while true
+   |     ^^
+   = help: the condition is always true and the body has no break, return or throw; add a way out
+
+warning[W0035 infinite-loop]: this loop never ends
+  --> bugfix3_front_lints.Y:12:5
+   |
+12 |     while true do: { for i in [1, 2] do: { break } }
+   |     ^^^^^
+   = help: the condition is always true and the body has no break, return or throw; add a way out
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+  --> bugfix3_front_lints.Y:17:10
+   |
+17 |     if x != 2: { println("no") }
+   |          ^^
+   = help: `x != 2` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+   = suggestion: compare the values with `!==`
+17 ~     if x !== 2: { println("no") }
+
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+  --> bugfix3_front_lints.Y:18:10
+   |
+18 |     if y != false: { println("yes") }
+   |          ^^
+   = help: `!=` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `!==` to compare the boolean value itself
+
+warning: bugfix3_front_lints.Y (10 warnings)
+yes
+a
+Program finished successfully in X seconds with code 0
+rc=0

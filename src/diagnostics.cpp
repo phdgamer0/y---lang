@@ -93,15 +93,20 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 	}
 	bool err = d.severity == Severity::Error;
 	const char *color = err ? RED : YELLOW;
-	out << paint(color, err ? "error" : "warning") << paint(color, "[" + (diagnosticCode(d.kind).empty() ? "" : diagnosticCode(d.kind) + " ") + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
+	out << paint(color, err ? "error" : "warning") << paint(color, "[" + (diagnosticCode(d.kind).empty() || (err && diagnosticCode(d.kind)[0] == 'W') ? "" : diagnosticCode(d.kind) + " ") + d.kind + "]") << paint(BOLD, ": " + d.title) << "\n";
 
 	string text = sourceLine(source, d.line);
 	int width = (int)std::to_string(std::max(d.line, 1)).size();
 	string pad(width, ' ');
-	string where = d.line > 0 ? location(fileName, d.line, d.col) : fileName;
-	if (!d.trace.empty() && !d.trace[0].function.empty() && !d.rethrown)
-		where += "  in " + callName(d.trace[0].function);
-	out << pad << paint(BLUE, "--> ") << where << "\n";
+	// the header column is the one the underline lands on (the focused word), so it is printed once that is known
+	auto header = [&](int col) {
+		string where = d.line > 0 ? location(fileName, d.line, col) : fileName;
+		if (!d.trace.empty() && !d.trace[0].function.empty() && !d.rethrown)
+			where += "  in " + callName(d.trace[0].function);
+		out << pad << paint(BLUE, "--> ") << where << "\n";
+	};
+	if (text.empty())
+		header(d.col);
 
 	if (!text.empty()) {
 		// tabs become one space each so the underline lines up whatever the terminal's tab width
@@ -110,11 +115,14 @@ void renderDiagnostic(std::ostream &out, const Diagnostic &shown, const string &
 		idx = std::clamp(idx, 0, (int)text.size());
 		while (idx > 0 && idx < (int)text.size() && isWord(text[idx]) && isWord(text[idx - 1]))
 			idx--; // land on the start of the word
+		bool focused = false;
 		for (size_t at = idx; !d.focus.empty() && (at = text.find(d.focus, at)) != string::npos; at++)
 			if ((at == 0 || !isWord(text[at - 1])) && (at + d.focus.size() >= text.size() || !isWord(text[at + d.focus.size()]))) {
 				idx = (int)at;
+				focused = true;
 				break;
 			}
+		header(focused ? idx + 1 : d.col);
 		int len = 1;
 		auto isOp = [](char c) { return c && std::strchr("+-=<>!&|*/", c); };
 		if (idx < (int)text.size() && isOp(text[idx])) // `--`, `==`, `<=`: underline the whole operator

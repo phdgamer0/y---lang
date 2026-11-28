@@ -1,5 +1,5 @@
 warning[W0024 unused-parameter]: parameter 'x' is never read
- --> bugfix_calls_refs.Y:2:1
+ --> bugfix_calls_refs.Y:2:28
   |
 2 | define function typed_ref(@x: int()): { x = "s" }
   |                            ^

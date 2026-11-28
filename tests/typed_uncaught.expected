@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'bad' is never read
- --> typed_uncaught.Y:2:4
+ --> typed_uncaught.Y:2:8
   |
 2 |    let bad: list()[int()] = [1, "oops"]
   |        ^^^

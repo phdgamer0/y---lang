@@ -1,5 +1,5 @@
 warning[W0003 shadowed-builtin]: 'None' hides the built-in of the same name
- --> bugfix_values_let_none.Y:3:2
+ --> bugfix_values_let_none.Y:3:6
   |
 3 |  let None = 3
   |      ^^^^

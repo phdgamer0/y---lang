@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'e' is never read
- --> bugfix_diag_passthrough.Y:5:6
+ --> bugfix_diag_passthrough.Y:5:26
   |
 5 |    } catch IndexError as e do: {
   |                          ^

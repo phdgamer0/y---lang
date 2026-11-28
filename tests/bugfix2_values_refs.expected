@@ -1,36 +1,36 @@
-warning[W0024 unused-parameter]: parameter 'b' is never read
-  --> bugfix2_values_refs.Y:10:1
-   |
-10 | define function k(a, b = 2, **extra): { return extra }
-   |                      ^
-   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
 warning[W0024 unused-parameter]: parameter 'a' is never read
-  --> bugfix2_values_refs.Y:10:1
+  --> bugfix2_values_refs.Y:10:19
    |
 10 | define function k(a, b = 2, **extra): { return extra }
    |                   ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0024 unused-parameter]: parameter 'b' is never read
+  --> bugfix2_values_refs.Y:10:22
+   |
+10 | define function k(a, b = 2, **extra): { return extra }
+   |                      ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'width' is never read
+  --> bugfix2_values_refs.Y:11:21
+   |
+11 | define function box(width, height, depth0 = 1): { return 1 }
+   |                     ^^^^^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
 warning[W0024 unused-parameter]: parameter 'height' is never read
-  --> bugfix2_values_refs.Y:11:1
+  --> bugfix2_values_refs.Y:11:28
    |
 11 | define function box(width, height, depth0 = 1): { return 1 }
    |                            ^^^^^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'depth0' is never read
-  --> bugfix2_values_refs.Y:11:1
+  --> bugfix2_values_refs.Y:11:36
    |
 11 | define function box(width, height, depth0 = 1): { return 1 }
    |                                    ^^^^^^
-   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
-warning[W0024 unused-parameter]: parameter 'width' is never read
-  --> bugfix2_values_refs.Y:11:1
-   |
-11 | define function box(width, height, depth0 = 1): { return 1 }
-   |                     ^^^^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning: bugfix2_values_refs.Y (5 warnings)

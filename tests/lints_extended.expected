@@ -1,12 +1,12 @@
 warning[W0025 unused-import]: 'Math' is imported but never used
- --> lints_extended.Y:2:1
+ --> lints_extended.Y:2:8
   |
 2 | import Math
   |        ^^^^
   = help: remove the import, or use the name
 
 warning[W0024 unused-parameter]: parameter 'unused' is never read
- --> lints_extended.Y:5:1
+ --> lints_extended.Y:5:26
   |
 5 | define function scale(x, unused): {
   |                          ^^^^^^
@@ -29,7 +29,7 @@ warning[W0033 inconsistent-return]: this `return` gives no value, but other retu
   = help: a bare return gives None to the caller; return a value on every path, or on none
 
 warning[W0038 missing-super-call]: this constructor never calls the constructor of 'A'
-  --> lints_extended.Y:18:7
+  --> lints_extended.Y:18:23
    |
 18 |       define function __construct__(): { let self.m = 1 }
    |                       ^^^^^^^^^^^^^
@@ -144,7 +144,7 @@ warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
    |
 37 |    if x != "a": { println(0) }
    |         ^^
-   = help: `x != "a"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `!==` compares the values
+   = help: `x != "a"` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
    = suggestion: compare the values with `!==`
 37 ~    if x !== "a": { println(0) }
 
@@ -156,7 +156,7 @@ warning[W0042 negative-step-range]: this range is empty
    = help: a range counts upwards: 5 to 1 holds nothing; swap the bounds, or count down with range(5, 1, -1)
 
 warning[W0026 shadowed-variable]: 's' hides the variable of the same name
-  --> lints_extended.Y:40:12
+  --> lints_extended.Y:40:16
    |
 40 |    if x: { let s = 2 
    |                ^

@@ -1,5 +1,5 @@
 warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
-  --> bugfix_class_dunders.Y:74:7
+  --> bugfix_class_dunders.Y:74:23
    |
 74 |       define function __construct__(x): { let self.x = x }
    |                       ^^^^^^^^^^^^^

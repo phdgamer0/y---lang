@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'z' is never read
-  --> custom_errors.Y:28:11
+  --> custom_errors.Y:28:15
    |
 28 |    try: { let z = [1][5] } catch LookupError as e do: { println("lookup:", e.message, e.code) }
    |               ^

@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'r' is never read
-  --> serialization_constants.Y:19:4
+  --> serialization_constants.Y:19:8
    |
 19 |    let r = pick(@a)
    |        ^

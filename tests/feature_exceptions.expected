@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'z' is never read
- --> feature_exceptions.Y:3:11
+ --> feature_exceptions.Y:3:15
   |
 3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
   |               ^
@@ -15,7 +15,7 @@ warning[W0030 division-by-zero]: division by zero
   = help: this raises DivisionByZeroError every time it runs
 
 warning[W0013 unknown-error-type]: 'ZeroDivisionError' is not an error type, so this catch never matches it
- --> feature_exceptions.Y:3:27
+ --> feature_exceptions.Y:3:33
   |
 3 |    try: { let z = 1 / 0 } catch ZeroDivisionError, RuntimeError do: { println("div") }
   |                                 ^^^^^^^^^^^^^^^^^

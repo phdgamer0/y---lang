@@ -1,12 +1,12 @@
 warning[W0025 unused-import]: 'FileStream' is imported but never used
- --> stdlib_modules.Y:4:1
+ --> stdlib_modules.Y:4:8
   |
 4 | import FileStream
   |        ^^^^^^^^^^
   = help: remove the import, or use the name
 
 warning[W0025 unused-import]: 'Vector' is imported but never used
- --> stdlib_modules.Y:8:1
+ --> stdlib_modules.Y:8:8
   |
 8 | import Vector
   |        ^^^^^^

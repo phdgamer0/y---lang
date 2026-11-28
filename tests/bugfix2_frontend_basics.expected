@@ -1,34 +1,34 @@
 warning[W0024 unused-parameter]: parameter 'o' is never read
-  --> bugfix2_frontend_basics.Y:19:1
+  --> bugfix2_frontend_basics.Y:19:19
    |
 19 | define function f(o: Vec): { return 1 }
    |                   ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'o' is never read
-  --> bugfix2_frontend_basics.Y:21:1
+  --> bugfix2_frontend_basics.Y:21:19
    |
 21 | define function h(o: Vec | None): { return 2 }
    |                   ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning[W0001 unused-variable]: 't' is never read
-  --> bugfix2_frontend_basics.Y:39:4
-   |
-39 |    let u, t: int = 1, 2
-   |           ^
-   = help: remove it, or start its name with '_' if it is unused on purpose
-   = suggestion: mark it as unused on purpose: `_t`
-39 ~    let u, _t: int = 1, 2
-
 warning[W0001 unused-variable]: 'u' is never read
-  --> bugfix2_frontend_basics.Y:39:4
+  --> bugfix2_frontend_basics.Y:39:8
    |
 39 |    let u, t: int = 1, 2
    |        ^
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_u`
 39 ~    let _u, t: int = 1, 2
+
+warning[W0001 unused-variable]: 't' is never read
+  --> bugfix2_frontend_basics.Y:39:11
+   |
+39 |    let u, t: int = 1, 2
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+39 ~    let u, _t: int = 1, 2
 
 warning: bugfix2_frontend_basics.Y (4 warnings)
 6

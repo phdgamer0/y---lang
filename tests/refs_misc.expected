@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'c' is never read
-  --> refs_misc.Y:22:5
+  --> refs_misc.Y:22:9
    |
 22 |     let c = 0
    |         ^

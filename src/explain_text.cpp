@@ -416,9 +416,8 @@ To join text and numbers use an f-string.
 To catch it: try: { ... } catch TypeError as e do: { ... }
 Also caught by: RuntimeError, Error.
 )TXT"},
-		{"NotCallableError", R"TXT(NotCallableError is the TypeError for calling a value that is not a function. Today ymm
-raises a plain TypeError ('Object is not callable') for that mistake, so this narrower
-type only appears when your own code throws it. Catching TypeError covers both.
+		{"NotCallableError", R"TXT(NotCallableError is the TypeError for calling a value that is not a function. Catching
+TypeError covers it too.
 
 Example:
     define function main(): {
@@ -426,7 +425,7 @@ Example:
         println(n(2))
     }
 
-ymm says: Object is not callable   (reported as a TypeError)
+ymm says: Object is not callable
 
 How to fix:
 Remove the call parentheses, or store a function in the variable. A variable holds a
@@ -1979,7 +1978,7 @@ Store or print the value:
         println(length(xs))
     }
 )TXT"},
-		{"unused-parameter", R"TXT(A function parameter is never read in the body. Either the code that used it was
+		{"unused-parameter", R"TXT(A parameter of a top-level function is never read in the body. Either the code that used it was
 removed, or the body uses a different name by mistake.
 
 Example:
@@ -1996,7 +1995,7 @@ has to stay:
     define function area(w, _h): { return w * w }
 
 False alarm: A parameter required by a fixed signature (a callback or an override) is
-legitimate; an underscore prefix silences the warning.
+legitimate; an underscore prefix silences the warning. Methods, constructors, lambdas and stubs are not checked.
 )TXT"},
 		{"unused-import", R"TXT(An imported module or name is never used in the file. Importing costs load time and
 hides what the program depends on.
@@ -2049,7 +2048,7 @@ Assign to the outer variable, or give the inner one another name:
 False alarm: Shadowing on purpose in a small block is valid; rename the inner variable
 to make the intent obvious.
 )TXT"},
-		{"empty-block", R"TXT(An if, loop or function has an empty body `{ }`. It is often a placeholder that was
+		{"empty-block", R"TXT(An if or loop has an empty body `{ }`. It is often a placeholder that was
 forgotten, or code that was deleted without removing the statement around it.
 
 Example:
