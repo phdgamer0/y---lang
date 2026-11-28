@@ -1,0 +1,20 @@
+~ names: late binding of functions, functions as values, two-variable comprehension, a NameError raised only when its line runs
+define function greet(): { return "hello" }
+define function shout(): { return "HELLO" }
+define function run(): { return greet() }
+define function twice(fn, x): { return fn(fn(x)) }
+define function inc(n): { return n + 1 }
+
+define function main(): {
+   println(run())
+   greet = shout
+   println(run(), greet)
+   println(twice(inc, 1), typeof(inc))
+   let table = {"a": inc, "b": twice}
+   println(table["a"](41), table["b"](inc, 0))
+   let prices = {"x": 1, "y": 2}
+   println([f"{k}={v}" for k, v in prices])
+   println("before the missing name")
+   println(never_defined)
+   println("not reached")
+}

@@ -1,0 +1,9 @@
+import "mod_lib.ymm"
+import bump from "mod_lib.ymm"
+define function main(): {
+   println(bump(), bump())
+   println(mod_lib.counter)
+   let x = mod_lib.counter
+   println(x)
+   println(mod_lib)
+}

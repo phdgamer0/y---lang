@@ -353,7 +353,9 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 	}
 	case ValueType::NATIVE_FUNCTION: {
 		auto &held = static_cast<NativeFunctionObject *>(v.ref.get())->held;
-		if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION) // `obj.method` read without calling it
+		if (!static_cast<NativeFunctionObject *>(v.ref.get())->name.empty())
+			std::cout << "<function " << static_cast<NativeFunctionObject *>(v.ref.get())->name << ">";
+		else if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION) // `obj.method` read without calling it
 			std::cout << "<bound method " << static_cast<InstanceObject *>(held[0].ref.get())->klass->name << "." << static_cast<FunctionObject *>(held[1].ref.get())->name << ">";
 		else
 			std::cout << "<native function>";
@@ -1377,6 +1379,8 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::NATIVE_FUNCTION: { // same text as print gives
 		auto &held = static_cast<NativeFunctionObject *>(v.ref.get())->held;
+		if (!static_cast<NativeFunctionObject *>(v.ref.get())->name.empty())
+			return "<function " + static_cast<NativeFunctionObject *>(v.ref.get())->name + ">";
 		if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION)
 			return "<bound method " + static_cast<InstanceObject *>(held[0].ref.get())->klass->name + "." + static_cast<FunctionObject *>(held[1].ref.get())->name + ">";
 		return "<native function>";

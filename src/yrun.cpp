@@ -415,7 +415,8 @@ int main(int argc, char *argv[]) {
 		}
 		Chunk chunk;
 		ByteCodeCompiler compiler(&chunk);
-		if (compileOnly || transpileToCpp) {
+		// the transpiler resolves names like the VM, at run time, so only -c checks them statically
+		if (compileOnly) {
 			// compile-only mode checks names statically; declare top-level names so forward references resolve
 			compiler.isCompileOnly = true;
 			compiler.interp = &interp;

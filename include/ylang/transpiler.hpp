@@ -5,6 +5,7 @@
 #include "ast.hpp"
 #include "objects.hpp"
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -159,6 +160,7 @@ struct CppTranspiler {
 	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built
 	struct Unsupported { std::string what; int line, col; };
 	std::vector<Unsupported> unsupported;
+	std::string emitVMImport(ImportStmt *imp);
 	std::function<bool(const std::string &)> isBuiltinModule; // set by ymm: is this an `import` the C++ output can do without?
 	void unsupportedAt(const std::string &what, int line, int col) { unsupported.push_back({what, line, col}); }
 
@@ -166,6 +168,7 @@ struct CppTranspiler {
 	std::string classOwner = "nullptr"; // C++ expression: the ClassObject* variable of the class being emitted
 	int methodDepth = 0;					// funcDepth inside the method body; a lambda in it is deeper and has no class
 	int opCounter = 0;
+	std::set<std::string> lateBound; // user functions the program also assigns / binds by name: never called directly
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)

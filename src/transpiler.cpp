@@ -2,6 +2,7 @@
 #include <map>
 #include "ylang/transpiler.hpp"
 #include "lexer.hpp"
+#include "ylang/compiler.hpp"
 #include <functional>
 #include <iostream>
 
@@ -1199,6 +1200,88 @@ static bool containsDelete(const std::vector<Stmt *> &stmts) {
 	return false;
 }
 
+// every name a statement binds or assigns (let, assignment, parameter, loop variable), anywhere in the program
+static void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::string> &out) {
+	for (Stmt *st : stmts) {
+		if (!st)
+			continue;
+		switch (st->type) {
+		case StmtType::LET:
+			out.insert(static_cast<LetStmt *>(st)->name);
+			break;
+		case StmtType::MULTI_LET:
+			for (auto &n : static_cast<MultiLetStmt *>(st)->names)
+				out.insert(n);
+			break;
+		case StmtType::ASSIGN: {
+			auto a = static_cast<AssignStmt *>(st);
+			if (a->target && a->target->type == ExprType::VAR)
+				out.insert(static_cast<VarExpr *>(a->target)->name);
+			break;
+		}
+		case StmtType::MULTI_ASSIGN:
+			for (auto t : static_cast<MultiAssignStmt *>(st)->targets)
+				if (t && t->type == ExprType::VAR)
+					out.insert(static_cast<VarExpr *>(t)->name);
+			break;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(st);
+			collectBoundNames(i->body, out);
+			collectBoundNames(i->elseBody, out);
+			for (auto &el : i->elifs)
+				collectBoundNames(el.second, out);
+			break;
+		}
+		case StmtType::WHILE:
+			collectBoundNames(static_cast<WhileStmt *>(st)->body, out);
+			break;
+		case StmtType::DO_WHILE:
+			collectBoundNames(static_cast<DoWhileStmt *>(st)->body, out);
+			break;
+		case StmtType::FOR:
+			collectBoundNames(static_cast<ForStmt *>(st)->body, out);
+			break;
+		case StmtType::FOR_EACH:
+			for (auto &n : static_cast<ForEachStmt *>(st)->loopVars)
+				out.insert(n);
+			collectBoundNames(static_cast<ForEachStmt *>(st)->body, out);
+			break;
+		case StmtType::FUNC: {
+			auto f = static_cast<FuncStmt *>(st);
+			for (auto &p : f->params)
+				out.insert(p.name);
+			collectBoundNames(f->body, out);
+			break;
+		}
+		case StmtType::CLASS: {
+			auto c = static_cast<ClassStmt *>(st);
+			collectBoundNames(c->publicBody, out);
+			collectBoundNames(c->privateBody, out);
+			collectBoundNames(c->protectedBody, out);
+			break;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(st);
+			collectBoundNames(t->tryBlock, out);
+			collectBoundNames(t->elseBlock, out);
+			collectBoundNames(t->finallyBlock, out);
+			for (auto &c : t->catches)
+				collectBoundNames(c.body, out);
+			break;
+		}
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(st);
+			collectBoundNames(sw->defaultBody, out);
+			for (auto &c : sw->cases)
+				collectBoundNames(c.body, out);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+}
+
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
 	g_globalNames.clear();
@@ -1217,6 +1300,13 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			for (auto &n : static_cast<ImportStmt *>(s)->symbols)
 				g_globalNames.insert(n);
 		}
+	}
+	{ // a function whose name is also assigned, bound by a parameter or a `let` somewhere is called through the name (late binding), not directly
+		std::set<std::string> bound;
+		collectBoundNames(program, bound);
+		for (Stmt *s : program)
+			if (s && s->type == StmtType::FUNC && bound.count(static_cast<FuncStmt *>(s)->name))
+				lateBound.insert(static_cast<FuncStmt *>(s)->name);
 	}
 	for (Stmt *s : program) {
 		if (!s || s->type != StmtType::FUNC)
@@ -1327,15 +1417,13 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
-		if (call->callee)
-			throw SyntaxError("-t cannot transpile a call on an expression (call a named function instead)", e->line, e->col);
 		if (call->name == "super") { // the next class in the MRO of the method's object
 			VarExpr selfVar("self"), objVar("obj");
 			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
 			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
 		}
 		auto it = userFunctions.find(call->name);
-		if (it != userFunctions.end()) {
+		if (it != userFunctions.end() && !lateBound.count(call->name)) {
 			const auto &info = it->second;
 			std::string targetFunc = info.cppName;
 
@@ -1560,9 +1648,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			// the flags live on the variable in the Env (a const variable is also a C++ constant): ask it
 			return "__y_var_flag(current_env, " + cppStr(static_cast<VarExpr *>(call->args[0])->name) + ", " + (call->name == "isConst" ? "true" : "false") + ")";
 		}
-		if (lenBuiltin(this, call))
+		if (!call->callee && lenBuiltin(this, call))
 			return "__y_length_ll(__y_val(" + transpileExpr(call->args[0]) + "))";
-		string calleeStr = "__y_get(current_env, \"" + call->name + "\")";
+		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get(current_env, \"" + call->name + "\")";
 		string argsStr = "";
 		for (size_t i = 0; i < call->args.size(); i++) {
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
@@ -1928,12 +2016,26 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
+		size_t comma = c->varName.find(','); // `for k, v in d`: the entries of a dictionary (or a sequence of pairs), as in the loop statement
+		std::string var1 = comma == std::string::npos ? c->varName : c->varName.substr(0, comma), var2 = comma == std::string::npos ? "" : c->varName.substr(comma + 1);
 		std::string iter = "__y_iter_vector(__y_val(" + transpileExpr(c->iterable) + "))";
-		g_fnNames.insert(c->varName);
-		beginScope("");
-		std::string compVar = getUniqueVar("y_" + c->varName);
-		nativeScopes.back()[c->varName] = {"Value", false, false, compVar}; // the loop variable is a C++ local of the loop below (no Env per element)
-		std::string body = "        Value " + compVar + " = _it;\n";
+		if (comma != std::string::npos)
+			iter = "__y_iter_pairs(__y_val(" + transpileExpr(c->iterable) + "))";
+		std::string body;
+		if (comma == std::string::npos) {
+			g_fnNames.insert(c->varName);
+			beginScope("");
+			std::string compVar = getUniqueVar("y_" + c->varName);
+			nativeScopes.back()[c->varName] = {"Value", false, false, compVar}; // the loop variable is a C++ local of the loop below (no Env per element)
+			body = "        Value " + compVar + " = _it;\n";
+		} else {
+			beginScope("");
+			nativeScopes.back()[var1] = {"", false, false}; // the two loop variables live in current_env
+			nativeScopes.back()[var2] = {"", false, false};
+			body = "        EnvRestorer _comp_env(current_env);\n";
+			body += "        current_env->set(" + cppStr(var1) + ", __y_tuple_at(_it, 0), false, false);\n";
+			body += "        current_env->set(" + cppStr(var2) + ", __y_tuple_at(_it, 1), false, false);\n";
+		}
 		if (c->filter)
 			body += "        if (!(" + transpileCond(c->filter) + ")) continue;\n";
 		if (isDict)
@@ -2066,6 +2168,25 @@ void CppTranspiler::wrapReturn(size_t start) {
 	} else {
 		output += text;
 	}
+}
+
+// an import of a file or an installed library: the VM's own OP_IMPORT (and the binding code the compiler
+// emits after it) is compiled here and run at run time on transpiled_vm, so the module loader, const rules,
+// idempotence and the circular-import error are the VM's
+std::string CppTranspiler::emitVMImport(ImportStmt *imp) {
+	Chunk ic;
+	ByteCodeCompiler bc(&ic);
+	bc.compileStmt(imp);
+	bc.emitByte(OpCode::OP_NOTYPE, imp->line, 0);
+	bc.emitByte(OpCode::OP_RETURN, imp->line, 0);
+	std::string codeLit, constLit;
+	for (uint8_t b : ic.code)
+		codeLit += std::to_string((int)b) + ",";
+	for (const Value &v : ic.constants)
+		constLit += serializeValue(v) + ",";
+	std::string line = std::to_string(imp->line), col = std::to_string(imp->col);
+	return "    { static Chunk ic; if (ic.code.empty()) { ic.code = {" + codeLit + "}; ic.constants = {" + constLit + "}; ic.lines.assign(ic.code.size(), " + line +
+		"); ic.columns.assign(ic.code.size(), " + col + "); } __y_run_import(ic); }\n";
 }
 
 void CppTranspiler::transpileStmt(Stmt *s) {
@@ -3046,9 +3167,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 
-		// Generate reflection wrapper for globals in main()
-		if (func->name != "main") {
-			std::string wrapper = "    y_transpile_globals->set(\"" + func->name + "\", Value::Native([](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
+		// reflection wrapper: the function as a value in the globals (prints as <function name>, `main` too)
+		{
+			std::string wrapper = "    y_transpile_globals->set(\"" + func->name + "\", __y_named_native(" + cppStr(func->name) + ", [](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
 
 			size_t normalParamCount = 0;
 			for (const auto &p : info.params) {
@@ -3125,8 +3246,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	case StmtType::IMPORT: {
 		// built-in modules (Math, ...) resolve by name at run time; anything else needs the VM's loader
 		auto imp = static_cast<ImportStmt *>(s);
-		if (!isBuiltinModule || !isBuiltinModule(imp->libName))
-			unsupportedAt("import of '" + imp->libName + "' (only built-in modules)", s->line, s->col);
+		if (!isBuiltinModule || !isBuiltinModule(imp->libName)) {
+			output += emitVMImport(imp);
+			break;
+		}
 		output += "    // import " + imp->libName + ": built-in module\n";
 		output += "    y_transpile_interp->resolveImport(" + cppStr(imp->libName) + ", {";
 		for (size_t i = 0; i < imp->symbols.size(); i++)
@@ -3504,6 +3627,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    y_transpile_globals = transpiled_interp.env;\n";
 	ss << "    transpiled_vm.globals = y_transpile_globals;\n";
 	ss << "    transpiled_vm.methodResolver = [&](MethodCallExpr *m) { return transpiled_interp.Resolve_methods(m); };\n";
+	ss << "    transpiled_vm.importResolver = [&](std::string l, std::vector<std::string> sy, std::shared_ptr<Env> te) { transpiled_interp.resolveImport(l, sy, te); };\n";
 	ss << "    std::shared_ptr<Env> current_env = y_transpile_globals;\n\n";
 
 	ss << userFunctionRegistrations << "\n";

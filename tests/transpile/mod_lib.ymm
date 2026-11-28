@@ -1,0 +1,8 @@
+~ helper module for mod_imports.ymm (also a valid program on its own)
+let counter = 0
+let const PI = 3
+define function hello(n): { return "hi " + n }
+define function bump(): {
+   counter = counter + 1
+   return counter
+}

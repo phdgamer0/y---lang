@@ -394,6 +394,10 @@ inline Value __y_get(const std::shared_ptr<Env>& env, const std::string& name) {
 }
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
+    if (var.isConst && !var.alias && v.type != ValueType::REFERENCE && transpiled_vm.globals) { // a global const names itself in the VM's message
+        auto g = transpiled_vm.globals->vars.find(name);
+        if (g != transpiled_vm.globals->vars.end() && &g->second == &var) throw ConstError("Cannot assign to const variable '" + name + "'", 0, 0);
+    }
     if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); return; }
     __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
 }
@@ -1344,6 +1348,26 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
     return result;
 }
 
+// runs the chunk of an `import` statement (compiled by the transpiler) on the global scope
+inline void __y_run_import(Chunk &c) { transpiled_vm.run(c); }
+
+// `for k, v in x` of a comprehension: the (key, value) pairs as tuples, read back with __y_tuple_at
+inline std::vector<Value> __y_iter_pairs(const Value &x) {
+    std::vector<Value> out;
+    __YLoop lp(x, 0u, true, 0u);
+    long long i = 0;
+    for (; lp.next(i); i++) out.push_back(Value::Tuple({lp.v[0], lp.v[1]}));
+    return out;
+}
+inline Value __y_tuple_at(const Value &t, size_t i) { return static_cast<TupleObject *>(t.ref.get())->elements[i]; }
+
+// a user function as a value: a native that prints as <function name>
+inline Value __y_named_native(const char *name, NativeFunc f) {
+    Value v = Value::Native(f);
+    static_cast<NativeFunctionObject *>(v.ref.get())->name = name;
+    return v;
+}
+
 // ===================== Classes and objects =====================
 // A transpiled class is the VM's own ClassObject (instances, MRO, access tables, static fields, magic methods all live
 // in libylang_core). Its methods are C++ functions wrapped as FunctionObjects whose chunk only calls the C++ body, so
@@ -1553,6 +1577,11 @@ inline bool __y_field_ok(ClassObject *cls, const std::string &name, ClassObject 
     return true;
 }
 inline Value __y_get_prop(__YOp &op, const Value &obj) {
+    if (obj.type == ValueType::DICT && op.op == OpCode::OP_GET_PROPERTY) { // `module.name`: the op's parameter copy would lose the module link
+        auto *d = static_cast<DictObject *>(obj.ref.get());
+        Value key = Value::String(op.name);
+        if (d->isModule && d->items.count(key)) { d->refreshModule(key); Value r = d->items[key]; if (obj.isConst) r.isConst = true; return r; }
+    }
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_GET_PROPERTY && !(op.name[0] == '_' && op.name[1] == '_')) {
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         auto it = inst->fields.find(op.name);
@@ -1566,6 +1595,8 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
 }
 inline Value __y_op2(__YOp &op, const Value &a, const Value &b) { return op(a, b); }
 inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
+    if (obj.type == ValueType::DICT && obj.isConst && op.op == OpCode::OP_SET_PROPERTY) // the op's parameter copy would drop the const flag
+        throw ConstError("Cannot change property '" + op.name + "' of a const object", op.line, op.col);
     if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
         val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) { // a plain assignment `o.f = v`
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
@@ -1589,6 +1620,11 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
 // obj.name(args): objects, classes and super() go to the VM's OP_INVOKE; everything else keeps the built-in method path
 inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
     const Value &o = (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) ? *obj.get_ptr_safe() : obj;
+    if (o.type == ValueType::DICT && static_cast<DictObject *>(o.ref.get())->isModule) { // `module.f(...)`: a member (function, class) the module's own VM code defined
+        auto &members = static_cast<DictObject *>(o.ref.get())->items;
+        auto member = members.find(Value::String(op.name));
+        if (member != members.end()) return __y_call(member->second, args);
+    }
     bool viaVm = o.type == ValueType::INSTANCE || o.type == ValueType::SUPER;
     if (o.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
         auto *cls = static_cast<ClassObject *>(o.ref.get());
