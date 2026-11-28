@@ -2222,6 +2222,15 @@ void DictRefObject::checkStore(const Value &v, int l, int c) {
 	if (dict && get_ptr() != deadRefTarget())
 		checkDictWrite(Value::FromExisting(dict, ValueType::DICT), key, v, l, c);
 }
+// storing a reference into the very place it refers to (`x = @x`) would make a loop that every reader then follows forever
+void checkRefLoop(const Value &nv, const Value *dst, int line, int col) {
+	const Value *t = &nv;
+	for (int i = 0; i < 64 && t && t->type == ValueType::REFERENCE; i++) {
+		t = t->get_ptr_safe();
+		if (t == dst)
+			throw RuntimeError("A reference cannot refer to the place it is stored in", line, col);
+	}
+}
 // a write through a reference value (`@xs[i]`, `@d[k]`): the element type of a typed collection still applies
 void checkRefWrite(const Value &ref, const Value &v, int line, int col) {
 	if (ref.type == ValueType::REFERENCE && ref.ref)

@@ -511,6 +511,7 @@ void VM::run(Chunk &chunk) {
 	auto storeLocal = [&](Value &slotVal) {
 		Value newVal = stack.back();
 		if (newVal.type == ValueType::REFERENCE) {
+			checkRefLoop(newVal, &slotVal, line, col);
 			bool wasConst = slotVal.isConst;
 			bool wasLocked = slotVal.isLocked;
 			slotVal = newVal;
@@ -1102,6 +1103,8 @@ void VM::run(Chunk &chunk) {
 								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
 									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
 							}
+							if (val.type == ValueType::REFERENCE)
+								checkRefLoop(val, &instance->fields[name], line, col);
 							instance->fields[name] = val;
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
@@ -3164,6 +3167,7 @@ void VM::run(Chunk &chunk) {
 						Var &v = globals->lookup(name);
 						if (v.value.type == ValueType::CLASS && !v.alias) // its instances point at it
 							throw NameError("Cannot reassign class '" + name + "'", line, col);
+						checkRefLoop(val, &v.value, line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
 							bool c = v.value.isConst, l = v.value.isLocked;
@@ -3779,6 +3783,7 @@ void VM::run(Chunk &chunk) {
 									throw IndexError("List assignment index out of range",
 										line, col);
 								checkElementWrite(base, val, line, col);
+								checkRefLoop(val, &list->elements[idx], line, col);
 								list->elements[idx] = val;
 							} else if (base.type == ValueType::DICT) {
 								auto *dict = static_cast<DictObject *>(base.ref.get());
@@ -3788,6 +3793,8 @@ void VM::run(Chunk &chunk) {
 									index.isConst = true;
 								}
 								checkDictWrite(base, index, val, line, col);
+								if (auto it = dict->items.find(index); it != dict->items.end())
+									checkRefLoop(val, &it->second, line, col);
 								dict->items[index] = val;
 							} else if (base.type == ValueType::STRING) {
 								auto *str = static_cast<StringObject *>(base.ref.get());
