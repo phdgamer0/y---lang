@@ -5,6 +5,7 @@
 #include "ast.hpp"
 #include "objects.hpp"
 #include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -167,6 +168,7 @@ struct CppTranspiler {
 	std::string classOwner = "nullptr"; // C++ expression: the ClassObject* variable of the class being emitted
 	int methodDepth = 0;					// funcDepth inside the method body; a lambda in it is deeper and has no class
 	int opCounter = 0;
+	std::set<std::string> lateBound; // user functions the program also assigns / binds by name: never called directly
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
