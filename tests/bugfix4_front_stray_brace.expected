@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: Unmatched '}': no block is open here; remove it
+ --> bugfix4_front_stray_brace.Y:4:2
+  |
+4 | }}
+  |  ^ found '}'
+
+error: could not compile bugfix4_front_stray_brace.Y (1 error)
+rc=1

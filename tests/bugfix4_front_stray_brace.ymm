@@ -1,0 +1,4 @@
+~ no-compile
+define function main(): {
+   println(1)
+}}

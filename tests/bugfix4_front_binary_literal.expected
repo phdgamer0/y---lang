@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: invalid digit '2' in number literal '0b'
+ --> bugfix4_front_binary_literal.Y:2:39
+  |
+2 | define function main(): { println(0b102) }
+  |                                   ^^^^^
+  = help: a binary literal uses only 0 and 1
+
+error: could not compile bugfix4_front_binary_literal.Y (1 error)
+rc=1

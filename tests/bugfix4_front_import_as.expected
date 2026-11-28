@@ -1,0 +1,9 @@
+error[E0008 SyntaxError]: 'as' is not part of the import syntax: a module cannot be renamed
+ --> bugfix4_front_import_as.Y:2:13
+  |
+2 | import Math as M
+  |             ^^
+  = help: import it as it is (`import Math`, `import "file.Y"`) or pick names with `import Sin from Math`
+
+error: could not compile bugfix4_front_import_as.Y (1 error)
+rc=1

@@ -1,0 +1,2 @@
+~ no-compile
+define function main(): { println(f"{1 ~ 2}") }

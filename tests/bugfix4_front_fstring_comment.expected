@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: '~' starts a comment and cannot be used inside an f-string field
+ --> bugfix4_front_fstring_comment.Y:2:40
+  |
+2 | define function main(): { println(f"{1 ~ 2}") }
+  |                                        ^
+
+error: could not compile bugfix4_front_fstring_comment.Y (1 error)
+rc=1
