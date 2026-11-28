@@ -47,17 +47,71 @@ No `__YFrame` cost per iteration (it is per call). The VM's loop is a tight byte
 
 ## Numbers (-O3, loaded machine, load average 14 to 18 so times are noisy)
 
-See the table at the end (filled in from `scripts/transpile_bench.sh`).
+`scripts/transpile_bench.sh` (VM s / native s at -O3 / native:VM). Machine shared with other jobs, load average 10 to 15,
+so each figure is good to about +-30%. Output of every native binary equals the VM's (`same`).
+
+| program | before VM | before native | before ratio | after VM | after native | after ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| comprehension | 0.25 | 0.46 | 1.82 | 0.33 | 0.08 | 0.25 |
+| dict_insert_lookup | 0.76 | 0.51 | 0.66 | 0.63 | 0.44 | 0.69 |
+| fib_typed (n=35) | 5.43 | 0.25 | 0.05 | 5.64 | 0.18 | 0.03 |
+| fib_untyped (n=32) | 1.32 | 0.19 | 0.14 | 1.48 | 0.21 | 0.14 |
+| float_loop | 2.35 | cpp_error | - | 2.32 | 0.02 | 0.01 |
+| list_build_sum | 0.94 | 1.04 | 1.10 | 0.91 | 0.18 | 0.20 |
+| loop_sum_untyped | 1.63 | 1.76 | 1.07 | 1.10 | 0.13 | 0.12 |
+| loop_sum (3e7) | 5.81 | 8.89 | 1.53 | 8.53 | 0.06 | 0.01 |
+| method_calls | 0.83 | 0.56 | 0.67 | 0.69 | 0.31 | 0.45 |
+| nested_loops | 2.12 | 1.97 | 0.93 | 2.49 | 0.32 | 0.13 |
+| prime_sieve | 1.30 | 1.99 | 1.53 | 1.22 | 0.66 | 0.54 |
+| string_build | 8.12 | 11.26 | 1.39 | 5.35 | 0.09 | 0.02 |
+| while_loop | 5.71 | 4.99 | 0.87 | 5.51 | 0.03 | 0.01 |
+
+(`float_loop` did not compile before: `Value + double`, an old bug that the native typed local removes.)
+
+Honest distance from hand-written C++ (only loop_sum, fib and the 2e7 while loop have a hand-written figure from the task
+statement or an obvious bound; the rest are not measured against C++):
+- loop_sum 0.06 s native vs 0.08 s hand-written for 1e8 iterations in the task's figure (here 3e7 iterations): this loop is now
+  genuinely unboxed (`long long`, one checked add, one modulo).
+- while_loop, float_loop, nested_loops, loop_sum_untyped: unboxed ints/doubles when typed (`: int`), boxed `Value` (cheap int
+  fast paths, still a `Value` copy per statement) when untyped (loop_sum_untyped 0.13 s for 1e7 = about 13 ns per iteration, an
+  order of magnitude over C++).
+- fib_typed 0.18 s vs 0.02 s hand-written: still the `__YFrame` (20,000 call limit, stack check) per call and the checked
+  `Value` return-type path of `fib(n-1) + fib(n-2)`.
+- fib_untyped, method_calls, dict_insert_lookup, list_build_sum, comprehension, prime_sieve: still boxed `Value`s everywhere
+  (arguments, list elements, dict keys); only the loop machinery, `length`, `append`, string ops and variable access were made
+  cheap. They are between 0.2 and 0.7 of the VM, not "native speed".
+
+Corpus (3,864 files, same checker, -O0), by emitted C++: `--emit-cpp` of every program with the old and the new transpiler:
+1,450 programs have different C++. Those 1,450 were run with both builds, program by program: no program left `pass`
+(the differences in the first runs were all load flakes: VM output "not deterministic", empty `transpile failed` on parser
+errors that never reach the transpiler; each re-run alone passes). Fixed on the way: ch02/gcinst, ch02/gc3big (timeout), ch02/lock_big2,
+ch13/random_range, ch01/p6/chain_dot, ch15/typed. Full run at the end (one run, machine loaded): pass 3,333 of which 8 flaked
+programs pass when run alone (3,341) and 24 of the 377 non-pass ones that flaked pass on a re-run (see below): pass about 3,365
+against 3,359 at the start; runtime_diff 209, cpp_error 47, unsupported 125, native_crash 4, timeout 1, vm_skip about 90.
 
 ## Not done
 
-- Goal 7 (unboxed `std::vector<long long>` lists): not implemented. Reasons: a local list is a `Value` that most programs hand to
+- Goal 7 detail (unboxed `std::vector<long long>` lists): not implemented. Reasons: a local list is a `Value` that most programs hand to
   `println`, to untyped functions, to `length`/index helpers that take `Value`, store in other collections or alias with `@`, so
   the "never escapes" proof would fire on very few corpus programs and every escape needs a conversion point that keeps list
   identity (a VM list is shared by reference: `let b = a` copies, but `f(xs)` and `ys.append(xs)` do not alias the way a value
   `vector` would). Measured cost of the boxed list today: see `list_build_sum`, `comprehension`, `prime_sieve` below.
-- Per-corpus counts of why locals stay `ENV` (`YMM_TP_STATS=1 ymm --emit-cpp prog.ymm` prints one `TPSTAT` line per local):
-  see the end of this file.
+- Reducing the `ENV` locals further (counts below).
+
+## Locals of the corpus (`YMM_TP_STATS=1 ymm --emit-cpp prog.ymm` prints one `TPSTAT` line per local)
+
+12,433 locals (params, lets, loop variables, in functions and methods): 5,310 + 4,204 boxed `VALUE` (params and lets that stay a C++
+`Value`), 1,130 `NATIVE` (888 + 242 params; 119 of them range-loop variables), 84 `CONST`, 1,586 `ENV` (13%):
+- 682 `program has delete or __destruct__` (design of the classes package: every local lives in an Env so destructors run in
+  order). Not touched.
+- 585 `escapes`: called by name (a local lambda), `@x` reference argument, comprehension variable names, `-> ref` returns, `let r = f(@x)`.
+- 242 declared collection/class type or `@`/variadic parameter (kept in the Env for the type checks).
+- 58 locked `Value` (`let x: float = f(...)` whose type cannot be proved), 6 typed/locked with a native type that did not match.
+Biggest reducible one: typed lets whose initialiser is an untyped call or a `Value`: they could be `Value` locals with an
+`enforceType` on each store instead of `ENV`.
+
+## Goal 7 (unboxed lists): not done
+
 - Calls to untyped user functions still pass and return `Value`.
 
 ## VM findings (not changed)
