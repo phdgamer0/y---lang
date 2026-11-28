@@ -1,0 +1,811 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>13.3 Importing your own files - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="133-importing-your-own-files"><a class="header" href="#133-importing-your-own-files">13.3 Importing your own files</a></h2>
+<p>A program that grows past a few hundred lines is easier to read when it is split into files. In y– a file ending in <code>.ymm</code> can be imported by another file. The imported file is called a <strong>module</strong> just like the standard ones, and the same four import forms apply, with the file name written as a string.</p>
+<h3 id="1331-a-first-module"><a class="header" href="#1331-a-first-module">13.3.1 A first module</a></h3>
+<p>Here is a small module. It has a constant, a variable, two functions and a class. Save it as <code>geometry.ymm</code>:</p>
+<pre><code class="language-ymm">import Math
+
+let const SIDES = 4
+let counter = 0
+
+define function area(w, h): {
+   return w * h
+}
+
+define function circle_area(r): {
+   return Math.PI * r * r
+}
+
+define class Point: {
+   #public:
+      define function __construct__(x, y): {
+         let self.x = x
+         let self.y = y
+      }
+      define function norm(): {
+         return Math.Sqrt(self.x * self.x + self.y * self.y)
+      }
+   #private:
+   #protected:
+}
+</code></pre>
+<p>A module file follows the same rules as a program: only declarations at the top level. The difference is that a module does not need a <code>main</code>. If you run <code>ymm geometry.ymm</code> directly you get an error about the missing <code>main</code>, but importing it is fine.</p>
+<p>A note on <code>const</code>. At the top level of a file you must write <code>let const SIDES = 4</code>, as in Chapter 4. A bare <code>const SIDES = 4</code> is a syntax error at the top level.</p>
+<p>Now a program that imports the whole file:</p>
+<pre><code class="language-ymm">import "geometry.ymm"
+
+define function main(): {
+   println(typeof(geometry))
+   println(geometry["SIDES"])
+   let f = geometry["area"]
+   println(f(3, 4))
+   println(geometry.keys())
+}
+</code></pre>
+<pre><code class="language-text">dictionary
+4
+12
+["Math", "SIDES", "counter", "area", "Point", "circle_area"]
+</code></pre>
+<p>Three facts are visible here.</p>
+<p>First, the name that <code>import "geometry.ymm"</code> creates is the file name without its directory and without the <code>.ymm</code> ending: <code>geometry</code>. If you import <code>"sub/util.ymm"</code> you get the name <code>util</code>.</p>
+<p>Second, the value is a <strong>dictionary</strong> (the type name printed is <code>dictionary</code>). Its keys are the names of everything the file declared at its top level, as strings: the imported <code>Math</code>, the constant, the variable, both functions and the class. The order of the keys is not something to rely on.</p>
+<p>Third, because it is a dictionary, you can index it with a string, as <code>geometry["SIDES"]</code> does. You can also write <code>geometry.area(3, 4)</code> with a dot:</p>
+<pre><code class="language-ymm">import "geometry.ymm"
+
+define function main(): {
+   println(geometry.area(3, 4))
+}
+</code></pre>
+<pre><code class="language-text">12
+</code></pre>
+<p>The dot form works for classes too. <code>shape.Box(3, 4)</code> looks up <code>Box</code> in the dictionary and calls it:</p>
+<pre><code class="language-ymm">import "shape.ymm"
+
+define function main(): {
+   let b = shape.Box(3, 4)
+   println(b.area(), typeof(b))
+}
+</code></pre>
+<pre><code class="language-text">12 instance
+</code></pre>
+<p>This needs the file <code>shape.ymm</code>, which is:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(w, h): {
+         let self.w = w
+         let self.h = h
+      }
+      define function area(): { return self.w * self.h }
+   #private:
+   #protected:
+}
+</code></pre>
+<p>So a file import gives you functions and classes alike, whichever of the three forms you choose. The next form brings a class into your program under its own name.</p>
+<h3 id="1332-importing-named-members-from-a-file"><a class="header" href="#1332-importing-named-members-from-a-file">13.3.2 Importing named members from a file</a></h3>
+<p><code>import Box from "shape.ymm"</code> brings the class itself into your program:</p>
+<pre><code class="language-ymm">import Box from "shape.ymm"
+
+define function main(): {
+   let b = Box(3, 4)
+   println(b.area(), typeof(b))
+}
+</code></pre>
+<pre><code class="language-text">12 instance
+</code></pre>
+<p>An imported class is a type like any class of your own (Chapter 9, Classes and Objects): you can use its name in a type annotation, and a value of another type is refused:</p>
+<pre><code class="language-ymm">import Box from "shape.ymm"
+
+define function area_of(b: Box): {
+   return b.area()
+}
+
+define function main(): {
+   let b: Box = Box(2, 5)
+   println(area_of(b))
+   try: { area_of(7) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">10
+Type mismatch for 'b': expected Box, got int()
+</code></pre>
+<p>You can list several names, as with standard modules. A name that the file does not declare is an <code>InvalidImportError</code>:</p>
+<pre><code class="language-ymm">import Nope from "geometry.ymm"
+
+define function main(): {
+   println(Nope)
+}
+</code></pre>
+<pre><code class="language-text">error[E0043 InvalidImportError]: Module 'geometry.ymm' does not export 'Nope'
+ --&gt; import_missing.ymm:1
+  |
+1 | import Nope from "geometry.ymm"
+  | ^^^^^^
+  = note: InvalidImportError (code -3200300): an import statement names something that is not there
+
+Program crashed: error code -3200300, process exit status 1
+</code></pre>
+<p>Look at the first line of that error: it names the file and the member (<code>Module 'geometry.ymm' does not export 'Nope'</code>), and the source line shown is your import. Errors that occur inside the imported file are reported against that file; see section 13.3.8.</p>
+<h3 id="1333-importing-everything-from-a-file"><a class="header" href="#1333-importing-everything-from-a-file">13.3.3 Importing everything from a file</a></h3>
+<p><code>import * from "geometry.ymm"</code> copies every top-level name of the file into your program:</p>
+<pre><code class="language-ymm">import * from "geometry.ymm"
+
+define function main(): {
+   println(area(2, 5), SIDES)
+   let p = Point(3, 4)
+   println(p.norm())
+}
+</code></pre>
+<pre><code class="language-text">10 4
+5.0
+</code></pre>
+<p>Look at <code>p.norm()</code>. The <code>Point</code> class calls <code>Math.Sqrt</code>, and <code>Math</code> was imported by <code>geometry.ymm</code>, not by this program. The method finds <code>Math</code> in its own file. The next section explains how.</p>
+<h3 id="1334-how-module-scope-works"><a class="header" href="#1334-how-module-scope-works">13.3.4 How module scope works</a></h3>
+<p>Every <code>.ymm</code> file has its own <strong>global scope</strong>: its own table of top-level functions, classes, variables and imports. When <code>ymm</code> loads a module it creates a fresh table, runs the file’s top-level declarations into it, and remembers that table. Each function and class method defined in the file remembers which table it belongs to. When one of them runs, it looks up names in this order: its own locals, the globals of <strong>its file</strong>, then the built-in functions.</p>
+<p>Three things follow, and each is worth seeing run.</p>
+<p><strong>A module function sees its own file.</strong> <code>circle_area</code> uses <code>Math</code>, which only <code>geometry.ymm</code> imports. Importing just the function is enough:</p>
+<pre><code class="language-ymm">import area, circle_area from "geometry.ymm"
+
+define function main(): {
+   println(area(3, 4))
+   println(circle_area(1))
+}
+</code></pre>
+<pre><code class="language-text">12
+3.141592653589793
+</code></pre>
+<p>The same holds for sibling functions. <code>twice</code> calls <code>helper</code>, and the program that imports <code>twice</code> never has to import <code>helper</code>:</p>
+<pre><code class="language-ymm">let count = 10
+
+define function bump(): {
+   count += 1
+   return count
+}
+
+define function helper(): {
+   return "helper"
+}
+
+define function twice(): {
+   return helper() + helper()
+}
+
+define function peek(): {
+   return count
+}
+</code></pre>
+<pre><code class="language-ymm">import twice from "counter.ymm"
+
+define function main(): {
+   println(twice())
+}
+</code></pre>
+<pre><code class="language-text">helperhelper
+</code></pre>
+<p><strong>A module function does not see your program.</strong> The reverse direction is closed. <code>leaky.ymm</code> contains a function that uses a name, <code>prefix</code>, which it never defines:</p>
+<pre><code class="language-ymm">define function greet(name): {
+   return prefix + ", " + name
+}
+</code></pre>
+<p>A program can define <code>prefix</code> in its own globals, but the function still does not find it. It looks in <code>leaky.ymm</code>:</p>
+<pre><code class="language-ymm">import greet from "leaky.ymm"
+
+let prefix = "Hello"
+
+define function main(): {
+   println(prefix)
+   println(greet("Ada"))
+}
+</code></pre>
+<pre><code class="language-text">Hello
+error[E0013 NameError]: Undefined variable 'prefix'
+ --&gt; leaky.ymm:2:11  in greet()
+  |
+2 |    return prefix + ", " + name
+  |           ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let prefix = ...
+  = called from:
+      main() at scope_leaky.ymm:7:12
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The error names <code>leaky.ymm</code> and line 2, the line of the function, and the “called from” trace names the call in your program. To give a module function a value, pass it as an argument.</p>
+<p><strong>Module variables belong to the module.</strong> <code>counter.ymm</code> has a module-level <code>let count = 10</code>, and its functions change it. A program that has its own <code>count</code> has a different variable with the same name:</p>
+<pre><code class="language-ymm">import peek, bump from "counter.ymm"
+
+let count = 100
+
+define function main(): {
+   println(peek())
+   println(bump())
+   println(bump())
+   println(peek())
+   println(count)
+}
+</code></pre>
+<pre><code class="language-text">10
+11
+12
+12
+100
+</code></pre>
+<p><code>peek</code> reads the module’s <code>count</code>, which starts at 10. <code>bump</code> changes it to 11 and then 12. The program’s <code>count</code> stays at 100 throughout. The module’s state lives as long as the program runs and is shared by everything that imports the file, however it imports it:</p>
+<pre><code class="language-ymm">import bump from "counter.ymm"
+import "counter.ymm"
+
+define function main(): {
+   println(bump())
+   println(counter.bump())
+   println(counter.peek())
+}
+</code></pre>
+<pre><code class="language-text">11
+12
+12
+</code></pre>
+<p>Both <code>bump</code> calls change the same <code>count</code>, so the three results are 11, 12 and 12. The file was loaded once (section 13.3.7).</p>
+<p>This is the late binding of Chapter 2 with one addition: a function does not capture the local variables of the place where it was written (there are no closures), but it does belong to a file, and the globals of that file are its globals. Nested functions and lambdas inside a module function follow the same rule.</p>
+<p><strong>A module name reads the module’s current value; a star import gives copies.</strong> <code>counter.count</code> and <code>counter["count"]</code> ask the module each time. The names from <code>import * from "counter.ymm"</code> are filled once, when the import runs. Calling <code>bump</code> afterwards changes the module’s <code>count</code>, not a star-imported copy:</p>
+<pre><code class="language-ymm">import "counter.ymm"
+
+define function main(): {
+   counter.bump()
+   counter.bump()
+   println(counter.peek())
+   println(counter["count"])
+}
+</code></pre>
+<pre><code class="language-text">12
+12
+</code></pre>
+<p><code>peek()</code> and <code>counter["count"]</code> both see the module’s current value, 12. A star import is different for plain values:</p>
+<pre><code class="language-ymm">import * from "counter.ymm"
+
+define function main(): {
+   println(bump(), bump())
+   println(count)
+   count += 5
+   println(count, peek())
+}
+</code></pre>
+<pre><code class="language-text">11 12
+10
+15 12
+</code></pre>
+<p>After the two bumps <code>peek()</code> would say 12, but <code>count</code> in this program is still the copy it received, 10. Adding 5 to the copy does not touch the module. Functions and classes are not copies in the same sense: they carry their module with them, so they always work on the module’s real state.</p>
+<p>The program’s own names never leak into the module, and the module’s names enter your program only when you import them. A program can even define a name that a module uses internally, without disturbing it:</p>
+<pre><code class="language-ymm">import circle_area from "geometry.ymm"
+
+let Math = "mine"
+
+define function main(): {
+   println(Math)
+   println(circle_area(1))
+}
+</code></pre>
+<pre><code class="language-text">mine
+3.141592653589793
+</code></pre>
+<p><code>geometry.ymm</code> has its own <code>Math</code>, so <code>circle_area</code> is not affected by the string in this program.</p>
+<h3 id="1335-practical-rules-for-writing-modules"><a class="header" href="#1335-practical-rules-for-writing-modules">13.3.5 Practical rules for writing modules</a></h3>
+<ol>
+<li><strong>Put everything a module function needs inside the module.</strong> Imports, constants, helper functions and state at the top of the file are all visible to its functions, whoever imports them.</li>
+<li><strong>Pass values in; do not expect to read the caller’s variables.</strong> A module function cannot see the importing program’s globals (13.3.4).</li>
+<li><strong>Use module variables for state that belongs to the module</strong>, such as a counter, a cache or a settings table, and expose it through functions. Do not hand out the variable itself: an importer gets a copy.</li>
+<li><strong>Import only what you need.</strong> Because every function carries its own file, a named import (<code>import area from "geometry.ymm"</code>) is always enough. A star import is convenient but copies every name, and it cannot replace a name your program already has.</li>
+<li><strong>Keep your own names distinct from the module’s</strong> when you star-import. If a name already exists in your program, your name wins and the module’s version is not copied.</li>
+</ol>
+<p>Rule 5 can be checked. This program defines <code>helper</code> before importing the star:</p>
+<pre><code class="language-ymm">define function helper(): {
+   return "mine"
+}
+
+import * from "counter.ymm"
+
+define function main(): {
+   println(helper())
+   println(twice())
+}
+</code></pre>
+<pre><code class="language-text">mine
+helperhelper
+</code></pre>
+<p>The program’s own <code>helper</code> is what <code>main</code> sees. The module’s <code>twice</code> keeps using the module’s <code>helper</code>, so the two coexist.</p>
+<p>Constants keep their protection when they cross the file boundary. <code>geometry.ymm</code> declares <code>let const SIDES = 4</code>; a program that star-imports it cannot assign to <code>SIDES</code>:</p>
+<pre><code class="language-ymm">import * from "geometry.ymm"
+
+define function main(): {
+   println(SIDES)
+   SIDES = 5
+}
+</code></pre>
+<pre><code class="language-text">4
+error[E0027 ConstError]: Cannot assign to const variable 'SIDES'
+ --&gt; scope_const_star.ymm:5:4  in main()
+  |
+5 |    SIDES = 5
+  |    ^^^^^
+  = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+</code></pre>
+<p>The same protection holds for a named import (<code>import SIDES from "geometry.ymm"</code>) and for the dictionary form. The name <code>geometry</code> is const, and so is the dictionary it holds:</p>
+<pre><code class="language-ymm">import "geometry.ymm"
+
+define function main(): {
+   println(typeof(geometry))
+   try: { geometry = 5 } catch ConstError as e do: { println(e.message) }
+   try: { geometry["SIDES"] = 9 } catch ConstError as e do: { println(e.message) }
+   try: { geometry.extra = 9 } catch ConstError as e do: { println(e.message) }
+   println(geometry.SIDES)
+}
+</code></pre>
+<pre><code class="language-text">dictionary
+Cannot assign to const variable 'geometry'
+Cannot modify a const value
+Cannot change property 'extra' of a const object
+4
+</code></pre>
+<p>Nothing a program does to the imported names can reach back into the module. To change a module’s state, call one of its functions.</p>
+<p>This holds for the contents of a module’s list or dictionary as well. A module that keeps a list of notes:</p>
+<pre><code class="language-ymm">let notes = []
+
+define function add(text): {
+   notes.append(text)
+   return length(notes)
+}
+</code></pre>
+<p>lets you read the list through the module name, but not change it there. Only its own function can:</p>
+<pre><code class="language-ymm">import "notebook.ymm"
+
+define function main(): {
+   println(notebook.add("first"), notebook.add("second"))
+   println(notebook.notes)
+   try: { notebook.notes.append("third") } catch ConstError as e do: { println(e.message) }
+   println(length(notebook.notes))
+}
+</code></pre>
+<pre><code class="language-text">1 2
+["first", "second"]
+Cannot call mutating method 'append' on const object
+2
+</code></pre>
+<h3 id="1336-where-y-looks-for-the-file"><a class="header" href="#1336-where-y-looks-for-the-file">13.3.6 Where y– looks for the file</a></h3>
+<p>The path in the import string is tried first <strong>relative to the current working directory of the process</strong>, which is the directory you ran <code>ymm</code> from. If no file is found there and the importing file is itself a module, the path is tried again relative to the directory of that module. A module is never looked up anywhere else: there is no search list of directories, and no <code>.ymm</code> is appended for you.</p>
+<p>For the main program the working directory is the only base. A program that imports <code>"geometry.ymm"</code> works when you run it from the folder that contains <code>geometry.ymm</code>, and fails from anywhere else:</p>
+<pre><code class="language-ymm">import Point from "geometry.ymm"
+
+define function main(): {
+   println(Point(1, 2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Module file not found: geometry.ymm
+ --&gt; cwd_dependent.ymm:1
+  |
+1 | import Point from "geometry.ymm"
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: the path is relative to the directory the program is run from
+
+Program crashed: error code -3200100, process exit status 1
+</code></pre>
+<p>This was run from <code>/tmp</code> with the full path of the script. The error carries a help line naming the rule. The same script works from its own folder.</p>
+<p>The second rule lets a module that lives in a subfolder import its neighbours by their short names. If <code>sub/user.ymm</code> contains <code>import shout from "util.ymm"</code>, the path <code>util.ymm</code> is not found in the working directory, so <code>ymm</code> tries <code>sub/util.ymm</code>:</p>
+<pre><code class="language-ymm">define function shout(s): {
+   return s.upper() + "!"
+}
+</code></pre>
+<pre><code class="language-ymm">import shout from "util.ymm"
+
+define function loud(): {
+   return shout("x")
+}
+</code></pre>
+<pre><code class="language-ymm">import loud from "sub/user.ymm"
+
+define function main(): {
+   println(loud())
+}
+</code></pre>
+<pre><code class="language-text">X!
+</code></pre>
+<p>The working directory is tried first, so a file with the same name in the working directory shadows the neighbour. If you want a module to be independent of where it is imported from, give the path as seen from the working directory in every file (<code>"sub/util.ymm"</code>), or keep the project flat.</p>
+<p>Leaving out the <code>.ymm</code> ending changes the meaning of the string. A string that does not end in <code>.ymm</code> is treated as the name of a standard module, so <code>import "pure"</code> asks for a standard module called <code>pure</code> and fails with a hint:</p>
+<pre><code class="language-ymm">import "pure"
+
+define function main(): {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Unknown module 'pure'
+ --&gt; no_extension.ymm:1
+  |
+1 | import "pure"
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: to import a file, name it with its extension: import "pure.ymm"
+
+Program crashed: error code -3200100, process exit status 1
+</code></pre>
+<p>An absolute path such as <code>"/home/me/lib/tools.ymm"</code> also works, and then the module name is still the bare file name, <code>tools</code>.</p>
+<p>A missing file is a <code>ModuleNotFoundError</code>, which you can catch, and a misspelt standard module comes with a suggestion:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      import Mth
+   } catch ImportError as e do: {
+      println(e.message, e.code)
+   }
+   try: {
+      import tool from "nothere.ymm"
+   } catch ModuleNotFoundError as e do: {
+      println(e.message, e.code)
+   }
+}
+</code></pre>
+<pre><code class="language-text">Unknown module 'Mth' -3200100
+Module file not found: nothere.ymm -3200100
+</code></pre>
+<p>Without the <code>try</code>, <code>import Mth</code> at the top of a file ends the program with <code>help: did you mean 'Math'?</code> (section 13.1.2).</p>
+<h3 id="1337-loading-happens-once"><a class="header" href="#1337-loading-happens-once">13.3.7 Loading happens once</a></h3>
+<p>The first time a program imports a file, y– reads it, compiles it and runs its top-level declarations. The module is remembered by its absolute path. A second import of the same file, from anywhere in the program, reuses it, and with it the module’s variables. You can import <code>"util.ymm"</code> from three different files and the file is read once.</p>
+<pre><code class="language-ymm">import shout from "sub/util.ymm"
+import "sub/util.ymm"
+
+define function main(): {
+   println(shout("hi"), util.shout("yo"))
+}
+</code></pre>
+<pre><code class="language-text">HI! YO!
+</code></pre>
+<p>Both forms refer to the same module and work side by side. A module can contain only declarations, so loading it never prints anything; it defines functions, classes and variables, and the right-hand side of a top-level <code>let</code> runs once at that moment.</p>
+<p><strong>Circular imports.</strong> If <code>even.ymm</code> imports <code>odd.ymm</code> and <code>odd.ymm</code> imports <code>even.ymm</code>, neither can finish loading before the other. <code>ymm</code> detects this and raises <code>CircularImportError</code>:</p>
+<pre><code class="language-ymm">import is_odd from "odd.ymm"
+
+define function is_even(n): {
+   if n === 0: return true
+   return is_odd(n - 1)
+}
+</code></pre>
+<pre><code class="language-ymm">import is_even from "even.ymm"
+
+define function is_odd(n): {
+   if n === 0: return false
+   return is_even(n - 1)
+}
+</code></pre>
+<pre><code class="language-ymm">import is_even from "even.ymm"
+
+define function main(): {
+   println(is_even(4))
+}
+</code></pre>
+<pre><code class="language-text">error[E0042 CircularImportError]: Circular import detected: even.ymm
+ --&gt; odd.ymm:1
+  |
+1 | import is_even from "even.ymm"
+  | ^^^^^^
+  = note: CircularImportError (code -3200200): modules import each other in a cycle
+  = help: a module cannot import (directly or through others) a module that is still being loaded
+  = called from:
+      &lt;top level&gt; at even.ymm:1
+      &lt;top level&gt; at cycle_main.ymm:1
+
+Program crashed: error code -3200200, process exit status 1
+</code></pre>
+<p>The error is reported on the import that closes the circle, in <code>odd.ymm</code>, and names the file it tried to load again. It is an ordinary error, so you can catch it with <code>catch CircularImportError</code>, but the real fix is design. Move whatever both files need into a third file that imports neither, or pass the function as an argument instead of importing it.</p>
+<h3 id="1338-errors-inside-imported-code"><a class="header" href="#1338-errors-inside-imported-code">13.3.8 Errors inside imported code</a></h3>
+<p>An error that happens while a module loads, or inside a module function later, is reported against the module’s file and line, with the source line of that file. A syntax error in the module:</p>
+<pre><code class="language-ymm">const LIMIT = 4
+
+define function double(x): {
+   return x * 2
+}
+</code></pre>
+<pre><code class="language-ymm">import double from "badconst.ymm"
+
+define function main(): {
+   println(double(2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main() (a global constant is written 'let const NAME = value')
+ --&gt; badconst.ymm:1:1
+  |
+1 | const LIMIT = 4
+  | ^^^^^ found 'const'
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+
+Program crashed: error code -2000100, process exit status 1
+</code></pre>
+<p>The location is <code>badconst.ymm:1:1</code>, and the help text tells you the right spelling for a global constant. The same is true at run time. Here is a module with a function that fails two calls deep:</p>
+<pre><code class="language-ymm">let balance = 0
+let const LIMIT = 100
+
+define function deposit(n): {
+   if balance + n &gt; LIMIT: throw ValueError, "over the limit"
+   balance += n
+   return balance
+}
+
+define function check(x): {
+   return helper(x)
+}
+
+define function helper(x): {
+   return 10 / x
+}
+</code></pre>
+<pre><code class="language-ymm">import check from "lib/bank.ymm"
+
+define function main(): {
+   check(0)
+}
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+  --&gt; lib/bank.ymm:15:14  in helper()
+   |
+15 |    return 10 / x
+   |              ^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+   = called from:
+       check() at lib/bank.ymm:11:11
+       main() at module_trace.ymm:4:4
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The report points at the division in <code>lib/bank.ymm</code>, shows that source line, and the trace lists each call with the file it happened in. An error that you catch carries the module’s line too:</p>
+<pre><code class="language-ymm">import deposit from "lib/bank.ymm"
+
+define function main(): {
+   println(deposit(30))
+   println(deposit(60))
+   try: {
+      deposit(50)
+   } catch ValueError as e do: {
+      println(e.message, e.line)
+   }
+}
+</code></pre>
+<pre><code class="language-text">30
+90
+over the limit 5
+</code></pre>
+<p><code>e.line</code> is the line of the <code>throw</code> in <code>bank.ymm</code>, not a line of the program that caught it. The module’s <code>balance</code> kept its value between the calls (30, then 90), so the third deposit exceeds the limit.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 13-5. Write a module <code>strings.ymm</code> with a function <code>shout(s)</code> that returns <code>s.upper() + "!"</code> and a function <code>whisper(s)</code> that returns <code>s.lower() + "..."</code>. Import it in all four ways (dictionary, named, star, and named with a list of two names), calling both functions each time.</p>
+<p>Exercise 13-6. Write a module whose function uses <code>Math.Sqrt</code> and imports <code>Math</code> itself. Import the function by name into a program that does not import <code>Math</code>, and check that it works. Then change the module so that it does not import <code>Math</code>, and read the error.</p>
+<p>Exercise 13-7. Make a module with a function <code>next_id()</code> that increments a module-level <code>let next = 0</code> and returns it. Call it three times from a program that also has its own <code>let next = 100</code>. Which <code>next</code> changes? Print the program’s <code>next</code> afterwards.</p>
+<p>Exercise 13-8. Create <code>sub/a.ymm</code> that imports <code>"b.ymm"</code> (meaning <code>sub/b.ymm</code>). Run your program from the project folder and from the <code>sub</code> folder and compare. Then add a <code>b.ymm</code> to the project folder and see which one <code>a.ymm</code> gets.</p>
+<p>Exercise 13-9. Make two modules that import each other and catch the <code>CircularImportError</code> in <code>main</code>. What does <code>e.message</code> say?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s13_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s13_4.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s13_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s13_4.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

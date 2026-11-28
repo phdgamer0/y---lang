@@ -1,0 +1,703 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.7 Reading compiler output - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="157-reading-compiler-output"><a class="header" href="#157-reading-compiler-output">15.7 Reading compiler output</a></h2>
+<p>Knowing the instructions is not the same as reading a listing quickly. This section reads six small programs the way you would read an unknown listing, and for each of them writes out the stack. You will find that the method is always the same.</p>
+<ol>
+<li><strong>Find the functions and the main chunk.</strong> Names tell you which block is which. Classes show up as <code>CLASS</code> in the main chunk, and the functions that become their methods are the ones named in <code>METHOD</code> instructions.</li>
+<li><strong>Look at the constants.</strong> They are the program’s vocabulary: its numbers, its strings, and every name it uses. Half of the program is visible there.</li>
+<li><strong>Mark the jump targets.</strong> Every <code>; -&gt; N</code> note is a place where control can arrive from elsewhere. Draw a line from each jump to its target. What is between the lines is a block.</li>
+<li><strong>Track the stack.</strong> Start from the depth at the entry (the number of parameters) and follow each instruction. The depth is the same on every path that reaches an instruction, and the verifier insists on it. If you lose count, you have misread an instruction.</li>
+<li><strong>Use the positions.</strong> The <code>@line:col</code> suffix says which source text each instruction came from. A run of instructions with the same position is one expression or statement.</li>
+</ol>
+<h3 id="1571-a-function-with-an-if-elif-and-else"><a class="header" href="#1571-a-function-with-an-if-elif-and-else">15.7.1 A function with an <code>if</code>, <code>elif</code> and <code>else</code></a></h3>
+<pre><code class="language-ymm">define function sign(n): {
+    if n &gt; 0: {
+        return "positive"
+    } elif n &lt; 0: {
+        return "negative"
+    } else: {
+        return "zero"
+    }
+}
+
+define function main(): {
+    println(sign(5))
+    println(sign(-2))
+    println(sign(0))
+}
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @2:8
+0002  CONSTANT 0 @2:12
+0004  GT @2:10
+0005  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 14
+0008  CONSTANT 1 @3:16  ; positive
+0010  RETURN @3:9
+0011  JUMP 0 17 @2:5  ; -&gt; 31
+0014  GET_LOCAL 0 @4:12
+0016  CONSTANT 0 @4:16
+0018  LT @4:14
+0019  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 28
+0022  CONSTANT 2 @5:16  ; negative
+0024  RETURN @5:9
+0025  JUMP 0 3 @2:5  ; -&gt; 31
+0028  CONSTANT 3 @7:16  ; zero
+0030  RETURN @7:9
+0031  NOTYPE @1:1
+0032  RETURN @1:1
+</code></pre>
+<p>Call <code>sign(-2)</code>. The frame of <code>sign</code> begins with one value, the parameter <code>n</code>, so the depth at entry is 1. The table shows the depth and the contents of the frame.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[-2, -2]</code></td><td>copy of <code>n</code></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 0</code></td><td><code>[-2, -2, 0]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>GT</code></td><td><code>[-2, false]</code></td><td><code>-2 &gt; 0</code></td></tr>
+<tr><td>0005</td><td><code>POP_JUMP_IF_FALSE 0 6</code></td><td><code>[-2]</code></td><td>pops the <code>false</code>, jumps to 0014</td></tr>
+<tr><td>0014</td><td><code>GET_LOCAL 0</code></td><td><code>[-2, -2]</code></td><td>the <code>elif</code> begins</td></tr>
+<tr><td>0016</td><td><code>CONSTANT 0</code></td><td><code>[-2, -2, 0]</code></td><td></td></tr>
+<tr><td>0018</td><td><code>LT</code></td><td><code>[-2, true]</code></td><td></td></tr>
+<tr><td>0019</td><td><code>POP_JUMP_IF_FALSE 0 6</code></td><td><code>[-2]</code></td><td>pops the <code>true</code>, falls through</td></tr>
+<tr><td>0022</td><td><code>CONSTANT 2</code></td><td><code>[-2, "negative"]</code></td><td></td></tr>
+<tr><td>0024</td><td><code>RETURN</code></td><td></td><td>the frame is cut to its base; the caller receives <code>"negative"</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The three branches are the three runs of instructions between the jump targets, 0008 to 0011, 0022 to 0025 and 0028 to 0030. All of them end in <code>RETURN</code> here, because the source returns in every branch. A branch that did not return would end with <code>JUMP</code> to 0031, the place after the whole <code>if</code>. The unused <code>JUMP 0 17</code> at 0011 and <code>JUMP 0 3</code> at 0025 are dead code: the <code>RETURN</code> before each of them always leaves first. The compiler does not remove it. The verifier accepts the jumps because they land at the start of an instruction at a stack depth that agrees with the depth where the other paths arrive.</p>
+<p>The depth is 1 at every instruction between tests, and 2 only while a comparison is being computed. That is the shape of every <code>if</code> chain: the condition is evaluated, consumed by the jump, and nothing is left behind.</p>
+<h3 id="1572-a-while-loop"><a class="header" href="#1572-a-while-loop">15.7.2 A <code>while</code> loop</a></h3>
+<pre><code class="language-ymm">define function main(): {
+    let i = 0
+    let total = 0
+    while i &lt; 5 do: {
+        total += i
+        i++
+    }
+    println(total)
+}
+</code></pre>
+<pre><code class="language-bash">ymm while.ymm
+ymm -c -h while.ymm
+</code></pre>
+<pre><code class="language-text">10
+Successfully compiled to while.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  CONSTANT 0 @3:17
+0004  JUMP_IF_NOT_LT 0 1 0 14 @4:5
+0009  GET_LOCAL 1 @5:15
+0011  GET_LOCAL 0 @5:18
+0013  IADD @5:15
+0014  SET_LOCAL_POP 1 @5:15
+0016  INC_LOCAL 0 @6:10
+0018  SET_LOCAL_POP 0 @6:10
+0020  LOOP 0 19 @4:5  ; -&gt; 4
+0023  GET_LOCAL 1 @8:13
+0025  GET_VAR 2 @8:5  ; println
+0027  CALL 1 @8:5
+0029  POP @8:5
+0030  NOTYPE @1:1
+0031  RETURN @1:1
+</code></pre>
+<p>There are two locals, <code>i</code> (slot 0) and <code>total</code> (slot 1). The first two instructions create them: <code>CONSTANT 0</code> twice, both zero (constant 0 is <code>INT 0</code>). The loop is from 0004 to 0020. The first iteration, with <code>i = 0</code> and <code>total = 0</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0004</td><td><code>JUMP_IF_NOT_LT 0 1 0 14</code></td><td><code>[0, 0]</code></td><td><code>i</code> is 0, less than the constant 5: continue</td></tr>
+<tr><td>0009</td><td><code>GET_LOCAL 1</code></td><td><code>[0, 0, 0]</code></td><td><code>total</code></td></tr>
+<tr><td>0011</td><td><code>GET_LOCAL 0</code></td><td><code>[0, 0, 0, 0]</code></td><td><code>i</code></td></tr>
+<tr><td>0013</td><td><code>IADD</code></td><td><code>[0, 0, 0]</code></td><td><code>total + i</code>; the <code>I</code> because the source says <code>+=</code></td></tr>
+<tr><td>0014</td><td><code>SET_LOCAL_POP 1</code></td><td><code>[0, 0]</code></td><td>store in <code>total</code></td></tr>
+<tr><td>0016</td><td><code>INC_LOCAL 0</code></td><td><code>[1, 0]</code></td><td><code>i++</code>; the fast path skips the <code>SET_LOCAL_POP</code> at 0018</td></tr>
+<tr><td>0020</td><td><code>LOOP 0 19</code></td><td><code>[1, 0]</code></td><td>back to 0004</td></tr>
+</tbody>
+</table>
+</div>
+<p>The second iteration has <code>i = 1</code>, adds 1 to <code>total</code>, and so on. When <code>i</code> reaches 5 the test at 0004 jumps to 0023, and the loop’s body is never entered again. The frame at that moment is <code>[5, 10]</code>. Count what the loop costs per iteration: four instructions for <code>total += i</code>, two for <code>i++</code> (the second is skipped), two for the test and the jump back. Eight instruction dispatches, no allocation.</p>
+<p>Notice what is not in the listing: there is no instruction for <code>while</code>, no instruction for “end of block”, and no separate counter. A loop is a conditional jump out and an unconditional jump back, and that is all.</p>
+<h3 id="1573-a-for-loop-over-a-list"><a class="header" href="#1573-a-for-loop-over-a-list">15.7.3 A <code>for</code> loop over a list</a></h3>
+<pre><code class="language-ymm">define function main(): {
+    let names = ["ann", "bob"]
+    for n in names do: {
+        println(n)
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm foreach.ymm
+ymm -c -h foreach.ymm
+</code></pre>
+<pre><code class="language-text">ann
+bob
+Successfully compiled to foreach.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:18  ; ann
+0002  CONSTANT 1 @2:25  ; bob
+0004  BUILD_LIST 2 @2:17
+0006  GET_LOCAL 0 @3:14
+0008  TO_STREAM @3:5
+0009  CONSTANT 2 @3:5
+0011  FOR_ITER 0 14 1 0 0 @3:5
+0017  GET_LOCAL 3 @4:17
+0019  GET_VAR 3 @4:9  ; println
+0021  CALL 1 @4:9
+0023  POP @4:9
+0024  POP @3:5
+0025  LOOP 0 17 @3:5  ; -&gt; 11
+0028  POP @3:5
+0029  POP @3:5
+0030  NOTYPE @1:1
+0031  RETURN @1:1
+</code></pre>
+<p>The stack of the whole function, instruction by instruction, with <code>L</code> for the list and <code>S</code> for the stream made from it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>["ann"]</code></td><td></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 1</code></td><td><code>["ann", "bob"]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>BUILD_LIST 2</code></td><td><code>[L]</code></td><td><code>L</code> is slot 0, the variable <code>names</code></td></tr>
+<tr><td>0006</td><td><code>GET_LOCAL 0</code></td><td><code>[L, L]</code></td><td>the collection of the loop</td></tr>
+<tr><td>0008</td><td><code>TO_STREAM</code></td><td><code>[L, S]</code></td><td>an iterable stream over the list; slot 1</td></tr>
+<tr><td>0009</td><td><code>CONSTANT 2</code></td><td><code>[L, S, 0]</code></td><td>the position, slot 2</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER 0 14 1 0 0</code></td><td><code>[L, S, 1, "ann"]</code></td><td>the element is pushed (slot 3); the position becomes 1</td></tr>
+<tr><td>0017</td><td><code>GET_LOCAL 3</code></td><td><code>[L, S, 1, "ann", "ann"]</code></td><td>the loop variable <code>n</code></td></tr>
+<tr><td>0019</td><td><code>GET_VAR 3</code></td><td><code>[L, S, 1, "ann", "ann", println]</code></td><td></td></tr>
+<tr><td>0021</td><td><code>CALL 1</code></td><td><code>[L, S, 1, "ann", result]</code></td><td>prints <code>ann</code></td></tr>
+<tr><td>0023</td><td><code>POP</code></td><td><code>[L, S, 1, "ann"]</code></td><td>discard the result</td></tr>
+<tr><td>0024</td><td><code>POP</code></td><td><code>[L, S, 1]</code></td><td>discard the loop variable</td></tr>
+<tr><td>0025</td><td><code>LOOP 0 17</code></td><td><code>[L, S, 1]</code></td><td>back to 0011</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER</code></td><td><code>[L, S, 2, "bob"]</code></td><td>second element</td></tr>
+<tr><td>…</td><td></td><td></td><td>the same body</td></tr>
+<tr><td>0011</td><td><code>FOR_ITER</code></td><td><code>[L, S, 2]</code></td><td>no third element: jump to 0028 with the stack unchanged</td></tr>
+<tr><td>0028</td><td><code>POP</code></td><td><code>[L, S]</code></td><td>discard the position</td></tr>
+<tr><td>0029</td><td><code>POP</code></td><td><code>[L]</code></td><td>discard the stream</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three observations. The loop variable is not a new slot that exists before the loop. It is pushed by <code>FOR_ITER</code> at each step and popped at the end of each step, so it occupies slot 3 only while the body runs. The list <code>names</code> still sits in slot 0 below the loop, untouched. And the function ends with a stack of <code>[L]</code>, which <code>RETURN</code> throws away together with the frame.</p>
+<p>The <code>FOR_ITER</code> mask operands (<code>0 0</code>) say that the loop variable is a plain copy of the element. This is what Chapter 5 meant by “<code>for v in list</code> gives a copy of each element”: the copy is made by <code>FOR_ITER</code> because the reference bit of the mask is clear. <code>for @v in names</code> sets the bit, and the VM then pushes a reference to the element in the list instead.</p>
+<h3 id="1574-a-call-with-default-parameters"><a class="header" href="#1574-a-call-with-default-parameters">15.7.4 A call with default parameters</a></h3>
+<pre><code class="language-ymm">define function greet(name, greeting = "Hello"): {
+    println(greeting, name)
+}
+
+define function main(): {
+    greet("Ann")
+    greet("Bob", "Hi")
+}
+</code></pre>
+<pre><code class="language-bash">ymm defaults.ymm
+ymm -c -h defaults.ymm
+</code></pre>
+<pre><code class="language-text">Hello Ann
+Hi Bob
+Successfully compiled to defaults.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "greet"
+  .params 2
+    "name" 0 0 0 0 0
+    .default
+      .nullchunk
+    "greeting" 0 0 0 0 0
+    .default
+      .const
+      0 : STR "Hello"
+      .code
+      0000  CONSTANT 0 @1:40  ; Hello
+      0002  RETURN @1:1
+      .endchunk
+  .returnType 0
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    0 : STR "println"
+    .code
+    0000  GET_LOCAL 1 @2:13
+    0002  GET_LOCAL 0 @2:23
+    0004  GET_VAR 0 @2:5  ; println
+    0006  CALL 2 @2:5
+    0008  POP @2:5
+    0009  NOTYPE @1:1
+    0010  RETURN @1:1
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @6:11  ; Ann
+0002  GET_VAR 1 @6:5  ; greet
+0004  CALL 1 @6:5
+0006  POP @6:5
+0007  CONSTANT 2 @7:11  ; Bob
+0009  CONSTANT 3 @7:18  ; Hi
+0011  GET_VAR 1 @7:5  ; greet
+0013  CALL 2 @7:5
+0015  POP @7:5
+0016  NOTYPE @5:1
+0017  RETURN @5:1
+</code></pre>
+<p>Both calls have the same shape: arguments, callee, <code>CALL n</code>. The first, <code>greet("Ann")</code>, has <code>n = 1</code>. The function has two parameters, so the VM cannot use its fast path, which needs the argument count to match the parameter count. It notices that <code>greeting</code> is missing, runs the default chunk of that parameter (<code>CONSTANT 0</code>, <code>RETURN</code>, which yields <code>"Hello"</code>) and builds the frame <code>["Ann", "Hello"]</code>. Inside <code>greet</code>, <code>GET_LOCAL 1</code> is <code>greeting</code> and <code>GET_LOCAL 0</code> is <code>name</code>, so <code>println(greeting, name)</code> pushes <code>"Hello"</code> first, then <code>"Ann"</code>, then <code>println</code> and <code>CALL 2</code>.</p>
+<p>The second call, <code>greet("Bob", "Hi")</code>, has <code>n = 2</code>, which matches the parameter count. The two arguments sit exactly where the parameters are supposed to be, the VM takes the fast path, and the default chunk is never run. This is a good example of the difference between what a listing shows and what the VM does. The two calls differ in the bytecode only by one instruction (<code>CONSTANT 3</code>) and the count. The work of filling in the default is done inside the one <code>CALL</code>.</p>
+<p>A call with a default is a little slower than one that supplies everything, because of the extra work in <code>CALL</code>. It is a very small difference: this is the reason Chapter 14 told you not to avoid defaults for speed.</p>
+<h3 id="1575-a-class-with-a-method"><a class="header" href="#1575-a-class-with-a-method">15.7.5 A class with a method</a></h3>
+<pre><code class="language-ymm">define class Counter: {
+    #public:
+        define function __construct__(start): {
+            let self.n = start
+        }
+        define function bump(): {
+            self.n = self.n + 1
+            return self.n
+        }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let c = Counter(10)
+    println(c.bump())
+}
+</code></pre>
+<pre><code class="language-bash">ymm cls.ymm
+ymm -c -h cls.ymm
+</code></pre>
+<pre><code class="language-text">11
+Successfully compiled to cls.yb
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "Counter"
+1 : FUNC 0
+2 : FUNC 1
+3 : FUNC 2
+4 : STR "main"
+.code
+0000  CONSTANT 0 @1  ; Counter
+0002  CLASS 0 @1
+0004  CONSTANT 1 @3:9
+0006  METHOD 0 @1
+0008  CONSTANT 2 @6:9
+0010  METHOD 0 @1
+0012  DEFINE_VAR 0 0 @1  ; Counter
+0015  CONSTANT 3 @14:1
+0017  DEFINE_VAR 4 0 @14:1  ; main
+0020  NOTYPE @14:1
+0021  RETURN @14:1
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @4:13
+0002  GET_LOCAL 2 @4:26
+0004  SET_PROPERTY 0 16 @4:13  ; n
+0007  POP @4:13
+0008  NOTYPE @3:9
+0009  RETURN @3:9
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @7:13
+0002  GET_LOCAL 0 @7:22
+0004  GET_PROPERTY 0 @7:26  ; n
+0006  CONSTANT 1 @7:31
+0008  ADD @7:29
+0009  SET_PROPERTY 0 0 @7:20  ; n
+0012  POP @7:20
+0013  GET_LOCAL 0 @8:20
+0015  GET_PROPERTY 0 @8:24  ; n
+0017  RETURN @8:13
+0018  NOTYPE @6:9
+0019  RETURN @6:9
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @15:21
+0002  GET_VAR 1 @15:13  ; Counter
+0004  CALL 1 @15:13
+0006  SHALLOW_COPY @15:5
+0007  GET_LOCAL 0 @16:13
+0009  INVOKE 2 0 @16:14  ; bump
+0012  GET_VAR 3 @16:5  ; println
+0014  CALL 1 @16:5
+0016  POP @16:5
+0017  NOTYPE @14:1
+0018  RETURN @14:1
+</code></pre>
+<p>The main chunk builds the class: <code>CONSTANT 0</code> (the name), <code>CLASS 0</code>, then two <code>CONSTANT</code>/<code>METHOD 0</code> pairs for the two methods (functions 0 and 1), and <code>DEFINE_VAR 0 0</code> to store <code>Counter</code>. Then it stores <code>main</code>. Nothing here runs the constructor or the method; it only builds the class.</p>
+<p><code>main</code> (function 2) creates the instance and calls the method. The table shows its frame, with <code>I</code> for the instance and <code>C</code> for the class <code>Counter</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>[10]</code></td><td>the constructor argument</td></tr>
+<tr><td>0002</td><td><code>GET_VAR 1</code></td><td><code>[10, Counter]</code></td><td>the class is the callee</td></tr>
+<tr><td>0004</td><td><code>CALL 1</code></td><td><code>[I]</code></td><td>see below</td></tr>
+<tr><td>0006</td><td><code>SHALLOW_COPY</code></td><td><code>[I]</code></td><td><code>let c = ...</code>; <code>c</code> is slot 0</td></tr>
+<tr><td>0007</td><td><code>GET_LOCAL 0</code></td><td><code>[I, I]</code></td><td>the receiver of the method call</td></tr>
+<tr><td>0009</td><td><code>INVOKE 2 0</code></td><td><code>[I, 11]</code></td><td>method <code>bump</code> with no arguments; see below</td></tr>
+<tr><td>0012</td><td><code>GET_VAR 3</code></td><td><code>[I, 11, println]</code></td><td></td></tr>
+<tr><td>0014</td><td><code>CALL 1</code></td><td><code>[I, result]</code></td><td>prints <code>11</code></td></tr>
+<tr><td>0016</td><td><code>POP</code></td><td><code>[I]</code></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>CALL 1</code> on a class creates an empty instance and starts the constructor, function 0, with the instance and the class pushed in front of the argument. The constructor’s own frame is <code>[I, C, 10]</code>, so slot 0 is <code>self</code>, slot 1 is <code>obj</code> and slot 2 is <code>start</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Constructor frame afterwards</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, 10, I]</code></td></tr>
+<tr><td>0002</td><td><code>GET_LOCAL 2</code></td><td><code>[I, C, 10, I, 10]</code></td></tr>
+<tr><td>0004</td><td><code>SET_PROPERTY 0 16</code></td><td><code>[I, C, 10, 10]</code> (the field <code>n</code> is created with the value 10)</td></tr>
+<tr><td>0007</td><td><code>POP</code></td><td><code>[I, C, 10]</code></td></tr>
+<tr><td>0008</td><td><code>NOTYPE</code></td><td><code>[I, C, 10, NoType]</code></td></tr>
+<tr><td>0009</td><td><code>RETURN</code></td><td>the VM ignores the value and returns slot 0, the instance, to the caller</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>INVOKE 2 0</code> takes the receiver <code>I</code> from the stack, finds <code>bump</code> in its class, pushes the two hidden arguments below the explicit ones (none here) and runs function 1 with the frame <code>[I, C]</code>. The table below is <code>bump</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th><code>bump</code>’s frame afterwards</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I]</code></td></tr>
+<tr><td>0002</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I, I]</code></td></tr>
+<tr><td>0004</td><td><code>GET_PROPERTY 0</code></td><td><code>[I, C, I, 10]</code></td></tr>
+<tr><td>0006</td><td><code>CONSTANT 1</code></td><td><code>[I, C, I, 10, 1]</code></td></tr>
+<tr><td>0008</td><td><code>ADD</code></td><td><code>[I, C, I, 11]</code></td></tr>
+<tr><td>0009</td><td><code>SET_PROPERTY 0 0</code></td><td><code>[I, C, 11]</code> (flag 0: an assignment, not a declaration)</td></tr>
+<tr><td>0012</td><td><code>POP</code></td><td><code>[I, C]</code></td></tr>
+<tr><td>0013</td><td><code>GET_LOCAL 0</code></td><td><code>[I, C, I]</code></td></tr>
+<tr><td>0015</td><td><code>GET_PROPERTY 0</code></td><td><code>[I, C, 11]</code></td></tr>
+<tr><td>0017</td><td><code>RETURN</code></td><td>the caller gets 11</td></tr>
+</tbody>
+</table>
+</div>
+<p>Look at the two statements in <code>bump</code>. <code>self.n = self.n + 1</code> evaluates the object first (to be the target of the store), then the object again and its field, then the constant and the addition. The store consumes the object and the new value and pushes the value back, so <code>POP</code> is needed. <code>return self.n</code> is the load and the return. There is no instruction that names the class: the method is found at run time, from the instance.</p>
+<h3 id="1576-a-try-and-catch"><a class="header" href="#1576-a-try-and-catch">15.7.6 A <code>try</code> and <code>catch</code></a></h3>
+<pre><code class="language-ymm">define function main(): {
+    try: {
+        throw ValueError, "bad"
+    } catch ValueError as e do: {
+        println("caught", e.message)
+    } finally do: {
+        println("done")
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm trycatch.ymm
+ymm -c -h trycatch.ymm
+</code></pre>
+<pre><code class="language-text">caught bad
+done
+Successfully compiled to trycatch.yb
+</code></pre>
+<pre><code class="language-text">0000  TRY_ENTER 0 53 0 0 @2
+0005  TRY_ENTER 0 13 0 0 @2
+0010  CONSTANT 0 @3:27  ; bad
+0012  CONSTANT 1 @3  ; ValueError
+0014  THROW @3:9
+0015  TRY_EXIT @2
+0016  JUMP 0 24 @2  ; -&gt; 43
+0019  CATCH 1 1 @2
+0022  JUMP_IF_FALSE 0 16 @2  ; -&gt; 41
+0025  POP @2
+0026  CONSTANT 2 @5:17  ; caught
+0028  GET_LOCAL 0 @5:27
+0030  GET_PROPERTY 3 @5:28  ; message
+0032  GET_VAR 4 @5:9  ; println
+0034  CALL 2 @5:9
+0036  POP @5:9
+0037  POP @2
+0038  JUMP 0 2 @2  ; -&gt; 43
+0041  POP @2
+0042  RETHROW @2
+0043  TRY_EXIT @2
+0044  CONSTANT 5 @7:17  ; done
+0046  GET_VAR 4 @7:9  ; println
+0048  CALL 1 @7:9
+0050  POP @7:9
+0051  JUMP 0 10 @2  ; -&gt; 64
+0054  CONSTANT 5 @7:17  ; done
+0056  GET_VAR 4 @7:9  ; println
+0058  CALL 1 @7:9
+0060  POP @7:9
+0061  GET_LOCAL 0 @2
+0063  RETHROW @2
+0064  NOTYPE @1:1
+0065  RETURN @1:1
+</code></pre>
+<p>Trace the path where the error is thrown. The frame is empty at the start, because <code>main</code> has no locals. <code>H</code> is the stack of handlers, which is kept next to the value stack.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame</th><th>Handlers</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>TRY_ENTER 0 53 0 0</code></td><td><code>[ ]</code></td><td>outer (catch at 54)</td><td>for the <code>finally</code></td></tr>
+<tr><td>0005</td><td><code>TRY_ENTER 0 13 0 0</code></td><td><code>[ ]</code></td><td>outer, inner (catch at 19)</td><td>for the <code>catch</code></td></tr>
+<tr><td>0010</td><td><code>CONSTANT 0</code></td><td><code>["bad"]</code></td><td></td><td></td></tr>
+<tr><td>0012</td><td><code>CONSTANT 1</code></td><td><code>["bad", "ValueError"]</code></td><td></td><td></td></tr>
+<tr><td>0014</td><td><code>THROW</code></td><td></td><td></td><td>an error is thrown. The VM pops the inner handler, cuts the frame to depth 0 and pushes the error <code>E</code>, then jumps to 0019</td></tr>
+<tr><td>0019</td><td><code>CATCH 1 1</code></td><td><code>[E, true]</code></td><td>outer</td><td><code>E</code> is a <code>ValueError</code></td></tr>
+<tr><td>0022</td><td><code>JUMP_IF_FALSE 0 16</code></td><td><code>[E, true]</code></td><td>outer</td><td>true: no jump</td></tr>
+<tr><td>0025</td><td><code>POP</code></td><td><code>[E]</code></td><td>outer</td><td></td></tr>
+<tr><td>0026</td><td><code>CONSTANT 2</code></td><td><code>[E, "caught"]</code></td><td></td><td></td></tr>
+<tr><td>0028</td><td><code>GET_LOCAL 0</code></td><td><code>[E, "caught", E]</code></td><td></td><td><code>e</code> is slot 0</td></tr>
+<tr><td>0030</td><td><code>GET_PROPERTY 3</code></td><td><code>[E, "caught", "bad"]</code></td><td></td><td><code>e.message</code></td></tr>
+<tr><td>0032</td><td><code>GET_VAR 4</code></td><td><code>[E, "caught", "bad", println]</code></td><td></td><td></td></tr>
+<tr><td>0034</td><td><code>CALL 2</code></td><td><code>[E, result]</code></td><td></td><td>prints <code>caught bad</code></td></tr>
+<tr><td>0036</td><td><code>POP</code></td><td><code>[E]</code></td><td></td><td></td></tr>
+<tr><td>0037</td><td><code>POP</code></td><td><code>[ ]</code></td><td></td><td><code>e</code> goes out of scope</td></tr>
+<tr><td>0038</td><td><code>JUMP 0 2</code></td><td><code>[ ]</code></td><td></td><td>to 0043</td></tr>
+<tr><td>0043</td><td><code>TRY_EXIT</code></td><td><code>[ ]</code></td><td>none</td><td>removes the outer handler</td></tr>
+<tr><td>0044 to 0050</td><td></td><td><code>[ ]</code></td><td></td><td><code>println("done")</code></td></tr>
+<tr><td>0051</td><td><code>JUMP 0 10</code></td><td><code>[ ]</code></td><td></td><td>over the second copy of the <code>finally</code> code, to 0064</td></tr>
+</tbody>
+</table>
+</div>
+<p>The two handlers explain the two <code>TRY_ENTER</code>s. If <code>println("caught", e.message)</code> itself threw, the VM would find the outer handler on top and jump to 0054, which runs the <code>finally</code> code and then rethrows (<code>GET_LOCAL 0</code>, <code>RETHROW</code> at 0061 and 0063). The same would happen for an error with a type that no <code>catch</code> names: it reaches 0041 (<code>POP</code>) and <code>RETHROW</code> at 0042, which throws the error again, and the outer handler runs the <code>finally</code> code.</p>
+<p>The path where no error occurs is shorter. After the body, <code>TRY_EXIT</code> at 0015 removes the inner handler, and <code>JUMP 0 24</code> goes to 0043, where the outer handler is removed and the <code>finally</code> code runs.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-23. Trace <code>sign(7)</code> through the listing of 15.7.1. At which address does it return, and what is the frame at that moment?</p>
+<p>Exercise 15-24. In the <code>while</code> listing, suppose you change the constant <code>INT 5</code> to <code>INT 3</code>. What are the values of <code>i</code> and <code>total</code> when the loop ends? Check your answer by editing the <code>.yb</code> and running it.</p>
+<p>Exercise 15-25. In 15.7.3, what is in the frame at the moment <code>GET_VAR 3</code> runs in the second iteration? Write the full frame.</p>
+<p>Exercise 15-26. Compile <code>define function f(a, b = a + 1): { return b }</code> and read the default chunk of <code>b</code>. Which slot does it use for <code>a</code>, and why does that work?</p>
+<p>Exercise 15-27. Write a class with a method that takes one parameter. Which slot is the parameter in? Check it in the listing.</p>
+<p>Exercise 15-28. In 15.7.6, change <code>catch ValueError as e</code> to <code>catch TypeError as e</code> in the source and read the new listing. What is different, and what happens at run time when the <code>ValueError</code> is thrown?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_6.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_8.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_6.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_8.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

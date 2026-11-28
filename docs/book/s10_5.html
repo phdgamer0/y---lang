@@ -1,0 +1,636 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>10.5 Arithmetic operators - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="105-arithmetic-operators"><a class="header" href="#105-arithmetic-operators">10.5 Arithmetic operators</a></h2>
+<h3 id="1051-the-seven-operators"><a class="header" href="#1051-the-seven-operators">10.5.1 The seven operators</a></h3>
+<p>y– has seven arithmetic operators (Chapter 3): <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>//</code>, <code>**</code> and <code>%</code>. Each has a dunder for “the object is on the left” and a reverse dunder for “the object is on the right and the left operand has no say”.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operator</th><th>Object on the left</th><th>Object on the right</th></tr>
+</thead>
+<tbody>
+<tr><td><code>a + b</code></td><td><code>__plus__(b)</code></td><td><code>__r_plus__(a)</code></td></tr>
+<tr><td><code>a - b</code></td><td><code>__minus__(b)</code></td><td><code>__r_minus__(a)</code></td></tr>
+<tr><td><code>a * b</code></td><td><code>__times__(b)</code></td><td><code>__r_times__(a)</code></td></tr>
+<tr><td><code>a / b</code></td><td><code>__divide__(b)</code></td><td><code>__r_divide__(a)</code></td></tr>
+<tr><td><code>a // b</code></td><td><code>__int_divide__(b)</code></td><td><code>__r_int_divide__(a)</code></td></tr>
+<tr><td><code>a ** b</code></td><td><code>__power__(b)</code></td><td><code>__r_power__(a)</code></td></tr>
+<tr><td><code>a % b</code></td><td><code>__modulo__(b)</code></td><td><code>__r_modulo__(a)</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The first program is a two-component vector that supports every operator with a number on the right and a vector or a number as the other operand where that makes sense. It is deliberately simple; the rule to learn is that each dunder gets exactly one argument, the other operand, and returns the result.</p>
+<pre><code class="language-ymm">define class V: {
+   #public:
+      define function __construct__(x, y): {
+         let self.x = x
+         let self.y = y
+      }
+      define function __display__(): { return "V(" + string(self.x) + ", " + string(self.y) + ")" }
+      define function __plus__(o): { return V(self.x + o.x, self.y + o.y) }
+      define function __minus__(o): { return V(self.x - o.x, self.y - o.y) }
+      define function __times__(k): { return V(self.x * k, self.y * k) }
+      define function __r_times__(k): { return V(self.x * k, self.y * k) }
+      define function __divide__(k): { return V(self.x / k, self.y / k) }
+      define function __int_divide__(k): { return V(self.x // k, self.y // k) }
+      define function __modulo__(k): { return V(self.x % k, self.y % k) }
+      define function __power__(k): { return V(self.x ** k, self.y ** k) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = V(6, 8)
+   let b = V(1, 2)
+   println(a + b)
+   println(a - b)
+   println(a * 2)
+   println(3 * a)
+   println(a / 2)
+   println(a // 4)
+   println(a % 4)
+   println(a ** 2)
+}
+</code></pre>
+<pre><code class="language-text">V(7, 10)
+V(5, 6)
+V(12, 16)
+V(18, 24)
+V(3.0, 4.0)
+V(1, 2)
+V(2, 0)
+V(36, 64)
+</code></pre>
+<p>Notice <code>3 * a</code>. The left operand is an integer, the right operand is the object, so the VM called <code>a.__r_times__(3)</code>. Without <code>__r_times__</code> in the class, <code>3 * a</code> would not do what you want (Section 10.5.3). Notice also <code>V(3.0, 4.0)</code> for <code>a / 2</code>: the division of two integers in y– is a float division, and <code>string()</code> writes a whole float with its <code>.0</code> (Chapter 4). A real class would format the numbers itself.</p>
+<h3 id="1052-reverse-operators-in-detail"><a class="header" href="#1052-reverse-operators-in-detail">10.5.2 Reverse operators in detail</a></h3>
+<p>A reverse dunder receives the <strong>left</strong> operand, and the object is <code>self</code>. For a commutative operation such as <code>+</code> or <code>*</code>, the body can be the same as the normal one. For <code>-</code>, <code>/</code>, <code>//</code>, <code>%</code> and <code>**</code>, the order matters, and the reverse method has to compute <code>left OP self</code>, not <code>self OP left</code>:</p>
+<pre><code class="language-ymm">define class V: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+      define function __display__(): { return "V(" + string(self.x) + ")" }
+      define function __plus__(o): { return V(self.x + o) }
+      define function __r_plus__(o): { return V(o + self.x + 1000) }
+      define function __r_minus__(o): { return V(o - self.x) }
+      define function __r_divide__(o): { return V(o / self.x) }
+      define function __r_int_divide__(o): { return V(o // self.x) }
+      define function __r_modulo__(o): { return V(o % self.x) }
+      define function __r_power__(o): { return V(o ** self.x) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = V(5)
+   println(a + 1)
+   println(1 + a)
+   println(100 - a)
+   println(100 / a)
+   println(100 // a)
+   println(100 % a)
+   println(2 ** a)
+   try: { println(a - 1) } catch Error as e do: { println(e) }
+}
+</code></pre>
+<pre><code class="language-text">V(6)
+V(1006)
+V(95)
+V(20.0)
+V(20)
+V(0)
+V(32)
+TypeError: Unsupported operand types for -: V and int()
+</code></pre>
+<p>In this program <code>__r_plus__</code> deliberately adds 1000 so that you can see which method ran: <code>a + 1</code> went to <code>__plus__</code> (the result is <code>V(6)</code>), and <code>1 + a</code> went to <code>__r_plus__</code> (the result is <code>V(1006)</code>). In <code>100 - a</code>, the method computed <code>o - self.x</code>, which is <code>100 - 5</code>, and so on.</p>
+<p>The last line of the output is the <code>TypeError</code> from <code>a - 1</code>. The class defines no <code>__minus__</code>, only <code>__r_minus__</code>, and the reverse dunder is used only when the <strong>right</strong> operand is an object. Here the object is on the left and there is no <code>__minus__</code>, so nothing can answer. The message names the operator and both operand types (<code>V</code> and <code>int()</code>). Section 10.5.5 shows the same error for objects with no dunders at all.</p>
+<h3 id="1053-two-different-classes"><a class="header" href="#1053-two-different-classes">10.5.3 Two different classes</a></h3>
+<p>When both operands are objects, the left one is asked first, and its normal dunder is used if it exists. The reverse dunder of the right operand is used only if the left one has no normal dunder. In the next program, <code>Feet</code> has both forms and <code>Meters</code> has only <code>__plus__</code>:</p>
+<pre><code class="language-ymm">define class Meters: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __display__(): { return string(self.v) + "m" }
+      define function __plus__(o): {
+         println("  Meters.__plus__")
+         return Meters(self.v + o.v)
+      }
+   #private:
+   #protected:
+}
+define class Feet: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __display__(): { return string(self.v) + "ft" }
+      define function __plus__(o): {
+         println("  Feet.__plus__")
+         return Feet(self.v + o.v)
+      }
+      define function __r_plus__(o): {
+         println("  Feet.__r_plus__")
+         return Feet(self.v + o.v * 3)
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let m = Meters(2)
+   let f = Feet(10)
+   println(m + m)
+   println(f + m)
+   println(m + f)
+}
+</code></pre>
+<pre><code class="language-text">  Meters.__plus__
+4m
+  Feet.__plus__
+12ft
+  Meters.__plus__
+12m
+</code></pre>
+<p><code>m + f</code> called <code>Meters.__plus__</code>, and <code>Feet.__r_plus__</code> never ran, even though it exists. The left side wins. If you want a class to be added to a <code>Meters</code> object, make <code>Meters.__plus__</code> recognise the other class (for example by testing which field it has, or with the overloads of Section 10.11).</p>
+<h3 id="1054-compound-assignment"><a class="header" href="#1054-compound-assignment">10.5.4 Compound assignment</a></h3>
+<p><code>a += b</code>, <code>a -= b</code>, <code>a *= b</code>, <code>a /= b</code>, <code>a //= b</code>, <code>a %= b</code> and <code>a **= b</code> call the “in place” dunders <code>__plus_eq__</code>, <code>__minus_eq__</code>, <code>__times_eq__</code>, <code>__divide_eq__</code>, <code>__int_divide_eq__</code>, <code>__modulo_eq__</code> and <code>__power_eq__</code>. These take one argument, like the plain operators. What the method returns decides what the variable holds afterwards:</p>
+<ul>
+<li>If the method returns <strong>nothing</strong>, the variable keeps its object. This is the natural form for a method that changes <code>self</code>.</li>
+<li>If the method returns a value, that value becomes the new value of the variable.</li>
+</ul>
+<pre><code class="language-ymm">define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __display__(): { return "Acc(" + string(self.n) + ")" }
+      define function __plus__(k): { return Acc(self.n + k) }
+      define function __plus_eq__(k): {
+         self.n = self.n + k
+         return self
+      }
+      define function __minus_eq__(k): {
+         self.n = self.n - k
+         return self
+      }
+      define function __times_eq__(k): {
+         self.n = self.n * k
+         return self
+      }
+      define function __divide_eq__(k): {
+         self.n = self.n / k
+         return self
+      }
+      define function __int_divide_eq__(k): {
+         self.n = self.n // k
+         return self
+      }
+      define function __modulo_eq__(k): {
+         self.n = self.n % k
+         return self
+      }
+      define function __power_eq__(k): {
+         self.n = self.n ** k
+         return self
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Acc(10)
+   a += 5
+   println(a)
+   a -= 3
+   println(a)
+   a *= 2
+   println(a)
+   a //= 5
+   println(a)
+   a **= 3
+   println(a)
+   a %= 7
+   println(a)
+   a /= 2
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">Acc(15)
+Acc(12)
+Acc(24)
+Acc(4)
+Acc(64)
+Acc(1)
+Acc(0.5)
+</code></pre>
+<p>Each line applied one compound operator to the same variable. Every method mutated <code>self.n</code> and returned <code>self</code>, which is why <code>a</code> keeps its identity and the printed value tracks the arithmetic (<code>10 + 5 = 15</code>, minus 3 is 12, times 2 is 24, <code>24 // 5</code> is 4, <code>4 ** 3</code> is 64, <code>64 % 7</code> is 1, and <code>1 / 2</code> is 0.5).</p>
+<p>The methods of the next class return nothing at all:</p>
+<pre><code class="language-ymm">define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus_eq__(k): {
+         println("  plus_eq", k)
+         self.n = self.n + k
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Acc(1)
+   let alias = a
+   a += 2
+   println(a.n, alias.n, a is alias)
+   a += 1
+   println(a.n)
+}
+</code></pre>
+<pre><code class="language-text">  plus_eq 2
+3 3 true
+  plus_eq 1
+4
+</code></pre>
+<p>The method printed its message, changed <code>self.n</code>, and returned nothing, so <code>a</code> still holds the same object: <code>a.n</code> is 3, and <code>alias</code>, the other name for the object, sees 3 as well (<code>a is alias</code> is <code>true</code>). The literal <code>1</code> on the right of <code>+=</code> is no exception; the second call, <code>a += 1</code>, ran the method too and <code>a.n</code> is 4. The same holds for a list element and for a field:</p>
+<pre><code class="language-ymm">define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus_eq__(k): { self.n += k }
+      define function __times_eq__(k): { self.n *= k }
+      define function __display__(): { return f"Acc({self.n})" }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Acc(2)
+   let alias = a
+   a += 5
+   a *= 3
+   println(a, alias, a is alias)
+   let l = [Acc(1)]
+   l[0] += 4
+   println(l)
+   let o = Acc(10)
+   o.n += 1
+   println(o)
+}
+</code></pre>
+<pre><code class="language-text">Acc(21) Acc(21) true
+[Acc(5)]
+Acc(11)
+</code></pre>
+<p>In the first line, <code>a</code> and <code>alias</code> are two names for one object, so both show the result of <code>+= 5</code> and <code>*= 3</code> (<code>Acc(21)</code>). <code>l[0] += 4</code> changed the object inside the list, and <code>o.n += 1</code> is an ordinary compound assignment on an integer field. When a method does return something, the variable takes it, and so does every reference to the variable:</p>
+<pre><code class="language-ymm">define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __display__(): { return f"Acc({self.n})" }
+      define function __plus_eq__(k): { return Acc(self.n + k + 100) }
+      define function __minus_eq__(k): { return "text" }
+      define function __times_eq__(k): { self.n *= k return self }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Acc(1)
+   let alias = @a
+   a += 1
+   println(a, alias)
+   a *= 3
+   println(a, alias)
+   a -= 1
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">Acc(102) Acc(102)
+Acc(306) Acc(306)
+text
+</code></pre>
+<p><code>__plus_eq__</code> returned a new <code>Acc</code> (the 100 in its body makes it visible), and both <code>a</code> and <code>alias</code>, which was made with <code>@a</code>, show <code>Acc(102)</code>: the reference follows the variable. <code>__times_eq__</code> returned <code>self</code>, so the object stayed. <code>__minus_eq__</code> returned a string, and <code>a</code> became that string. A compound dunder should return nothing or <code>self</code>; any other value replaces the object, which is only right when you want that.</p>
+<p>What if a class defines only <code>__plus__</code>, with no <code>__plus_eq__</code>? Then <code>+=</code> falls back to the plain operator, as if you had written <code>a = a + b</code>. The compound dunders are an optimisation and a way to mutate in place; they are not required:</p>
+<pre><code class="language-ymm">define class OnlyPlus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __display__(): { return "OnlyPlus(" + string(self.n) + ")" }
+      define function __plus__(k): { return OnlyPlus(self.n + k) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let b = OnlyPlus(1)
+   b += 2
+   println(b)
+   b += 10
+   println(b)
+}
+</code></pre>
+<pre><code class="language-text">OnlyPlus(3)
+OnlyPlus(13)
+</code></pre>
+<p>Each <code>+=</code> produced a new <code>OnlyPlus</code> through <code>__plus__</code>. With neither dunder, a compound assignment is a <code>TypeError</code> like the plain operator:</p>
+<pre><code class="language-ymm">define class P: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = P(1)
+   try: { a += 2 } catch TypeError as e do: { println(e.message) }
+   try: { a -= 2 } catch TypeError as e do: { println(e.message) }
+   try: { a *= a } catch TypeError as e do: { println(e.message) }
+   try: { a **= 2 } catch TypeError as e do: { println(e.message) }
+   try: { a &amp;&amp;= 2 } catch TypeError as e do: { println(e.message) }
+   try: { a &lt;&lt;= 2 } catch TypeError as e do: { println(e.message) }
+   try: { a++ } catch TypeError as e do: { println(e.message) }
+   try: { a-- } catch TypeError as e do: { println(e.message) }
+   try: { println(!!a) } catch TypeError as e do: { println(e.message) }
+   try: { println(-a) } catch TypeError as e do: { println(e.message) }
+   println(a.n)
+}
+</code></pre>
+<pre><code class="language-text">Unsupported operand types for +: P and int()
+Unsupported operand types for -: P and int()
+Unsupported operand types for *: P and P
+Unsupported operand types for **: P and int()
+Unsupported operand types for &amp;&amp;: P and int()
+Unsupported operand types for &lt;&lt;: P and int()
+Unsupported operand type for ++ (or += 1): P
+Unsupported operand type for --: P
+Unsupported operand type for !!: P
+Unsupported operand type for unary -: P
+1
+</code></pre>
+<p>The last line shows that <code>a.n</code> is still 1 after all the failures: a refused operation changes nothing. The same output shows the errors of the bitwise compound forms (<code>&amp;&amp;=</code> and <code>&lt;&lt;=</code> name the bitwise operator), of <code>a++</code> and <code>a--</code> (<code>Unsupported operand type for ++ (or += 1)</code> and <code>--</code>), of <code>!!a</code> and of <code>-a</code> (<code>unary -</code>). Section 10.7 covers all of these with their dunders.</p>
+<h3 id="1055-what-happens-with-no-dunder"><a class="header" href="#1055-what-happens-with-no-dunder">10.5.5 What happens with no dunder</a></h3>
+<p>Most programs never apply an operator to an object that does not support it, but if one does, the result is a clear error for arithmetic and a stated default for the rest:</p>
+<pre><code class="language-ymm">define class P: {
+   #public:
+   #private:
+   #protected:
+}
+define function main(): {
+   let p = P()
+   let q = P()
+   try: { println(p + 1) } catch Error as e do: { println(e) }
+   try: { println(p - 1) } catch Error as e do: { println(e) }
+   try: { println(p * 2) } catch Error as e do: { println(e) }
+   try: { println(p / 2) } catch Error as e do: { println(e) }
+   try: { println(p + q) } catch Error as e do: { println(e) }
+   try: { println(p &lt; q) } catch Error as e do: { println(e) }
+   try: { println(p == q) } catch Error as e do: { println(e) }
+   try: { println(p === q) } catch Error as e do: { println(e) }
+   try: { println(-p) } catch Error as e do: { println(e) }
+   try: { println(length(p)) } catch Error as e do: { println(e) }
+   try: { println(p[0]) } catch Error as e do: { println(e) }
+   try: { println(p()) } catch Error as e do: { println(e) }
+   try: { println(1 is in p) } catch Error as e do: { println(e) }
+   try: { println(int(p)) } catch Error as e do: { println(e) }
+   try: { println(bool(p)) } catch Error as e do: { println(e) }
+   try: { for x in p do: { println(x) } } catch Error as e do: { println(e) }
+}
+</code></pre>
+<pre><code class="language-text">TypeError: Unsupported operand types for +: P and int()
+TypeError: Unsupported operand types for -: P and int()
+TypeError: Unsupported operand types for *: P and int()
+TypeError: Unsupported operand types for /: P and int()
+TypeError: Unsupported operand types for +: P and P
+TypeError: Cannot order P objects: the class defines no __less__ or __greater__
+true
+true
+TypeError: Unsupported operand type for unary -: P
+TypeError: Object of type object has no length
+TypeError: Object is not subscriptable
+NotCallableError: Instance object is not callable
+false
+TypeError: Cannot cast '&lt;P instance&gt;' to int
+true
+TypeError: Object is not iterable
+</code></pre>
+<p>Read the output in order. <code>p + 1</code>, <code>p - 1</code>, <code>p * 2</code>, <code>p / 2</code> and <code>p + q</code> all threw <code>TypeError: Unsupported operand types for ...</code>, naming the operator and both operand types; the unary operators name the operator and the one type. The comparison <code>p &lt; q</code> is a <code>TypeError</code> that says <code>Cannot order P objects: the class defines no __less__ or __greater__</code>. <code>p == q</code> and <code>p === q</code> are both <code>true</code> for two empty objects (Section 10.6.4). <code>-p</code> is <code>TypeError: Unsupported operand type for unary -: P</code>, and <code>length(p)</code> is a <code>TypeError</code>, <code>p[0]</code> is a <code>TypeError</code>, calling <code>p()</code> is a <code>NotCallableError</code> (a kind of <code>TypeError</code>), <code>1 is in p</code> is <code>false</code>, <code>int(p)</code> is a <code>TypeError</code>, <code>bool(p)</code> is <code>true</code>, and <code>for x in p</code> is a <code>TypeError</code>.</p>
+<p>The errors are the ones to expect when a class is meant to take part in arithmetic and you forgot an operation. The silent results (<code>is in</code>, <code>bool</code>) are defaults, covered in their own sections. When you write a class that supports some operators, test the ones you do not support too: they should fail, and they do.</p>
+<h3 id="1056-dunders-are-for-objects-only"><a class="header" href="#1056-dunders-are-for-objects-only">10.5.6 Dunders are for objects only</a></h3>
+<p>Dunders are consulted only when one of the operands is an instance. Adding two integers, two strings or two lists never looks for a dunder, so you cannot change what <code>1 + 2</code> means, and there is no cost to numeric code in having the feature.</p>
+<h3 id="1057-exercises"><a class="header" href="#1057-exercises">10.5.7 Exercises</a></h3>
+<p>Exercise 10-17. Write a <code>Money</code> class with <code>__plus__</code>, <code>__minus__</code> and <code>__times__</code>. Make <code>10 * m</code> work with <code>__r_times__</code>.</p>
+<p>Exercise 10-18. Make <code>m / 2</code> return a <code>Money</code> and <code>m / other_money</code> return a plain number. (Hint: check which kind of value <code>o</code> is with <code>typeof</code>; Section 10.15 shows how.)</p>
+<p>Exercise 10-19. Give a class <code>__plus_eq__</code> that returns nothing, and compare <code>a += b</code> with <code>a = a + b</code> using two names for the same object (<code>let r = a</code>). Which of the two changes what <code>r</code> sees?</p>
+<p>Exercise 10-20. Make <code>__plus_eq__</code> return a new object instead of <code>self</code>. Does <code>let r = @a</code> follow the change? Does <code>let r = a</code>?</p>
+<p>Exercise 10-21. Apply every operator of the table in 10.5.1 to an object that has none of the dunders, and write down the messages. What do they have in common?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s10_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s10_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s10_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s10_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,966 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>12.3 Syntax errors and recovery - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="123-syntax-errors-and-recovery"><a class="header" href="#123-syntax-errors-and-recovery">12.3 Syntax errors and recovery</a></h2>
+<p>A syntax error means the text is not a valid y– program: the parser could not make a statement out of it. The error kind is <code>SyntaxError</code> in most cases, <code>UnterminatedLiteralError</code> for a string, f-string or block comment that never ends, and <code>UnexpectedTokenError</code> for a character that the language does not use at all.</p>
+<p>The most useful property of the syntax checker is that it does not stop at the first mistake. Many compilers print one error, make you fix it, and run again, and then print the next. <code>ymm</code> reads the whole file, records every syntax error it can find, and prints them all at once. The program below, taken from the interpreter’s own test suite, has five separate mistakes in four different places:</p>
+<pre><code class="language-ymm">~ no-compile: every syntax error in the file is reported, not just the first
+define function add(a, b): {
+   let s = a +
+   return a + b
+}
+defin function sub(a, b): {
+   return a - b
+}
+define function main(): {
+   println(add(1, 2)))
+   let x = (1, 2
+   println("still checked")
+   let msg = "never closed
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '+'
+ --&gt; e01.ymm:3:15
+  |
+3 |    let s = a +
+  |               ^
+
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --&gt; e01.ymm:6:1
+  |
+6 | defin function sub(a, b): {
+  | ^^^^^ found 'defin'
+  = help: 'defin' is not a keyword; did you mean 'define'?
+  = suggestion: write `define`
+6 ~ define function sub(a, b): {
+
+error[E0008 SyntaxError]: Expected expression
+  --&gt; e01.ymm:10:22
+   |
+10 |    println(add(1, 2)))
+   |                      ^ found ')'
+
+error[E0008 SyntaxError]: Expected ')' to close tuple
+  --&gt; e01.ymm:12:4
+   |
+12 |    println("still checked")
+   |    ^^^^^^^ found 'println'
+   = help: add ')' before 'println'
+
+error[E0011 UnterminatedLiteralError]: string is never closed
+  --&gt; e01.ymm:13:14
+   |
+13 |    let msg = "never closed
+   |              ^^^^^^^^^^^^^
+   = help: add the closing " at the end of the text
+
+error: could not compile e01.ymm (5 errors)
+</code></pre>
+<p>The five reports are: an operator with nothing after it on line 3, a misspelled keyword on line 6, an extra closing parenthesis on line 10, a tuple that never closes on line 11 (reported at the next line, where the parser gave up looking for the parenthesis), and an unterminated string on line 13. A function in the middle of the file is broken, yet the checker went on and examined the functions below it. The final line says <code>could not compile e01.ymm (5 errors)</code>, and since the file did not compile, nothing ran.</p>
+<h3 id="1231-how-the-parser-recovers"><a class="header" href="#1231-how-the-parser-recovers">12.3.1 How the parser recovers</a></h3>
+<p>Finding several errors needs more than printing the first one and carrying on. After a syntax error the parser has to decide where the next statement starts, or it would report nonsense. This is called <em>recovery</em>, and <code>ymm</code> does it in a simple way that you can predict.</p>
+<p>When the parser fails in the middle of a statement, it does these things:</p>
+<ol>
+<li>It records the error. <em>Only one error is kept for each source line.</em> All the errors are counted, and the first 100 are printed (section 12.3.2).</li>
+<li>It skips tokens, a procedure called <em>synchronizing</em>, until it finds a token that looks like the start of a statement and that is on a <em>later line</em> than the place where the error was found. Keywords such as <code>let</code>, <code>define</code>, <code>if</code>, <code>for</code>, <code>while</code>, <code>return</code>, <code>try</code>, <code>throw</code>, and any identifier count as the start of a statement.</li>
+<li>It keeps track of the braces opened by the broken statement. While it is skipping, it will not stop at a statement-like token that is still inside such an open brace. The broken statement is skipped as a whole, even if it was a block spanning ten lines.</li>
+<li>If the parser is inside a block (the body of a function, an <code>if</code>, a loop), it stops before the <code>}</code> that closes the block, so the enclosing structure stays intact and the statements after the broken one are still parsed.</li>
+<li>If it could not make any progress, it drops the first token of the statement and tries again.</li>
+</ol>
+<p>The rule “one error per line” matters because a single mistake often causes several errors on the same line. If you forget a closing parenthesis, the parser may complain at the parenthesis, and then again at the next token. Only the first of these is kept, since the rest are usually echoes of the first.</p>
+<p>The “later line” rule explains why the position of an error is sometimes on a line below your mistake. In <code>e01.ymm</code> the tuple <code>(1, 2</code> was never closed, so the parser did not notice until it saw <code>println</code> on the next line, which cannot be inside a tuple. The error was therefore found at <code>println</code>, and that is the position it reports. The help says <code>add ')' before 'println'</code>: it names the token that was found, so you can see where the parenthesis is missing, namely just before it.</p>
+<h3 id="1232-the-cap-of-100"><a class="header" href="#1232-the-cap-of-100">12.3.2 The cap of 100</a></h3>
+<p>A badly broken file could fill many screens, so <code>ymm</code> prints at most 100 syntax errors. The rest are counted, not shown, and a line tells you how many were left out. A file with 130 lines that end in a dangling <code>+</code> has 129 syntax errors (the last one is followed by <code>println("x")</code>, and <code>130 + println("x")</code> is a valid expression). It shows 100 reports and then this:</p>
+<pre><code class="language-bash">ymm cap.ymm 2&gt;&amp;1 | tail -3
+</code></pre>
+<pre><code class="language-text">... and 29 more syntax errors not shown
+
+error: could not compile cap.ymm (129 errors)
+</code></pre>
+<p>The line <code>... and 29 more syntax errors not shown</code> comes before the summary, and the summary counts all 129. The errors that are hidden are the <em>last</em> ones in the file, so the 100 you see are the first 100. Fix them and run again; the next run shows the rest. To count the reports that were printed, count the lines that start with <code>error[</code>:</p>
+<pre><code class="language-bash">ymm cap.ymm 2&gt;&amp;1 | grep -c '^error\['
+</code></pre>
+<pre><code class="language-text">100
+</code></pre>
+<p>The count is 100 and not 129, as the line says.</p>
+<h3 id="1233-a-tour-of-syntax-errors"><a class="header" href="#1233-a-tour-of-syntax-errors">12.3.3 A tour of syntax errors</a></h3>
+<p>The next programs cover the mistakes you are most likely to make. For each one the exact report is shown. Because the parser tries to say what it expected, the title tells you what is missing, and the <code>help</code> tells you what to add.</p>
+<p><strong>A missing closing brace.</strong> This is the most common syntax error in any brace language.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   if x &gt; 3: {
+      println("big")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected '}' to close block
+ --&gt; e02.ymm:5:2
+  |
+5 | }
+  |  ^ found end of file
+  = note: the block was opened at line 1, column 25
+
+error: could not compile e02.ymm (1 error)
+</code></pre>
+<p>The parser reports the end of the file, and the excerpt shows the last line of the file with the caret just past its end. The note tells you which block was left open. The report does not tell you <em>where</em> the brace should have gone, because the parser cannot know. In this program the <code>}</code> on line 5 closed the <code>if</code> block, so the brace that is missing is the one for the function. The note points at the opening of the block that never closed, and indentation tells you the rest.</p>
+<p><strong>A string that is never closed.</strong> When the lexer meets a quote and finds no matching quote on the same line, the string continues over the next lines, because strings may span lines. The lexer therefore sees the string run into the next quote it finds, which can be much later. This gives the error a surprising position, so the report adds a note:</p>
+<pre><code class="language-ymm">define function main(): {
+   let name = "world
+   println("hello")
+   println("again")
+}
+</code></pre>
+<pre><code class="language-text">error[E0011 UnterminatedLiteralError]: string is never closed
+ --&gt; e03.ymm:4:18
+  |
+4 |    println("again")
+  |                  ^^
+  = note: the string that starts on line 2 runs over several lines; if it should end on that line, the missing quote is there
+  = help: add the closing " at the end of the text
+
+error: could not compile e03.ymm (1 error)
+</code></pre>
+<p>The first quote is on line 2. Line 3 contains a pair of quotes (<code>println("hello")</code>), which the lexer treats as the end of the first string and the start of a new one. The pairing is then shifted by one quote for the rest of the file, and the last quote on line 4 is the unmatched one. The note says exactly this: “the string that starts on line 2 runs over several lines; if it should end on that line, the missing quote is there.” Read the note, go to line 2, and add the quote.</p>
+<p>The simplest case is a string at the end of the file with no later quote at all. Then the string is reported where it starts, and the underline covers it to the end of the line:</p>
+<pre><code class="language-text">error[E0011 UnterminatedLiteralError]: string is never closed
+  --&gt; e01.ymm:13:14
+   |
+13 |    let msg = "never closed
+   |              ^^^^^^^^^^^^^
+   = help: add the closing " at the end of the text
+</code></pre>
+<p>That is the last report of <code>e01.ymm</code> above. An f-string that is not closed gets the same error with the title “f-string is never closed”. A block comment that does not end gets “block comment is never closed”, because a backtick starts a comment that lasts until the next backtick:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("a")
+   ` this comment never ends
+   println("b")
+}
+</code></pre>
+<pre><code class="language-text">error[E0011 UnterminatedLiteralError]: block comment is never closed
+ --&gt; e04.ymm:3:4
+  |
+3 |    ` this comment never ends
+  |    ^
+  = help: add a closing ` where the comment should end
+
+error[E0008 SyntaxError]: Expected '}' to close block
+ --&gt; e04.ymm:5:2
+  |
+5 | }
+  |  ^ found end of file
+  = note: the block was opened at line 1, column 25
+
+error: could not compile e04.ymm (2 errors)
+</code></pre>
+<p>Two errors came out of one mistake. The lexer reported the comment, which swallowed everything to the end of the file, including the closing brace of <code>main</code>, so the parser then complained about the missing <code>}</code>. When one mistake causes a second error at the end of the file, look at the first error, fix it, and run again.</p>
+<p><strong>A character the language does not use.</strong> y– has no <code>;</code> statement terminator and no <code>? :</code> ternary. The lexer rejects characters that do not belong to any operator, and for the two habits that come from C and Java it says what to do instead:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5 $ 3
+   let y = 4 ? 2
+   let z = x ; y
+}
+</code></pre>
+<pre><code class="language-text">error[E0010 UnexpectedTokenError]: unexpected character '?'
+ --&gt; e05.ymm:3:14
+  |
+3 |    let y = 4 ? 2
+  |              ^
+  = help: remove it; y-- has no operator that uses this character
+
+error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+ --&gt; e05.ymm:4:14
+  |
+4 |    let z = x ; y
+  |              ^
+  = help: remove the ';' and put each statement on its own line
+
+error: could not compile e05.ymm (2 errors)
+</code></pre>
+<p>The semicolon gets its own message: “y– has no statement separator, so ‘;’ is not allowed”, and the help tells you to put each statement on its own line. A <code>;</code> is rejected the same way wherever it appears, at the end of a line or between two statements on one line (<code>let z = x ; y</code>). The <code>?</code> has no meaning at all in y–, so that report says only that the character is not used. The ternary of y– is written with words, as <code>value if condition else other</code>; you will find it in Chapter 3.</p>
+<p><strong>A statement at the top level.</strong> A y– file may only contain declarations at the top level: functions, classes, <code>let</code> variables, imports and macros (Chapter 2 explains why). A call such as <code>println(...)</code> is a statement, and it is an error there:</p>
+<pre><code class="language-ymm">println("hello")
+let x = 1
+main()
+define function main(): {
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --&gt; e06.ymm:1:1
+  |
+1 | println("hello")
+  | ^^^^^^^ found 'println'
+
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --&gt; e06.ymm:3:1
+  |
+3 | main()
+  | ^^^^ found 'main'
+
+error: could not compile e06.ymm (2 errors)
+</code></pre>
+<p>Both calls are reported, one per line. The cure is to put them inside <code>main</code>.</p>
+<p><strong>A misspelled keyword.</strong> If a statement starts with a word that is not a keyword and the parser cannot make sense of it, <code>ymm</code> compares the word to the list of keywords and offers the closest. It does this only if a word follows it, which is the shape of a statement such as <code>defin function</code>. You have already seen one report of this kind: the sixth line of <code>e01.ymm</code> above, whose help reads <code>'defin' is not a keyword; did you mean 'define'?</code>. At the top level a statement is wrong whatever its first word is, so the title is the same as for any statement outside a function (see the previous example), and the help adds the guess.</p>
+<p>The keyword list used for this guess is: <code>let</code>, <code>define</code>, <code>function</code>, <code>return</code>, <code>if</code>, <code>elif</code>, <code>else</code>, <code>for</code>, <code>while</code>, <code>do</code>, <code>then</code>, <code>break</code>, <code>continue</code>, <code>try</code>, <code>catch</code>, <code>throw</code>, <code>finally</code>, <code>assert</code>, <code>switch</code>, <code>case</code>, <code>default</code>, <code>import</code>, <code>from</code>, <code>class</code>, <code>inherits</code>, <code>public</code>, <code>private</code>, <code>protected</code>, <code>const</code>, <code>lambda</code>, <code>cached</code>, <code>in</code>.</p>
+<p>Inside a function, however, <code>retrun 5</code> is <em>not</em> a syntax error. A bare word followed by a number is read as two separate expression statements, <code>retrun</code> and <code>5</code>, and both are legal syntax. The mistake is caught later, by a different check:</p>
+<pre><code class="language-ymm">define function main(): {
+   retrun 5
+   lenght([1, 2])
+   println("end")
+}
+</code></pre>
+<pre><code class="language-text">warning[W0016 useless-expression]: this expression has no effect
+ --&gt; e07.ymm:2:4
+  |
+2 |    retrun 5
+  |    ^^^^^^
+  = help: 'retrun' is not a keyword; did you mean 'return'?
+
+warning[W0002 undefined-name]: 'retrun' is not defined
+ --&gt; e07.ymm:2:4
+  |
+2 |    retrun 5
+  |    ^^^^^^ not found in this scope
+  = help: define it with `let retrun = ...` before this line
+
+warning[W0016 useless-expression]: this expression has no effect
+ --&gt; e07.ymm:2:11
+  |
+2 |    retrun 5
+  |           ^
+  = help: an expression statement is evaluated and thrown away; use its value, or remove it
+
+warning[W0002 undefined-name]: 'lenght' is not defined
+ --&gt; e07.ymm:3:4
+  |
+3 |    lenght([1, 2])
+  |    ^^^^^^ not found in this scope
+  = help: did you mean 'length'?
+  = suggestion: rename it to `length`
+3 ~    length([1, 2])
+
+warning: e07.ymm (4 warnings)
+error[E0013 NameError]: Undefined variable 'retrun'
+ --&gt; e07.ymm:2:4  in main()
+  |
+2 |    retrun 5
+  |    ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let retrun = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>Four lints fire. The word <code>retrun</code> alone is a statement with no effect, and the <code>5</code> after it is another one (<code>useless-expression</code>, section 12.4.13); the first of them even knows that <code>retrun</code> looks like <code>return</code>. <code>retrun</code> and <code>lenght</code> are names that do not exist (<code>undefined-name</code>), and <code>lenght</code> gets a suggestion. The program then crashed at the first of them. A misspelled <code>return</code> is therefore a lint-and-runtime problem, not a syntax error, but the lints name it correctly before anything runs. This is why you should not ignore warnings: they are how <code>ymm</code> catches this whole class of typo.</p>
+<p><strong>A malformed variable declaration.</strong> <code>let</code> must be followed by a name:</p>
+<pre><code class="language-ymm">define function main(): {
+   let = 4
+   let 5x = 3
+   println("x")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected variable name
+ --&gt; e07b.ymm:2:8
+  |
+2 |    let = 4
+  |        ^ found '='
+
+error[E0008 SyntaxError]: Expected variable name
+ --&gt; e07b.ymm:3:8
+  |
+3 |    let 5x = 3
+  |        ^^ found '5'
+
+error: could not compile e07b.ymm (2 errors)
+</code></pre>
+<p>The parser found the token <code>5</code> where a name should be. The underline covers <code>5x</code>, two characters, because the underline always extends over the whole run of letters, digits and underscores that it lands on.</p>
+<p><strong>A missing <code>do</code> or <code>:</code>.</strong> The control-flow keywords of y– have specific forms, and the parser tells you what it expected:</p>
+<pre><code class="language-ymm">define function main(): {
+   let items = [1, 2, 3]
+   for i in items do: {
+      println("tick")
+   }
+   for let k = 0; k &lt; 2; k++ do: {
+      println("c-style")
+   }
+   let sq = [n * n for n in items]
+}
+</code></pre>
+<pre><code class="language-text">error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+ --&gt; u06_bad.ymm:6:17
+  |
+6 |    for let k = 0; k &lt; 2; k++ do: {
+  |                 ^
+  = help: remove the ';' and put each statement on its own line
+
+error[E0008 SyntaxError]: Expected 'if' in for loop
+ --&gt; u06_bad.ymm:6:19
+  |
+6 |    for let k = 0; k &lt; 2; k++ do: {
+  |                   ^ found 'k'
+  = help: add 'if' before 'k'
+
+error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+ --&gt; u06_bad.ymm:6:24
+  |
+6 |    for let k = 0; k &lt; 2; k++ do: {
+  |                        ^
+  = help: remove the ';' and put each statement on its own line
+
+error: could not compile u06_bad.ymm (3 errors)
+</code></pre>
+<p>The program tried to write a C-style <code>for</code> loop with semicolons. The first complaint is at the <code>;</code> character. The parser then reports <code>Expected 'if' in for loop</code>, because the y– loop is written <code>for let k = 0 if k &lt; 2 then k++ do: { ... }</code>, with the words <code>if</code> and <code>then</code> in the places of the C semicolons. The correct version of this program is <code>u06.ymm</code>, which compiles with a single warning, about an unused variable that was left on purpose.</p>
+<pre><code class="language-ymm">define function main(): {
+   let items = [1, 2, 3]
+   for i in items do: {
+      println("tick")
+   }
+   for let k = 0 if k &lt; 2 then k++ do: {
+      println("c-style")
+   }
+   let sq = [n * n for n in items]
+}
+</code></pre>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'sq' is never read
+ --&gt; u06.ymm:9:8
+  |
+9 |    let sq = [n * n for n in items]
+  |        ^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_sq`
+9 ~    let _sq = [n * n for n in items]
+
+warning: u06.ymm (1 warning)
+tick
+tick
+tick
+c-style
+c-style
+</code></pre>
+<p>The <code>sq</code> warning is real: the comprehension result is never read, and the suggestion that comes with it renames the variable to <code>_sq</code> to say that this is on purpose. Chapter 7 describes the loop forms.</p>
+<h3 id="1234-what-the-parser-insists-on"><a class="header" href="#1234-what-the-parser-insists-on">12.3.4 What the parser insists on</a></h3>
+<p>Some languages forgive a missing colon or a missing closing parenthesis and guess what you meant. y– does not. Each of the mistakes below is a syntax error with a message that says what to add.</p>
+<p><em>The colons and the <code>do</code> are required.</em> An <code>if</code>, <code>elif</code>, <code>else</code>, <code>switch</code> or <code>try</code> needs its colon before the <code>{</code>, and a loop needs <code>do</code> (or <code>do:</code> for a <code>while</code> and a <code>for</code>). The same omission in each construct gets its own title, and every one carries a help that you can follow literally:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   if x &gt; 1 {
+      println("big")
+   }
+   if x &gt; 2: {
+      println("a")
+   } else {
+      println("b")
+   }
+   for i in [1, 2] {
+      println(i)
+   }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ':' after the if condition
+ --&gt; x02.ymm:3:13
+  |
+3 |    if x &gt; 1 {
+  |             ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+3 ~    if x &gt; 1: {
+
+error[E0008 SyntaxError]: Expected ':' after 'else'
+ --&gt; x02.ymm:8:11
+  |
+8 |    } else {
+  |           ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+8 ~    } else: {
+
+error[E0008 SyntaxError]: Expected 'do'
+  --&gt; x02.ymm:11:20
+   |
+11 |    for i in [1, 2] {
+   |                    ^ found '{'
+   = help: add 'do' before '{'
+
+error: could not compile x02.ymm (3 errors)
+</code></pre>
+<p>Three mistakes, three reports (the first two also carry a <code>suggestion</code> line with the corrected source line, which <code>ymm fix</code> of 12.2.5 applies for you): the <code>if</code> condition is missing its <code>:</code> (title <code>Expected ':' after the if condition</code>), the <code>else</code> is missing its <code>:</code> (title <code>Expected ':' after 'else'</code>), and the <code>for</code> head is missing <code>do</code>. The parser keeps going after each, so one run shows them all. The remaining forms read the same way:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 3
+   if n &gt; 1: println("a")
+   elif n &gt; 0 { println("b") }
+   while n &gt; 0 {
+      n--
+   }
+   switch n {
+      default do: { println("x") }
+   }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ':' after the elif condition
+ --&gt; q03.ymm:4:15
+  |
+4 |    elif n &gt; 0 { println("b") }
+  |               ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+4 ~    elif n &gt; 0: { println("b") }
+
+error[E0008 SyntaxError]: Expected 'do' after while condition
+ --&gt; q03.ymm:5:16
+  |
+5 |    while n &gt; 0 {
+  |                ^ found '{'
+  = help: add 'do' before '{'
+
+error[E0008 SyntaxError]: Expected ':' after switch value
+ --&gt; q03.ymm:8:13
+  |
+8 |    switch n {
+  |             ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+8 ~    switch n: {
+
+error: could not compile q03.ymm (3 errors)
+</code></pre>
+<p><code>elif</code> says <code>after the elif condition</code>, <code>while</code> asks for <code>do</code> after the condition, and <code>switch</code> asks for <code>:</code> after the switch value. A one-statement body can drop its braces (<code>if n &gt; 1: println("a")</code> on the first of those lines is correct), but never the colon.</p>
+<p>A missing colon on <code>try</code> has a side effect worth knowing. The parser does not understand <code>try {</code>, and when it resynchronizes, the <code>do: {</code> of the following <code>catch ... do: {</code> looks to it like a do-while loop:</p>
+<pre><code class="language-ymm">define function main(): {
+   try {
+      println(1)
+   } catch ValueError do: {
+      println(2)
+   }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ':' after try
+ --&gt; q07.ymm:2:8
+  |
+2 |    try {
+  |        ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+2 ~    try: {
+
+error[E0008 SyntaxError]: Expected 'while' after do block
+ --&gt; q07.ymm:7:1
+  |
+7 | }
+  | ^ found '}'
+  = help: add 'while' before '}'
+
+error: could not compile q07.ymm (2 errors)
+</code></pre>
+<p>The second report, <code>Expected 'while' after do block</code>, is an echo of the first. Fix the first one, and the second disappears.</p>
+<p><em>A missing closing bracket is reported.</em> A <code>)</code> that closes a call, a grouping or a tuple, a <code>]</code> that closes a list or an index, and a <code>}</code> that closes a dictionary or a block are all required. The title says which construct was left open, and the help names the token that was found where the bracket was missing:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(max(1, 2)
+   println("x")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ')' to close the call
+ --&gt; x07.ymm:3:4
+  |
+3 |    println("x")
+  |    ^^^^^^^ found 'println'
+  = help: add ')' before 'println'
+
+error: could not compile x07.ymm (1 error)
+</code></pre>
+<p>The report is on line 3, at <code>println</code>, though the missing <code>)</code> belongs at the end of line 2. This is the “later line” rule of 12.3.1 again: the parser reads on until it sees a token that cannot continue the call. The same happens for the other brackets:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = (1 + 2
+   let b = [1, 2
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ')' to close grouping
+ --&gt; q09.ymm:3:4
+  |
+3 |    let b = [1, 2
+  |    ^^^ found 'let'
+  = help: add ')' before 'let'
+
+error[E0008 SyntaxError]: Expected ']' to close list
+ --&gt; q09.ymm:4:4
+  |
+4 |    println(a, b)
+  |    ^^^^^^^ found 'println'
+  = help: add ']' before 'println'
+
+error: could not compile q09.ymm (2 errors)
+</code></pre>
+<p>The first report names a <em>grouping</em> (a parenthesised expression), which is the <code>(1 + 2</code> on line 2, found at <code>let</code> on line 3. The second names the <em>list</em> of line 3, found at <code>println</code> on line 4. Each report names a different construct because each construct was opened on a different line, and because only one error is kept per line, a single mistake gives one report, not a flood.</p>
+<p><em><code>in</code> alone is not an operator.</em> Membership is written <code>is in</code>, and its negation <code>is not in</code>. The word <code>in</code> is for <code>for</code> loops only, and <code>not in</code> does not exist:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   println(x in [1, 2])
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'in' cannot be used on its own; write 'is in' to test membership (and 'is not in' for the opposite)
+ --&gt; x01.ymm:3:14
+  |
+3 |    println(x in [1, 2])
+  |              ^^ found 'in'
+  = suggestion: write `is in`
+3 ~    println(x is in [1, 2])
+
+error: could not compile x01.ymm (1 error)
+</code></pre>
+<p>The title tells you the spelling to use. A range that is the right-hand side of <code>is in</code> needs parentheses, because <code>..</code> and <code>...</code> bind looser than <code>is in</code>. Without them the parser stops at the range operator:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(3 is in 1...5)
+   println(3 is in (1...5))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' binds looser than 'is in'
+ --&gt; x04.ymm:2:21
+  |
+2 |    println(3 is in 1...5)
+  |                     ^ found '...'
+
+error: could not compile x04.ymm (1 error)
+</code></pre>
+<p>With parentheses all of these are legal:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(3 is in (1...5), 7 is in (1...5), "b" is not in ["a"])
+   println(3 is in [1, 2, 3])
+}
+</code></pre>
+<pre><code class="language-text">true false true
+true
+</code></pre>
+<p><em>An <code>if</code> can have only one <code>else</code>, at the end.</em> A second <code>else</code>, or an <code>elif</code> that does not follow an <code>if</code>, has no <code>if</code> to belong to:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   if x &gt; 1: {
+      println("a")
+   } else: {
+      println("b")
+   } else: {
+      println("c")
+   }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'else' without a matching 'if' (an if-statement can have only one 'else', and it must come last)
+ --&gt; x03.ymm:7:6
+  |
+7 |    } else: {
+  |      ^^^^ found 'else'
+
+error: could not compile x03.ymm (1 error)
+</code></pre>
+<p><em>Semicolons are rejected everywhere.</em> The report for <code>let a = 1;</code> is the same as the one in 12.3.3:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1;
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+ --&gt; x06.ymm:2:13
+  |
+2 |    let a = 1;
+  |             ^
+  = help: remove the ';' and put each statement on its own line
+
+error: could not compile x06.ymm (1 error)
+</code></pre>
+<p><em>Mistakes inside an f-string have a position in the file.</em> The expression inside <code>{...}</code> of an f-string is parsed on its own, but a mistake there is reported at its real line and column, with the excerpt of the line that holds the f-string:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 3
+   println("a")
+   println(f"n is {n + }")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression
+ --&gt; x08.ymm:4:23
+  |
+4 |    println(f"n is {n + }")
+  |                       ^ found the end of the {} field
+
+error: could not compile x08.ymm (1 error)
+</code></pre>
+<p>The caret is just after the <code>+</code>, at the end of the text inside the braces, where the expression ended without its right operand (<code>found the end of the {} field</code> means the end of that text, not of the file). An f-string that is not closed at all is an <code>UnterminatedLiteralError</code> (12.3.3).</p>
+<p><em>Newlines do not end statements.</em> In <code>let y = 2 *</code> followed by <code>println(y)</code> on the next line, the parser sees <code>2 * println(y)</code>, which is a valid expression. There is no syntax error:</p>
+<pre><code class="language-ymm">define function main(): {
+   let y = 2 *
+   println(y)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'y' is never read
+ --&gt; q06.ymm:2:8
+  |
+2 |    let y = 2 *
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_y`
+2 ~    let _y = 2 *
+
+warning[W0002 undefined-name]: 'y' is not defined
+ --&gt; q06.ymm:3:12
+  |
+3 |    println(y)
+  |            ^ not found in this scope
+  = help: define it with `let y = ...` before this line
+
+warning: q06.ymm (2 warnings)
+error[E0013 NameError]: Undefined variable 'y'
+ --&gt; q06.ymm:3:12  in main()
+  |
+3 |    println(y)
+  |            ^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let y = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The expression <code>println(y)</code> runs before <code>y</code> exists, so the program crashes, and the lints pointed at it first. A dangling operator at the end of a line is only a syntax error when the next token cannot start an expression, as with <code>let</code> in the report for <code>e01.ymm</code>.</p>
+<p>The rule has an exception in the other direction. A line that starts with <code>++</code>, <code>--</code> or <code>(</code> always starts a new statement; it is never read as the continuation of the line above. Without that exception, <code>n</code> followed on the next line by <code>++m</code> would be read as <code>n ++ m</code>. Here the lines <code>++n</code>, <code>(m)</code> and <code>--k</code> are three statements:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 5
+   let m = n
+   ++n
+   (m)
+   println(n, m)
+   let k = n
+   --k
+   println(k)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0016 useless-expression]: this expression has no effect
+ --&gt; j03.ymm:5:5
+  |
+5 |    (m)
+  |     ^
+  = help: naming a variable alone does nothing; did you mean to call it, or to assign it?
+
+warning: j03.ymm (1 warning)
+6 5
+5
+</code></pre>
+<p><code>++n</code> and <code>--k</code> change the variables, and <code>(m)</code> is a statement of its own: a parenthesised name, which the <code>useless-expression</code> lint reports (12.4.13). The program prints <code>6 5</code> and <code>5</code>.</p>
+<p>Other mistakes have a message of their own. Each of the following is a syntax error:</p>
+<pre><code class="language-ymm">define function add(a, a): {
+   return a
+}
+define function f(x, y): {
+   return x
+}
+define function main(): {
+   println(f(y = 1, 2))
+   add(1, 2) = 5
+   let n = 3
+   println(1 +) println(2 +)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Duplicate parameter name 'a'
+ --&gt; q02.ymm:1:24
+  |
+1 | define function add(a, a): {
+  |                        ^
+
+error[E0008 SyntaxError]: Positional argument cannot follow a keyword argument
+ --&gt; q02.ymm:8:21
+  |
+8 |    println(f(y = 1, 2))
+  |                     ^
+
+error[E0008 SyntaxError]: Cannot assign to a function call; the left side of '=' must be a variable, an index or a field
+ --&gt; q02.ymm:9:4
+  |
+9 |    add(1, 2) = 5
+  |    ^^^
+
+error[E0008 SyntaxError]: Expected expression
+  --&gt; q02.ymm:11:15
+   |
+11 |    println(1 +) println(2 +)
+   |               ^ found ')'
+
+error: could not compile q02.ymm (4 errors)
+</code></pre>
+<p>The four reports are a parameter name used twice, a positional argument written after a keyword argument, an assignment to a function call, and an expression with nothing after the <code>+</code> (here <code>println(1 +) println(2 +)</code> has two mistakes on one line, and only the first is kept). Further messages of this family are <code>'let m.x' only works inside a class body</code> and <code>recursive &lt;&lt;replace&gt;&gt; macro: A -&gt; A</code> for a macro that expands into itself.</p>
+<p><em>A <code>try</code> needs a <code>catch</code> or a <code>finally</code>.</em> A <code>try</code> block that is followed by neither is a syntax error, and so is a <code>try</code> that has an <code>else</code> but no <code>catch</code>: the <code>else</code> runs when nothing was thrown, which only means something when there is a <code>catch</code> to be skipped. Both reports have a help that tells you what to add:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      println("work")
+   }
+   try: {
+      println("more")
+   } else do: {
+      println("else only")
+   }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: 'try' needs at least one 'catch' or a 'finally' block
+ --&gt; j01.ymm:2:4
+  |
+2 |    try: {
+  |    ^^^
+  = help: add `catch Error do: { ... }` after the try block
+
+error[E0008 SyntaxError]: 'else' after 'try' needs at least one 'catch' block
+ --&gt; j01.ymm:5:4
+  |
+5 |    try: {
+  |    ^^^
+  = help: add `catch Error do: { ... }` after the try block
+
+error: could not compile j01.ymm (2 errors)
+</code></pre>
+<p><em>A float literal has a largest value.</em> A number such as <code>1e400</code> is larger than any float and is rejected when the file is read, instead of silently becoming infinity. The help gives the limit. A literal that is within range, like <code>1e300</code>, is fine:</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = 1e400
+   let ok = 1e300
+   println(ok)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: float literal out of range
+ --&gt; j02.ymm:2:14
+  |
+2 |    let big = 1e400
+  |              ^^^^^
+  = help: the largest float is about 1.8e308
+
+error: could not compile j02.ymm (1 error)
+</code></pre>
+<h3 id="1235-common-mistakes"><a class="header" href="#1235-common-mistakes">12.3.5 Common mistakes</a></h3>
+<p><strong>Common mistake: error cascades.</strong> A syntax error at the top of a long file often produces more errors below it. Fix the <em>first</em> error, then run again. The later ones may be echoes. For instance, one unterminated block comment gave two reports in <code>e04.ymm</code>. The recovery rules of 12.3.1 limit the damage, but they cannot remove it, because the parser can only guess where the next statement begins.</p>
+<p><strong>Common mistake: trusting the line of a “missing” error.</strong> For “Expected ‘)’ to close …” and “Expected ‘}’ to close …”, the line in the report is where the parser <em>noticed</em> the problem, which is at or after the point where the token was missing. In the report for the unclosed tuple above, the missing <code>)</code> belongs on line 11 and the report is on line 12. Look at the line above the report as well.</p>
+<p><strong>Common mistake: forgetting a <code>do</code> or a <code>:</code>.</strong> The parser says what it expected (<code>Expected 'do'</code>, <code>Expected ':' after the if condition</code>) and the help says <code>add 'do' before '{'</code>, which is a literal instruction. Follow it.</p>
+<p><strong>Common mistake: <code>x in list</code>.</strong> Write <code>x is in list</code>. The report names the right operator.</p>
+<p><strong>Common mistake: a <code>try</code> without a handler.</strong> <code>try: { ... }</code> alone is not a program. Add a <code>catch</code> for the error you expect, or a <code>finally</code> for the clean-up.</p>
+<p><strong>Common mistake: a semicolon at the end of a line.</strong> Delete it. There is nothing to put in its place.</p>
+<h3 id="exercises-for-123"><a class="header" href="#exercises-for-123">Exercises for 12.3</a></h3>
+<p>Exercise 12-9. Write a function that has two syntax errors on different lines in different functions, and check that both are reported. Then put both on the same line. How many are reported?</p>
+<p>Exercise 12-10. Write a program where an unclosed <code>(</code> is followed by a line starting with <code>let</code>. What does the report say? Which line does it name? Then write each of these three lines inside a function and read the report: <code>if x &gt; 1 println(x)</code>, <code>println(x in [1, 2])</code>, <code>let r = f(1, 2</code>. Which one is reported on a line below the mistake?</p>
+<p>Exercise 12-11. Write <code>retrun 5</code> inside a function. Does the file compile? What warning do you get? Run it and look at the runtime error.</p>
+<p>Exercise 12-12. Make a string that is never closed in the middle of a file that has several <code>println("...")</code> calls after it. Predict which line <code>ymm</code> will blame, then run it.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s12_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s12_4.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s12_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s12_4.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

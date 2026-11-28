@@ -1,0 +1,549 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>2.6 Values and memory - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="26-values-and-memory"><a class="header" href="#26-values-and-memory">2.6 Values and memory</a></h2>
+<p>The last piece of the pipeline is the part you never call and always use: how values are represented, and how memory that is no longer needed gets reclaimed.</p>
+<h3 id="261-what-a-value-is"><a class="header" href="#261-what-a-value-is">2.6.1 What a value is</a></h3>
+<p>Every value the VM handles, whether it sits on the stack, in a variable, inside a list or in a field, is one small fixed-size record. The record has three parts:</p>
+<ul>
+<li>a <strong>type tag</strong> saying what kind of value it is (integer, float, bool, string, list, function, instance, and so on);</li>
+<li>two <strong>flags</strong>, one for “constant” and one for “type-locked” (the <code>let const</code> and <code>:=</code> of section 2.1);</li>
+<li>a <strong>payload</strong>: for an integer, a float or a bool, the number itself, stored directly in the record; for everything else, a pointer to an object in memory, shared among all the records that refer to it.</li>
+</ul>
+<p>This design has consequences you can observe from y– code.</p>
+<p>Numbers and booleans are stored in the value itself. Copying one is copying a few bytes, and no memory is allocated. That is why a loop over integers is fast.</p>
+<p>Strings, lists, tuples, sets, dicts, vectors, functions, classes and instances are objects, and the record holds a pointer to the object. When the VM “copies” such a value, there are two different operations, and this is where the <code>$</code>, <code>@</code> and plain forms of section 2.1.1 come from. A plain pass is a shallow copy: a new top-level object whose elements are the same as before. A <code>$x</code> pass is a deep copy: everything below is duplicated too. An <code>@x</code> pass does not copy at all: it creates a reference to the variable.</p>
+<p>Flags travel with the record, not with the object. That is how the same list can be a constant in one variable and an ordinary one in another: the flag is a property of the variable’s slot.</p>
+<p>Integers are 64 bits wide, and the language protects you from silent overflow in one of two ways, depending on the variable. An ordinary variable simply grows: when an arithmetic result does not fit, the value becomes a BigInt, an object holding a number of any size. A type-locked integer cannot grow, because growing would change its type, and a locked variable never changes type: the overflow is a <code>TypeError</code>. The next program shows the ordinary case (the full story, including <code>BigInt</code> itself and the locks, is in Chapter 4):</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b := 2
+   let c: int() = 3
+   println(a + b + c)
+   a = "text"
+   println(a)
+   let big = 9223372036854775807
+   big += 1
+   println(big)
+}
+</code></pre>
+<pre><code class="language-text">6
+text
+9223372036854775808
+</code></pre>
+<p>The ordinary variable <code>a</code> took a string without complaint (it was not locked). The integer <code>9223372036854775807</code> is the largest 64-bit signed value; adding 1 produced the correct answer, <code>9223372036854775808</code>, by switching to a BigInt on the way.</p>
+<p>Now the same arithmetic on locked variables. Both the <code>:=</code> lock and a declared <code>int()</code> type refuse the result:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 9223372036854775807
+   a += 1
+   println(a)
+   let b := 9223372036854775807
+   try: {
+      b += 1
+   } catch TypeError as e do: {
+      println("locked:", e.message)
+   }
+   println(b)
+   let c: int() = 9223372036854775807
+   try: {
+      c = c + 1
+   } catch TypeError as e do: {
+      println("typed:", e.message)
+   }
+   let d: bigint() = 5
+   d *= 9223372036854775807
+   println(d)
+}
+</code></pre>
+<pre><code class="language-text">9223372036854775808
+locked: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775807
+typed: Type mismatch for 'c': expected int(), got bigint()
+46116860184273879035
+</code></pre>
+<p>The locked <code>b</code> kept its value, <code>9223372036854775807</code>, because the failed <code>+=</code> changed nothing. The variable declared <code>bigint()</code> is the third way: it asks for a BigInt up front, so there is no growth to refuse. A locked integer is therefore a promise of fixed-width arithmetic. If you want a counter that must never wrap or grow, lock it and let the error tell you when it would have.</p>
+<h3 id="262-two-layers-of-memory-management"><a class="header" href="#262-two-layers-of-memory-management">2.6.2 Two layers of memory management</a></h3>
+<p>Objects in memory are shared by pointer, and they must be freed when nobody can reach them any more. The implementation uses two cooperating mechanisms, and understanding both explains why y– programs do not leak, and why the language needs no <code>free</code> or <code>delete</code> for objects.</p>
+<p><strong>Layer one: counting owners.</strong> Every object is held through a counted pointer. Each time a value that refers to the object is copied, a count goes up; each time such a value disappears (a local goes out of scope, a variable is overwritten, a list is cleared), the count goes down. When the count reaches zero the object is freed immediately. This handles nearly everything, and it is the reason a loop that builds and discards a temporary list on every iteration uses constant memory.</p>
+<pre><code class="language-ymm">define function main(): {
+   let keep = []
+   for i in 0..200000 do: {
+      let tmp = [i, [i, i]]
+      if i % 50000 === 0: keep.append(tmp)
+   }
+   println(length(keep), keep)
+}
+</code></pre>
+<pre><code class="language-text">4 [[0, [0, 0]], [50000, [50000, 50000]], [100000, [100000, 100000]], [150000, [150000, 150000]]]
+</code></pre>
+<p>The loop built 200,000 nested lists and kept four of them. The other 199,996 were freed as soon as their iteration ended. The process peaked at about 10 megabytes of memory on the machine used for this chapter.</p>
+<p><strong>Layer two: a tracing collector for cycles.</strong> Counting has one weakness. If object A refers to object B and B refers back to A, both counts stay at one forever, even after the rest of the program has forgotten them. That structure is called a reference cycle, and counting alone would leak it. So the VM has a second mechanism, a <strong>garbage collector</strong> in the classical sense:</p>
+<ol>
+<li>Every heap object is also linked into one global list of all objects.</li>
+<li>The VM keeps a count of how many objects have been allocated since the last collection. When the count passes a threshold (50,000), the next time the machine reaches a function call or goes round a loop, it runs a collection.</li>
+<li>A collection first clears a “marked” flag on every object. Then it starts from the <strong>roots</strong> (the values on the stack, every global variable including those of imported modules, the active frames and the built-in classes) and marks everything reachable from them, following lists, dicts, instances, functions and so on.</li>
+<li>Any object that is still unmarked is unreachable. If an unreachable instance has a destructor, the destructor runs first (section 2.6.3). Then the collector asks each unreachable object to break its internal links (a list empties itself, an instance drops its fields), which drops the counts on whatever it pointed to and lets the counting layer free everything.</li>
+</ol>
+<p>The effect is that cycles of instances, which are the cycles real programs create (a node that points to its neighbour, which points back, or a child that holds its parent), are reclaimed within a bounded time. Here is a test that creates a million instances that refer to themselves, and discards each one:</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(): {
+         let self.me = None
+      }
+   #private:
+   #protected:
+}
+
+define function make(i): {
+   let n = Node()
+   n.me = n
+   return i
+}
+
+define function main(): {
+   let total = 0
+   for i in 0..1000000 do: {
+      total += make(i) % 2
+   }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">500000
+</code></pre>
+<p>Each call to <code>make</code> builds an object whose field <code>me</code> is the object itself, a cycle of length one, and loses it when <code>make</code> returns. Measured with <code>/usr/bin/time -f "maxrss %M KB"</code> the run peaked at 28,700 KB, and the same program with 100,000 iterations peaked at 28,680 KB: ten times the work, the same memory. That is what a working collector looks like. A cycle of two instances that point at each other (<code>a.other = b</code> and <code>b.other = a</code>) behaves the same way: such a loop peaked at 33,300 KB with 200,000 iterations and 33,424 KB with a million.</p>
+<p>A cycle can be built from lists too, with <code>a.append(b)</code> after <code>let b = [a]</code>. Such lists are found by the collector in the same way: their contents are released, a destructor of an instance stored in one runs, and the memory is given back. A loop that creates two million two-list cycles peaked at about 20,000 KB, no more than a short run of the same loop.</p>
+<p>Three practical notes follow.</p>
+<p><strong>You do not call the collector.</strong> There is no <code>gc()</code> function. It runs when the allocation count says so.</p>
+<p><strong>Collection takes time proportional to the number of live objects.</strong> A program that holds many millions of live objects pays for every collection with a walk over all of them. The threshold of 50,000 allocations makes this cheap for typical programs, and rarely visible.</p>
+<p><strong>The collector’s timing is not part of the language.</strong> You cannot say on which line a cycle will be reclaimed. Anything that must happen at a known moment, such as closing a file, is not safe to leave to a cycle. The next section shows what is guaranteed instead.</p>
+<h3 id="263-destructors"><a class="header" href="#263-destructors">2.6.3 Destructors</a></h3>
+<p>A class may define a method named <code>__destruct__</code> (Chapter 10 lists the other magic methods). The VM calls it once, when an instance of the class is about to go away. It is the place to release something the object owns, such as a file or a connection, and it is how a y– program gets deterministic cleanup. The VM runs it in four situations:</p>
+<ol>
+<li><strong>The last reference goes away.</strong> A counted object is freed at once, and its destructor runs at that moment. A local that goes out of scope, a variable that is overwritten and a container that is cleared all drop references.</li>
+<li><strong><code>delete x</code></strong> destroys the object immediately, even when other variables still hold it. Those other references read as <code>NoType</code> afterwards.</li>
+<li><strong>The collector finds a cycle.</strong> A destructor in a cycle runs when the collector reclaims it, so the moment is not fixed.</li>
+<li><strong>The program ends.</strong> Objects still alive when <code>main</code> returns, or when an uncaught error ends the program, are destroyed, oldest first, before the runner prints its closing line.</li>
+</ol>
+<p>The first, second and fourth cases show up in one program:</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): {
+         println("destroying", self.name)
+      }
+   #private:
+   #protected:
+}
+
+define function scope(): {
+   let n = Node("local")
+   println("in scope", n.name)
+}
+
+define function main(): {
+   scope()
+   println("after scope")
+   let a = Node("a")
+   println("made", a.name)
+   a = None
+   println("after reassign")
+   let b = Node("b")
+   println("made", b.name)
+   delete b
+   println("after delete")
+   let keep = Node("kept")
+   println("end of main", keep.name)
+}
+</code></pre>
+<pre><code class="language-text">in scope local
+destroying local
+after scope
+made a
+destroying a
+after reassign
+made b
+destroying b
+after delete
+end of main kept
+destroying kept
+</code></pre>
+<p><code>local</code> is destroyed as <code>scope</code> returns, <code>a</code> the moment <code>a = None</code> drops the only reference, <code>b</code> by <code>delete</code>, and <code>kept</code> at the end of the program. A second reference keeps an object alive until it too is gone:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+      }
+      define function __destruct__(): {
+         println("release", self.name)
+      }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let first = Res("first")
+   let second = Res("second")
+   let alias = first
+   println("start", first.name, second.name)
+   first = None
+   println("first dropped, alias keeps it alive:", alias.name)
+   alias = None
+   println("alias dropped")
+}
+</code></pre>
+<pre><code class="language-text">start first second
+first dropped, alias keeps it alive: first
+release first
+alias dropped
+release second
+</code></pre>
+<p>Cycles are where the guarantee weakens, as the third case says. Two instances that point at each other are never freed by counting. They are destroyed by the collector, which runs every 50,000 allocations:</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): {
+         println("destroying", self.name)
+      }
+   #private:
+   #protected:
+}
+
+define function make_pair(): {
+   let x = Node("x")
+   let y = Node("y")
+   x.other = y
+   y.other = x
+}
+
+define function main(): {
+   make_pair()
+   println("pair made")
+   let junk = []
+   for i in 0..60000 do: {
+      junk.append([i])
+   }
+   println("done", length(junk))
+}
+</code></pre>
+<pre><code class="language-text">pair made
+destroying x
+destroying y
+done 60000
+</code></pre>
+<p><code>make_pair</code> returned and the pair became unreachable, but nothing happened until the loop had allocated enough lists for a collection to run. Then both destructors ran, the older object first, while both objects were still whole, so that a destructor can safely read the other object of its cycle. In a short program that never reaches the threshold, the pair is destroyed at the end of the program instead (case 4).</p>
+<p>A destructor that raises an error cannot stop the program. The error becomes a <code>Warning</code> that is printed, and execution goes on:</p>
+<pre><code class="language-ymm">define class Fragile: {
+   #public:
+      define function __construct__(): {
+         let self.id = 1
+      }
+      define function __destruct__(): {
+         throw ValueError, "cannot clean up"
+      }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let f = Fragile()
+   println("created", f.id)
+   f = None
+   println("still running")
+}
+</code></pre>
+<pre><code class="language-text">created 1
+warning[E0062 Warning]: __destruct__ of Fragile failed: ValueError: cannot clean up
+ --&gt; destruct3.ymm:7:10
+  |
+7 |          throw ValueError, "cannot clean up"
+  |          ^^^^^
+
+still running
+</code></pre>
+<p>Because the error is a <code>Warning</code>, a <code>try</code> block can catch it with <code>catch Warning</code>. The destructor ran when the variable <code>_f</code> was overwritten, inside the <code>try</code>, so the handler took the warning and the program went on:</p>
+<pre><code class="language-ymm">define class Fragile: {
+   #public:
+      define function __destruct__(): {
+         throw ValueError, "cannot clean up"
+      }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   try: {
+      let _f = Fragile()
+      _f = None
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   println("main goes on")
+}
+</code></pre>
+<pre><code class="language-text">caught: __destruct__ of Fragile failed: ValueError: cannot clean up
+main goes on
+</code></pre>
+<p>A destructor runs at most once for an object, even when the destructor stores <code>self</code> somewhere and so brings the object back to life. Chapter 10, Magic Methods, Enums and Reflection, treats <code>__destruct__</code> as a magic method; the point here is when the machine calls it.</p>
+<h3 id="264-references-and-the-stack"><a class="header" href="#264-references-and-the-stack">2.6.4 References and the stack</a></h3>
+<p>A reference (<code>@x</code>) points at a variable slot, not at an object. If the variable lives on the stack (a local), the reference is only meaningful while the function is running. The VM tracks that: each reference to a local remembers a “generation”, and a reference whose local has gone reads as <code>NoType</code> afterwards. Chapter 5 shows this in detail. The design choice here is worth knowing: returning a reference to a local is rejected at the point of the <code>return</code>, instead of producing a dangling pointer that crashes later.</p>
+<pre><code class="language-ymm">define function make(): {
+   let local = 5
+   return @local
+}
+define function main(): {
+   println(make())
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot return a reference to a local variable
+ --&gt; refdead.ymm:3:4  in make()
+  |
+3 |    return @local
+  |    ^^^^^^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+  = called from:
+      main() at refdead.ymm:6:12
+
+Program crashed: error code -3070000, process exit status 1
+</code></pre>
+<p>This is the fail-fast promise applied to memory safety: C would let this compile and corrupt memory; Rust would reject it at compile time using lifetimes; y– accepts it at compile time and rejects it at the <code>return</code> when the program runs.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 2-18. Modify the instance-cycle program so that <code>make</code> builds a three-element ring (a refers to b, b to c, c to a). Does memory stay flat? Then give <code>Node</code> a <code>__destruct__</code> that increments a global counter, and print the counter at the end of <code>main</code>: how many destructors ran before the program ended, and why not all of them?</p>
+<p>Exercise 2-19. Write a loop that appends one million integers to a list that is kept alive. Then write one that builds and discards a list each iteration. Compare their peak memory with <code>/usr/bin/time -f "%M KB"</code>.</p>
+<p>Exercise 2-20. Declare <code>let x = 9223372036854775807</code> and <code>let y := 9223372036854775807</code>, add 1 to each, and print both. Does the type lock change what you see? Wrap the second addition in <code>try</code>/<code>catch TypeError</code> and print <code>y</code> afterwards.</p>
+<p>Exercise 2-21. Write a class with a <code>__destruct__</code> that prints a message. Create an instance in a function, in a variable that you overwrite, and with <code>delete</code>, and predict the order of the messages before you run it.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s2_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s2_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s2_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s2_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

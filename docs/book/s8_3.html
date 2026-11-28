@@ -1,0 +1,527 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>8.3 Parameters - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="83-parameters"><a class="header" href="#83-parameters">8.3 Parameters</a></h2>
+<h3 id="831-positional-parameters"><a class="header" href="#831-positional-parameters">8.3.1 Positional parameters</a></h3>
+<p>The simplest parameter is a bare name. Arguments are matched to such parameters by position: the first argument goes to the first parameter, the second to the second, and so on.</p>
+<pre><code class="language-ymm">define function rect_area(width, height): {
+   return width * height
+}
+
+define function describe(name, age, city): {
+   println(name, "is", age, "and lives in", city)
+}
+
+define function main(): {
+   println(rect_area(3, 4))
+   describe("Ada", 36, "London")
+}
+</code></pre>
+<pre><code class="language-text">12
+Ada is 36 and lives in London
+</code></pre>
+<p>You must pass exactly as many arguments as there are parameters, unless some parameters have defaults (next section). Pass too few and the call fails with a <code>MissingArgumentError</code>; pass too many and it fails with a <code>TooManyArgumentsError</code>. Both inherit from <code>ArgumentError</code>, so a <code>catch ArgumentError</code> handles either, and there is a third subclass, <code>UnknownArgumentError</code>, for keyword arguments (Section 8.3.3).</p>
+<pre><code class="language-ymm">define function add(a, b): { return a + b }
+
+define function main(): {
+   try: { add(1) } catch MissingArgumentError as e do: { println("few:", e.message, e.code) }
+   try: { add(1, 2, 3) } catch TooManyArgumentsError as e do: { println("many:", e.message, e.code) }
+   try: { add(1, 2, 3) } catch ArgumentError as e do: { println("either:", e.message) }
+   println(add(1))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0036 argument-count]: 'add' is called with 1 argument, but it takes 2
+ --&gt; wrongcount.ymm:4:11
+  |
+4 |    try: { add(1) } catch MissingArgumentError as e do: { println("few:", e.message, e.code) }
+  |           ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'add' is called with 3 arguments, but it takes 2
+ --&gt; wrongcount.ymm:5:11
+  |
+5 |    try: { add(1, 2, 3) } catch TooManyArgumentsError as e do: { println("many:", e.message, e.code) }
+  |           ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'add' is called with 3 arguments, but it takes 2
+ --&gt; wrongcount.ymm:6:11
+  |
+6 |    try: { add(1, 2, 3) } catch ArgumentError as e do: { println("either:", e.message) }
+  |           ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'add' is called with 1 argument, but it takes 2
+ --&gt; wrongcount.ymm:7:12
+  |
+7 |    println(add(1))
+  |            ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning: wrongcount.ymm (4 warnings)
+few: Missing required argument 'b' -3040100
+many: Too many arguments: 'add' takes 2 but 3 were given -3040200
+either: Too many arguments: 'add' takes 2 but 3 were given
+error[E0020 MissingArgumentError]: Missing required argument 'b'
+ --&gt; wrongcount.ymm:7:12  in main()
+  |
+7 |    println(add(1))
+  |            ^^^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+
+Program crashed: error code -3040100, process exit status 1
+</code></pre>
+<p>The program prints four warnings before it runs. The compiler checks every call to a function defined in the same file against that function’s parameters, and the <code>argument-count</code> lint (code W0036) reports each call that cannot succeed, naming the definition line. A warning does not stop the program: the calls still run, and the <code>try</code> blocks catch the errors, which is why the first three lines of output appear. The last call, <code>println(add(1))</code>, is not inside a <code>try</code>, so the program ends with the uncaught <code>MissingArgumentError</code> and the crash line. <code>ymm explain argument-count</code> prints a longer description of the lint.</p>
+<p>The first two calls are caught by <code>try</code>/<code>catch</code> (Chapter 11) and their messages are printed together with the error code: <code>-3040100</code> for <code>MissingArgumentError</code> and <code>-3040200</code> for <code>TooManyArgumentsError</code>. The message for too many arguments says how many the function takes and how many it was given. The third call is caught by the parent class. The last call is not protected, so the error ends the program. Look at the report: it names the error type and its code, gives the message, points at the call (with its line number), shows the chain of parent classes, and ends with the crash line that gives the process’s exit status.</p>
+<p>Error checking of arguments happens when the call executes, not when the program is compiled. A program that contains <code>add(1)</code> still starts; it fails only if that line is reached. Chapter 12 describes the errors the compiler does catch up front.</p>
+<h3 id="832-default-values"><a class="header" href="#832-default-values">8.3.2 Default values</a></h3>
+<p>Give a parameter a default with <code>=</code>. If the caller leaves that argument out, the default is used.</p>
+<pre><code class="language-ymm">define function greet(name, greeting = "hello", punctuation = "."): {
+   println(greeting + ", " + name + punctuation)
+}
+
+define function main(): {
+   greet("ana")
+   greet("bo", "good morning")
+   greet("cy", "hi", " :)")
+}
+</code></pre>
+<pre><code class="language-text">hello, ana.
+good morning, bo.
+hi, cy :)
+</code></pre>
+<p>Parameters with defaults must come after all parameters without defaults. The reverse order is rejected when the file is compiled:</p>
+<pre><code class="language-ymm">define function f(a = 1, b): { return a }
+
+define function main(): {
+   println(f(1, 2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Non-default parameter 'b' cannot follow default parameters.
+ --&gt; defaultorder.ymm:1:27
+  |
+1 | define function f(a = 1, b): { return a }
+  |                           ^ found ')'
+
+error: could not compile defaultorder.ymm (1 error)
+</code></pre>
+<p>The reason is simple. With positional matching, <code>f(5)</code> could not tell whether 5 is meant for <code>a</code> or <code>b</code>. Forcing the optional parameters to the end removes the doubt.</p>
+<p>The default is an expression, and it is evaluated each time a call needs it, not once when the function is defined. Two consequences follow, and both surprise people who know Python.</p>
+<p>First, a default can read a global, and it sees the global’s current value:</p>
+<pre><code class="language-ymm">let base = 10
+
+define function scaled(x = base * 2): { return x }
+
+define function main(): {
+   println(scaled())
+   base = 50
+   println(scaled())
+   println(scaled(1))
+}
+</code></pre>
+<pre><code class="language-text">20
+100
+1
+</code></pre>
+<p>The first call computed <code>10 * 2</code>, the second <code>50 * 2</code>, and the third did not evaluate the default at all because an argument was given.</p>
+<p>Second, a mutable default such as a list is a brand new list on every call. The classic Python trap, where a default list is shared by all calls, does not exist here:</p>
+<pre><code class="language-ymm">define function collect(item, bucket = []): {
+   bucket.append(item)
+   return bucket
+}
+
+define function main(): {
+   println(collect(1))
+   println(collect(2))
+   let mine = [7]
+   println(collect(3, mine))
+   println(mine)
+}
+</code></pre>
+<pre><code class="language-text">[1]
+[2]
+[7, 3]
+[7]
+</code></pre>
+<p>Each call without a <code>bucket</code> started with an empty list, so the second call prints <code>[2]</code> and not <code>[1, 2]</code>. The last two lines show something else: when you pass your own list, the function receives a copy of the outer list (Section 8.4), so <code>mine</code> itself is untouched. To let <code>collect</code> grow your list you would declare the parameter with <code>@</code>.</p>
+<p>A default may use the parameters that come before it. In <code>f(a, b = a + 1)</code> the default of <code>b</code> is computed from the <code>a</code> of the same call:</p>
+<pre><code class="language-ymm">define function f(a, b = a + 1, c = a + b): {
+   return [a, b, c]
+}
+
+define function main(): {
+   println(f(1))
+   println(f(1, 5))
+   println(f(1, c = 0))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3]
+[1, 5, 6]
+[1, 2, 0]
+</code></pre>
+<p>The first call computes <code>b</code> as <code>1 + 1</code> and then <code>c</code> as <code>1 + 2</code>. The second passes <code>b</code>, so only <code>c</code> is computed, from the <code>b</code> that was passed. The third passes only <code>c</code>; <code>b</code> still gets its default. The order is always left to right, so a default may read any parameter to its left, never one to its right. The same rule covers every expression a default may hold: globals, earlier parameters, calls to other functions.</p>
+<p>You still need a sentinel when the default depends on a decision and not only on an expression. Use <code>None</code> for “not given” and compute the value in the body:</p>
+<pre><code class="language-ymm">define function f(a, b = None): {
+   if b === None: { b = a * 2 }
+   if b &lt; 0: { b = 0 }
+   return [a, b]
+}
+
+define function main(): {
+   println(f(1))
+   println(f(1, 10))
+   println(f(1, -4))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2]
+[1, 10]
+[1, 0]
+</code></pre>
+<p>Notice <code>===</code> here. We use strict comparison throughout this chapter whenever we compare for exact equality. Loose <code>==</code> and <code>!=</code> compare only whether two values are both true or both false in the boolean sense, so <code>4 == 5</code> is true. Chapter 3 explains this fully.</p>
+<h3 id="833-keyword-arguments"><a class="header" href="#833-keyword-arguments">8.3.3 Keyword arguments</a></h3>
+<p>At the call you may name an argument: <code>f(b = 2)</code>. Named arguments can be given in any order and can be mixed with positional ones, with all the positional ones first.</p>
+<pre><code class="language-ymm">define function box(width, height, depth = 1): {
+   return width * height * depth
+}
+
+define function main(): {
+   println(box(2, 3))
+   println(box(height = 3, width = 2))
+   println(box(2, 3, depth = 4))
+   println(box(2, depth = 4, height = 3))
+}
+</code></pre>
+<pre><code class="language-text">6
+6
+24
+24
+</code></pre>
+<p>Naming makes calls with many parameters easier to read, and it lets you skip a default in the middle and set a later one: in <code>box(2, 3, depth = 4)</code> there is nothing to skip, but with <code>f(a, b = 1, c = 2)</code> the call <code>f(0, c = 9)</code> leaves <code>b</code> alone.</p>
+<p>Keyword arguments are checked against the parameter names. Each kind of mistake has its own error. A name that does not exist is an <code>UnknownArgumentError</code>; a parameter that is given both by position and by keyword is a <code>TooManyArgumentsError</code>, because that parameter received two values:</p>
+<pre><code class="language-ymm">define function box(width, height): { return width * height }
+
+define function main(): {
+   try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+   try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+   try: { box(width = 1) } catch MissingArgumentError as e do: { println("missing:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
+ --&gt; keyworderrors.ymm:4:11
+  |
+4 |    try: { box(1, 2, depth = 3) } catch UnknownArgumentError as e do: { println("unknown name:", e.message, e.code) }
+  |           ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'box' is called with 3 arguments, but it takes 2
+ --&gt; keyworderrors.ymm:5:11
+  |
+5 |    try: { box(1, width = 2, height = 3) } catch TooManyArgumentsError as e do: { println("given twice:", e.message, e.code) }
+  |           ^^^
+  = help: the definition is on line 1; this call raises an argument error when it runs
+
+warning: keyworderrors.ymm (2 warnings)
+unknown name: Unknown keyword argument 'depth' for 'box' -3040300
+given twice: Argument 'width' given twice (by position and by keyword) -3040200
+missing: Missing required argument 'height'
+</code></pre>
+<p>The <code>argument-count</code> lint warns about the first two calls, because neither can succeed, and the third call is clean. The messages show how the three mistakes differ, and <code>MissingArgumentError</code> and <code>UnknownArgumentError</code> carry different codes (<code>-3040100</code> and <code>-3040300</code>).</p>
+<p>All three messages name the parameter or the function, so they are easy to act on. <code>UnknownArgumentError</code> has the code <code>-3040300</code>. The checks run in a fixed order: an unknown keyword is reported before a missing required parameter, so <code>box(1, depth = 3)</code> complains about <code>depth</code> first, and only a call with correct names and a missing value reports the missing parameter.</p>
+<p>The third mistake, a positional argument placed after a keyword one, never reaches run time. It is a syntax error, found when the file is compiled, so the whole program refuses to start:</p>
+<pre><code class="language-ymm">define function box(width, height): { return width * height }
+
+define function main(): {
+   println(box(height = 1, 2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Positional argument cannot follow a keyword argument
+ --&gt; positionallast.ymm:4:28
+  |
+4 |    println(box(height = 1, 2))
+  |                            ^
+
+error: could not compile positionallast.ymm (1 error)
+</code></pre>
+<p>Keyword arguments work for functions you define in y–. The built-in functions (<code>println</code>, <code>max</code>, <code>range</code>, <code>typeof</code>, and so on) are native code and take their arguments by position only. A keyword given to one of them raises an <code>ArgumentError</code> whose message says so (<code>max(a = 1, b = 2)</code> reports that <code>max()</code> does not take keyword arguments). The methods of the built-in types are a different matter: <code>d.sorted_keys(reverse = true)</code> accepts its option by name, as the man pages in <code>Documentations/ValueTypeDoc</code> show.</p>
+<h3 id="834-skipping-an-argument-with-omit"><a class="header" href="#834-skipping-an-argument-with-omit">8.3.4 Skipping an argument with <code>omit</code></a></h3>
+<p>Sometimes you want to give a later argument but let an earlier one fall back to its default, and you do not want to use names. The keyword <code>omit</code> stands for “use the default here”.</p>
+<pre><code class="language-ymm">define function connect(host = "localhost", port = 8080, secure = false): {
+   println(host, port, secure)
+}
+
+define function main(): {
+   connect()
+   connect("example.org")
+   connect(omit, omit, true)
+   connect("example.org", omit, true)
+}
+</code></pre>
+<pre><code class="language-text">localhost 8080 false
+example.org 8080 false
+localhost 8080 true
+example.org 8080 true
+</code></pre>
+<p><code>omit</code> is allowed only where a default exists. Omitting a required parameter is an error:</p>
+<pre><code class="language-ymm">define function f(a, b = 2): { return [a, b] }
+
+define function main(): {
+   println(f(1, omit))
+   try: { f(omit, 5) } catch MissingArgumentError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[1, 2]
+Argument 'a' cannot be omitted.
+</code></pre>
+<p>Naming and <code>omit</code> do the same job. Use names when the parameters have meaningful names and the call would otherwise be a row of unexplained values; use <code>omit</code> for short, obvious cases.</p>
+<h3 id="835-duplicate-parameter-names"><a class="header" href="#835-duplicate-parameter-names">8.3.5 Duplicate parameter names</a></h3>
+<p>Two parameters with the same name are a syntax error, reported when the file is compiled:</p>
+<pre><code class="language-ymm">define function f(a, a): { return a }
+
+define function main(): {
+   println(f(1, 2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Duplicate parameter name 'a'
+ --&gt; dupparam.ymm:1:22
+  |
+1 | define function f(a, a): { return a }
+  |                      ^
+
+error: could not compile dupparam.ymm (1 error)
+</code></pre>
+<p>The message names the repeated parameter and points at the second one. The program does not start, so a typo in a long parameter list cannot slip through to run time.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 8-8. Write <code>repeat_text(text, times = 2, separator = " ")</code> that returns <code>text</code> repeated <code>times</code> times with <code>separator</code> between. Call it with no optional arguments, one, and both, and with keywords in a different order.</p>
+<p>Exercise 8-9. Predict the output of <code>define function f(a, b = [], c = a)</code> called as <code>f(1)</code>. Then run it and explain the result. Do the same for <code>f(1, [5])</code>.</p>
+<p>Exercise 8-10. Write a function with three defaulted parameters, and call it so that only the middle one gets a value, once with a keyword argument and once with <code>omit</code>.</p>
+<p>Exercise 8-11. Call a function with a keyword argument that matches a parameter you have already filled by position. Which error class and message do you get? Then call the same function with a misspelt keyword. Which class is that?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s8_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s8_4.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s8_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s8_4.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

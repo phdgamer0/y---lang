@@ -1,0 +1,733 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>4.2 The primitive types - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="42-the-primitive-types"><a class="header" href="#42-the-primitive-types">4.2 The primitive types</a></h2>
+<p>A type is a set of values together with the operations that make sense on them. y– has a small number of primitive types: integers, floats, booleans, strings, <code>None</code> and <code>NoType</code>. It also has the collection types (list, tuple, set, dict, vector and range), which Chapter 6 covers, and the types you build yourself with classes (Chapter 9).</p>
+<p>The function <code>typeof(value)</code> returns the name of a value’s type as a string. This is the one tool you need to see what y– thinks a value is. The program below asks it about every kind of value:</p>
+<pre><code class="language-ymm">define class Dog: {
+   #public:
+      define function __construct__(): { let self.name = "Rex" }
+   #private:
+   #protected:
+}
+define function hello(): { return 1 }
+define function main(): {
+   let nothing
+   let lam = define lambda function(x): { return x }
+   println(typeof(nothing), typeof(None))
+   println(typeof(1), typeof(2 ** 80), typeof(1.5), typeof(true), typeof("s"))
+   println(typeof([1]), typeof((1, 2)), typeof({1, 2}), typeof({1: 2}), typeof(1...5))
+   println(typeof(hello), typeof(lam), typeof(print))
+   println(typeof(Dog), typeof(Dog()))
+   println(typeof(ValueError("x")))
+}
+</code></pre>
+<pre><code class="language-text">NoType None
+integer integer float boolean string
+list tuple set dictionary range
+function function native function
+class instance
+instance
+</code></pre>
+<p>Read this table carefully, because the names are not always the ones you might guess.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Value</th><th><code>typeof</code> says</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1</code>, <code>2 ** 80</code></td><td><code>integer</code></td><td>small and big integers share one type name</td></tr>
+<tr><td><code>1.5</code></td><td><code>float</code></td><td></td></tr>
+<tr><td><code>true</code>, <code>false</code></td><td><code>boolean</code></td><td></td></tr>
+<tr><td><code>"s"</code>, <code>'s'</code></td><td><code>string</code></td><td>there is no separate character type</td></tr>
+<tr><td><code>None</code></td><td><code>None</code></td><td></td></tr>
+<tr><td>an unassigned variable</td><td><code>NoType</code></td><td></td></tr>
+<tr><td><code>[1]</code></td><td><code>list</code></td><td></td></tr>
+<tr><td><code>(1, 2)</code></td><td><code>tuple</code></td><td></td></tr>
+<tr><td><code>{1, 2}</code></td><td><code>set</code></td><td></td></tr>
+<tr><td><code>{1: 2}</code></td><td><code>dictionary</code></td><td>the type spec spelling is <code>dict()</code></td></tr>
+<tr><td><code>1...5</code></td><td><code>range</code></td><td></td></tr>
+<tr><td>a function or lambda</td><td><code>function</code></td><td></td></tr>
+<tr><td>a built-in such as <code>println</code></td><td><code>native function</code></td><td></td></tr>
+<tr><td>a class</td><td><code>class</code></td><td></td></tr>
+<tr><td>an object made from a class</td><td><code>instance</code></td><td>every class, error classes included</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two details. First, an error object such as <code>ValueError("x")</code> is an ordinary instance, so <code>typeof</code> says <code>instance</code> for it; Chapter 11, Errors and Exceptions, explains how to ask which class it came from. Second, the names that <code>typeof</code> prints (<code>integer</code>, <code>boolean</code>, <code>dictionary</code>) differ from the names you write in a type annotation (<code>int()</code>, <code>bool()</code>, <code>dict()</code>). Section 4.5 covers the annotation names.</p>
+<h3 id="421-integers"><a class="header" href="#421-integers">4.2.1 Integers</a></h3>
+<p>An integer is a whole number, positive, negative or zero. You write one as plain digits (Chapter 3 also shows hexadecimal and binary forms). The usual arithmetic works:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 17
+   let b = 5
+   println(a + b, a - b, a * b)
+   println(a / b, a // b, a % b)
+   println(-a // b, -a % b)
+   println(a ** 2, 2 ** 10)
+   println(6 / 2, typeof(6 / 2))
+   println(typeof(a // b))
+}
+</code></pre>
+<pre><code class="language-text">22 12 85
+3.4 3 2
+-4 3
+289 1024
+3.0 float
+integer
+</code></pre>
+<p>The operators are <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>//</code>, <code>%</code> and <code>**</code>. Look at the second line of output. The division operator <code>/</code> always produces a float: <code>17 / 5</code> is <code>3.4</code>, and even <code>6 / 2</code> is the float <code>3.0</code>, which <code>typeof</code> confirms. The operator <code>//</code> is integer division and <code>%</code> is the remainder. Both round toward negative infinity (they floor): <code>-17 // 5</code> is <code>-4</code> (not <code>-3</code>) and <code>-17 % 5</code> is <code>3</code>, so the remainder takes the sign of the divisor and <code>a // b * b + a % b</code> is always <code>a</code>. This is the same rule as in Python. Zero as a divisor is an error (section 4.2.2).</p>
+<p>The power operator <code>**</code> binds tighter than <code>*</code>, <code>/</code>, <code>//</code> and <code>%</code>, and tighter than a unary minus on its left. It groups from the right, and a negative exponent gives a float:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(10 * 2 ** 3)
+   println(2 ** 3 * 10)
+   println(-2 ** 2, (-2) ** 2)
+   println(2 ** -1, 2 ** 0.5)
+   println(2 ** 3 ** 2)
+}
+</code></pre>
+<pre><code class="language-text">80
+80
+-4 4
+0.5 1.4142135623730951
+512
+</code></pre>
+<p><code>10 * 2 ** 3</code> is <code>10 * 8</code>. <code>-2 ** 2</code> is <code>-(2 ** 2)</code>, which is <code>-4</code>; write <code>(-2) ** 2</code> when you want the square of minus two. <code>2 ** 3 ** 2</code> is <code>2 ** 9</code>. The full precedence table is in Chapter 3.</p>
+<h4 id="integers-never-overflow"><a class="header" href="#integers-never-overflow">Integers never overflow</a></h4>
+<p>In C, C++ and Rust an <code>int</code> has a fixed size and wraps around or panics when a result is too large. In y– an integer that does not fit in 64 bits becomes a BigInt, an integer with as many digits as it needs. You do not do anything to ask for this when a variable is declared with plain <code>let</code>, and <code>typeof</code> reports <code>integer</code> for both forms. (A variable locked with <code>:=</code> or declared <code>int()</code> is the exception. It never grows, and an overflow is a <code>TypeError</code>; sections 4.4.2 and 4.5.2 explain.)</p>
+<pre><code class="language-ymm">define function main(): {
+   let edge = 9223372036854775807
+   println(edge, typeof(edge))
+   println(edge + 1, typeof(edge + 1))
+   let a = 3037000500
+   println(a * a)
+   let b = 1
+   for let i = 0 if i &lt; 70 then i++ do: {
+      b = b * 2
+   }
+   println(b)
+   let fact = 1
+   for let i = 1 if i &lt;= 25 then i++ do: { fact *= i }
+   println(fact)
+   println(2 ** 100)
+}
+</code></pre>
+<pre><code class="language-text">9223372036854775807 integer
+9223372036854775808 integer
+9223372037000250000
+1180591620717411303424
+15511210043330985984000000
+1267650600228229401496703205376
+</code></pre>
+<p>Line two shows the exact boundary: the largest 64-bit signed integer is <code>9223372036854775807</code>, and adding 1 to it gives <code>9223372036854775808</code> instead of wrapping to a negative number. Line three is a product that overflows 64 bits. The loop doubles a number 70 times and gets exactly <code>2 ** 70</code>. The factorial of 25 is far beyond 64 bits and is exact.</p>
+<p>When a BigInt result shrinks back into the 64-bit range, it becomes an ordinary integer again, so there is never a “small BigInt” to confuse you. Comparisons and arithmetic between the two forms work the same way, and <code>//</code> and <code>%</code> floor for BigInts as they do for small integers:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 2 ** 70
+   println(n)
+   let small = n - 2 ** 70 + 5
+   println(small, typeof(small))
+   println(n // 1024, n % 1000, -n)
+   println(n == 2 ** 70, n &gt; 2 ** 69, n &lt; 5)
+   println(n === 2 ** 70)
+}
+</code></pre>
+<pre><code class="language-text">1180591620717411303424
+5 integer
+1152921504606846976 424 -1180591620717411303424
+true true false
+true
+</code></pre>
+<p>A BigInt also mixes with floats. Adding a float, dividing with <code>/</code>, comparing with a float and <code>float(big)</code> all work. The result of mixed arithmetic is a float, with the usual limit of about 16 significant digits, while <code>//</code> between two BigInts stays exact:</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = 2 ** 80
+   println(big + 0.5)
+   println(big / 3)
+   println(big / big, typeof(big / big))
+   println(big // big, typeof(big // big))
+   println(big &gt; 1e20, big &lt; 1e30, big == 2.0 ** 80)
+   println(float(big))
+   println(big * big)
+}
+</code></pre>
+<pre><code class="language-text">1.2089258196146292e+24
+4.029752732048764e+23
+1.0 float
+1 integer
+true true true
+1.2089258196146292e+24
+1461501637330902918203684832716283019655932542976
+</code></pre>
+<p>Everything that fits in 64 bits is an ordinary integer: <code>big // big</code> is <code>1</code>, an integer, and <code>big / big</code> is <code>1.0</code>, a float.</p>
+<p>When you want to say that a variable may hold a BigInt, there is a type spec for it, written <code>bigint()</code> (or just <code>bigint</code>). Section 4.5.2 shows it. A number becomes a BigInt by being too large, and <code>int("123456789012345678901234567890")</code> or <code>int(1e20)</code> give one too. The function <code>bigint(x)</code> converts explicitly; section 4.3.1 shows it.</p>
+<p>The price of BigInt is speed. Ordinary 64-bit integer arithmetic is the fast path in the virtual machine, and BigInt arithmetic is much slower. A program that stays within 64 bits never pays for the feature. Chapter 14, Tools, Internals and a Final Project, discusses performance.</p>
+<h3 id="422-floats"><a class="header" href="#422-floats">4.2.2 Floats</a></h3>
+<p>A float is a double-precision floating-point number (the C <code>double</code>). A literal has a decimal point: <code>3.14</code>. The suffix <code>f</code> also makes a float (<code>1.5f</code>).</p>
+<pre><code class="language-ymm">define function main(): {
+   let pi = 3.14159265358979
+   println(pi, typeof(pi))
+   println(1.0, 2.50, 100.0 / 8)
+   println(1 / 3, 2 / 3, 10 / 4)
+   println(123456789.5, 0.000123, 1000000.0)
+   println(1 + 2.0, typeof(1 + 2.0), 3 * 1.5)
+   println(7.5 // 2, 7.5 % 2)
+   let f = 1.5f
+   println(f, typeof(f))
+}
+</code></pre>
+<pre><code class="language-text">3.14159265358979 float
+1.0 2.5 12.5
+0.3333333333333333 0.6666666666666666 2.5
+123456789.5 0.000123 1000000.0
+3.0 float 4.5
+3 1.5
+1.5 float
+</code></pre>
+<p>There is one float format everywhere: <code>println</code>, <code>string()</code>, f-strings and joining with <code>+</code> all use it. It is the shortest text that reads back as exactly the same number (the shortest round-trip form). <code>1 / 3</code> prints as <code>0.3333333333333333</code> and <code>3.14159265358979</code> prints as itself, with all its digits. A float whose value is a whole number keeps a <code>.0</code>, so <code>1.0</code>, <code>100.0</code> and <code>1000000.0</code> are floats and <code>1</code>, <code>100</code> and <code>1000000</code> are integers. You can tell the two apart in the output without calling <code>typeof</code>. Very large and very small numbers switch to exponent notation (<code>1e+16</code>, <code>1e-07</code>). The value in the variable is never rounded, only the display. If you need to control how many digits are shown, format the number yourself (Chapter 3 shows f-strings with specs such as <code>{x:.2f}</code>).</p>
+<p>Mixing an integer and a float in arithmetic gives a float. <code>1 + 2.0</code> is the float <code>3.0</code>. The operators <code>//</code> and <code>%</code> work on floats too: <code>7.5 % 2</code> is <code>1.5</code>, and <code>7.5 // 2</code> is <code>3</code>, which is an integer.</p>
+<h4 id="comparing-floats"><a class="header" href="#comparing-floats">Comparing floats</a></h4>
+<p>Binary floating point cannot store <code>0.1</code> exactly. So <code>0.1 + 0.2</code> is slightly more than <code>0.3</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 0.1 + 0.2
+   println(x)
+   println(x === 0.3)
+   println(x - 0.3 &lt; 0.000001 and 0.3 - x &lt; 0.000001)
+   println(x - 0.3)
+   println(1 === 1.0, 1 === 1)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0021 float-comparison]: exact comparison with the float 0.3
+ --&gt; float_compare.ymm:4:14
+  |
+4 |    println(x === 0.3)
+  |              ^^^
+  = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) &lt; 1e-9`
+
+warning: float_compare.ymm (1 warning)
+0.30000000000000004
+false
+true
+5.551115123125783e-17
+false true
+</code></pre>
+<p>The linter notices the exact comparison with a float literal and prints the <code>float-comparison</code> warning before the program runs (<code>ymm explain float-comparison</code> has the long version). The warning does not stop the program; this example keeps the comparison on purpose, to show the result. The strict comparison <code>===</code> says <code>false</code> because the two numbers are not bit-identical. The difference <code>x - 0.3</code> is about <code>5.55e-17</code>. When you compare floats, test whether they are close, not whether they are equal. The last line also shows that <code>1 === 1.0</code> is <code>false</code>: strict comparison needs the same type, and an integer is not a float.</p>
+<p>Do not use <code>==</code> for this job. In y– the loose comparison <code>==</code> compares truthiness, not value: <code>1 == 5</code> is <code>true</code> because both are truthy. Chapter 3 explains <code>==</code> and <code>===</code> in detail; the short rule is to use <code>===</code> whenever you mean “equal”.</p>
+<h4 id="division-by-zero"><a class="header" href="#division-by-zero">Division by zero</a></h4>
+<p>Dividing by zero is an error for integers and for floats. There is no infinity or not-a-number result from dividing:</p>
+<pre><code class="language-ymm">define function main(): {
+   let zero = 0
+   try: { println(1.0 / zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println(5 % zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println(5 // zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   println(1 / zero)
+}
+</code></pre>
+<pre><code class="language-text">Division by zero
+Modulo by zero
+Division by zero
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; float_div0.ymm:6:14  in main()
+  |
+6 |    println(1 / zero)
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>Remainder and integer division by zero are errors too, with their own messages. All three are <code>DivisionByZeroError</code>, and you can catch them (Chapter 11). The divisor in this program is the variable <code>zero</code>, not the literal <code>0</code>. When the divisor is a literal zero, the linter sees the error before the program runs and says so:</p>
+<pre><code class="language-ymm">define function main(): {
+   let rate = 10 / 0
+   println(rate)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0030 division-by-zero]: division by zero
+ --&gt; lint_div0.ymm:2:18
+  |
+2 |    let rate = 10 / 0
+  |                  ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning: lint_div0.ymm (1 warning)
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; lint_div0.ymm:2:18  in main()
+  |
+2 |    let rate = 10 / 0
+  |                  ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The <code>division-by-zero</code> warning (code <code>W0030</code>) is a prediction: the line will raise the error every time it runs, and it does. A float raised to a negative power cannot hide a division either: <code>0.0 ** -1</code> raises <code>DivisionByZeroError</code> with the message <code>0 cannot be raised to a negative power</code> (the program in section 4.3.1 shows it).</p>
+<p>A result that is too large for a double does overflow to infinity, because no division is involved. It prints as <code>inf</code> or <code>-inf</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1e308 * 10)
+   println(-1e308 * 10)
+   println(1e16, 1e15)
+   println(5 // 0.5, 7.5 // 2, 7.5 % 2)
+}
+</code></pre>
+<pre><code class="language-text">inf
+-inf
+1e+16 1000000000000000.0
+10 3 1.5
+</code></pre>
+<p>Whole floats stay exact up to <code>1e15</code> and switch to exponent notation at <code>1e16</code>.</p>
+<p>A float literal has to fit in a double. The largest finite value is about <code>1.8e308</code>. A literal beyond that, such as <code>1e400</code>, is not turned into infinity: it is an error found before the program starts.</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = 1e400
+   println(big)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: float literal out of range
+ --&gt; float_lit400.ymm:2:14
+  |
+2 |    let big = 1e400
+  |              ^^^^^
+  = help: the largest float is about 1.8e308
+
+error: could not compile float_lit400.ymm (1 error)
+</code></pre>
+<p>At the other end, very small numbers lose digits gradually instead of snapping to zero. These denormal numbers keep their values, down to <code>5e-324</code>, the smallest positive double:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1.7976931348623157e308)
+   println(5e-324, 1e-320, 2.5e-3, .5, 1e3)
+   println(1e-320 * 2, 1e-320 &gt; 0)
+}
+</code></pre>
+<pre><code class="language-text">1.7976931348623157e+308
+5e-324 1e-320 0.0025 0.5 1000.0
+2e-320 true
+</code></pre>
+<h3 id="423-booleans"><a class="header" href="#423-booleans">4.2.3 Booleans</a></h3>
+<p>A boolean is <code>true</code> or <code>false</code>. Comparisons such as <code>&lt;</code> and <code>===</code> produce booleans, and the logical operators <code>and</code>, <code>or</code> and <code>not</code> work on them.</p>
+<pre><code class="language-ymm">define function main(): {
+   let yes = true
+   let no = false
+   println(yes, no, typeof(yes))
+   println(3 &gt; 2, 3 === 4, "a" &lt; "b")
+   println(yes and no, yes or no, not yes)
+   println(1 + true)
+}
+</code></pre>
+<pre><code class="language-text">true false boolean
+true false true
+false true false
+2
+</code></pre>
+<p>Look at the last line. <code>1 + true</code> is <code>2</code>: in arithmetic a boolean counts as 1 and <code>false</code> as 0. This works with every arithmetic operator:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(true * 3, true + true, typeof(true + true))
+   println(true / 2, true ** 3, -true)
+   println(true * 1.5, typeof(true * 1.5))
+   let t = true
+   println(t === 1, t === true)
+}
+</code></pre>
+<pre><code class="language-text">3 2 integer
+0.5 1 -1
+1.5 float
+false true
+</code></pre>
+<p><code>true + true</code> is the integer <code>2</code>. The strict comparison <code>t === 1</code> is <code>false</code>, because a boolean is not an integer (Chapter 3), while <code>t === true</code> is <code>true</code>. (The loose <code>t == 1</code> would be <code>true</code>, since <code>==</code> only compares truthiness; the linter warns about it with <code>truthiness-comparison</code>, and this book writes <code>===</code> whenever it means equality.)</p>
+<p>When a diagnostic knows the correction, it prints a <code>= suggestion:</code> line and the corrected source line, marked with <code>~</code> in the gutter. The command <code>ymm fix</code> applies such corrections to the file; with <code>--dry-run</code> it only shows them. Take a file <code>fix_demo.ymm</code> whose <code>main</code> contains <code>let count = 3</code> and <code>println(count == 4)</code>:</p>
+<pre><code class="language-bash">ymm fix --dry-run fix_demo.ymm
+</code></pre>
+<pre><code class="language-text">fix_demo.ymm:3: truthiness-comparison: compare the values with `===`
+  -    println(count == 4)
+  +    println(count === 4)
+fix_demo.ymm: 1 fix available (dry run: the file is unchanged)
+</code></pre>
+<p>Without <code>--dry-run</code> the file is rewritten, so keep a copy or use version control first. Chapter 12 covers the lints and the <code>explain</code> command in full. When you mean “the number”, say so with <code>int(...)</code>, which makes the code easier to read:</p>
+<pre><code class="language-ymm">define function main(): {
+   let scores = [40, 75, 90, 55, 100]
+   let passed = 0
+   for s in scores do: {
+      passed += int(s &gt;= 60)
+   }
+   println(passed, "of", length(scores), "passed")
+}
+</code></pre>
+<pre><code class="language-text">3 of 5 passed
+</code></pre>
+<p>Here <code>s &gt;= 60</code> is a boolean, <code>int(...)</code> turns it into 1 or 0, and the loop counts the passing scores.</p>
+<h4 id="truthiness"><a class="header" href="#truthiness">Truthiness</a></h4>
+<p>When a value that is not a boolean appears where y– needs a yes or no (the condition of an <code>if</code>, an operand of <code>and</code>, an argument of <code>bool()</code>), y– decides by the value’s truthiness. This table is the complete rule for the types in this chapter:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Falsy (counts as <code>false</code>)</th><th>Truthy (counts as <code>true</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code>, <code>0.0</code></td><td>any other number, including negatives</td></tr>
+<tr><td><code>""</code> (the empty string)</td><td>any non-empty string, even <code>" "</code> and <code>"false"</code> (but see below for <code>bool("false")</code>)</td></tr>
+<tr><td><code>[]</code>, <code>{}</code>, an empty tuple, an empty set</td><td>any collection with at least one element, even <code>[0]</code></td></tr>
+<tr><td><code>None</code></td><td></td></tr>
+<tr><td><code>NoType</code> (a variable never assigned)</td><td></td></tr>
+<tr><td><code>false</code></td><td><code>true</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">define function main(): {
+   println(bool(0), bool(1), bool(-1), bool(0.0), bool(0.5))
+   println(bool(""), bool(" "), bool("false"))
+   println(bool([]), bool([0]), bool(tuple()), bool({}), bool(set()))
+   println(bool(None), bool(true), bool(false))
+   let e = ""
+   let zero_list = [0]
+   if e: { println("empty string is true") } else: { println("empty string is false") }
+   if zero_list: { println("[0] is true") }
+   let z
+   if z: { println("NoType is true") } else: { println("NoType is false") }
+}
+</code></pre>
+<pre><code class="language-text">false true true false true
+false true false
+false true false false false
+false true false
+empty string is false
+[0] is true
+NoType is false
+</code></pre>
+<p>Every non-empty string is truthy when it is used as a condition: <code>if "false":</code> takes the branch, and <code>not "false"</code> is <code>false</code>. The one exception is the conversion function. <code>bool("false")</code>, with exactly those five lower-case letters, is <code>false</code>, as the second line of output shows, while <code>bool("False")</code>, <code>bool("0")</code> and <code>bool("no")</code> are <code>true</code>. So the function and the condition disagree about one string. This trips up programs that read text input. Compare strings with <code>===</code>, and do not test them for truthiness, when what matters is the content. The conditions in the example test variables (<code>e</code> and <code>zero_list</code>) and not the literals <code>""</code> and <code>[0]</code>: the linter reports a condition that is a literal, because its result never changes, with the <code>constant-condition</code> warning, and a test of a variable that holds the same value does not trigger it.</p>
+<h3 id="424-strings"><a class="header" href="#424-strings">4.2.4 Strings</a></h3>
+<p>A string is a sequence of characters, written in double or single quotes. There is no separate character type: <code>name[0]</code> is a string of length one.</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = "double quotes"
+   let b = 'single quotes'
+   let c = "it's fine"
+   println(a, b, c)
+   let name = "y--"
+   println("Hello, " + name + "!")
+   println(name * 3)
+   println(length(name), length(""), name[0], name[2], name[-1])
+   println("abc" === "abc", "abc" &lt; "abd", "Z" &lt; "a", "10" &lt; "9")
+   println(typeof(name), typeof(name[0]))
+   println(f"{name} has {length(name)} characters")
+}
+</code></pre>
+<pre><code class="language-text">double quotes single quotes it's fine
+Hello, y--!
+y--y--y--
+3 0 y - -
+true true true true
+string string
+y-- has 3 characters
+</code></pre>
+<p>Summary of what the program shows:</p>
+<ul>
+<li><code>+</code> joins two strings and <code>*</code> repeats a string.</li>
+<li><code>length(s)</code> gives the number of characters.</li>
+<li><code>s[0]</code> is the first character and <code>s[-1]</code> is the last. A negative index counts from the end.</li>
+<li>Strings compare by dictionary order of their characters, so <code>"Z" &lt; "a"</code> (upper-case letters sort before lower-case) and <code>"10" &lt; "9"</code> (the characters are compared one at a time, not as numbers).</li>
+<li>An f-string, a string with an <code>f</code> before the opening quote, evaluates the expressions inside <code>{}</code> and pastes the result in.</li>
+</ul>
+<p>Joining a string and a number works, because <code>+</code> turns the number into text:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 5
+   println("n = " + string(n))
+   println(f"n = {n}")
+   println("n =", n)
+}
+</code></pre>
+<pre><code class="language-text">n = 5
+n = 5
+n = 5
+</code></pre>
+<p>The three lines are equivalent ways to put a number in a message. Note that <code>println</code> itself joins its arguments with a space. For more on strings (every method, slicing, escapes) see Chapter 3 and Chapter 6.</p>
+<h3 id="425-none"><a class="header" href="#425-none">4.2.5 None</a></h3>
+<p><code>None</code> is a value that means “there is no value here”. It is the result of a function that finds nothing, an optional field that was not given, or a variable you deliberately emptied. <code>None</code> has its own type, and <code>typeof(None)</code> is <code>"None"</code>.</p>
+<pre><code class="language-ymm">define function find(xs, target): {
+   for x in xs do: {
+      if x === target: { return x }
+   }
+   return None
+}
+define function main(): {
+   let r = find([1, 2, 3], 5)
+   println(r, typeof(r))
+   println(r is None, r is not None, r === None)
+   let hit = find([1, 2, 3], 2)
+   if hit is not None: { println("found", hit) }
+   let nothing = None
+   let unset
+   println(typeof(nothing), typeof(unset))
+   println(nothing, unset)
+}
+</code></pre>
+<pre><code class="language-text">None None
+true false true
+found 2
+None NoType
+None NoType
+</code></pre>
+<p>The function <code>find</code> returns <code>None</code> when the loop ends without a match. Three ways to test for it appear on the third line of output:</p>
+<ul>
+<li><code>r is None</code> is <code>true</code> when <code>r</code> holds <code>None</code>.</li>
+<li><code>r is not None</code> is the opposite.</li>
+<li><code>r === None</code> is also <code>true</code>.</li>
+</ul>
+<p>Avoid <code>r == None</code>. Because <code>==</code> compares truthiness, <code>0 == None</code> is <code>true</code>, as is <code>"" == None</code>; the test succeeds for every falsy value. The linter also warns when you compare <code>None</code> with itself.</p>
+<p>The program also shows that an unassigned variable has type <code>NoType</code>, not <code>None</code>.</p>
+<h3 id="426-notype"><a class="header" href="#426-notype">4.2.6 NoType</a></h3>
+<p><code>NoType</code> is what a variable holds before it is given a value. It also appears in two other places: a variable after <code>delete</code> (section 4.7) and a reference whose target is gone (Chapter 5).</p>
+<p>The difference between <code>None</code> and <code>NoType</code> is a difference of intent. <code>None</code> is a value that you store on purpose. <code>NoType</code> is the absence of a value. A good program never stores <code>NoType</code> on purpose. If you see <code>NoType</code> printed in your output, a variable was used before it got a value, or a reference outlived its target. Both are bugs in the program.</p>
+<p><code>NoType</code> is falsy and <code>typeof</code> returns <code>"NoType"</code> for it. A variable that holds <code>NoType</code> also adopts the type of the first value assigned to it. You saw that in section 4.1.2, and section 4.4 shows what it means for locked variables.</p>
+<h3 id="427-methods-on-numbers"><a class="header" href="#427-methods-on-numbers">4.2.7 Methods on numbers</a></h3>
+<p>Numbers have methods, called with a dot like the methods of lists and strings. Integers and floats share the everyday ones; integers add number theory and bit tools. A number cannot change in place, so every number method is a query: it returns a new value and leaves the receiver alone. Two rules about the receiver. It must be a variable or a float literal such as <code>2.5</code>; an integer literal (<code>12.is_prime()</code>) is read as the start of a float and is a syntax error. Many of these also exist as plain functions (<code>abs(x)</code>, <code>round(x, 2)</code>, <code>clamp(x, lo, hi)</code>, <code>divmod(a, b)</code>), and you may use whichever reads better.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 12
+   println(n.is_prime(), n.digits(), n.to_hex(), n.gcd(18))
+   println(n.clamp(0, 10), n.factorial(), n.digit_sum(), n.bit_length())
+   let x = -7
+   println(x.abs(), abs(x), divmod(17, 5), clamp(x, 0, 5))
+   println(2.5.round(), round(3.14159, 2))
+}
+</code></pre>
+<pre><code class="language-text">false [1, 2] C 6
+10 479001600 3 4
+7 7 (3, 2) 0
+3 3.14
+</code></pre>
+<p><code>n.is_prime()</code> tests primality, <code>n.digits()</code> lists the decimal digits, <code>n.to_hex()</code> gives the text <code>C</code>, and <code>n.gcd(18)</code> is the greatest common divisor. <code>clamp(0, 10)</code> limits a value to a range. <code>factorial()</code> returns a BigInt when the result is large. <code>digit_sum()</code> and <code>bit_length()</code> do what they say. Because the methods are queries, <code>n.clamp(0, 10)</code> on its own line changes nothing; store the result if you want it. The full list is in the man pages (<code>ValueTypeDoc/int</code>, <code>ValueTypeDoc/float</code>), and the <code>Math</code> module (Chapter 13) has the same tools as functions: <code>Math.Gcd</code>, <code>Math.IsPrime</code>, <code>Math.Factorial</code>, <code>Math.Clamp</code> and more.</p>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Testing a string for truth.</strong> <code>if answer:</code> is true for the text <code>"no"</code>. Write <code>if answer === "yes":</code>.</p>
+<p><strong>Comparing floats with <code>===</code>.</strong> <code>0.1 + 0.2 === 0.3</code> is false. Compare the difference with a small tolerance.</p>
+<p><strong>Using <code>/</code> for whole-number division.</strong> <code>7 / 2</code> is <code>3.5</code>, and <code>6 / 2</code> is <code>3.0</code>, a float. Use <code>//</code> for the whole part.</p>
+<p><strong>Expecting wrap-around.</strong> There is none. A plain variable grows into a BigInt, and a locked <code>int()</code> variable raises a <code>TypeError</code>. If you port an algorithm that relies on 64-bit wrap-around (for example a hash function), you must apply the modulus yourself.</p>
+<p><strong>Expecting <code>-7 // 2</code> to be <code>-3</code>.</strong> Integer division floors in y–, so the result is <code>-4</code>, and <code>-7 % 2</code> is <code>1</code>. If you want to truncate toward zero, use <code>int(-7 / 2)</code>, which gives <code>-3</code>.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 4-6. Write a program that prints <code>typeof</code> for ten different values of your choice, including one that you expect to be a BigInt. Is there any value for which you could not predict the answer?</p>
+<p>Exercise 4-7. Compute <code>2 ** 64</code>, <code>2 ** 64 - 1</code> and <code>2 ** 64 + 1</code>. Then compute them again with <code>typeof</code> and decide whether y– needed a new type. Divide <code>2 ** 64</code> by <code>2 ** 62</code> with <code>/</code> and with <code>//</code> and compare the types.</p>
+<p>Exercise 4-8. Evaluate <code>-17 // 5</code>, <code>-17 % 5</code>, <code>17 // -5</code> and <code>17 % -5</code>. Check that <code>a // b * b + a % b</code> equals <code>a</code> for each pair.</p>
+<p>Exercise 4-9. Write a function <code>mean(xs)</code> that returns the average of a list of integers as a float. What does it return for <code>[1, 2]</code>? For <code>[2, 2]</code>? Does <code>print</code> show a difference between <code>2</code> and <code>2.0</code>? How do you tell them apart?</p>
+<p>Exercise 4-10. Write the truth table of <code>bool(x)</code> for <code>x</code> in <code>0</code>, <code>0.0</code>, <code>""</code>, <code>"0"</code>, <code>[]</code>, <code>[[]]</code>, <code>None</code>. Run it and check each of your predictions.</p>
+<p>Exercise 4-11. Write a function that returns <code>None</code> when given an empty list and the first element otherwise. Call it with <code>[0]</code> and decide how a caller should test the result, given that <code>0</code> is falsy.</p>
+<p>Exercise 4-12. Using only <code>digits()</code> and arithmetic, write a function that tells whether a number reads the same backwards. Compare it with <code>string(n)</code> reversed.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s4_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s4_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s4_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s4_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

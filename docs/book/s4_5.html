@@ -1,0 +1,831 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>4.5 Typed declarations and type specs - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="45-typed-declarations-and-type-specs"><a class="header" href="#45-typed-declarations-and-type-specs">4.5 Typed declarations and type specs</a></h2>
+<p>Type locking with <code>:=</code> picks the type for you, from the first value. A typed declaration states the type in the program text and checks the first value against it. This is the tool to use when the declaration should read like documentation, when the type of the first value is not the type you want, or when you need to restrict the elements of a collection.</p>
+<h3 id="451-the-form"><a class="header" href="#451-the-form">4.5.1 The form</a></h3>
+<p>Put a colon and a type after the variable name:</p>
+<pre><code class="language-ymm">define function main(): {
+   let count: int = 4
+   let name: string = "Ada"
+   let ratio: float = 0.5
+   let ok: bool = true
+   println(count, name, ratio, ok)
+   count = 10
+   println(count)
+   try: {
+      count = "ten"
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   try: {
+      count = 2.5
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   println(count)
+}
+</code></pre>
+<pre><code class="language-text">4 Ada 0.5 true
+10
+TypeError: Type mismatch for 'count': expected int(), got string()
+TypeError: Type mismatch for 'count': expected int(), got float()
+10
+</code></pre>
+<p>The text <code>int</code> after the colon is called a type spec. The declaration <code>let count: int = 4</code> does three things:</p>
+<ol>
+<li>It checks that the value <code>4</code> is an integer.</li>
+<li>It stores the value.</li>
+<li>It locks <code>count</code> to that type for the rest of its life.</li>
+</ol>
+<p>A later assignment of the wrong type raises a <code>TypeError</code>. A violation of a <code>:=</code> lock is also a <code>TypeError</code>, but the message differs. A violation of a declared type names the variable, the type you declared and the type you tried to store: <code>Type mismatch for 'count': expected int(), got string()</code>. A violation of a <code>:=</code> lock says what the variable holds: <code>Cannot change type of locked variable: it holds int(), got string()</code>. Both are the same error class, so one <code>catch TypeError</code> handles both.</p>
+<p>Notice that the messages always write a type with parentheses, <code>int()</code>, even though the program did not. A spec may be written with or without empty parentheses: <code>int</code> and <code>int()</code>, <code>list[int]</code> and <code>list()[int()]</code> mean the same thing. Use the short form when you write code and read the long form in messages. Parentheses with something inside them mean something else (a default value, section 4.5.9), so <code>int()</code> with nothing inside is only the long spelling of <code>int</code>.</p>
+<p>The first value is checked too:</p>
+<pre><code class="language-ymm">define function main(): {
+   let size: int = "big"
+   println(size)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'size': expected int(), got string()
+ --&gt; typed_wrongstart.ymm:2:4  in main()
+  |
+2 |    let size: int = "big"
+  |    ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The report points at the variable name, and the program stops before anything is stored.</p>
+<p>As with <code>:=</code>, the word <code>let</code> may be left out:</p>
+<pre><code class="language-ymm">define function main(): {
+   hits : int = 0
+   hits += 1
+   println(hits)
+   try: {
+      hits = "many"
+   } catch TypeError do: {
+      println("rejected")
+   }
+}
+</code></pre>
+<pre><code class="language-text">1
+rejected
+</code></pre>
+<p>Prefer to write <code>let</code>. It is clearer to the reader that a variable is created there.</p>
+<h3 id="452-the-type-names"><a class="header" href="#452-the-type-names">4.5.2 The type names</a></h3>
+<p>A type spec is a type name, optionally followed by empty parentheses. These are the names:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Type spec</th><th>Accepts</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int()</code></td><td>64-bit integers; a BigInt is rejected</td></tr>
+<tr><td><code>bigint()</code></td><td>integers of any size; the type of values that do not fit in 64 bits</td></tr>
+<tr><td><code>float()</code></td><td>floats; an integer is converted to a float</td></tr>
+<tr><td><code>bool()</code></td><td><code>true</code> and <code>false</code> only</td></tr>
+<tr><td><code>string()</code> or <code>str()</code></td><td>strings</td></tr>
+<tr><td><code>list()</code></td><td>any list</td></tr>
+<tr><td><code>tuple()</code></td><td>any tuple</td></tr>
+<tr><td><code>set()</code></td><td>any set</td></tr>
+<tr><td><code>dict()</code> (also <code>dictionary()</code>)</td><td>any dictionary</td></tr>
+<tr><td><code>range()</code></td><td>a range such as <code>1...5</code></td></tr>
+<tr><td><code>vector()</code></td><td>a vector (needs the Vector module, Chapter 13)</td></tr>
+<tr><td><code>function()</code> (also <code>lambda()</code>)</td><td>a function or lambda</td></tr>
+<tr><td><code>object()</code></td><td>an instance of any class</td></tr>
+<tr><td><code>None</code></td><td>only <code>None</code></td></tr>
+<tr><td><code>NoType()</code></td><td>any value</td></tr>
+<tr><td><code>file()</code></td><td>a file object (Chapter 13)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Every name in the table is a real accepted spelling. The first program writes all of them with parentheses; every one can also be written without:</p>
+<pre><code class="language-ymm">define class Dog: {
+   #public:
+      define function __construct__(): { let self.name = "Rex" }
+   #private:
+   #protected:
+}
+define function twice(x): { return x * 2 }
+define function main(): {
+   let a: int() = 1
+   let b: float() = 1.5
+   let c: bool() = false
+   let d: string() = "s"
+   let e: str() = "short spelling"
+   let f: list() = [1]
+   let g: tuple() = (1, 2)
+   let h: set() = {1}
+   let i: dict() = {1: 2}
+   let j: range() = 1...5
+   let k: function() = twice
+   let l: object() = Dog()
+   let m: None = None
+   println(a, b, c, d, e, f, g, h, i, j, k(2), l.name, m)
+}
+</code></pre>
+<pre><code class="language-text">1 1.5 false s short spelling [1] (1, 2) {1} {1 : 2} [1..5] 4 Rex None
+</code></pre>
+<p>The word <code>string()</code> and the shorter <code>str()</code> mean the same thing. Inside error messages y– always prints <code>string()</code>.</p>
+<p>Two more spellings work, though you will rarely need them: <code>dictionary()</code> and <code>lambda()</code> are accepted as other names for <code>dict()</code> and <code>function()</code>, and <code>NoType()</code> accepts any value. The next program uses the short forms, including inside collection types and nested ones:</p>
+<pre><code class="language-ymm">define function twice(x): { return x * 2 }
+define function main(): {
+   let n: int = 5
+   let m: int() = 6
+   let names: list[str] = ["a", "b"]
+   let table: dict[str, list[int]] = {"x": [1, 2]}
+   let d: dictionary = {1: 2}
+   let f: lambda = twice
+   let w: NoType = "anything"
+   println(n, m, names, table, d, f(2), w)
+   try: {
+      n = "text"
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   try: {
+      names.append(1)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">5 6 ["a", "b"] {"x" : [1, 2]} {1 : 2} 4 anything
+TypeError: Type mismatch for 'n': expected int(), got string()
+TypeError: Cannot put int() into list()[string()]
+</code></pre>
+<p>The two <code>TypeError</code> lines show the messages in the long form, whatever form the declaration used. The rest of this chapter uses the short form in code and the long form in the tables.</p>
+<p>A class name is also a type. <code>let c: Shape = Circle(2)</code> accepts an instance of <code>Shape</code> or of any class that inherits from it, and the same works for parameters, return types and fields. <code>object()</code> still accepts an instance of any class.</p>
+<pre><code class="language-ymm">define class Shape: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+   #private:
+   #protected:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(r): {
+         super().__construct__("circle")
+         let self.r = r
+      }
+   #private:
+   #protected:
+}
+define function describe(s: Shape) -&gt; string: {
+   return "shape " + s.name
+}
+define function main(): {
+   let c: Shape = Circle(2)
+   println(describe(c), typeof(c))
+   try: { let _p: Circle = Shape("blob") } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(describe(5)) } catch TypeError as e do: { println("TypeError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">shape circle instance
+TypeError: Type mismatch for '_p': expected Circle, got Shape
+TypeError: Type mismatch for 's': expected Shape, got int()
+</code></pre>
+<p><code>describe(c)</code> takes a <code>Shape</code> and gets a <code>Circle</code>, a subclass, so the call is fine. A plain <code>Shape</code> does not fit a <code>Circle</code> variable, and an integer does not fit a <code>Shape</code> parameter; both are a <code>TypeError</code>. Chapter 9 describes inheritance.</p>
+<h4 id="which-values-are-converted"><a class="header" href="#which-values-are-converted">Which values are converted</a></h4>
+<p>A typed declaration mostly checks, and does not convert. There is one exception: an integer stored in a <code>float</code> becomes a float.</p>
+<pre><code class="language-ymm">define function main(): {
+   let f: float = 1
+   println(f, typeof(f))
+   f = 3
+   println(f, typeof(f))
+   try: {
+      let b: bool = 1
+      println(b)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   try: {
+      let n: int = 2.5
+      println(n)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   try: {
+      let big: int = 2 ** 80
+      println(big)
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   let wide: bigint = 2 ** 80
+   println(wide)
+   wide = 5
+   println(wide, typeof(wide))
+   let either: int | bigint = 7
+   either = either * 2 ** 70
+   println(either)
+}
+</code></pre>
+<pre><code class="language-text">1.0 float
+3.0 float
+TypeError: Type mismatch for 'b': expected bool(), got int()
+TypeError: Type mismatch for 'n': expected int(), got float()
+TypeError: Type mismatch for 'big': expected int(), got bigint()
+1208925819614629174706176
+5 integer
+8264141345021879123968
+</code></pre>
+<p>So <code>let f: float = 1</code> gives <code>1.0</code> as a float (<code>typeof</code> says <code>float</code>), and a later <code>f = 3</code> stays a float. But the conversion goes only in that direction. An <code>int</code> does not accept a float (<code>2.5</code>), a <code>bool</code> does not accept an integer, and a float does not turn into an integer. This asymmetry is deliberate: an integer converts to a float without loss of meaning, but the other way you would lose the fraction.</p>
+<p><code>int</code> is the 64-bit integer. It also rejects a BigInt, which is why <code>let big: int = 2 ** 80</code> fails: the value is a <code>bigint()</code>. This matches the lock of <code>:=</code> (section 4.4.2): an <code>int</code> variable never grows into a BigInt. A variable that may hold a number of any size is declared <code>bigint</code>, which accepts every integer, small ones too (the value <code>5</code> stays an ordinary integer, as the <code>typeof</code> line shows). A variable that should hold either kind is declared <code>int | bigint</code>, as the last lines do. The same rules apply to function parameters (section 4.5.8).</p>
+<h3 id="453-union-types"><a class="header" href="#453-union-types">4.5.3 Union types</a></h3>
+<p>A variable that may legitimately hold one of several types uses a union. Separate the alternatives with <code>|</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let id: int | string = 7
+   println(id)
+   id = "seven"
+   println(id)
+   try: {
+      id = 7.5
+   } catch TypeError as e do: {
+      println("TypeError:", e.message)
+   }
+   let result: int | None = None
+   result = 42
+   result = None
+   println(result)
+   let flexible: int | float = 1
+   flexible = 2.5
+   println(flexible)
+}
+</code></pre>
+<pre><code class="language-text">7
+seven
+TypeError: Type mismatch for 'id': expected int()|string(), got float()
+None
+2.5
+</code></pre>
+<p><code>let id: int | string = 7</code> accepts either type and nothing else. A float is rejected. The usual case is a value that may be missing: <code>int | None</code> means “an integer, or nothing”. It documents which variables can hold <code>None</code> and enforces the rule.</p>
+<p>A union is not locked to its first type. After <code>id = 7</code>, the assignment <code>id = "seven"</code> is fine, because both are allowed by the declaration. This is the difference between a union and a plain type: a plain type like <code>int()</code> pins the variable to one type, and a union lets it move between the listed ones.</p>
+<h3 id="454-typed-collections"><a class="header" href="#454-typed-collections">4.5.4 Typed collections</a></h3>
+<p>After the name of a collection type, square brackets list the types of the elements. <code>list[int]</code> (long form <code>list()[int()]</code>) is “a list of integers”:</p>
+<pre><code class="language-ymm">define function main(): {
+   let xs: list[int] = [1, 2]
+   xs.append(3)
+   xs.extend([7, 8])
+   println(xs)
+   try: { xs.append("x") } catch TypeError as e do: { println(e.message) }
+   try: { xs[0] = 1.5 } catch TypeError as e do: { println(e.message) }
+   try: { xs.insert(0, "z") } catch TypeError as e do: { println(e.message) }
+   try: { xs.extend([9, "bad"]) } catch TypeError as e do: { println(e.message) }
+   try: { xs = [1, "z"] } catch TypeError as e do: { println(e.message) }
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, 7, 8]
+Cannot put string() into list()[int()]
+Cannot put float() into list()[int()]
+Cannot put string() into list()[int()]
+Cannot put string() into list()[int()]
+Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]
+[1, 2, 3, 7, 8]
+</code></pre>
+<p>Every way of putting something into the list is checked: <code>append</code>, <code>insert</code>, <code>extend</code>, an index assignment, and assigning a whole new list to the variable. The messages differ a little. A single element that does not fit says <code>Cannot put string() into list()[int()]</code>, and a new list that does not fit says <code>Type mismatch for 'xs': expected list()[int()], got list()[int(), string()]</code>; the second form describes the list that you tried to assign by the types it contains.</p>
+<p>A failed <code>extend</code> leaves the list unchanged: the check happens before any element is added.</p>
+<p>An element rule that asks for a float also accepts an integer, and converts it, as the conversion of section 4.5.2 does for a variable:</p>
+<pre><code class="language-ymm">define function main(): {
+   let temps: list[float] = [20.5, 21.0]
+   temps.append(22)
+   println(temps, typeof(temps[2]), typeof(temps[0]))
+   let f: float = 22
+   println(f, typeof(f))
+}
+</code></pre>
+<pre><code class="language-text">[20.5, 21.0, 22.0] float float
+22.0 float
+</code></pre>
+<p>The appended <code>22</code> is stored as <code>22.0</code>, the same value that <code>let f: float = 22</code> gives.</p>
+<p>A dictionary takes two element types, first the key type and then the value type. A tuple lists one type per position, in order. A set takes one type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let ages: dict[str, int] = {"ann": 31}
+   ages["bob"] = 25
+   try: { ages["cy"] = "old" } catch TypeError as e do: { println(e.message) }
+   try: { ages[3] = 3 } catch TypeError as e do: { println(e.message) }
+   println(ages)
+   let t: tuple[int, str] = (1, "a")
+   println(t)
+   try: {
+      let u: tuple[int, str] = ("a", 1)
+      println(u)
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   let s: set[int] = {1, 2}
+   try: { s.add("q") } catch TypeError as e do: { println(e.message) }
+   println(length(s))
+}
+</code></pre>
+<pre><code class="language-text">Cannot put string() into dict()[string(), int()] as a value
+Cannot put int() into dict()[string(), int()] as a key
+{"bob" : 25, "ann" : 31}
+(1, "a")
+Type mismatch for 'u': expected tuple()[int(), string()], got tuple()[string(), int()]
+Cannot put string() into set()[int()]
+2
+</code></pre>
+<p>For a tuple the order matters. <code>("a", 1)</code> does not fit <code>tuple()[int(), str()]</code>.</p>
+<p>Collections can be nested to any depth, and the check follows the nesting. When a list lists several types, as in <code>list()[int(), str()]</code>, an element may be any one of them:</p>
+<pre><code class="language-ymm">define function main(): {
+   let grid: list[list[int]] = [[1, 2], [3]]
+   grid[1].append(4)
+   println(grid)
+   try: { grid[0].append("x") } catch TypeError as e do: { println(e.message) }
+   try: { grid.append(["x"]) } catch TypeError as e do: { println(e.message) }
+   let index: dict[str, list[int]] = {"a": [1]}
+   index["b"] = [2, 3]
+   try: { index["c"] = ["x"] } catch TypeError as e do: { println(e.message) }
+   try: { index["a"].append("x") } catch TypeError as e do: { println(e.message) }
+   println(index)
+   let mixed: list[int, str] = [1, "a"]
+   mixed.append("b")
+   mixed.append(2)
+   try: { mixed.append(1.5) } catch TypeError as e do: { println(e.message) }
+   println(mixed)
+}
+</code></pre>
+<pre><code class="language-text">[[1, 2], [3, 4]]
+Cannot put string() into list()[int()]
+Cannot put list()[string()] into list()[list()[int()]]
+Cannot put list()[string()] into dict()[string(), list()[int()]] as a value
+Cannot put string() into list()[int()]
+{"b" : [2, 3], "a" : [1]}
+Cannot put float() into list()[int(), string()]
+[1, "a", "b", 2]
+</code></pre>
+<p>Look at what the check does with the inner lists. <code>grid[0].append("x")</code> is rejected, although <code>grid[0]</code> is an inner list that was reached through the outer list. The inner list remembers that it is a <code>list()[int()]</code>. The same holds for <code>index["a"].append("x")</code>.</p>
+<p>The check applies to every write and runs on the element type, so it costs some time. Use typed collections where the data comes from outside the function or where a wrong element would be hard to find later. In the inner loop of a hot function, leave the types off.</p>
+<h3 id="455-copies-lose-the-type-references-keep-it"><a class="header" href="#455-copies-lose-the-type-references-keep-it">4.5.5 Copies lose the type; references keep it</a></h3>
+<p>A typed collection keeps its element rule only while you reach it through the typed variable (or through a reference to it). A plain copy is a new, untyped list:</p>
+<pre><code class="language-ymm">define function main(): {
+   let xs: list[int] = [1, 2]
+   let alias = xs
+   alias.append("copy is untyped")
+   println(length(xs), length(alias))
+   let ref = @xs
+   try: { ref.append("a reference is still typed") } catch TypeError as e do: { println(e.message) }
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">2 3
+Cannot put string() into list()[int()]
+[1, 2]
+</code></pre>
+<p>The first line shows that <code>alias</code> is a copy of <code>xs</code>, with its own contents, and that it accepts a string. Then <code>xs</code> is still a list of two integers. The reference made with <code>@xs</code> is a different story: it is the same list under another name, and the element rule applies. Chapter 5 explains the three ways of passing and copying values. The rule to remember here is that the type belongs to the variable’s list, and a copy starts again without any restriction.</p>
+<h3 id="456-declaring-several-typed-variables"><a class="header" href="#456-declaring-several-typed-variables">4.5.6 Declaring several typed variables</a></h3>
+<p>A typed declaration works with several names, as long as each name has its own type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let u: int, v: str = 1, "t"
+   println(u, v)
+   try: { u = "x" } catch TypeError do: { println("u is typed") }
+   try: { v = 2 } catch TypeError do: { println("v is typed") }
+}
+</code></pre>
+<pre><code class="language-text">1 t
+u is typed
+v is typed
+</code></pre>
+<p>Each variable is locked to its own type. A single spec written after a list of names applies to every name, as in <code>let u, v: int = 1, 2</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let u, v: int = 1, 2
+   try: { u = "one" } catch TypeError as e do: { println("u:", e.message) }
+   try: { v = "two" } catch TypeError as e do: { println("v:", e.message) }
+   let a: int(7), b: str("s")
+   println(a, b)
+   a = 8
+   println(a, b, typeof(b), u, v)
+}
+</code></pre>
+<pre><code class="language-text">u: Type mismatch for 'u': expected int(), got string()
+v: Type mismatch for 'v': expected int(), got string()
+7 s
+8 s string 1 2
+</code></pre>
+<p>Both <code>u</code> and <code>v</code> refuse a string. The last two lines show that a starting value in the parentheses belongs to its own name: <code>a</code> starts at 7 and <code>b</code> at <code>"s"</code>. (The linter’s <code>unused-variable</code> warnings at the top appear because <code>u</code> and <code>v</code> are only assigned inside <code>try</code> bodies until the last line reads them; the warning is about how the program was written, not about the typed declaration.) If you want a lock without writing types, <code>let a, b := 1, "t"</code> locks each name to the type of its value (section 4.4.5).</p>
+<h3 id="457-constness-in-a-typed-declaration"><a class="header" href="#457-constness-in-a-typed-declaration">4.5.7 Constness in a typed declaration</a></h3>
+<p>You can combine const and a type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const limit: int = 10
+   println(limit)
+   try: { limit = 11 } catch ConstError as e do: { println("ConstError:", e.message) }
+   let other: const int = 3
+   try: { other = 4 } catch ConstError as e do: { println("ConstError:", e.message) }
+   println(limit, other)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'limit' is const and cannot be assigned
+ --&gt; typed_const.ymm:4:17
+  |
+4 |    try: { limit = 11 } catch ConstError as e do: { println("ConstError:", e.message) }
+  |                 ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'other' is const and cannot be assigned
+ --&gt; typed_const.ymm:6:17
+  |
+6 |    try: { other = 4 } catch ConstError as e do: { println("ConstError:", e.message) }
+  |                 ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: typed_const.ymm (2 warnings)
+10
+ConstError: Cannot assign to const variable
+ConstError: Cannot assign to const variable
+10 3
+</code></pre>
+<p>Both spellings are accepted: <code>let const x: int = 10</code> and <code>let x: const int = 10</code>. Either way, an assignment raises a <code>ConstError</code>, not a <code>TypeError</code>: it is the constness that is violated. The linter reports each assignment to a const name before the program runs, with the <code>const-reassignment</code> warning (code <code>W0039</code>): the line will raise <code>ConstError</code> every time it runs, which the output shows. Constness itself is the subject of section 4.8.</p>
+<h3 id="458-typed-parameters-and-return-types"><a class="header" href="#458-typed-parameters-and-return-types">4.5.8 Typed parameters and return types</a></h3>
+<p>The same specs appear on function parameters and after <code>-&gt;</code> for the return value. Chapter 8, Functions, covers this in depth; the following program shows the checks. The parameter of <code>broken</code> is called <code>_n</code> because it is never read, and a name that starts with an underscore tells the linter that this is on purpose (otherwise it prints the <code>unused-parameter</code> warning):</p>
+<pre><code class="language-ymm">define function area(w: float, h: float) -&gt; float: {
+   return w * h
+}
+define function label(n: int) -&gt; string: {
+   return "#" + n
+}
+define function broken(_n: int) -&gt; int: {
+   return "oops"
+}
+define function main(): {
+   println(area(2, 3.5))
+   println(label(7))
+   try: { area("a", 1) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { broken(1) } catch TypeError as e do: { println("TypeError:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">7.0
+#7
+TypeError: Type mismatch for 'w': expected float(), got string()
+TypeError: Return type mismatch in 'broken': expected int(), got string()
+</code></pre>
+<p><code>area(2, 3.5)</code> works even though <code>2</code> is an integer, because a <code>float()</code> parameter accepts an integer and converts it. A string where a number is expected raises a <code>TypeError</code>, and so does a function that returns the wrong type.</p>
+<p>The messages name the parameter or function and both types, like the messages for variables: <code>Type mismatch for 'w': expected float(), got string()</code> and <code>Return type mismatch in 'broken': expected int(), got string()</code>. The spelling of the specs follows the same rules as for variables, so <code>-&gt; int</code> and <code>-&gt; int()</code> are the same. A BigInt fits only a <code>bigint</code> parameter; an ordinary integer fits both <code>int</code> and <code>bigint</code>. A boolean fits an <code>int</code> or <code>float</code> parameter (it counts as 0 or 1).</p>
+<p>A reference parameter can carry a spec too. <code>@xs: list[int]</code> binds the caller’s own list, and the element rule of the caller’s variable applies through it:</p>
+<pre><code class="language-ymm">define function add_one(@xs: list[int]): {
+   xs.append(1)
+   try: { xs.append("x") } catch TypeError as e do: { println("TypeError:", e.message) }
+}
+define function main(): {
+   let data: list[int] = [5]
+   add_one(@data)
+   println(data)
+   let plain = [5]
+   add_one(@plain)
+   println(plain)
+   try: { plain.append("y") } catch TypeError as e do: { println("later:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">TypeError: Cannot put string() into list()[int()]
+[5, 1]
+TypeError: Cannot put string() into list()[int()]
+[5, 1]
+later: Cannot put string() into list()[int()]
+</code></pre>
+<p>The typed list <code>data</code> rejects the string inside <code>add_one</code>. The plain list <code>plain</code> has no rule of its own, but binding it to the typed parameter gives it the element rule <code>list()[int()]</code>, so the same append is refused there too, the <code>1</code> that was accepted stays in the list, and the rule is still on <code>plain</code> after the call (the last line).</p>
+<h3 id="459-a-declaration-without-a-value"><a class="header" href="#459-a-declaration-without-a-value">4.5.9 A declaration without a value</a></h3>
+<p>You may declare a typed variable without a value. It holds <code>NoType</code> until you assign to it, and the first assignment is checked against the type. After that the variable is locked as usual:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a: int(5)
+   let b: float(1)
+   let c: string("hi")
+   let d: bool(true)
+   println(a, b, typeof(b), c, d)
+   try: { a = "text" } catch TypeError as e do: { println("TypeError:", e.message) }
+   a = 7
+   println(a)
+   let later: int
+   println(later, typeof(later))
+   later = 3
+   try: { later = "x" } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(later)
+   let items: list[int]
+   items = [1, 2]
+   try: { items.append("x") } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(items)
+}
+</code></pre>
+<pre><code class="language-text">5 1.0 float hi true
+TypeError: Type mismatch for 'a': expected int(), got string()
+7
+NoType NoType
+TypeError: Type mismatch for 'later': expected int(), got string()
+3
+TypeError: Cannot put string() into list()[int()]
+[1, 2]
+</code></pre>
+<p>If you write a value inside the parentheses of the spec, that value is the starting value of the variable: <code>let a: int(5)</code> is the same as <code>let a: int = 5</code>. The value is checked and converted by the same rules as in a declaration with <code>=</code>, so <code>let b: float(1)</code> is the float <code>1.0</code>, and <code>int(2.5)</code> would be a <code>TypeError</code>. A spec with no value (<code>let later: int</code>) leaves the variable at <code>NoType</code>, and so does <code>let items: list[int]</code>. A typed collection declared this way gets its element rule from the first assignment, as the last lines of the program show. With several names, each spec can carry its own starting value (<code>let a: int(7), b: str("s")</code>), or you give all the values after <code>=</code>.</p>
+<p>If the value is not known yet but you want the variable to be readable, use a union with <code>None</code>: <code>let result: int | None = None</code>.</p>
+<h3 id="4510-typed-const-and-locked-fields"><a class="header" href="#4510-typed-const-and-locked-fields">4.5.10 Typed, const and locked fields</a></h3>
+<p>The same declarations work on the fields of a class. A field declared with a type, with <code>:=</code> or with <code>const</code> is checked on every assignment, through an object (<code>a.balance = ...</code>) and through the class name (<code>Account.created = ...</code>):</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      let const BANK = "Y"
+      let created: int = 0
+      define function __construct__(id, balance): {
+         let const self.id = id
+         let self.balance: float = balance
+         let self.owner := "nobody"
+         let self.log: list[str] = []
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Account(7, 10.5)
+   try: { a.id = 8 } catch ConstError as e do: { println("const:", e.message) }
+   try: { a.balance = "lots" } catch TypeError as e do: { println("typed:", e.message) }
+   try: { a.owner = 5 } catch TypeError as e do: { println("locked:", e.message) }
+   try: { a.log.append(1) } catch TypeError as e do: { println("typed list:", e.message) }
+   try: { Account.BANK = "Z" } catch ConstError as e do: { println("class const:", e.message) }
+   try: { Account.created = "now" } catch TypeError as e do: { println("class typed:", e.message) }
+   a.balance = 20.25
+   a.owner = "Ada"
+   Account.created = 3
+   println(a.id, a.balance, a.owner, Account.BANK, Account.created)
+}
+</code></pre>
+<pre><code class="language-text">const: Cannot assign to const field 'id'
+typed: Cannot change type of locked field 'balance': it holds float(), got string()
+locked: Cannot change type of locked field 'owner': it holds string(), got int()
+typed list: Cannot put int() into list()[string()]
+class const: Cannot assign to const field 'Account.BANK'
+class typed: Cannot change type of locked field 'Account.created': it holds int(), got string()
+7 20.25 Ada Y 3
+</code></pre>
+<p>The messages say <code>field</code> instead of <code>variable</code>, and the field is named (with the class name for class fields). A value of the wrong type for a field, whether the field was declared with <code>: float</code> or locked with <code>:=</code>, raises a <code>TypeError</code>, exactly as it does for a variable; the first uncaught one stops the program with the usual report. Assigning to a <code>const</code> field is a <code>ConstError</code>, because the constness is what is violated. A typed field converts an integer like a typed variable does: <code>a.balance = 5</code> on a <code>float</code> field stores <code>5.0</code>. A typed collection field, such as <code>log: list[str]</code>, rejects wrong elements with a <code>TypeError</code> like any typed collection. A <code>const</code> field is covered in section 4.8.6, and Chapter 9, Classes and Objects, describes fields.</p>
+<h3 id="4511-how-to-choose"><a class="header" href="#4511-how-to-choose">4.5.11 How to choose</a></h3>
+<p>You now have three ways to declare a variable. This table compares them.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Declaration</th><th>Type of the variable</th><th>Violation raises</th><th>Converts int to float?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>let x = 1</code></td><td>anything, any time</td><td>never</td><td>not applicable</td></tr>
+<tr><td><code>let x := 1</code></td><td>fixed to the first value’s type</td><td><code>TypeError</code></td><td>no</td></tr>
+<tr><td><code>let x: int = 1</code></td><td>fixed to the declared type</td><td><code>TypeError</code></td><td>yes, for <code>float</code></td></tr>
+<tr><td><code>let x: int | string = 1</code></td><td>any listed type</td><td><code>TypeError</code></td><td>yes, for <code>float</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A reasonable guide:</p>
+<ul>
+<li>Short scripts and experiments: plain <code>let</code>.</li>
+<li>Variables whose type is obvious from the first value and must not change: <code>:=</code>.</li>
+<li>Variables in code that other people read, variables that hold external data, and all collections whose element type matters: typed declarations.</li>
+</ul>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Using a bare <code>int</code> for numbers that may be large.</strong> <code>int</code> rejects a BigInt with a <code>TypeError</code>. Use <code>bigint</code>, or <code>int | bigint</code>, when the value may not fit in 64 bits (4.5.2).</p>
+<p><strong>Typing only one of several names.</strong> <code>let u, v: int = 1, 2</code> types <code>v</code> and leaves <code>u</code> untyped. Write <code>let u: int, v: int = 1, 2</code> (4.5.6).</p>
+<p><strong>Expecting a typed list to stay typed after a copy.</strong> <code>let ys = xs</code> makes an untyped list. Use <code>@xs</code> when the typing matters (Chapter 5).</p>
+<p><strong>Using a type name that does not exist.</strong> There is no <code>any()</code> (the spec that accepts anything is <code>NoType</code>) and no spec for a class name. The parser says:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n: any() = 5
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Unknown type 'any'
+ --&gt; typed_unknown.ymm:2:11
+  |
+2 |    let n: any() = 5
+  |           ^^^
+
+error: could not compile typed_unknown.ymm (1 error)
+</code></pre>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 4-22. Declare <code>let temps: list[float] = [20.5, 21.0, 19.5]</code> and append the integer <code>22</code>. Does it work? Print <code>typeof</code> of the element you appended and compare it with the elements you wrote as floats.</p>
+<p>Exercise 4-23. Write a declaration for a dictionary that maps a string to a list of integers. Add two entries. Then try to add an entry whose list has a string in it, and read the error message.</p>
+<p>Exercise 4-24. Declare <code>let v: int | None = None</code>. Write a loop that assigns a number to it, and one that assigns it back to <code>None</code>. Predict whether a <code>float</code> can be assigned to it.</p>
+<p>Exercise 4-25. Write a function <code>safe_div(a: float, b: float) -&gt; float</code> that returns <code>0.0</code> when <code>b</code> is <code>0.0</code>. Call it with integer arguments and look at the type of the result with <code>typeof</code>.</p>
+<p>Exercise 4-26. Define a class <code>Animal</code> and a class <code>Dog</code> that inherits from it. Write <code>let a: Animal = Dog()</code> and <code>let d: Dog = Animal()</code>. Which line fails, and with which error?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s4_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s4_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s4_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s4_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Appendix D: Lints - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="appendix-d-lints"><a class="header" href="#appendix-d-lints">Appendix D: Lints</a></h2>
+<p>A lint is a check that the linter makes on the whole file before the program runs. Most lints produce a warning and the program runs anyway. Two of them, <code>duplicate-definition</code> and <code>nested-function-clash</code>, are errors: the program does not start, and their reports print a header without the <code>W</code> code (<code>error[duplicate-definition]</code>). There are 43 lints. Each has a code from <code>W0001</code> to <code>W0043</code> and a name, and <code>ymm explain &lt;code or name&gt;</code> prints its page: what it detects, an example, the fix, and when it is a false alarm. A lint that knows the correction adds a <code>= suggestion:</code> line, and <code>ymm fix</code> applies them (section 14.1.1). To silence a lint on purpose, follow the fix column of the table below: usually that means starting a name with <code>_</code>, or writing the code the way the lint suggests.</p>
+<p>The first program triggers thirteen of the original lints at once:</p>
+<pre><code class="language-ymm">define function early(n): {
+    return n
+    println("never")
+}
+
+define function spin(n): {
+    switch n: {
+        case 3 do: { println("three") }
+        default do: { n = 0 }
+    }
+}
+
+define function main(): {
+    let length = 3
+    let spare = 1
+    let n = 2
+    let n = 3
+    n = n
+    if n == n: { println(n) }
+    if true: { println("always") }
+    n + 1
+    println(missing)
+    try: {
+        println(early(n))
+    } catch ValueError then do: {
+        println("a")
+    } catch ValueError then do: {
+        println("b")
+    } catch Nope then do: {
+        println("c")
+    } catch TypeError do: {
+    }
+    println(length)
+}
+</code></pre>
+<pre><code class="language-bash">ymm lints.ymm 2&gt;&amp;1 | grep -E "^(warning|error)"
+</code></pre>
+<pre><code class="language-text">warning[W0008 unreachable-code]: this code never runs
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
+warning[W0001 unused-variable]: 'spare' is never read
+warning[W0004 redeclared-variable]: 'n' is declared again in the same scope
+warning[W0006 self-assignment]: 'n' is assigned to itself
+warning[W0005 self-comparison]: 'n' is compared with itself
+warning[W0009 constant-condition]: this if condition is always true
+warning[W0016 useless-expression]: this expression has no effect
+warning[W0002 undefined-name]: 'missing' is not defined
+warning[W0014 unreachable-catch]: 'catch ValueError' can never run
+warning[W0013 unknown-error-type]: 'Nope' is not an error type, so this catch never matches it
+warning[W0015 empty-catch]: errors caught here are silently ignored
+warning: lints.ymm (13 warnings)
+error[E0013 NameError]: Undefined variable 'missing'
+</code></pre>
+<p>The last line is the real error that the program raises when it runs: <code>missing</code> is not defined. The lint predicted it. Two more lints need a whole-file view (a missing <code>main</code> and a call before a definition), and each prints its full report:</p>
+<pre><code class="language-ymm">let start = later()
+
+define function later(): { return 1 }
+
+define function twice(x): { return x * 2 }
+
+define function Main(): { println(twice(start)) }
+</code></pre>
+<pre><code class="language-bash">ymm lints2.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0007 use-before-definition]: 'later' is called before it is defined
+ --&gt; lints2.ymm:1:13
+  |
+1 | let start = later()
+  |             ^^^^^
+  = help: functions are not hoisted: move `define function later` (line 3) above this line
+
+warning[W0012 missing-main]: this program has no main() function
+ --&gt; lints2.ymm:7:17
+  |
+7 | define function Main(): { println(twice(start)) }
+  |                 ^^^^
+  = help: 'Main' is not 'main': the name is lower case
+
+warning: lints2.ymm (2 warnings)
+error[E0013 NameError]: Undefined variable 'later'
+ --&gt; lints2.ymm:1:13
+  |
+1 | let start = later()
+  |             ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let later = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>Here, too, the lint saw the problem before the run: <code>later</code> is called by a top-level <code>let</code> before it has been defined, and the NameError that ends the program is the one <code>use-before-definition</code> predicted. The two lints that are errors are shown by the next program. Defining a function twice with the same parameters, or giving a nested function the name of a global one, stops the compile and nothing runs:</p>
+<pre><code class="language-ymm">define function twice(x): { return x * 2 }
+define function twice(x): { return x + x }
+
+define function size(xs): { return length(xs) }
+
+define function main(): {
+    define function size(xs): { return 0 }
+    println(twice(2), size([1]))
+}
+</code></pre>
+<pre><code class="language-bash">ymm lints4.ymm
+</code></pre>
+<pre><code class="language-text">error[duplicate-definition]: 'twice' is defined twice with the same parameters
+ --&gt; lints4.ymm:2:17
+  |
+2 | define function twice(x): { return x + x }
+  |                 ^^^^^
+  = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
+
+error[nested-function-clash]: nested function 'size' has the same name as a global function
+ --&gt; lints4.ymm:7:21
+  |
+7 |     define function size(xs): { return 0 }
+  |                     ^^^^
+  = help: rename the nested function; the global one on line 4 would get an extra overload
+
+error: could not compile lints4.ymm (2 errors)
+</code></pre>
+<p>Most of the remaining lints are shown by one long program. Its single function is a list of mistakes, one or two per line; it is not meant to make sense. The output lists the header of every report:</p>
+<pre><code class="language-ymm">import Math
+
+define class Base: {
+    #public:
+        define function __construct__(x): { let self.x = x }
+    #private:
+    #protected:
+}
+
+define class Child: inherits Base: {
+    #public:
+        define function __construct__(x): { let self.y = x }
+    #private:
+    #protected:
+}
+
+define function pick(a, b): {
+    if a: { return 1 }
+    return
+}
+
+define function tail(n, unused): {
+    return n.upper()
+}
+
+define function main(): {
+    let n = 5
+    let s = "abc"
+    let t = s.upper()
+    let xs = [3, 1, 2]
+    length(xs)
+    switch n: {
+        case 1 then do: { break }
+        case 1 then do: { break }
+        default do: { break }
+    }
+    if n == 5: { println("five") }
+    if 1 &lt; n &lt; 9: { println("chained") }
+    if n &gt; 1 &amp;&amp; n &lt; 9: { println("bitwise") }
+    if n === 0.3: { println("never") }
+    if n == true: { println("bool") }
+    if n &gt; 1: { println("a") } elif n &gt; 1: { println("b") }
+    if n &gt; 2: { }
+    let d = {"k": 1, "k": 2}
+    assert true
+    println(5 / 0)
+    println(f"plain")
+    println(pick(1, 2, 3))
+    let const c = 1
+    c = 2
+    for i in 1...3 do: { i = i * 2 }
+    println("same" if n &gt; 1 else "same")
+    println(10...1)
+    while true do: { println(d) }
+    try: { println(1) } finally do: { return 2 }
+    for q in 1...2 do: { let n = q }
+}
+</code></pre>
+<pre><code class="language-bash">ymm lints3.ymm 2&gt;&amp;1 | grep -E "^(warning|error)"
+</code></pre>
+<pre><code class="language-text">warning[W0025 unused-import]: 'Math' is imported but never used
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Base'
+warning[W0024 unused-parameter]: parameter 'b' is never read
+warning[W0033 inconsistent-return]: this `return` gives no value, but other returns of the function do
+warning[W0024 unused-parameter]: parameter 'unused' is never read
+warning[W0001 unused-variable]: 't' is never read
+warning[W0022 inplace-result]: 'upper' also changes 's' itself
+warning[W0023 unused-result]: the result of length() is thrown away
+warning[W0017 duplicate-case]: this case value already appears on line 33
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+warning[W0020 chained-comparison]: a chained comparison does not test a range
+warning[W0019 bitwise-on-conditions]: `&amp;&amp;` is the bitwise operator
+warning[W0021 float-comparison]: exact comparison with the float 0.3
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+warning[W0028 duplicate-condition]: this elif repeats an earlier condition of the chain
+warning[W0027 empty-block]: this if has an empty body
+warning[W0029 duplicate-key]: key "k" appears twice in this literal
+warning[W0032 constant-assert]: this assert can never fail
+warning[W0030 division-by-zero]: division by zero
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+warning[W0036 argument-count]: 'pick' is called with 3 arguments, but it takes 2
+warning[W0001 unused-variable]: 'c' is never read
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+warning[W0040 loop-variable-reassigned]: the loop variable 'i' is overwritten
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+warning[W0042 negative-step-range]: this range is empty
+warning[W0035 infinite-loop]: this loop never ends
+warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
+warning[W0026 shadowed-variable]: 'n' hides the variable of the same name
+warning[W0001 unused-variable]: 'n' is never read
+warning: lints3.ymm (30 warnings)
+error[E0050 DivisionByZeroError]: Division by zero
+</code></pre>
+<p>The warnings come in source order, and the program still runs, so it ends with the error that <code>5 / 0</code> really raises (<code>division-by-zero</code> warned about it). A full report looks like the diagnostics in section 14.1.1: a header with the code, the position, the underlined code, a <code>= help:</code> line and, when the correction is known, <code>= suggestion:</code> and the corrected line. The table gives for each lint what it detects and how to fix or silence it. The text comes from <code>ymm explain</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Lint</th><th>What it detects</th><th>How to fix or silence it</th></tr>
+</thead>
+<tbody>
+<tr><td>W0001</td><td><code>unused-variable</code></td><td>A variable is declared but never read.</td><td>Remove the variable, or use it. <code>ymm fix file.ymm</code> renames it with a leading <code>_</code>. If the name has to stay (for example a catch binding you do not need), start it with an underscore yourself. False alarm: A name that starts with <code>_</code> is never reported.</td></tr>
+<tr><td>W0002</td><td><code>undefined-name</code></td><td>A name is used that nothing defines.</td><td>Correct the spelling or declare the name before the line that uses it. When a close name exists, <code>ymm fix file.ymm</code> applies the suggestion. False alarm: A program that imports names with <code>import *</code> can get names from anywhere, so ymm stops reporting this lint for it. Names created only at run time cannot be seen.</td></tr>
+<tr><td>W0003</td><td><code>shadowed-builtin</code></td><td>A declaration hides a built-in function or class.</td><td>Rename it. The built-in keeps working everywhere. False alarm: Intended when you replace a built-in on purpose; there is no switch for that, so rename it if the warning bothers you.</td></tr>
+<tr><td>W0004</td><td><code>redeclared-variable</code></td><td>A second <code>let</code> for the same name in one scope.</td><td>Assign with <code>x = ...</code> to change the value, or give the second variable another name.</td></tr>
+<tr><td>W0005</td><td><code>self-comparison</code></td><td>A variable is compared with itself.</td><td>Compare it with the value you meant. False alarm: A float value that may be NaN is the one case where <code>x !== x</code> is meaningful; write a comment or use a helper function to make the intent clear.</td></tr>
+<tr><td>W0006</td><td><code>self-assignment</code></td><td>A variable, field or element is assigned to itself.</td><td>Remove the line, or assign the value you meant.</td></tr>
+<tr><td>W0007</td><td><code>use-before-definition</code></td><td>A top-level initialiser calls a function defined further down.</td><td>Move the definition above the line that calls it, or set the variable inside main.</td></tr>
+<tr><td>W0008</td><td><code>unreachable-code</code></td><td>Code after return, throw, break or continue.</td><td>Delete the dead lines, or move them before the statement that leaves the block.</td></tr>
+<tr><td>W0009</td><td><code>constant-condition</code></td><td>A condition that is always true or always false.</td><td>Remove the condition and keep the branch that runs, or put the real test in. False alarm: A temporary <code>if false:</code> to switch code off is deliberate; delete the code when it is no longer needed, since the warning stays.</td></tr>
+<tr><td>W0010</td><td><code>switch-without-exit</code></td><td>A switch body that neither leaves the switch nor changes its value.</td><td>End the body with <code>break</code> or <code>return</code>, or change the variable being switched on. False alarm: A body that calls a function can change a global variable; ymm assumes it may and stays silent when the switch value is global or contains a call.</td></tr>
+<tr><td>W0011</td><td><code>duplicate-definition</code></td><td>One function or class defined twice.</td><td>Remove one of them, rename it, or give it different parameters (an overload).</td></tr>
+<tr><td>W0012</td><td><code>missing-main</code></td><td>The program has no main() function.</td><td>Add a main function; it is the program’s entry point. False alarm: A file meant only to be imported by other programs needs no main; the warning is harmless there.</td></tr>
+<tr><td>W0013</td><td><code>unknown-error-type</code></td><td>A catch names something that is not an error type.</td><td>Spell the type correctly, or define a class that inherits Error. False alarm: A class created at run time, or one whose module ymm cannot see, cannot be checked.</td></tr>
+<tr><td>W0014</td><td><code>unreachable-catch</code></td><td>A catch that an earlier catch already covers.</td><td>Put the more specific catch first.</td></tr>
+<tr><td>W0015</td><td><code>empty-catch</code></td><td>A catch with an empty body hides errors.</td><td>Handle the error, or at least print it. False alarm: Ignoring one failure on purpose is legitimate (for example a missing optional file); put a statement with a comment in the body to show it is deliberate.</td></tr>
+<tr><td>W0016</td><td><code>useless-expression</code></td><td>An expression statement with no effect.</td><td>Use the value or remove the line.</td></tr>
+<tr><td>W0017</td><td><code>duplicate-case</code></td><td>Two cases of one switch have the same value.</td><td>Change the value of the second case, or merge the two bodies into one case.</td></tr>
+<tr><td>W0018</td><td><code>truthiness-comparison</code></td><td><code>==</code> or <code>!=</code> against a literal compares truthiness, not values.</td><td>Use the strict operators. <code>ymm fix file.ymm</code> applies the rewrite. False alarm: Comparing truthiness on purpose (<code>flag == true</code>) is valid; use <code>if flag:</code> instead.</td></tr>
+<tr><td>W0019</td><td><code>bitwise-on-conditions</code></td><td><code>&amp;&amp;</code> or `</td><td></td></tr>
+<tr><td>W0020</td><td><code>chained-comparison</code></td><td><code>a &lt; b &lt; c</code> compares the result of <code>a &lt; b</code> with c.</td><td>Write both comparisons and join them with a logical <code>&amp;</code> (or <code>and</code>).</td></tr>
+<tr><td>W0021</td><td><code>float-comparison</code></td><td>Exact equality against a float literal.</td><td>Compare with a tolerance. False alarm: Comparing with a value you stored without any calculation (<code>let x = 0.5</code>) is exact; the lint cannot see that and warns anyway.</td></tr>
+<tr><td>W0022</td><td><code>inplace-result</code></td><td>The result of an in-place method is stored, but the receiver changed too.</td><td>Work on a copy: <code>$</code> makes a deep copy. <code>ymm fix file.ymm</code> inserts it. The copy has to be parenthesised before a method call. False alarm: When you want <code>s</code> to change, call the method as a statement (<code>s.upper()</code>) and do not store the result.</td></tr>
+<tr><td>W0023</td><td><code>unused-result</code></td><td>The value of a call that only computes a value is thrown away.</td><td>Store or print the value.</td></tr>
+<tr><td>W0024</td><td><code>unused-parameter</code></td><td>A function parameter is never read.</td><td>Remove the parameter and update the callers, or use it. Start the name with <code>_</code> if it has to stay. False alarm: A parameter required by a fixed signature (a callback or an override) is legitimate; an underscore prefix silences the warning.</td></tr>
+<tr><td>W0025</td><td><code>unused-import</code></td><td>An imported module or name is never used.</td><td>Delete the import, or use it. False alarm: A module imported only for its side effects at load time looks unused; keep it and add a comment.</td></tr>
+<tr><td>W0026</td><td><code>shadowed-variable</code></td><td>A <code>let</code> in an inner block hides a variable of an outer block.</td><td>Assign to the outer variable, or give the inner one another name. False alarm: Shadowing on purpose in a small block is valid; rename the inner variable to make the intent obvious.</td></tr>
+<tr><td>W0027</td><td><code>empty-block</code></td><td>An if, loop or function with an empty body.</td><td>Fill in the body or remove the statement. For a deliberate placeholder in a function, throw NotImplementedError so a call is not silent. False alarm: Empty bodies in catch are covered by the separate lint empty-catch.</td></tr>
+<tr><td>W0028</td><td><code>duplicate-condition</code></td><td>The same condition appears twice in one if/elif chain.</td><td>Correct the condition of the second branch.</td></tr>
+<tr><td>W0029</td><td><code>duplicate-key</code></td><td>A dict or set literal lists the same key twice.</td><td>Remove the repeated key or correct its name.</td></tr>
+<tr><td>W0030</td><td><code>division-by-zero</code></td><td>Division or modulo by a literal zero.</td><td>Use the real divisor. If the divisor is a variable that can be zero, test it first.</td></tr>
+<tr><td>W0031</td><td><code>redundant-bool-comparison</code></td><td>Comparing with <code>true</code> or <code>false</code> adds nothing.</td><td>Use the value itself, and <code>!</code> for the negation.</td></tr>
+<tr><td>W0032</td><td><code>constant-assert</code></td><td>An assert whose condition is a literal that is always true.</td><td>Assert the real condition, or remove the line. False alarm: An <code>assert false</code> always fails and is not reported; it marks a place that must not be reached.</td></tr>
+<tr><td>W0033</td><td><code>inconsistent-return</code></td><td>Some returns give a value and some do not.</td><td>Return a value on every path. False alarm: A function that returns None on purpose, for example a search that finds nothing, is valid; write <code>return None</code> so the intent is visible.</td></tr>
+<tr><td>W0034</td><td><code>return-in-finally</code></td><td>A return inside finally swallows any pending error.</td><td>Move the return out of finally; use finally only for cleanup.</td></tr>
+<tr><td>W0035</td><td><code>infinite-loop</code></td><td>A <code>while true</code> loop that nothing can leave.</td><td>Add a condition or a break. False alarm: A server loop that runs for the life of the program is deliberate. The loop then usually reads input or sleeps; the warning still shows unless a break exists.</td></tr>
+<tr><td>W0036</td><td><code>argument-count</code></td><td>A call passes a number of arguments no definition accepts.</td><td>Pass the right number of arguments, or add a default value to the parameter.</td></tr>
+<tr><td>W0037</td><td><code>useless-fstring</code></td><td>An f-string without any <code>{...}</code> field.</td><td>Remove the <code>f</code> (<code>ymm fix file.ymm</code> does it), or add the field.</td></tr>
+<tr><td>W0038</td><td><code>missing-super-call</code></td><td>A constructor of a subclass never calls super().</td><td>Call the parent’s constructor first. False alarm: A parent with no constructor, or one that needs no setup, can be skipped.</td></tr>
+<tr><td>W0039</td><td><code>const-reassignment</code></td><td>A <code>let const</code> name is assigned again.</td><td>Drop <code>const</code> if the value must change, or use a new name.</td></tr>
+<tr><td>W0040</td><td><code>loop-variable-reassigned</code></td><td>The loop variable of a for-each is overwritten in the body.</td><td>To change the elements make the loop variable a reference with <code>@</code>.</td></tr>
+<tr><td>W0041</td><td><code>identical-branches</code></td><td>Both branches of a ternary are the same expression.</td><td>Correct the branch, or drop the condition.</td></tr>
+<tr><td>W0042</td><td><code>negative-step-range</code></td><td>A literal range whose bounds make it empty.</td><td>Write the bounds in order (start below end). False alarm: A range that depends on variables is not checked; if emptiness is intended, write a comment.</td></tr>
+<tr><td>W0043</td><td><code>nested-function-clash</code></td><td>A nested function has the name of a global function.</td><td>Give the nested function its own name, or move it to the top level, where functions with different parameters are overloads.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The lints are heuristics. They look at one file, not at the whole program: imports of your own files and of <code>*</code> are tracked, but a name defined in an imported module may still be flagged by <code>undefined-name</code>; every lint says what it saw and where, so you can judge. They produce no false report for a name that comes from <code>import</code>, for functions nested inside a function and defined later, or for your own <code>Warning</code> classes. Chapter 12 describes the report format and how the linter treats each construct.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="appendix-c-error-types.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="appendix-e-grammar-summary.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="appendix-c-error-types.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="appendix-e-grammar-summary.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

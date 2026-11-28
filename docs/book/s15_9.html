@@ -1,0 +1,462 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.9 The verifier: what it rejects, and why - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="159-the-verifier-what-it-rejects-and-why"><a class="header" href="#159-the-verifier-what-it-rejects-and-why">15.9 The verifier: what it rejects, and why</a></h2>
+<p>A bytecode file is code that the VM will run without looking twice. The VM’s fast paths read an operand and use it as an index into the constants, or as a slot in the stack, without checking that the index exists. That is what makes the VM fast, and it is why a file must be checked once, before the first instruction runs. The check is the <strong>verifier</strong>. It runs every time <code>ymm</code> loads a <code>.ymc</code> or a <code>.yb</code>, on the main chunk and on every function chunk, default-value chunk and default-return chunk that can be reached from it. A compiled program from <code>ymm -c</code> passes it every time. A file that you changed does not have to.</p>
+<p>The verifier makes two passes over each chunk.</p>
+<p><strong>First pass: each instruction on its own.</strong> It walks the code from the first byte, instruction by instruction, using the operand widths of section 15.4.2, and checks that:</p>
+<ul>
+<li>the byte is an opcode that exists;</li>
+<li>the instruction’s operand bytes fit inside the code;</li>
+<li>every constant index is smaller than the number of constants;</li>
+<li>a constant used as a name (<code>GET_VAR</code>, <code>SET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code>, <code>SET_PROPERTY</code>, <code>INVOKE</code>, <code>REF_VAR</code>, <code>REF_PROPERTY</code>, <code>INC_PROPERTY</code>, <code>CLASS_FIELD</code>, <code>DEBUG_NAME</code>, <code>DEFINE_REF</code>, <code>SET_REF</code>, <code>CHECK_TYPE</code> and the type names of <code>CATCH</code>) is a string;</li>
+<li>the constant of <code>JUMP_IF_NOT_LT</code> and the minimum of <code>SWITCH_TABLE</code> are integers;</li>
+<li>the spec index of <code>CHECK_TYPE</code> is a valid position in the chunk’s <code>.typespec</code> list;</li>
+<li>the chunk’s table of lines and columns is as long as its code.</li>
+</ul>
+<p><strong>Second pass: every path through the chunk.</strong> This is the interesting part. The verifier performs what compilers call an abstract interpretation. It does not run the code, but it follows every possible path through it, keeping track of one number: the depth of the stack. It starts at the first instruction with the depth the function begins with (the number of parameters; a default-value chunk starts with the parameters before it; the main chunk starts with 0). At each instruction it knows how many values the instruction pops and pushes, a number that for some instructions depends on an operand (<code>CALL</code>, <code>BUILD_LIST</code>, <code>IMPORT</code>, <code>CLASS</code>). It subtracts and adds, and then follows each successor: the next instruction, and the target of a jump. The second pass checks that:</p>
+<ul>
+<li>no instruction needs more values than the stack holds;</li>
+<li>every local slot an instruction names is below the current depth;</li>
+<li>a jump target is inside the chunk, and is the first byte of an instruction;</li>
+<li>when two paths reach the same instruction, they reach it with the <strong>same</strong> depth;</li>
+<li>the end of the chunk is not reachable by falling off it;</li>
+<li>the depth does not grow without bound (the limit is 60000 values);</li>
+<li><code>INC_LOCAL</code> is followed by its <code>SET_LOCAL_POP</code>, and <code>SPREAD_EXPAND</code> by its <code>CALL</code> or <code>INVOKE</code>, with no way to enter between them;</li>
+<li>a try handler, which is entered with the stack cut back and the error pushed, is entered at the depth of its <code>TRY_ENTER</code> plus one.</li>
+</ul>
+<p>If all of this holds, the VM can run the chunk without ever popping an empty stack, reading a slot that is not there or jumping into the middle of an operand. Those are the properties that the VM relies on. What the verifier does <strong>not</strong> know is the type of any value, so it cannot say that <code>ADD</code> will receive numbers. Section 15.9.3 comes back to this.</p>
+<h3 id="1591-the-messages-one-by-one"><a class="header" href="#1591-the-messages-one-by-one">15.9.1 The messages, one by one</a></h3>
+<p>Every refusal has the form <code>FATAL ERROR: cannot load FILE: REASON</code>, and the exit status is 1. Each of the files below is in <code>examples/ch15/broken</code>, made from a working hand-written program by changing one thing. Start with the problems the loader finds while reading the text.</p>
+<pre><code class="language-bash">ymm e10_mnemonic.yb
+ymm e09_ops.yb
+ymm e11_byte.yb
+ymm e16_func.yb
+ymm e18_nobody.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e10_mnemonic.yb: unknown instruction 'CALLX' in .yb file
+FATAL ERROR: cannot load e09_ops.yb: wrong number of operands in .yb file: 0004  CALL
+FATAL ERROR: cannot load e11_byte.yb: operand out of byte range in .yb file: 0004  CALL 256
+FATAL ERROR: cannot load e16_func.yb: unknown function id 3 in .yb file
+FATAL ERROR: cannot load e18_nobody.yb: unknown directive in a function header in .yb file: .main
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>File</th><th>What was changed</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td><code>e10_mnemonic.yb</code></td><td><code>CALL 1</code> became <code>CALLX 1</code></td><td>no such opcode. The mnemonics are the names of the table in 15.6, in capitals.</td></tr>
+<tr><td><code>e09_ops.yb</code></td><td><code>CALL 1</code> became <code>CALL</code></td><td>the instruction needs one operand byte. The message quotes the line.</td></tr>
+<tr><td><code>e11_byte.yb</code></td><td><code>CALL 1</code> became <code>CALL 256</code></td><td>an operand is one byte, 0 to 255. Two-byte values must be written as two numbers.</td></tr>
+<tr><td><code>e16_func.yb</code></td><td>a constant <code>FUNC 0</code> became <code>FUNC 3</code></td><td>no function has the number 3.</td></tr>
+<tr><td><code>e18_nobody.yb</code></td><td>the <code>.body</code> block was deleted</td><td>the function swallowed the main chunk while looking for its body, so the loader meets <code>.main</code> where it expects a function header line and refuses it as an unknown directive.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Then the header.</p>
+<pre><code class="language-bash">ymm e14_version.yb
+ymm e15_noversion.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e14_version.yb: assembly format version 2 is not supported (this ymm reads version 1): recompile from the .ymm source
+FATAL ERROR: cannot load e15_noversion.yb: missing '.version' line: this is not a ymm assembly file, or it was made by an older ymm; recompile it from the .ymm source with `ymm -c -h`
+</code></pre>
+<p>The two messages carry a hint: recompile from the <code>.ymm</code> source. The first line of a <code>.yb</code> is the only thing that says which dialect of the format it is written in, and this release reads version 1 only. A <code>.ymc</code> file with a version other than 1 is refused with a similar message (shown in section 14.1.7).</p>
+<p>Now the verifier proper. The first four are failures of the first pass.</p>
+<pre><code class="language-bash">ymm e03_const.yb
+ymm e04_nametype.yb
+ymm e12_empty.yb
+ymm x02_spec.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e03_const.yb: corrupt bytecode at offset 0: constant index 7 out of range in CONSTANT
+FATAL ERROR: cannot load e04_nametype.yb: corrupt bytecode at offset 2: constant 1 in GET_VAR has the wrong type
+FATAL ERROR: cannot load e12_empty.yb: corrupt bytecode: empty code
+FATAL ERROR: cannot load x02_spec.yb: corrupt bytecode at offset 2: type spec index out of range
+</code></pre>
+<p><code>e03_const.yb</code> is <code>CONSTANT 0</code> changed to <code>CONSTANT 7</code> in a chunk with two constants: the message gives the offset (the byte address of the instruction within its chunk), the bad index and the instruction. <code>e04_nametype.yb</code> changed the constant that <code>GET_VAR</code> uses as a name from a string into the integer 5: the index exists, but the constant has the wrong type. <code>e12_empty.yb</code> has a chunk with no instructions at all. <code>x02_spec.yb</code> is <code>check.yb</code> with <code>CHECK_TYPE 5 1</code>, but only one <code>.typespec</code>.</p>
+<p>The next ones belong to the second pass, the flow analysis.</p>
+<pre><code class="language-bash">ymm e01_underflow.yb
+ymm e05_local.yb
+ymm e02_noreturn.yb
+ymm e07_middle.yb
+ymm e08_out.yb
+ymm e06_join.yb
+ymm e13_branch.yb
+ymm e17_inc.yb
+ymm x01_spread.yb
+ymm x03_append.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e01_underflow.yb: corrupt bytecode at offset 7: stack underflow in POP (needs 1 values, has 0)
+FATAL ERROR: cannot load e05_local.yb: corrupt bytecode at offset 4: local slot 4 does not exist here in GET_LOCAL (stack has 2)
+FATAL ERROR: cannot load e02_noreturn.yb: corrupt bytecode at offset 7: execution leaves the code (jump target or fall-through past the end)
+FATAL ERROR: cannot load e07_middle.yb: corrupt bytecode at offset 9: jump into the middle of an instruction
+FATAL ERROR: cannot load e08_out.yb: corrupt bytecode at offset 9: execution leaves the code (jump target or fall-through past the end)
+FATAL ERROR: cannot load e06_join.yb: corrupt bytecode at offset 26: stack depth differs where paths join (2 vs 3)
+FATAL ERROR: cannot load e13_branch.yb: corrupt bytecode at offset 39: stack depth differs where paths join (2 vs 1)
+FATAL ERROR: cannot load e17_inc.yb: corrupt bytecode at offset 4: INC_LOCAL is not followed by SET_LOCAL_POP
+FATAL ERROR: cannot load x01_spread.yb: corrupt bytecode at offset 6: SPREAD_EXPAND is not followed by its call
+FATAL ERROR: cannot load x03_append.yb: corrupt bytecode at offset 4: append target distance is zero
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>File</th><th>What was changed</th><th>Reason</th></tr>
+</thead>
+<tbody>
+<tr><td><code>e01_underflow.yb</code></td><td>an extra <code>POP</code> after the one that already empties the stack</td><td><code>POP</code> needs one value and the stack is empty at offset 7</td></tr>
+<tr><td><code>e05_local.yb</code></td><td><code>GET_LOCAL 0</code> became <code>GET_LOCAL 4</code> in a frame with two values</td><td>slot 4 does not exist: the message gives the depth of the stack at that point</td></tr>
+<tr><td><code>e02_noreturn.yb</code></td><td>the final <code>RETURN</code> was deleted</td><td>execution would run past the last instruction</td></tr>
+<tr><td><code>e07_middle.yb</code></td><td>the exit offset of the loop became 16 instead of 17</td><td>the jump lands one byte before the instruction it should reach, which is the last byte of the 3-byte <code>LOOP</code> before it</td></tr>
+<tr><td><code>e08_out.yb</code></td><td>the offset became 200</td><td>the target is beyond the end of the code</td></tr>
+<tr><td><code>e06_join.yb</code></td><td><code>SET_LOCAL_POP 0</code> became <code>SET_LOCAL 0</code> in the loop</td><td>the loop body now ends with one value more than it started with, so the jump back arrives at the loop head with depth 3, while the first arrival had depth 2</td></tr>
+<tr><td><code>e13_branch.yb</code></td><td>a <code>POP</code> in one arm of an <code>if</code> became <code>NOT</code></td><td>the arms leave the stack at different depths, and the two paths meet at the end</td></tr>
+<tr><td><code>e17_inc.yb</code></td><td><code>GET_LOCAL 0</code> became <code>INC_LOCAL 0</code></td><td><code>INC_LOCAL</code> must be followed by <code>SET_LOCAL_POP</code></td></tr>
+<tr><td><code>x01_spread.yb</code></td><td>a stray <code>SPREAD_EXPAND</code></td><td>it must be followed by the call whose argument count it fills in</td></tr>
+<tr><td><code>x03_append.yb</code></td><td><code>LIST_APPEND 0</code></td><td>the distance operand of the append instructions cannot be 0</td></tr>
+</tbody>
+</table>
+</div>
+<p>The depth message deserves a closer look, because it is the one you will see most. <code>stack depth differs where paths join (2 vs 3)</code> is reported at the offset of the instruction <strong>where the second path arrives</strong>, which is the instruction that makes the discrepancy visible: here it is the <code>LOOP</code> at offset 26, whose target already had depth 2 from the loop’s entry. The bug itself is earlier. It is whichever instruction left the extra value. When you see this message, look backward from the offset and count what each instruction does to the stack, using the table in section 15.6.</p>
+<h3 id="1592-debugging-a-rejected-file"><a class="header" href="#1592-debugging-a-rejected-file">15.9.2 Debugging a rejected file</a></h3>
+<p>When the verifier rejects a file, three habits find the problem fast.</p>
+<p><strong>Find the chunk.</strong> The message gives an offset but not the name of the function. An offset is a byte address inside one chunk, and several chunks in the file will have an instruction at that address. Search the listing for the address. Here is the one for <code>e06_join.yb</code>, offset 26.</p>
+<pre><code class="language-bash">grep -n '^ *0026  ' e06_join.yb
+</code></pre>
+<pre><code class="language-text">27:    0026  LOOP 0 25
+</code></pre>
+<p>There is only one match in this file, so the loop in <code>main</code> is the culprit. If there are several, the one whose instruction matches the message is the one to look at; the message always names the instruction.</p>
+<p><strong>Read backward.</strong> The reported instruction is where the verifier found the contradiction, and the cause may be earlier. For a depth mismatch, find the instruction that is the target of the jump and the one that jumps to it, and compare what happens to the stack on each path.</p>
+<p><strong>Probe the depth.</strong> To learn the stack depth at an instruction, replace it temporarily by an instruction of the same width that cannot succeed. <code>CALL 255</code> has one operand, like <code>GET_LOCAL</code>, and needs 256 values, which no path has. The verifier then stops there and tells you how many values the stack really holds. In <code>sum.yb</code> the <code>GET_LOCAL 1</code> at offset 12 is the first instruction of the loop body.</p>
+<pre><code class="language-bash">ymm probe.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load probe.yb: corrupt bytecode at offset 12: stack underflow in CALL (needs 256 values, has 2)
+</code></pre>
+<p>The file <code>probe.yb</code> is <code>sum.yb</code> with <code>GET_LOCAL 1</code> replaced by <code>CALL 255</code> at address 12. The verifier reports that the stack holds 2 values there: <code>i</code> and <code>total</code>. This is exactly the number that the table in 15.8.4 predicts. Put the probe wherever you do not know the depth, and the verifier becomes a debugger for stack balance. Only instructions with the same number of operand bytes can be swapped in without moving the instructions that follow.</p>
+<h3 id="1593-what-the-verifier-does-not-check"><a class="header" href="#1593-what-the-verifier-does-not-check">15.9.3 What the verifier does not check</a></h3>
+<p>The verifier proves structural properties. It does not prove that the program is correct, or even that it does not crash. Seven things are outside its reach, and each of them can be seen at work.</p>
+<p><strong>Types.</strong> It does not know what is on the stack. <code>ADD</code> with two lists loads and runs, and fails at run time with an ordinary <code>TypeError</code>. This was the example in section 14.1.7: replacing <code>MUL</code> by <code>POP</code> loads because both instructions leave the stack consistent.</p>
+<p><strong>Whether a global exists.</strong> <code>GET_VAR</code> is checked for a string constant, not for the existence of the variable. A file that asks for a name that does not exist loads, and gives a <code>NameError</code> when the instruction runs:</p>
+<pre><code class="language-bash">ymm n01_name.yb
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'printlnx'
+ --&gt; n01_name.ymm  in main()
+  = note: NameError (code -3010000): a name is not defined
+  = help: did you mean 'println'?
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The report also shows what an error looks like when the file has no position information: no line, no column and no source, only the file name and the function.</p>
+<p><strong>Argument counts.</strong> <code>CALL n</code> is checked only for the values it pops. Whether the callee accepts <code>n</code> arguments is decided by the VM at the call.</p>
+<p><strong>Leaked values.</strong> A path that leaves extra values on the stack is fine as long as all paths that meet agree. <code>e25_cond_nopop.yb</code> is <code>cond.yb</code> with <code>JUMP_IF_FALSE</code> in place of <code>POP_JUMP_IF_FALSE</code>: the boolean stays on the stack on both paths, so they join at the same depth.</p>
+<pre><code class="language-bash">ymm e25_cond_nopop.yb
+</code></pre>
+<pre><code class="language-text">9
+big
+</code></pre>
+<p>It loads and prints the right thing. The extra value is cleaned up when the function returns.</p>
+<p><strong>Unreachable code.</strong> The flow analysis follows only the paths that can be reached, so a stray instruction after the last <code>RETURN</code> is never examined for stack depth. The first pass still checks its operands. The file <code>e19_dead.yb</code> has two <code>POP</code> instructions that could never run:</p>
+<pre><code class="language-bash">ymm e19_dead.yb
+</code></pre>
+<pre><code class="language-text">Hello from bytecode
+</code></pre>
+<p><strong>Unreferenced functions.</strong> The verifier reaches functions through the constants of the main chunk. A <code>.function</code> block that no constant names is never checked, and is never run. In <code>unref.yb</code> the function <code>never</code> has two <code>POP</code>s on an empty stack.</p>
+<pre><code class="language-bash">ymm unref.yb
+</code></pre>
+<pre><code class="language-text">the bad function is never referenced
+</code></pre>
+<p><strong>Placeholders.</strong> An opcode that the VM does not implement is accepted. It stops the flow, so no code after it needs to be consistent, and the VM refuses it when it reaches it with an <code>InternalError</code> (section 15.5.13).</p>
+<p>The summary of those seven: the verifier guarantees that the <strong>machine</strong> cannot be confused, not that the <strong>program</strong> is right. A file that passes still deserves the same trust as any program someone gave you.</p>
+<h3 id="1594-binary-files-and-the-verifier"><a class="header" href="#1594-binary-files-and-the-verifier">15.9.4 Binary files and the verifier</a></h3>
+<p>A <code>.ymc</code> goes through the same verifier after it is read, so a <code>.ymc</code> with a bad jump is refused with the same message. The binary loader has its own checks before: the magic bytes, the version, and every count in the file (a string length, the number of constants, the code size) must fit in what is left of the file, so a short or damaged file is refused with <code>corrupt or truncated file (...)</code> and a hint about which count was wrong. Section 14.1.9 gives the layout. More than 200 levels of nested functions or collections are refused as <code>corrupt or truncated file (constants nested too deeply)</code>.</p>
+<h3 id="1595-what-the-loader-refuses"><a class="header" href="#1595-what-the-loader-refuses">15.9.5 What the loader refuses</a></h3>
+<p>The loader is strict about numbers and constants: an <code>INT</code> constant that is not a decimal integer, a <code>BOOL</code> that is not <code>true</code> or <code>false</code>, a <code>FUNC</code> that names a block that does not exist, an operand outside 0 to 255 and a wrong operand count are all refused before the verifier runs. It is just as strict about the text around them. Four typing mistakes that a lenient reader would swallow are refused with a message that quotes the line.</p>
+<p><strong>The index in front of a constant.</strong> <code>.const</code> lists one constant per line as <code>index : value</code>. The number must match the position: the loader counts the lines from 0 and refuses a label that differs. <code>l01_label.yb</code> is <code>fact.yb</code> with the second label changed from 1 to 5.</p>
+<pre><code class="language-bash">ymm l01_label.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load l01_label.yb: constant label '5' should be 1 in .yb file: 5 : INT 1
+</code></pre>
+<p><strong>Unknown directives.</strong> A line that starts with a dot and is not one of the known ones is refused inside a function header. <code>l02_directive.yb</code> has <code>.bogus 1</code> where <code>fact.yb</code> has <code>.returnType 0</code>:</p>
+<pre><code class="language-bash">ymm l02_directive.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load l02_directive.yb: unknown directive in a function header in .yb file: .bogus 1
+</code></pre>
+<p><strong>A parameter count that is not a number.</strong> <code>.params x</code> is refused at once, and the message says what the line may contain (one number from 0 to 1000):</p>
+<pre><code class="language-bash">ymm l03_params_word.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load l03_params_word.yb: bad directive in .yb file (expected one number from 0 to 1000): .params x
+</code></pre>
+<p><strong>Extra words at the end of a line.</strong> <code>INT 2 3</code> is refused (<code>l04_extra_token.yb</code>), and so are a sixth number in a parameter line and an unquoted parameter name.</p>
+<pre><code class="language-bash">ymm l04_extra_token.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load l04_extra_token.yb: extra text after the constant in .yb file: 0 : INT 2 3
+</code></pre>
+<p>The rule that follows from this: when the loader complains about a line, the line is wrong as written, and the message quotes it. What the loader cannot know is whether a well-formed constant is the one you meant; only the verifier and the VM judge what the code does with it.</p>
+<h3 id="1596-large-files-and-limits"><a class="header" href="#1596-large-files-and-limits">15.9.6 Large files and limits</a></h3>
+<p>A <code>.yb</code> file is plain text, and the loader reads it line by line, so size alone is not a problem. The files below were generated by a script (<code>p6/gen.py</code>) and are in the examples folder. Each one is valid.</p>
+<pre><code class="language-bash">ymm s04_many_const.yb
+echo "exit $?"
+</code></pre>
+<pre><code class="language-text">exit 0
+</code></pre>
+<p><code>s04_many_const.yb</code> has 100000 <code>INT</code> constants in the main function (2 MB of text). Only the first 256 can be reached by <code>CONSTANT</code>; the rest need <code>CONSTANT_LONG</code>, which the compiler uses past 255. The loader does not care how many there are. <code>s06_stack_1e4.yb</code> pushes <code>NONE</code> 10000 times and pops 10000 times, and <code>s11_loop_1e6.yb</code> is <code>hand/sum.yb</code> with the limit raised to a million:</p>
+<pre><code class="language-bash">ymm s06_stack_1e4.yb
+echo "exit $?"
+ymm s11_loop_1e6.yb
+</code></pre>
+<pre><code class="language-text">exit 0
+500000500000
+</code></pre>
+<p>The verifier follows the stack depth through the code and refuses a function whose stack grows past its limit; the message gives the offset where the limit was crossed. <code>s07_stack_1e5.yb</code> is the same program with 100000 pushes:</p>
+<pre><code class="language-bash">ymm s07_stack_1e5.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load s07_stack_1e5.yb: corrupt bytecode at offset 60000: stack grows without bound
+</code></pre>
+<p>The parameter count of a function is limited to 1000, and the loader says so when the line is out of range (<code>s10_params_1001.yb</code>):</p>
+<pre><code class="language-bash">ymm s10_params_1001.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load s10_params_1001.yb: bad directive in .yb file (expected one number from 0 to 1000): .params 1001
+</code></pre>
+<p>The same file with <code>.params 1000</code> loads, and the program stops later, at the call of <code>main</code> without its 1000 arguments (<code>s10_params_1000.yb</code>, a MissingArgumentError-type error). Constants that contain constants (<code>LIST</code>, <code>TUPLE</code>, <code>SET</code>, <code>DICT</code>) are read recursively, and the loader stops at 200 levels (the same limit as the <code>.ymc</code> loader), so that a hand-made file cannot overflow the C stack. A list nested 199 times around an <code>INT</code> is 200 levels and loads (<code>nest_199.yb</code>); one more level is refused (<code>nest_200.yb</code>, and the 12000-level <code>s13_pop_nest_12000.yb</code>):</p>
+<pre><code class="language-bash">ymm nest_199.yb
+ymm nest_200.yb
+ymm ../p6/s13_pop_nest_12000.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load nest_200.yb: corrupt bytecode: constants nested too deeply
+FATAL ERROR: cannot load s13_pop_nest_12000.yb: corrupt bytecode: constants nested too deeply
+</code></pre>
+<p>Hand-written files this large are rare. The rule to take away is that the loader and verifier work in time proportional to the file, and that the first limits you meet are the ones in the language itself (256 names and constants per function for the compiler, 255 items per literal, 1000 parameters).</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-35. Delete the <code>NOTYPE</code> line from <code>hand/hello.yb</code> (the main function’s, not the main chunk’s). What does the verifier say?</p>
+<p>Exercise 15-36. Make a copy of <code>hand/fact.yb</code> and change <code>POP_JUMP_IF_FALSE 0 3</code> to <code>JUMP_IF_FALSE 0 3</code>. Predict whether the verifier accepts the file before you run it. Then run it and explain the result.</p>
+<p>Exercise 15-37. Use the <code>CALL 255</code> probe on <code>hand/each.yb</code> to find the depth of the stack at the first instruction of the loop body, at address 19. Predict it first.</p>
+<p>Exercise 15-38. Make a file that loads without error and then fails with a <code>NameError</code>. Make another that loads and fails with a <code>TypeError</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_8.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_8.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

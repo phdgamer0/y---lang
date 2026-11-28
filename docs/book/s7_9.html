@@ -1,0 +1,1021 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>7.9 The switch statement - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="79-the-switch-statement"><a class="header" href="#79-the-switch-statement">7.9 The switch statement</a></h2>
+<p>The <code>switch</code> statement compares one value against a list of cases and runs the block of the case that matches. If you know <code>switch</code> from C, Java or JavaScript, forget how it ends: in y– a <code>switch</code> does not run one case and stop. It <em>repeats</em>. After a case body finishes, the switch evaluates its value again and starts matching from the top, and it keeps doing so until something leaves it with <code>break</code> or <code>return</code>. This one rule explains every other detail of the statement, so the section begins with it.</p>
+<h3 id="791-the-shape-of-a-switch"><a class="header" href="#791-the-shape-of-a-switch">7.9.1 The shape of a switch</a></h3>
+<pre><code class="language-ymm">define function main(): {
+    let n = 2
+    switch n: {
+        case 1 then do: {
+            println("one")
+            break
+        }
+        case 2 do: {
+            println("two")
+            break
+        }
+        default do: {
+            println("other")
+            break
+        }
+    }
+    println("after")
+}
+</code></pre>
+<pre><code class="language-text">two
+after
+</code></pre>
+<p>The parts of the statement are:</p>
+<ul>
+<li><code>switch</code>, then an expression, then a colon, then an opening brace;</li>
+<li>one or more <code>case value do: { ... }</code> blocks;</li>
+<li>a required <code>default do: { ... }</code> block at the end;</li>
+<li>the closing brace.</li>
+</ul>
+<p>Every case block and the default block is written <code>do: { ... }</code>. The braces are needed. Case blocks are not single statements the way <code>if</code> branches can be, so even a one-line body gets braces.</p>
+<p>With <code>n</code> equal to 2, the switch matches <code>case 2</code>, prints <code>two</code> and leaves through <code>break</code>. Execution continues after the switch with <code>println("after")</code>.</p>
+<h3 id="792-then-do-and-do"><a class="header" href="#792-then-do-and-do">7.9.2 then do and do</a></h3>
+<p>You may have noticed that <code>case 1</code> is written <code>then do</code> and <code>case 2</code> is written <code>do</code>. The two forms look like they should behave differently, and in other languages the corresponding feature does (fall through to the next case). In y– they do not. The keyword <code>then</code> carries no run-time meaning at all. It is a marker for the parser:</p>
+<ul>
+<li><code>case X then do:</code> says “more cases follow this one”.</li>
+<li><code>case X do:</code> says “this is the last case; only <code>default</code> may follow”.</li>
+</ul>
+<p>Putting a case after one written with plain <code>do</code> is therefore a syntax error:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 2
+    switch n: {
+        case 1 do: {
+            println("one")
+            break
+        }
+        case 2 do: {
+            println("two")
+            break
+        }
+        default do: {
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Unreachable case: the case before it ends with 'do', which closes the switch. Write 'case X then do: { ... }' on every case except the last.
+ --&gt; switch_case_after_do.ymm:8:9
+  |
+8 |         case 2 do: {
+  |         ^^^^
+
+error: could not compile switch_case_after_do.ymm (1 error)
+</code></pre>
+<p>The message calls the earlier <code>do</code> “implying terminal”. The fix is to write <code>then do</code> on every case except the last. The last case before <code>default</code> can also be written <code>then do</code>, which is legal and behaves the same:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n: {
+        case 1 then do: {
+            println("one")
+            break
+        }
+        case 2 then do: {
+            println("two")
+            break
+        }
+        default do: {
+            println("other")
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">one
+</code></pre>
+<p>Use <code>then do</code> for every case that is followed by another case, and <code>do</code> for the one just before <code>default</code>. The rule has one purpose: you can see at a glance, in the header of a case, whether the list continues. If you move cases around, the parser tells you when you forgot to change one.</p>
+<h3 id="793-re-evaluation-the-switch-is-a-loop"><a class="header" href="#793-re-evaluation-the-switch-is-a-loop">7.9.3 Re-evaluation: the switch is a loop</a></h3>
+<p>Here is what happens when a case body does not end with <code>break</code> or <code>return</code>. In the program below, the switch value is the variable <code>n</code>, and the first two cases change it.</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n: {
+        case 1 then do: {
+            println("one")
+            n = 2
+        }
+        case 2 then do: {
+            println("two")
+            n = 3
+        }
+        case 3 do: {
+            println("three")
+            break
+        }
+        default do: {
+            println("other")
+            break
+        }
+    }
+    println("done, n is", n)
+}
+</code></pre>
+<pre><code class="language-text">one
+two
+three
+done, n is 3
+</code></pre>
+<p>The steps are:</p>
+<ol>
+<li><code>n</code> is 1, so <code>case 1</code> matches. It prints <code>one</code> and sets <code>n</code> to 2. The body ends.</li>
+<li>The switch evaluates <code>n</code> again. Now it is 2, so <code>case 2</code> matches. It prints <code>two</code> and sets <code>n</code> to 3.</li>
+<li>The switch evaluates <code>n</code> again. Now it is 3, so <code>case 3</code> matches. It prints <code>three</code> and leaves with <code>break</code>.</li>
+</ol>
+<p>In C, the same code would run <code>case 1</code>, fall into <code>case 2</code>, and so on, no matter what <code>n</code> held. In y– each step is chosen by the current value. This makes <code>switch</code> a compact way to write a state machine: the variable holds the state, each case does the work of one state and assigns the next state, and <code>break</code> is the final state.</p>
+<p>A traffic light works as a small example. The light changes <code>red</code>, <code>green</code>, <code>yellow</code>, and after two full cycles the loop stops.</p>
+<pre><code class="language-ymm">define function main(): {
+    let light = "red"
+    let ticks = 0
+    switch light: {
+        case "red" then do: {
+            println("stop")
+            light = "green"
+        }
+        case "green" then do: {
+            println("go")
+            light = "yellow"
+        }
+        case "yellow" do: {
+            println("slow down")
+            ticks += 1
+            light = "red"
+            if ticks === 2: break
+        }
+        default do: {
+            println("broken light")
+            break
+        }
+    }
+    println("finished after", ticks, "cycles, light is", light)
+}
+</code></pre>
+<pre><code class="language-text">stop
+go
+slow down
+stop
+go
+slow down
+finished after 2 cycles, light is red
+</code></pre>
+<p>The <code>if ticks === 2: break</code> inside the <code>yellow</code> case is the only way out. Every case that does not leave sets the next state.</p>
+<p>The switch value is not remembered between passes. It is computed again every time. The next program uses a function with a visible side effect as the switch value, so you can count the evaluations.</p>
+<pre><code class="language-ymm">let calls = 0
+define function next_value(): {
+    calls += 1
+    println("evaluating, call", calls)
+    return calls
+}
+define function main(): {
+    switch next_value(): {
+        case 1 then do: { println("saw 1") }
+        case 2 then do: { println("saw 2") }
+        case 3 do: {
+            println("saw 3")
+            break
+        }
+        default do: {
+            println("other")
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">evaluating, call 1
+saw 1
+evaluating, call 2
+saw 2
+evaluating, call 3
+saw 3
+</code></pre>
+<p>The function ran three times, once per pass. This matters whenever the switch value is something with a cost or with side effects, such as a function call. To evaluate it once, store it in a variable and switch on the variable. Switching on a plain variable that no case changes is the normal situation, and it is cheap.</p>
+<h3 id="794-a-switch-without-break-never-ends"><a class="header" href="#794-a-switch-without-break-never-ends">7.9.4 A switch without break never ends</a></h3>
+<p>A case body that changes nothing and does not leave puts the switch into an endless loop. This is the most common mistake with <code>switch</code>, and the one that newcomers from C will make first:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 2
+    switch n: {
+        case 1 do: { println("one") }
+        default do: { println("other") }
+    }
+    println("after")
+}
+</code></pre>
+<p>Here <code>n</code> is 2, so the switch takes the default block, prints <code>other</code>, evaluates <code>n</code> again, takes the default block again, and so on. The program never reaches <code>println("after")</code>. The linter sees the problem before the program starts and warns about each body that neither leaves the switch nor changes the value being switched on. The program still runs, so it prints <code>other</code> over and over until you stop it with Ctrl-C. The first lines of what <code>ymm</code> prints are:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 2
+    switch n: {
+        case 1 do: { println("one") }
+        default do: { println("other") }
+    }
+    println("after")
+}
+</code></pre>
+<pre><code class="language-text">warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+ --&gt; switch_endless.ymm:4:14
+  |
+4 |         case 1 do: { println("one") }
+  |              ^
+  = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning[W0010 switch-without-exit]: this default body never leaves the switch or changes its value, so it repeats forever
+ --&gt; switch_endless.ymm:5:23
+  |
+5 |         default do: { println("other") }
+  |                       ^^^^^^^
+  = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning: switch_endless.ymm (2 warnings)
+other
+</code></pre>
+<p>The warning is the <code>switch-without-exit</code> lint (section 7.12). It stays quiet when a body contains <code>break</code>, <code>return</code>, <code>continue</code> or <code>throw</code>, when a body assigns to or modifies a variable that the switch value is built from, or when the switch value is a function call (because a call can change from one pass to the next). Heed it: a warning from this lint means the program as written cannot get out of that body.</p>
+<p>The fix is to end every block that is meant to be final with <code>break</code> or <code>return</code>. A <code>default</code> block normally ends with <code>break</code>, unless the case before it assigned the state.</p>
+<p>Every ending path therefore needs one of these:</p>
+<ul>
+<li><code>break</code>, to leave the switch;</li>
+<li><code>return</code>, to leave the function;</li>
+<li>a state change that moves the value to a case that does leave (as in <code>switch_chain</code>);</li>
+<li>an error that is thrown out of the switch.</li>
+</ul>
+<p>The <code>default</code> block is also repeated. In the next program, the default block counts upwards and finally ends the switch itself.</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 0
+    switch n: {
+        case 0 then do: {
+            println("zero")
+            n = 1
+        }
+        case 1 do: {
+            println("one")
+            n = 2
+        }
+        default do: {
+            println("default, n is", n)
+            if n &gt; 5: break
+            n += 1
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">zero
+one
+default, n is 2
+default, n is 3
+default, n is 4
+default, n is 5
+default, n is 6
+</code></pre>
+<p>Case 0 sets <code>n</code> to 1, case 1 prints and sets it to 2, and no case handles 2, so the default block runs. It runs again and again, because the switch re-evaluates <code>n</code> after it. The default increments <code>n</code> on each pass until <code>n &gt; 5</code> ends the switch. A default block that neither changes the value nor breaks is the endless loop of section 7.9.4.</p>
+<p>A jump to another case is only an assignment. In this program case 3 sets the variable to 1, which the next pass matches:</p>
+<pre><code class="language-ymm">define function main(): {
+    let code = 3
+    switch code: {
+        case 1 then do: {
+            println("one")
+            break
+        }
+        case 2 then do: {
+            println("two")
+            break
+        }
+        case 3 then do: {
+            println("three")
+            code = 1
+        }
+        default do: {
+            println("default", code)
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">three
+one
+</code></pre>
+<p>Case 3 reassigns <code>code</code> to 1 and reaches the end of its body. The switch re-matches, finds case 1, prints <code>one</code> and breaks.</p>
+<h3 id="795-matching-is-strict"><a class="header" href="#795-matching-is-strict">7.9.5 Matching is strict</a></h3>
+<p>A switch compares the value with each case value using strict equality, the same operator as <code>===</code>. There is no conversion. The types and the values must both be the same, so <code>1</code>, <code>1.0</code>, <code>"1"</code> and <code>true</code> are four different cases:</p>
+<pre><code class="language-ymm">define function classify(v): {
+    switch v: {
+        case 1 then do: {
+            return "int one"
+        }
+        case 1.0 then do: {
+            return "float one"
+        }
+        case "1" then do: {
+            return "string one"
+        }
+        case true then do: {
+            return "true"
+        }
+        case None do: {
+            return "none"
+        }
+        default do: {
+            return "something else"
+        }
+    }
+}
+define function main(): {
+    println(classify(1))
+    println(classify(1.0))
+    println(classify("1"))
+    println(classify(true))
+    println(classify(None))
+    println(classify(2))
+    println(classify([1]))
+}
+</code></pre>
+<pre><code class="language-text">int one
+float one
+string one
+true
+none
+something else
+something else
+</code></pre>
+<p>The output above is stdout only (<code>2&gt;/dev/null</code>): the linter also prints a warning on stderr for this program. It is not part of this lesson.</p>
+<p>This is why a <code>switch</code> does not suffer from the <code>==</code> problem described in section 7.1.2. A <code>switch</code> on strings works as you would hope:</p>
+<pre><code class="language-ymm">define function apply(op, a, b): {
+    switch op: {
+        case "+" then do: { return a + b }
+        case "-" then do: { return a - b }
+        case "*" then do: { return a * b }
+        case "/" do: {
+            if b === 0: return None
+            return a / b
+        }
+        default do: { return None }
+    }
+}
+define function main(): {
+    for op in ["+", "-", "*", "/", "%"] do: println(op, apply(op, 12, 4))
+    println(apply("/", 1, 0))
+}
+</code></pre>
+<pre><code class="language-text">+ 16
+- 8
+* 48
+/ 3.0
+% None
+None
+</code></pre>
+<p>The division prints <code>3.0</code>, not <code>3</code>: <code>/</code> on two ints always gives a float, and a whole float keeps its <code>.0</code>. Use <code>//</code> when you want an integer result. Each case here is one line, because each returns. The <code>return</code> leaves the switch and the function, so none of these cases needs a <code>break</code>.</p>
+<p>Lists, big numbers, and other values that never equal a case value simply reach the default block:</p>
+<pre><code class="language-ymm">define function lookup(v): {
+    switch v: {
+        case 1 then do: {
+            return "one"
+        }
+        case 2 then do: {
+            return "two"
+        }
+        case 3 do: {
+            return "three"
+        }
+        default do: {
+            return "other"
+        }
+    }
+}
+define function main(): {
+    println(lookup(1), lookup(3), lookup(4))
+    println(lookup(2.0), lookup("2"), lookup(true), lookup(None))
+    println(lookup([2]), lookup(2 ** 70))
+}
+</code></pre>
+<pre><code class="language-text">one three other
+other other other other
+other other
+</code></pre>
+<h3 id="796-case-values-can-be-expressions"><a class="header" href="#796-case-values-can-be-expressions">7.9.6 Case values can be expressions</a></h3>
+<p>A case value is any expression. It can be a variable, a calculation, or a call. The cases are checked from the top, and the first match wins.</p>
+<pre><code class="language-ymm">define function main(): {
+    let limit = 2
+    let n = 2
+    switch n: {
+        case limit do: {
+            println("matches the variable limit")
+            break
+        }
+        default do: {
+            println("no match")
+            break
+        }
+    }
+    switch n + 1: {
+        case limit + 1 do: {
+            println("expression case")
+            break
+        }
+        default do: {
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">matches the variable limit
+expression case
+</code></pre>
+<p>When every case is an integer literal and the literals lie within 256 of each other, the compiler builds a jump table, which finds the right case in one step instead of testing each case. In every other situation the cases are tested one by one from the top. You never have to choose between the two. The behaviour is the same in every case, including a duplicated case value.</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n: {
+        case 1 then do: {
+            println("first 1")
+            break
+        }
+        case 1 do: {
+            println("second 1")
+            break
+        }
+        default do: { break }
+    }
+    let s = "a"
+    switch s: {
+        case "a" then do: {
+            println("first a")
+            break
+        }
+        case "a" do: {
+            println("second a")
+            break
+        }
+        default do: { break }
+    }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0017 duplicate-case]: this case value already appears on line 4
+ --&gt; switch_duplicates.ymm:8:14
+  |
+8 |         case 1 do: {
+  |              ^
+  = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[W0017 duplicate-case]: this case value already appears on line 16
+  --&gt; switch_duplicates.ymm:20:14
+   |
+20 |         case "a" do: {
+   |              ^^^
+   = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning: switch_duplicates.ymm (2 warnings)
+first 1
+first a
+</code></pre>
+<p>In both switches the first matching case wins and the later duplicate never runs, whether the compiler used a jump table (the integers) or tested the cases one by one (the strings). A duplicate is still a mistake you should not make, because the second block is dead code. The linter reports the second value with the <code>duplicate-case</code> lint (section 7.12), which is why the program above prints one warning for each switch before it runs.</p>
+<h3 id="797-the-default-block"><a class="header" href="#797-the-default-block">7.9.7 The default block</a></h3>
+<p>The <code>default</code> block is required. It runs when no case matches. A switch without it is a syntax error:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n: {
+        case 1 do: {
+            println("one")
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected 'default' block. Default is required.
+ --&gt; switch_no_default.ymm:8:5
+  |
+8 |     }
+  |     ^ found '}'
+  = help: add 'default' before '}'
+
+error: could not compile switch_no_default.ymm (1 error)
+</code></pre>
+<p>The requirement is deliberate. A switch that silently does nothing for an unknown value hides bugs, so you must write down what should happen, even if the answer is <code>break</code>. A switch may have only a default block:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 3
+    switch n: {
+        default do: {
+            println("only default")
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">only default
+</code></pre>
+<p>The default block must be the last block. A case after it is a syntax error, and the message says only that the closing brace was expected:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n: {
+        default do: {
+            break
+        }
+        case 1 do: {
+            println("b")
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected '}' to close switch block
+ --&gt; switch_default_first.ymm:7:9
+  |
+7 |         case 1 do: {
+  |         ^^^^ found 'case'
+  = help: add '}' before 'case'
+
+error: could not compile switch_default_first.ymm (1 error)
+</code></pre>
+<h3 id="798-break-return-and-loops-around-a-switch"><a class="header" href="#798-break-return-and-loops-around-a-switch">7.9.8 break, return and loops around a switch</a></h3>
+<p>Inside a switch, <code>break</code> leaves the switch. If the switch sits inside a loop, the loop goes on with its next statement after the switch. This is the same as in C: <code>break</code> belongs to the switch. A programmer who wants to leave the loop has to do something else, as the second example shows.</p>
+<pre><code class="language-ymm">define function main(): {
+    for i in range(3) do: {
+        switch i: {
+            case 1 do: {
+                println("one")
+                break
+            }
+            default do: {
+                println("default for", i)
+                break
+            }
+        }
+        println("end of iteration", i)
+    }
+}
+</code></pre>
+<pre><code class="language-text">default for 0
+end of iteration 0
+one
+end of iteration 1
+default for 2
+end of iteration 2
+</code></pre>
+<p>Each iteration ran the switch once and then reached the line after it. To leave the loop from inside a switch, set a flag that the loop condition tests, or <code>return</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+    let items = [1, 2, 3, 4, 5]
+    let stop = false
+    let i = 0
+    while i &lt; length(items) and not stop do: {
+        switch items[i]: {
+            case 4 do: {
+                println("stop at 4")
+                stop = true
+                break
+            }
+            default do: {
+                println("item", items[i])
+                break
+            }
+        }
+        i += 1
+    }
+}
+</code></pre>
+<pre><code class="language-text">item 1
+item 2
+item 3
+stop at 4
+</code></pre>
+<p>A switch can be put inside another switch. The inner <code>break</code> leaves only the inner one.</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = 1
+    let b = "x"
+    switch a: {
+        case 1 do: {
+            switch b: {
+                case "x" do: {
+                    println("a is 1 and b is x")
+                    break
+                }
+                default do: { break }
+            }
+            break
+        }
+        default do: { break }
+    }
+}
+</code></pre>
+<pre><code class="language-text">a is 1 and b is x
+</code></pre>
+<p><code>continue</code> inside a switch is not about the switch at all: it ends the current pass of the enclosing loop. Because the switch is itself a loop that repeats until it is left, <code>continue</code> is a way out of it, like <code>break</code>, but it also skips the rest of the enclosing loop’s body.</p>
+<pre><code class="language-ymm">define function main(): {
+    for i in range(4) do: {
+        switch i: {
+            case 1 then do: {
+                println("skipping", i)
+                continue
+            }
+            case 2 do: {
+                println("two")
+                break
+            }
+            default do: {
+                println("default for", i)
+                break
+            }
+        }
+        println("end of iteration", i)
+    }
+}
+</code></pre>
+<pre><code class="language-text">default for 0
+end of iteration 0
+skipping 1
+two
+end of iteration 2
+default for 3
+end of iteration 3
+</code></pre>
+<p>For <code>i</code> equal to 1 the line <code>end of iteration</code> does not print, because <code>continue</code> jumped to the next element. For 2 and for the default, <code>break</code> left only the switch, so the line after it ran. A <code>continue</code> also counts as a way out for the <code>switch-without-exit</code> lint, so a case that only prints and then continues needs no <code>break</code>. Blank lines and comments in a small command interpreter are each one case that does nothing but move on:</p>
+<pre><code class="language-ymm">define function main(): {
+    let lines = ["add 5", "# note", "", "add 7", "bad line", "add 1"]
+    let total = 0
+    for line in lines do: {
+        let parts = line.split()
+        switch "" if length(parts) === 0 else parts[0]: {
+            case "" then do: { continue }
+            case "#" then do: { continue }
+            case "add" do: {
+                total += int(parts[1])
+                break
+            }
+            default do: {
+                println("unknown command:", line)
+                break
+            }
+        }
+    }
+    println("total", total)
+}
+</code></pre>
+<pre><code class="language-text">unknown command: bad line
+total 13
+</code></pre>
+<p><code>skip</code>, on the other hand, is refused inside a switch (section 7.8.3), because the innermost construct is the switch and not the for-each loop that owns the iterator.</p>
+<h3 id="799-a-word-counting-state-machine"><a class="header" href="#799-a-word-counting-state-machine">7.9.9 A word-counting state machine</a></h3>
+<p>A state machine over a string shows the style. The state <code>between</code> means “not inside a word” and <code>inside</code> means “inside a word”. The loop feeds the characters one by one into the switch. Here the switch leaves after each character with <code>break</code>, and the state variable carries over to the next character.</p>
+<pre><code class="language-ymm">define function main(): {
+    let text = "the quick  brown fox"
+    let state = "between"
+    let words = 0
+    for ch in text do: {
+        switch state: {
+            case "between" then do: {
+                if ch !== " ": {
+                    state = "inside"
+                    words += 1
+                }
+                break
+            }
+            case "inside" do: {
+                if ch === " ": state = "between"
+                break
+            }
+            default do: {
+                break
+            }
+        }
+    }
+    println("words:", words)
+}
+</code></pre>
+<pre><code class="language-text">words: 4
+</code></pre>
+<p>This switch has two cases for two states. The jump from <code>between</code> to <code>inside</code> happens by assigning <code>state</code>, but because the cases end with <code>break</code>, the new state is only looked at for the next character, not at once. Without the <code>break</code>, the new state would be matched again immediately in the same pass. That is occasionally what you want, for example when a character that ends one token also begins the next one.</p>
+<h3 id="7910-locals-inside-a-case"><a class="header" href="#7910-locals-inside-a-case">7.9.10 Locals inside a case</a></h3>
+<p>A case body is a block. A variable declared in it is local to the block:</p>
+<pre><code class="language-ymm">define function main(): {
+    let v = 1
+    switch v: {
+        case 1 do: {
+            let local = "inner"
+            println(local)
+            break
+        }
+        default do: { break }
+    }
+    switch -1 + v: {
+        case -1 then do: {
+            println("negative one")
+            break
+        }
+        case 0 do: {
+            println("zero")
+            break
+        }
+        default do: { break }
+    }
+}
+</code></pre>
+<pre><code class="language-text">inner
+zero
+</code></pre>
+<p>The second switch shows that negative integer cases and the expressions <code>-1 + v</code> work like any other.</p>
+<h3 id="7911-switch-or-if"><a class="header" href="#7911-switch-or-if">7.9.11 switch or if?</a></h3>
+<p>Use <code>switch</code> when one value selects among many exact alternatives, or when you want a state machine. Use <code>if</code>/<code>elif</code> when the tests are ranges (<code>n &gt; 10</code>), when several conditions combine, or when there are two branches. A <code>switch</code> on a number can be compiled into a jump table and is fast for many cases. For two or three alternatives, an <code>if</code> chain is usually shorter.</p>
+<p>Here is a function that turns a day number into a name. It is a good use of switch: seven exact values and each case returns.</p>
+<pre><code class="language-ymm">define function day_name(d): {
+    switch d: {
+        case 1 then do: { return "Monday" }
+        case 2 then do: { return "Tuesday" }
+        case 3 then do: { return "Wednesday" }
+        case 4 then do: { return "Thursday" }
+        case 5 then do: { return "Friday" }
+        case 6 then do: { return "Saturday" }
+        case 7 do: { return "Sunday" }
+        default do: { return "unknown" }
+    }
+}
+define function main(): {
+    for d in range(0, 9) do: println(d, day_name(d))
+}
+</code></pre>
+<pre><code class="language-text">0 unknown
+1 Monday
+2 Tuesday
+3 Wednesday
+4 Thursday
+5 Friday
+6 Saturday
+7 Sunday
+8 unknown
+</code></pre>
+<p>When a function only maps values to values, a dict is often even better (Chapter 6, Collections): <code>{1: "Monday", 2: "Tuesday"}</code> is data, not code.</p>
+<h3 id="7912-common-mistakes"><a class="header" href="#7912-common-mistakes">7.9.12 Common mistakes</a></h3>
+<p><strong>No break at the end of a case.</strong> The switch repeats. See 7.9.4.</p>
+<p><strong>Plain <code>do</code> on a middle case.</strong> A case followed by another case must say <code>then do</code>. Otherwise the parser reports an unreachable case with a clear message (7.9.2).</p>
+<p><strong>A duplicate case value.</strong> The first match wins and the second block never runs; the <code>duplicate-case</code> lint points at the second value (7.9.6).</p>
+<p><strong>A semicolon between statements on one line.</strong> Semicolons are not part of the language. Put each statement on its own line:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 2
+    switch n: {
+        case 1 then do: {
+            println("one"); break
+        }
+        default do: { break }
+    }
+}
+</code></pre>
+<pre><code class="language-text">error[E0010 UnexpectedTokenError]: y-- has no statement separator, so ';' is not allowed
+ --&gt; switch_semicolon.ymm:5:27
+  |
+5 |             println("one"); break
+  |                           ^
+  = help: remove the ';' and put each statement on its own line
+
+error: could not compile switch_semicolon.ymm (1 error)
+</code></pre>
+<p><strong>A missing colon after the switch value.</strong> The error names the missing colon:</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 1
+    switch n {
+        default do: { break }
+    }
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ':' after switch value
+ --&gt; switch_no_colon.ymm:3:14
+  |
+3 |     switch n {
+  |              ^ found '{'
+  = help: add ':' before '{'
+  = suggestion: add the missing ':'
+3 ~     switch n: {
+
+error: could not compile switch_no_colon.ymm (1 error)
+</code></pre>
+<h3 id="7913-exercises"><a class="header" href="#7913-exercises">7.9.13 Exercises</a></h3>
+<p>Exercise 7-33. Write a function <code>sound(animal)</code> with a switch on strings that returns a sound for four animals and <code>"?"</code> for anything else.</p>
+<p>Exercise 7-34. Write a switch state machine for a vending machine with the states <code>idle</code>, <code>has_coin</code> and <code>dispensing</code>. Walk it through one full cycle and leave with <code>break</code>.</p>
+<p>Exercise 7-35. Predict the output of a switch whose first case assigns the switch variable to the value of the second case, which prints and breaks. Then run it.</p>
+<p>Exercise 7-36. Write a switch with three integer cases that are 1000 apart. Does it behave as a switch with consecutive cases? Add a duplicate case and observe which one wins.</p>
+<p>Exercise 7-37. Change the traffic light so that it stops after three cycles and prints how many ticks it took.</p>
+<p>Exercise 7-38. Explain why <code>switch 3: { case "3" do: ... }</code> takes the default branch.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s7_8.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s7_10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s7_8.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s7_10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

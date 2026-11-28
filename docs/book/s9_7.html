@@ -1,0 +1,650 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>9.7 Objects as values - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="97-objects-as-values"><a class="header" href="#97-objects-as-values">9.7 Objects as values</a></h2>
+<h3 id="971-objects-are-shared-not-copied"><a class="header" href="#971-objects-are-shared-not-copied">9.7.1 Objects are shared, not copied</a></h3>
+<p>This is the most important thing to understand about objects, and it is where y– differs from its own treatment of lists. In Chapter 5 you learned that passing a list to a function gives the function a shallow copy, while <code>$x</code> makes a deep copy and <code>@x</code> a reference. Objects follow a simpler rule for plain assignment and passing: an object variable holds a handle to the object, and assigning or passing it copies the handle, not the object. Only <code>$</code> makes a real copy:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n  let self.items = [] }
+   #protected:
+   #private:
+}
+define function bump(b): { b.n += 1 }
+define function replace(_b): { _b = Box(100) }
+define function main(): {
+   let a = Box(1)
+   let b = a
+   b.n = 2
+   println(a.n, b.n, a is b)
+   bump(a)
+   println(a.n)
+   replace(a)
+   println(a.n)
+   let c = $a
+   c.n = 50
+   println(a.n, c.n, a is c)
+}
+</code></pre>
+<pre><code class="language-text">2 2 true
+3
+3
+3 50 false
+</code></pre>
+<p>Take the lines in turn.</p>
+<p><code>let b = a</code> does not copy the box. <code>a</code> and <code>b</code> are two names for one object; <code>b.n = 2</code> changes what <code>a.n</code> shows, and <code>a is b</code> is true (<code>is</code> tests identity, whether two names refer to the same object).</p>
+<p><code>bump(a)</code> passes the handle to the function. Inside, <code>b.n += 1</code> changes the object the caller owns, so <code>a.n</code> becomes 3. A function that receives an object can change it.</p>
+<p><code>replace(a)</code> assigns a new box to the <em>parameter</em> <code>b</code>. That only rebinds the function’s own name; the caller’s <code>a</code> is untouched, and <code>a.n</code> is still 3. Changing what an object contains is visible to the caller; changing which object a parameter names is not.</p>
+<p>The last block uses <code>$a</code>, the deep-copy marker. For an object it builds a second, independent object with the same class and copies of the fields. <code>c.n = 50</code> changes <code>c</code> and leaves <code>a.n</code> at 3, and <code>a is c</code> is false. (A class can define the special method <code>__clone__</code> to say what <code>$</code> should do for its objects; Chapter 5 and Chapter 10 cover it.)</p>
+<p>The rule for objects, then, is the one most languages have: names are handles, <code>$</code> copies, and the object lives on until the last handle to it is gone.</p>
+<h3 id="972-making-a-copy"><a class="header" href="#972-making-a-copy">9.7.2 Making a copy</a></h3>
+<p><code>$object</code> is a <strong>deep</strong> copy: every field is copied, and a field that holds a list, a dictionary or another object is copied too, all the way down. The copy shares nothing with the original:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n  let self.items = []  let self.inner = None }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Box(1)
+   a.items.append("x")
+   a.inner = Box(10)
+   let b = $a
+   b.n = 2
+   b.items.append("y")
+   b.inner.n = 11
+   println(a.n, a.items, a.inner.n)
+   println(b.n, b.items, b.inner.n)
+   println(a is b, a.inner is b.inner)
+}
+</code></pre>
+<pre><code class="language-text">1 ["x"] 10
+2 ["x", "y"] 11
+false false
+</code></pre>
+<p>Changing <code>b.n</code>, appending to <code>b.items</code> and changing the inner box through <code>b</code> leave <code>a</code> as it was, because <code>b.inner</code> is a copy of <code>a.inner</code>, not the same box. The same holds when the objects sit in a collection: <code>$</code> on a list, tuple or dictionary of objects copies the objects as well, while a plain assignment of the list copies only the handles:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let xs = [Box(1), Box(2)]
+   let deep = $xs
+   let same = xs
+   deep[0].n = 100
+   same[1].n = 200
+   println(xs[0].n, xs[1].n)
+   let tup = (Box(3), 4)
+   let tup_copy = $tup
+   println(tup_copy[0] is tup[0], tup_copy[0].n)
+   let table = {"k": Box(5)}
+   let table_copy = $table
+   table_copy["k"].n = 6
+   println(table["k"].n, table_copy["k"].n)
+}
+</code></pre>
+<pre><code class="language-text">1 200
+false 3
+5 6
+</code></pre>
+<p><code>deep</code> is independent: <code>deep[0].n = 100</code> does not touch <code>xs</code>. <code>same</code> is the same list, so <code>same[1].n = 200</code> shows up in <code>xs</code>. A copied tuple holds copies of its objects, and so does a copied dictionary.</p>
+<p>Sometimes you want a different kind of copy: one that shares some parts, or resets others. Write a method that builds the object the way you want. This <code>copy</code> keeps the number and copies the list, so the two boxes do not share <code>items</code>:</p>
+<pre><code class="language-ymm">define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n  let self.items = [] }
+      define function copy(): {
+         let b = Box(self.n)
+         b.items = $self.items
+         return b
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Box(1)
+   a.items.append("x")
+   let c = a.copy()
+   c.n = 2
+   c.items.append("y")
+   println(a.n, a.items)
+   println(c.n, c.items)
+   println(a is c)
+}
+</code></pre>
+<pre><code class="language-text">1 ["x"]
+2 ["x", "y"]
+false
+</code></pre>
+<p><code>copy</code> builds a new <code>Box</code> with the same <code>n</code>, then replaces its empty <code>items</code> with a deep copy of the original’s list. Had <code>copy</code> written <code>b.items = self.items</code> without the <code>$</code>, both boxes would share one list, and appending to one would change the other. The general rule for a hand-written copy: copy every field that is itself a collection or an object, unless you want the copy to share it.</p>
+<h3 id="973-equality-and-identity"><a class="header" href="#973-equality-and-identity">9.7.3 Equality and identity</a></h3>
+<p>How do you compare two objects? There are three tools, and they answer different questions.</p>
+<p><code>a is b</code> asks: <em>are these the same object?</em> It is true only when both names refer to one object.</p>
+<p><code>a === b</code> asks: <em>are these strictly equal?</em> For objects, it is true when they are the same object, or when they have the same class and every field is strictly equal to the matching field of the other.</p>
+<p><code>a == b</code> is the loose comparison, which compares <em>truthiness</em> and so says nothing useful about objects (Chapter 3 covers loose and strict equality).</p>
+<pre><code class="language-ymm">define class P: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+   #protected:
+   #private:
+}
+define class Q: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = P(1)
+   let b = P(1)
+   let c = P(2)
+   let d = Q(1)
+   println("identity:", a is a, a is b)
+   println("strict:", a === b, a === c, a === d)
+   println("negated:", a !== c, a !== b)
+}
+</code></pre>
+<pre><code class="language-text">identity: true false
+strict: true false false
+negated: true false
+</code></pre>
+<p><code>a</code> and <code>b</code> are different objects with the same class and the same field values, so <code>is</code> says false and <code>===</code> says true. <code>c</code> has a different value, so <code>===</code> says false. <code>d</code> has the same field value but a different class, so <code>===</code> says false too. Use <code>===</code> and <code>!==</code> when you want to compare the contents of objects, and <code>is</code> when you want to know whether two names share one object. Do not use <code>==</code> or <code>!=</code> on objects: they compare truthiness, so two quite different objects are “equal”.</p>
+<p>A class can define its own meaning for these comparisons with special methods (<code>__identical__</code>, <code>__equals__</code> and others), which Chapter 10 covers.</p>
+<h3 id="974-objects-in-collections"><a class="header" href="#974-objects-in-collections">9.7.4 Objects in collections</a></h3>
+<p>Because objects are handles, a collection of objects holds handles. Looping over a list of objects gives you the same objects, so you can change them through the loop variable (<code>for</code> over a list copies each element, but copying a handle copies nothing that matters):</p>
+<pre><code class="language-ymm">define class Item: {
+   #public:
+      define function __construct__(name, price): { let self.name = name  let self.price = price }
+   #protected:
+   #private:
+}
+define function cheapest(items): {
+   let best = items[0]
+   for it in items do: {
+      if it.price &lt; best.price: { best = it }
+   }
+   return best
+}
+define function main(): {
+   let items = [Item("pen", 3), Item("book", 12), Item("cup", 5)]
+   for it in items do: { it.price += 1 }
+   for it in items do: { println(it.name, it.price) }
+   println(cheapest(items).name)
+   let by_name = {}
+   for it in items do: { by_name[it.name] = it }
+   by_name["cup"].price = 0
+   println(items[2].price)
+   let total = 0
+   for it in items do: { total += it.price }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">pen 4
+book 13
+cup 6
+pen
+0
+17
+</code></pre>
+<p>The first loop raises every price by one, and the changes stick: <code>it</code> is a handle to the object in the list, not a copy of it. The dictionary <code>by_name</code> holds the same objects as the list, so <code>by_name["cup"].price = 0</code> is visible as <code>items[2].price</code>. This is how you build an index over a set of objects: several collections, one set of objects.</p>
+<p>This is different from a list of numbers, where <code>for n in numbers do: { n += 1 }</code> changes nothing (Chapter 5). The reason is that an assignment to a name (<code>n += 1</code>) rebinds the name, while <code>it.price += 1</code> changes a field of the object the name points to.</p>
+<p>Finding an object in a collection does not need the same handle: the searching methods and the hashed collections compare objects by value, the way <code>===</code> does (section 9.7.3). Two objects of one class with equal fields are the same element for <code>index</code>, <code>count</code>, <code>is in</code>, sets and dictionary keys. Repeating a list with <code>*</code> copies each element, so <code>[Pt(0, 0)] * 3</code> holds three independent objects, unlike <code>[p, p, p]</code>, which holds the same handle three times:</p>
+<pre><code class="language-ymm">define class Pt: {
+   #public:
+      define function __construct__(x, y): { let self.x = x  let self.y = y }
+   #protected:
+   #private:
+}
+define function main(): {
+   let pts = [Pt(1, 2), Pt(3, 4)]
+   println(pts.index(Pt(3, 4)), pts.count(Pt(1, 2)), Pt(9, 9) is in pts)
+   let seen = {Pt(1, 2), Pt(1, 2), Pt(5, 5)}
+   println(length(seen))
+   let names = {}
+   names[Pt(0, 0)] = "origin"
+   names[Pt(0, 0)] = "zero"
+   println(length(names), names[Pt(0, 0)])
+   let row = [Pt(0, 0)] * 3
+   row[0].x = 7
+   println([p.x for p in row])
+}
+</code></pre>
+<pre><code class="language-text">1 1 false
+2
+1 zero
+[7, 0, 0]
+</code></pre>
+<p><code>pts.index(Pt(3, 4))</code> finds the second point although the argument is a brand-new object. The set keeps one of the two <code>Pt(1, 2)</code> objects, so its length is 2, and the second assignment to <code>names[Pt(0, 0)]</code> replaces the first value instead of adding a key. The last two lines show the repetition: changing <code>row[0].x</code> leaves the other two points at 0. A class that needs another notion of equality defines <code>__equals__</code>, <code>__identical__</code> and <code>__hash__</code> (Chapter 10).</p>
+<h3 id="975-const-objects"><a class="header" href="#975-const-objects">9.7.5 Const objects</a></h3>
+<p>You can make an object constant with <code>let const</code>. Nothing reachable through that name may then be changed: no field assignment, no method that assigns to a field, no mutating call on a list the object holds:</p>
+<pre><code class="language-ymm">define class Counter: {
+   #public:
+      define function __construct__(): { let self.n = 0  let self.hist = [] }
+      define function bump(): { self.n += 1 }
+      define function value() -&gt; int(): { return self.n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let const c = Counter()
+   println(c.value())
+   try: { c.bump() } catch ConstError as e do: { println("bump:", e.message) }
+   try: { c.n = 5 } catch ConstError as e do: { println("assign:", e.message) }
+   try: { c.hist.append(1) } catch ConstError as e do: { println("append:", e.message) }
+   let free = c
+   try: { free.bump() } catch ConstError as e do: { println("alias:", e.message) }
+   println(free.value(), c.value())
+}
+</code></pre>
+<pre><code class="language-text">0
+bump: Cannot change property 'n' of a const object
+assign: Cannot change property 'n' of a const object
+append: Cannot call mutating method 'append' on const object
+alias: Cannot change property 'n' of a const object
+0 0
+</code></pre>
+<p>Reading is always allowed (<code>c.value()</code> works, since it only reads). <code>c.bump()</code> fails inside the method, at the line that assigns to <code>self.n</code>: the check is made when the assignment runs, not by looking at the method’s name. Assigning a field from outside fails, and so does mutating a list held in a field (<code>append</code>), which is the “nested” case in the interpreter’s own tests. And note the last two lines: <code>let free = c</code> does not give you a mutable alias. Because assignment shares the object, <code>free</code> is the same const object, and mutating it still throws. (Chapter 4 explains <code>const</code> in general, and that a copy of a const <em>list</em> is mutable; for an object a plain assignment is not a copy, so it stays constant.)</p>
+<p>A const object is useful for configuration and lookup data that must not change while the program runs, and for objects you pass to code you do not trust to behave.</p>
+<h3 id="976-objects-that-point-to-objects"><a class="header" href="#976-objects-that-point-to-objects">9.7.6 Objects that point to objects</a></h3>
+<p>A field may hold another object, and a chain of such fields forms a structure. A stack made of linked nodes is the standard example:</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(v): {
+         let self.v = v
+         let self.next = None
+      }
+   #protected:
+   #private:
+}
+define class Stack: {
+   #public:
+      define function __construct__(): {
+         let self.top = None
+         let self.size = 0
+      }
+      define function push(v): {
+         let n = Node(v)
+         n.next = self.top
+         self.top = n
+         self.size += 1
+      }
+      define function pop(): {
+         if self.top is None: { throw IndexError, "pop from empty stack" }
+         let v = self.top.v
+         self.top = self.top.next
+         self.size -= 1
+         return v
+      }
+      define function peek(): {
+         if self.top is None: { throw IndexError, "peek at empty stack" }
+         return self.top.v
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let s = Stack()
+   s.push(1)
+   s.push(2)
+   s.push(3)
+   println(s.peek(), s.size)
+   println(s.pop(), s.pop(), s.size)
+   println(s.pop())
+   try: { s.pop() } catch IndexError as e do: { println("caught:", e.message) }
+}
+</code></pre>
+<pre><code class="language-text">3 3
+3 2 1
+1
+caught: pop from empty stack
+</code></pre>
+<p>Each <code>Node</code> knows its value and the next node; the <code>Stack</code> knows only the top node and the count. <code>push</code> creates a node whose <code>next</code> is the old top and makes it the new top; <code>pop</code> reads the top’s value and moves <code>top</code> to the next node. An empty stack has <code>top</code> equal to <code>None</code>. The test <code>self.top is None</code> uses <code>is</code>, which for <code>None</code> is the clearest way to ask “is there nothing here?”.</p>
+<p>Notice what the example does <em>not</em> do: it never frees a node. When the last handle to a node disappears (here, when <code>pop</code> moves <code>top</code> along), the interpreter’s garbage collector reclaims it (Chapter 14).</p>
+<h3 id="977-composition-objects-that-own-objects"><a class="header" href="#977-composition-objects-that-own-objects">9.7.7 Composition: objects that own objects</a></h3>
+<p>When an object holds other objects as parts, the relation is called <strong>composition</strong>: a <code>Person</code> has a <code>Wallet</code>; a car has an engine. Methods of the outer object forward work to the parts:</p>
+<pre><code class="language-ymm">define class Wallet: {
+   #public:
+      define function __construct__(cash): { let self.cash = cash }
+      define function pay(n): {
+         if n &gt; self.cash: { throw ValueError, f"need {n}, have {self.cash}" }
+         self.cash -= n
+      }
+   #protected:
+   #private:
+}
+define class Person: {
+   #public:
+      define function __construct__(name, cash): {
+         let self.name = name
+         let self.wallet = Wallet(cash)
+      }
+      define function buy(item, price): {
+         self.wallet.pay(price)
+         println(self.name, "bought", item)
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let p = Person("ann", 20)
+   p.buy("tea", 5)
+   try: { p.buy("laptop", 900) } catch ValueError as e do: { println("refused:", e.message) }
+   println(p.wallet.cash)
+}
+</code></pre>
+<pre><code class="language-text">ann bought tea
+refused: need 900, have 15
+15
+</code></pre>
+<p><code>Person</code> does not know how money is stored; it asks its <code>Wallet</code> to <code>pay</code>. If the wallet later keeps its money as a list of coins, <code>Person</code> does not change. A failure inside the part (<code>ValueError</code> from <code>pay</code>) travels up through <code>buy</code> to the caller, because errors propagate through method calls like any other call (Chapter 11). Section 9.10 compares composition with inheritance.</p>
+<h3 id="978-when-an-object-goes-away-destructors"><a class="header" href="#978-when-an-object-goes-away-destructors">9.7.8 When an object goes away: destructors</a></h3>
+<p>An object lives as long as some name can still reach it. When the last handle to it disappears, the interpreter reclaims it. If the class defines a method called <code>__destruct__</code>, the interpreter runs it first, so the object can release what it holds: close a file, print a log line, unregister itself. Chapter 10 describes <code>__destruct__</code> in full; here is enough to see when it runs:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name  println("open", self.name) }
+      define function __destruct__(): { println("close", self.name) }
+   #protected:
+   #private:
+}
+define function scoped(): {
+   let r = Res("inner")
+   println("in scoped", r.name)
+}
+define function main(): {
+   let a = Res("a")
+   scoped()
+   let b = a
+   println(b.name)
+   a = None
+   println("a cleared")
+   b = None
+   println("b cleared")
+   let c = Res("c")
+   let d = Res("d")
+   println(d.name)
+   delete c
+   println("after delete")
+}
+</code></pre>
+<pre><code class="language-text">open a
+open inner
+in scoped inner
+close inner
+a
+a cleared
+close a
+b cleared
+open c
+open d
+d
+close c
+after delete
+close d
+</code></pre>
+<p><code>inner</code> is closed as soon as <code>scoped</code> returns, because its only handle was the local <code>r</code>. Object <code>a</code> has two handles. Setting <code>a = None</code> removes one, and nothing happens (<code>a cleared</code> comes first); setting <code>b = None</code> removes the last, and <code>close a</code> runs at that moment. <code>delete c</code> is the explicit form: it destroys the object right away, and any other name that still referred to it then reads as <code>NoType</code>. Object <code>d</code> is still alive when <code>main</code> ends; objects that are still alive at the end of the program are destructed then, oldest first, and <code>close d</code> is printed last. The garbage collector also runs the destructor of objects that kept each other alive in a cycle.</p>
+<p>A destructor cannot stop the object from going away. If it throws, the error is reported as a warning and the program carries on, so do not rely on a destructor for anything the program must get right; use an explicit <code>close</code> method for that and keep <code>__destruct__</code> as a safety net.</p>
+<p>That warning is a value you can catch. A <code>catch Warning</code> around the code that drops the last handle receives it, with the failure named in its message:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): { throw ValueError, "cannot close " + string(self.n) }
+   #protected:
+   #private:
+}
+define function main(): {
+   try: {
+      let r = Res(1)
+      println("made", r.n)
+      r = None
+   } catch Warning as e do: { println("caught:", e.message) }
+   println("after")
+}
+</code></pre>
+<pre><code class="language-text">made 1
+caught: __destruct__ of Res failed: ValueError: cannot close 1
+after
+</code></pre>
+<p><code>r = None</code> removes the last handle, so <code>__destruct__</code> runs at that line, throws, and the failure surfaces as a <code>Warning</code> at the same place. The <code>try</code> block stops there, the handler prints the message, and the program goes on. Without the <code>catch</code>, the warning is printed and the program carries on.</p>
+<h3 id="979-common-mistakes"><a class="header" href="#979-common-mistakes">9.7.9 Common mistakes</a></h3>
+<p><strong>Expecting plain assignment to copy.</strong> <code>let b = a</code> shares the object (section 9.7.1). Use <code>$a</code> for an independent copy.</p>
+<p><strong>Using <code>==</code> to compare objects.</strong> It compares truthiness. Use <code>===</code>, or <code>is</code> for identity.</p>
+<p><strong>Sharing a list between objects by accident.</strong> If you write <code>let self.items = items</code> where <code>items</code> was passed in, the object keeps a handle to the caller’s list. Appending to it later changes the caller’s list too. Copy it: <code>let self.items = $items</code>.</p>
+<p><strong>Thinking a function can replace the caller’s object.</strong> Assigning to a parameter (<code>b = Box(100)</code>) changes only the function’s own name.</p>
+<p><strong>Relying on a destructor for important work.</strong> It runs when the interpreter decides the object is gone, and an error inside it is only a warning (section 9.7.8).</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 9-24. Write a class <code>Playlist</code> that holds a list of song titles. Create two playlists from the same list literal variable and show whether they share the list. Then fix the constructor so that they do not.</p>
+<p>Exercise 9-25. Write a <code>copy</code> method for a class with a field that is a list of objects. Is <code>$self.items</code> enough to make the copy independent? Test by changing a field of an object inside the copied list.</p>
+<p>Exercise 9-26. Build a queue (first in, first out) from linked nodes, with <code>enqueue</code>, <code>dequeue</code> and a <code>size</code> field. Keep a handle to both the head and the tail node.</p>
+<p>Exercise 9-27. Make a <code>let const</code> object of a class with a list field and try every way you can think of to change it. Which attempts raise <code>ConstError</code>?</p>
+<p>Exercise 9-28. Write <code>swap_names(a, b)</code> that exchanges the <code>name</code> fields of two objects. Then write a version that tries to swap the objects themselves by assigning to its parameters, and explain why it has no effect.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s9_6.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s9_8.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s9_6.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s9_8.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

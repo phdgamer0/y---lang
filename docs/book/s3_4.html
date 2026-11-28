@@ -1,0 +1,1303 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>3.4 Literals - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="34-literals"><a class="header" href="#34-literals">3.4 Literals</a></h2>
+<p>A <strong>literal</strong> is a value written directly in the source. This section covers the scalar literals (integers, floats, booleans, <code>None</code>, strings). The collection literals are previewed at the end and belong to Chapter 6.</p>
+<h3 id="341-integer-literals"><a class="header" href="#341-integer-literals">3.4.1 Integer literals</a></h3>
+<p>A decimal integer is a run of digits. Leading zeros are allowed and mean nothing: <code>007</code> is 7, not an octal number. Three prefixes switch the base. Hexadecimal literals start with <code>0x</code> or <code>0X</code>, binary literals with <code>0b</code> or <code>0B</code>, and octal literals with <code>0o</code> or <code>0O</code>. Letters in a hexadecimal literal may be upper or lower case, and a literal may have as many digits as you like.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(42, 007, 1000000)
+   println(0xFF, 0xff, 0XfF, 0x10)
+   println(0b1010, 0B11, 0b11111111)
+   println(0o17, 0O7, 0o777, 0o10)
+   println(0xFF + 1, 0b101 * 2, 0o17 + 0x1)
+   println(typeof(42), typeof(0xFF), typeof(0b1), typeof(0o7))
+}
+</code></pre>
+<pre><code class="language-text">42 7 1000000
+255 255 255 16
+10 3 255
+15 7 511 8
+256 10 16
+integer integer integer integer
+</code></pre>
+<p>All four forms produce a value of type <code>integer</code>. The octal prefix is <code>0o</code>, as in Python; a bare leading zero does not mean octal, which is why <code>007</code> printed 7. There are no digit separators and no suffix that makes an integer longer or shorter. (The only suffix a number can carry is <code>f</code>, which turns it into a float; see section 3.4.3.)</p>
+<p>There are no underscores in numbers; <code>1_000</code> is rejected.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1_000)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ')' to close the call
+ --&gt; int4.ymm:2:13
+  |
+2 |    println(1_000)
+  |            ^^^^^ found '_000'
+  = help: add ')' before '_000'
+
+error: could not compile int4.ymm (1 error)
+</code></pre>
+<p>The lexer reads <code>1</code>, then sees <code>_000</code>, which is an identifier, so the parser finds two expressions in a row where it expected <code>)</code>. Likewise, a digit that does not belong to the base is an error of its own: <code>0b102</code> is rejected as an invalid digit in a binary literal, and the help line names the digits the base allows.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(0b102)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: invalid digit '2' in number literal '0b'
+ --&gt; int5.ymm:2:16
+  |
+2 |    println(0b102)
+  |            ^^^^^
+  = help: a binary literal uses only 0 and 1
+
+error: could not compile int5.ymm (1 error)
+</code></pre>
+<p>A prefix with no digits after it is an error of its own, with a help line that says what is missing.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(0x)
+   println(0b)
+   println(0o)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: number literal '0x' has no digits
+ --&gt; int6.ymm:2:12
+  |
+2 |    println(0x)
+  |            ^^
+  = help: write at least one digit after 0x
+
+error[E0008 SyntaxError]: number literal '0b' has no digits
+ --&gt; int6.ymm:3:12
+  |
+3 |    println(0b)
+  |            ^^
+  = help: write at least one digit after 0b
+
+error[E0008 SyntaxError]: number literal '0o' has no digits
+ --&gt; int6.ymm:4:12
+  |
+4 |    println(0o)
+  |            ^^
+  = help: write at least one digit after 0o
+
+error: could not compile int6.ymm (3 errors)
+</code></pre>
+<h3 id="342-integers-do-not-overflow"><a class="header" href="#342-integers-do-not-overflow">3.4.2 Integers do not overflow</a></h3>
+<p>An integer in y– is a 64-bit signed value as long as it fits, and becomes an arbitrary-precision integer (“BigInt”) when it does not. The program does not have to do anything for that to happen, and <code>typeof</code> calls both <code>integer</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = 9223372036854775807
+   println(big + 1)
+   println(big * big)
+   println(-big - 2)
+   println(2 ** 100)
+   println(typeof(big), typeof(big + 1))
+}
+</code></pre>
+<pre><code class="language-text">9223372036854775808
+85070591730234615847396907784232501249
+-9223372036854775809
+1267650600228229401496703205376
+integer integer
+</code></pre>
+<p><code>big + 1</code> would overflow in C. In y– it simply prints a bigger number. When a result fits in 64 bits again it is an ordinary integer again, so there is no lasting cost for a value that briefly grew. The same happens for literals that are too large to fit: <code>9223372036854775808</code> is a valid literal and an integer.</p>
+<p>Hexadecimal, binary and octal literals follow the same rule as decimal ones. A literal that fits in 63 bits and a sign is an ordinary integer, and a longer one is a BigInt, whatever its base. The digits are read as a non-negative number, so <code>0x8000000000000000</code> is 9223372036854775808, not a negative number as it would be in C.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(0x7FFFFFFFFFFFFFFF)
+   println(0x8000000000000000)
+   println(0xFFFFFFFFFFFFFFFF)
+   println(0x1FFFFFFFFFFFFFFFF)
+   println(0xDEADBEEFDEADBEEFDEADBEEF)
+   println(0b1000000000000000000000000000000000000000000000000000000000000000)
+   println(0o7777777777777777777777)
+   println(9223372036854775807)
+   println(9223372036854775808)
+   println(123456789012345678901234567890)
+   println(0xFFFFFFFFFFFFFFFF === 18446744073709551615)
+   println(typeof(0x7FFFFFFFFFFFFFFF), typeof(0xFFFFFFFFFFFFFFFF))
+}
+</code></pre>
+<pre><code class="language-text">9223372036854775807
+9223372036854775808
+18446744073709551615
+36893488147419103231
+68915718021581205938132336367
+9223372036854775808
+73786976294838206463
+9223372036854775807
+9223372036854775808
+123456789012345678901234567890
+true
+integer integer
+</code></pre>
+<p>Notice <code>0xFFFFFFFFFFFFFFFF</code> in the output. It is 18446744073709551615, which is equal to the decimal literal of the same value (the <code>true</code> on the next to last line), and not <code>-1</code>. If you want a bit pattern with a sign, write the negative number.</p>
+<p>A variable that you have locked to the 64-bit representation does not grow. Chapter 4 explains <code>:=</code> and typed declarations. Here you need only see what happens when a locked integer would overflow: the program stops with a <code>TypeError</code> instead of switching to a BigInt.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n := 9223372036854775807
+   println(n)
+   n += 1
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">9223372036854775807
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+ --&gt; int7.ymm:4:6  in main()
+  |
+4 |    n += 1
+  |      ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<h3 id="343-floating-point-literals"><a class="header" href="#343-floating-point-literals">3.4.3 Floating-point literals</a></h3>
+<p>A float literal has a decimal point, an exponent, or the suffix <code>f</code>. All of these are floats: <code>3.14</code>, <code>2.0</code>, <code>100.25</code>, <code>5.</code>, <code>.5</code>, <code>1e3</code>, <code>2.5e-3</code>, <code>6.02e23</code>. The point may be the last character (<code>5.</code>) or the first (<code>.5</code>). The exponent is <code>e</code> or <code>E</code>, an optional sign, and at least one digit. A number with an exponent is always a float, even when it is whole: <code>1e3</code> is <code>1000.0</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(3.14, 2.0, 0.5, 100.25)
+   println(5., 007.5)
+   println(typeof(3.14), typeof(2.0), typeof(5.))
+   println(1.5f, 3f, 2F, 0.25f)
+   println(typeof(3f), typeof(3))
+}
+</code></pre>
+<pre><code class="language-text">3.14 2.0 0.5 100.25
+5.0 7.5
+float float float
+1.5 3.0 2.0 0.25
+float integer
+</code></pre>
+<p>The suffix <code>f</code> (or <code>F</code>) makes any number a float: <code>3f</code> is <code>3.0</code>. This is the shortest way to force floating-point arithmetic. The suffix may follow an exponent too, as in <code>1e3f</code>, and it must not be followed by a letter or digit (otherwise it is the start of a name).</p>
+<pre><code class="language-ymm">define function main(): {
+   println(.5, 5., 1e3, 2.5e-3, 1E2, 1e+2, 6.02e23, 1e-7)
+   println(typeof(.5), typeof(5.), typeof(1e3), typeof(1E2))
+   println(1e3 === 1000.0, 2e0 === 2.0, 1e3f, 1.5e2f)
+}
+</code></pre>
+<pre><code class="language-text">0.5 5.0 1000.0 0.0025 100.0 100.0 6.02e+23 1e-07
+float float float float
+true true 1000.0 150.0
+</code></pre>
+<p>Exponent notation is what you want for very large and very small numbers, such as physical constants.</p>
+<pre><code class="language-ymm">define function main(): {
+   let avogadro = 6.02214076e23
+   let planck = 6.62607015e-34
+   println(avogadro)
+   println(planck)
+   println(avogadro * planck)
+   println(1e3 + 1, 2.5e-3 * 1000, 3e2 / 3e1)
+   println(0.5 + .25, 10 * .5)
+}
+</code></pre>
+<pre><code class="language-text">6.02214076e+23
+6.62607015e-34
+3.990312712893431e-10
+1001.0 2.5 10.0
+0.75 5.0
+</code></pre>
+<h4 id="how-floats-print"><a class="header" href="#how-floats-print">How floats print</a></h4>
+<p><code>println</code> and <code>string</code> write a float with the shortest text that reads back as exactly the same value. That is the “round-trip” rule: you see every digit that matters and no digit that does not. A float with a whole value keeps <code>.0</code>, so you can tell it from an integer.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1 / 3)
+   println(0.1 + 0.2)
+   println(1000000.0, 999999.0, 123456789.0)
+   println(0.0001, 0.00001)
+   println(2.0 ** 100)
+   println(3.14159265358979)
+   println(0.1 + 0.2 === 0.3)
+   println(0.1 + 0.2 === 0.30000000000000004)
+}
+</code></pre>
+<pre><code class="language-text">0.3333333333333333
+0.30000000000000004
+1000000.0 999999.0 123456789.0
+0.0001 0.00001
+1.2676506002282294e+30
+3.14159265358979
+false
+true
+warning[W0021 float-comparison]: exact comparison with the float 0.3
+ --&gt; float2.ymm:8:22
+  |
+8 |    println(0.1 + 0.2 === 0.3)
+  |                      ^^^
+  = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) &lt; 1e-9`
+
+warning[W0021 float-comparison]: exact comparison with the float 0.30000000000000004
+ --&gt; float2.ymm:9:22
+  |
+9 |    println(0.1 + 0.2 === 0.30000000000000004)
+  |                      ^^^
+  = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) &lt; 1e-9`
+
+warning: float2.ymm (2 warnings)
+</code></pre>
+<p><code>1 / 3</code> prints sixteen digits, and <code>0.1 + 0.2</code> prints <code>0.30000000000000004</code>, the exact neighbour of 0.3 that the sum lands on. The first comparison, <code>0.1 + 0.2 === 0.3</code>, is <code>false</code>, as in every language that uses IEEE 754 doubles. The last line confirms that the double nearest to 0.1 + 0.2 is <code>0.30000000000000004</code>. Both exact comparisons with a float literal draw a <code>float-comparison</code> warning, because an exact test on a computed float is rarely what you mean; compare with a tolerance instead (section 3.7.4).</p>
+<p>Very large and very small values print in exponent form, with a sign and at least two digits in the exponent. The switch happens at 1e16 and below 0.00001.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(100000.0, 1000000.0, 1e15, 1e16, 1e17)
+   println(0.001, 0.0001, 0.00001, 0.000001, 0.0000001)
+   println(123456789.5, 2.0 ** 53, 2.0 ** 60)
+   println(1.5e300, 1.5e-300)
+}
+</code></pre>
+<pre><code class="language-text">100000.0 1000000.0 1000000000000000.0 1e+16 1e+17
+0.001 0.0001 0.00001 1e-06 1e-07
+123456789.5 9007199254740992.0 1.152921504606847e+18
+1.5e+300 1.5e-300
+</code></pre>
+<p><code>1e15</code> prints in full and <code>1e16</code> does not. <code>0.00001</code> prints in full and <code>0.000001</code> prints as <code>1e-06</code>. These are printing rules only; the value does not change, and a literal may use either spelling.</p>
+<p>A float that overflows becomes infinity instead of stopping the program. <code>inf</code> and <code>nan</code> print under those names. (Division by zero is different: it raises an error, as section 3.5.5 shows, and so does <code>0.0 ** -1</code>.)</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = 1e308
+   println(big * 10, -big * 10, typeof(big * 10))
+   let inf = big * 10
+   println(inf - inf, inf - 1e308)
+   println(inf &gt; big, -inf &lt; -big)
+}
+</code></pre>
+<pre><code class="language-text">inf -inf float
+nan inf
+true true
+</code></pre>
+<p>There is no literal for infinity, and <code>inf</code> is not a keyword; the program above builds one by multiplying a huge float. <code>inf - inf</code> is <code>nan</code>, the “not a number” value.</p>
+<p>A literal that is too large for any float is not turned into infinity; the file does not compile.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1e400)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: float literal out of range
+ --&gt; float11.ymm:2:12
+  |
+2 |    println(1e400)
+  |            ^^^^^
+  = help: the largest float is about 1.8e308
+
+error: could not compile float11.ymm (1 error)
+</code></pre>
+<p>The smallest numbers keep their precision as they approach zero: a value below the smallest normal float, the “denormal” range, is still stored and printed exactly.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(5e-324, 2.2250738585072014e-308)
+   println(5e-324 / 2, 1.7976931348623157e308)
+}
+</code></pre>
+<pre><code class="language-text">5e-324 2.2250738585072014e-308
+0.0 1.7976931348623157e+308
+</code></pre>
+<p><code>5e-324</code> is the smallest positive float and prints as written. Halving it gives <code>0.0</code>, because nothing smaller exists.</p>
+<p>The next programs show the malformed floats you are most likely to type.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1.5.2)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected method name after '.'
+ --&gt; float5.ymm:2:16
+  |
+2 |    println(1.5.2)
+  |                ^ found '2'
+
+error: could not compile float5.ymm (1 error)
+</code></pre>
+<p>In <code>1.5.2</code> the lexer reads <code>1.5</code>, then a <code>.</code>, then the integer <code>2</code>, and the parser expects a method name after the dot. A method call on a number literal is fine: the lexer reads the digits, sees that the <code>.</code> is followed by a letter, and leaves the dot for the method call. <code>5.abs()</code> is the method <code>abs</code> on the integer 5, and <code>1.5.floor()</code> is <code>floor</code> on the float 1.5. The call binds tighter than a minus sign in front: <code>-5.abs()</code> is <code>-(5.abs())</code>, which is <code>-5</code>. The next program shows both, and ends with a method that integers do not have.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1.upper())
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: int() has no method 'upper'
+ --&gt; float6.ymm:2:14  in main()
+  |
+2 |    println(1.upper())
+  |              ^^^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: 'upper' is a string method; this value is an int()
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p>The error is an <code>AttributeError</code> at run time, not a syntax error, and its help line names the type that does have the method. An exponent marker with no digits after it is a malformed number, and the help line shows the shape an exponent needs.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(1e)
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: malformed number '1e'
+ --&gt; float7.ymm:2:12
+  |
+2 |    println(1e)
+  |            ^^
+  = help: an exponent needs digits, as in 1e3 or 2.5e-3
+
+error: could not compile float7.ymm (1 error)
+</code></pre>
+<h3 id="344-booleans-and-none"><a class="header" href="#344-booleans-and-none">3.4.4 Booleans and None</a></h3>
+<p><code>true</code> and <code>false</code> are the two values of type <code>boolean</code>. <code>None</code> is the single value of type <code>None</code>; it means “no value”. All three are built in. <code>true</code> and <code>false</code> are reserved words, while <code>None</code> is a built-in name (so it can be shadowed, as the warning above showed, but you should not).</p>
+<pre><code class="language-ymm">define function main(): {
+   let t = true
+   let f = false
+   println(t, f, None)
+   println(typeof(t), typeof(None))
+   println(true + 1, false + 1)
+   println(t and f, t or f)
+}
+</code></pre>
+<pre><code class="language-text">true false None
+boolean None
+2 1
+false true
+</code></pre>
+<p>Booleans take part in arithmetic as the numbers 1 and 0: <code>true + 1</code> is 2. This is a rule of the language, not an accident, and section 3.5.8 lists what it means for each operator.</p>
+<p>Spelling matters: <code>True</code> is not a keyword. The program below is legal; it just defines a variable that has a capital letter.</p>
+<pre><code class="language-ymm">define function main(): {
+   let True = 1
+   println(True)
+}
+</code></pre>
+<pre><code class="language-text">1
+</code></pre>
+<h3 id="345-string-literals"><a class="header" href="#345-string-literals">3.4.5 String literals</a></h3>
+<p>A string literal is text between double quotes or between single quotes. There is no difference between the two forms. Use the one that lets you avoid escaping the other.</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = "double quotes"
+   let b = 'single quotes'
+   println(a, b)
+   println("it's fine", 'say "hi"')
+   println('it\'s', "say \"hi\"")
+   println("")
+   println(length(""), length("abc"))
+   println("abc" + 'def')
+   println(typeof("x"), typeof('x'), "x" === 'x')
+}
+</code></pre>
+<pre><code class="language-text">double quotes single quotes
+it's fine say "hi"
+it's say "hi"
+
+0 3
+abcdef
+string string true
+</code></pre>
+<p>The type of <code>'x'</code> is <code>string</code>, the same as <code>"x"</code>; there is no separate character type. The empty string <code>""</code> is a perfectly good string and <code>length("")</code> is 0.</p>
+<h4 id="escape-sequences"><a class="header" href="#escape-sequences">Escape sequences</a></h4>
+<p>Inside a string, a backslash begins an escape sequence. The lexer recognises these:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Written</th><th>Produces</th></tr>
+</thead>
+<tbody>
+<tr><td><code>\n</code></td><td>newline</td></tr>
+<tr><td><code>\t</code></td><td>tab</td></tr>
+<tr><td><code>\r</code></td><td>carriage return</td></tr>
+<tr><td><code>\0</code></td><td>the byte 0 (NUL)</td></tr>
+<tr><td><code>\a</code></td><td>bell (alert)</td></tr>
+<tr><td><code>\b</code></td><td>backspace</td></tr>
+<tr><td><code>\f</code></td><td>form feed</td></tr>
+<tr><td><code>\v</code></td><td>vertical tab</td></tr>
+<tr><td><code>\\</code></td><td>one backslash</td></tr>
+<tr><td><code>\"</code></td><td>a double quote</td></tr>
+<tr><td><code>\'</code></td><td>a single quote</td></tr>
+<tr><td><code>\xNN</code></td><td>the byte with the two hexadecimal digits <code>NN</code></td></tr>
+<tr><td><code>\NNN</code></td><td>the byte with the octal value <code>NNN</code>: one to three digits, from <code>\0</code> to <code>\377</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">define function main(): {
+   println("tab:\tend")
+   println("two\nlines")
+   println("back\\slash")
+   println("quote \" and apostrophe \'")
+   println(length("a\nb"), length("a\\nb"))
+}
+</code></pre>
+<pre><code class="language-text">tab:	end
+two
+lines
+back\slash
+quote " and apostrophe '
+3 4
+</code></pre>
+<p>The last two rows differ in kind from the others. <code>\xNN</code> and <code>\NNN</code> write a single byte, whatever its value, so they can produce text that is not valid on its own. The next program uses them.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("[\q] [\x41] [\101] [\x48\x69]")
+   println(length("\r"), length("\0"), length("\x41"), length("\033"))
+   println(length("\a\b\f\v\r\0"))
+   println("\x41" === "A", "\101" === "A", "\n" === "\x0a", "\t" === "\011")
+   println("a\\nb", length("a\\nb"))
+}
+</code></pre>
+<pre><code class="language-text">[\q] [A] [A] [Hi]
+1 1 1 1
+6
+true true true true
+a\nb 4
+</code></pre>
+<p><code>\x41</code> and <code>\101</code> are both the letter <code>A</code> (65 in hexadecimal and in octal). <code>\0</code> is a real NUL byte inside the string, so <code>length("\0")</code> is 1: strings in y– are not terminated by it. The octal form takes at most three digits, so <code>"\1012"</code> is <code>\101</code> followed by the character <code>2</code>. <code>\033</code> is the escape character that terminal programs use to start colour codes.</p>
+<p>A backslash followed by any other character is not an error. The lexer keeps both characters exactly as written, which is why the first line of the program printed <code>\q</code>, and why <code>"a\\nb"</code> is the four characters <code>a</code>, <code>\</code>, <code>n</code>, <code>b</code>. If you want a backslash in the text, write <code>\\</code>. A backslash immediately before a real newline is kept as well: the string contains the backslash and the newline.</p>
+<p>Because <code>\xNN</code> writes one byte at a time, you can spell a multi-byte UTF-8 character with several escapes.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("caf\xc3\xa9", length("caf\xc3\xa9"))
+   println("\xe2\x82\xac", length("\xe2\x82\xac"))
+   println("\1012", length("\1012"), "\18" === "\x018")
+}
+</code></pre>
+<pre><code class="language-text">café 5
+€ 3
+A2 2 true
+</code></pre>
+<p><code>caf\xc3\xa9</code> is “café” in UTF-8: the bytes of <code>c</code>, <code>a</code> and <code>f</code>, then the two bytes <code>c3 a9</code> of <code>é</code>. Its length is 5, not 4, because <code>length</code> counts bytes (see “Strings are bytes” below).</p>
+<p>There are no Unicode escapes. <code>\u</code> and <code>\U</code> are not escape sequences, so the lexer keeps them as written, backslash included, like any other unknown escape. To put a non-ASCII character in a string, type it directly (the source file is read as UTF-8 and its bytes pass through unchanged), or spell its UTF-8 bytes with <code>\x</code> escapes.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("\u0041", length("\u0041"))
+   println("\u00e9", length("\u00e9"))
+   println("\U0001F600", length("\U0001F600"))
+   println("caf\xc3\xa9" === "café")
+   println("€", length("€"), "\xe2\x82\xac" === "€")
+}
+</code></pre>
+<pre><code class="language-text">\u0041 6
+\u00e9 6
+\U0001F600 10
+true
+€ 3 true
+</code></pre>
+<p><code>"\u0041"</code> is six plain characters, not the letter <code>A</code>, and <code>"\U0001F600"</code> is ten. The last two lines show the two correct spellings of the euro sign: the character itself, and its three bytes <code>e2 82 ac</code>. Both give a string of length 3 that compares equal.</p>
+<p>Escapes that are malformed in a way that cannot mean anything else are errors reported when the file is read, with a help line. <code>\x</code> needs two hexadecimal digits, and an octal escape must not exceed <code>\377</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("\x4")
+   println("\xZZ")
+   println("\400")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: invalid escape \x: it needs exactly two hex digits
+ --&gt; str8.ymm:2:13
+  |
+2 |    println("\x4")
+  |             ^
+  = help: write it like \x41
+
+error[E0008 SyntaxError]: invalid escape \x: it needs exactly two hex digits
+ --&gt; str8.ymm:3:13
+  |
+3 |    println("\xZZ")
+  |             ^
+  = help: write it like \x41
+
+error[E0008 SyntaxError]: octal escape \400 is larger than \377
+ --&gt; str8.ymm:4:13
+  |
+4 |    println("\400")
+  |             ^
+  = help: octal escapes go from \0 to \377
+
+error: could not compile str8.ymm (3 errors)
+</code></pre>
+<h4 id="strings-may-span-lines"><a class="header" href="#strings-may-span-lines">Strings may span lines</a></h4>
+<p>A string literal may contain real newlines. The newline then becomes part of the string.</p>
+<pre><code class="language-ymm">define function main(): {
+   let poem = "roses are red
+violets are blue"
+   println(poem)
+   println(length(poem))
+}
+</code></pre>
+<pre><code class="language-text">roses are red
+violets are blue
+30
+</code></pre>
+<p>The length is 30: thirteen characters on the first line, one newline, sixteen on the second. Multi-line strings are handy for banners and usage messages, but they have a drawback: if you forget the closing quote, the string swallows everything up to the next quote in the file. The lexer is smart about this and tells you where to look.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("never closed)
+   println("next line")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ')' to close the call
+ --&gt; str5.ymm:3:13
+  |
+3 |    println("next line")
+  |             ^^^^ found 'next'
+  = help: add ')' before 'next'
+
+error[E0011 UnterminatedLiteralError]: string is never closed
+ --&gt; str5.ymm:3:22
+  |
+3 |    println("next line")
+  |                      ^^
+  = note: the string that starts on line 2 runs over several lines; if it should end on that line, the missing quote is there
+  = help: add the closing " at the end of the text
+
+error: could not compile str5.ymm (2 errors)
+</code></pre>
+<p>Two errors appear, and both follow from the missing quote. The string that began on line 2 ran on and ended at the opening quote of <code>"next line"</code> on line 3, so the parser saw the word <code>next</code> straight after a string and complained about the call. The lexer then reached the end of line 3 inside a second string that never closed, and reported it there. Its note names the line where the runaway string probably started. Line 2 is the one to fix.</p>
+<h4 id="strings-are-bytes"><a class="header" href="#strings-are-bytes">Strings are bytes</a></h4>
+<p>The lexer and the runtime count bytes, not characters. For ASCII text the two are the same. For other text they are not.</p>
+<pre><code class="language-ymm">define function main(): {
+   let word = "héllo"
+   println(length(word))
+   println(word[0], word[1])
+   println(length("naive"), length("日本"))
+}
+</code></pre>
+<pre><code class="language-text">6
+h �
+5 6
+</code></pre>
+<p><code>"héllo"</code> has five letters but six bytes, because <code>é</code> takes two bytes in UTF-8, and <code>length("日本")</code> is 6, not 2. Indexing into the string gives you one byte, which prints as a broken character when it is half of a multi-byte letter. You can print and concatenate non-ASCII text without trouble, since the bytes pass through unchanged. Just do not slice or index it and expect characters.</p>
+<p>Two string literals next to each other are not concatenated. C does that; y– does not.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("a" "b")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected ')' to close the call
+ --&gt; str7.ymm:2:16
+  |
+2 |    println("a" "b")
+  |                ^^^ found string "b"
+  = help: add ')' before string "b"
+
+error: could not compile str7.ymm (1 error)
+</code></pre>
+<p>Use <code>+</code> (section 3.5.6) to join strings.</p>
+<h3 id="346-formatted-strings-f-strings"><a class="header" href="#346-formatted-strings-f-strings">3.4.6 Formatted strings (f-strings)</a></h3>
+<p>A string literal with an <code>f</code> or <code>F</code> immediately before the opening quote is a <strong>formatted string</strong>. Inside it, <code>{</code> starts an expression and <code>}</code> ends it. The expression is evaluated, converted to text and inserted into the string. After the expression you may add a colon and a <strong>format specification</strong> that says how the text is laid out; section 3.4.7 teaches that language in full.</p>
+<pre><code class="language-ymm">define function square(x): {
+   return x * x
+}
+
+define function main(): {
+   let name = "Ada"
+   let n = 7
+   let xs = [1, 2, 3]
+   let d = {"k": 5}
+   println(f"hello {name}")
+   println(f'n = {n}, n + 1 = {n + 1}')
+   println(f"square: {square(n)}")
+   println(f"index: {xs[1]}, key: {d['k']}")
+   println(f"cond: {'big' if n &gt; 5 else 'small'}")
+   println(f"list: {xs}, dict: {d}")
+   println(f"{n}{n}{n}")
+   println(f"{3.5} {true} {None}")
+   println(f"length: {length(xs)}")
+   println(f"slice: {xs[0:2]}")
+   println(f"tab\there {n}")
+   println(F"capital F {n}")
+   println(typeof(f"x"), f"no braces")
+}
+</code></pre>
+<pre><code class="language-text">hello Ada
+n = 7, n + 1 = 8
+square: 49
+index: 2, key: 5
+cond: big
+list: [1, 2, 3], dict: {"k" : 5}
+777
+3.5 true None
+length: 3
+slice: [1, 2]
+tab	here 7
+capital F 7
+string no braces
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --&gt; fstr1.ymm:22:19
+   |
+22 |    println(typeof(f"x"), f"no braces")
+   |                   ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+22 ~    println(typeof("x"), f"no braces")
+
+warning[W0037 useless-fstring]: this f-string has no `{...}` field
+  --&gt; fstr1.ymm:22:26
+   |
+22 |    println(typeof(f"x"), f"no braces")
+   |                          ^
+   = help: the `f` prefix does nothing here; remove it, or add the value you meant to insert: f"total: {n}"
+   = suggestion: remove the `f` prefix
+22 ~    println(typeof(f"x"), "no braces")
+
+warning: fstr1.ymm (2 warnings)
+</code></pre>
+<p>An f-string can hold any expression: names, arithmetic, calls, indexing, slices, even a conditional expression. Each piece is converted to text the way <code>println</code> converts it, so the dict <code>d</code> appears as <code>{"k" : 5}</code>, exactly as <code>println(d)</code> shows it. Escape sequences in the literal parts work as in any other string (<code>\t</code> above). The last line shows an f-string with no field at all; <code>ymm</code> warns (<code>useless-fstring</code>) and its suggestion is to drop the <code>f</code>.</p>
+<p>An f-string is an ordinary string once it has been evaluated. It has type <code>string</code>, it can be compared and measured like any other, and <code>f"{1 + 1}"</code> is the text <code>"2"</code>, not the integer 2.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 7
+   println(f"a{1}b" === "a1b")
+   println(f"{1 + 1}" === "2", f"{1 + 1}" === 2)
+   println(typeof(f"{n}"), length(f"{n}{n}"))
+}
+</code></pre>
+<pre><code class="language-text">true
+true false
+string 2
+</code></pre>
+<h4 id="literal-braces"><a class="header" href="#literal-braces">Literal braces</a></h4>
+<p>A brace is special inside an f-string, so a literal brace has to be written twice: <code>{{</code> gives <code>{</code> and <code>}}</code> gives <code>}</code>. The doubling applies to the text outside an expression. A lone <code>}</code> is an error.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(f"{{}} {{x}} {{{1 + 1}}} }}{{")
+   println(f"{{ {3:&gt;4} }}")
+   let n = 7
+   println(f"{{n}} is {n}")
+}
+</code></pre>
+<pre><code class="language-text">{} {x} {2} }{
+{    3 }
+{n} is 7
+</code></pre>
+<p><code>{{n}}</code> is the three characters <code>{n}</code>, not the value of <code>n</code> in braces. To get the braces around a value, put the doubled braces on the outside and the single ones on the inside, as in <code>{{{1 + 1}}}</code>, which is <code>{</code>, then <code>{1 + 1}</code> evaluated, then <code>}</code>: the text <code>{2}</code>. A lone closing brace is reported when the file is compiled.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("start")
+   println(f"a } b")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Single '}' in f-string; write '}}' for a literal brace
+ --&gt; fstr19.ymm:3:16
+  |
+3 |    println(f"a } b")
+  |                ^
+
+error: could not compile fstr19.ymm (1 error)
+</code></pre>
+<p>The message says what to write. The error position is the brace itself, on the real line of the file.</p>
+<h4 id="quotes-inside-the-braces"><a class="header" href="#quotes-inside-the-braces">Quotes inside the braces</a></h4>
+<p>The expression may contain string literals, and they may use the same quote character as the f-string. The lexer follows the nesting of the braces and of the strings inside them, so <code>f"{d["k"]}"</code> is fine. Brackets, parentheses and braces inside the expression nest as you would expect, and a colon inside them, or inside a string, does not start a format specification.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"k": 1}
+   println(f"{d["k"]}")
+}
+</code></pre>
+<pre><code class="language-text">1
+</code></pre>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"k": 5, "name": "Ada"}
+   let xs = [10, 20, 30]
+   println(f"{d["k"]} {d['name']} {d["name"]:&gt;5}")
+   println(f"{"a" + "b"} {'x' if d["k"] &gt; 3 else "y"} {xs[1:]}")
+   println(f"{"a:b"} {"}"} {'{'} {"{{"} {d["k"]}")
+   println(f'single {"double inside"} and {'single inside'} {d["k"]}')
+   println(f"{xs[0:2]} {xs[::-1]} {d["k"]:03}")
+}
+</code></pre>
+<pre><code class="language-text">5 Ada   Ada
+ab x [20, 30]
+a:b } { {{ 5
+single double inside and single inside 5
+[10, 20] [30, 20, 10] 005
+</code></pre>
+<p>In the program, the <code>:</code> of <code>"a:b"</code>, the brace in <code>"}"</code>, and the <code>[0:2]</code> of the slices are all part of expressions. Only the first colon outside every bracket and string starts the specification, as in <code>{d["name"]:&gt;5}</code>.</p>
+<h3 id="347-format-specifications"><a class="header" href="#347-format-specifications">3.4.7 Format specifications</a></h3>
+<p>A colon after the expression starts a <strong>format specification</strong>, a short piece of text that controls width, alignment, sign, digits and number base. The text after the colon, up to the closing brace, is the specification. It is not an expression: names in it are not looked up, and it cannot contain further braces.</p>
+<p>The complete shape of a specification is</p>
+<pre><code class="language-text">[[fill]align][sign][#][0][width][,][.precision][type]
+</code></pre>
+<p>Every part is optional, but the parts must come in this order. The table says what each one does.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part</th><th>Written</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>fill</td><td>any one character</td><td>the character used for padding; only allowed directly before an <code>align</code></td></tr>
+<tr><td>align</td><td><code>&lt;</code></td><td>left-aligned</td></tr>
+<tr><td></td><td><code>&gt;</code></td><td>right-aligned</td></tr>
+<tr><td></td><td><code>^</code></td><td>centred (when the padding is odd, the extra character goes on the right)</td></tr>
+<tr><td></td><td><code>=</code></td><td>numbers only: padding goes between the sign and the digits</td></tr>
+<tr><td>sign</td><td><code>+</code></td><td>always show a sign</td></tr>
+<tr><td></td><td><code>-</code></td><td>sign only for negative numbers (the default)</td></tr>
+<tr><td></td><td>space</td><td>a space in front of non-negative numbers</td></tr>
+<tr><td><code>#</code></td><td><code>#</code></td><td>integers in base 2, 8 or 16 get the prefix <code>0b</code>, <code>0o</code> or <code>0x</code></td></tr>
+<tr><td><code>0</code></td><td><code>0</code></td><td>numbers only: pad with zeros after the sign (same as <code>0=</code>)</td></tr>
+<tr><td>width</td><td>digits</td><td>minimum width of the whole field</td></tr>
+<tr><td><code>,</code></td><td><code>,</code></td><td>thousands separators in the integer part of a number</td></tr>
+<tr><td>precision</td><td><code>.</code> and digits</td><td>digits after the point for <code>f</code>, <code>e</code>, <code>%</code>; significant digits for <code>g</code>; maximum length for text</td></tr>
+<tr><td>type</td><td>one letter</td><td>how to show the value; see below</td></tr>
+</tbody>
+</table>
+</div>
+<p>The type letters depend on the kind of value.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Value</th><th>Type letters</th></tr>
+</thead>
+<tbody>
+<tr><td>integer</td><td><code>d</code> decimal (the default), <code>x</code> and <code>X</code> hexadecimal, <code>o</code> octal, <code>b</code> binary; <code>f</code>, <code>F</code>, <code>e</code>, <code>E</code>, <code>g</code>, <code>G</code>, <code>%</code> convert to a float first</td></tr>
+<tr><td>float</td><td>none (shortest round-trip text), <code>f</code> <code>F</code> fixed, <code>e</code> <code>E</code> exponent, <code>g</code> <code>G</code> general, <code>%</code> percent</td></tr>
+<tr><td>anything else</td><td><code>s</code>, or none</td></tr>
+</tbody>
+</table>
+</div>
+<p>“Anything else” means strings, booleans, <code>None</code> and collections: a value that is not a number is turned into the text <code>println</code> would show, and the specification then pads or cuts that text.</p>
+<h4 id="width-alignment-and-fill"><a class="header" href="#width-alignment-and-fill">Width, alignment and fill</a></h4>
+<p>A bare width is the commonest specification. Numbers are right-aligned by default and everything else is left-aligned, which matches how columns of figures and names look.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 42
+   let pi = 3.14159265
+   let name = "Ada"
+   println(f"[{n}] [{n:6}] [{pi:.2f}] [{name:8}]")
+   println(f"[{n:&gt;6}] [{n:&lt;6}] [{n:^6}] [{n:06}]")
+   println(f"{name} is {n:03d} years and {pi:8.3f} wide")
+}
+</code></pre>
+<pre><code class="language-text">[42] [    42] [3.14] [Ada     ]
+[    42] [42    ] [  42  ] [000042]
+Ada is 042 years and    3.142 wide
+</code></pre>
+<p><code>{n:6}</code> pads 42 to six columns on the left, <code>{name:8}</code> pads the name on the right, <code>{pi:8.3f}</code> is a float with three digits after the point in a field of eight, and <code>{n:03d}</code> writes 42 as <code>042</code>. The explicit alignment characters override the default: <code>&lt;</code> left, <code>&gt;</code> right, <code>^</code> centre.</p>
+<p>A fill character goes in front of the alignment character. It can be any character, including a digit or a symbol.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 42
+   let s = "ab"
+   println(f"[{n:5}] [{n:&lt;5}] [{n:&gt;5}] [{n:^5}]")
+   println(f"[{s:5}] [{s:&gt;5}] [{s:^5}] [{s:&lt;5}]")
+   println(f"[{n:*&gt;7}] [{n:*&lt;7}] [{n:*^7}] [{s:-&gt;7}] [{s:.^7}]")
+   println(f"[{n:0&gt;7}] [{n:07}] [{n:#&lt;7}]")
+}
+</code></pre>
+<pre><code class="language-text">[   42] [42   ] [   42] [ 42  ]
+[ab   ] [   ab] [ ab  ] [ab   ]
+[*****42] [42*****] [**42***] [-----ab] [..ab...]
+[0000042] [0000042] [42#####]
+</code></pre>
+<p><code>{n:*&gt;7}</code> fills with stars on the left, <code>{s:-&gt;7}</code> with hyphens, and <code>{s:.^7}</code> centres <code>ab</code> between dots. <code>{n:0&gt;7}</code> and <code>{n:07}</code> give the same result, because <code>0</code> in front of the width means “pad with zeros”, and <code>{n:#&lt;7}</code> pads on the right with <code>#</code>. The <code>0</code> flag is only for numbers: asking for it on a string is an error (section on spec errors below).</p>
+<h4 id="signs-and-zero-padding"><a class="header" href="#signs-and-zero-padding">Signs and zero padding</a></h4>
+<p>By default only negative numbers show a sign. <code>+</code> shows it always, and a space leaves room for it. With the zero flag, or with the alignment <code>=</code>, the padding goes between the sign and the digits, which is how you write <code>-0042</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 42
+   let m = -42
+   println(f"[{n:+}] [{m:+}] [{n: }] [{m: }] [{n:-}]")
+   println(f"[{n:+8}] [{n:=+8}] [{m:08}] [{m:*=8}] [{m:*&gt;8}]")
+   println(f"[{n:+08d}] [{m:&lt;+8}] [{0:+}]")
+}
+</code></pre>
+<pre><code class="language-text">[+42] [-42] [ 42] [-42] [42]
+[     +42] [+     42] [-0000042] [-*****42] [*****-42]
+[+0000042] [-42     ] [+0]
+</code></pre>
+<p><code>{n:+}</code> shows <code>+42</code>, <code>{n: }</code> shows <code> 42</code> so that a column of positive and negative numbers lines up, <code>{m:08}</code> gives <code>-0000042</code>, and <code>{m:*=8}</code> pads with stars between the sign and the digits. <code>{m:*&gt;8}</code> is different: with <code>&gt;</code> the stars go on the left of the whole text, sign included. The <code>+</code> flag also shows <code>+0</code> for zero.</p>
+<h4 id="integer-types"><a class="header" href="#integer-types">Integer types</a></h4>
+<p>Integers can be written in four bases, and <code>#</code> adds the usual prefix. A negative number gets the sign in front of the prefix, never a two’s-complement pattern.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 255
+   println(f"{n:d} {n:x} {n:X} {n:o} {n:b}")
+   println(f"{n:#x} {n:#X} {n:#o} {n:#b}")
+   println(f"{n:08b} {n:#010x} {n:&gt;#8x} {-n:x} {-n:#b}")
+   println(f"{n:f} {n:.1f} {n:e} {n:%}")
+}
+</code></pre>
+<pre><code class="language-text">255 ff FF 377 11111111
+0xff 0XFF 0o377 0b11111111
+11111111 0x000000ff     0xff -ff -0b11111111
+255.000000 255.0 2.550000e+02 25500.000000%
+</code></pre>
+<p><code>{n:x}</code> is <code>ff</code>, <code>{n:X}</code> is <code>FF</code>, <code>{n:o}</code> is <code>377</code>, <code>{n:b}</code> is <code>11111111</code>. <code>#</code> gives <code>0xff</code>, <code>0XFF</code>, <code>0o377</code> and <code>0b11111111</code>. Combined with a zero flag and a width, <code>{n:#010x}</code> writes the whole prefixed number in ten columns, which is the way to print a fixed-width hex constant. <code>{-n:x}</code> is <code>-ff</code>. The float types <code>f</code>, <code>e</code> and <code>%</code> also work on an integer (<code>{n:.1f}</code> is <code>255.0</code>), but a precision with no float type does not.</p>
+<p>The hexadecimal, octal and binary types need an integer that fits in 64 bits. A larger BigInt prints in decimal, and with <code>,</code>, but not in another base.</p>
+<h4 id="float-types"><a class="header" href="#float-types">Float types</a></h4>
+<p><code>f</code> writes a fixed number of digits after the point (six by default), <code>e</code> writes the exponent form (six digits by default), <code>g</code> picks the shorter of the two and drops trailing zeros, and <code>%</code> multiplies by 100, writes it like <code>f</code> and appends a percent sign. Capital <code>E</code> and <code>G</code> use a capital <code>E</code> in the exponent. With no type letter and no precision a float prints as <code>println</code> shows it, the shortest round-trip text; with a precision and no type, <code>g</code> is used.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1234567.891
+   let small = 0.000123456
+   println(f"[{x}] [{x:f}] [{x:.2f}] [{x:.0f}] [{x:12.1f}] [{x:&lt;12.1f}]")
+   println(f"[{x:e}] [{x:.3e}] [{x:E}] [{small:.2e}]")
+   println(f"[{x:g}] [{x:.3g}] [{small:g}] [{small:G}] [{100000.0:g}] [{1000000.0:g}]")
+   println(f"[{0.256:%}] [{0.256:.1%}] [{0.256:.0%}] [{1.5:+.1%}] [{-0.05:8.1%}]")
+   println(f"[{2.5:.0f}] [{3.5:.0f}] [{0.125:.2f}] [{9.99:.1f}]")
+}
+</code></pre>
+<pre><code class="language-text">[1234567.891] [1234567.891000] [1234567.89] [1234568] [   1234567.9] [1234567.9   ]
+[1.234568e+06] [1.235e+06] [1.234568E+06] [1.23e-04]
+[1.23457e+06] [1.23e+06] [0.000123456] [0.000123456] [100000] [1e+06]
+[25.600000%] [25.6%] [26%] [+150.0%] [   -5.0%]
+[2] [4] [0.12] [10.0]
+</code></pre>
+<p>Look at the first line. <code>{x}</code> is the round-trip text, <code>{x:f}</code> has the default six digits, <code>{x:.2f}</code> rounds to two, <code>{x:.0f}</code> drops the point, and the last two give the value a width of twelve, right-aligned and left-aligned. <code>{x:g}</code> keeps six significant digits (<code>1.23457e+06</code>), and <code>{x:.3g}</code> keeps three. In the percent line, <code>{0.256:%}</code> is <code>25.600000%</code>, <code>{0.256:.1%}</code> is <code>25.6%</code> and <code>{0.256:.0%}</code> rounds to <code>26%</code>.</p>
+<p>Rounding follows the C library: <code>{2.5:.0f}</code> is <code>2</code> and <code>{3.5:.0f}</code> is <code>4</code> (halves go to the even digit, after the binary rounding error of the value itself). A value such as <code>0.125</code> is exact in binary, so <code>{0.125:.2f}</code> gives <code>0.12</code>, while <code>{9.99:.1f}</code> carries to <code>10.0</code>.</p>
+<h4 id="thousands-separators"><a class="header" href="#thousands-separators">Thousands separators</a></h4>
+<p>A comma after the width puts a comma between every three digits of the integer part. It works for integers, BigInts and the integer part of a float with a type letter.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(f"[{1234567:,}] [{-1234567:,}] [{123:,}] [{1234.5678:,.2f}]")
+   println(f"[{1234567:15,}] [{1234567:&lt;15,}] [{1234567:015,}] [{1234567:*&gt;15,}]")
+   println(f"[{255:,x}] [{1234567.891:,.1f}] [{0.5:,.1%}]")
+   let big = 2 ** 70
+   println(f"[{big}] [{big:,}] [{big:30}] [{big:+}]")
+}
+</code></pre>
+<pre><code class="language-text">[1,234,567] [-1,234,567] [123] [1,234.57]
+[      1,234,567] [1,234,567      ] [0000001,234,567] [******1,234,567]
+[ff] [1,234,567.9] [50.0%]
+[1180591620717411303424] [1,180,591,620,717,411,303,424] [        1180591620717411303424] [+1180591620717411303424]
+</code></pre>
+<p><code>{1234567:,}</code> is <code>1,234,567</code>, <code>{1234.5678:,.2f}</code> rounds first and then groups. The width counts the commas, and the zero flag pads with zeros that are grouped as well: <code>{1234567:015,}</code> is <code>0000001,234,567</code>. A float printed with no type letter and no precision, such as <code>1e20</code>, prints in its round-trip form, and the comma does not change it. Add <code>f</code> to get grouped digits.</p>
+<h4 id="text-and-other-values"><a class="header" href="#text-and-other-values">Text and other values</a></h4>
+<p>For a string, the precision is a maximum length, the type <code>s</code> is allowed but changes nothing, and alignment and fill work as for numbers. A value that is not a string or a number is shown as <code>println</code> shows it, then padded or cut in the same way.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "hello"
+   println(f"[{s}] [{s:8}] [{s:&gt;8}] [{s:^9}] [{s:*^9}]")
+   println(f"[{s:.3}] [{s:8.3}] [{s:&gt;8.3}] [{s:s}] [{s:&gt;8s}]")
+   println(f"[{true:6}] [{None:&lt;6}] [{None:^8}]")
+   println(f"[{[1, 2]:10}] [{(1, 2):&gt;10}] [{[1, 2]:.4}]")
+}
+</code></pre>
+<pre><code class="language-text">[hello] [hello   ] [   hello] [  hello  ] [**hello**]
+[hel] [hel     ] [     hel] [hello] [   hello]
+[true  ] [None  ] [  None  ]
+[[1, 2]    ] [    (1, 2)] [[1, ]
+</code></pre>
+<p><code>{s:.3}</code> cuts the string to three bytes, <code>{s:8.3}</code> cuts it and then pads it, and <code>{[1, 2]:.4}</code> cuts the text of the list, <code>[1, </code>, after four bytes. The field width counts bytes, not characters, as everything else about strings does (section 3.4.5).</p>
+<h4 id="a-formatted-table"><a class="header" href="#a-formatted-table">A formatted table</a></h4>
+<p>The pieces combine into the one thing that people use format specifications for: aligned columns.</p>
+<pre><code class="language-ymm">define function main(): {
+   let rows = [["apple", 3, 0.5], ["kiwi", 12, 0.25], ["watermelon", 1, 3.0]]
+   println(f"{"item":&lt;12}{"qty":&gt;5}{"price":&gt;8}")
+   for r in rows do: {
+      println(f"{r[0]:&lt;12}{r[1]:&gt;5}{r[2]:&gt;8.2f}")
+   }
+   let total = 3 * 0.5 + 12 * 0.25 + 1 * 3.0
+   println(f"{"total":&lt;12}{"":&gt;5}{total:&gt;8.2f}")
+   println(f"{1234567.891:,.2f} | {0.256:.1%} | {255:#06x} | {42:+d}")
+}
+</code></pre>
+<pre><code class="language-text">item          qty   price
+apple           3    0.50
+kiwi           12    0.25
+watermelon      1    3.00
+total                7.50
+1,234,567.89 | 25.6% | 0x00ff | +42
+</code></pre>
+<p>Each column has a width and an alignment, text on the left and numbers on the right, with the prices rounded to two places. The last line shows grouping, a percentage, a zero-padded prefixed hex number and a forced sign in one line.</p>
+<h4 id="errors-in-a-specification"><a class="header" href="#errors-in-a-specification">Errors in a specification</a></h4>
+<p>A malformed specification is a runtime error, a <code>FormatError</code>, because the specification is data handed to the formatter when the line runs. The message quotes the specification and says what is wrong, and the report points at the real line of the f-string.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(f"{1.5:d}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0025 FormatError]: Invalid format specifier 'd': format code 'd' cannot be used with a float
+ --&gt; fstr15.ymm:2:14  in main()
+  |
+2 |    println(f"{1.5:d}")
+  |              ^
+  = note: FormatError (code -3050200): a format string or format spec is malformed
+
+Program crashed: error code -3050200, process exit status 1
+</code></pre>
+<p>The type letter must suit the value. <code>d</code> is for integers, so a float with <code>d</code> is refused. A letter that suits no value is refused too, and a number type on a string is refused.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(f"{42:q}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0025 FormatError]: Invalid format specifier 'q': format code 'q' cannot be used with an integer
+ --&gt; fstr16.ymm:2:14  in main()
+  |
+2 |    println(f"{42:q}")
+  |              ^
+  = note: FormatError (code -3050200): a format string or format spec is malformed
+
+Program crashed: error code -3050200, process exit status 1
+</code></pre>
+<pre><code class="language-ymm">define function main(): {
+   println(f"{"abc":d}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0025 FormatError]: Invalid format specifier 'd': format code 'd' needs a number, not a string
+ --&gt; fstr17.ymm:2:14  in main()
+  |
+2 |    println(f"{"abc":d}")
+  |              ^
+  = note: FormatError (code -3050200): a format string or format spec is malformed
+
+Program crashed: error code -3050200, process exit status 1
+</code></pre>
+<p>The other mistakes come in a small number of kinds. The program below catches each one with <code>catch FormatError as e</code> (Chapter 11) and prints the message.</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      println(f"{7:.2f}")
+      println(f"{7:.2}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{42:5.2.1}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{"s":+}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{2 ** 70:x}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{1:10000000}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{1:.}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">7.00
+caught: Invalid format specifier '.2': precision is not allowed for integers
+caught: Invalid format specifier '5.2.1': unexpected '1'
+caught: Invalid format specifier '+': sign, '#', '0' and ',' only apply to numbers
+caught: Invalid format specifier 'x': format code 'x' is not supported for integers this large
+caught: Invalid format specifier '10000000': width or precision is too large
+caught: Invalid format specifier '.': a precision needs digits after '.'
+</code></pre>
+<p>In order: a precision on an integer, a specification with something left over after the type, a sign on a string, a hexadecimal type on a BigInt that does not fit in 64 bits, a width above 10000 (a precision above 1000 is refused too), and a point with no digits after it. The zero flag, <code>#</code> and <code>,</code> all belong to numbers, and a string with one of them gives the same “only apply to numbers” message.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "ab"
+   println(f"{s:07}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0025 FormatError]: Invalid format specifier '07': sign, '#', '0' and ',' only apply to numbers
+ --&gt; fstr23.ymm:3:14  in main()
+  |
+3 |    println(f"{s:07}")
+  |              ^
+  = note: FormatError (code -3050200): a format string or format spec is malformed
+
+Program crashed: error code -3050200, process exit status 1
+</code></pre>
+<p>A specification may itself contain <code>{...}</code> fields, so a width, a precision, a fill character or an alignment can come from a variable.</p>
+<pre><code class="language-ymm">define function main(): {
+   let pi = 3.14159265
+   let width = 10
+   let digits = 3
+   println(f"[{pi:{width}.{digits}f}]")
+   println(f"[{pi:&lt;{width}.2f}]")
+   println(f"[{"ab":*^{width}}]")
+   for w in 4..8 do: {
+      println(f"{w:{w}}|")
+   }
+   let fill = "-"
+   println(f"{42:{fill}&gt;8}")
+}
+</code></pre>
+<pre><code class="language-text">[     3.142]
+[3.14      ]
+[****ab****]
+   4|
+    5|
+     6|
+      7|
+------42
+</code></pre>
+<p><code>{pi:{width}.{digits}f}</code> reads the width 10 and the precision 3 from variables, and the fields can sit anywhere inside the specification: <code>{pi:&lt;{width}.2f}</code> takes only the width, <code>{"ab":*^{width}}</code> centres with stars, and in the loop the width of each line is the value being printed. A nested field is replaced by the text of its value before the specification is read, so a value that does not make a valid specification is a <code>FormatError</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let w = "x"
+   try: {
+      println(f"{3.5:{w}.2f}")
+   } catch FormatError as e do: {
+      println(e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">Invalid format specifier 'x.2f': unexpected '.'
+</code></pre>
+<p>The nested field <code>{w}</code> became <code>x</code>, and <code>x.2f</code> is not a specification.</p>
+<h4 id="syntax-errors-in-an-f-string"><a class="header" href="#syntax-errors-in-an-f-string">Syntax errors in an f-string</a></h4>
+<p>Mistakes in the expression part are reported when the file is compiled, with the position of the real line. An empty pair of braces, an expression that is cut short and a brace that is never closed are the common ones.</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 1
+   println(f"value {n}" , f"{}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Empty expression in f-string; put a value inside '{}' or write '{{}}' for literal braces
+ --&gt; fstr4.ymm:3:29
+  |
+3 |    println(f"value {n}" , f"{}")
+  |                             ^
+
+error: could not compile fstr4.ymm (1 error)
+</code></pre>
+<p>An empty <code>{}</code> is an error, and the message tells you the two ways out: put a value in, or double the braces for literal ones. An expression that does not parse is reported with the error the parser would give for the same text outside a string.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("start")
+   let n = 1
+   println(f"a {n + } b")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression
+ --&gt; fstr20.ymm:4:20
+  |
+4 |    println(f"a {n + } b")
+  |                    ^ found the end of the {} field
+
+error: could not compile fstr20.ymm (1 error)
+</code></pre>
+<p>A runtime error inside an f-string, such as a call to a method that does not exist, is reported with the real line and the position of the call.</p>
+<pre><code class="language-ymm">define function main(): {
+   let xs = [1, 2]
+   println(f"{xs.length()}")
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: list() has no method 'length'
+ --&gt; fstr5.ymm:3:18  in main()
+  |
+3 |    println(f"{xs.length()}")
+  |                  ^^^^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p>(There is no <code>length</code> method on lists; the built-in function is <code>length(xs)</code>, as in the first f-string example.)</p>
+<p><strong>Exercise 3-7.</strong> Print the same sentence three times: once with <code>+</code> and <code>string(...)</code>, once with an f-string, and once with <code>println</code> and several arguments. Which is shortest?</p>
+<p><strong>Exercise 3-8.</strong> Write an f-string that contains a conditional expression and a call to your own function.</p>
+<p><strong>Exercise 3-9.</strong> What does <code>println(length("a\nb"), length("a\\nb"))</code> print, and why?</p>
+<p><strong>Exercise 3-10.</strong> Print <code>1234567.891</code> as <code>1,234,567.89</code>, as <code>1.23e+06</code> and as <code>1234568</code>, each with one specification.</p>
+<p><strong>Exercise 3-11.</strong> Write a loop that prints the squares of 1 to 12 in a table with the number right-aligned in a field of three and the square in a field of five, then a line of dashes below the header made with <code>"-" * 8</code>.</p>
+<p><strong>Exercise 3-12.</strong> Print 5 as <code>00101</code> in binary, as <code>0x5</code> and as <code>+5</code>. Which letter and flags did you need?</p>
+<p><strong>Exercise 3-13.</strong> Predict the output of <code>println(f"[{255:#06x}] [{-255:+#x}] [{7.0:&gt;6.1f}] [{"ab":^6}]")</code>, then run it.</p>
+<h3 id="348-collection-literals-preview"><a class="header" href="#348-collection-literals-preview">3.4.8 Collection literals (preview)</a></h3>
+<p>Collections have their own literal syntax. The details are in Chapter 6, but you will see them in this chapter’s examples, so here is the list.</p>
+<pre><code class="language-ymm">define function main(): {
+   println([1, 2, 3], (1, 2, 3), {1, 2, 3})
+   println({"a": 1, "b": 2}, &lt;1, 2, 3&gt;, 0..5)
+   println((1,), (,), [], {}, {,}, &lt;&gt;)
+   println(typeof([1]), typeof((1,)), typeof({1}), typeof({1: 2}), typeof(&lt;1&gt;), typeof(0..2))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3] (1, 2, 3) {1, 2, 3}
+{"a" : 1, "b" : 2} &lt;1, 2, 3&gt; [0..5)
+(1,) () [] {:} {,} &lt;&gt;
+list tuple set dictionary vector range
+</code></pre>
+<p>Round brackets make tuples, square brackets lists, curly brackets sets or dictionaries (a colon between key and value makes it a dictionary), and angle brackets make vectors. The odd-looking forms are the empty ones. <code>{}</code> is an empty dictionary, <code>{,}</code> an empty set, and <code>(,)</code> or <code>()</code> an empty tuple; a one-element tuple needs a trailing comma, <code>(1,)</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(())
+   println(typeof(()), length(()), () === (,))
+}
+</code></pre>
+<pre><code class="language-text">()
+tuple 0 true
+</code></pre>
+<p><code>..</code> builds a range; section 3.12 covers it.</p>
+<p><strong>Exercise 3-14.</strong> Print the type of each of these literals: <code>0xff</code>, <code>0o17</code>, <code>3f</code>, <code>1e3</code>, <code>.5</code>, <code>'a'</code>, <code>5.</code>, <code>{}</code>, <code>{,}</code>, <code>(1,)</code>, <code>()</code>, <code>&lt;1, 2&gt;</code>, <code>1..4</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s3_3.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s3_5.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s3_3.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s3_5.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

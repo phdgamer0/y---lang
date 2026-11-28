@@ -1,0 +1,523 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.2 The layout of a .yb file - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="152-the-layout-of-a-yb-file"><a class="header" href="#152-the-layout-of-a-yb-file">15.2 The layout of a <code>.yb</code> file</a></h2>
+<h3 id="1521-the-directives"><a class="header" href="#1521-the-directives">15.2.1 The directives</a></h3>
+<p>A <code>.yb</code> file is a sequence of lines. Each line is either blank, a <strong>directive</strong> (it starts with a dot), a constant line, an instruction line, or a parameter line. Leading spaces never matter: the indentation in the files above is only for the reader. The next table lists every directive the loader knows and what it expects.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Directive</th><th>Where</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.version N</code></td><td>header</td><td>The format version. Must be 1 in this release. Must come first.</td></tr>
+<tr><td><code>.source "path" size hash</code></td><td>header</td><td>The source the program came from. Optional.</td></tr>
+<tr><td><code>.function N</code></td><td>top level</td><td>Starts the description of function number N. Numbers are chosen freely but must be unique.</td></tr>
+<tr><td><code>.name "text"</code></td><td>in a function</td><td>The function’s name.</td></tr>
+<tr><td><code>.params N</code></td><td>in a function</td><td>The number of parameters. N parameter lines follow, each with its own <code>.default</code>.</td></tr>
+<tr><td><code>.type SPEC</code></td><td>after a parameter line</td><td>The declared type spec of that parameter, for example <code>list()[int()]</code>. Optional.</td></tr>
+<tr><td><code>.default</code></td><td>after each parameter</td><td>Introduces the chunk that computes the parameter’s default value: either a <code>.nullchunk</code> (no default) or a whole chunk.</td></tr>
+<tr><td><code>.returnType N</code></td><td>in a function</td><td>The declared return type as a number.</td></tr>
+<tr><td><code>.returnSpec SPEC</code></td><td>in a function</td><td>The declared return spec, if it is more than a plain type. Optional.</td></tr>
+<tr><td><code>.returnsConst N</code></td><td>in a function</td><td>1 if the function returns a const value.</td></tr>
+<tr><td><code>.isCached N</code></td><td>in a function</td><td>1 for a <code>cached</code> function.</td></tr>
+<tr><td><code>.returnsRef N</code></td><td>in a function</td><td>1 if the function returns a reference.</td></tr>
+<tr><td><code>.retChunks N</code></td><td>in a function</td><td>The number of default-return chunks (0 or 1 in practice). Each is introduced by <code>.retchunk</code>.</td></tr>
+<tr><td><code>.body</code></td><td>in a function</td><td>Introduces the function’s code chunk.</td></tr>
+<tr><td><code>.main</code></td><td>top level</td><td>Introduces the main chunk.</td></tr>
+<tr><td><code>.typespec SPEC</code></td><td>in a chunk, before <code>.const</code></td><td>One declared type used by a <code>CHECK_TYPE</code> instruction of this chunk. The order matters.</td></tr>
+<tr><td><code>.const</code></td><td>in a chunk</td><td>Introduces the constant list.</td></tr>
+<tr><td><code>.code</code></td><td>in a chunk</td><td>Introduces the instruction list.</td></tr>
+<tr><td><code>.endchunk</code></td><td>in a chunk</td><td>Ends the chunk.</td></tr>
+<tr><td><code>.nullchunk</code></td><td>where a chunk is expected</td><td>“There is no chunk here.”</td></tr>
+</tbody>
+</table>
+</div>
+<p>The loader is not strict about the order of the header lines of a function. It reads them in a loop and recognises each by its first word, so <code>.returnType</code> could come before <code>.name</code>. It does insist on three things. The parameter lines must follow <code>.params</code> immediately, each one followed (after an optional <code>.type</code> line) by its <code>.default</code> and the chunk or <code>.nullchunk</code> after it. The <code>.body</code> directive must come last in the function, because it reads the chunk and then leaves the function. And every function needs a body. A function with no <code>.body</code> line makes the loader keep reading header lines until the end of the file, so the main chunk is swallowed and the loader reports <code>no code in file</code>; a function whose body is <code>.nullchunk</code> is refused with <code>corrupt bytecode: function 'main' has no code</code>. A header line that is missing is not an error; the field simply keeps its default (no parameters, no declared return type, not cached, not const).</p>
+<p>That leniency is what made the very short functions in section 15.1 possible. The hand-written files in this chapter write only <code>.name</code>, <code>.params</code> and <code>.body</code>.</p>
+<h3 id="1522-the-parameter-line"><a class="header" href="#1522-the-parameter-line">15.2.2 The parameter line</a></h3>
+<p>Each parameter is one line of a name and five numbers.</p>
+<pre><code class="language-text">"xs" 0 6 0 0 0
+</code></pre>
+<p>The numbers are, in order: the copy mode, the declared type, the const flag, the variadic flag and the keyword-arguments flag.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Number</th><th>Values</th></tr>
+</thead>
+<tbody>
+<tr><td>copy mode</td><td>0 = shallow copy (the default for a plain parameter), 1 = deep copy (<code>$x</code>), 2 = reference (<code>@x</code>)</td></tr>
+<tr><td>type</td><td>0 means no type was declared; otherwise the type code from the next table</td></tr>
+<tr><td>const</td><td>1 for a <code>const</code> parameter</td></tr>
+<tr><td>variadic</td><td>1 for <code>*args</code></td></tr>
+<tr><td>keyword arguments</td><td>1 for <code>**kwargs</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The type codes are the positions of the types in the VM’s internal list. The same numbers appear in <code>.returnType</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Code</th><th>Type</th><th>Code</th><th>Type</th><th>Code</th><th>Type</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>none declared</td><td>9</td><td>slice</td><td>17</td><td>function</td></tr>
+<tr><td>1</td><td><code>None</code></td><td>10</td><td>BigInt</td><td>18</td><td>native function</td></tr>
+<tr><td>2</td><td><code>int()</code></td><td>11</td><td>reference</td><td>19</td><td>file</td></tr>
+<tr><td>3</td><td><code>float()</code></td><td>12</td><td>paired (key and value)</td><td>20</td><td>overload set</td></tr>
+<tr><td>4</td><td><code>string()</code></td><td>13</td><td>super</td><td>21</td><td>omit marker</td></tr>
+<tr><td>5</td><td><code>bool()</code></td><td>14</td><td>range</td><td>22</td><td>error</td></tr>
+<tr><td>6</td><td><code>list()</code></td><td>15</td><td>tuple</td><td>23</td><td>class</td></tr>
+<tr><td>7</td><td><code>vector()</code></td><td>16</td><td>set</td><td>24</td><td>instance</td></tr>
+<tr><td>8</td><td><code>dict()</code></td><td></td><td></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The earlier listings show examples: in <code>typed</code> from the next listing, the parameter <code>xs: list()[int()]</code> has type code 6 and the parameter <code>n: int() = 3</code> has type code 2, and the function’s return type is 2.</p>
+<pre><code class="language-ymm">define function typed(xs: list()[int()], n: int() = 3) -&gt; int(): {
+    return length(xs) + n
+}
+
+define function main(): {
+    println(typed([1, 2], 4), typed([5]))
+}
+</code></pre>
+<pre><code class="language-bash">ymm -c -h typed_fn.ymm
+</code></pre>
+<pre><code class="language-text">Successfully compiled to typed_fn.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "typed"
+  .params 2
+    "xs" 0 6 0 0 0
+    .type list()[int()]
+    .default
+      .nullchunk
+    "n" 0 2 0 0 0
+    .default
+      .const
+      0 : INT 3
+      .code
+      0000  CONSTANT 0 @1:53
+      0002  RETURN @1:1
+      .endchunk
+  .returnType 2
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    0 : STR "length"
+    .code
+    0000  GET_LOCAL 0 @2:19
+    0002  GET_VAR 0 @2:12  ; length
+    0004  CALL 1 @2:12
+    0006  GET_LOCAL 1 @2:25
+    0008  ADD @2:23
+    0009  RETURN @2:5
+    0010  NOTYPE @1:1
+    0011  RETURN @1:1
+</code></pre>
+<p>Look at the second parameter, <code>n</code>. It has a default, and the default is not a value but a tiny chunk: one constant (<code>INT 3</code>) and two instructions that push it and return it. When a call omits the argument, the VM runs this chunk and uses the result. The chunk sees the parameters that come before it as its own first stack slots, which is how a default can refer to an earlier parameter. The first parameter has no default, so its <code>.default</code> line is followed by <code>.nullchunk</code>. The <code>.type list()[int()]</code> line carries the full spec, because the type code alone says only “list”.</p>
+<h3 id="1523-the-constants"><a class="header" href="#1523-the-constants">15.2.3 The constants</a></h3>
+<p>A constant line has the form <code>INDEX : TAG payload</code>. The index is for the reader; the loader ignores the number and appends each constant to the list in the order it meets them. The list is numbered from 0, and instructions refer to constants by position. If you insert a constant in the middle of a list and give it the right-looking number, you will not get what you want: it still takes the position of its line. Keep the numbering honest and add new constants at the end.</p>
+<p>The loader reads every payload as a sequence of space-separated words. A word that begins with a double quote runs to the matching closing quote and may hold spaces. Inside a string, <code>\n</code>, <code>\r</code>, <code>\t</code>, <code>\\</code> and <code>\"</code> mean what they mean in source code. Any other backslash sequence is the character after the backslash. This table lists every tag.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Tag</th><th>Payload</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>INT</code></td><td>a whole number</td><td>an integer. A number outside the 64-bit range is refused.</td></tr>
+<tr><td><code>FLOAT</code></td><td>a decimal number, or <code>inf</code>, <code>-inf</code>, <code>nan</code></td><td>a float. The writer prints 17 significant digits, enough to read back the exact same number.</td></tr>
+<tr><td><code>BOOL</code></td><td><code>true</code> or <code>false</code></td><td>a boolean. Anything other than <code>true</code> reads as false.</td></tr>
+<tr><td><code>STR</code></td><td>a quoted string</td><td>a string</td></tr>
+<tr><td><code>BIG</code></td><td>decimal digits</td><td>a BigInt (an integer too large for 64 bits)</td></tr>
+<tr><td><code>NONE</code></td><td>none</td><td><code>None</code></td></tr>
+<tr><td><code>NOTY</code></td><td>none</td><td><code>NoType</code>, the “no value” marker</td></tr>
+<tr><td><code>OMIT</code></td><td>none</td><td>the omit marker used for skipped arguments</td></tr>
+<tr><td><code>FUNC</code></td><td>a function number</td><td>the function with that number</td></tr>
+<tr><td><code>LIST</code></td><td>a count, then that many values</td><td>a list</td></tr>
+<tr><td><code>TUPLE</code></td><td>a count, then that many values</td><td>a tuple</td></tr>
+<tr><td><code>VEC</code></td><td>a count, then that many values</td><td>a vector</td></tr>
+<tr><td><code>SET</code></td><td>a count, then that many values</td><td>a set</td></tr>
+<tr><td><code>DICT</code></td><td>a count, then that many values</td><td>a dictionary: the values alternate key, value, key, value, and the count is the number of values, so twice the number of entries</td></tr>
+</tbody>
+</table>
+</div>
+<p>Values inside a <code>LIST</code>, <code>TUPLE</code>, <code>VEC</code>, <code>SET</code> or <code>DICT</code> are written the same way, tag first, and may nest. A program that holds every tag, run by hand, shows what each one becomes.</p>
+<pre><code class="language-text">.version 1
+
+.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT -42
+    1 : FLOAT 2.5
+    2 : BOOL true
+    3 : STR "tab\there \"quoted\" ; not a comment"
+    4 : BIG 123456789012345678901234567890
+    5 : NONE
+    6 : LIST 3 INT 1 STR "two" LIST 1 FLOAT 3
+    7 : TUPLE 2 INT 1 INT 2
+    8 : VEC 3 INT 1 INT 2 FLOAT 3.5
+    9 : SET 2 INT 7 INT 8
+    10 : DICT 4 STR "k" INT 5 STR "j" LIST 2 INT 1 INT 2
+    11 : STR "println"
+</code></pre>
+<p>The numbers are a negative integer, a float, a boolean, a string that holds a tab escape, quotation marks and a semicolon, a BigInt, <code>None</code>, a list that contains a nested list, a tuple, a vector, a set and a dictionary with two entries (so <code>DICT 4</code>). The rest of the file prints the constants with <code>println</code>. Here is the complete file, then its output.</p>
+<pre><code class="language-text">    12 : FLOAT inf
+    .code
+    0000  CONSTANT 0
+    0002  CONSTANT 1
+    0004  CONSTANT 2
+    0006  CONSTANT 3
+    0008  CONSTANT 4
+    0010  CONSTANT 5
+    0012  GET_VAR 11
+    0014  CALL 6
+    0016  POP
+    0017  CONSTANT 6
+    0019  CONSTANT 7
+    0021  CONSTANT 8
+    0023  CONSTANT 9
+    0025  CONSTANT 10
+    0027  CONSTANT 12
+    0029  GET_VAR 11
+    0031  CALL 6
+    0033  POP
+    0034  NOTYPE
+    0035  RETURN
+    .endchunk
+
+.main
+  .const
+  0 : FUNC 0
+  1 : STR "main"
+  .code
+  0000  CONSTANT 0
+  0002  DEFINE_VAR 1 0
+  0005  NOTYPE
+  0006  RETURN
+  .endchunk
+</code></pre>
+<pre><code class="language-bash">ymm consts.yb
+</code></pre>
+<pre><code class="language-text">-42 2.5 true tab	here "quoted" ; not a comment 123456789012345678901234567890 None
+[1, "two", [3.0]] (1, 2) &lt;1, 2, 3.5&gt; {7, 8} {"k" : 5, "j" : [1, 2]} inf
+</code></pre>
+<p>Four things in that output are worth noticing. The semicolon inside the string was not taken for a comment. The <code>FLOAT 3</code> inside the nested list printed as <code>3.0</code>, because a float is a float whatever the digits look like. The set printed in a different order from the one in the file, because a set has no order. And the dictionary has both of its entries because its count was 4. A common slip is to write <code>DICT 2</code> for a two-entry dictionary. The loader then reads only the first key and value, and the other two words are never looked at, so the second entry silently disappears. Section 15.11 lists this among the common mistakes.</p>
+<p>The compiler itself uses only some of these tags. <code>INT</code>, <code>FLOAT</code>, <code>STR</code>, <code>BIG</code>, <code>BOOL</code> and <code>FUNC</code> appear in compiled files. A list, tuple or dictionary written in source is built at run time by the instructions <code>BUILD_LIST</code>, <code>BUILD_TUPLE</code> and <code>BUILD_DICT</code> (section 15.5), not stored as a constant. The collection tags, <code>NOTY</code> and <code>OMIT</code> exist so that every kind of value the VM can hold in a constant pool can be saved and loaded again.</p>
+<p>One more rule about the pool: instructions that need a name (<code>GET_VAR</code>, <code>DEFINE_VAR</code>, <code>GET_PROPERTY</code> and several others) take the index of a <code>STR</code> constant. The text format does not have a separate table of names. The name <code>println</code> is a string constant like any other, and each chunk keeps its own copy. That is why <code>println</code> is in the constant list of every function that calls it.</p>
+<h3 id="1524-functions-the-main-chunk-and-the-null-chunk"><a class="header" href="#1524-functions-the-main-chunk-and-the-null-chunk">15.2.4 Functions, the main chunk and the null chunk</a></h3>
+<p>The blocks appear in this order in a compiled file: first the <code>.function</code> blocks, numbered from 0 in the order in which a depth-first walk over the constants of the main chunk meets them, then <code>.main</code>. Methods of a class are functions like any other. The compiler writes them as ordinary <code>.function</code> blocks, and the class is assembled at run time by the main chunk (section 15.5.8). Their name is the method’s name, with no mention of the class.</p>
+<p>A function body is a chunk. A chunk has up to four parts, always in this order: zero or more <code>.typespec</code> lines, <code>.const</code>, <code>.code</code>, and <code>.endchunk</code>. A chunk that has constants needs its <code>.const</code> line before them. Without it the constant lines are skipped without a message (they are neither directives nor inside a section), and the first instruction that uses a constant is refused by the verifier as having an index out of range. A chunk with no constants may have an empty <code>.const</code> or no <code>.const</code> line at all. The hand-written <code>larger</code> function of section 15.8 has an empty one.</p>
+<p><code>.nullchunk</code> stands where a whole chunk is allowed to be absent: after a parameter’s <code>.default</code>, in <code>.body</code> (but a function without code is refused later) and in <code>.retchunk</code>. It is an error in the middle of a chunk, because the rest of the chunk would then be read as something else; the loader reports it as a corrupt file.</p>
+<p>A <strong>default-return chunk</strong> holds the value that a function returns when its code runs off the end. It exists for declarations like <code>-&gt; int(-1)</code> (Chapter 8). The next program shows both a default-return chunk and how the body looks.</p>
+<pre><code class="language-ymm">define function find(xs, target) -&gt; int(-1): {
+    for i in 0...length(xs) - 1 do: {
+        if xs[i] === target: return i
+    }
+}
+
+define function main(): {
+    println(find([5, 6, 7], 6), find([5, 6, 7], 9))
+}
+</code></pre>
+<pre><code class="language-bash">ymm deflt.ymm
+ymm -c -h deflt.ymm
+</code></pre>
+<pre><code class="language-text">1 -1
+Successfully compiled to deflt.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "find"
+  .params 2
+    "xs" 0 0 0 0 0
+    .default
+      .nullchunk
+    "target" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 2
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 1
+    .retchunk
+      .const
+      0 : INT -1
+      .code
+      0000  CONSTANT 0 @1:41
+      0002  RETURN @1:1
+      .endchunk
+  .body
+    .const
+    0 : INT 0
+    1 : STR "length"
+    2 : INT 1
+    .code
+    0000  CONSTANT 0 @2:14
+    0002  GET_LOCAL 0 @2:25
+    0004  GET_VAR 1 @2:18  ; length
+    0006  CALL 1 @2:18
+    0008  CONSTANT 2 @2:31
+    0010  SUB @2:29
+    0011  CONSTANT 2 @2:14
+    0013  BUILD_RANGE 3 @2:14
+    0015  TO_STREAM @2:5
+    0016  CONSTANT 0 @2:5
+    0018  FOR_ITER 0 24 1 0 0 @2:5
+    0024  GET_LOCAL 0 @3:12
+    0026  GET_LOCAL 4 @3:15
+    0028  GET_INDEX @3:14
+    0029  GET_LOCAL 1 @3:22
+    0031  STRICT_EQ @3:18
+    0032  POP_JUMP_IF_FALSE 0 6 @3:9  ; -&gt; 41
+    0035  GET_LOCAL 4 @3:37
+    0037  RETURN @3:30
+    0038  JUMP 0 0 @3:9  ; -&gt; 41
+    0041  POP @2:5
+    0042  LOOP 0 27 @2:5  ; -&gt; 18
+    0045  POP @2:5
+    0046  POP @2:5
+    0047  NOTYPE @1:1
+    0048  RETURN @1:1
+</code></pre>
+<p>The header line <code>.retChunks 1</code> is followed by <code>.retchunk</code> and a chunk of its own: push <code>-1</code>, return. The body’s last two instructions, <code>NOTYPE</code> and <code>RETURN</code>, make the function return the marker “no value”, and the VM turns that marker into the result of the default-return chunk. A function without a declared default returns <code>None</code> in the same way. That is the whole mechanism of “falling off the end”.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-4. Which line of a <code>.yb</code> file tells the loader a parameter is a reference parameter (<code>@n</code>)? Compile <code>define function bump(@n): { n += 1 }</code> and find it.</p>
+<p>Exercise 15-5. Write a <code>.const</code> list that contains the list <code>[1, [2, 3]]</code> and the string <code>a;b</code>. Do not run it yet; write the two lines, then check them against the rules above.</p>
+<p>Exercise 15-6. Why does <code>println</code> appear in the constant list of every function that calls it, and not once in a shared table?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

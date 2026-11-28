@@ -1,0 +1,747 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>5.6 References with @ - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="56-references-with-"><a class="header" href="#56-references-with-">5.6 References with <code>@</code></a></h2>
+<p>A reference is a second name for something that already exists. After <code>let r = @x</code>, the names <code>r</code> and <code>x</code> stand for the same storage. Read <code>r</code> and you read <code>x</code>; assign to <code>r</code> and you assign to <code>x</code>. Nothing is copied, no matter how large <code>x</code> is.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   let r = @x
+
+   println(x, r)
+
+   r = 10
+   println(x, r)
+
+   x += 1
+   println(x, r)
+
+   r *= 2
+   println(x, r)
+}
+</code></pre>
+<pre><code class="language-text">5 5
+10 10
+11 11
+22 22
+</code></pre>
+<p>Everything that you do to <code>r</code> is done to <code>x</code>, including compound assignment, and the other way round. This is the same relationship that a C++ <code>int &amp;r = x;</code> has, and the same as <code>*p</code> for a C pointer <code>p = &amp;x</code>, with one difference you will notice quickly: there is no <code>*</code> to write. The language dereferences for you. Wherever a reference appears in an expression, you get the value it refers to, so <code>r + 1</code> is <code>x + 1</code> and <code>println(r)</code> prints the number, not an address.</p>
+<h3 id="561-writing-through-a-reference"><a class="header" href="#561-writing-through-a-reference">5.6.1 Writing through a reference</a></h3>
+<p>The <code>=</code> sign in <code>r = 10</code> does not rebind <code>r</code> to something new. It stores into the thing <code>r</code> refers to. Methods work the same way: a reference to a list can be used wherever the list is used.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let r = @l
+
+   r.append(4)
+   println(l)
+
+   r[0] = 100
+   println(l)
+
+   l.pop()
+   println(r)
+
+   r = [7, 8]
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, 4]
+[100, 2, 3, 4]
+[100, 2, 3]
+[7, 8]
+</code></pre>
+<p>The last assignment is the interesting one. <code>r = [7, 8]</code> replaced the contents of the variable <code>l</code>, because <code>r</code> is <code>l</code>. If you were expecting <code>r</code> to become a name for the new list and <code>l</code> to keep its list, that is the C++ reference trap, and it works the same way in C++: a reference cannot be re-seated by assignment. (y– has a different way to re-seat a reference; see 5.6.3.)</p>
+<h3 id="562-copying-a-value-out-of-a-reference"><a class="header" href="#562-copying-a-value-out-of-a-reference">5.6.2 Copying a value out of a reference</a></h3>
+<p>A reference is not contagious. When you use a reference as the source in a plain <code>let</code>, you get a shallow copy of the thing it refers to, the same as if you had used the variable’s own name. The new variable is an ordinary variable.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1
+   let r = @x
+
+   let y = r
+   y = 9
+   println(x, y)
+
+   let z = r + 1
+   println(z)
+
+   let s = "str"
+   let rs = @s
+   rs += "ing"
+   println(s)
+   println(rs)
+}
+</code></pre>
+<pre><code class="language-text">1 9
+2
+string
+string
+</code></pre>
+<p><code>y = 9</code> changed only <code>y</code>; <code>x</code> is still 1. And <code>rs += "ing"</code> changed <code>s</code>, because <code>rs</code> and <code>s</code> are one string variable. This is the way to get a copy from a reference: leave the mark off.</p>
+<p>If you need a <em>reference</em> from a reference, add the mark again:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   let r = @x
+   let rr = @r
+
+   rr = 6
+   println(x, r, rr)
+}
+</code></pre>
+<pre><code class="language-text">6 6 6
+</code></pre>
+<p>A reference to a reference is a reference to the original; there is no chain of indirections to follow, and no way to end up with a “reference to a reference” as a separate kind of thing.</p>
+<h3 id="563-re-seating-a-reference"><a class="header" href="#563-re-seating-a-reference">5.6.3 Re-seating a reference</a></h3>
+<p>You change which variable a reference names with <code>@</code> on the right-hand side, written as an ordinary assignment: <code>r = @y</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1
+   let y = 10
+   let r = @x
+
+   r = 2
+   println(x, y)
+
+   r = @y
+   r = 20
+   println(x, y)
+}
+</code></pre>
+<pre><code class="language-text">2 10
+2 20
+</code></pre>
+<p>The first <code>r = 2</code> stored 2 into <code>x</code>. The statement <code>r = @y</code> did not change <code>y</code> or <code>x</code>; it made <code>r</code> refer to <code>y</code>. After that, <code>r = 20</code> stored into <code>y</code>. The two forms side by side:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Statement</th><th>What it does when <code>r</code> is a reference</th></tr>
+</thead>
+<tbody>
+<tr><td><code>r = value</code></td><td>stores <code>value</code> into whatever <code>r</code> refers to</td></tr>
+<tr><td><code>r = @other</code></td><td>makes <code>r</code> refer to <code>other</code> from now on</td></tr>
+<tr><td><code>let r = value</code></td><td>declares a new, independent variable named <code>r</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The third row is easy to overlook. A new <code>let</code> with an existing name is a fresh variable: it does not write through the old reference.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1
+   let r = @x
+   let r = 5
+   println(x, r)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0004 redeclared-variable]: 'r' is declared again in the same scope
+ --&gt; ref_let_shadow.ymm:4:8
+  |
+4 |    let r = 5
+  |        ^
+  = help: the second `let` replaces the first; assign with `r = ...` instead, or use another name
+
+warning: ref_let_shadow.ymm (1 warning)
+1 5
+</code></pre>
+<p>The compiler warns about the second <code>let</code>, because it is almost always a slip: assign with <code>r = ...</code> if you meant to store, or use another name.</p>
+<h3 id="564-what-you-can-take-a-reference-to"><a class="header" href="#564-what-you-can-take-a-reference-to">5.6.4 What you can take a reference to</a></h3>
+<p><code>@</code> takes a reference to a <strong>place</strong>: something that holds a value and that you could assign to. Five kinds of place work.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Target</th><th>Example</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>a local or global variable</td><td><code>@count</code></td><td>reference to the variable</td></tr>
+<tr><td>a list element</td><td><code>@items[2]</code></td><td>reference to that slot of that list</td></tr>
+<tr><td>a vector element</td><td><code>@v[0]</code></td><td>reference to that slot of that vector</td></tr>
+<tr><td>an object field</td><td><code>@account.balance</code></td><td>reference to that field of that object</td></tr>
+<tr><td>a dict entry</td><td><code>@d["count"]</code></td><td>reference to that entry of that dict</td></tr>
+</tbody>
+</table>
+</div>
+<p>Taking a reference to a global from inside a function works like any other:</p>
+<pre><code class="language-ymm">let counter = 0
+
+define function bump(@n): { n = n + 1 }
+
+define function main(): {
+   bump(@counter)
+   bump(@counter)
+   println(counter)
+
+   let r = @counter
+   r = 40
+   println(counter)
+}
+</code></pre>
+<pre><code class="language-text">2
+40
+</code></pre>
+<p>Element references name the slot, not the value that is in it. You can use them to update one element of a list:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let first = @l[0]
+   let last = @l[-1]
+
+   first = 7
+   last = 9
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">[7, 2, 9]
+</code></pre>
+<p>Negative indexes count from the end, as they do everywhere else in the language. An index that is out of range is an error at the moment you take the reference, not later when you use it:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let q = @l[7]
+   println(q)
+}
+</code></pre>
+<pre><code class="language-text">error[E0031 IndexError]: List index out of range
+ --&gt; ref_out_of_range.ymm:3:12  in main()
+  |
+3 |    let q = @l[7]
+  |            ^
+  = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+</code></pre>
+<p>A field reference lets you change a part of an object without calling any method:</p>
+<pre><code class="language-ymm">define class Cell: {
+   #public:
+      define function __construct__(): { let self.n = 1  let self.items = [1] }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let c = Cell()
+
+   let n = @c.n
+   n = 50
+   println(c.n)
+
+   let items = @c.items
+   items.append(2)
+   println(c.items)
+}
+</code></pre>
+<pre><code class="language-text">50
+[1, 2]
+</code></pre>
+<p>A dict entry is a place like a list slot. A reference to it reads and writes the entry, and sees changes made through the dict:</p>
+<pre><code class="language-ymm">define function bump(@n): { n = n + 1 }
+
+define function main(): {
+   let d = {"count": 0, "paths": ["/a"]}
+
+   let r = @d["count"]
+   r = 10
+   println(d)
+
+   d["count"] = 20
+   println(r)
+
+   bump(@d["count"])
+   println(d)
+
+   let p = @d["paths"]
+   p.append("/b")
+   println(d)
+}
+</code></pre>
+<pre><code class="language-text">{"count" : 10, "paths" : ["/a"]}
+20
+{"count" : 21, "paths" : ["/a"]}
+{"count" : 21, "paths" : ["/a", "/b"]}
+</code></pre>
+<p>The reference <code>r</code> wrote into the dict (<code>r = 10</code>), and the later <code>d["count"] = 20</code> shows through <code>r</code>. A dict entry can be passed to a function with a reference parameter, as <code>bump(@d["count"])</code> does. The reference <code>p</code> to the entry <code>"paths"</code> is a reference to a list, so <code>p.append</code> changes the list in the dict.</p>
+<p>Like an element reference, an entry reference names a slot of one particular dict. If you give the variable a new dict, the reference still points into the old one. The key must exist when you take the reference, or you get a <code>KeyError</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"count": 2}
+   let r = @d["count"]
+   d = {"count": 50}
+   println(r, d)
+
+   try: { let z = @d["missing"] println(z) } catch KeyError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">2 {"count" : 50}
+Cannot take a reference to a missing dictionary key
+</code></pre>
+<h3 id="565-what-you-cannot-take-a-reference-to"><a class="header" href="#565-what-you-cannot-take-a-reference-to">5.6.5 What you cannot take a reference to</a></h3>
+<p>Two places that look like places are not. A <strong>character of a string</strong> is not a slot either; strings are replaced, never edited. And a <strong>tuple element</strong> is read-only. In both cases the compiler lets the program through, and the run-time system stops it with an <code>OwnershipError</code> that names the type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "hello"
+   let r = @s[0]
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot take reference of this type (string() elements cannot be referenced)
+ --&gt; ref_string_char.ymm:3:12  in main()
+  |
+3 |    let r = @s[0]
+  |            ^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+
+Program crashed: error code -3070000, process exit status 1
+</code></pre>
+<pre><code class="language-ymm">define function main(): {
+   let t = (1, 2)
+   let r = @t[0]
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot take reference of this type (tuple() elements cannot be referenced)
+ --&gt; ref_tuple_element.ymm:3:12  in main()
+  |
+3 |    let r = @t[0]
+  |            ^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+
+Program crashed: error code -3070000, process exit status 1
+</code></pre>
+<p>Values that are not places at all (a literal, the result of an arithmetic expression, the result of a call) are rejected earlier, when the program is compiled, and nothing runs:</p>
+<pre><code class="language-ymm">define function main(): {
+   let y = @5
+   println(y)
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)
+ --&gt; ref_literal.ymm:2:12
+  |
+2 |    let y = @5
+  |            ^
+
+error: could not compile ref_literal.ymm (1 error)
+</code></pre>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   let r = @(x + 1)
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)
+ --&gt; ref_arith.ymm:3:12
+  |
+3 |    let r = @(x + 1)
+  |            ^
+
+error: could not compile ref_arith.ymm (1 error)
+</code></pre>
+<p>The same restriction applies to arguments. A call-site <code>@</code> needs a place:</p>
+<pre><code class="language-ymm">define function inc(@x): { x = x + 1 }
+define function two(): { return 2 }
+
+define function main(): {
+   inc(@two())
+}
+</code></pre>
+<pre><code class="language-text">error[E0029 OwnershipError]: Cannot take reference of non-lvalue (only variables, list/dict elements and properties can be referenced)
+ --&gt; ref_call_result.ymm:5:9
+  |
+5 |    inc(@two())
+  |         ^^^
+
+error: could not compile ref_call_result.ymm (1 error)
+</code></pre>
+<p>In both cases the way out is the same: put the value in a variable first.</p>
+<p>Notice also that using a reference <em>inside</em> an expression is fine. Only the <code>@</code> itself needs a place. <code>@a + 1</code> reads <code>a</code> through the reference and adds one:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = @a + 1
+   println(b)
+   println(-@a)
+   let e = @a === 1
+   let c = @a &lt; 2
+   println(e, c)
+}
+</code></pre>
+<pre><code class="language-text">2
+-1
+true true
+</code></pre>
+<h3 id="566-an-element-reference-pins-the-container-not-the-variable"><a class="header" href="#566-an-element-reference-pins-the-container-not-the-variable">5.6.6 An element reference pins the container, not the variable</a></h3>
+<p>A reference such as <code>@l[0]</code> is made of two parts: the list object, and an index into it. It is not a reference to the variable <code>l</code>. If you give <code>l</code> a new list afterwards, the reference still points into the old list.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let whole = @l
+   let first = @l[0]
+
+   l = [100, 200]
+
+   println(whole)
+   println(first)
+   l.clear()
+   println(first)
+}
+</code></pre>
+<pre><code class="language-text">[100, 200]
+1
+1
+</code></pre>
+<p><code>whole</code> is a reference to the <em>variable</em> <code>l</code>, so it sees the replacement list. <code>first</code> is a reference to slot 0 of the <em>old</em> list, which is still alive because the reference holds it; <code>l.clear()</code> clears the new list and does not touch it. The consequence is that you must think of a reference to an element as “slot i of this list object”, and of a reference to a variable as “this variable”.</p>
+<h3 id="567-lists-of-references"><a class="header" href="#567-lists-of-references">5.6.7 Lists of references</a></h3>
+<p>A list may hold references. Put <code>@</code> in front of each item you add. Reading the list reads through each reference; assigning to a slot <em>replaces</em> the reference in that slot and leaves the original alone.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let rs = [@l[0], @l[1]]
+
+   rs[0] = 10
+   println(l, rs)
+
+   l[1] = 20
+   println(rs)
+
+   let a = 1
+   let b = 2
+   let both = [@a, @b]
+   both[0] = 111
+   println(a, both)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3] [10, 2]
+[10, 20]
+1 [111, 2]
+</code></pre>
+<p>Follow the first print. <code>rs[0] = 10</code> replaced the first slot of <code>rs</code> with the value 10. The slot was a reference, but the assignment overwrote it; <code>l[0]</code> was untouched. The second print shows that the other slot is still a live reference: after <code>l[1] = 20</code>, <code>rs[1]</code> reads 20. This is a more subtle behaviour than most programs need. If you want a list of values, build a list of values. Keep references in lists for a short time, in code where you can see both ends.</p>
+<h3 id="568-references-and-type-locking"><a class="header" href="#568-references-and-type-locking">5.6.8 References and type locking</a></h3>
+<p>A reference follows the rules of the variable it refers to. If the variable is locked to a type with <code>:=</code> (see Chapter 4, Variables, Types and Constness), assigning a value of another type through a reference is the same error as assigning it directly:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a := 1
+   let r = @a
+   r = "text"
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Cannot change type of locked variable via reference: it holds int(), got string()
+ --&gt; ref_type_locked.ymm:4:6  in main()
+  |
+4 |    r = "text"
+  |      ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The same holds for the element type of a typed collection. A reference to an element of a <code>list[int]</code> cannot store a string, whether you take it with <code>@xs[i]</code>, with <code>for @v in xs</code>, or as an <code>@</code> parameter. Each route raises the same <code>TypeError</code> that <code>xs[0] = "s"</code> raises:</p>
+<pre><code class="language-ymm">define function main(): {
+   let xs: list[int] = [1, 2, 3]
+   let r = @xs[0]
+   r = 10
+   println(xs)
+   for @v in xs do: { v = v + 1 }
+   println(xs)
+   r = "s"
+   println(xs)
+}
+</code></pre>
+<pre><code class="language-text">[10, 2, 3]
+[11, 3, 4]
+error[E0017 TypeError]: Cannot put string() into list()[int()]
+ --&gt; ref_typed_elem.ymm:8:6  in main()
+  |
+8 |    r = "s"
+  |      ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>A whole number written through a reference into a <code>list[float]</code> is widened to a float, as in a direct assignment:</p>
+<pre><code class="language-ymm">define function main(): {
+   let xs: list[float] = [1.5, 2.5]
+   let r = @xs[0]
+   r = 2
+   println(xs, typeof(xs[0]))
+}
+</code></pre>
+<pre><code class="language-text">[2.0, 2.5] float
+</code></pre>
+<p>A <code>@</code> reference to an element with a bad index is an <code>IndexError</code> when the index is out of range, even if it is a BigInt that cannot be an index at all (<code>@l[2**70]</code>); a non-integer index (<code>@l[1.5]</code>, <code>@l["a"]</code>) is a <code>TypeError</code>.</p>
+<p>A <code>const</code> variable is covered in section 5.10.</p>
+<h3 id="569-two-names-one-thing-equality-and-printing"><a class="header" href="#569-two-names-one-thing-equality-and-printing">5.6.9 Two names, one thing: equality and printing</a></h3>
+<p>Because a reference is another name, comparing it with its target says that they are equal, and printing a reference prints the value:</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "text"
+   let r = @s
+   println(r == s, r === s)
+   println(r)
+   println(typeof(s), typeof(r))
+   println(typeof(@s))
+}
+</code></pre>
+<pre><code class="language-text">true true
+text
+string string
+Reference
+</code></pre>
+<p><code>typeof</code> reports <code>string</code> for the variable <code>r</code> (the value it holds), but <code>Reference</code> for the expression <code>@s</code>, because at that point you are holding the reference itself and not yet storing it in a variable.</p>
+<h3 id="5610-common-mistakes"><a class="header" href="#5610-common-mistakes">5.6.10 Common mistakes</a></h3>
+<p><strong>Mistake: forgetting the <code>@</code> where the parameter mark does not reach.</strong> A parameter declared <code>@n</code> binds the caller’s variable when you call a top-level function by name, with or without an <code>@</code> at the call. A method call, or a call through a function stored in a variable, does not do that: there, only the <code>@</code> at the call hands over the variable. The program below expects <code>n</code> to change:</p>
+<pre><code class="language-ymm">define class Counter: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function add(@v): { v += 1 }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let c = Counter()
+   let n = 10
+   c.add(n)
+   println(n)
+   c.add(@n)
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">10
+11
+</code></pre>
+<p>No error, and no change from the first call: it received a copy of <code>n</code>. The second call, with <code>@</code>, changed it. Section 5.8 gives the full rule. Write the <code>@</code> at every call and the question never comes up.</p>
+<p><strong>Mistake: expecting <code>r = other</code> to re-seat a reference.</strong> It stores. Use <code>r = @other</code>.</p>
+<p><strong>Mistake: taking a reference to a temporary.</strong> <code>@(a + b)</code> and <code>@f()</code> are compile errors, shown above. Put the value in a variable, then take its reference.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 5-15. Declare <code>let x = 1</code>, <code>let r = @x</code>, <code>let s = @r</code>. Assign through <code>s</code>, and print all three. Then write <code>s = @x</code> and explain, in a sentence, whether it changed anything.</p>
+<p>Exercise 5-16. Take references to the first and last elements of a list, and add <code>10</code> to each in a single <code>for</code> loop over a two-element list of references. (Hint: a list of references, 5.6.7.)</p>
+<p>Exercise 5-17. Predict, then run: <code>let l = [1, 2]</code>, <code>let q = @l[0]</code>, <code>l = [5, 6]</code>, <code>q = 0</code>, <code>println(l)</code>.</p>
+<p>Exercise 5-18. A dict maps <code>"count"</code> to <code>0</code>. Write a function that increments the entry through a reference parameter. Then take a reference to the entry, give the variable a new dict, and predict what the reference reads. Run it.</p>
+<p><strong>A reference cannot be stored in its own target.</strong> <code>x = @x</code> would make <code>x</code> refer to a place inside itself, so it is a RuntimeError, and <code>x</code> keeps its value:</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = [1]
+   try: {
+      x = @x
+   } catch RuntimeError as e do: {
+      println("refused:", e.message)
+   }
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">refused: A reference cannot refer to the place it is stored in
+[1]
+</code></pre>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s5_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s5_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s5_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s5_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

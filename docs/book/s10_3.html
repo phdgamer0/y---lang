@@ -1,0 +1,577 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>10.3 Destructors: destruct - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="103-destructors-__destruct__"><a class="header" href="#103-destructors-__destruct__">10.3 Destructors: <code>__destruct__</code></a></h2>
+<p>A destructor is the hook for cleanup. If an object owns something that must be given back, such as an open file, a lock, a socket or an entry in a registry, its <code>__destruct__</code> is where the code that gives it back belongs. y– calls <code>__destruct__</code> for you, once per object, at the moment the object can no longer be reached, so a class can promise “this is released when you stop using it” without the caller writing a <code>close</code> call.</p>
+<p>The method takes no parameters and its return value is ignored. It is an ordinary method: it may be in any access section, it is inherited, and <code>self</code> is the object that is going away.</p>
+<h3 id="1031-when-the-last-reference-goes"><a class="header" href="#1031-when-the-last-reference-goes">10.3.1 When the last reference goes</a></h3>
+<p>An object is alive while some variable, list element, dict entry or field holds it. When the last holder lets go, the VM runs the destructor straight away, at that line. Letting go means any of: assigning another value to the variable, assigning <code>None</code>, removing the element from its container, or leaving the scope that holds the variable.</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         println("open", name)
+      }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function make(): {
+   let _r = Res("inner")
+   println("leaving make")
+}
+define function main(): {
+   make()
+   println("after make")
+   let _a = Res("a")
+   _a = Res("b")
+   println("reassigned")
+   _a = None
+   println("set to None")
+   let b = Res("c")
+   let _alias = b
+   b = None
+   println("one reference left")
+   _alias = None
+   println("end of main")
+}
+</code></pre>
+<pre><code class="language-text">open inner
+leaving make
+close inner
+after make
+open a
+open b
+close a
+reassigned
+close b
+set to None
+open c
+one reference left
+close c
+end of main
+</code></pre>
+<p>Follow the output. <code>make()</code> created <code>inner</code> and held it in a local, so the destructor ran when <code>make</code> returned, before <code>after make</code> printed. <code>_a = Res("b")</code> replaced the first object, which nothing else held, so <code>close a</code> came out on that very line, and <code>open b</code> came out before it because the new object is built first. Setting <code>_a = None</code> closed <code>b</code>. The last block shows that sharing matters. After <code>let _alias = b</code> two names hold <code>c</code>. Setting <code>b = None</code> removed one holder, and <code>close c</code> did not appear (the output says <code>one reference left</code>). Only <code>_alias = None</code> removed the last holder.</p>
+<p>The names that start with an underscore are there to keep the program free of the <code>unused-variable</code> lint (Chapter 12): the variables are written but never read.</p>
+<h3 id="1032-scope-end-and-its-order"><a class="header" href="#1032-scope-end-and-its-order">10.3.2 Scope end and its order</a></h3>
+<p>When a block ends, every variable declared in it goes out of scope. The objects that only those variables held are destructed, <strong>in the order in which the variables were declared</strong>, oldest first. That is the opposite of C++, which destroys locals in reverse order.</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function work(): {
+   let _first = Res("first")
+   let _second = Res("second")
+   let _third = Res("third")
+   println("work body done")
+}
+define function main(): {
+   work()
+   println("back in main")
+   if length("x") === 1: {
+      let _scoped = Res("in-if")
+      println("inside if")
+   }
+   println("after if")
+   for i in 0...2 do: {
+      let _t = Res("loop " + string(i))
+   }
+   println("after loop")
+}
+</code></pre>
+<pre><code class="language-text">work body done
+close first
+close second
+close third
+back in main
+inside if
+close in-if
+after if
+close loop 0
+close loop 1
+close loop 2
+after loop
+</code></pre>
+<p><code>work</code> declared <code>_first</code>, <code>_second</code> and <code>_third</code>, and they were closed in that order when <code>work</code> returned. The <code>if</code> block ended before <code>after if</code> printed, and each pass of the <code>for</code> loop destructed the object of that pass, because the variable lives for one iteration. The condition <code>length("x") === 1</code> is true; it is written that way only so that the linter does not report a constant condition.</p>
+<p>A function does not have to end normally. When an error unwinds out of a function, the locals of the function are destructed on the way:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function risky(): {
+   let _r = Res("risky")
+   throw ValueError, "failed"
+}
+define function main(): {
+   try: { risky() } catch ValueError as e do: { println("caught", e.message) }
+   println("after")
+   let _o = Res("outer")
+   let _l = [Res("a"), Res("b")]
+   _l.clear()
+   println("cleared")
+   let _t = Res("t")
+   let _u = Res("t2")
+   _t = _u
+   println("replaced")
+}
+</code></pre>
+<pre><code class="language-text">close risky
+caught failed
+after
+close a
+close b
+cleared
+close t
+replaced
+close outer
+close t2
+</code></pre>
+<p>The <code>risky</code> call threw, so <code>close risky</code> came out before the <code>catch</code> block ran. <code>_l.clear()</code> removed both elements at once, so <code>close a</code> and <code>close b</code> printed before <code>cleared</code>. And <code>_t = _u</code> replaced the object in <code>_t</code>, which nothing else held, so <code>close t</code> printed before <code>replaced</code>; the object <code>t2</code> is now held by both <code>_t</code> and <code>_u</code>, and it closes only at the end of the program, together with <code>outer</code>.</p>
+<h3 id="1033-delete"><a class="header" href="#1033-delete">10.3.3 <code>delete</code></a></h3>
+<p><code>delete x</code> runs the destructor of the object <strong>now</strong>, even if other references exist, and then every other reference to it reads <code>NoType</code> (Chapter 4). It is the way to end an object’s life explicitly. It works on a variable, a dict entry (<code>delete d[k]</code>) and a list element (<code>delete xs[i]</code>, which removes the element).</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Res("a")
+   let b = a
+   let c = @a
+   delete a
+   println("after delete")
+   println(a, b, c)
+   let d = {"k": Res("in dict")}
+   delete d["k"]
+   println(d)
+   let xs = [Res("e0"), Res("e1"), Res("e2")]
+   delete xs[1]
+   println(length(xs))
+   let _again = Res("twice")
+   delete _again
+   try: { delete _again } catch Error as e do: { println(e) }
+}
+</code></pre>
+<pre><code class="language-text">close a
+after delete
+NoType NoType NoType
+close in dict
+{:}
+close e1
+2
+close twice
+close e0
+close e2
+</code></pre>
+<p>After <code>delete a</code>, the variable <code>a</code>, its copy <code>b</code> and the reference <code>c</code> all print <code>NoType</code>: they were names for one object, and the object is gone. The destructor of the object in the dict ran at <code>delete d["k"]</code>, and the dict is empty (<code>{:}</code>). <code>delete xs[1]</code> closed <code>e1</code> and shortened the list to two elements. The two remaining elements, <code>e0</code> and <code>e2</code>, were closed at the end of the program. Deleting a name that is already <code>NoType</code> does nothing: the second <code>delete _again</code> printed no error, and <code>twice</code> was closed once.</p>
+<h3 id="1034-cycles-and-the-collector"><a class="header" href="#1034-cycles-and-the-collector">10.3.4 Cycles and the collector</a></h3>
+<p>Two objects that point at each other are never freed by counting references, because each one keeps the other held. y– has a garbage collector that finds such groups once nothing outside the group can reach them, and it runs their destructors. The collector does not run at every line; it runs after a number of allocations. The program below makes a cycle unreachable, and then allocates 60,000 small lists so that the collector has a reason to run:</p>
+<pre><code class="language-ymm">define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): { println("free", self.name, "linked to", self.other.name) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Node("a")
+   let b = Node("b")
+   a.other = b
+   b.other = a
+   a = None
+   b = None
+   println("cycle unreachable, not freed yet")
+   for i in 0...60000 do: { let _t = [i] }
+   println("after churn")
+}
+</code></pre>
+<pre><code class="language-text">cycle unreachable, not freed yet
+free a linked to b
+free b linked to a
+after churn
+</code></pre>
+<p><code>cycle unreachable, not freed yet</code> printed first, because setting the two variables to <code>None</code> leaves the objects holding each other. During the loop the collector found them and ran both destructors, and each destructor still saw its partner whole (<code>linked to b</code>, <code>linked to a</code>): inside a destructor, every field of the object, and every object reachable from it, is still intact. The exact moment is not under your control. If the program never allocates enough, the cycle is collected at the end of the program, which is the next case.</p>
+<h3 id="1035-the-end-of-the-program"><a class="header" href="#1035-the-end-of-the-program">10.3.5 The end of the program</a></h3>
+<p>When the program ends, every object that is still alive is destructed, <strong>oldest first</strong>, locals of <code>main</code> before globals:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(name): { let self.name = name }
+      define function __destruct__(): { println("close", self.name) }
+   #private:
+   #protected:
+}
+let g1 = Res("global 1")
+let g2 = Res("global 2")
+define function main(): {
+   let _x = Res("x")
+   let _y = Res("y")
+   let _items = [Res("item 0"), Res("item 1")]
+   println("end of main")
+}
+</code></pre>
+<pre><code class="language-text">end of main
+close x
+close y
+close item 0
+close item 1
+close global 1
+close global 2
+</code></pre>
+<p>After <code>end of main</code> the locals of <code>main</code> went first, in declaration order (<code>x</code>, <code>y</code>, then the two items of the list), and then the global variables, in the order they were created. A program that must not leave work half done can therefore rely on the destructor even if it returns early or ends without cleaning up. It cannot rely on the order between objects that depend on each other: if one object uses another in its destructor, hold the other in a field, so that it stays alive until the first one is gone.</p>
+<h3 id="1036-errors-in-a-destructor"><a class="header" href="#1036-errors-in-a-destructor">10.3.6 Errors in a destructor</a></h3>
+<p>An error thrown inside <code>__destruct__</code> cannot propagate: the code that triggered the destructor may be a plain assignment far away from the object, and it has not asked for anything. The error is turned into a <strong>Warning</strong>. Unless a <code>catch Warning</code> clause is around, it is printed through the normal report, the program continues, and the destructor is not run again:</p>
+<pre><code class="language-ymm">define class Boom: {
+   #public:
+      define function __construct__(): { let self.id = 1 }
+      define function __destruct__(): { throw ValueError, "cannot close" }
+   #private:
+   #protected:
+}
+define function main(): {
+   let _b = Boom()
+   _b = None
+   println("still running")
+   try: {
+      let _c = Boom()
+      _c = None
+      println("after release")
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   println("done")
+}
+</code></pre>
+<pre><code class="language-text">warning[E0062 Warning]: __destruct__ of Boom failed: ValueError: cannot close
+ --&gt; dtor6.ymm:4:41
+  |
+4 |       define function __destruct__(): { throw ValueError, "cannot close" }
+  |                                         ^^^^^
+
+still running
+after release
+caught: __destruct__ of Boom failed: ValueError: cannot close
+done
+</code></pre>
+<p>The first warning appeared when <code>_b = None</code> released the object; the message names the class, the error type and the message, and the code frame points at the <code>throw</code>. The program continued (<code>still running</code>). The second release happened inside a <code>try</code> block, and this time a <code>catch Warning</code> clause can see it: the block ran to its end (<code>after release</code> printed), and then the clause ran with the warning as its error (<code>caught:</code> and the message). The warning is a value of type <code>Warning</code>; a <code>catch Error</code> would not match it, and with no <code>catch Warning</code> around it the report is printed and the program goes on, as in the first case. If a failure while releasing a resource matters, catch it inside <code>__destruct__</code> and decide there what to do (Chapter 11).</p>
+<h3 id="1037-a-destructor-that-stores-self"><a class="header" href="#1037-a-destructor-that-stores-self">10.3.7 A destructor that stores <code>self</code></a></h3>
+<p>A destructor can make the object reachable again, for example by appending <code>self</code> to a global list. The VM lets that stand and does not destroy the object that the destructor saved. The destructor itself is a one-time event, though: it does not run a second time when the object finally disappears.</p>
+<pre><code class="language-ymm">define class Zombie: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): {
+         println("destruct", self.n)
+         saved.append(self)
+      }
+   #private:
+   #protected:
+}
+let saved = []
+define function main(): {
+   let _z = Zombie(1)
+   _z = None
+   println("saved", length(saved), saved[0].n)
+   saved.clear()
+   println("cleared: the destructor does not run again")
+}
+</code></pre>
+<pre><code class="language-text">destruct 1
+saved 1 1
+cleared: the destructor does not run again
+</code></pre>
+<p>The object was saved by its own destructor, so the list holds it and <code>saved[0].n</code> still reads <code>1</code>. After <code>saved.clear()</code> the object went away for good, and nothing printed <code>destruct 1</code> a second time. Use this only when you mean it; a class that returns itself to a pool should do so from an ordinary method.</p>
+<h3 id="1038-inheritance"><a class="header" href="#1038-inheritance">10.3.8 Inheritance</a></h3>
+<p><code>__destruct__</code> is inherited like any other method. A class that defines its own does <strong>not</strong> also run its parent’s: call <code>super().__destruct__()</code> yourself when the parent has cleanup to do.</p>
+<pre><code class="language-ymm">define class Base: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): { println("Base cleanup", self.n) }
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __destruct__(): {
+         println("Kid cleanup", self.n)
+         super().__destruct__()
+      }
+   #private:
+   #protected:
+}
+define class Quiet: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function main(): {
+   let _k = Kid(1)
+   let _q = Quiet(2)
+   _k = None
+   _q = None
+   println("done")
+}
+</code></pre>
+<pre><code class="language-text">Kid cleanup 1
+Base cleanup 1
+Base cleanup 2
+done
+</code></pre>
+<p><code>Kid</code> cleaned up and then asked <code>Base</code> to do the same, so two lines appear for object 1. <code>Quiet</code> has no destructor of its own and inherited <code>Base</code>’s, which printed <code>Base cleanup 2</code>.</p>
+<h3 id="1039-design-rules"><a class="header" href="#1039-design-rules">10.3.9 Design rules</a></h3>
+<ul>
+<li>Put in <code>__destruct__</code> only what must happen when the object ends, and keep it short. It runs at moments you did not write down: inside an assignment, at the end of a loop pass, while an error unwinds.</li>
+<li>Do not rely on the order in which two independent objects are destructed at program end, except that older objects go first.</li>
+<li>Do not throw out of a destructor on purpose. Catch and handle the error inside it.</li>
+<li>Use <code>delete</code> when the end of the object is a decision of the program, and let the scope decide in every other case.</li>
+<li>A destructor runs once per object. If you give the object a <code>close()</code> method as well, make both safe to call.</li>
+</ul>
+<h3 id="10310-common-mistakes"><a class="header" href="#10310-common-mistakes">10.3.10 Common mistakes</a></h3>
+<p><strong>Assuming the destructor runs on the line where you think the object was last used.</strong> It runs when the last holder lets go. A forgotten alias, a copy in a list or a field of another object keeps the object alive; the destructor then runs later, or at the end of the program.</p>
+<p><strong>Relying on a <code>try</code> to catch a destructor’s error.</strong> The error is a warning that is printed; the <code>try</code> never sees it (Section 10.3.6).</p>
+<p><strong>Expecting reverse order.</strong> Locals are destructed in declaration order, not in the reverse.</p>
+<h3 id="10311-exercises"><a class="header" href="#10311-exercises">10.3.11 Exercises</a></h3>
+<p>Exercise 10-8. Write a class <code>Handle</code> whose constructor prints “open” and whose <code>__destruct__</code> prints “close”. Create three handles in a list and <code>delete</code> them with a <code>for @h in</code> loop. What do the list elements become? Then do the same without <code>delete</code> and without the loop, by calling <code>clear()</code> on the list.</p>
+<p>Exercise 10-9. Make two objects hold each other, set both variables to <code>None</code>, and print a line afterwards. Does the destructor line come before or after it? Add a loop that allocates many lists and see how that changes the order.</p>
+<p>Exercise 10-10. Write a destructor that throws. Run the program, and then move the offending line into a <code>try</code> with a <code>catch Warning</code> clause. What do you see in each case?</p>
+<p>Exercise 10-11. Write a class hierarchy <code>A</code>, <code>B(A)</code>, <code>C(B)</code> where each <code>__destruct__</code> prints its name and calls the parent’s. Predict, then check, the output for one <code>C</code> object.</p>
+<p>Exercise 10-12. Give an object a destructor that appends <code>self</code> to a global list, and print the list length before and after clearing the list.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s10_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s10_4.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s10_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s10_4.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

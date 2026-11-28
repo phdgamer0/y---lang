@@ -1,0 +1,647 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>9.5 Methods - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="95-methods"><a class="header" href="#95-methods">9.5 Methods</a></h2>
+<h3 id="951-defining-and-calling-methods"><a class="header" href="#951-defining-and-calling-methods">9.5.1 Defining and calling methods</a></h3>
+<p>A method is a function defined inside a section of a class. The syntax is the same as for any function (Chapter 8), and the same parameter features work: defaults, types, <code>@</code> and <code>$</code> markers, variadics, keywords, return types. What differs is that every method automatically receives two extra things that you do not declare:</p>
+<ul>
+<li><strong><code>self</code></strong>, the object the method was called on;</li>
+<li><strong><code>obj</code></strong>, the class of that object.</li>
+</ul>
+<p>You call a method with a dot: <code>object.method(arguments)</code>. The interpreter finds the method by looking in the object’s class, then in the classes it inherits from (section 9.8). You will never write <code>self</code> in the parameter list, and you will never pass it yourself. The two names are reserved inside classes: you cannot declare your own variable called <code>self</code> or <code>obj</code>.</p>
+<pre><code class="language-ymm">define class Dice: {
+   #public:
+      define function __construct__(seed): { let self.state = seed }
+      define function roll(): {
+         self.state = (self.state * 1103515245 + 12345) % 2147483648
+         return self.state % 6 + 1
+      }
+      define function roll_many(n): {
+         let out = []
+         for let i = 0 if i &lt; n then i++ do: { out.append(self.roll()) }
+         return out
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let d = Dice(42)
+   println(d.roll_many(8))
+   let e = Dice(42)
+   println(e.roll_many(8))
+}
+</code></pre>
+<pre><code class="language-text">[4, 3, 6, 5, 2, 1, 6, 1]
+[4, 3, 6, 5, 2, 1, 6, 1]
+</code></pre>
+<p>This is a small linear congruential generator (a classic way to make pseudo-random numbers). The object’s whole state is one field, <code>state</code>. <code>roll</code> changes it and returns a number from 1 to 6; <code>roll_many</code> calls <code>self.roll()</code> repeatedly. Two dice built with the same seed give the same sequence, because each carries its own <code>state</code>. That is the main reason to use objects: a function with hidden state that you can have many copies of.</p>
+<p>(For real random numbers, use the Random module of Chapter 13.)</p>
+<h3 id="952-methods-calling-methods"><a class="header" href="#952-methods-calling-methods">9.5.2 Methods calling methods</a></h3>
+<p>A method calls another method of the same object through <code>self</code>, exactly as outside code would call it through a variable: <code>self.roll()</code>. Without the <code>self.</code> the interpreter would look for a global function called <code>roll</code>, and fail.</p>
+<p>Recursion works the same way:</p>
+<pre><code class="language-ymm">define class Acc: {
+   #public:
+      define function __construct__(): { let self.total = 0 }
+      define function add(*nums): {
+         for n in nums do: { self.total += n }
+         return self.total
+      }
+      define function fact(n): {
+         if n &lt;= 1: return 1
+         return n * self.fact(n - 1)
+      }
+      define function describe(label, width = 6, **opts): {
+         return f"{label}:{width}:{opts}"
+      }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Acc()
+   println(a.add(1, 2, 3), a.add(10))
+   println(a.fact(10))
+   println(a.describe("x"))
+   println(a.describe("x", 3, bold = true))
+}
+</code></pre>
+<pre><code class="language-text">6 16
+3628800
+x:6:{:}
+x:3:{"bold" : true}
+</code></pre>
+<p><code>add</code> collects any number of arguments with <code>*nums</code>. <code>describe</code> shows a default (<code>width = 6</code>) and keyword arguments gathered by <code>**opts</code> into a dictionary. (An empty dictionary is displayed as <code>{:}</code> and one with entries as <code>{"bold" : true}</code>; Chapter 6 covers dictionaries.)</p>
+<h3 id="953-chaining-methods-that-return-self"><a class="header" href="#953-chaining-methods-that-return-self">9.5.3 Chaining: methods that return <code>self</code></a></h3>
+<p>If a method has nothing meaningful to return, returning <code>self</code> lets the caller chain calls:</p>
+<pre><code class="language-ymm">define class Builder: {
+   #public:
+      define function __construct__(): { let self.parts = [] }
+      define function add(p): { self.parts.append(p)  return self }
+      define function build(sep = " "): { return self.parts.join(sep) }
+   #protected:
+   #private:
+}
+define function main(): {
+   let b = Builder()
+   b.add("a").add("b").add("c")
+   println(b.build())
+   println(b.build("-"))
+   println(Builder().add("x").add("y").build(", "))
+}
+</code></pre>
+<pre><code class="language-text">a b c
+a-b-c
+x, y
+</code></pre>
+<p><code>b.add("a")</code> returns <code>b</code> itself, so <code>.add("b")</code> is called on the same object. This is the “builder” style: a sequence of configuration steps written as one expression. Returning <code>self</code> does not copy the object. It returns another name for the same object (section 9.7).</p>
+<h3 id="954-self-and-obj-in-detail"><a class="header" href="#954-self-and-obj-in-detail">9.5.4 <code>self</code> and <code>obj</code> in detail</a></h3>
+<p>This small class returns both implicit names, so you can see what they are:</p>
+<pre><code class="language-ymm">define class Who: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+      define function me(): { return self }
+      define function cls(): { return obj }
+   #protected:
+   #private:
+}
+define function main(): {
+   let w = Who()
+   println(typeof(w.me()), typeof(w.cls()))
+   println(w.me() is w)
+   println(w.cls() is Who)
+   println(Who.me())
+}
+</code></pre>
+<pre><code class="language-text">instance class
+true
+true
+None
+</code></pre>
+<p><code>self</code> is an instance, and <code>w.me() is w</code> is true: it is the very object you called the method on, not a copy. <code>obj</code> is a class value: the class of that object. The last line shows what happens when a method is called on the class instead of on an object. There is no object, so <code>self</code> is <code>None</code>. This is the key to what the language calls a “static” method (section 9.5.5).</p>
+<p><strong><code>obj</code> is the class of the actual object.</strong> The method that runs may have been written in a parent class, but <code>obj</code> is always the class of the object it runs for. That is what <code>self</code> is for fields, and <code>obj</code> is for classes:</p>
+<pre><code class="language-ymm">define class Counted: {
+   #public:
+      let count = 0
+      define function __construct__(): { obj.count += 1 }
+      define function kind(): { return obj.__class_name__ }
+   #protected:
+   #private:
+}
+define class Kid: inherits Counted: { #public: #protected: #private: }
+define class Kid2: inherits Counted: { #public: #protected: #private: }
+define function main(): {
+   let a = Counted()
+   let b = Kid()
+   let _c = Kid()
+   let d = Kid2()
+   println(a.kind(), b.kind(), d.kind())
+   println(Counted.count, Kid.count, Kid2.count)
+}
+</code></pre>
+<pre><code class="language-text">Counted Kid Kid2
+1 3 2
+</code></pre>
+<p><code>kind</code> and the constructor are written once, in <code>Counted</code>, and <code>Kid</code> inherits both. Yet <code>b.kind()</code> answers <code>Kid</code>, because <code>b</code> is a <code>Kid</code>: <code>obj</code> followed the object, not the place where the code is written. The same holds inside the inherited constructor, which is why each class has its own <code>count</code> (section 9.3.7 explains the numbers).</p>
+<p>Because <code>obj</code> is a class value, you can call it: <code>obj()</code> creates a new object of the object’s own class. Here is the idea put to work, together with the other things <code>obj</code> gives you: calling a method through <code>obj</code> dispatches to the most specific class, and <code>super()</code> also works when a method is called on the class itself:</p>
+<pre><code class="language-ymm">define class Shape: {
+   #public:
+      define function name(): { return "shape" }
+      define function describe(): { return "I am a " + obj.name() }
+      define function create(): { return obj() }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function name(): { return "circle" }
+      define function describe(): { return super().describe() + "!" }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(Shape().describe())
+   println(Circle().describe())
+   println(Circle.describe())
+   let c = Circle().create()
+   println(c.__class_name__)
+   println(Circle.create().__class_name__)
+}
+</code></pre>
+<pre><code class="language-text">I am a shape
+I am a circle!
+I am a circle!
+Circle
+Circle
+</code></pre>
+<p><code>describe</code> in <code>Shape</code> calls <code>obj.name()</code>, so <code>Circle</code> objects report <code>circle</code> without <code>Shape</code> knowing that <code>Circle</code> exists. In <code>Circle</code>, <code>describe</code> extends the parent’s with <code>super().describe()</code>. <code>Circle.describe()</code> called on the class itself has no <code>self</code>, but <code>obj</code> is <code>Circle</code> and <code>super()</code> still finds <code>Shape</code>’s method, so the call works and prints the same text as the call on an object. <code>create</code> returns a new object of the right class: <code>obj()</code> is <code>Circle()</code> for a circle and <code>Shape()</code> for a shape. (A method that calls <code>obj()</code> this way works only if the constructor takes no required arguments.)</p>
+<p><strong>The parent class.</strong> <code>Cls.__super__</code> is the direct parent of a class (the first parent, for a class with several), and the root of a hierarchy has none:</p>
+<pre><code class="language-ymm">define class A: { #public: #protected: #private: }
+define class B: inherits A: {
+   #public:
+      define function up(): { return obj.__super__ }
+   #protected:
+   #private:
+}
+define class C: inherits B: { #public: #protected: #private: }
+define function main(): {
+   println(B.__super__, C.__super__)
+   println(B().up(), C().up())
+   try: { println(A.__super__) } catch AttributeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">&lt;class 'A'&gt; &lt;class 'B'&gt;
+&lt;class 'A'&gt; &lt;class 'B'&gt;
+Class 'A' has no parent class
+</code></pre>
+<p>Outside a method, <code>C.__super__</code> is <code>B</code>. Inside a method, <code>obj.__super__</code> is the parent of the class of the object the method was called on: <code>up</code> is written in <code>B</code>, so it answers <code>A</code> for a <code>B</code> object and <code>B</code> for a <code>C</code> object. (<code>super()</code> is different: it always starts after the class that wrote the method, section 9.8.2.) Reading <code>__super__</code> of a class with no parent raises an <code>AttributeError</code>.</p>
+<h3 id="955-methods-that-need-no-object"><a class="header" href="#955-methods-that-need-no-object">9.5.5 Methods that need no object</a></h3>
+<p>A method that never touches <code>self</code> can be called on the class itself, without creating an object. It may use <code>obj</code> to reach the class fields:</p>
+<pre><code class="language-ymm">define class Util: {
+   #public:
+      let PI = 3
+      define function area(r): { return obj.PI * r * r }
+      define function twice(x): { return x * 2 }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(Util.area(2))
+   println(Util.twice(21))
+   let u = Util()
+   println(u.area(3))
+}
+</code></pre>
+<pre><code class="language-text">12
+42
+27
+</code></pre>
+<p><code>Util.area(2)</code> is <code>3 * 2 * 2</code>. The same method can also be called on an object: <code>u.area(3)</code>. There is no separate <code>static</code> keyword. Whether a method is “static” depends only on whether it uses <code>self</code>.</p>
+<p>If you call a method that does use <code>self</code> on the class, <code>self</code> is <code>None</code>, and reading a field of <code>None</code> fails. The call stops with an error that names the field. The same program shows what the argument errors of a constructor look like:</p>
+<pre><code class="language-ymm">define class T: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function get(): { return self.v }
+      define function ident(): { return self }
+   #protected:
+   #private:
+}
+define function main(): {
+   println(T.ident())
+   try: { println(T.get()) } catch Error as e do: { println(e.__class_name__, e.message) }
+   try: { let _u = T() } catch MissingArgumentError as e do: { println(e.message) }
+   try: { let _u = T(1, 2) } catch TooManyArgumentsError as e do: { println(e.message, e.code) }
+   try: { let _u = T(1, z = 2) } catch UnknownArgumentError as e do: { println(e.message, e.code) }
+}
+</code></pre>
+<pre><code class="language-text">None
+AttributeError Cannot read property 'v' of None
+Missing required argument 'v'
+Too many arguments: '__construct__' takes 1 but 2 were given -3040200
+Unknown keyword argument 'z' for '__construct__' -3040300
+</code></pre>
+<p><code>T.ident()</code> returns <code>None</code>, as expected. <code>T.get()</code> has no object to take <code>v</code> from, and fails when it tries to read a field of <code>None</code>. Treat any call of an instance method on a class as a bug in your program.</p>
+<p>The last three lines show the three argument errors for a constructor: a missing argument is named, an unknown keyword is named, and for too many arguments the message counts only what you write (<code>takes 1 but 2 were given</code> for a constructor with one parameter called with two arguments). Each has its own error type and code, and all three are kinds of <code>ArgumentError</code>.</p>
+<h3 id="956-bound-methods"><a class="header" href="#956-bound-methods">9.5.6 Bound methods</a></h3>
+<p>Reading a method off an object without calling it gives a <strong>bound method</strong>: a function value that remembers the object it came from, so it can be called later with no object in sight:</p>
+<pre><code class="language-ymm">define class T: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function get(): { return self.v }
+      define function add(n): { self.v += n  return self.v }
+   #protected:
+   #private:
+}
+define function call_it(f): { return f() }
+define function main(): {
+   let t = T(5)
+   let g = t.get
+   let add = t.add
+   println(g(), add(2), g(), t.v)
+   println(call_it(t.get))
+   let u = T(100)
+   let fs = [t.get, u.get]
+   for f in fs do: { println(f()) }
+   let h = T.get
+   try: { println(h()) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">5 7 7 7
+7
+7
+100
+Missing required argument 'self'
+</code></pre>
+<p><code>let g = t.get</code> stores a bound method. Calling <code>g()</code> runs <code>get</code> on <code>t</code>, and the object is the very same one, not a copy: after <code>add(2)</code> has changed <code>t.v</code>, <code>g()</code> reports the new value. A bound method can be passed to another function (<code>call_it(t.get)</code>) or put in a list next to others (<code>fs</code>), which makes it the way to hand “this behaviour of this object” to code that knows nothing about the class. That matters in y–, because there are no closures: a lambda cannot capture a local variable such as <code>t</code> (Chapter 8), but <code>t.get</code> captures <code>t</code>.</p>
+<p>A method read from the <em>class</em>, as in <code>T.get</code>, is a plain function value that expects the object as its first argument: <code>let h = T.get</code> then <code>h(t)</code> runs <code>get</code> on <code>t</code>. Calling <code>T.get()</code> with no object runs the method with no <code>self</code>, which is the mistake described in section 9.5.5.</p>
+<pre><code class="language-ymm">define class T: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function get(): { return self.v }
+      define function twice(k): { return self.v * k }
+   #protected:
+   #private:
+}
+define function main(): {
+   let t = T(7)
+   let g = t.twice
+   println(g(3), t.get)
+   println(typeof(t.get), typeof(T.get))
+   let h = T.get
+   println(h(t))
+   println(T.get)
+}
+</code></pre>
+<pre><code class="language-text">21 &lt;bound method T.get&gt;
+bound method function
+7
+&lt;function get&gt;
+</code></pre>
+<p><code>typeof</code> tells the two apart: a method read off an object is a <code>"bound method"</code>, one read off the class is a <code>"function"</code>. Printing a bound method shows the class and the method name (<code>&lt;bound method T.get&gt;</code>); printing the class’s function shows <code>&lt;function get&gt;</code>. <code>g(3)</code> runs <code>twice</code> on <code>t</code> with 3, and <code>h(t)</code> supplies the object by hand.</p>
+<h3 id="957-overloading-methods-by-type"><a class="header" href="#957-overloading-methods-by-type">9.5.7 Overloading methods by type</a></h3>
+<p>Chapter 8 showed that several functions may share a name when their parameter types differ. Methods can be overloaded the same way, with as many versions as you need, and the call picks the version whose parameters match the arguments (by type and by count):</p>
+<pre><code class="language-ymm">define class Fmt: {
+   #public:
+      define function show(v: int()): { return "int:" + string(v) }
+      define function show(v: string()): { return "string:" + v }
+      define function show(v: float()): { return "float:" + string(v) }
+      define function show(v: list()): { return f"list of {length(v)}" }
+      define function show(v, w): { return "two values" }
+   #protected:
+   #private:
+}
+define function main(): {
+   let f = Fmt()
+   println(f.show(7))
+   println(f.show("seven"))
+   println(f.show(1.5))
+   println(f.show([1, 2, 3]))
+   println(f.show(1, 2))
+   try: { f.show(None) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">int:7
+string:seven
+float:1.5
+list of 3
+two values
+No matching overload found with provided arguments
+</code></pre>
+<p>Calling with a type that no overload accepts throws <code>TypeError</code> with <code>No matching overload found with provided arguments</code>. Overloads give a class several entry points under one name. They are also how operator methods are specialised by operand type; Chapter 10 returns to it. A call that two versions fit equally well is a <code>TypeError</code> reporting an <code>Ambiguous call</code> (Chapter 8).</p>
+<p>Two methods of one class with the same name and the same parameters cannot both exist. The class is refused when it is created, before <code>main</code> runs:</p>
+<pre><code class="language-ymm">define class D: {
+   #public:
+      define function f(x: int()): { return 1 }
+      define function f(y: int()): { return 2 }
+   #protected:
+   #private:
+}
+define function main(): { println(D().f(1)) }
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Method 'f' of 'D' is already defined with the same parameters
+ --&gt; ex126.ymm:1
+  |
+1 | define class D: {
+  | ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p><code>f</code> with <code>x: int()</code> and <code>y: int()</code> has the same signature twice; the parameter names do not matter, only the types and the shape. Names that the language uses for reflection (<code>__parents__</code>, <code>__mro__</code>, <code>__class_name__</code> and the like, Chapter 10) cannot be used as method names either, and the example after this one shows that they are refused as field names as well:</p>
+<pre><code class="language-ymm">define class D: {
+   #public:
+      define function __parents__(): { return 1 }
+   #protected:
+   #private:
+}
+define function main(): { println(1) }
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: '__parents__' is a reserved name (it reads the class's reflection property) and cannot be a method of 'D'
+ --&gt; ex127.ymm:1
+  |
+1 | define class D: {
+  | ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The same names are refused when you try to assign them as fields of an object. The reflection property is read-only; the assignment raises a <code>NameError</code> and the property keeps its value:</p>
+<pre><code class="language-ymm">define class Tag: {
+   #public:
+      define function __construct__(label): { let self.label = label }
+   #protected:
+   #private:
+}
+define function main(): {
+   let t = Tag("x")
+   println(t.__class_name__)
+   try: { t.__class_name__ = "y" } catch NameError as e do: { println(e.message) }
+   try: { t.__mro__ = 5 } catch NameError as e do: { println(e.message) }
+   println(t.__class_name__, t.label)
+}
+</code></pre>
+<pre><code class="language-text">Tag
+'__class_name__' is a reserved name (it reads the reflection property) and cannot be a field of 'Tag'
+'__mro__' is a reserved name (it reads the reflection property) and cannot be a field of 'Tag'
+Tag x
+</code></pre>
+<h3 id="958-methods-that-use-other-objects-of-the-same-class"><a class="header" href="#958-methods-that-use-other-objects-of-the-same-class">9.5.8 Methods that use other objects of the same class</a></h3>
+<p>A method may take another object of its own class and look at its fields. Inside the class this is allowed whatever the field’s access level:</p>
+<pre><code class="language-ymm">define class Money: {
+   #public:
+      define function __construct__(cents): { let protected self.cents = cents }
+      define function plus(other): { return Money(self.cents + other.cents) }
+      define function bigger_than(other): { return self.cents &gt; other.cents }
+      define function text(): { return f"{self.cents // 100}.{self.cents % 100}" }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Money(250)
+   let b = Money(199)
+   println(a.plus(b).text())
+   println(a.bigger_than(b), b.bigger_than(a))
+}
+</code></pre>
+<pre><code class="language-text">4.49
+true false
+</code></pre>
+<p>The field <code>cents</code> is protected (the <code>let protected self.cents</code> syntax is explained in section 9.6.3), so code in <code>main</code> cannot read it, but <code>plus</code> and <code>bigger_than</code>, being methods of <code>Money</code>, read <code>other.cents</code> freely. (The text method prints <code>4.49</code> for 449 cents; for 405 cents it would print <code>4.5</code>, because the example does not pad the cents. Making it right is Exercise 9-17.)</p>
+<h3 id="959-common-mistakes"><a class="header" href="#959-common-mistakes">9.5.9 Common mistakes</a></h3>
+<p><strong>Calling a method without an object.</strong> Writing <code>get()</code> instead of <code>self.get()</code> inside a class looks for a global function named <code>get</code>. If there is none, you get a NameError, like the one for a field in section 9.3.8.</p>
+<p><strong>Expecting a method to change a copy.</strong> Because plain assignment shares objects (section 9.7), <code>let b = a</code> followed by <code>b.bump()</code> changes <code>a</code> too.</p>
+<p><strong>Using the class where an object is needed.</strong> <code>Counter.hit()</code> instead of <code>c.hit()</code>: <code>self</code> is <code>None</code> (see section 9.5.5), and the method fails as soon as it reads a field.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 9-15. Write a class <code>Stopwatch</code> with methods <code>start</code>, <code>lap</code> and <code>total</code>. Keep the state in fields. Make <code>start</code> and <code>lap</code> return <code>self</code> so that calls can be chained.</p>
+<p>Exercise 9-16. Write a class <code>Temperature</code> with a static-style method <code>c_to_f(c)</code> and an instance method <code>fahrenheit()</code> that uses it through <code>obj</code>.</p>
+<p>Exercise 9-17. Fix the <code>text</code> method of <code>Money</code> so that 405 cents prints as <code>4.05</code>. (Hint: build the cents part with a conditional.)</p>
+<p>Exercise 9-18. Add an overloaded method <code>scale</code> to <code>Money</code>, one version for <code>int()</code> and one for <code>float()</code>. What happens if you pass a string?</p>
+<p>Exercise 9-19. Write a class with a method that calls itself recursively (for example, the sum of the digits of a number). Test it with a large argument and see what error you get. (Chapter 8 covers the recursion limit.)</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s9_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s9_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s9_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s9_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

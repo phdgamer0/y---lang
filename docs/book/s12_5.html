@@ -1,0 +1,569 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>12.5 &quot;Did you mean&quot;: how suggestions are chosen - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="125-did-you-mean-how-suggestions-are-chosen"><a class="header" href="#125-did-you-mean-how-suggestions-are-chosen">12.5 “Did you mean”: how suggestions are chosen</a></h2>
+<p>Many reports end with a help line of the form <code>did you mean 'total'?</code>. These come from one small function, so they follow one rule, and knowing the rule tells you when to trust a suggestion and when not to. When the lint knows which name to put in, the report also has a <code>suggestion</code> line with the corrected source line, and <code>ymm fix</code> (12.2.5) applies it. A suggestion line is only written for the lints and syntax errors; a runtime <code>AttributeError</code> or <code>NameError</code> has a help line and nothing that <code>fix</code> could apply, since the program is not edited by a run.</p>
+<p>The function compares the unknown name with a list of candidate names and returns the closest one, if any is close enough. “Closeness” is the <em>edit distance</em>: the smallest number of single-letter edits that turn one word into the other. An edit is one of these four things: insert a letter, delete a letter, replace a letter, or swap two neighbouring letters. Letters are compared without regard to case. The swap counts as a single edit, which is why <code>lenght</code> is one edit away from <code>length</code>.</p>
+<p>Three rules decide whether a candidate is offered.</p>
+<p><strong>The distance must be small enough.</strong> The limit is about one edit for every three letters of the name you wrote. The distance has to be <em>less than</em> the larger of 2 and <code>length / 3 + 1</code> (integer division). That gives this table:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Length of your name</th><th>Largest distance accepted</th></tr>
+</thead>
+<tbody>
+<tr><td>1 letter</td><td>0, so no suggestion is ever made</td></tr>
+<tr><td>2 to 5 letters</td><td>1 edit</td></tr>
+<tr><td>6 to 8 letters</td><td>2 edits</td></tr>
+<tr><td>9 to 11 letters</td><td>3 edits</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>The first letter must agree.</strong> A typo seldom changes the first letter of a word, so a candidate that starts with a different letter is never offered, however near it is in spelling. The case of the letters does not matter (<code>Print</code> and <code>print</code> agree), and the only exception is a swap of the first two letters: <code>tiems</code> can be <code>items</code>, because they differ only by that swap.</p>
+<p><strong>The best candidate wins.</strong> The candidate with the smallest distance is offered. A name that is identical to a candidate is never suggested (there would be nothing to suggest). If two candidates are equally near, the first one the checker looked at wins, and since the candidates come from a hash table, which one that is cannot be predicted.</p>
+<p>Here is a program with seven bad names. The output shows the rules at work:</p>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'items' is never read
+ --&gt; dm1.ymm:3:8
+  |
+3 |    let items = [1]
+  |        ^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_items`
+3 ~    let _items = [1]
+
+warning[W0002 undefined-name]: 'Print' is not defined
+ --&gt; dm1.ymm:4:4
+  |
+4 |    Print(count)
+  |    ^^^^^ not found in this scope
+  = help: did you mean 'print'?
+  = suggestion: rename it to `print`
+4 ~    print(count)
+
+warning[W0002 undefined-name]: 'cont' is not defined
+ --&gt; dm1.ymm:5:12
+  |
+5 |    println(cont, itemz, itms, cnt, cuont)
+  |            ^^^^ not found in this scope
+  = help: did you mean 'count'?
+  = suggestion: rename it to `count`
+5 ~    println(count, itemz, itms, cnt, cuont)
+
+warning[W0002 undefined-name]: 'itemz' is not defined
+ --&gt; dm1.ymm:5:18
+  |
+5 |    println(cont, itemz, itms, cnt, cuont)
+  |                  ^^^^^ not found in this scope
+  = help: did you mean 'items'?
+  = suggestion: rename it to `items`
+5 ~    println(cont, items, itms, cnt, cuont)
+
+warning[W0002 undefined-name]: 'itms' is not defined
+ --&gt; dm1.ymm:5:25
+  |
+5 |    println(cont, itemz, itms, cnt, cuont)
+  |                         ^^^^ not found in this scope
+  = help: did you mean 'items'?
+  = suggestion: rename it to `items`
+5 ~    println(cont, itemz, items, cnt, cuont)
+
+warning[W0002 undefined-name]: 'cnt' is not defined
+ --&gt; dm1.ymm:5:31
+  |
+5 |    println(cont, itemz, itms, cnt, cuont)
+  |                               ^^^ not found in this scope
+  = help: define it with `let cnt = ...` before this line
+
+warning[W0002 undefined-name]: 'cuont' is not defined
+ --&gt; dm1.ymm:5:36
+  |
+5 |    println(cont, itemz, itms, cnt, cuont)
+  |                                    ^^^^^ not found in this scope
+  = help: did you mean 'count'?
+  = suggestion: rename it to `count`
+5 ~    println(cont, itemz, itms, cnt, count)
+
+warning: dm1.ymm (7 warnings)
+error[E0013 NameError]: Undefined variable 'Print'
+ --&gt; dm1.ymm:4:4  in main()
+  |
+4 |    Print(count)
+  |    ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: did you mean 'print'?
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The names <code>cont</code> and <code>cuont</code> both suggest <code>count</code>. <code>itemz</code> and <code>itms</code> suggest <code>items</code>. <code>Print</code> suggests <code>print</code>, because case does not matter. And <code>cnt</code> has no suggestion: it is one edit from <code>int</code> (replace <code>c</code> with <code>i</code>), but the first letters differ, so <code>int</code> is not offered, and it is two edits from <code>count</code>, which is more than a three-letter name allows. The fallback help, “define it with <code>let cnt = ...</code>”, is the honest answer: nothing in the program is close to that name.</p>
+<p>A second program probes the edges of the rules. It defines <code>message</code>, <code>total</code>, <code>items</code> and <code>ab</code>, and then uses ten wrong names:</p>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'mesage' is not defined
+ --&gt; dm2.ymm:7:12
+  |
+7 |    println(mesage, mesagge, msg)
+  |            ^^^^^^ not found in this scope
+  = help: did you mean 'message'?
+  = suggestion: rename it to `message`
+7 ~    println(message, mesagge, msg)
+
+warning[W0002 undefined-name]: 'mesagge' is not defined
+ --&gt; dm2.ymm:7:20
+  |
+7 |    println(mesage, mesagge, msg)
+  |                    ^^^^^^^ not found in this scope
+  = help: did you mean 'message'?
+  = suggestion: rename it to `message`
+7 ~    println(mesage, message, msg)
+
+warning[W0002 undefined-name]: 'msg' is not defined
+ --&gt; dm2.ymm:7:29
+  |
+7 |    println(mesage, mesagge, msg)
+  |                             ^^^ not found in this scope
+  = help: define it with `let msg = ...` before this line
+
+warning[W0002 undefined-name]: 'essage' is not defined
+ --&gt; dm2.ymm:8:12
+  |
+8 |    println(essage, Total, tiems, ttoal)
+  |            ^^^^^^ not found in this scope
+  = help: define it with `let essage = ...` before this line
+
+warning[W0002 undefined-name]: 'Total' is not defined
+ --&gt; dm2.ymm:8:20
+  |
+8 |    println(essage, Total, tiems, ttoal)
+  |                    ^^^^^ not found in this scope
+  = help: did you mean 'total'?
+  = suggestion: rename it to `total`
+8 ~    println(essage, total, tiems, ttoal)
+
+warning[W0002 undefined-name]: 'tiems' is not defined
+ --&gt; dm2.ymm:8:27
+  |
+8 |    println(essage, Total, tiems, ttoal)
+  |                           ^^^^^ not found in this scope
+  = help: did you mean 'items'?
+  = suggestion: rename it to `items`
+8 ~    println(essage, Total, items, ttoal)
+
+warning[W0002 undefined-name]: 'ttoal' is not defined
+ --&gt; dm2.ymm:8:34
+  |
+8 |    println(essage, Total, tiems, ttoal)
+  |                                  ^^^^^ not found in this scope
+  = help: did you mean 'total'?
+  = suggestion: rename it to `total`
+8 ~    println(essage, Total, tiems, total)
+
+warning[W0002 undefined-name]: 'ax' is not defined
+ --&gt; dm2.ymm:9:12
+  |
+9 |    println(ax, q, a)
+  |            ^^ not found in this scope
+  = help: did you mean 'ab'?
+  = suggestion: rename it to `ab`
+9 ~    println(ab, q, a)
+
+warning[W0002 undefined-name]: 'q' is not defined
+ --&gt; dm2.ymm:9:16
+  |
+9 |    println(ax, q, a)
+  |                ^ not found in this scope
+  = help: define it with `let q = ...` before this line
+
+warning[W0002 undefined-name]: 'a' is not defined
+ --&gt; dm2.ymm:9:19
+  |
+9 |    println(ax, q, a)
+  |                   ^ not found in this scope
+  = help: define it with `let a = ...` before this line
+
+warning: dm2.ymm (10 warnings)
+hi 1 [1] 2
+error[E0013 NameError]: Undefined variable 'mesage'
+ --&gt; dm2.ymm:7:12  in main()
+  |
+7 |    println(mesage, mesagge, msg)
+  |            ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let mesage = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>Read the ten reports against the rules. The program crashes at the first bad name, as <code>dm1.ymm</code> did, and the reports before the crash are the point.</p>
+<ul>
+<li><code>mesage</code> and <code>mesagge</code> are each one edit from <code>message</code> (one missing letter, one extra letter; names of six to eight letters allow two edits), and both get the suggestion.</li>
+<li><code>msg</code> is four edits away, which is far too many for a three-letter name.</li>
+<li><code>essage</code> is only one edit from <code>message</code> (a missing first letter), and still gets nothing, because the first letters differ.</li>
+<li><code>Total</code> differs from <code>total</code> only in case, so it is at distance zero, and it is still a different name to <code>ymm</code>. The suggestion is the lower-case one.</li>
+<li><code>tiems</code> is <code>items</code> with its first two letters swapped, the one exception to the first-letter rule.</li>
+<li><code>ttoal</code> is <code>total</code> with two neighbouring letters (<code>to</code>) swapped. A swap is one edit, so it is accepted.</li>
+<li><code>ax</code> is one edit from the two-letter name <code>ab</code>, and two-letter names do get suggestions.</li>
+<li><code>q</code> and <code>a</code> are one letter long, and no suggestion is made for them.</li>
+</ul>
+<h3 id="1251-where-the-candidates-come-from"><a class="header" href="#1251-where-the-candidates-come-from">12.5.1 Where the candidates come from</a></h3>
+<p>The list of candidates depends on who is asking.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Report</th><th>Candidates</th></tr>
+</thead>
+<tbody>
+<tr><td>lint <code>undefined-name</code></td><td>all globals, all built-in names, and the names declared so far in the current function</td></tr>
+<tr><td>lint <code>unknown-error-type</code></td><td>all built-in error type names and all classes defined in the file</td></tr>
+<tr><td>runtime <code>NameError</code></td><td>every name visible in the running scopes</td></tr>
+<tr><td>runtime <code>AttributeError</code> on an instance</td><td>the fields and methods of the object’s class and its ancestors</td></tr>
+<tr><td>runtime <code>AttributeError</code> on a built-in value</td><td>the method names of that type (<code>list</code>, <code>dict</code>, <code>string</code>, …)</td></tr>
+<tr><td><code>AttributeError</code> on a standard module (<code>Math.Sqrtt</code>)</td><td>the members of the module</td></tr>
+<tr><td><code>import Mth</code></td><td>the names of the standard modules</td></tr>
+<tr><td>compile (<code>-c</code>) <code>NameError</code></td><td>globals and the locals of the function being compiled</td></tr>
+<tr><td>a statement that begins with a word that is not a keyword</td><td>the keyword list of 12.3.3</td></tr>
+</tbody>
+</table>
+</div>
+<p>Before the edit distance is tried, the lints for names and for error types look the unknown name up in a short table of <em>foreign names</em>: the names that other languages use for things that y– also has, such as <code>ZeroDivisionError</code> (Python) or <code>IllegalArgumentException</code> (Java). The table is in 12.4.5. A hit in the table wins over edit distance. This is why <code>ZeroDivisionError</code> maps to <code>DivisionByZeroError</code>, which is too far away to be found by spelling.</p>
+<p>For a runtime error on an instance, the suggestion comes from the object itself:</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      define function __construct__(owner): {
+         let self.owner = owner
+         let self.balance = 0
+      }
+      define function deposit(n): {
+         self.balance += n
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let acct = Account("ann")
+   acct.deposit(5)
+   println(acct.balanse)
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: Instance of 'Account' has no attribute 'balanse'
+  --&gt; t01.ymm:16:16  in main()
+   |
+16 |    println(acct.balanse)
+   |                ^
+   = note: AttributeError (code -3020000): an object has no such field or method
+   = help: did you mean 'balance'?
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p><code>balanse</code> is one edit from the field <code>balance</code>. The caret is under the <code>.</code> before the name. Notice how the title names the thing that was asked: <code>Instance of 'Account' has no attribute 'balanse'</code>. Every <code>AttributeError</code> says what type of value was looked at, so you can tell a typo from a wrong assumption about the value. A misspelled method call on an instance gets the same suggestion, with a slightly different title:</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      define function __construct__(owner): {
+         let self.owner = owner
+      }
+      define function deposit(n): {
+         return n
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let acct = Account("ann")
+   println(acct.depsit(5))
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: 'Account' object has no attribute 'depsit'
+  --&gt; z11.ymm:14:16  in main()
+   |
+14 |    println(acct.depsit(5))
+   |                ^
+   = note: AttributeError (code -3020000): an object has no such field or method
+   = help: did you mean 'deposit'?
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p>A misspelled <em>method of a built-in type</em> names the type with its spec, the way you write it in a declaration, and gets a suggestion from the methods of that type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let items = [3, 1, 2]
+   items.apend(4)
+   println(items)
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: list() has no method 'apend'
+ --&gt; d03.ymm:3:10  in main()
+  |
+3 |    items.apend(4)
+  |          ^^^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: did you mean 'append'?
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p>The title is <code>list() has no method 'apend'</code>, and the help is <code>did you mean 'append'?</code>. The same works for strings and dictionaries (<code>string() has no method 'uper'</code>, <code>dict() has no method 'keyz'</code>). Numbers, tuples and the other types have methods too, and a typo is matched against them in the same way (<code>n.clmp(1, 3)</code> on an integer gets <code>did you mean 'clamp'?</code>, and <code>t.frist()</code> on a tuple gets <code>first</code>). When nothing is close, the help points at the documentation of the type, as here for an integer:</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 5
+   println(n.foo())
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: int() has no method 'foo'
+ --&gt; z02.ymm:3:14  in main()
+  |
+3 |    println(n.foo())
+  |              ^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+  = help: see the int/float method list in the docs
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<p><code>n.foo()</code> on the integer <code>n</code> names <code>int()</code>, and since no method of an integer is near <code>foo</code> there is nothing to suggest: the help sends you to the list of methods in the documentation. A boolean has no methods at all, and its help says <code>values of this type have no methods</code>. A method that is close to nothing in the list also gets no suggestion (a tuple or a list called <code>lenght</code> has no similar method: the method that gives the length is the function <code>length(...)</code>). Members of a standard module are suggested in the same way (<code>Math.Sqrtt</code> gets <code>did you mean 'Sqrt'?</code>), and so are the names of the modules themselves:</p>
+<pre><code class="language-ymm">import Mth
+define function main(): {
+   println(1)
+}
+</code></pre>
+<pre><code class="language-text">error[E0041 ModuleNotFoundError]: Unknown module 'Mth'
+ --&gt; d02.ymm:1
+  |
+1 | import Mth
+  | ^^^^^^
+  = note: ModuleNotFoundError (code -3200100): no module with that name or path exists
+  = help: did you mean 'Math'?
+
+Program crashed: error code -3200100, process exit status 1
+</code></pre>
+<p>The error here is a <code>ModuleNotFoundError</code> (Chapter 13), with the offending <code>import</code> underlined, the code in the note, and the suggestion <code>Math</code>.</p>
+<h3 id="1252-when-a-suggestion-is-wrong"><a class="header" href="#1252-when-a-suggestion-is-wrong">12.5.2 When a suggestion is wrong</a></h3>
+<p>There are three typical situations.</p>
+<p><em>The name is real but out of reach.</em> The lint cannot see across the function boundary: inside a nested function, a suggestion is made only from names that function can see. If you meant the variable of the enclosing function, there is no suggestion for it, because the function cannot see it anyway (12.4.2).</p>
+<p><em>The name is right and the suggestion is a coincidence.</em> A short name can be one edit away from an unrelated word that starts with the same letter. Ignore the suggestion and read your code.</p>
+<p><em>There is no suggestion at all.</em> For <code>catch MyCustomError</code> the lint offers nothing, because no error name starts the same way and is near in spelling. A missing suggestion is information too: the thing you meant probably does not exist yet, as with a class you forgot to define.</p>
+<h3 id="exercises-for-125"><a class="header" href="#exercises-for-125">Exercises for 12.5</a></h3>
+<p>Exercise 12-51. Write a variable named <code>message</code> and then refer to it as <code>mesage</code>, <code>mesagge</code>, <code>msg</code> and <code>essage</code>. Which spellings get a suggestion? Compute the distances by hand and check them against the table and the first-letter rule.</p>
+<p>Exercise 12-52. Call a method on an instance of a class you wrote, misspelling the method name by one letter. Is there a suggestion? Do the same with a list method.</p>
+<p>Exercise 12-53. Find a pair of one-letter names and show that no suggestion is ever made for them. Then find a pair of two-letter names that does get one.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s12_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s12_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s12_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s12_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

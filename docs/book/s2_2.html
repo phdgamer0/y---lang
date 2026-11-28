@@ -1,0 +1,665 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>2.2 Program structure - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="22-program-structure"><a class="header" href="#22-program-structure">2.2 Program structure</a></h2>
+<h3 id="221-only-declarations-at-the-top-level"><a class="header" href="#221-only-declarations-at-the-top-level">2.2.1 Only declarations at the top level</a></h3>
+<p>Here is the simplest rule in the language: <strong>at the top level of a file, only declarations are allowed.</strong> Statements that do things are not. If you write one, <code>ymm</code> refuses to run anything.</p>
+<pre><code class="language-ymm">println("hello")
+
+define function main(): {
+   println("in main")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --&gt; top_stmt.ymm:1:1
+  |
+1 | println("hello")
+  | ^^^^^^^ found 'println'
+
+error: could not compile top_stmt.ymm (1 error)
+</code></pre>
+<p>The message names the three things that may start a top-level item: <code>let</code>, <code>define</code> and <code>import</code>. Notice that this is a <code>SyntaxError</code>, reported by the parser, before any code runs. Nothing was printed, not even <code>in main</code>. The file is rejected as a whole.</p>
+<p>What counts as a declaration? These do:</p>
+<ul>
+<li>function definitions: <code>define function name(...): { ... }</code></li>
+<li>class definitions: <code>define class Name: { ... }</code> (Chapter 9, Classes and Objects)</li>
+<li>variable declarations: <code>let x = ...</code>, <code>let const x = ...</code>, <code>let x := ...</code>, with or without a declared type</li>
+<li>imports (Chapter 13, Modules and the Standard Library)</li>
+<li><code>&lt;&lt;replace&gt;&gt;</code> macros (Chapter 3, Lexical Structure and Expressions)</li>
+</ul>
+<p>Everything else is a statement and belongs in a function body: calls, assignments to existing variables, <code>if</code>, <code>for</code>, <code>while</code>, <code>try</code>, <code>return</code>, <code>throw</code>, <code>println</code>, and so on.</p>
+<h3 id="222-why-this-rule-exists"><a class="header" href="#222-why-this-rule-exists">2.2.2 Why this rule exists</a></h3>
+<p>There are three reasons, and they are worth knowing because they explain other behaviour later.</p>
+<p><strong>The order of execution is easy to describe.</strong> In a language where any line may run at the top level, a file’s meaning depends on reading it in order, and an import can trigger arbitrary work (printing, network access, deleting files) merely by being imported. In y–, importing a module can define functions and variables, and nothing else. Loading a file never does unexpected visible work, apart from computing the initial values of its global variables (section 2.2.4).</p>
+<p><strong>The linter and compiler can see the whole shape of the program.</strong> Because every function is declared at the top level (or nested inside another function), a tool can collect all the names a file defines before it examines a single statement. That is how the linter can say “this name is not defined” without having run the program, and how a function can call another one that appears further down the file. Section 2.5 covers this in detail.</p>
+<p><strong>A program has one clear entry point.</strong> You look for <code>main</code>. You do not have to scan a file for the first line outside any function to understand where it starts.</p>
+<p>If you come from Python, the closest equivalent to <code>main</code> is the guard <code>if __name__ == "__main__":</code>. In y– there is no guard to write, because the top level cannot do work in the first place.</p>
+<h3 id="223-main"><a class="header" href="#223-main">2.2.3 main</a></h3>
+<p><code>main</code> is an ordinary function with a special job: after the top-level declarations have been processed, the runner calls it. Which arguments it gets depends on how you declare it. There are three shapes:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>You declare</th><th>What <code>main</code> receives</th></tr>
+</thead>
+<tbody>
+<tr><td><code>main()</code></td><td>nothing</td></tr>
+<tr><td><code>main(args)</code> (any non-variadic parameter list)</td><td>one list holding the words typed after the script path</td></tr>
+<tr><td><code>main(*args)</code></td><td>each word as a separate argument, starting with the script path</td></tr>
+</tbody>
+</table>
+</div>
+<p>The simplest <code>main</code> takes no parameters:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("no params")
+}
+</code></pre>
+<pre><code class="language-text">no params
+</code></pre>
+<p>A <code>main</code> that declares a parameter receives the command-line words as <strong>one list</strong>. The list holds only the words you typed after the script’s path; the script’s own name is not in it. With no extra words the list is empty:</p>
+<pre><code class="language-ymm">define function main(args): {
+   println(length(args), args)
+}
+</code></pre>
+<p>Run as <code>ymm args.ymm one two</code>, it prints:</p>
+<pre><code class="language-text">2 ["one", "two"]
+</code></pre>
+<p>Run as <code>ymm args.ymm</code> with no extra words, it prints:</p>
+<pre><code class="language-text">0 []
+</code></pre>
+<p>Everything after the script path belongs to the program, even words that look like options. <code>ymm args.ymm -h -c x</code> hands <code>["-h", "-c", "x"]</code> to <code>main</code>. Options for <code>ymm</code> itself, such as <code>-c</code>, go before the path.</p>
+<p>There is one more shape, for the programmer who wants the script’s path as well. A variadic parameter, written with a star, makes the runner pass the words one by one, with the script’s path first, and <code>*args</code> gathers them into a tuple (Chapter 8, Functions, covers variadic parameters):</p>
+<pre><code class="language-ymm">define function main(*args): {
+   println(length(args), args)
+}
+</code></pre>
+<p>Run as <code>ymm args2.ymm one two</code>:</p>
+<pre><code class="language-text">3 ("args2.ymm", "one", "two")
+</code></pre>
+<p>The first element is the script’s path exactly as you typed it. Choose <code>main(args)</code> when you only care about the words, which is the usual case, and <code>main(*args)</code> when the program needs to know its own name, for example to print a usage line.</p>
+<p>Because <code>main(args)</code> receives a single list, giving <code>main</code> several named parameters does not spread the words over them. The runner passes one value, so the second parameter is missing:</p>
+<pre><code class="language-ymm">define function main(prog, a, b): {
+   println(prog, a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[E0020 MissingArgumentError]: Missing required argument 'a'
+ --&gt; args3.ymm:1:1
+  |
+1 | define function main(prog, a, b): {
+  | ^^^^^^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+
+Program crashed: error code -3040100, process exit status 1
+</code></pre>
+<p>The parameter of <code>main</code> may carry a type. The list is what <code>main</code> receives, so <code>main(args: list)</code> works and <code>main(args: int)</code> does not; the check is the ordinary parameter check, and it fails before the first line of <code>main</code> runs:</p>
+<pre><code class="language-ymm">define function main(a: int): {
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'a': expected int(), got list()
+ --&gt; typedmain.ymm:1:1
+  |
+1 | define function main(a: int): {
+  | ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>If you want named values, take the list and pick them out inside <code>main</code>: <code>let a = args[0]</code>.</p>
+<p>A script may start with a <code>#!</code> line, so that it can be run directly on a Unix system. The runner ignores that first line:</p>
+<pre><code class="language-ymm">#!/usr/bin/env ymm
+define function main(args): {
+   println("hello", args)
+}
+</code></pre>
+<p>Run as <code>ymm shebang.ymm a b</code>:</p>
+<pre><code class="language-text">hello ["a", "b"]
+</code></pre>
+<p>The program must have <strong>exactly one</strong> <code>main</code>. If it has none, <code>ymm</code> still runs the top-level declarations, and then it has nothing to call. It warns about that before it starts:</p>
+<pre><code class="language-ymm">let x = 5
+define function f(): {
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0012 missing-main]: this program has no main() function
+ --&gt; nomain.ymm:1:1
+  |
+1 | let x = 5
+  | ^^^
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: nomain.ymm (1 warning)
+</code></pre>
+<p>The warning is not an error, because a file without <code>main</code> is a legitimate library for another program to import (Chapter 13). It is not silent either, because the usual reason for a program that does nothing is a forgotten or misspelled <code>main</code>. If you see this warning in a file that is meant to be run, the first thing to check is the name.</p>
+<p>Two functions named <code>main</code> with the same parameters are an error. So is any function defined twice with the same parameter list (the next sections return to this). The program is rejected before it starts:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("a")
+}
+define function main(): {
+   println("b")
+}
+</code></pre>
+<pre><code class="language-text">error[duplicate-definition]: 'main' is defined twice
+ --&gt; twomain.ymm:4:17
+  |
+4 | define function main(): {
+  |                 ^^^^
+  = help: the earlier definition is on line 1; a program has one main()
+
+error: could not compile twomain.ymm (1 error)
+</code></pre>
+<p>The linter (stage three, section 2.3.3) found the duplicate in the text, and this lint is an error: the program does not start, and nothing from either <code>main</code> ran. The <code>help</code> line names the line of the earlier definition. The header carries only the name of the lint, <code>duplicate-definition</code>, with no code: compile-time errors that the linter raises are named like the errors of your own classes. A duplicate is decided from the text alone, before any code runs; the same holds for any function that is defined twice with the same parameters.</p>
+<h3 id="224-global-variables-and-their-initial-values"><a class="header" href="#224-global-variables-and-their-initial-values">2.2.4 Global variables and their initial values</a></h3>
+<p>Global variables are declarations, so they are allowed at the top level. They are not constants of the language, though: their initial value is an expression, and that expression is computed when the program starts, before <code>main</code>, in the order the declarations appear in the file.</p>
+<pre><code class="language-ymm">let greeting = "hi"
+let const LIMIT = 3
+let items = [1, 2, 3]
+
+define function main(): {
+   println(greeting, LIMIT, items)
+}
+</code></pre>
+<pre><code class="language-text">hi 3 [1, 2, 3]
+</code></pre>
+<p>An initial value can even call a function, as long as that function has already been defined by the time the line is reached. Here the function appears first, so it works:</p>
+<pre><code class="language-ymm">define function make_table(): {
+   println("building table")
+   return [1, 2]
+}
+let table = make_table()
+
+define function main(): {
+   println("main starts", table)
+}
+</code></pre>
+<pre><code class="language-text">building table
+main starts [1, 2]
+</code></pre>
+<p>The message <code>building table</code> appears before <code>main starts</code>, which tells you when global initialisers run: after the file has been checked, as the top-level declarations are processed in order, and before <code>main</code> is called.</p>
+<p>Now reverse the order, putting the <code>let</code> before the function:</p>
+<pre><code class="language-ymm">let a = 10
+let b = a * 2
+let table = make_table()
+
+define function make_table(): {
+   println("building table")
+   return [a, b]
+}
+
+define function main(): {
+   println("main starts", table)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0007 use-before-definition]: 'make_table' is called before it is defined
+ --&gt; order.ymm:3:13
+  |
+3 | let table = make_table()
+  |             ^^^^^^^^^^
+  = help: functions are not hoisted: move `define function make_table` (line 5) above this line
+
+warning: order.ymm (1 warning)
+error[E0013 NameError]: Undefined variable 'make_table'
+ --&gt; order.ymm:3:13
+  |
+3 | let table = make_table()
+  |             ^^^^^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let make_table = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>This is an important observation, and it differs from C, where a prototype lets you call a function declared later. Some languages <strong>hoist</strong> declarations: before running anything they move every function definition to the top of its scope, so that a function can be used above the place where it is written. JavaScript does this for <code>function</code> declarations. y– does not. A top-level <code>define function</code> is carried out in order, as the file’s declarations are processed: a function exists once its declaration has been reached. Inside a function body you may call functions that are defined further down the file, because by the time the body runs, every declaration has been processed. But a global initialiser runs while the file is still being processed, so it can see only what came before it.</p>
+<p>You get two reports about the same mistake, and they say the same thing at two different moments. The linter’s <code>use-before-definition</code> warning arrives first, before the program starts, and it names the line where the function is defined and the fix. Its help text says “functions are not hoisted”, which is the sentence to remember. The <code>NameError</code> then arrives when the machine reaches the line. The lint fires for a call to a function that is defined further down, written directly in a global initialiser. It is a prediction like every lint: it cannot see a call hidden behind another function.</p>
+<p>The same rule applies to global variables. A global’s initialiser can read only the globals declared above it, and there is no lint for this case, only the error when the program starts:</p>
+<pre><code class="language-ymm">let a = b + 1
+let b = 2
+
+define function main(): {
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'b'
+ --&gt; global_order.ymm:1:9
+  |
+1 | let a = b + 1
+  |         ^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let b = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>A function <strong>value</strong> is no different from a call. <code>let handler = later</code> copies the function that <code>later</code> names, and <code>later</code> does not exist yet when that line runs:</p>
+<pre><code class="language-ymm">let total = 0
+let handler = later
+
+define function later(): {
+   return "later"
+}
+
+define function main(): {
+   println(total, handler())
+}
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'later'
+ --&gt; global_fnval.ymm:2:15
+  |
+2 | let handler = later
+  |               ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let later = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The opposite order, a function body that reads a global defined further down, is fine, because the body runs after the whole file has been processed. Here <code>main</code> comes first in the file, and <code>count_up</code> and <code>step</code> come after it:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(count_up(3))
+}
+
+let step = 2
+
+define function count_up(n): {
+   return n + step
+}
+</code></pre>
+<pre><code class="language-text">5
+</code></pre>
+<p>The practical rule is short: <strong>an initialiser may use only what is declared above it; a function body may use anything in the file.</strong> Put the functions that a global initialiser needs above it, and keep global initialisers simple. If you find yourself writing a long chain of them, do the work in <code>main</code> instead.</p>
+<p>If an initialiser itself fails, the error report names no function, because no function is running:</p>
+<pre><code class="language-ymm">define function zero(): {
+   return 0
+}
+let a = 10
+let b = a / zero()
+
+define function main(): {
+   println("never")
+}
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; toperr.ymm:5:11
+  |
+5 | let b = a / zero()
+  |           ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p><code>main</code> never ran. The process exit status is 1; the number <code>-3400100</code> is the y– error code, and Chapter 11 lists them all. (The initialiser divides by a call, <code>zero()</code>, because the linter also reads the text: a division by a literal zero gets a warning of its own, as the next program shows.)</p>
+<pre><code class="language-ymm">let a = 10
+let b = a / 0
+
+define function main(): {
+   println("never")
+}
+</code></pre>
+<pre><code class="language-text">warning[W0030 division-by-zero]: division by zero
+ --&gt; toperr2.ymm:2:11
+  |
+2 | let b = a / 0
+  |           ^
+  = help: this raises DivisionByZeroError every time it runs
+
+warning: toperr2.ymm (1 warning)
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; toperr2.ymm:2:11
+  |
+2 | let b = a / 0
+  |           ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The <code>division-by-zero</code> lint (<code>W0030</code>) saw <code>a / 0</code> before the program ran and said that it raises <code>DivisionByZeroError</code> every time. It cannot stop the program, so the error followed. When the divisor is a name or a call, the linter cannot know its value, and only the run reveals the problem.</p>
+<h3 id="225-constants-and-mutable-globals"><a class="header" href="#225-constants-and-mutable-globals">2.2.5 Constants and mutable globals</a></h3>
+<p>A global declared with <code>let const</code> is a constant. A plain global is a variable that every function can read and, as the next program shows, assign to:</p>
+<pre><code class="language-ymm">let mode = "fast"
+
+define function describe(): {
+   return mode
+}
+
+define function main(): {
+   println(describe())
+   mode = "slow"
+   println(describe())
+}
+</code></pre>
+<pre><code class="language-text">fast
+slow
+</code></pre>
+<p>Globals make a program shorter and make it harder to understand. Because any function may change them, you cannot reason about a function by looking at it alone. y– does not forbid them, but the design pushes you towards passing values as parameters, and section 2.7 explains how the missing closures make that push stronger.</p>
+<p>There is one more detail. A <code>let</code> inside a function creates a new local variable, even when a global of the same name exists. The local hides the global inside that function and the global is left alone:</p>
+<pre><code class="language-ymm">let counter = 0
+
+define function bump(): {
+   counter += 1
+}
+
+define function main(): {
+   bump()
+   bump()
+   println(counter)
+   let counter = 100
+   bump()
+   println(counter)
+}
+</code></pre>
+<pre><code class="language-text">2
+100
+</code></pre>
+<p>After <code>let counter = 100</code> the name <code>counter</code> in <code>main</code> is the local one. The call <code>bump()</code> still changes the global, since <code>bump</code> has no local of that name, but <code>main</code> can no longer see it under that name. The first <code>print</code> shows 2, the second shows 100.</p>
+<h3 id="226-every-module-has-its-own-globals"><a class="header" href="#226-every-module-has-its-own-globals">2.2.6 Every module has its own globals</a></h3>
+<p>A program can import other <code>.ymm</code> files (Chapter 13 covers the syntax and the search rules). What matters for the design is where their globals live. <strong>Each module has its own set of globals.</strong> The functions of a module see that module’s functions and variables, not the importing program’s, and the importing program does not see the module’s globals except through the names it imports.</p>
+<p>Take a module with one global and two functions that use it:</p>
+<pre><code class="language-ymm">let count = 0
+
+define function bump(): {
+   count += 1
+   return count
+}
+
+define function twice(): {
+   bump()
+   return bump()
+}
+</code></pre>
+<p>This is <code>counter.ymm</code>. A program that imports it can have its own <code>count</code> and its own <code>bump</code>, and the two sets never touch each other:</p>
+<pre><code class="language-ymm">import "counter.ymm"
+
+let count = 100
+
+define function bump(): {
+   count += 5
+   return count
+}
+
+define function main(): {
+   println(counter.bump(), counter.twice())
+   println(bump(), count)
+}
+</code></pre>
+<pre><code class="language-text">1 3
+105 105
+</code></pre>
+<p><code>counter.bump()</code> increments the <code>count</code> of <code>counter.ymm</code>: its first call returns 1, and <code>twice</code> brings it to 3. The program’s own <code>bump</code> adds 5 to the program’s own <code>count</code>, which started at 100. The two variables are not the same variable, even though they have the same name and the module’s functions are written in terms of that name. The program defined its own <code>bump</code> without any clash, because the module’s <code>bump</code> lives behind the name <code>counter</code>.</p>
+<p>You can also import single names. The imported function still runs against its home module’s globals:</p>
+<pre><code class="language-ymm">import bump, twice from "counter.ymm"
+
+let count = 100
+
+define function main(): {
+   println(bump(), twice())
+   println(count)
+}
+</code></pre>
+<pre><code class="language-text">1 3
+100
+</code></pre>
+<p>The program’s <code>count</code> is still 100 after the module’s counter has gone from 0 to 3. This is late binding (section 2.5) with a boundary around it: a name used in a function is looked up among the globals of the module the function was written in. It is also the reason a module cannot be broken by a program that happens to choose the same global names.</p>
+<p>Importing is idempotent. A module is loaded once, and a second <code>import</code> of the same file refers to the module that is already there, so its globals are not created twice:</p>
+<pre><code class="language-ymm">import "counter.ymm"
+import "counter.ymm"
+
+define function main(): {
+   counter.bump()
+   println(counter.bump())
+}
+</code></pre>
+<pre><code class="language-text">2
+</code></pre>
+<p>Both imports name the same <code>counter</code>, and the two calls to <code>bump</code> count 1 and 2. A module is parsed strictly, in the same way as the main program, and an error inside it names the module’s own file:</p>
+<p>Here is a module <code>broken.ymm</code> whose only function has an unfinished line, and a program <code>usebroken.ymm</code> that imports it:</p>
+<pre><code class="language-ymm">define function half(x): {
+   return x /
+}
+</code></pre>
+<pre><code class="language-ymm">import "broken.ymm"
+
+define function main(): {
+   println(broken.half(4))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '/'
+ --&gt; broken.ymm:2:14
+  |
+2 |    return x /
+  |              ^
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+
+Program crashed: error code -2000100, process exit status 1
+</code></pre>
+<p>The location is <code>broken.ymm:2:14</code>, not the importing file: the parser reached the end of the line with an expression that stopped after <code>/</code>. The program never started.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 2-4. Take <code>top_stmt.ymm</code> and move the <code>println</code> into <code>main</code>. Then add a second top-level statement of your own choice (an <code>if</code>, a <code>for</code>, an assignment to an existing variable). What does the error message say for each?</p>
+<p>Exercise 2-5. Write a program with a global <code>let total = 0</code> and two functions that each add to it. Call both from <code>main</code> and print the total. Then rewrite the program so no global is used, passing the total as a parameter and returning the new value. Finally move one of the two functions into a module of its own, import it, and observe that it now adds to the module’s <code>total</code>, not yours.</p>
+<p>Exercise 2-6. In the <code>order.ymm</code> program, move <code>make_table</code> above the <code>let</code> lines. Does it work now? Move <code>let a = 10</code> below the function but above <code>let table</code>. Does it still work, and why? What does the linter say in each arrangement?</p>
+<p>Exercise 2-7. Write a program whose <code>main(args)</code> prints how many words it received, and run it with no words, with two words and with a word that starts with a dash. Then change it to <code>main(*args)</code> and compare the two results. What happens if you declare <code>main(a, b)</code> and pass two words?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s2_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s2_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s2_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s2_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

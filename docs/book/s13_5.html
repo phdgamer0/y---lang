@@ -1,0 +1,604 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>13.5 Math - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="135-math"><a class="header" href="#135-math">13.5 Math</a></h2>
+<p>The <code>Math</code> module holds the numeric functions that are too specialised to be built into the language. Every function in it takes numbers and returns a number (or, for one function, a string). Names in <code>Math</code> start with a capital letter, as do the names in every other standard module. Angles are always in radians, and the module has no degrees-based functions except the two converters.</p>
+<p>Most functions accept an <code>int</code>, a <code>float</code>, a BigInt or a <code>bool</code> (a <code>bool</code> counts as <code>1</code> or <code>0</code>). They do not accept strings, <code>None</code> or collections, and they say so with a <code>TypeError</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sqrt("4"))
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Math.Sqrt() needs a number, got string()
+ --&gt; math_string.ymm:4:16  in main()
+  |
+4 |    println(Math.Sqrt("4"))
+  |                ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>Every function in every standard module also checks its arguments before it does anything. A missing argument is a <code>MissingArgumentError</code> that names the parameter and shows the usage; an extra one is a <code>TooManyArgumentsError</code>; a value of the wrong type is a <code>TypeError</code> that names the parameter and the type it received (<code>ConvertToBase()</code> below shows that form). The first two are subclasses of <code>ArgumentError</code>, so <code>catch ArgumentError</code> catches them together; the third is an ordinary <code>TypeError</code> (Chapter 11, Errors and Exceptions):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sqrt())
+}
+</code></pre>
+<pre><code class="language-text">error[E0020 MissingArgumentError]: Math.Sqrt() is missing the argument 'x'
+ --&gt; math_argcount.ymm:4:16  in main()
+  |
+4 |    println(Math.Sqrt())
+  |                ^
+  = note: MissingArgumentError (code -3040100): a required argument was not passed
+  = help: usage: Math.Sqrt(x)
+
+Program crashed: error code -3040100, process exit status 1
+</code></pre>
+<h3 id="1351-constants"><a class="header" href="#1351-constants">13.5.1 Constants</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Name</th><th>Value</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>PI</code></td><td>3.141592653589793</td><td>the ratio of a circle’s circumference to its diameter</td></tr>
+<tr><td><code>E</code></td><td>2.718281828459045</td><td>Euler’s number</td></tr>
+<tr><td><code>PHI</code></td><td>1.618033988749894</td><td>the golden ratio</td></tr>
+<tr><td><code>G</code></td><td>6.6743e-11</td><td>gravitational constant</td></tr>
+<tr><td><code>G_EARTH</code></td><td>9.80665</td><td>standard gravity in meters per second squared</td></tr>
+<tr><td><code>EPSILON_0</code></td><td>8.8541878128e-12</td><td>vacuum permittivity</td></tr>
+<tr><td><code>PLANCK_H</code></td><td>6.62607015e-34</td><td>Planck constant</td></tr>
+<tr><td><code>TAU</code></td><td>6.283185307179586</td><td><code>2 * PI</code>, one full turn in radians</td></tr>
+<tr><td><code>INF</code></td><td>inf</td><td>positive infinity</td></tr>
+<tr><td><code>NAN</code></td><td>nan</td><td>not a number</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.PI, Math.E, Math.PHI)
+   println(Math.G, Math.G_EARTH, Math.EPSILON_0, Math.PLANCK_H)
+   println(Math.TAU, Math.INF, Math.NAN, Math.INF &gt; 1e308, Math.NAN === Math.NAN)
+}
+</code></pre>
+<pre><code class="language-text">3.141592653589793 2.718281828459045 1.618033988749894
+6.6743e-11 9.80665 8.8541878128e-12 6.62607015e-34
+6.283185307179586 inf nan true false
+</code></pre>
+<p><code>INF</code> is larger than every other number, and <code>NAN</code> is not equal to anything, itself included, so <code>Math.NAN === Math.NAN</code> is <code>false</code>.</p>
+<p><code>println</code> shows every digit that distinguishes the number, so the constants appear in full. The table above and the output agree. The text of <code>PI</code> is 17 characters long, so nothing is shortened:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(length(string(Math.PI)), Math.PI * 2)
+}
+</code></pre>
+<pre><code class="language-text">17 6.283185307179586
+</code></pre>
+<h3 id="1352-rounding-signs-and-roots"><a class="header" href="#1352-rounding-signs-and-roots">13.5.2 Rounding, signs and roots</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Arguments</th><th>Returns</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Abs(x)</code></td><td>one number</td><td>same type as <code>x</code></td><td>works on BigInt</td></tr>
+<tr><td><code>Floor(x)</code></td><td>one number</td><td>integer</td><td>rounds toward negative infinity</td></tr>
+<tr><td><code>Ceil(x)</code></td><td>one number</td><td>integer</td><td>rounds toward positive infinity</td></tr>
+<tr><td><code>Sgn(x)</code></td><td>one number</td><td><code>-1</code>, <code>0</code> or <code>1</code></td><td></td></tr>
+<tr><td><code>Sqrt(x)</code></td><td>one number</td><td>float</td><td><code>ValueError</code> when <code>x</code> is negative</td></tr>
+<tr><td><code>Cbrt(x)</code></td><td>one number</td><td>float</td><td>negative numbers allowed</td></tr>
+<tr><td><code>RoundToPower(x, p)</code></td><td>two numbers</td><td>integer or float</td><td>nearest multiple of 10 to the power <code>p</code></td></tr>
+<tr><td><code>MapRange(x, a, b, c, d)</code></td><td>five numbers</td><td>float</td><td>linear remap from [a, b] to [c, d]</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sqrt(2), Math.Cbrt(27), Math.Cbrt(-8))
+   println(Math.Abs(-5), Math.Abs(-3.5), Math.Abs(0))
+   println(Math.Floor(3.7), Math.Floor(-3.7), Math.Ceil(3.2), Math.Ceil(-3.2))
+   println(Math.Sgn(5.0), Math.Sgn(-3), Math.Sgn(0))
+   println(typeof(Math.Floor(3.7)), typeof(Math.Sqrt(4)), typeof(Math.Abs(-2)))
+}
+</code></pre>
+<pre><code class="language-text">1.4142135623730951 3.0 -2.0
+5 3.5 0
+3 -4 4 -3
+1 -1 0
+integer float integer
+</code></pre>
+<p>The last line shows the type rule. <code>Floor</code> returns an integer even for a float argument, <code>Sqrt(4)</code> returns a float even though the answer is a whole number (it prints as <code>2.0</code>), and <code>Abs</code> keeps the type it was given.</p>
+<p><code>Floor</code> and <code>Ceil</code> are different from <code>int(x)</code>. <code>int(-3.7)</code> truncates toward zero and gives <code>-3</code>, while <code>Math.Floor(-3.7)</code> gives <code>-4</code>.</p>
+<p><code>Abs</code> works on numbers that no longer fit in 64 bits:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Abs(-100000000000000000000000000))
+}
+</code></pre>
+<pre><code class="language-text">100000000000000000000000000
+</code></pre>
+<p><code>Sqrt</code> and <code>Cbrt</code> convert BigInts to float first, so a huge BigInt loses precision there. <code>Cbrt</code> is a floating-point computation like the others, so for results that are not whole numbers compare with a tolerance, or round, instead of testing for equality.</p>
+<p><strong>RoundToPower</strong> is the function to use when you want to round to hundreds, thousands or hundredths:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.RoundToPower(1234, 2), Math.RoundToPower(1.2345, -2))
+   println(Math.RoundToPower(1250, 2), Math.RoundToPower(1250, 3), Math.RoundToPower(3.14159, -3))
+}
+</code></pre>
+<pre><code class="language-text">1200 1.23
+1300 1000 3.142
+</code></pre>
+<p><code>RoundToPower(1234, 2)</code> rounds to the nearest hundred, <code>1200</code>. A negative power rounds to decimals: <code>-2</code> means hundredths. Halves round away from zero (<code>1250</code> rounds to <code>1300</code>).</p>
+<p><strong>MapRange</strong> converts a value from one scale to another, which is the common task behind plotting and progress bars:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.MapRange(0.5, 0.0, 1.0, 0.0, 100.0))
+   println(Math.MapRange(5.0, 0.0, 10.0, -1.0, 1.0))
+   println(Math.MapRange(5.0, 3.0, 3.0, 0.0, 10.0))
+}
+</code></pre>
+<pre><code class="language-text">50.0
+0.0
+0.0
+</code></pre>
+<p>The third call has an input range of zero width. Instead of dividing by zero, the function returns the lower end of the output range, <code>0.0</code>.</p>
+<h3 id="1353-errors-in-the-domain"><a class="header" href="#1353-errors-in-the-domain">13.5.3 Errors in the domain</a></h3>
+<p>Mathematical functions are partial: some inputs have no answer. <code>Sqrt</code> and the logarithms reject negative numbers with a <code>ValueError</code>:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let r = Math.Sqrt(-1.0)
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">error[E0023 ValueError]: Math.Sqrt() argument cannot be negative
+ --&gt; math_sqrt_neg.ymm:4:16  in main()
+  |
+4 |    let r = Math.Sqrt(-1.0)
+  |                ^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>Other out-of-domain cases do not raise anything. They return the special floating-point values <code>inf</code>, <code>-inf</code> and <code>nan</code> (“not a number”):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Log(0.0))
+   println(Math.Arcsin(2.0))
+   println(Math.Tan(Math.PI / 2.0))
+   println(Math.Log(-1.0))
+}
+</code></pre>
+<pre><code class="language-text">-inf
+nan
+1.633123935319537e+16
+error[E0023 ValueError]: Math.Log() argument cannot be negative
+ --&gt; math_domain.ymm:7:16  in main()
+  |
+7 |    println(Math.Log(-1.0))
+  |                ^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>The first three print <code>-inf</code>, <code>nan</code> and a very large number (<code>1.633123935319537e+16</code>: floats with a large exponent print in scientific form), and the last one is a <code>ValueError</code>. <code>Sqrt</code>, <code>Log</code>, <code>Log2</code> and <code>Log10</code> raise it for negative input; <code>Arcsin</code>, <code>Arccos</code>, <code>Arccosh</code> and <code>Arctanh</code> return <code>nan</code> or <code>inf</code> instead. If your program computes with user-supplied values, check the domain yourself before calling, or catch the <code>ValueError</code>; <code>inf</code> and <code>nan</code> pass through later arithmetic silently.</p>
+<h3 id="1354-trigonometry-exponentials-and-logarithms"><a class="header" href="#1354-trigonometry-exponentials-and-logarithms">13.5.4 Trigonometry, exponentials and logarithms</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Functions</th></tr>
+</thead>
+<tbody>
+<tr><td>Trigonometric</td><td><code>Sin</code>, <code>Cos</code>, <code>Tan</code></td></tr>
+<tr><td>Inverse trigonometric</td><td><code>Arcsin</code>, <code>Arccos</code>, <code>Arctan</code>, <code>Atan2(y, x)</code></td></tr>
+<tr><td>Hyperbolic</td><td><code>Sinh</code>, <code>Cosh</code>, <code>Tanh</code>, <code>Arcsinh</code>, <code>Arccosh</code>, <code>Arctanh</code></td></tr>
+<tr><td>Logarithms</td><td><code>Log</code> (natural), <code>Log2</code>, <code>Log10</code></td></tr>
+<tr><td>Conversion</td><td><code>DegToRad</code>, <code>RadToDeg</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sin(0.0), Math.Cos(0.0), Math.Tan(0.0))
+   println(Math.Sin(Math.PI / 2.0), Math.Cos(Math.PI))
+   println(Math.Sinh(1.0), Math.Cosh(0.0), Math.Tanh(0.0))
+   println(Math.Arcsin(1.0), Math.Arccos(0.0), Math.Arctan(1.0))
+   println(Math.Atan2(1.0, 1.0), Math.Atan2(0.0, -1.0))
+   println(Math.Arcsinh(0.0), Math.Arccosh(1.0), Math.Arctanh(0.0))
+   println(Math.Log(1.0), Math.Log(Math.E), Math.Log2(8.0), Math.Log10(100.0))
+}
+</code></pre>
+<pre><code class="language-text">0.0 1.0 0.0
+1.0 -1.0
+1.1752011936438014 1.0 0.0
+1.5707963267948966 1.5707963267948966 0.7853981633974483
+0.7853981633974483 3.141592653589793
+0.0 0.0 0.0
+0.0 1.0 3.0 2.0
+</code></pre>
+<p><code>Atan2(y, x)</code> is the arc tangent of <code>y / x</code> that uses the signs of both arguments to pick the right quadrant, so its result lies in the full circle from <code>-PI</code> to <code>PI</code>. That is why <code>Atan2(0.0, -1.0)</code> is <code>PI</code> (pointing left), where <code>Arctan</code> could never return it.</p>
+<p>Angles are radians. Passing degrees by mistake is a classic bug: <code>Math.Sin(30)</code> is the sine of thirty radians, not thirty degrees:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Sin(30))
+   println(Math.Sin(Math.DegToRad(30.0)))
+}
+</code></pre>
+<pre><code class="language-text">-0.9880316240928618
+0.49999999999999994
+</code></pre>
+<p>Here is a short program that uses several functions together: the sides of a right triangle with a hypotenuse of 10 and an angle of 30 degrees. It uses <code>:=</code> for the values that must not change type (Chapter 4):</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let angle := Math.DegToRad(30.0)
+   let h := 10.0
+   println("rise:", h * Math.Sin(angle))
+   println("run:", h * Math.Cos(angle))
+   println("back:", Math.RadToDeg(Math.Atan2(5.0, 8.660254)))
+   println(Math.Log(1000) / Math.Log(10))
+}
+</code></pre>
+<pre><code class="language-text">rise: 4.999999999999999
+run: 8.660254037844387
+back: 30.00000010841618
+2.9999999999999996
+</code></pre>
+<p>The numbers show ordinary floating-point rounding: the rise is <code>4.999999999999999</code>, not <code>5</code>, and the last line, <code>ln(1000) / ln(10)</code>, is <code>2.9999999999999996</code>. The exact <code>3.0</code> comes straight from <code>Log10(1000)</code>. Round results for display with a format specifier such as <code>{x:.3f}</code> (section 13.4.1).</p>
+<p>Hyperbolic functions and their inverses follow the same pattern; <code>Arccosh</code> requires an argument of at least 1, and <code>Arctanh</code> requires an argument strictly between -1 and 1.</p>
+<h3 id="1355-converttobase"><a class="header" href="#1355-converttobase">13.5.5 ConvertToBase</a></h3>
+<p><code>ConvertToBase(text, from, to)</code> converts a <strong>string</strong> of digits from one base to another and returns a string. Bases run from 2 to 36; digits above 9 are letters:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.ConvertToBase("ff", 16, 10), Math.ConvertToBase("255", 10, 2), Math.ConvertToBase("0", 10, 16))
+   println(Math.ConvertToBase("255", 10, 36), Math.ConvertToBase("FF", 16, 2), Math.ConvertToBase("zz", 36, 10))
+}
+</code></pre>
+<pre><code class="language-text">255 11111111 0
+73 11111111 1295
+</code></pre>
+<p>Both upper and lower case digits are accepted on input, and the output uses upper case. The input is text, so write it as a string even when it contains only digits. The arguments are checked: the text must be a string and the bases integers (<code>ConvertToBase(255, 10, 2)</code> is a <code>TypeError</code>). Digits that are not valid in the source base, and bases outside 2 to 36, raise a <code>ValueError</code> whose message names the offending text or the allowed range:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { println(e.message) }
+   try: { Math.ConvertToBase("12", 1, 10) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">ConvertToBase(): '12' is not a valid base-2 number
+ConvertToBase(): bases must be between 2 and 36
+</code></pre>
+<p>Only non-negative whole numbers are supported: a leading minus sign is not a digit, so <code>"-5"</code> is rejected like any other invalid text, and the empty string converts to <code>"0"</code>.</p>
+<p>The numbers may be large: the input can go up to <code>2**128</code> (a larger value is an <code>OverflowError</code>), and the digits are exact:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.ConvertToBase("ffffffffffffffff", 16, 2))
+   println(Math.ConvertToBase("99999999999999999999", 10, 16))
+   println(Math.Abs(-2**63), Math.Gcd(-2**63, 0), Math.Floor(1e19))
+   try: { Math.ConvertToBase("340282366920938463463374607431768211456", 10, 16) } catch OverflowError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1111111111111111111111111111111111111111111111111111111111111111
+56BC75E2D630FFFFF
+9223372036854775808 9223372036854775808 10000000000000000000
+ConvertToBase(): '340282366920938463463374607431768211456' is too large (limit 2**128)
+</code></pre>
+<h3 id="1356-number-theory-combinatorics-and-statistics"><a class="header" href="#1356-number-theory-combinatorics-and-statistics">13.5.6 Number theory, combinatorics and statistics</a></h3>
+<p>The rest of the module covers integers and lists of numbers. Integer results are exact: when a value no longer fits in 64 bits it becomes a BigInt, so these functions do not overflow.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Result</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Gcd(a, b)</code>, <code>Lcm(a, b)</code></td><td>int</td><td>greatest common divisor (never negative), least common multiple (<code>0</code> if either is <code>0</code>)</td></tr>
+<tr><td><code>Factorial(n)</code></td><td>int</td><td><code>n!</code>, for <code>0 &lt;= n &lt;= 20000</code></td></tr>
+<tr><td><code>IsPrime(n)</code></td><td>bool</td><td>exact for every 64-bit integer; <code>n</code> must be an int</td></tr>
+<tr><td><code>Fib(n)</code></td><td>int</td><td><code>Fib(0)</code> is <code>0</code>, <code>Fib(1)</code> is <code>1</code>; <code>0 &lt;= n &lt;= 100000</code></td></tr>
+<tr><td><code>Comb(n, k)</code>, <code>Perm(n, k)</code></td><td>int</td><td>choose and ordered selections; <code>0</code> when <code>k &gt; n</code></td></tr>
+<tr><td><code>Clamp(x, lo, hi)</code></td><td>like <code>x</code></td><td>limits <code>x</code> to <code>lo..hi</code>; <code>ValueError</code> if <code>lo &gt; hi</code></td></tr>
+<tr><td><code>Lerp(a, b, t)</code></td><td>float</td><td><code>a + (b - a) * t</code>; <code>t</code> need not lie in 0..1</td></tr>
+<tr><td><code>Hypot(x, y)</code></td><td>float</td><td><code>Sqrt(x*x + y*y)</code> without intermediate overflow</td></tr>
+<tr><td><code>Exp(x)</code></td><td>float</td><td><code>e</code> to the power <code>x</code></td></tr>
+<tr><td><code>Sign(x)</code>, <code>Trunc(x)</code></td><td>int</td><td><code>Sign</code> is a synonym of <code>Sgn</code>; <code>Trunc</code> rounds toward zero</td></tr>
+<tr><td><code>Mean</code>, <code>Median</code>, <code>Variance</code>, <code>StdDev</code></td><td>float</td><td>over a list, tuple, set or range; <code>Variance</code> and <code>StdDev</code> are population values</td></tr>
+<tr><td><code>Product(items)</code></td><td>number</td><td>exact; <code>1</code> for an empty container</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(Math.Gcd(12, 18), Math.Lcm(4, 6), Math.IsPrime(97), Math.IsPrime(1))
+   println(Math.Factorial(5), Math.Factorial(25))
+   println(Math.Fib(10), Math.Fib(100))
+   println(Math.Comb(52, 5), Math.Perm(5, 2), Math.Comb(3, 5))
+   println(Math.Clamp(15, 0, 10), Math.Lerp(0, 10, 0.5), Math.Lerp(0, 10, 1.5))
+   println(Math.Hypot(3, 4), Math.Exp(0), Math.Trunc(-2.9), Math.Sign(-9))
+}
+</code></pre>
+<pre><code class="language-text">6 12 true false
+120 15511210043330985984000000
+55 354224848179261915075
+2598960 20 0
+10 5.0 15.0
+5.0 1.0 -2 -1
+</code></pre>
+<p><code>Factorial(25)</code> and <code>Fib(100)</code> are far beyond 64 bits and are still exact. The statistics functions take one container:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let data = [2, 4, 4, 4, 5, 5, 7, 9]
+   println(Math.Mean(data), Math.Median(data), Math.Variance(data), Math.StdDev(data))
+   println(Math.Median([3, 1, 2]), Math.Median([4, 1, 3, 2]), Math.Product([1, 2, 3, 4]), Math.Product(1..30))
+}
+</code></pre>
+<pre><code class="language-text">5.0 4.5 4.0 2.0
+2.0 2.5 24 8841761993739701954543616000000
+</code></pre>
+<p>The median of an even count is the mean of the two middle values (<code>2.5</code> for four numbers). The errors follow the pattern of 13.5.3: an empty container is a <code>ValueError</code>-style error, a non-number is a <code>TypeError</code>, and out-of-range arguments such as <code>Factorial(-1)</code> or <code>Clamp(1, 5, 0)</code> are reported with the function name and the allowed range:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   try: { println(Math.Factorial(-1)) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Clamp(1, 5, 0)) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Mean([])) } catch Error as e do: { println(e.message) }
+   try: { println(Math.Mean(["a"])) } catch Error as e do: { println(e.message) }
+   try: { println(Math.IsPrime(2.5)) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">Math.Factorial() needs 0 &lt;= n &lt;= 20000, got -1
+Math.Clamp() needs lo &lt;= hi, got 5 and 0
+Math.Mean() needs at least one number
+Math.Mean() needs a number, got string()
+Math.IsPrime() needs an int for 'n', got float()
+</code></pre>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 13-16. Write <code>distance(x1, y1, x2, y2)</code> using <code>Math.Sqrt</code>. Test it with the points (0, 0) and (3, 4).</p>
+<p>Exercise 13-17. Use <code>Math.MapRange</code> to convert a temperature of 25.0 degrees Celsius to Fahrenheit, using the input range [0, 100] and the output range [32, 212].</p>
+<p>Exercise 13-18. Write a program that prints <code>Math.Floor(x)</code>, <code>int(x)</code> and <code>Math.RoundToPower(x, 0)</code> for <code>x</code> equal to <code>2.5</code>, <code>-2.5</code> and <code>-2.4</code>. Which pairs agree?</p>
+<p>Exercise 13-19. Use <code>Math.Fib</code> and <code>Math.Factorial</code> to print the first digit count of <code>Fib(200)</code> and of <code>Factorial(30)</code>: convert each with <code>string</code> and use <code>length</code>.</p>
+<p>Exercise 13-20. Print the binary, octal and hexadecimal text of 255, using only <code>Math.ConvertToBase</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s13_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s13_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s13_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s13_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

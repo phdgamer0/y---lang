@@ -1,0 +1,647 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>9.6 Access control in practice - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="96-access-control-in-practice"><a class="header" href="#96-access-control-in-practice">9.6 Access control in practice</a></h2>
+<p>Section 9.2 gave the idea of the three access levels. This section gives the rules the interpreter applies and the error you get when you break them. The rules are the same for methods, constructors, instance fields and class fields: <strong>a member that is not public can be used only from inside the class (private) or from the class and its subclasses (protected), and every violation raises an <code>AccessError</code>.</strong> The check is made when the code runs, on every use, and it cannot be switched off.</p>
+<h3 id="961-methods"><a class="header" href="#961-methods">9.6.1 Methods</a></h3>
+<p>A method has the access level of the section it is written in. When code calls <code>object.method(...)</code> the interpreter checks the level against <em>where the call is written</em>, meaning the method that is currently running:</p>
+<ul>
+<li>A <strong>public</strong> method may be called from anywhere.</li>
+<li>A <strong>protected</strong> method may be called from the methods of the class that defines it and of its subclasses.</li>
+<li>A <strong>private</strong> method may be called only from the methods of the class that defines it.</li>
+</ul>
+<p>Code in <code>main</code> or in an ordinary function is outside every class, so it can call public methods only.</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      define function __construct__(owner, balance): {
+         let self.owner = owner
+         let self.balance = balance
+      }
+      define function deposit(n): {
+         self.record("deposit", n)
+         self.balance += n
+      }
+      define function history_size(): { return length(self.entries()) }
+   #protected:
+      define function record(kind, n): { obj.log.append(f"{kind} {n}") }
+      let log = []
+   #private:
+      define function entries(): { return obj.log }
+}
+define function main(): {
+   let a = Account("ann", 10)
+   a.deposit(5)
+   a.deposit(7)
+   println(a.balance, a.history_size())
+   try: { a.record("x", 1) } catch Error as e do: { println(e.message) }
+   try: { a.entries() } catch Error as e do: { println(e.message, e.code) }
+}
+</code></pre>
+<pre><code class="language-text">22 2
+Cannot access protected method 'record' of 'Account'
+Cannot access private method 'entries' of 'Account' -3020100
+</code></pre>
+<p><code>deposit</code> and <code>history_size</code> are public, so <code>main</code> can call them. They in turn call <code>record</code> (protected) and <code>entries</code> (private), which is allowed because the call is written inside a method of <code>Account</code>. The direct calls from <code>main</code> fail. The message names the level that was violated (<code>protected</code> or <code>private</code>), the kind of member, its name and the class that owns it. The code <code>-3020100</code> is the code of <code>AccessError</code>.</p>
+<p>Note the class field <code>log</code> declared in the <code>#protected:</code> section and used through <code>obj.log</code>: inside the class, it is reachable.</p>
+<h3 id="962-the-error-you-get"><a class="header" href="#962-the-error-you-get">9.6.2 The error you get</a></h3>
+<p>A violated access rule throws an <code>AccessError</code>, code <code>-3020100</code>, “a private or protected member was used from outside”. It can be caught by name. It is a kind of <code>AttributeError</code> (and so of <code>RuntimeError</code> and <code>Error</code>), because from the outside a hidden member behaves like a member that is not there:</p>
+<pre><code class="language-ymm">define class Safe: {
+   #public:
+      define function __construct__(): { let private self.code = 1 }
+   #protected:
+   #private:
+      define function hidden(): { return 1 }
+}
+define function main(): {
+   let s = Safe()
+   try: {
+      println(s.code)
+   } catch AccessError as e do: {
+      println(e.__class_name__, e.code)
+      println(e.message)
+   }
+   try: {
+      s.hidden()
+   } catch AttributeError as e do: {
+      println(e.__class_name__, e.message)
+   }
+   println(AccessError.__mro__)
+}
+</code></pre>
+<pre><code class="language-text">AccessError -3020100
+Cannot access private field 'code' of 'Safe'
+AccessError Cannot access private method 'hidden' of 'Safe'
+["AccessError", "AttributeError", "RuntimeError", "Error"]
+</code></pre>
+<p>The first <code>try</code> catches the field access by its own type. The second catches the method call with <code>catch AttributeError</code>, which also works because <code>AccessError</code> is a subclass of <code>AttributeError</code>; <code>e.__class_name__</code> shows that the object caught is still an <code>AccessError</code>. Normally an access failure is a bug in the program, not a condition to handle, and the right reaction is to fix the code. (Chapter 11 explains the <code>then do</code> syntax and the whole error hierarchy.) An uncaught <code>AccessError</code> ends the program with a report that adds a <code>help</code> line saying who may use the member; section 9.6.3 shows one.</p>
+<h3 id="963-instance-fields-section-and-tag"><a class="header" href="#963-instance-fields-section-and-tag">9.6.3 Instance fields: section and tag</a></h3>
+<p>An instance field gets its access level from where its <code>let</code> is written. A <code>let self.x = ...</code> takes the level of the section it sits in: for a field created inside a method, the section of that <strong>method</strong>; for a body declaration (section 9.3.4), the section of the declaration. A constructor under <code>#public:</code> therefore makes public fields, and a helper method under <code>#protected:</code> makes protected ones. To choose a level for one field regardless of its section, put it right after <code>let</code>: <code>let private self.x</code>, <code>let protected self.x</code> or <code>let public self.x</code>.</p>
+<pre><code class="language-ymm">define class F: {
+   #public:
+      define function __construct__(): {
+         let self.a = 1
+         let private self.b = 2
+         let protected self.c = 3
+         self.helper()
+      }
+   #protected:
+      define function helper(): { let self.d = 4 }
+   #private:
+}
+define function main(): {
+   let f = F()
+   println(f.a)
+   try: { println(f.b) } catch AccessError as e do: { println(e.message) }
+   try: { println(f.c) } catch AccessError as e do: { println(e.message) }
+   try: { println(f.d) } catch AccessError as e do: { println(e.message) }
+   try: { f.b = 0 } catch AccessError as e do: { println(e.message) }
+   println(f.__variable_names__)
+}
+</code></pre>
+<pre><code class="language-text">1
+Cannot access private field 'b' of 'F'
+Cannot access protected field 'c' of 'F'
+Cannot access protected field 'd' of 'F'
+Cannot access private field 'b' of 'F'
+{"protected" : {"class" : [], "instance" : ["c", "d"]}, "private" : {"class" : [], "instance" : ["b"]}, "public" : {"class" : [], "instance" : ["a"]}}
+</code></pre>
+<p><code>a</code> is public: the constructor is under <code>#public:</code> and the <code>let</code> has no tag. <code>b</code> and <code>c</code> carry tags, so they are private and protected. <code>d</code> is created by <code>helper</code>, which sits under <code>#protected:</code>, so <code>d</code> is protected. Reads and writes from outside are both refused. The reflection property <code>__variable_names__</code> (Chapter 10) lists the fields by level and agrees.</p>
+<p>Body declarations follow the same rule:</p>
+<pre><code class="language-ymm">define class Safe: {
+   #public:
+      define function __construct__(code): { let self.code = code }
+   #protected:
+      let self.hidden = 1
+   #private:
+      let self.secret = 2
+}
+define function main(): {
+   let s = Safe(1)
+   println(s.code)
+   println(s.code, s.hidden, s.secret)
+}
+</code></pre>
+<pre><code class="language-text">1
+error[E0016 AccessError]: Cannot access protected field 'hidden' of 'Safe'
+  --&gt; ex102.ymm:12:21  in main()
+   |
+12 |    println(s.code, s.hidden, s.secret)
+   |                     ^
+   = note: AccessError (code -3020100): a private or protected member was used from outside
+   = help: a protected field can only be used by 'Safe' and its subclasses
+
+Program crashed: error code -3020100, process exit status 1
+</code></pre>
+<p><code>hidden</code> sits under <code>#protected:</code> and <code>secret</code> under <code>#private:</code>, so <code>main</code> is refused. The report names the member, the class, and the rule: <em>a protected field can only be used by <code>Safe</code> and its subclasses</em>. The program is not wrapped in a <code>try</code>, so it ends at the failed access with the full report. The first <code>print</code> runs before the failure and shows that <code>code</code>, declared in a public constructor, is readable.</p>
+<h3 id="964-the-rule-for-who-may-touch-a-field"><a class="header" href="#964-the-rule-for-who-may-touch-a-field">9.6.4 The rule for who may touch a field</a></h3>
+<p>When code reads or writes <code>object.field</code> and the field is not public, the interpreter compares the class of the <em>running method</em> with the class that <em>declared the field</em>:</p>
+<ul>
+<li>a private field may be used only by methods of the class that declared it;</li>
+<li>a protected field may be used by methods of the class that declared it and of its subclasses.</li>
+</ul>
+<p>This holds whatever the class of the object is. A method of a parent class may use the parent’s own private fields even when <code>self</code> is an object of a subclass, which is the behaviour you know from C++ and Java. A subclass method may use the parent’s protected fields, but not its private ones:</p>
+<pre><code class="language-ymm">define class Base: {
+   #public:
+      define function __construct__(): {
+         let protected self.p = 1
+         let private self.q = 2
+      }
+      define function get_p(): { return self.p }
+      define function get_q(): { return self.q }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function peek_p(): { return self.p }
+      define function peek_q(): { return self.q }
+   #protected:
+   #private:
+}
+define function main(): {
+   let b = Base()
+   println(b.get_p(), b.get_q())
+   let k = Kid()
+   println(k.get_p(), k.get_q())
+   println(k.peek_p())
+   try: { println(k.peek_q()) } catch AccessError as e do: { println(e.message) }
+   try: { println(k.p) } catch AccessError as e do: { println(e.message) }
+   try: { println(k.q) } catch AccessError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">1 2
+1 2
+1
+Cannot access private field 'q' of 'Base'
+Cannot access protected field 'p' of 'Base'
+Cannot access private field 'q' of 'Base'
+</code></pre>
+<p><code>Base</code>’s own methods read <code>p</code> and <code>q</code> on both a <code>Base</code> and a <code>Kid</code> object. <code>Kid</code>’s method <code>peek_p</code> reads the protected <code>p</code>; <code>peek_q</code> is refused, because <code>q</code> is private to <code>Base</code> and <code>Kid</code> is a different class. Outside the classes, both are refused. The error names <code>Base</code> in each case: it is the class that owns the field.</p>
+<p>Access is decided per <em>class</em>, not per object. A method may use the private fields of any object of its own class, not only <code>self</code>, but another class may not:</p>
+<pre><code class="language-ymm">define class Money: {
+   #public:
+      define function __construct__(c): { let private self.cents = c }
+      define function plus(other): { return Money(self.cents + other.cents) }
+      define function text(): { return string(self.cents) }
+   #protected:
+   #private:
+}
+define class Spy: {
+   #public:
+      define function peek(m): { return m.cents }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Money(250)
+   println(a.plus(Money(5)).text())
+   try: { println(Spy().peek(a)) } catch AccessError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">255
+Cannot access private field 'cents' of 'Money'
+</code></pre>
+<p><code>Money.plus</code> reads <code>other.cents</code>, a private field of another <code>Money</code>, without complaint. <code>Spy.peek</code> tries the same and is refused.</p>
+<h3 id="965-privacy-stays"><a class="header" href="#965-privacy-stays">9.6.5 Privacy stays</a></h3>
+<p>Once a field is declared private or protected, nothing changes that: not an assignment inside a method, not a compound assignment, not an assignment from outside the class:</p>
+<pre><code class="language-ymm">define class Wallet: {
+   #public:
+      define function __construct__(cash): { let private self.cash = cash }
+      define function spend(n): { self.cash -= n }
+      define function balance(): { return self.cash }
+   #protected:
+   #private:
+}
+define function main(): {
+   let w = Wallet(10)
+   try: { println(w.cash) } catch AccessError as e do: { println("before:", e.message) }
+   w.spend(3)
+   println(w.balance())
+   try: { println(w.cash) } catch AccessError as e do: { println("after:", e.message) }
+   w.cash = 1000
+   println(w.balance())
+}
+</code></pre>
+<pre><code class="language-text">before: Cannot access private field 'cash' of 'Wallet'
+7
+after: Cannot access private field 'cash' of 'Wallet'
+error[E0016 AccessError]: Cannot access private field 'cash' of 'Wallet'
+  --&gt; ex105.ymm:15:11  in main()
+   |
+15 |    w.cash = 1000
+   |           ^
+   = note: AccessError (code -3020100): a private or protected member was used from outside
+   = help: a private field can only be used by methods of 'Wallet'
+
+Program crashed: error code -3020100, process exit status 1
+</code></pre>
+<p>The read is refused before <code>spend</code> has run and after. <code>self.cash -= n</code> inside the method works, because the method belongs to <code>Wallet</code>. The assignment <code>w.cash = 1000</code> in <code>main</code> is refused, and since it is uncaught here, it ends the program with the report.</p>
+<p>That is what makes the invariant of a class something you can rely on. If a field is private, only the methods of the class can change it, and the methods can refuse bad changes:</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      define function __construct__(balance): { let private self.balance = balance }
+      define function deposit(n): {
+         if n &lt;= 0: { throw ValueError, "deposit must be positive" }
+         self.balance += n
+      }
+      define function withdraw(n): {
+         if n &gt; self.balance: { throw ValueError, f"cannot withdraw {n} from {self.balance}" }
+         self.balance -= n
+      }
+      define function get_balance(): { return self.balance }
+   #protected:
+   #private:
+}
+define function main(): {
+   let a = Account(100)
+   a.withdraw(30)
+   try: { a.withdraw(500) } catch ValueError as e do: { println("refused:", e.message) }
+   try: { a.balance = 1000000 } catch AccessError as e do: { println("refused:", e.message) }
+   println(a.get_balance())
+}
+</code></pre>
+<pre><code class="language-text">refused: cannot withdraw 500 from 70
+refused: Cannot access private field 'balance' of 'Account'
+70
+</code></pre>
+<p>The balance can never go negative: the only code that can change it is <code>deposit</code> and <code>withdraw</code>, and <code>withdraw</code> checks. Notice the method is called <code>get_balance</code> and not <code>balance</code>: a field and a method share one namespace on an object, so a method named like the field would hide it and a call <code>a.balance()</code> would fail with <code>Object is not callable</code>. A common convention that avoids the clash is a leading underscore for private data (<code>_balance</code>) and a plain name for the accessor method (<code>balance()</code>).</p>
+<h3 id="966-class-fields"><a class="header" href="#966-class-fields">9.6.6 Class fields</a></h3>
+<p>Class fields follow the label of the section they are declared in, and the check applies whether you reach the field through an object or through the class name:</p>
+<pre><code class="language-ymm">define class Store: {
+   #public:
+      let KIND = "public class field"
+      define function __construct__(): { }
+      define function peek(): { return obj.PROT + " / " + obj.PRIV }
+      define function poke(): { obj.PRIV = "changed" }
+   #protected:
+      let PROT = "protected class field"
+   #private:
+      let PRIV = "private class field"
+}
+define class Sub: inherits Store: {
+   #public:
+      define function p(): { return obj.PROT }
+      define function q(): { return Store.PRIV }
+   #protected:
+   #private:
+}
+define function main(): {
+   let s = Store()
+   println(Store.KIND, s.KIND)
+   println(s.peek())
+   s.poke()
+   println(s.peek())
+   try: { println(Store.PROT) } catch AccessError as e do: { println(e.message) }
+   try: { println(Store.PRIV) } catch AccessError as e do: { println(e.message) }
+   try: { println(s.PRIV) } catch AccessError as e do: { println(e.message) }
+   try: { Store.PRIV = 1 } catch AccessError as e do: { println(e.message) }
+   let b = Sub()
+   println(b.p())
+   try: { println(b.q()) } catch AccessError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">public class field public class field
+protected class field / private class field
+protected class field / changed
+Cannot access protected field 'PROT' of 'Store'
+Cannot access private field 'PRIV' of 'Store'
+Cannot access private field 'PRIV' of 'Store'
+Cannot access private field 'PRIV' of 'Store'
+protected class field
+Cannot access private field 'PRIV' of 'Store'
+</code></pre>
+<p>The public field is readable everywhere. Methods of <code>Store</code> read and write all three, through <code>obj</code>. From <code>main</code>, <code>Store.PROT</code> and <code>Store.PRIV</code> are refused just like <code>s.PRIV</code> is, and so is assigning to them. <code>Sub</code> is a subclass, so <code>b.p()</code> may read the protected field, but <code>b.q()</code> is refused: a private class field belongs to <code>Store</code> alone, even when the code names <code>Store</code> explicitly.</p>
+<h3 id="967-calling-private-methods-of-a-parent"><a class="header" href="#967-calling-private-methods-of-a-parent">9.6.7 Calling private methods of a parent</a></h3>
+<p>Methods follow the same rule across inheritance. A subclass may call a protected method of its parent and may override it; a subclass may not call a private method of its parent, though the parent’s own code still can:</p>
+<pre><code class="language-ymm">define class Base: {
+   #public:
+      define function run(): { return self.step() + self.helper() }
+   #protected:
+      define function step(): { return 1 }
+   #private:
+      define function helper(): { return 10 }
+}
+define class Kid: inherits Base: {
+   #public:
+      define function go(): { return self.step() }
+      define function go_private(): { return self.helper() }
+      define function step(): { return 2 }
+   #protected:
+   #private:
+}
+define function main(): {
+   let k = Kid()
+   println(k.run())
+   println(k.go())
+   try: { println(k.go_private()) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">12
+2
+Cannot access private method 'helper' of 'Base'
+</code></pre>
+<p><code>k.run()</code> calls <code>Base.run</code>, which calls <code>self.step()</code>. Because <code>k</code> is a <code>Kid</code>, the call finds <code>Kid.step</code> (it returns 2), and <code>self.helper()</code> is allowed because <code>run</code> belongs to <code>Base</code>, the class that owns the private method. The result is <code>2 + 10 = 12</code>. This is the template-method pattern: the base class fixes the order of the steps and subclasses fill in a step by overriding a protected method (section 9.8.5 shows it in full). <code>go</code> calls the protected <code>step</code> of its parent, and <code>go_private</code> fails on the parent’s private method.</p>
+<h3 id="968-constructors-and-access-labels"><a class="header" href="#968-constructors-and-access-labels">9.6.8 Constructors and access labels</a></h3>
+<p>The section of a constructor decides who may create objects of the class. With a private constructor only the methods of the class itself can call it, and with a protected one only the class and its subclasses can. Anyone else gets an <code>AccessError</code>:</p>
+<pre><code class="language-ymm">define class Config: {
+   #public:
+      define function instance(): {
+         if Config.shared is None: { Config.shared = Config() }
+         return Config.shared
+      }
+      define function put(key, value): { self.settings[key] = value }
+      define function get(key): { return self.settings[key] }
+   #protected:
+   #private:
+      let shared = None
+      define function __construct__(): { let self.settings = {} }
+}
+define function main(): {
+   let a = Config.instance()
+   let b = Config.instance()
+   a.put("color", "red")
+   println(b.get("color"), a is b)
+   try: { let _c = Config() } catch AccessError as e do: { println(e.message) }
+   try: { println(Config.shared) } catch AccessError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">red true
+Cannot create 'Config': its constructor is private
+Cannot access private field 'shared' of 'Config'
+</code></pre>
+<p>This is a <strong>singleton</strong>: a class that has exactly one object. Nobody outside can write <code>Config()</code>, so the only way to get a <code>Config</code> is <code>Config.instance()</code>, a method that runs inside the class (so it may call the private constructor) and keeps the one object in a private class field. <code>a</code> and <code>b</code> are the same object, as <code>a is b</code> shows. The same rule gives you factory methods that control how objects are made, and, with a protected constructor, classes that exist only to be inherited:</p>
+<pre><code class="language-ymm">define class Base: {
+   #public:
+   #protected:
+      define function __construct__(name): { let self.name = name }
+   #private:
+}
+define class Open: inherits Base: {
+   #public:
+      define function __construct__(name): { super().__construct__(name) }
+      define function label(): { return self.name }
+   #protected:
+   #private:
+}
+define function main(): {
+   let o = Open("ok")
+   println(o.label())
+   try: { let _b = Base("no") } catch AccessError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">ok
+Cannot create 'Base': its constructor is protected
+</code></pre>
+<p><code>Open</code> is a subclass with a public constructor, so it can be created, and its constructor may call <code>super().__construct__(name)</code>. <code>Base("no")</code> from <code>main</code> is refused. The field <code>name</code> is protected too, since the constructor that created it sits under <code>#protected:</code>, which is why <code>Open</code> reads it through a method.</p>
+<h3 id="969-summary-of-what-is-enforced"><a class="header" href="#969-summary-of-what-is-enforced">9.6.9 Summary of what is enforced</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Member</th><th>Level comes from</th><th>Checked on</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>method</td><td>the section it is written in</td><td>every call <code>obj.method()</code></td><td><code>AccessError</code></td></tr>
+<tr><td>constructor</td><td>the section it is written in</td><td>every creation <code>Cls(...)</code></td><td><code>AccessError</code></td></tr>
+<tr><td>instance field</td><td>an explicit <code>private</code> / <code>protected</code> / <code>public</code> on the <code>let</code>; otherwise the section of the <code>let</code></td><td>reads and writes, on any object</td><td><code>AccessError</code>; the level never changes after the declaration</td></tr>
+<tr><td>class field</td><td>the section it is written in</td><td>reads and writes, through an object or through the class name</td><td><code>AccessError</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Inside the class (and, for protected members, its subclasses) every member is usable. A parent’s methods may use the parent’s private members on subclass instances.</p>
+<h3 id="9610-why-have-access-levels-at-all"><a class="header" href="#9610-why-have-access-levels-at-all">9.6.10 Why have access levels at all?</a></h3>
+<p>Because the rules are enforced, they let you make promises. First, they tell the reader of a class which methods form its interface; a method under <code>#private:</code> can be changed or deleted without searching for callers outside the class. Second, a private field can only be changed by the methods of its own class, so an invariant such as “the balance never goes negative” can be kept by checking in those methods, and a bug elsewhere in the program cannot break it. Third, a call to a private helper from the wrong place stops with an error at the first run instead of working by accident. Make fields private by default and open them up only when you need to, the same advice C++ and Java give.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 9-20. Write a class <code>Thermostat</code> with a public method <code>update(t)</code> and a protected method <code>clamp(t)</code> that limits <code>t</code> to the range 5 to 30. Call <code>clamp</code> from <code>update</code>, then from <code>main</code>, and read the error.</p>
+<p>Exercise 9-21. Reproduce the <code>Wallet</code> example with a field of your own. Try to change the private field from <code>main</code> in three ways (assignment, <code>+=</code>, and a method of another class) and read each error.</p>
+<p>Exercise 9-22. A bank account class must never let its balance go negative. Write it with a private balance so that the invariant holds no matter what the rest of the program does, then write a <code>main</code> that tries to break it by assigning to the field directly.</p>
+<p>Exercise 9-23. Write a base class with a private method and a subclass that tries to call it. Then change the method to protected and call it again. Finally write a singleton <code>Logger</code> with a private constructor, a <code>log(msg)</code> method that appends to a list, and a method that returns the number of messages, and show that two calls to <code>Logger.instance()</code> share the messages.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s9_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s9_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s9_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s9_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

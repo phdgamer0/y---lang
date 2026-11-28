@@ -1,0 +1,716 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>14.2 How the virtual machine runs your program - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="142-how-the-virtual-machine-runs-your-program"><a class="header" href="#142-how-the-virtual-machine-runs-your-program">14.2 How the virtual machine runs your program</a></h2>
+<p>The virtual machine (VM) is the part of <code>ymm</code> that executes bytecode. This section describes it at the level you need to predict what a program costs and why some errors look the way they do. It is not a specification of the C++ implementation, and none of it is something your programs can observe directly.</p>
+<h3 id="1421-values"><a class="header" href="#1421-values">14.2.1 Values</a></h3>
+<p>Every value in a running program is one <code>Value</code>. A <code>Value</code> has a type tag (<code>INT</code>, <code>FLOAT</code>, <code>STRING</code>, <code>BOOL</code>, <code>LIST</code>, <code>DICT</code>, <code>INSTANCE</code>, <code>FUNCTION</code>, and the rest of the types of Chapter 4), a few flags (is it <code>const</code>, is its type locked by <code>:=</code>), and a payload. For <code>int</code>, <code>float</code> and <code>bool</code> the payload is the number itself, stored right in the value: no memory is allocated. For everything else (strings, lists, dictionaries, sets, tuples, vectors, ranges, instances, functions, classes, big integers, file handles) the payload is a pointer to an object on the heap, and the value holds a shared, counted pointer to it.</p>
+<p>Two consequences follow, and both come back in the performance guide:</p>
+<ul>
+<li>Integer, float and boolean arithmetic does not allocate. A loop that only does arithmetic on numbers creates no garbage.</li>
+<li>Copying a value is cheap for numbers and for “handle” types, and costs a real copy for containers <em>when the language semantics ask for one</em>. Chapter 5 explained that passing a list to a function gives the function a shallow copy. That copy is the expensive step. Section 14.3 measures it.</li>
+</ul>
+<p>A <code>reference</code> (<code>@x</code>) is also a <code>Value</code>, with the type <code>REFERENCE</code>. It holds the address of the variable or element it refers to, plus enough information to know whether that variable is still alive.</p>
+<h3 id="1422-the-stack-the-frames-and-the-globals"><a class="header" href="#1422-the-stack-the-frames-and-the-globals">14.2.2 The stack, the frames and the globals</a></h3>
+<p>The VM is a stack machine. It has:</p>
+<ol>
+<li><strong>One value stack</strong>, a single array of <code>Value</code>s that all function calls share. Instructions like <code>GET_LOCAL</code> and <code>MUL</code> push and pop on its top. The main program’s stack may grow to 520,000 values.</li>
+<li><strong>A stack of call frames.</strong> A frame records which function is running, where in its code it is (the instruction pointer), and where its locals start on the value stack (the “base pointer”). Calling a function pushes a frame; <code>RETURN</code> pops it. A frame also holds a stack of active <code>try</code> handlers, which is how <code>TRY_ENTER</code> and <code>TRY_EXIT</code> work: a handler is pushed when a <code>try</code> begins and popped when it ends, and when an error is thrown the VM looks through the current frame’s handlers for one that catches it, unwinding frames as needed.</li>
+<li><strong>The globals</strong>, a table from names to values. Functions, classes, top-level <code>let</code>s, imported modules and the built-in functions live here. <code>GET_VAR</code> and <code>DEFINE_VAR</code> work on it by name.</li>
+</ol>
+<p>A function’s local variables are not looked up by name. When the compiler compiles a function, it gives each parameter and each <code>let</code> a slot number, and the compiled code says <code>GET_LOCAL 3</code>. The slots are consecutive positions on the value stack starting at the frame’s base pointer. That is why locals are fast and globals are slower: a local is an array index, a global is a table lookup by string.</p>
+<p>You saw in section 14.1 that a <code>for</code> loop uses two hidden slots for the iterator before its loop variables. Slots are assigned in the order of declaration.</p>
+<p>A module’s functions run against their own module’s globals. Each imported <code>.ymm</code> file has its own global table, and the VM switches to it when it calls one of the module’s functions and back when the call returns, so an imported function sees the functions and variables of its own module and not those of the program that imported it (Chapter 13).</p>
+<p>The rule from Chapter 2 that a nested function cannot see the locals of the function around it now has a mechanical explanation. A nested function is compiled as its own function with its own frame and its own slots. When it names a variable that is not one of its own locals, the compiler emits <code>GET_VAR</code>, a global lookup, because there is no instruction for “slot 2 of the caller’s frame”. There are no closures because there is nowhere to keep captured variables.</p>
+<h3 id="1423-calling-a-function"><a class="header" href="#1423-calling-a-function">14.2.3 Calling a function</a></h3>
+<p><code>CALL n</code> pops the callee from the stack and looks at what it is.</p>
+<ul>
+<li>A <strong>y– function</strong>: the VM checks the arguments against the parameters (counts, keyword names, declared types, copy modes), pushes a new frame whose locals begin at the first argument, and continues executing in the callee’s chunk. <code>RETURN</code> pops the result, discards the callee’s locals, pops the frame and pushes the result for the caller.</li>
+<li>A <strong>native function</strong> (<code>println</code>, <code>length</code>, every library function): the arguments are collected into a vector, the C++ function is called, and its result is pushed. No frame is created.</li>
+<li>A <strong>class</strong>: the VM makes an empty instance, finds the nearest <code>__construct__</code> up the method resolution order (so a subclass without one uses its parent’s, as Chapter 9 said), and calls it with the instance as <code>self</code>.</li>
+<li>An <strong>overload set</strong> (Chapter 8): the VM computes a signature from the number and types of the arguments and picks the matching function.</li>
+<li>A <strong>cached</strong> function: before running the body, the VM looks the arguments up in the function’s cache; if the call was seen before, it returns the stored result.</li>
+</ul>
+<p>Method calls on built-in types, like <code>names.append("x")</code>, are <code>INVOKE</code> instructions that go to a table of native methods. They do not go through <code>CALL</code>.</p>
+<h3 id="1424-typed-instructions-and-why-declarations-help"><a class="header" href="#1424-typed-instructions-and-why-declarations-help">14.2.4 Typed instructions and why declarations help</a></h3>
+<p>Look back at the two functions in this program.</p>
+<pre><code class="language-ymm">define function dynamic_sum(n): {
+    let s = 0
+    for let i = 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
+}
+
+define function locked_sum(n: int) -&gt; int: {
+    let s := 0
+    for let i := 0 if i &lt; n then i++ do: { s += i % 7 }
+    return s
+}
+
+define function main(): {
+    println(dynamic_sum(10), locked_sum(10))
+}
+</code></pre>
+<p>The <code>.yb</code> for the loop body of <code>dynamic_sum</code>, with an untyped parameter, and <code>locked_sum</code>, with <code>n: int</code> and <code>:=</code> locals:</p>
+<pre><code class="language-bash">ymm -c -h loops.ymm
+</code></pre>
+<pre><code class="language-text">Successfully compiled to loops.yb
+== function 0
+    .code
+    0000  CONSTANT 0 @2:13
+    0002  CONSTANT 0 @3:17
+    0004  GET_LOCAL 2 @3:22
+    0006  GET_LOCAL 0 @3:26
+    0008  LT @3:24
+    0009  POP_JUMP_IF_FALSE 0 17 @3:5  ; -&gt; 29
+    0012  GET_LOCAL 1 @3:45
+    0014  GET_LOCAL 2 @3:48
+    0016  CONSTANT 1 @3:52
+    0018  MOD @3:50
+    0019  IADD @3:45
+    0020  SET_LOCAL_POP 1 @3:45
+    0022  INC_LOCAL 2 @3:34
+    0024  SET_LOCAL_POP 2 @3:34
+    0026  LOOP 0 25 @3:5  ; -&gt; 4
+    0029  POP @3:5
+    0030  GET_LOCAL 1 @4:12
+    0032  RETURN @4:5
+    0033  NOTYPE @1:1
+    0034  RETURN @1:1
+    .endchunk
+== function 1
+    .code
+    0000  CONSTANT 0 @8:14
+    0002  SET_FLAGS 2 @8:5
+    0004  CONSTANT 0 @9:18
+    0006  SET_FLAGS 2 @0
+    0008  GET_LOCAL 2 @9:23
+    0010  GET_LOCAL 0 @9:27
+    0012  LT @9:25
+    0013  POP_JUMP_IF_FALSE 0 15 @9:5  ; -&gt; 31
+    0016  GET_LOCAL 2 @9:49
+    0018  CONSTANT 1 @9:53
+    0020  MOD @9:51
+    0021  ARITH_LOCAL 1 0 @9:46
+    0024  INC_LOCAL 2 @9:35
+    0026  SET_LOCAL_POP 2 @9:35
+    0028  LOOP 0 23 @9:5  ; -&gt; 8
+    0031  POP @9:5
+    0032  GET_LOCAL 1 @10:12
+    0034  RETURN @10:5
+    0035  NOTYPE @7:1
+    0036  RETURN @7:1
+    .endchunk
+</code></pre>
+<p>Function 0 is <code>dynamic_sum</code>, function 1 is <code>locked_sum</code>. The general instructions, <code>LT</code>, <code>MOD</code> and <code>ADD</code>, check the types of their operands every time they run and decide what to do: add two ints, add an int and a float, concatenate two strings, call an <code>__plus__</code> method, grow to a big integer on overflow. Typed instructions skip the decision.</p>
+<p>In <code>dynamic_sum</code>, the compiler can see that <code>s</code> starts as the integer 0 and that <code>i % 7</code> is an integer, so it emits <code>IADD</code> for <code>s += i % 7</code>, even though nothing was declared. In <code>locked_sum</code> it does more: the <code>:=</code> lock proves that <code>s</code> and <code>i</code> stay integers for the whole function, so the whole statement becomes one <code>ARITH_LOCAL</code> instruction that reads <code>s</code>, adds the value on the stack, checks for overflow and writes the result back, with no intermediate pushes and pops. The two loop bodies differ by two instructions per iteration (six against four). The loop step <code>i++</code> is the pair <code>INC_LOCAL 2</code> and <code>SET_LOCAL_POP 2</code> at the end of each listing: the VM performs the increment in place and skips the store that follows it, and the verifier of section 14.1.7 insists that the store is there. Section 14.3 measures what that is worth: not much for this loop, because the first version was already well optimised.</p>
+<p>The compiler’s inference is local and conservative. It looks at one function at a time. If a variable might hold something else at some point (it is assigned from a call whose return type is unknown, for example), the compiler emits the general instruction. Declaring types does two things for the VM: it lets the compiler choose cheaper instructions, and it lets the VM stop checking.</p>
+<h3 id="1425-integer-overflow-and-big-integers"><a class="header" href="#1425-integer-overflow-and-big-integers">14.2.5 Integer overflow and big integers</a></h3>
+<p>An <code>int</code> is a 64-bit signed integer. The typed integer instructions check for overflow, and when a result does not fit they produce a <code>BigInt</code> instead, which is an arbitrary-size integer stored on the heap as a list of 32-bit chunks. That is why <code>3 ** 200</code> just works in y–, and why <code>9223372036854775807 + 1</code> prints <code>9223372036854775808</code>. A result that fits in 64 bits again is an ordinary <code>int</code> again; a “small BigInt” never exists. Chapter 4 explains what locking a variable with <code>:=</code> or a type declaration means for integers: a locked <code>int</code> never grows, so the same overflow is a <code>TypeError</code> there. A variable declared <code>bigint</code> (or <code>int | bigint</code>) keeps whatever it is given.</p>
+<pre><code class="language-ymm">define function main(): {
+    let free = 9223372036854775807
+    free += 1
+    println(free)
+    let n := 9223372036854775807
+    try: {
+        n += 1
+    } catch TypeError as e do: {
+        println("locked:", e.message)
+    }
+    let wide: bigint = 2 ** 63
+    wide += 1
+    println(wide, 3 ** 70)
+}
+</code></pre>
+<pre><code class="language-bash">ymm biglock.ymm
+</code></pre>
+<pre><code class="language-text">9223372036854775808
+locked: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775809 2503155504993241601315571986085849
+</code></pre>
+<p>A big integer costs more per operation than a machine integer, but computing 3 to the power 2,999 by repeated multiplication takes about a millisecond (section 14.3), so it is not a cliff.</p>
+<h3 id="1426-memory-reference-counting-and-a-cycle-collector"><a class="header" href="#1426-memory-reference-counting-and-a-cycle-collector">14.2.6 Memory: reference counting and a cycle collector</a></h3>
+<p>Heap objects (strings, lists, instances, and so on) are managed in two layers.</p>
+<ol>
+<li><strong>Reference counting.</strong> Every <code>Value</code> that points at a heap object holds a counted pointer. When the last value that points to an object goes away, the object is freed immediately, at that moment, deterministically. Most garbage disappears this way: a list built inside a function and not returned is freed when the function returns.</li>
+<li><strong>A cycle collector.</strong> Counting cannot free two objects that point at each other, because each keeps the other’s count above zero. For these, the VM tracks every heap object in a list. Every time more than 50,000 new heap objects have been allocated, at the next function call or loop back-edge, the VM runs a collection. It marks everything reachable from the value stack, the globals, the call frames and the built-in classes. What is left unmarked is garbage that only points at itself. The VM runs the destructors of the unmarked instances first, while every object in the cycle is still whole, then asks each unmarked object to break its links so that the counting layer can free it.</li>
+</ol>
+<p>The practical consequences:</p>
+<ul>
+<li>You never free anything and you cannot leak by forgetting to. <code>delete x</code> removes a variable, not memory.</li>
+<li>Memory use in a program that builds and discards many objects stays flat, because counting frees them as they die, and the collector reclaims the cycles.</li>
+<li>The collector runs at allocation-count intervals, not on a timer and not when memory is low, so its cost is proportional to how many heap objects your program creates. A program that mostly does arithmetic never triggers it.</li>
+<li>Back-pointers are safe. A tree whose children point to their parent, or two objects that refer to each other, is an ordinary cycle that the collector frees once nothing outside can reach it.</li>
+</ul>
+<h4 id="destructors"><a class="header" href="#destructors">Destructors</a></h4>
+<p>A class can define <code>__destruct__</code> (Chapter 10). The VM calls it at four moments:</p>
+<ol>
+<li>when the last reference to the instance goes away (counting drops it to zero);</li>
+<li>when the collector frees a cycle that contains it;</li>
+<li>at the end of the program, for every instance that is still alive, oldest first;</li>
+<li>at once, when you write <code>delete x</code> for a variable that holds it.</li>
+</ol>
+<p>The first and the fourth are shown here.</p>
+<pre><code class="language-ymm">define class Res: {
+    #public:
+        define function __construct__(name): {
+            let self.name = name
+            println("open", name)
+        }
+        define function __destruct__(): { println("close", self.name) }
+    #private:
+    #protected:
+}
+
+define function use(): {
+    let r = Res("temp")
+    println("using", r.name)
+}
+
+define function main(): {
+    use()
+    println("after use")
+    let a = Res("a")
+    let b = a
+    delete a
+    println("after delete, b is", b)
+    let _keep = Res("kept")
+    let _also = Res("also")
+    println("end of main")
+}
+</code></pre>
+<pre><code class="language-bash">ymm life.ymm
+</code></pre>
+<pre><code class="language-text">open temp
+using temp
+close temp
+after use
+open a
+close a
+after delete, b is NoType
+open kept
+open also
+end of main
+close kept
+close also
+</code></pre>
+<p><code>use</code> creates <code>temp</code>, and the instance is closed when <code>use</code> returns, because its only reference was the local <code>r</code>. In <code>main</code>, <code>delete a</code> runs the destructor immediately and then makes every other reference to the object read as <code>NoType</code>: <code>b</code> was a second name for it, and printing <code>b</code> shows <code>NoType</code>. The two instances that are still alive when <code>main</code> ends are closed afterwards, oldest first (<code>kept</code> before <code>also</code>), after the last line of the program has printed. If a destructor throws, the error is not allowed to disturb the program: it is printed as a warning, and execution continues.</p>
+<pre><code class="language-ymm">define class Fragile: {
+    #public:
+        define function __destruct__(): { throw ValueError, "cannot close" }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let f = Fragile()
+    delete f
+    println("still running")
+}
+</code></pre>
+<pre><code class="language-bash">ymm dtor_err.ymm
+</code></pre>
+<pre><code class="language-text">warning[E0062 Warning]: __destruct__ of Fragile failed: ValueError: cannot close
+ --&gt; dtor_err.ymm:3:43
+  |
+3 |         define function __destruct__(): { throw ValueError, "cannot close" }
+  |                                           ^^^^^
+
+still running
+</code></pre>
+<p>The warning is an ordinary <code>Warning</code> value, so a <code>catch Warning</code> around the <code>delete</code> (or around the code that drops the last reference) takes it, and the statements after the <code>delete</code> in the <code>try</code> block do not run:</p>
+<pre><code class="language-ymm">define class Fragile: {
+    #public:
+        define function __destruct__(): { throw ValueError, "cannot close" }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let f = Fragile()
+    try: {
+        delete f
+        println("after delete")
+    } catch Warning as w do: {
+        println("caught:", w.message)
+    }
+    println("still running")
+}
+</code></pre>
+<pre><code class="language-bash">ymm dtor_catch.ymm
+</code></pre>
+<pre><code class="language-text">caught: __destruct__ of Fragile failed: ValueError: cannot close
+still running
+</code></pre>
+<p>The same rule makes destructors safe inside a cycle. In the next program <code>link</code> makes two nodes that point at each other and returns. Counting cannot free them. The program prints nothing between “link returned” and “end of main”, and the nodes are closed when the program ends, oldest first:</p>
+<pre><code class="language-ymm">define class Node: {
+    #public:
+        define function __construct__(name): {
+            let self.name = name
+            let self.other = None
+            println("make", name)
+        }
+        define function __destruct__(): { println("free", self.name) }
+    #private:
+    #protected:
+}
+
+define function link(): {
+    let a = Node("a")
+    let b = Node("b")
+    a.other = b
+    b.other = a
+}
+
+define function main(): {
+    link()
+    println("link returned")
+    println("end of main")
+}
+</code></pre>
+<pre><code class="language-bash">ymm cycle1.ymm
+</code></pre>
+<pre><code class="language-text">make a
+make b
+link returned
+end of main
+free a
+free b
+</code></pre>
+<p>A program that makes many cycles does not wait for the end. This one creates 100,000 cyclic pairs, 200,000 instances, each with a destructor that counts. The collector runs while the loop is still going, runs the destructors of the dead pairs, and frees them, so memory stays flat:</p>
+<pre><code class="language-ymm">let freed = 0
+
+define class Node: {
+    #public:
+        define function __construct__(): { let self.other = None }
+        define function __destruct__(): { freed += 1 }
+    #private:
+    #protected:
+}
+
+define function link(): {
+    let a = Node()
+    let b = Node()
+    a.other = b
+    b.other = a
+}
+
+define function main(): {
+    for let i = 0 if i &lt; 100000 then i++ do: { link() }
+    println("destructors run before the loop ended:", freed &gt; 0)
+}
+</code></pre>
+<pre><code class="language-bash">ymm cycle2.ymm
+</code></pre>
+<pre><code class="language-text">destructors run before the loop ended: true
+</code></pre>
+<p>The destructors that the collector ran are visible in <code>freed</code>. The exact moment of a collection is not part of the language, so a program must not depend on it; the only guarantees are the four moments above. Use <code>delete</code> when cleanup code has to run at a known point, and <code>try</code>/<code>finally</code> (Chapter 11) when cleanup must happen even if an error leaves the block. <code>finally</code> is the better tool for files and locks, because it does not depend on who else still holds the object.</p>
+<h3 id="1427-references-to-locals-and-why-they-die"><a class="header" href="#1427-references-to-locals-and-why-they-die">14.2.7 References to locals and why they die</a></h3>
+<p>Chapter 5 said that a reference to a local variable dies when the local does, and that a dead reference reads as <code>NoType</code>. The VM implements this with a small structure called the stack life table. When you take <code>@x</code> of a local, the VM records, for that stack slot, a generation number, and the reference remembers it. When a function returns, the VM clears the generation numbers of all its slots. A later read through the reference compares the numbers, sees that they differ, and yields <code>NoType</code> instead of reading whatever now lives in that slot. A dead reference stays dead: the generation numbers only go up, so even when a later call puts a different variable in the same slot, the old reference still reads <code>NoType</code>. If no reference to a local was ever taken in the program, the table is never touched and the bookkeeping costs nothing.</p>
+<p>References to heap objects, such as an element of a list, work differently: they keep the owning object alive, so they stay valid as long as the owner exists.</p>
+<h3 id="1428-the-recursion-limit"><a class="header" href="#1428-the-recursion-limit">14.2.8 The recursion limit</a></h3>
+<p>The VM stops a recursion at <strong>20,000 nested calls</strong> and throws a <code>RecursionError</code>. There is a second limit behind it: the value stack of the main program holds 520,000 values, and a call that would find it nearly full throws a <code>RecursionError</code> too, with a different message. The second limit is the one you meet when each call has very many locals, because each local takes a slot. (Code that runs inside a nested VM, such as the body of a dunder method called from a native routine, has only 65,000 values.) A runaway recursion is caught and can be handled like any other error:</p>
+<pre><code class="language-ymm">define function depth(n): {
+    return depth(n + 1)
+}
+
+define function main(): {
+    try: {
+        depth(0)
+    } catch RecursionError as e do: {
+        println(e.message)
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm depth.ymm
+</code></pre>
+<pre><code class="language-text">Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+</code></pre>
+<p>A well-behaved deep recursion works up to the limit. This one counts to 5,000 and to 19,990, then fails on 30,000 and catches the error:</p>
+<pre><code class="language-ymm">define function count(n): {
+    if n === 0: return 0
+    return 1 + count(n - 1)
+}
+
+define function main(): {
+    println(count(5000))
+    println(count(19990))
+    try: {
+        count(30000)
+    } catch RecursionError as e do: {
+        println("30000 is too deep:", e.code)
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm depth2.ymm
+</code></pre>
+<pre><code class="language-text">5000
+19990
+30000 is too deep: -3120000
+</code></pre>
+<p>An uncaught <code>RecursionError</code> prints the usual report, and the trace folds the repeated frames: the line <code>count() at ... (x19997)</code> in such a report means that call was repeated 19,997 times. A function with eight locals still reaches the first limit: this program finds, by binary search, the deepest recursion that works for such a function:</p>
+<pre><code class="language-ymm">define function fat(n): {
+    let a = 1
+    let b = 2
+    let c = 3
+    let d = 4
+    let e = 5
+    let f = 6
+    let g = 7
+    let h = 8
+    if n === 0: return a + b + c + d + e + f + g + h
+    return fat(n - 1) + a
+}
+
+define function find_limit(): {
+    let lo = 1
+    let hi = 30000
+    while lo &lt; hi do: {
+        let mid = (lo + hi + 1) // 2
+        try: {
+            fat(mid)
+            lo = mid
+        } catch RecursionError do: {
+            hi = mid - 1
+        }
+    }
+    return lo
+}
+
+define function main(): {
+    println("deepest working call with 8 locals:", find_limit())
+}
+</code></pre>
+<pre><code class="language-bash">ymm depth3.ymm
+</code></pre>
+<pre><code class="language-text">deepest working call with 8 locals: 19997
+</code></pre>
+<p>The answer is 19,997, not 20,000: <code>main</code>, <code>find_limit</code> and the first calls take the remaining three frames. The eight locals did not matter, because 20,000 calls of about a dozen slots fit in the 520,000 values. A function with forty locals is another matter:</p>
+<pre><code class="language-ymm">define function fat(n): {
+    let _v0 = 0
+    let _v1 = 1
+    let _v2 = 2
+    let _v3 = 3
+    let _v4 = 4
+    let _v5 = 5
+    let _v6 = 6
+    let _v7 = 7
+    let _v8 = 8
+    let _v9 = 9
+    let _v10 = 10
+    let _v11 = 11
+    let _v12 = 12
+    let _v13 = 13
+    let _v14 = 14
+    let _v15 = 15
+    let _v16 = 16
+    let _v17 = 17
+    let _v18 = 18
+    let _v19 = 19
+    let _v20 = 20
+    let _v21 = 21
+    let _v22 = 22
+    let _v23 = 23
+    let _v24 = 24
+    let _v25 = 25
+    let _v26 = 26
+    let _v27 = 27
+    let _v28 = 28
+    let _v29 = 29
+    let _v30 = 30
+    let _v31 = 31
+    let _v32 = 32
+    let _v33 = 33
+    let _v34 = 34
+    let _v35 = 35
+    let _v36 = 36
+    let _v37 = 37
+    let _v38 = 38
+    let _v39 = 39
+    if n === 0: return _v0 + _v39
+    return fat(n - 1) + _v1
+}
+
+define function main(): {
+    try: {
+        println(fat(15000))
+    } catch RecursionError as e do: {
+        println(e.message)
+    }
+    println(fat(1000))
+}
+</code></pre>
+<pre><code class="language-bash">ymm depth4.ymm
+</code></pre>
+<pre><code class="language-text">Value stack exhausted: too many live values (deep recursion with many locals).
+1039
+</code></pre>
+<p>The 1,000-deep call works. The 15,000-deep call needs about 43 slots per level, 645,000 in all, and the value stack gives out first. The second message names the cause, and it is the same error type: <code>catch RecursionError</code> handles both. If you need more depth than the stack allows, rewrite the recursion as a loop. A loop uses no stack per iteration, so a list of a million elements is no problem for <code>for</code>, but a naive recursive walk of it would be.</p>
+<p>A second kind of depth limit applies to data. The VM walks containers recursively in <code>print</code>, <code>string()</code>, <code>repr()</code>, the <code>$</code> copy, <code>===</code>, <code>&lt;</code>, <code>sum</code> and <code>flatten</code>, and it stops at <strong>1,000 nested containers</strong> with a <code>RecursionError</code>. Freeing a deep chain needs no recursion, so dropping a long linked list of objects is safe. A list that contains itself is not an error: it prints with <code>&lt;self&gt;</code> where the loop closes.</p>
+<pre><code class="language-ymm">define function main(): {
+    let l = []
+    for i in 0...6000 do: {
+        l = [l]
+    }
+    try: {
+        println(length(string(l)))
+    } catch RecursionError as e do: {
+        println("string:", e.message)
+    }
+    let self_ref = [1, 2]
+    self_ref.append(self_ref)
+    println(self_ref)
+    println(length(self_ref))
+}
+</code></pre>
+<pre><code class="language-text">string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+[1, 2, &lt;self&gt;]
+3
+</code></pre>
+<p>Real data is rarely nested more than a handful of levels. If you meet this error, look first for a container that holds itself; the message asks that question for the same reason.</p>
+<h3 id="1429-what-happens-when-an-error-is-thrown"><a class="header" href="#1429-what-happens-when-an-error-is-thrown">14.2.9 What happens when an error is thrown</a></h3>
+<p>When an instruction fails, for example <code>GET_INDEX</code> with a bad index, it throws a C++ exception inside the VM. The VM’s main loop catches it and does the following, in order:</p>
+<ol>
+<li>It looks in the current frame’s handler stack for the innermost handler. If there is one, it truncates the value stack to the depth recorded when the handler was entered, builds the error value that a <code>catch ... as e</code> will see, and jumps to the handler’s catch address.</li>
+<li>The catch code compares the error’s class against the listed types (walking the error’s parents, which is why <code>catch RuntimeError</code> catches a <code>KeyError</code>). If nothing matches, <code>RETHROW</code> throws it again and the search continues in the next frame out.</li>
+<li>If the <code>try</code> has a <code>finally</code> block, its code runs exactly once on every way out: after the <code>try</code> body finishes, after a <code>catch</code> block, after an <code>else</code> block, when an error escapes because no <code>catch</code> matches or because a <code>catch</code> throws, and when <code>return</code>, <code>break</code> or <code>continue</code> leaves the block. The compiler copies the <code>finally</code> code to each of those exits (section 14.1.6), so the VM has nothing special to do. An error that was in flight when the <code>finally</code> began is thrown again when the block ends. A <code>return</code> inside the <code>finally</code> replaces the pending error or the pending return value: the error is swallowed. Chapter 11 has the rules from the language side.</li>
+<li>If a frame has no handlers, the VM pops it and records the call as part of the trace. When the last frame is gone, the error goes to the runner, which prints the report with the trace you saw in section 14.1.8 and ends the program with a status of 1 and the error’s code in the last line.</li>
+</ol>
+<p>A <code>Warning</code> takes a different road. When one is thrown and no <code>catch Warning</code> (or <code>catch</code> of a parent) wants it, it is printed through the same renderer as an error and execution continues after the <code>throw</code>. When a <code>catch</code> does take it, it behaves like any other caught error.</p>
+<p>This is also why the “called from” lines list the functions from the innermost to the outermost: the VM collects them while unwinding.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 14-7. Write a function with eight local variables and a recursive call. Find, by experiment, roughly how deep it can recurse before a <code>RecursionError</code>. Does adding more locals change the depth? Does removing them all change it?</p>
+<p>Exercise 14-8. Compile a function that takes a <code>@const</code> list parameter and one that takes a plain list parameter. Is there any difference in the bytecode of the <em>callee</em>? Where does the difference between the two calls actually show up?</p>
+<p>Exercise 14-9. Explain, using the frame and slot description above, why a lambda cannot read a local variable of the function that created it.</p>
+<p>Exercise 14-10. Write a class whose destructor prints a message and build a chain of three instances in which each one holds the next. Drop the head of the chain in a function. In which order do the messages appear?</p>
+<p>Exercise 14-11. Make two instances that point at each other, give one of them a destructor, and call <code>delete</code> on one of the variables that holds them. What do the other variables read afterwards?</p>
+<p>Exercise 14-12. Write a class whose destructor throws. Drop the last reference to an instance inside a <code>try</code> with <code>catch Warning</code>, once with <code>delete</code> and once by returning from a function that held it. In which case does the <code>catch</code> run, and what does the <code>try</code> block do after the drop?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s14_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s14_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s14_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s14_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

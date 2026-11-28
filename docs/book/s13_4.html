@@ -1,0 +1,713 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>13.4 Built-in functions - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="134-built-in-functions"><a class="header" href="#134-built-in-functions">13.4 Built-in functions</a></h2>
+<p>The built-in functions need no import. They are defined before your program starts, they live in the global scope, and every module and every function you write can call them. There are thirty-seven of them. This section groups them by purpose.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Functions</th></tr>
+</thead>
+<tbody>
+<tr><td>Output and input</td><td><code>println</code>, <code>print</code>, <code>input</code></td></tr>
+<tr><td>Converting values</td><td><code>int</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>bigint</code></td></tr>
+<tr><td>Building collections</td><td><code>list</code>, <code>set</code>, <code>tuple</code>, <code>dict</code>, <code>range</code>, <code>pair</code></td></tr>
+<tr><td>Inspecting values</td><td><code>typeof</code>, <code>length</code>, <code>isConst</code>, <code>isLocked</code></td></tr>
+<tr><td>Working on values</td><td><code>sum</code>, <code>max</code>, <code>min</code>, <code>swap</code></td></tr>
+<tr><td>Numbers</td><td><code>abs</code>, <code>round</code>, <code>clamp</code>, <code>divmod</code></td></tr>
+<tr><td>Sequences</td><td><code>sorted</code>, <code>reversed</code>, <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code></td></tr>
+<tr><td>Characters and text forms</td><td><code>chr</code>, <code>ord</code>, <code>repr</code></td></tr>
+<tr><td>Leaving the program</td><td><code>exit</code></td></tr>
+<tr><td>Foreign code</td><td><code>cppCompile</code> (section 13.13), <code>vector</code> (after <code>import Vector</code>, section 13.12)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Because they are ordinary names, a built-in can be shadowed. If you define your own function called <code>max</code>, yours replaces the built-in in your program, and the linter reports a <code>shadowed-builtin</code> warning (Chapter 12). Do that only on purpose.</p>
+<h3 id="1341-println-and-print"><a class="header" href="#1341-println-and-print">13.4.1 println and print</a></h3>
+<p>There are two output functions. <code>println</code> writes its arguments, separated by single spaces, and <strong>ends the line</strong>. With no arguments it writes an empty line. <code>print</code> writes its arguments in the same way but <strong>stays on the line</strong>: the next output starts right after it. Use <code>println</code> by default. Use <code>print</code> when staying on the line is the point: a prompt, a progress display, a line that you build in pieces.</p>
+<pre><code class="language-ymm">define function main(): {
+   print("loading")
+   for i in 1..4 do: {
+      print(".")
+   }
+   println()
+   print("a", "b")
+   print("c")
+   println(" done", 42)
+}
+</code></pre>
+<pre><code class="language-text">loading...
+a bc done 42
+</code></pre>
+<p>The three dots come from three calls of <code>print</code>, and the empty <code>println()</code> ends the line. Inside one call the arguments are separated by a space (<code>a b</code>), but nothing is inserted between two calls (<code>b</code> and <code>c</code> touch). Everything below about how values look applies to both functions. Any value can be printed:</p>
+<pre><code class="language-ymm">define function main(): {
+   println()
+   println("a", 1, 2.5, true, None, [1, "x"], (1,), {"k": 1})
+   println(1.0 / 3.0, 0.1 + 0.2, 100.0, 2.0 * 1000000.0)
+}
+</code></pre>
+<pre><code class="language-text">
+a 1 2.5 true None [1, "x"] (1,) {"k" : 1}
+0.3333333333333333 0.30000000000000004 100.0 2000000.0
+</code></pre>
+<p>The first line of output is the empty line from <code>println()</code>. Look at the numbers on the last line:</p>
+<ul>
+<li>A float prints with the shortest text that reads back as the same number. <code>1.0 / 3.0</code> shows <code>0.3333333333333333</code>, and <code>0.1 + 0.2</code> shows <code>0.30000000000000004</code>, which is the exact stored value (Chapter 4 explains why).</li>
+<li>A float with no fractional part keeps its <code>.0</code>: <code>100.0</code> shows <code>100.0</code>, so you can tell it from the integer <code>100</code>.</li>
+<li>Two million as a float prints as <code>2000000.0</code>.</li>
+</ul>
+<p><code>string</code> converts with the same rule, so <code>string(x)</code> gives the text <code>println(x)</code> would show. When you need a fixed layout, use a format specifier in an f-string (Chapter 3, Lexical Structure and Expressions):</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1.0 / 3.0
+   println(string(x), string(100.0), string(1000000.0 * 3))
+   println(f"{x:.2f} {x:8.3f} {100.0:.1f} {0.256:.1%}")
+}
+</code></pre>
+<pre><code class="language-text">0.3333333333333333 100.0 3000000.0
+0.33    0.333 100.0 25.6%
+</code></pre>
+<p>When an instance of your own class is printed, <code>println</code> and <code>print</code> call the class’s <code>__display__</code> method if it has one (Chapter 10, Magic Methods, Enums and Reflection). Strings print without quotes at top level and with quotes when they are inside a list, tuple or dict.</p>
+<h3 id="1342-input"><a class="header" href="#1342-input">13.4.2 input</a></h3>
+<p><code>input(prompt)</code> writes the prompt, without a newline, reads one line from standard input and returns it as a string. If the input has ended (end of file), it returns <code>None</code>.</p>
+<p>A second argument asks for a converted value. The <strong>type of the second argument</strong> selects the conversion: pass <code>0</code> to get an <code>int</code>, <code>0.0</code> to get a <code>float</code>. The value itself is ignored:</p>
+<pre><code class="language-ymm">define function main(): {
+   let name = input("name? ")
+   let age = input("age? ", 0)
+   let h = input("height? ", 0.0)
+   println(name, age + 1, h * 2, typeof(age))
+   println(input("more? "))
+}
+</code></pre>
+<pre><code class="language-text">name? age? height? Ada 37 3.0 integer
+more? None
+</code></pre>
+<p>This program was run with the three lines <code>Ada</code>, <code>36</code> and <code>1.5</code> on standard input. Because the input came from a pipe, nothing was echoed, so the prompts and the final line run together. In a terminal you would see your own typing after each prompt. The last <code>input</code> found the end of the input and returned <code>None</code>.</p>
+<p><strong>Blank lines are input.</strong> An empty line is a line: <code>input</code> returns the empty string <code>""</code>, and only the end of the input returns <code>None</code>. That difference lets you read until the input runs out, keeping every blank line along the way:</p>
+<pre><code class="language-ymm">define function main(): {
+   let lines = []
+   while true do: {
+      let line = input()
+      if line === None: break
+      lines.append(line)
+   }
+   println(length(lines), lines)
+}
+</code></pre>
+<pre><code class="language-text">5 ["a", "", "b", "", ""]
+</code></pre>
+<p>The program was given the text <code>a</code>, an empty line, <code>b</code>, and two more empty lines. It collected five lines. The prompt is optional (<code>input()</code> prints nothing), and a trailing carriage return from a Windows-style file is removed.</p>
+<p>When the line cannot be converted, the call fails with a <code>ValueError</code> that names the text and the type:</p>
+<pre><code class="language-ymm">define function main(): {
+   let name = input("name? ")
+   let age = input("age? ", 0)
+   println(name, age)
+}
+</code></pre>
+<pre><code class="language-text">name? age? error[E0023 ValueError]: Could not convert input 'xx' to int
+ --&gt; input_bad.ymm:3:14  in main()
+  |
+3 |    let age = input("age? ", 0)
+  |              ^^^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>An empty line is not a number either, so <code>input("n? ", 0)</code> on a blank line raises the same error. Conversion is strict, as for <code>int</code> itself: <code>12x</code> is rejected, not read as <code>12</code>. The text <code>true</code> gives <code>true</code> when the second argument is a bool, and any other text gives <code>false</code>.</p>
+<p>There is no built-in way to ask for a list or a set: a list as the second argument throws a <code>TypeError</code> (“Complex type input not fully supported yet”). Read a string and split it yourself.</p>
+<p>If you want a retry loop, catch the <code>ValueError</code>:</p>
+<pre><code class="language-ymm">define function ask_number(prompt): {
+   while true do: {
+      try: {
+         return input(prompt, 0)
+      } catch ValueError do: {
+         println("not a number, try again")
+      }
+   }
+}
+
+define function main(): {
+   let n = ask_number("n? ")
+   println("got", n)
+}
+</code></pre>
+<pre><code class="language-text">n? not a number, try again
+n? not a number, try again
+n? got 40
+</code></pre>
+<h3 id="1343-converting-values-int-float-bool-string"><a class="header" href="#1343-converting-values-int-float-bool-string">13.4.3 Converting values: int, float, bool, string</a></h3>
+<p>The four conversion functions turn one kind of value into another. They are the same functions as the constructors in the type system (Chapter 4, Variables, Types and Constness), so this section only lists what the binary does at the edges.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(int("42") + 1, int(3.9), int(true), int())
+   println(float("2.5"), float(3), float())
+   println(bool(0), bool(""), bool([1]), bool("x"))
+   println(string(12) + "!", string(2.5), string([1, 2]), string(None))
+}
+</code></pre>
+<pre><code class="language-text">43 3 1 0
+2.5 3.0 0.0
+false false true true
+12! 2.5 [1, 2] None
+</code></pre>
+<p>Each function with no argument returns the zero of its type (<code>int()</code> is <code>0</code>, <code>float()</code> is <code>0.0</code>, <code>bool()</code> is <code>false</code>). The rules that matter:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>Result</th><th>Remark</th></tr>
+</thead>
+<tbody>
+<tr><td><code>int(3.9)</code></td><td><code>3</code></td><td>truncates toward zero; <code>int(-3.9)</code> is <code>-3</code></td></tr>
+<tr><td><code>int("42")</code></td><td><code>42</code></td><td>decimal text</td></tr>
+<tr><td><code>int(true)</code></td><td><code>1</code></td><td></td></tr>
+<tr><td><code>float("2.5")</code></td><td><code>2.5</code></td><td></td></tr>
+<tr><td><code>bool(0)</code>, <code>bool("")</code>, <code>bool([])</code>, <code>bool(None)</code></td><td><code>false</code></td><td>empty or zero is false</td></tr>
+<tr><td><code>bool("x")</code>, <code>bool("false")</code></td><td><code>true</code></td><td>any non-empty string is true, including the text <code>false</code></td></tr>
+<tr><td><code>string(2.5)</code></td><td><code>"2.5"</code></td><td>the same text <code>println</code> shows</td></tr>
+<tr><td><code>float("1e3")</code></td><td><code>1000.0</code></td><td>decimal and exponent text</td></tr>
+</tbody>
+</table>
+</div>
+<p>Text conversion is strict. <code>int</code> accepts an optional sign and digits, with optional spaces around them, and nothing else. Anything else raises a <code>ValueError</code> that quotes the text:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(int(" 5"), int("-7"), int("0042"))
+   println(int("12abc"))
+}
+</code></pre>
+<pre><code class="language-text">5 -7 42
+error[E0023 ValueError]: Invalid literal for int(): '12abc'
+ --&gt; int_lenient.ymm:3:12  in main()
+  |
+3 |    println(int("12abc"))
+  |            ^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p><code>int("12abc")</code>, <code>int("3.7")</code>, <code>int("")</code> and <code>int("0x1f")</code> all fail the same way. If you want to accept a decimal string, convert with <code>float</code> first and then <code>int</code>: <code>int(float("3.7"))</code> is <code>3</code>. To test a string before converting, use a pattern, for example <code>Regex.match("-?\\d+", text)</code> (section 13.11). <code>float</code> is strict in the same way, with its own message:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(float("2.5"), float("1e3"))
+   println(float("x"))
+}
+</code></pre>
+<pre><code class="language-text">2.5 1000.0
+error[E0023 ValueError]: Could not convert string to float: 'x'
+ --&gt; float_error.ymm:3:12  in main()
+  |
+3 |    println(float("x"))
+  |            ^^^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>Text that has no digits at all is an error for <code>int</code> too:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(int("abc"))
+}
+</code></pre>
+<pre><code class="language-text">error[E0023 ValueError]: Invalid literal for int(): 'abc'
+ --&gt; int_error.ymm:2:12  in main()
+  |
+2 |    println(int("abc"))
+  |            ^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p><code>int(None)</code> and <code>int([1])</code> are errors of a different kind: “Cannot cast … to int”, a <code>TypeError</code>, because those values are not text and have no integer meaning.</p>
+<p><code>bigint(x)</code> converts a number or a text of digits to an arbitrary-size integer, and <code>bigint(5) ** 30</code> shows what that buys. A text that does not fit in 64 bits converts to a BigInt even with <code>int</code>. <code>typeof</code> reports it with the same name as a normal integer, <code>integer</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let big = int("99999999999999999999")
+   println(big, typeof(big), big + 1)
+}
+</code></pre>
+<pre><code class="language-text">99999999999999999999 integer 100000000000000000000
+</code></pre>
+<h3 id="1344-building-collections-list-set-tuple-dict-range-pair"><a class="header" href="#1344-building-collections-list-set-tuple-dict-range-pair">13.4.4 Building collections: list, set, tuple, dict, range, pair</a></h3>
+<p>Each collection name is also a function that converts or creates a collection. Calling it with no arguments gives an empty one. The printed form of an empty set is <code>{,}</code>, of an empty tuple <code>()</code> and of an empty dict <code>{:}</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(list(1..5), list("abc"), list((1, 2)), list({3}))
+   println(set([1, 1, 2]), tuple([1, 2]), tuple("ab"))
+   println(list(), set(), tuple(), dict())
+   println(dict("a": 1, "b": 2))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, 4] ["a", "b", "c"] [1, 2] [3]
+{2, 1} (1, 2) ("a", "b")
+[] {,} () {:}
+{"b" : 2, "a" : 1}
+</code></pre>
+<p>Look closely at four results. <code>list("abc")</code> is <code>["a", "b", "c"]</code>: a string converts to the list of its characters, and <code>tuple("ab")</code> and <code>set("abc")</code> work the same way. A dict converts to the list of its keys (<code>list({"a": 1})</code> is <code>["a"]</code>), and a single non-container value becomes a one-element list (<code>list(5)</code> is <code>[5]</code>). The order of a set or dict when printed is not the order you inserted: do not depend on it.</p>
+<p><code>dict</code> takes <code>key : value</code> pairs written as arguments, as shown. Giving it anything else (<code>dict([1, 2])</code>) is a <code>TypeError</code> that says what it wants: <code>key : value</code> arguments or a <code>pair()</code> object.</p>
+<p><strong>range.</strong> <code>range(n)</code>, <code>range(a, b)</code> and <code>range(a, b, step)</code> build a range, the same object that <code>a..b</code> builds. The end is exclusive, and a step may be negative or fractional:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(range(5), list(range(2, 8)), list(range(0, 10, 3)))
+   println(list(range(0.0, 1.0, 0.25)))
+   println(list(range(5, 0, -2)))
+   println(length(1..10), sum(1..5))
+}
+</code></pre>
+<pre><code class="language-text">[0..5) [2, 3, 4, 5, 6, 7] [0, 3, 6, 9]
+[0.0, 0.25, 0.5, 0.75]
+[5, 3, 1]
+9 10
+</code></pre>
+<p>Note that <code>1..10</code> has nine elements and <code>sum(1..5)</code> is <code>10</code> (1 + 2 + 3 + 4). A range is a lazy sequence; it does not store its elements until you convert it with <code>list</code>. A range prints as <code>[start..end)</code> with the step added when it is not 1. A range can be empty: <code>range(1, 1)</code> prints as <code>[1..1)</code>, with its bounds. A step of zero is a <code>ValueError</code>, non-numbers are a <code>TypeError</code>, and more than three arguments are an error. <code>range()</code> with no arguments is an error too, and a bound beyond 2**53 (which includes every BigInt) is an <code>OverflowError</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: { println(range(0, 2**63)) } catch OverflowError as e do: { println(e.message) }
+   try: { println(range()) } catch ArgumentError as e do: { println(e.message) }
+   try: { println(range("a")) } catch TypeError as e do: { println(e.message) }
+   try: { println(range(1, 4, 0)) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">range bound is too large (limit 2**53)
+range() needs an argument
+range() arguments must be numbers, got string()
+range() step must not be zero
+</code></pre>
+<p><strong>pair.</strong> <code>pair(keys, values)</code> takes two containers (list, set, tuple or range) and joins them into a single paired object, which <code>dict</code> turns into a dictionary. The first container supplies the keys and the second the values:</p>
+<pre><code class="language-ymm">define function main(): {
+   let p = pair(["a", "b"], [1, 2])
+   println(dict(p))
+   println(dict(pair(1..4, ["x", "y", "z"])))
+}
+</code></pre>
+<pre><code class="language-text">{"b" : 2, "a" : 1}
+{3 : "z", 2 : "y", 1 : "x"}
+</code></pre>
+<p>A pair is an ordinary value (<code>typeof</code> says <code>pair</code>), but its main use is to be handed to <code>dict</code>; printing one shows only an object address. Passing non-containers, as in <code>pair("x", 1)</code>, is a <code>TypeError</code>, and calling <code>pair</code> with one argument is an error. In practice a dict literal is clearer; <code>pair</code> is useful when you already have two parallel lists.</p>
+<h3 id="1345-inspecting-values-typeof-length-isconst-islocked"><a class="header" href="#1345-inspecting-values-typeof-length-isconst-islocked">13.4.5 Inspecting values: typeof, length, isConst, isLocked</a></h3>
+<p><code>typeof</code> returns the type name as a string. These are the names you will see:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   println(typeof(1), typeof(1.0), typeof("s"), typeof(true), typeof(None))
+   println(typeof([1]), typeof((1,)), typeof({1}), typeof({"a": 1}), typeof(1..3))
+   println(typeof(main), typeof(Math))
+}
+</code></pre>
+<pre><code class="language-text">integer float string boolean None
+list tuple set dictionary range
+function class
+</code></pre>
+<p>The type names are <code>integer</code>, <code>float</code>, <code>string</code>, <code>boolean</code>, <code>None</code>, <code>list</code>, <code>tuple</code>, <code>set</code>, <code>dictionary</code>, <code>range</code>, <code>function</code>, <code>native function</code>, <code>bound method</code> (an object’s method taken without calling it: <code>typeof(obj.get)</code>), <code>class</code> (standard modules are of this type), <code>vector</code>, <code>pair</code>, <code>instance</code> and <code>file</code>. <code>typeof</code> takes exactly one argument. Chapter 4 explains each type.</p>
+<p><code>length</code> returns the number of elements of a list, tuple, set, dict, vector, range or string. For a string it counts bytes, not characters:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(length([1, 2, 3]), length("hello"), length("héllo"))
+   println(length({"a": 1}), length(1..10), length((1,)), length({1, 2}))
+}
+</code></pre>
+<pre><code class="language-text">3 5 6
+1 9 1 2
+</code></pre>
+<p><code>length("héllo")</code> is <code>6</code> because the letter <code>é</code> takes two bytes in UTF-8. A value with no length is a <code>TypeError</code>, and so is a module or a number:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(length(5))
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Object of type int has no length
+ --&gt; length_error.ymm:2:12  in main()
+  |
+2 |    println(length(5))
+  |            ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p><code>isConst</code> and <code>isLocked</code> answer questions about a variable’s flags (Chapter 4):</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let const c = 2
+   let b := 5
+   println(isConst(a), isConst(c), isLocked(a), isLocked(b))
+}
+</code></pre>
+<pre><code class="language-text">false true false true
+</code></pre>
+<h3 id="1346-working-on-values-sum-max-min-swap"><a class="header" href="#1346-working-on-values-sum-max-min-swap">13.4.6 Working on values: sum, max, min, swap</a></h3>
+<p><code>sum</code> adds the numbers in a list, tuple, set or range; the sum of an empty container is <code>0</code>. An optional second argument is the start value: <code>sum([1, 2, 3], 10)</code> is <code>16</code>. A sum that overflows 64 bits becomes a BigInt, and a sum of BigInts is exact. <code>sum</code> adds with <code>+</code>, so a list of vectors gives a vector (<code>&lt;4, 6&gt;</code> for <code>vector(1, 2)</code> and <code>vector(3, 4)</code>) and a list of lists joins them (<code>[[1, 2], [3]]</code> gives <code>[1, 2, 3]</code>). <code>max</code> and <code>min</code> take either one container or two or more arguments, and they compare any ordered values, including strings:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(sum([1, 2, 3]), sum([1.5, 2.5]), sum(1..5), sum([]))
+   println(max(3, 9, 2), min(3, 9, 2), max("a", "b"), min(2.5, 1))
+   println(max([4, 8, 1]), min((4, 8, 1)), max({4, 8, 1}), max(1..5))
+}
+</code></pre>
+<pre><code class="language-text">6 4.0 10 0
+9 2 b 1
+8 1 8 4
+</code></pre>
+<p>With a container, <code>max</code> and <code>min</code> return its largest or smallest element. An empty container is an error, as is a call with no argument or a single value that is not a container:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(max([4, 8, 1]))
+   println(max([]))
+}
+</code></pre>
+<pre><code class="language-text">8
+error[E0023 ValueError]: max() of an empty collection
+ --&gt; max_list.ymm:3:12  in main()
+  |
+3 |    println(max([]))
+  |            ^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>Keyword arguments are rejected by every built-in (<code>max(1, 2, key=3)</code> raises an <code>UnknownArgumentError</code>), and the argument count is checked (<code>length()</code> raises <code>MissingArgumentError</code>, <code>length(1, 2)</code> raises <code>TooManyArgumentsError</code>). <code>sum</code> rejects non-numbers and names the first offender:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(sum([1, 2.5]))
+   println(sum(["a", "b"]))
+}
+</code></pre>
+<pre><code class="language-text">3.5
+error[E0017 TypeError]: sum() encountered non-numeric type: string()
+ --&gt; sum_strings.ymm:3:12  in main()
+  |
+3 |    println(sum(["a", "b"]))
+  |            ^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p><strong>swap</strong> exchanges the values of two variables. Because it changes them, it needs references (Chapter 5, Ownership, Copies and References), and you write the <code>@</code> yourself:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = 2
+   swap(@a, @b)
+   println(a, b)
+   let l = [1, 2, 3]
+   swap(@l[0], @l[2])
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">2 1
+[3, 2, 1]
+</code></pre>
+<p><code>swap</code> works on any two references: variables, list elements and dictionary entries, and the two values may have different types. It also respects locks: a variable declared with <code>:=</code> cannot receive a value of another type. Without the <code>@</code>, the call fails:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = 2
+   swap(a, b)
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: swap requires references. use swap(@a, @b)
+ --&gt; swap_noref.ymm:4:4  in main()
+  |
+4 |    swap(a, b)
+  |    ^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<h3 id="1347-exit"><a class="header" href="#1347-exit">13.4.7 exit</a></h3>
+<p><code>exit(code)</code> ends the program immediately with the given exit status. <code>exit()</code> means status 0. The call never returns, so nothing after it runs:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("start")
+   exit(2)
+   println("never printed")
+}
+</code></pre>
+<pre><code class="language-text">start
+</code></pre>
+<p>The operating system keeps only the low eight bits of the status, so <code>exit(300)</code> ends with status 44. <code>exit</code> takes at most one argument; two arguments are an <code>ArgumentError</code>. <code>System.Exit(code)</code> from the <code>System</code> module does the same.</p>
+<h3 id="1348-numbers-and-sequences-abs-round-clamp-divmod-sorted-reversed-enumerate-zip-any-all-chr-ord-repr"><a class="header" href="#1348-numbers-and-sequences-abs-round-clamp-divmod-sorted-reversed-enumerate-zip-any-all-chr-ord-repr">13.4.8 Numbers and sequences: abs, round, clamp, divmod, sorted, reversed, enumerate, zip, any, all, chr, ord, repr</a></h3>
+<p>These built-ins work on values you already have, and none of them changes its argument. They are small, but they replace many loops.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(abs(-3), abs(-2.5), round(2.567, 2), round(2.5), clamp(15, 0, 10), divmod(17, 5))
+   println(sorted([3, 1, 2]), sorted("cab"), sorted([3, 1, 2], true), reversed((1, 2, 3)))
+   println(enumerate(["a", "b"]), enumerate(["a", "b"], 1))
+   println(zip([1, 2, 3], ["x", "y"]), zip([1, 2], [3, 4], [5, 6]))
+   println(any([0, 1]), all([1, 0]), any([]), all([]))
+   println(chr(65), ord("A"), chr(0x263A), repr("a\nb"), repr(2.0), repr([1, "x", None]))
+}
+</code></pre>
+<pre><code class="language-text">3 2.5 2.57 3 10 (3, 2)
+[1, 2, 3] ["a", "b", "c"] [3, 2, 1] [3, 2, 1]
+[(0, "a"), (1, "b")] [(1, "a"), (2, "b")]
+[(1, "x"), (2, "y")] [(1, 3, 5), (2, 4, 6)]
+true false false true
+A 65 ☺ "a\nb" 2.0 [1, "x", None]
+</code></pre>
+<ul>
+<li><code>abs(x)</code> is the absolute value of an int, a float or a BigInt. <code>round(x)</code> rounds to the nearest integer, halves away from zero (<code>round(2.5)</code> is <code>3</code>, <code>round(-2.5)</code> is <code>-3</code>), and <code>round(x, n)</code> keeps <code>n</code> decimals.</li>
+<li><code>clamp(x, lo, hi)</code> limits <code>x</code> to the range from <code>lo</code> to <code>hi</code>. It raises an error when <code>lo</code> is larger than <code>hi</code>.</li>
+<li><code>divmod(a, b)</code> returns the pair <code>(quotient, remainder)</code> as a tuple. The quotient rounds down, so <code>divmod(-17, 5)</code> is <code>(-4, 3)</code>. Dividing by zero is an error.</li>
+<li><code>sorted(items)</code> returns a new sorted list from a list, tuple, set, range or string. A true second argument sorts from the largest down. <code>reversed(items)</code> returns the elements in the opposite order. Both leave <code>items</code> alone.</li>
+<li><code>enumerate(items, start)</code> pairs each element with its position; the start defaults to 0. <code>zip(a, b, ...)</code> pairs elements from several containers and stops at the shortest. Both return lists of tuples, so <code>list(...)</code> around them is optional.</li>
+<li><code>any(items)</code> is true when some element is true, <code>all(items)</code> when none is false. So <code>any([])</code> is <code>false</code> and <code>all([])</code> is <code>true</code>. Both take a list, tuple, set, range or string and raise an error for anything else.</li>
+<li><code>chr(n)</code> is the character with code point <code>n</code> and <code>ord(c)</code> the code point of a one-character string. <code>repr(x)</code> is the text of <code>x</code> as source code would show it: strings come with quotes and escapes.</li>
+</ul>
+<p>Misuse is reported with the function’s name and what it expected:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: { println(sorted(5)) } catch Error as e do: { println(e.message) }
+   try: { println(abs("x")) } catch Error as e do: { println(e.message) }
+   try: { println(clamp(5, 10, 0)) } catch Error as e do: { println(e.message) }
+   try: { println(ord("ab")) } catch Error as e do: { println(e.message) }
+   try: { println(divmod(1, 0)) } catch Error as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">sorted() needs an iterable (list, tuple, set, range, string), got int()
+abs() needs a number, got string()
+clamp() needs lo &lt;= hi, got 10 and 0
+ord() needs a string of exactly one character, got 2 bytes
+divmod() by zero
+</code></pre>
+<p>These functions also unpack straight into names, and they check the values they cannot handle:</p>
+<pre><code class="language-ymm">import Math
+
+define function main(): {
+   let q, r = divmod(17, 5)
+   println(q, r)
+   for i, ch in enumerate("ab") do: {
+      println(i, ch)
+   }
+   println(round(1234, -2), round(1.25, 1), round(-0.4))
+   try: { println(round(Math.INF)) } catch Error as e do: { println(e.message) }
+   try: { println(max(1, "a")) } catch TypeError as e do: { println(e.message) }
+   try: { println(range(0, 5, 0)) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">3 2
+0 a
+1 b
+1200 1.3 0
+round() needs a finite number
+Cannot order int() and string()
+range() step must not be zero
+</code></pre>
+<p><code>let q, r = divmod(...)</code> unpacks the returned tuple, and <code>for i, ch in enumerate(...)</code> unpacks each pair. A negative <code>digits</code> rounds to tens, hundreds and so on: <code>round(1234, -2)</code> is <code>1200</code>, and this works for a BigInt too (<code>round(2**70 + 500, -3)</code> is <code>1180591620717411304000</code>). <code>round</code> of an infinite or <code>nan</code> value is a <code>ValueError</code>, as are <code>Math.Floor</code> and <code>Math.Ceil</code> of one. Values of different kinds do not order: <code>max(1, "a")</code> is a <code>TypeError</code>, the same error as <code>1 &lt; "a"</code>. A step of zero is a <code>ValueError</code>.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 13-10. Write a program that reads two integers with <code>input</code> and prints their sum, their maximum and the result of <code>swap</code> on them. Handle a non-number with <code>try</code>/<code>catch</code>. Feed it a blank line and see which branch runs.</p>
+<p>Exercise 13-11. Predict, then run: <code>println(bool("0"), string(5) + string(5), length(string(12345)), int(float("7.9")))</code>.</p>
+<p>Exercise 13-12. Use <code>pair</code> and <code>dict</code> to turn the lists <code>["x", "y", "z"]</code> and <code>[10, 20, 30]</code> into a dictionary. Then print it twice and note whether the order of keys is the same each time.</p>
+<p>Exercise 13-13. Without a loop, print the numbers 1 to 10 in reverse order, then the quotient and remainder of 100 divided by each of 7 and 9, using <code>reversed</code> and <code>divmod</code>.</p>
+<p>Exercise 13-14. Use <code>zip</code> and <code>dict</code> (or <code>pair</code>) to turn <code>["a", "b"]</code> and <code>[1, 2]</code> into a dictionary, then use <code>enumerate</code> to print each key with its position.</p>
+<p>Exercise 13-15. Write <code>largest(items)</code> that returns the biggest element of a list using only <code>max</code> and a loop, then check your answer against <code>max(items)</code> itself. Which is clearer?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s13_3.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s13_5.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s13_3.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s13_5.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,949 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.8 Writing bytecode by hand - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="158-writing-bytecode-by-hand"><a class="header" href="#158-writing-bytecode-by-hand">15.8 Writing bytecode by hand</a></h2>
+<p>Writing a program in bytecode is slower than writing it in y–, and nobody should do it for real work. It is worth doing a few times, for the same reason a pilot flies a plane without the autopilot a few times: you find out what the autopilot has been doing. After this section you will know which parts of a <code>.yb</code> file are boilerplate, which parts carry the program, how to compute jump offsets, and what the stack must look like at each point. All programs in this section are real files from the book’s <code>examples/ch15/hand</code> folder, and every one of them loads, passes the verifier and runs with the current <code>ymm</code>.</p>
+<h3 id="1581-the-rules-of-the-game"><a class="header" href="#1581-the-rules-of-the-game">15.8.1 The rules of the game</a></h3>
+<p>Everything needed to write a program fits on one page.</p>
+<ol>
+<li><strong>The file starts with <code>.version 1</code>.</strong> Nothing else is needed in the header. <code>.source</code> and the comment lines are optional.</li>
+<li><strong>Each function is a <code>.function N</code> block</strong> with a <code>.name</code>, <code>.params</code>, one line per parameter (each followed by <code>.default</code> and <code>.nullchunk</code>) and a <code>.body</code> that is a chunk. Numbers N must be unique. The loader also accepts blocks without any of the other header lines, but a function without <code>.params</code> has no parameters and a function without <code>.name</code> is called nothing.</li>
+<li><strong>A chunk is <code>.const</code>, a list of constants, <code>.code</code>, a list of instructions, and <code>.endchunk</code>.</strong> Constant lines are <code>INDEX : TAG payload</code>. Instruction lines are <code>ADDRESS MNEMONIC operands</code>.</li>
+<li><strong>The main chunk is <code>.main</code>,</strong> a chunk like any other, which defines every function: <code>CONSTANT i</code> (the function constant, <code>FUNC N</code>) and <code>DEFINE_VAR j 0</code> (the name, a <code>STR</code> constant). It ends with <code>NOTYPE</code> and <code>RETURN</code>.</li>
+<li><strong>Every function ends with <code>NOTYPE</code> and <code>RETURN</code>.</strong> The verifier refuses code that can run past its last instruction, and <code>RETURN</code> needs one value on the stack.</li>
+<li><strong>Count addresses.</strong> The first instruction is at address 0, and each instruction takes 1 plus the number of its operand bytes. The loader ignores the address you write, but the jump offsets depend on the real byte positions. Writing the address column correctly is the easiest way to avoid mistakes in the jumps. If you don’t want to count, write something else, such as <code>-</code>, in the address column. It cannot be left out, because the loader throws away the first word of every instruction line, but it can be anything. The next program is <code>sum.yb</code>, section 15.8.4, with every address replaced by a dash, and it runs the same way.</li>
+</ol>
+<pre><code class="language-bash">ymm sum_dash.yb
+</code></pre>
+<pre><code class="language-text">55
+</code></pre>
+<ol start="7">
+<li><strong>Compute jumps from addresses.</strong> A forward jump from the instruction at address <code>a</code> to address <code>t</code> has the offset <code>t - (a + 3)</code>, written as two bytes, high byte first. A backward jump (<code>LOOP</code>) at address <code>a</code> to address <code>t</code> has the offset <code>(a + 3) - t</code>.</li>
+<li><strong>Keep the stack in balance.</strong> Every path that arrives at an address must arrive with the same number of values on the stack, and a path that ends in <code>RETURN</code> must have at least one value. A statement that is an expression leaves a value that must be popped.</li>
+<li><strong>Run it.</strong> The verifier gives precise messages (section 15.9), and a run shows you the rest.</li>
+</ol>
+<p>The remaining sections follow this recipe with one program at a time. The best way to write a new instruction sequence is to write the source in y–, compile it with <code>ymm -c -h</code>, and read what the compiler did. Then simplify, and run the result.</p>
+<h3 id="1582-hello"><a class="header" href="#1582-hello">15.8.2 Hello</a></h3>
+<p>The shortest useful program.</p>
+<pre><code class="language-text">.version 1
+
+.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : STR "Hello from bytecode"
+    1 : STR "println"
+    .code
+    0000  CONSTANT 0
+    0002  GET_VAR 1
+    0004  CALL 1
+    0006  POP
+    0007  NOTYPE
+    0008  RETURN
+    .endchunk
+
+.main
+  .const
+  0 : FUNC 0
+  1 : STR "main"
+  .code
+  0000  CONSTANT 0
+  0002  DEFINE_VAR 1 0
+  0005  NOTYPE
+  0006  RETURN
+  .endchunk
+</code></pre>
+<pre><code class="language-bash">ymm hello.yb
+</code></pre>
+<pre><code class="language-text">Hello from bytecode
+</code></pre>
+<p>Go through it line by line.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Line</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.version 1</code></td><td>The format version. The loader requires it as the first meaningful line.</td></tr>
+<tr><td><code>.function 0</code></td><td>Begins function number 0. The number is only a handle: the main chunk will refer to the function as <code>FUNC 0</code>.</td></tr>
+<tr><td><code>.name "main"</code></td><td>The function’s name. The runner will look for a global called <code>main</code>, but that global is created by the main chunk, not by this line.</td></tr>
+<tr><td><code>.params 0</code></td><td>No parameters.</td></tr>
+<tr><td><code>.body</code></td><td>The next lines are the function’s chunk.</td></tr>
+<tr><td><code>0 : STR "Hello from bytecode"</code></td><td>Constant 0, the text to print.</td></tr>
+<tr><td><code>1 : STR "println"</code></td><td>Constant 1, the name of the function to call.</td></tr>
+<tr><td><code>CONSTANT 0</code></td><td>Push the text. Stack <code>[text]</code>.</td></tr>
+<tr><td><code>GET_VAR 1</code></td><td>Push the global named <code>println</code>. Stack <code>[text, println]</code>.</td></tr>
+<tr><td><code>CALL 1</code></td><td>Call it with one argument. The call pops the callee and the argument and pushes the result. Stack <code>[result]</code>.</td></tr>
+<tr><td><code>POP</code></td><td>Discard the result. Stack <code>[]</code>.</td></tr>
+<tr><td><code>NOTYPE</code></td><td>Push the “no value” marker. Stack <code>[NoType]</code>.</td></tr>
+<tr><td><code>RETURN</code></td><td>Leave the function. <code>main</code> returns nothing in particular.</td></tr>
+<tr><td><code>.endchunk</code></td><td>End of the chunk.</td></tr>
+<tr><td><code>.main</code> and its chunk</td><td><code>CONSTANT 0</code> pushes function 0, <code>DEFINE_VAR 1 0</code> stores it in the global named by constant 1, <code>"main"</code>. Then <code>NOTYPE</code> and <code>RETURN</code> end the chunk.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The six instructions of <code>main</code> and the four of the main chunk are the whole program. Notice what is missing: the header lines <code>.returnType</code>, <code>.returnsConst</code>, <code>.isCached</code>, <code>.returnsRef</code> and <code>.retChunks</code> that the compiler writes. The loader gives each of them a default. Notice also the missing <code>.default</code> and <code>.nullchunk</code> lines, which are needed only when there are parameters.</p>
+<h3 id="1583-arithmetic"><a class="header" href="#1583-arithmetic">15.8.3 Arithmetic</a></h3>
+<p>This program prints an integer, a float and a string with a number added to it. Only the function is shown; the main chunk is the same as for hello.</p>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 2
+    1 : INT 3
+    2 : INT 4
+    3 : STR "println"
+    4 : FLOAT 1.5
+    5 : STR "total: "
+    .code
+    0000  CONSTANT 0
+    0002  CONSTANT 1
+    0004  ADD
+    0005  CONSTANT 2
+    0007  MUL
+    0008  GET_VAR 3
+    0010  CALL 1
+    0012  POP
+    0013  CONSTANT 4
+    0015  CONSTANT 0
+    0017  MUL
+    0018  GET_VAR 3
+    0020  CALL 1
+    0022  POP
+    0023  CONSTANT 5
+    0025  CONSTANT 2
+    0027  ADD
+    0028  GET_VAR 3
+    0030  CALL 1
+    0032  POP
+    0033  NOTYPE
+    0034  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm arith.yb
+</code></pre>
+<pre><code class="language-text">20
+3.0
+total: 4
+</code></pre>
+<p>The constants are the numbers and strings the program uses, in no special order: 2, 3, 4, the name <code>println</code>, 1.5 and the text. The code follows the stack.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Stack afterwards</th><th>Source equivalent</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>CONSTANT 0</code></td><td><code>[2]</code></td><td></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 1</code></td><td><code>[2, 3]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>ADD</code></td><td><code>[5]</code></td><td><code>2 + 3</code></td></tr>
+<tr><td>0005</td><td><code>CONSTANT 2</code></td><td><code>[5, 4]</code></td><td></td></tr>
+<tr><td>0007</td><td><code>MUL</code></td><td><code>[20]</code></td><td><code>(2 + 3) * 4</code></td></tr>
+<tr><td>0008</td><td><code>GET_VAR 3</code></td><td><code>[20, println]</code></td><td></td></tr>
+<tr><td>0010</td><td><code>CALL 1</code></td><td><code>[result]</code></td><td>prints <code>20</code></td></tr>
+<tr><td>0012</td><td><code>POP</code></td><td><code>[]</code></td><td></td></tr>
+<tr><td>0013</td><td><code>CONSTANT 4</code></td><td><code>[1.5]</code></td><td></td></tr>
+<tr><td>0015</td><td><code>CONSTANT 0</code></td><td><code>[1.5, 2]</code></td><td></td></tr>
+<tr><td>0017</td><td><code>MUL</code></td><td><code>[3.0]</code></td><td><code>1.5 * 2</code>, a float times an int is a float</td></tr>
+<tr><td>0018</td><td><code>GET_VAR 3</code></td><td><code>[3.0, println]</code></td><td></td></tr>
+<tr><td>0020</td><td><code>CALL 1</code></td><td><code>[result]</code></td><td>prints <code>3.0</code></td></tr>
+<tr><td>0022</td><td><code>POP</code></td><td><code>[]</code></td><td></td></tr>
+<tr><td>0023</td><td><code>CONSTANT 5</code></td><td><code>["total: "]</code></td><td></td></tr>
+<tr><td>0025</td><td><code>CONSTANT 2</code></td><td><code>["total: ", 4]</code></td><td></td></tr>
+<tr><td>0027</td><td><code>ADD</code></td><td><code>["total: 4"]</code></td><td>a string plus an integer joins them</td></tr>
+<tr><td>0028</td><td><code>GET_VAR 3</code></td><td></td><td></td></tr>
+<tr><td>0030</td><td><code>CALL 1</code></td><td></td><td>prints <code>total: 4</code></td></tr>
+<tr><td>0032</td><td><code>POP</code></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The expression <code>(2 + 3) * 4</code> shows the whole idea of a stack machine: the parentheses have disappeared. They only mattered for the order in which the compiler walked the tree. The code <code>2 3 + 4 *</code> evaluates in the order it is written.</p>
+<p>A slip worth recording: the <code>CONSTANT 2</code> and <code>CONSTANT 0</code> constants are used twice. A constant can be used any number of times, which is why the compiler does not repeat equal literals. A different literal with the same value would need its own entry if you wanted to change one of them without the other (section 15.10).</p>
+<h3 id="1584-a-loop-that-sums-the-numbers-1-to-10"><a class="header" href="#1584-a-loop-that-sums-the-numbers-1-to-10">15.8.4 A loop that sums the numbers 1 to 10</a></h3>
+<p>The first program with a loop and the first with local variables. Here is the source it implements, written in y– for reference.</p>
+<pre><code class="language-ymm">define function main(): {
+    let i = 1
+    let total = 0
+    while i &lt;= 10 do: {
+        total = total + i
+        i = i + 1
+    }
+    println(total)
+}
+</code></pre>
+<p>And here is the bytecode, written by hand.</p>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 1
+    1 : INT 0
+    2 : INT 10
+    3 : STR "println"
+    .code
+    0000  CONSTANT 0
+    0002  CONSTANT 1
+    0004  GET_LOCAL 0
+    0006  CONSTANT 2
+    0008  LTE
+    0009  POP_JUMP_IF_FALSE 0 17
+    0012  GET_LOCAL 1
+    0014  GET_LOCAL 0
+    0016  ADD
+    0017  SET_LOCAL_POP 1
+    0019  GET_LOCAL 0
+    0021  CONSTANT 0
+    0023  ADD
+    0024  SET_LOCAL_POP 0
+    0026  LOOP 0 25
+    0029  GET_LOCAL 1
+    0031  GET_VAR 3
+    0033  CALL 1
+    0035  POP
+    0036  NOTYPE
+    0037  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm sum.yb
+</code></pre>
+<pre><code class="language-text">55
+</code></pre>
+<p>The two locals are created by pushing their initial values: <code>CONSTANT 0</code> (the 1) for <code>i</code>, which becomes slot 0, and <code>CONSTANT 1</code> (the 0) for <code>total</code>, which becomes slot 1. The loop then goes as follows.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0004</td><td><code>GET_LOCAL 0</code></td><td><code>[i, total, i]</code></td><td>the loop starts here; the jump back goes to this address</td></tr>
+<tr><td>0006</td><td><code>CONSTANT 2</code></td><td><code>[i, total, i, 10]</code></td><td></td></tr>
+<tr><td>0008</td><td><code>LTE</code></td><td><code>[i, total, i&lt;=10]</code></td><td></td></tr>
+<tr><td>0009</td><td><code>POP_JUMP_IF_FALSE 0 17</code></td><td><code>[i, total]</code></td><td>if false, jump to 12 + 17 = 29</td></tr>
+<tr><td>0012</td><td><code>GET_LOCAL 1</code></td><td><code>[i, total, total]</code></td><td></td></tr>
+<tr><td>0014</td><td><code>GET_LOCAL 0</code></td><td><code>[i, total, total, i]</code></td><td></td></tr>
+<tr><td>0016</td><td><code>ADD</code></td><td><code>[i, total, total+i]</code></td><td></td></tr>
+<tr><td>0017</td><td><code>SET_LOCAL_POP 1</code></td><td><code>[i, total]</code></td><td><code>total</code> now holds the sum; the value was popped</td></tr>
+<tr><td>0019</td><td><code>GET_LOCAL 0</code></td><td><code>[i, total, i]</code></td><td></td></tr>
+<tr><td>0021</td><td><code>CONSTANT 0</code></td><td><code>[i, total, i, 1]</code></td><td></td></tr>
+<tr><td>0023</td><td><code>ADD</code></td><td><code>[i, total, i+1]</code></td><td></td></tr>
+<tr><td>0024</td><td><code>SET_LOCAL_POP 0</code></td><td><code>[i, total]</code></td><td><code>i</code> now holds <code>i + 1</code></td></tr>
+<tr><td>0026</td><td><code>LOOP 0 25</code></td><td></td><td>back to 29 - 25 = 4</td></tr>
+<tr><td>0029</td><td><code>GET_LOCAL 1</code></td><td><code>[i, total, total]</code></td><td>the loop is over</td></tr>
+<tr><td>0031</td><td><code>GET_VAR 3</code></td><td></td><td></td></tr>
+<tr><td>0033</td><td><code>CALL 1</code></td><td></td><td>prints 55</td></tr>
+</tbody>
+</table>
+</div>
+<p>Two offsets are the whole difficulty. First the exit: the conditional jump is at address 9, an instruction that takes three bytes, so the next instruction is at 12. The target is address 29, so the offset is 29 - 12 = 17, written <code>0 17</code>. Second the loop: <code>LOOP</code> is at address 26 and takes three bytes, so the instruction pointer is at 29 when <code>LOOP</code> jumps, and the offset is 29 - 4 = 25, written <code>0 25</code>. A backward jump subtracts its offset from the address after it.</p>
+<p>Notice also that the stack depth is 2 before the test and 2 after the jump back, so the verifier is satisfied at address 4, the one place where two paths join (the first entry and the jump back). If you had made a mistake in the body and left a value on the stack, the verifier would say so, and the message is in section 15.9.</p>
+<p>This is a longer path than the compiler would produce. The compiler would turn <code>i = i + 1</code> into the two-instruction <code>INC_LOCAL</code>, and would not need a separate <code>LTE</code> and <code>POP_JUMP_IF_FALSE</code> at the top. These are optimizations, not requirements: the program works without them. The unfused instructions are the ones to learn first, and the fused instructions can be added when you know why each is there.</p>
+<h3 id="1585-a-function-with-a-call-and-recursion"><a class="header" href="#1585-a-function-with-a-call-and-recursion">15.8.5 A function with a call, and recursion</a></h3>
+<p>A function takes its arguments as its first slots, as section 15.3.4 explained. This program defines <code>fact</code> and calls it from <code>main</code>.</p>
+<pre><code class="language-text">.function 0
+  .name "fact"
+  .params 1
+    "n" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 0
+  .body
+    .const
+    0 : INT 2
+    1 : INT 1
+    2 : STR "fact"
+    .code
+    0000  GET_LOCAL 0
+    0002  CONSTANT 0
+    0004  LT
+    0005  POP_JUMP_IF_FALSE 0 3
+    0008  CONSTANT 1
+    0010  RETURN
+    0011  GET_LOCAL 0
+    0013  GET_LOCAL 0
+    0015  CONSTANT 1
+    0017  SUB
+    0018  GET_VAR 2
+    0020  CALL 1
+    0022  MUL
+    0023  RETURN
+    0024  NOTYPE
+    0025  RETURN
+</code></pre>
+<pre><code class="language-text">.function 1
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 10
+    1 : STR "fact"
+    2 : STR "println"
+    3 : STR "10! = "
+    .code
+    0000  CONSTANT 3
+    0002  CONSTANT 0
+    0004  GET_VAR 1
+    0006  CALL 1
+    0008  ADD
+    0009  GET_VAR 2
+    0011  CALL 1
+    0013  POP
+    0014  NOTYPE
+    0015  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm fact.yb
+</code></pre>
+<pre><code class="language-text">10! = 3628800
+</code></pre>
+<p>The function <code>fact</code> (function 0) has one parameter, so the parameter line <code>"n" 0 0 0 0 0</code> says: shallow copy, no declared type, not const, not variadic, not keyword arguments. Its default is <code>.nullchunk</code>. The body implements <code>if n &lt; 2: return 1; return n * fact(n - 1)</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000</td><td><code>GET_LOCAL 0</code></td><td><code>[n, n]</code></td><td></td></tr>
+<tr><td>0002</td><td><code>CONSTANT 0</code></td><td><code>[n, n, 2]</code></td><td></td></tr>
+<tr><td>0004</td><td><code>LT</code></td><td><code>[n, n&lt;2]</code></td><td></td></tr>
+<tr><td>0005</td><td><code>POP_JUMP_IF_FALSE 0 3</code></td><td><code>[n]</code></td><td>jump to 8 + 3 = 11</td></tr>
+<tr><td>0008</td><td><code>CONSTANT 1</code></td><td><code>[n, 1]</code></td><td>the base case</td></tr>
+<tr><td>0010</td><td><code>RETURN</code></td><td></td><td>returns 1</td></tr>
+<tr><td>0011</td><td><code>GET_LOCAL 0</code></td><td><code>[n, n]</code></td><td><code>n</code> for the final multiplication</td></tr>
+<tr><td>0013</td><td><code>GET_LOCAL 0</code></td><td><code>[n, n, n]</code></td><td></td></tr>
+<tr><td>0015</td><td><code>CONSTANT 1</code></td><td><code>[n, n, n, 1]</code></td><td></td></tr>
+<tr><td>0017</td><td><code>SUB</code></td><td><code>[n, n, n-1]</code></td><td></td></tr>
+<tr><td>0018</td><td><code>GET_VAR 2</code></td><td><code>[n, n, n-1, fact]</code></td><td>look up <code>fact</code> by name</td></tr>
+<tr><td>0020</td><td><code>CALL 1</code></td><td><code>[n, n, fact(n-1)]</code></td><td>the recursive call</td></tr>
+<tr><td>0022</td><td><code>MUL</code></td><td><code>[n, n*fact(n-1)]</code></td><td></td></tr>
+<tr><td>0023</td><td><code>RETURN</code></td><td></td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p>The recursive call takes an interesting form. When <code>fact(3)</code> runs and reaches <code>CALL 1</code>, its frame is <code>[3, 3, 2, fact]</code>. The VM pops the callee, makes a new frame whose base is the position of the <code>2</code>, and starts <code>fact</code> again from address 0, with <code>n = 2</code>. The stack has now <code>[3, 3, 2]</code>, of which the new frame owns the last one. When that call returns, <code>RETURN</code> cuts the stack back to the base of the frame (removing the <code>2</code>) and pushes the result, so the first frame sees <code>[3, 3, fact(2)]</code>, just as the table says. Nothing is copied. Each call just moves the base pointer.</p>
+<p>How does <code>fact</code> find itself? <code>GET_VAR 2</code> looks up the global named by constant 2, <code>"fact"</code>. The function is stored in that global by the main chunk. The lookup happens when the call runs, not when the file is loaded, and this is why a function can call another one that is defined later in the file.</p>
+<p><code>main</code> (function 1) pushes the text, then the argument 10, calls <code>fact</code>, joins the two with <code>ADD</code>, and prints. The main chunk defines both functions: <code>fact</code> is <code>FUNC 0</code> and <code>main</code> is <code>FUNC 1</code>. The order of definitions in the main chunk does not matter for the verifier. It matters for one thing only: a function must be defined before the main chunk finishes, so that <code>main</code> can be found when the runner looks for it.</p>
+<h3 id="1586-a-conditional"><a class="header" href="#1586-a-conditional">15.8.6 A conditional</a></h3>
+<p>The next program has an <code>if</code> statement with an <code>else</code>, in a function that is called with two numbers.</p>
+<pre><code class="language-text">.function 0
+  .name "larger"
+  .params 2
+    "a" 0 0 0 0 0
+    .default
+      .nullchunk
+    "b" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 0
+  .body
+    .const
+    .code
+    0000  GET_LOCAL 0
+    0002  GET_LOCAL 1
+    0004  GT
+    0005  POP_JUMP_IF_FALSE 0 3
+    0008  GET_LOCAL 0
+    0010  RETURN
+    0011  GET_LOCAL 1
+    0013  RETURN
+    0014  NOTYPE
+    0015  RETURN
+</code></pre>
+<pre><code class="language-text">.function 1
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 7
+    1 : INT 5
+    2 : STR "big"
+    3 : STR "small"
+    4 : STR "println"
+    5 : STR "larger"
+    6 : INT 3
+    7 : INT 9
+    .code
+    0000  CONSTANT 6
+    0002  CONSTANT 7
+    0004  GET_VAR 5
+    0006  CALL 2
+    0008  GET_VAR 4
+    0010  CALL 1
+    0012  POP
+    0013  CONSTANT 0
+    0015  GET_LOCAL 0
+    0017  CONSTANT 1
+    0019  GT
+    0020  POP_JUMP_IF_FALSE 0 10
+    0023  CONSTANT 2
+    0025  GET_VAR 4
+    0027  CALL 1
+    0029  POP
+    0030  JUMP 0 7
+    0033  CONSTANT 3
+    0035  GET_VAR 4
+    0037  CALL 1
+    0039  POP
+    0040  NOTYPE
+    0041  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm cond.yb
+</code></pre>
+<pre><code class="language-text">9
+big
+</code></pre>
+<p><code>larger(a, b)</code> returns the greater of its two arguments. It has two parameters, and it is simple enough to be read at a glance: compare <code>a &gt; b</code>, jump over the first <code>return</code> if the test is false, return <code>a</code>, otherwise fall through to the second <code>return</code>, <code>b</code>. The final <code>NOTYPE</code>/<code>RETURN</code> pair is not reachable but is required: without it the verifier would complain that execution may run off the end of the code.</p>
+<p><code>main</code> uses the <code>if</code>/<code>else</code> statement shape. This is the same pattern as in 15.7.1, with the <code>else</code> in a single <code>JUMP</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Frame afterwards</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0000 to 0012</td><td>calls <code>larger(3, 9)</code> and prints</td><td><code>[]</code></td><td>prints <code>9</code></td></tr>
+<tr><td>0013</td><td><code>CONSTANT 0</code></td><td><code>[7]</code></td><td>a local <code>x = 7</code></td></tr>
+<tr><td>0015</td><td><code>GET_LOCAL 0</code></td><td><code>[7, 7]</code></td><td></td></tr>
+<tr><td>0017</td><td><code>CONSTANT 1</code></td><td><code>[7, 7, 5]</code></td><td></td></tr>
+<tr><td>0019</td><td><code>GT</code></td><td><code>[7, true]</code></td><td></td></tr>
+<tr><td>0020</td><td><code>POP_JUMP_IF_FALSE 0 10</code></td><td><code>[7]</code></td><td>false: jump to 23 + 10 = 33, the <code>else</code> part</td></tr>
+<tr><td>0023</td><td><code>CONSTANT 2</code></td><td><code>[7, "big"]</code></td><td>the <code>then</code> part</td></tr>
+<tr><td>0025</td><td><code>GET_VAR 4</code></td><td></td><td></td></tr>
+<tr><td>0027</td><td><code>CALL 1</code></td><td></td><td></td></tr>
+<tr><td>0029</td><td><code>POP</code></td><td><code>[7]</code></td><td></td></tr>
+<tr><td>0030</td><td><code>JUMP 0 7</code></td><td><code>[7]</code></td><td>to 33 + 7 = 40, skipping the <code>else</code> part</td></tr>
+<tr><td>0033</td><td><code>CONSTANT 3</code></td><td><code>[7, "small"]</code></td><td>the <code>else</code> part</td></tr>
+<tr><td>0040</td><td><code>NOTYPE</code></td><td></td><td>both branches arrive here with <code>[7]</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Both arms of the <code>if</code> leave the stack as they found it: they push a string, call, and pop. That is why they meet at address 40 with the same depth. If one arm forgot its <code>POP</code>, the verifier would say <code>stack depth differs where paths join</code>. Section 15.9 shows that error with this very file.</p>
+<h3 id="1587-a-loop-over-a-list"><a class="header" href="#1587-a-loop-over-a-list">15.8.7 A loop over a list</a></h3>
+<p>The for-each loop is the most intricate pattern, and it is the best test of whether you understand the stack. Here is the program, which prints twice each element of a list.</p>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 10
+    1 : INT 20
+    2 : INT 30
+    3 : INT 0
+    4 : INT 2
+    5 : STR "println"
+    .code
+    0000  CONSTANT 0
+    0002  CONSTANT 1
+    0004  CONSTANT 2
+    0006  BUILD_LIST 3
+    0008  GET_LOCAL 0
+    0010  TO_STREAM
+    0011  CONSTANT 3
+    0013  FOR_ITER 0 17 1 0 0
+    0019  GET_LOCAL 3
+    0021  CONSTANT 4
+    0023  MUL
+    0024  GET_VAR 5
+    0026  CALL 1
+    0028  POP
+    0029  POP
+    0030  LOOP 0 20
+    0033  POP
+    0034  POP
+    0035  NOTYPE
+    0036  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm each.yb
+</code></pre>
+<pre><code class="language-text">20
+40
+60
+</code></pre>
+<p>Write down what the stack holds at the loop header. After <code>BUILD_LIST 3</code>, slot 0 holds the list. <code>GET_LOCAL 0</code> pushes a second reference to the list, and <code>TO_STREAM</code> replaces it with a stream, so slot 1 is the stream. <code>CONSTANT 3</code> pushes 0, the position, slot 2. The <code>FOR_ITER</code> at 0013 has these operands:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operand</th><th>Value</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0 17</code></td><td>17</td><td>the exit offset: 16 + 17 = 33, the first <code>POP</code> after the loop</td></tr>
+<tr><td><code>1</code></td><td>1</td><td>one stream</td></tr>
+<tr><td><code>0</code></td><td>0</td><td>no references: the variable is a copy</td></tr>
+<tr><td><code>0</code></td><td>0</td><td>not const</td></tr>
+</tbody>
+</table>
+</div>
+<p>The jump offsets are the trickiest part. <code>FOR_ITER</code> is at address 13 and takes 6 bytes, but its exit offset is counted from address 16, not from the end of the instruction: the loader and the verifier add the offset to the address after the first three bytes. So the exit is at 16 + 17 = 33. <code>LOOP 0 20</code> at address 30 jumps back to 33 - 20 = 13, the <code>FOR_ITER</code> itself. The body between them is <code>GET_LOCAL 3</code> (the element), <code>CONSTANT 4</code> (2), <code>MUL</code>, <code>GET_VAR 5</code> (<code>println</code>), <code>CALL 1</code>, <code>POP</code> (the result), and a second <code>POP</code> for the loop variable. At the exit the two last <code>POP</code>s discard the position and the stream. Without the pair of <code>POP</code>s the verifier would not complain, because the exit leads to <code>NOTYPE</code> and <code>RETURN</code> regardless of what is on the stack. A leaked value on the stack is harmless at the end of a function; it only wastes space.</p>
+<h3 id="1588-defaults-classes-and-try"><a class="header" href="#1588-defaults-classes-and-try">15.8.8 Defaults, classes and <code>try</code></a></h3>
+<p>Three more programs, shorter in explanation because they use only what you have seen.</p>
+<p><strong>A default parameter.</strong> A default is a chunk, so a hand-written default is a small inline chunk after the parameter line.</p>
+<pre><code class="language-text">.function 0
+  .name "greet"
+  .params 2
+    "name" 0 0 0 0 0
+    .default
+      .nullchunk
+    "greeting" 0 0 0 0 0
+    .default
+      .const
+      0 : STR "Hello"
+      .code
+      0000  CONSTANT 0
+      0002  RETURN
+      .endchunk
+  .returnType 0
+  .body
+    .const
+    0 : STR "println"
+    .code
+    0000  GET_LOCAL 1
+    0002  GET_LOCAL 0
+    0004  GET_VAR 0
+    0006  CALL 2
+    0008  POP
+    0009  NOTYPE
+    0010  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm defaults.yb
+</code></pre>
+<pre><code class="language-text">Hello Ann
+Hi Bob
+</code></pre>
+<p><code>greet</code> has two parameters. The second, <code>greeting</code>, has a default chunk with one constant and two instructions. Notice the indentation: the loader does not care, but the chunk is nested inside the parameter, and <code>.endchunk</code> ends that chunk, not the function. The <code>.returnType</code> line that follows belongs to the function again. Running the program shows both calls, one using the default and one not.</p>
+<p><strong>A class.</strong> The class is built by the main chunk. The two methods are ordinary functions with two hidden parameters, <code>self</code> and <code>obj</code>.</p>
+<pre><code class="language-text">.function 0
+  .name "__construct__"
+  .params 3
+    "self" 0 0 0 0 0
+    .default
+      .nullchunk
+    "obj" 0 0 0 0 0
+    .default
+      .nullchunk
+    "v" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 0
+  .body
+    .const
+    0 : STR "value"
+    .code
+    0000  GET_LOCAL 0
+    0002  GET_LOCAL 2
+    0004  SET_PROPERTY 0 16
+    0007  POP
+    0008  NOTYPE
+    0009  RETURN
+</code></pre>
+<pre><code class="language-text">.function 1
+  .name "get"
+  .params 2
+    "self" 0 0 0 0 0
+    .default
+      .nullchunk
+    "obj" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 0
+  .body
+    .const
+    0 : STR "value"
+    .code
+    0000  GET_LOCAL 0
+    0002  GET_PROPERTY 0
+    0004  RETURN
+    0005  NOTYPE
+    0006  RETURN
+</code></pre>
+<pre><code class="language-text">.function 2
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : INT 42
+    1 : STR "Box"
+    2 : STR "get"
+    3 : STR "println"
+    .code
+    0000  CONSTANT 0
+    0002  GET_VAR 1
+    0004  CALL 1
+    0006  GET_LOCAL 0
+    0008  INVOKE 2 0
+    0011  GET_VAR 3
+    0013  CALL 1
+    0015  POP
+    0016  NOTYPE
+    0017  RETURN
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "Box"
+1 : FUNC 0
+2 : FUNC 1
+3 : FUNC 2
+4 : STR "main"
+.code
+0000  CONSTANT 0
+0002  CLASS 0
+0004  CONSTANT 1
+0006  METHOD 0
+0008  CONSTANT 2
+0010  METHOD 0
+0012  DEFINE_VAR 0 0
+0015  CONSTANT 3
+0017  DEFINE_VAR 4 0
+0020  NOTYPE
+0021  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm class.yb
+</code></pre>
+<pre><code class="language-text">42
+</code></pre>
+<p>The constructor function is named <code>__construct__</code>, which is what the VM looks for when you call the class. It receives <code>self</code>, <code>obj</code> and <code>v</code>, so the argument is <code>GET_LOCAL 2</code>. <code>SET_PROPERTY 0 16</code> stores it as the field named by constant 0, <code>value</code>, and the flag 16 makes it a field declaration, as <code>let self.value = v</code> would. The method <code>get</code> pushes <code>self</code> and reads the field. <code>main</code> calls <code>Box</code> with 42: <code>CONSTANT 0</code>, <code>GET_VAR 1</code> (the class <code>Box</code>), <code>CALL 1</code>. The result is the instance, which stays in slot 0. <code>GET_LOCAL 0</code> and <code>INVOKE 2 0</code> call the method <code>get</code> with no arguments, and <code>println</code> prints 42. In the main chunk, <code>CONSTANT 0</code> (the name) and <code>CLASS 0</code> create the class, and each <code>CONSTANT</code>/<code>METHOD 0</code> pair adds a public method. <code>DEFINE_VAR 0 0</code> stores the class in the global <code>Box</code>.</p>
+<p><strong>A <code>try</code> and <code>catch</code>.</strong> The handler structure of 15.7.6, without the <code>finally</code>.</p>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .body
+    .const
+    0 : STR "bad"
+    1 : STR "ValueError"
+    2 : STR "caught: "
+    3 : STR "message"
+    4 : STR "println"
+    5 : STR "after"
+    .code
+    0000  TRY_ENTER 0 13 0 0
+    0005  CONSTANT 0
+    0007  CONSTANT 1
+    0009  THROW
+    0010  TRY_EXIT
+    0011  JUMP 0 25
+    0014  CATCH 1 1
+    0017  JUMP_IF_FALSE 0 17
+    0020  POP
+    0021  CONSTANT 2
+    0023  GET_LOCAL 0
+    0025  GET_PROPERTY 3
+    0027  ADD
+    0028  GET_VAR 4
+    0030  CALL 1
+    0032  POP
+    0033  POP
+    0034  JUMP 0 2
+    0037  POP
+    0038  RETHROW
+    0039  CONSTANT 5
+    0041  GET_VAR 4
+    0043  CALL 1
+    0045  POP
+    0046  NOTYPE
+    0047  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm try.yb
+</code></pre>
+<pre><code class="language-text">caught: bad
+after
+</code></pre>
+<p><code>TRY_ENTER 0 13 0 0</code> registers a handler whose code is at 1 + 13 = 14, the <code>CATCH</code>. The body throws a <code>ValueError</code>: <code>CONSTANT 0</code> is the message, <code>CONSTANT 1</code> is the type name, <code>THROW</code> takes both. The VM jumps to address 14 with the error on the stack, so the error is slot 0. <code>CATCH 1 1</code> asks whether the error matches the one type named by constant 1, <code>ValueError</code>, and pushes the answer. On a match the code pops the answer, builds <code>"caught: " + e.message</code> (<code>CONSTANT 2</code>, <code>GET_LOCAL 0</code>, <code>GET_PROPERTY 3</code>, <code>ADD</code>), prints it, pops the result and pops the error, and jumps to the end. On a mismatch, <code>JUMP_IF_FALSE</code> goes to the <code>POP</code> and <code>RETHROW</code> at 37. The listing is shorter than the compiler’s because it has no <code>finally</code>. Here is the same program with the thrown type changed to a <code>TypeError</code>, which the <code>catch</code> does not name:</p>
+<pre><code class="language-bash">ymm try_other.yb
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: bad
+ --&gt; try_other.ymm  in main()
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The error was not caught, so it reached <code>RETHROW</code>, which threw it again, and, since no other handler exists, the program crashed with the usual report. The report has no source line, because this file has no <code>.source</code> header. Section 15.10 shows how to add one.</p>
+<h3 id="1589-a-typed-variable-by-hand"><a class="header" href="#1589-a-typed-variable-by-hand">15.8.9 A typed variable, by hand</a></h3>
+<p>The last example is <code>CHECK_TYPE</code>, which needs a <code>.typespec</code> line. The spec is a line of text, as in the source.</p>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .body
+    .typespec int()
+    .const
+    0 : STR "not a number"
+    1 : STR "age"
+    2 : INT 30
+    3 : STR "println"
+    .code
+    0000  CONSTANT 2
+    0002  CHECK_TYPE 0 1
+    0005  GET_VAR 3
+    0007  CALL 1
+    0009  POP
+    0010  CONSTANT 0
+    0012  CHECK_TYPE 0 1
+    0015  POP
+    0016  NOTYPE
+    0017  RETURN
+</code></pre>
+<pre><code class="language-bash">ymm check.yb
+</code></pre>
+<pre><code class="language-text">30
+error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
+ --&gt; check.ymm  in main()
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The first <code>CHECK_TYPE 0 1</code> finds the integer 30 on top of the stack, compares it with the first <code>.typespec</code>, <code>int()</code>, and passes (it leaves the value where it was; here it is printed). The second finds a string and raises a <code>TypeError</code> that names the variable by constant 1, <code>age</code>. The loader parses the spec text, but it does not check that the type exists. If you change <code>int()</code> to <code>foo()</code> in the <code>.typespec</code> line, the file still loads, and the first <code>CHECK_TYPE</code> fails for a value that is perfectly good:</p>
+<pre><code class="language-bash">ymm check_foo.yb
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Type mismatch for 'age': expected foo, got int()
+ --&gt; check_foo.ymm  in main()
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Forgetting the closing <code>RETURN</code>.</strong> The most common slip, and the verifier finds it at once.</p>
+<pre><code class="language-bash">ymm e02_noreturn.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e02_noreturn.yb: corrupt bytecode at offset 7: execution leaves the code (jump target or fall-through past the end)
+</code></pre>
+<p><strong>A jump offset computed from the wrong address.</strong> Counting from the start of the jump instruction instead of its end puts the target one or two instructions off, usually in the middle of an instruction.</p>
+<pre><code class="language-bash">ymm e07_middle.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e07_middle.yb: corrupt bytecode at offset 9: jump into the middle of an instruction
+</code></pre>
+<p><strong>An unbalanced branch.</strong> One arm of an <code>if</code> pushes a value that the other does not. It is the verifier’s job to find this, and it names the address of the instruction that sees the mismatch.</p>
+<pre><code class="language-bash">ymm e13_branch.yb
+</code></pre>
+<pre><code class="language-text">FATAL ERROR: cannot load e13_branch.yb: corrupt bytecode at offset 39: stack depth differs where paths join (2 vs 1)
+</code></pre>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-29. Write a hand program that prints <code>2 ** 10</code>. Use the <code>POW</code> instruction. Then write one that prints the three lines <code>3</code>, <code>2</code>, <code>1</code> by counting down. Both fit in the pattern of the programs in this section.</p>
+<p>Exercise 15-30. Write a function <code>double(n)</code> that returns <code>n * 2</code> and a <code>main</code> that prints <code>double(21)</code>. Use the function numbers in a different order from <code>fact.yb</code>: give <code>main</code> the number 0 and <code>double</code> the number 1. Does it matter?</p>
+<p>Exercise 15-31. Change <code>sum.yb</code> so that it adds the numbers from 1 to 100 instead of 1 to 10. Which single line of the file has to change?</p>
+<p>Exercise 15-32. Rewrite the counting loop of <code>sum.yb</code> using <code>JUMP_IF_NOT_LT</code> and <code>INC_LOCAL</code> as the compiler would. What is the new <code>LOOP</code> offset?</p>
+<p>Exercise 15-33. Write a hand program with a function <code>is_even(n)</code> that returns <code>true</code> for even numbers, using <code>MOD</code> and a comparison, and prints the result for 4 and 7.</p>
+<p>Exercise 15-34. Write a main chunk that prints a line directly, without a <code>main</code> function, and then also define a <code>main</code> function that prints another line. In what order do the lines appear, and why?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_7.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_9.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_7.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_9.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

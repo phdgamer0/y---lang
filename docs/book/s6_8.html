@@ -1,0 +1,589 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>6.8 Strings as sequences - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="68-strings-as-sequences"><a class="header" href="#68-strings-as-sequences">6.8 Strings as sequences</a></h2>
+<p>Text is covered where literals and escapes are explained, in Chapter 3. Here we treat a string as the sequence of characters it is. In y–, a string is mutable, it has methods, and it shares many operations with lists. There is no separate character type: a character is a string of length one.</p>
+<h3 id="681-reading-and-slicing"><a class="header" href="#681-reading-and-slicing">6.8.1 Reading and slicing</a></h3>
+<p>Strings index and slice exactly like lists. <code>s[i]</code> is a one-character string, negative indexes count from the end, and slices copy.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "banana"
+   println(s[0], s[-1], s[1:4], s[:3], s[3:], s[::2], s[::-1])
+   try: { println(s[10]) } catch IndexError as e do: { println(e.message) }
+   for c in "abc" do: { println(c) }
+}
+</code></pre>
+<pre><code class="language-text">b a ana ban ana bnn ananab
+String index out of range
+a
+b
+c
+</code></pre>
+<p>Indexing counts <strong>bytes</strong>, not characters. For text in plain ASCII that is the same thing, but an accented letter takes two bytes and <code>length</code> counts both.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(length("hello"), length("héllo"), length("日本"))
+   println("héllo"[0:3])
+}
+</code></pre>
+<pre><code class="language-text">5 6 6
+hé
+</code></pre>
+<p>Slicing at a byte boundary inside a multi-byte character yields a broken piece. Keep this in mind when you index into non-English text.</p>
+<h3 id="682-the-string-methods"><a class="header" href="#682-the-string-methods">6.8.2 The string methods</a></h3>
+<p>The string type has a core set of methods, listed in the table below, and a large extended set that section 6.8.9 describes: searching, replacing, trimming, case conversion, splitting and parsing.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Methods</th></tr>
+</thead>
+<tbody>
+<tr><td>Changing</td><td><code>append(s)</code>, <code>reverse()</code>, <code>sort()</code>, <code>resize(n)</code>, <code>reserve(n)</code></td></tr>
+<tr><td>Case</td><td><code>upper()</code>, <code>lower()</code>, <code>capitalize()</code>, <code>casefold()</code></td></tr>
+<tr><td>Padding</td><td><code>center(w, fill)</code>, <code>ljust(w, fill)</code>, <code>rjust(w, fill)</code></td></tr>
+<tr><td>Stripping</td><td><code>strip(chars)</code>, <code>lstrip(chars)</code>, <code>rstrip(chars)</code></td></tr>
+<tr><td>Splitting</td><td><code>split(sep)</code>, <code>chars(start, end)</code></td></tr>
+<tr><td>Searching</td><td><code>count(sub, start, end)</code>, <code>index(sub)</code>, <code>endswith(suffix)</code></td></tr>
+<tr><td>Testing</td><td><code>isalnum()</code>, <code>isalpha()</code>, <code>isdecimal()</code>, <code>islower()</code>, <code>isupper()</code></td></tr>
+<tr><td>Other</td><td><code>ascii()</code></td></tr>
+<tr><td>Functional</td><td><code>All_Of</code>, <code>Any_Of</code>, <code>None_Of</code>, <code>One_Of</code>, <code>find</code>, <code>select</code>, <code>reject</code>, <code>partition</code>, <code>map</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Joining belongs to lists (<code>join</code>, section 6.2.8), and there is no <code>format</code> method: build text with <code>+</code>, with <code>*</code> or with an f-string (Chapter 3). Calling a method a string does not have throws an <code>AttributeError</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "hello"
+   println(s.format("he"))
+}
+</code></pre>
+<pre><code class="language-text">error[E0015 AttributeError]: string() has no method 'format'
+ --&gt; h03_no_method.ymm:3:14  in main()
+  |
+3 |    println(s.format("he"))
+  |              ^^^^^^
+  = note: AttributeError (code -3020000): an object has no such field or method
+
+Program crashed: error code -3020000, process exit status 1
+</code></pre>
+<h3 id="683-the-modify-original-argument"><a class="header" href="#683-the-modify-original-argument">6.8.3 The modify-original argument</a></h3>
+<p>Strings are mutable, and most methods that transform a string take an optional last argument, <code>modify_original</code>. Its default is <code>true</code>, so by default the method <strong>changes the string itself</strong> and returns it. Pass <code>false</code> to leave the original alone and get a new string back.</p>
+<pre><code class="language-ymm">define function main(): {
+   let word = "xyz"
+   word.upper()
+   println(word)
+   let again = "hello"
+   println(again.upper(false), again)
+}
+</code></pre>
+<pre><code class="language-text">XYZ
+HELLO hello
+</code></pre>
+<p><code>word.upper()</code> changed the variable <code>word</code>; <code>again.upper(false)</code> left <code>again</code> alone and returned a new string. Because the default is to change the string, writing <code>let loud = again.upper()</code> would make <code>loud</code> and <code>again</code> the same text, and the compiler warns about it (lint <code>inplace-result</code>, with a copy as the suggestion); pass <code>false</code>, as here, or copy first with <code>($again).upper()</code>. The in-place default is meant for performance when you build strings in loops. The next section shows what that means for literals and copies. <strong>Make passing <code>false</code> your habit</strong> unless you really want the change. The methods that take it are <code>upper</code>, <code>lower</code>, <code>capitalize</code>, <code>casefold</code>, <code>center</code>, <code>ljust</code>, <code>rjust</code>, <code>strip</code>, <code>lstrip</code>, <code>rstrip</code>, <code>reverse</code> and <code>sort</code>. Where the method has other optional arguments, <code>modify_original</code> comes after them.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Call</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td><code>s.upper(false)</code></td><td>uppercase copy</td></tr>
+<tr><td><code>s.lower(false)</code>, <code>s.capitalize(false)</code>, <code>s.casefold(false)</code></td><td>likewise</td></tr>
+<tr><td><code>s.center(width, fill, false)</code></td><td>all three arguments are needed to reach the flag</td></tr>
+<tr><td><code>s.ljust(width, fill, false)</code>, <code>s.rjust(width, fill, false)</code></td><td>likewise</td></tr>
+<tr><td><code>s.strip(chars, false)</code>, <code>s.lstrip(chars, false)</code>, <code>s.rstrip(chars, false)</code></td><td>pass <code>" "</code> for whitespace</td></tr>
+<tr><td><code>s.reverse(false)</code></td><td>reversed copy</td></tr>
+<tr><td><code>s.sort(false, false)</code></td><td>sorted copy (<code>reverse_sort</code>, then <code>modify_original</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>append</code> has no such flag; it always changes the string. To build a new string, use <code>+</code>.</p>
+<h3 id="684-in-place-methods-literals-and-copies"><a class="header" href="#684-in-place-methods-literals-and-copies">6.8.4 In-place methods, literals and copies</a></h3>
+<p>Because the default is to change the string, a method call on a variable changes what that variable holds. A string <em>literal</em> in your program is never changed by a method. Each time a line with a literal runs, it starts from the text you wrote, so a function that appends to a local <code>"go"</code> gives the same answer on every call:</p>
+<pre><code class="language-ymm">define function shout(): {
+   let t = "go"
+   t.append("!")
+   return t
+}
+
+define function main(): {
+   println(shout())
+   println(shout())
+   println(shout())
+   println("lit".upper(), "lit".upper(false))
+}
+</code></pre>
+<pre><code class="language-text">go!
+go!
+go!
+LIT LIT
+</code></pre>
+<p><code>let t = s</code> copies the string, so the two variables are independent and a change to one never shows in the other (Chapter 5). Use <code>@s</code> for a reference when you do want two names for one string.</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = "ab"
+   let b = a
+   b.append("!")
+   b[0] = "x"
+   println(a, b)
+   let c = @a
+   c.append("?")
+   println(a, c)
+   a = a + "!"
+   println(a, "ab")
+}
+</code></pre>
+<pre><code class="language-text">ab xb!
+ab? ab?
+ab?! ab
+</code></pre>
+<p>The last two lines show the other way to avoid in-place change: <code>a = a + "!"</code> builds a new string and assigns it. A method that changes the string in place also returns it, so the returned value is the changed string, not a copy.</p>
+<h3 id="685-case-padding-and-stripping"><a class="header" href="#685-case-padding-and-stripping">6.8.5 Case, padding and stripping</a></h3>
+<p>Case methods are what you expect. <code>capitalize</code> makes the first character upper case; <code>casefold</code> lowers everything for caseless comparison.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "Hello, World"
+   println(s.upper(false), s.lower(false), s.capitalize(false), s.casefold(false))
+   println("hELLO".capitalize(false))
+}
+</code></pre>
+<pre><code class="language-text">HELLO, WORLD hello, world Hello, World hello, world
+HELLO
+</code></pre>
+<p><code>center</code>, <code>ljust</code> and <code>rjust</code> pad to a width with a fill character. The fill must be a single character, and the default is a space. If the string is already wider than the width, it is returned as is. When the padding cannot be split evenly, the extra space goes on the right side.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("[" + "ab".center(6, "*", false) + "]")
+   println("[" + "ab".ljust(5, ".", false) + "]", "[" + "ab".rjust(5, "0", false) + "]")
+   println("[" + "x".ljust(4, " ", false) + "]")
+   println("abc".center(2, " ", false), "ab".center(5, "-", false))
+   try: { "a".center(5, "ab", false) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[**ab**]
+[ab...] [000ab]
+[x   ]
+abc -ab--
+padding can only be one character
+</code></pre>
+<p><code>strip</code> removes characters from both ends, <code>lstrip</code> from the start and <code>rstrip</code> from the end. The first argument is the <em>set</em> of characters to remove, and it defaults to whitespace.</p>
+<pre><code class="language-ymm">define function main(): {
+   let p = "  pad  "
+   println("[" + p.strip(" \t\n", false) + "]")
+   println("[" + p.lstrip(" ", false) + "]", "[" + p.rstrip(" ", false) + "]")
+   println("xxhixx".strip("x", false), "&lt;&lt;a&gt;&gt;".lstrip("&lt;", false), "&lt;&lt;a&gt;&gt;".rstrip("&gt;", false))
+}
+</code></pre>
+<pre><code class="language-text">[pad]
+[pad  ] [  pad]
+hi a&gt;&gt; &lt;&lt;a
+</code></pre>
+<h3 id="686-splitting-and-searching"><a class="header" href="#686-splitting-and-searching">6.8.6 Splitting and searching</a></h3>
+<p><code>split(sep)</code> cuts a string at every occurrence of <code>sep</code> and returns a list of strings. Two separators in a row give an empty string between them. Without an argument, <code>split()</code> cuts at <em>runs</em> of whitespace and drops the empty parts, so extra spaces, tabs and newlines do not produce empty strings. <code>split("")</code> cuts between every character and gives the list of one-character strings, the same as <code>chars()</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("a,b,c".split(","), "a b c".split(), "a--b".split("--"))
+   println("a,b,,c".split(","))
+   println("a  b".split(), "a  b".split(" "), " a b ".split())
+   println("abc".split(""), "".split(","))
+   println("the quick brown fox".split(), length("the quick brown fox".split()))
+}
+</code></pre>
+<pre><code class="language-text">["a", "b", "c"] ["a", "b", "c"] ["a", "b"]
+["a", "b", "", "c"]
+["a", "b"] ["a", "", "b"] ["a", "b"]
+["a", "b", "c"] [""]
+["the", "quick", "brown", "fox"] 4
+</code></pre>
+<p><code>chars(start, end)</code> returns a list of one-character strings. The end is exclusive, a negative end counts from the end of the string as in a slice (so <code>-1</code> leaves out the last character), and the default is to the end of the string.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "hello"
+   println(s.chars())
+   println(s.chars(1), s.chars(1, 3), s.chars(2, -1))
+   println(s.chars().unique())
+}
+</code></pre>
+<pre><code class="language-text">["h", "e", "l", "l", "o"]
+["e", "l", "l", "o"] ["e", "l"] ["l", "l"]
+["h", "e", "l", "o"]
+</code></pre>
+<p><code>count(sub, start, end)</code> counts non-overlapping occurrences. <code>index(sub)</code> returns the position of the first occurrence and throws a <code>ValueError</code> when there is none (unlike the list <code>index</code>, which returns <code>-1</code>). <code>endswith(suffix)</code> tests the end.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "banana"
+   println(s.count("a"), s.count("an"), s.count("a", 2), s.count("a", 0, 3), "aaa".count("aa"))
+   println(s.index("n"), s.index("a"))
+   try: { println(s.index("zz")) } catch ValueError as e do: { println(e.message) }
+   println(s.endswith("na"), s.endswith("x"))
+   println("an" is in s, "xx" is in s, "a" is not in s)
+}
+</code></pre>
+<pre><code class="language-text">3 2 2 1 1
+2 1
+substring not found
+true false
+true false false
+</code></pre>
+<h3 id="687-character-tests-and-ascii"><a class="header" href="#687-character-tests-and-ascii">6.8.7 Character tests and <code>ascii</code></a></h3>
+<p>The five <code>is...</code> methods answer for the whole string. They are all false for an empty string, and <code>islower</code> and <code>isupper</code> need at least one letter of the right case and no letters of the other. <code>ascii()</code> converts a one-character string to its code and throws an <code>ArgumentError</code> for longer strings.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("abc123".isalnum(), "abc".isalpha(), "12".isdecimal())
+   println("ab".islower(), "AB".isupper(), "aB".islower(), "".isalpha())
+   println("a".ascii(), "A".ascii(), "0".ascii())
+   try: { println("ab".ascii()) } catch ArgumentError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">true true true
+true true false false
+97 65 48
+string size cannot exceed 1
+</code></pre>
+<h3 id="688-sorting-reversing-and-building-strings"><a class="header" href="#688-sorting-reversing-and-building-strings">6.8.8 Sorting, reversing and building strings</a></h3>
+<p><code>sort</code> orders the characters, <code>reverse</code> reverses them, and both take the <code>modify_original</code> flag. To sort a string in the order of its characters, then, write <code>s.sort(false, false)</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("dcba".sort(false, false), "dcba".sort(true, false))
+   println("abc".reverse(false))
+   let word = "level"
+   println(word.reverse(false) === word)
+}
+</code></pre>
+<pre><code class="language-text">abcd dcba
+cba
+true
+</code></pre>
+<p>Strings compare with <code>&lt;</code>, <code>&gt;</code> in alphabetical (byte) order, and <code>+</code> joins two strings; <code>*</code> repeats a string.</p>
+<pre><code class="language-ymm">define function main(): {
+   println("apple" &lt; "banana", "b" &gt; "a", "abc" === "abc")
+   println("x" * 3 + "y", "a" + "b")
+}
+</code></pre>
+<pre><code class="language-text">true true true
+xxxy ab
+</code></pre>
+<p>The functional methods treat the string as a list of one-character strings: <code>select</code> and <code>reject</code> return a string, <code>map</code> returns a string if every result is a string and a list otherwise. Section 6.10 explains them.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "banana"
+   println(s.select(define lambda function(c): { return c !== "a" }))
+   println(s.map(define lambda function(c): { return c.upper() }))
+   println(s.map(define lambda function(c): { return 1 }))
+   println(s.find(define lambda function(c): { return c === "n" }))
+   println(s.All_Of(define lambda function(c): { return c.isalpha() }))
+   println(s.partition(define lambda function(c): { return c === "a" }))
+}
+</code></pre>
+<pre><code class="language-text">bnn
+BANANA
+[1, 1, 1, 1, 1, 1]
+n
+true
+["aaa", "bnn"]
+</code></pre>
+<h3 id="689-the-extended-string-methods"><a class="header" href="#689-the-extended-string-methods">6.8.9 The extended string methods</a></h3>
+<p>The extended methods follow the convention of section 6.2.11 with one difference from the core ones. The <em>editing</em> methods (<code>pad_left</code>, <code>title</code>, <code>replace</code>, <code>trim</code> and the others in the second table) change the string and return it, and they take no <code>modify_original</code> flag. To keep the original, apply them to a copy, <code>($s).title()</code>. The <em>query</em> methods (searching, testing, splitting, parsing) never change the string.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Methods</th></tr>
+</thead>
+<tbody>
+<tr><td>Searching</td><td><code>starts_with(p)</code> (also <code>startswith</code>), <code>ends_with(s)</code>, <code>contains(sub)</code>, <code>find(sub, start)</code> (<code>-1</code> if absent), <code>rfind(sub)</code>, <code>before(sub)</code>, <code>after(sub)</code>, <code>between(a, b)</code> (<code>None</code> if absent), <code>partition(sep)</code>, <code>rpartition(sep)</code>, <code>split_at(i)</code>, <code>common_prefix(t)</code>, <code>levenshtein(t)</code></td></tr>
+<tr><td>Testing</td><td><code>isdigit()</code>, <code>isspace()</code>, <code>isnumeric()</code> (<code>"-1.5"</code> counts), <code>is_palindrome()</code>, <code>is_alpha()</code>, <code>is_alnum()</code>, <code>is_upper()</code>, <code>is_lower()</code></td></tr>
+<tr><td>Splitting, parsing</td><td><code>lines()</code>, <code>words()</code>, <code>char_codes()</code>, <code>to_int(base)</code>, <code>to_float()</code></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">define function main(): {
+   let s = "Hello, World"
+   println(s.starts_with("Hell"), s.startswith("x"), s.ends_with("ld"), s.contains("lo, W"))
+   println(s.find("o"), s.find("o", 5), s.find("zz"), s.rfind("o"))
+   println(s.before(","), s.after(","), s.between("H", "o"), s.before("zz"))
+   println(s.partition(", "), s.rpartition("o"), s.split_at(5), s.common_prefix("Help"), s.levenshtein("Help"))
+   println("12".isdigit(), "  ".isspace(), "-1.5".isnumeric(), "A man, a plan".is_palindrome(), "Ab".is_upper())
+   println(s)
+}
+</code></pre>
+<pre><code class="language-text">true false true true
+4 8 -1 8
+Hello  World ell None
+("Hello", ", ", "World") ("Hello, W", "o", "rld") ("Hello", ", World") Hel 9
+true true true false false
+Hello, World
+</code></pre>
+<p><code>before</code>, <code>after</code> and <code>between</code> return text, or <code>None</code> when the marker is absent; <code>partition</code> returns a tuple <code>(before, separator, after)</code> and, for a missing separator, <code>(s, "", "")</code>. <code>levenshtein</code> is the edit distance, the number of single-character insertions, deletions and replacements that turn one string into the other. The character tests are false for the empty string. Indexes and lengths count bytes, as in section 6.8.1.</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "hello world"
+   println(($s).pad_left(13, "."), ($s).pad_right(13, "."), "42".zfill(5), "-42".zfill(5), "ab".repeat(3))
+   println(($s).title(), ($s).swapcase(), "  hi  ".trim(), "xxhixx".trim("x"), "  hi".trim_left(), "hi  ".trim_right())
+   println(($s).remove_prefix("hello "), ($s).remove_suffix(" world"), ($s).replace("o", "0"), ($s).replace_first("o", "0"), ($s).replace_last("o", "0"))
+   println(($s).insert(5, ","), ($s).remove("o"), ($s).truncate(8), ($s).truncate(8, "~"), ($s).wrap(6))
+   println("helloWorld".snake_case(), "helloWorld".kebab_case(), "hello_world".camel_case(), "Hello, World!".slug())
+   println("a\tb".escape(), length("a\\tb".unescape()))
+   println(s)
+}
+</code></pre>
+<pre><code class="language-text">..hello world hello world.. 00042 -0042 ababab
+Hello World HELLO WORLD hi hi hi hi
+world hello hell0 w0rld hell0 world hello w0rld
+hello, world hell world hello... hello w~ hello
+world
+hello_world hello-world helloWorld hello-world
+a\tb 3
+hello world
+</code></pre>
+<p><code>pad_left</code>, <code>pad_right</code> and <code>zfill</code> pad to a width (<code>zfill</code> puts the zeros after a sign). <code>title</code> capitalises every word, <code>swapcase</code> flips each letter, and <code>trim</code>, <code>trim_left</code> and <code>trim_right</code> remove whitespace or, given an argument, the characters of that set. <code>replace</code> replaces every occurrence, <code>replace_first</code> and <code>replace_last</code> one; <code>insert(i, text)</code> and <code>remove(sub)</code> splice text in and out; <code>truncate(n, ellipsis)</code> shortens to at most <code>n</code> characters, ending with the ellipsis; <code>wrap(width)</code> re-flows the words into lines joined by newlines. <code>snake_case</code>, <code>kebab_case</code>, <code>camel_case</code> and <code>slug</code> convert identifiers and titles, and <code>indent</code>, <code>dedent</code> and <code>squeeze</code> shape whitespace. <code>escape</code> turns a newline, tab, quote or backslash into a backslash sequence and <code>unescape</code> reverses it.</p>
+<p>Parsing and splitting:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("a\nb\r\nc".lines(), " a  b ".words(), "AB".char_codes())
+   println("ff".to_int(16), "42".to_int(), "2.5".to_float(), "99999999999999999999".to_int())
+   try: { "x1".to_int() } catch ValueError as e do: { println(e.message) }
+   try: { "abc".replace("", "x") } catch ValueError as e do: { println(e.message) }
+   try: { "abc".remove("z") } catch ValueError as e do: { println(e.message) }
+   try: { "abc".insert(9, "z") } catch IndexError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">["a", "b", "c"] ["a", "b"] [65, 66]
+255 42 2.5 99999999999999999999
+cannot convert "x1" to an int
+string.replace() cannot replace an empty string
+string.remove(sub): "z" not in string
+string.insert() index 9 is out of range for a string of 3
+</code></pre>
+<p><code>to_int</code> parses the whole string and throws a <code>ValueError</code> otherwise; a value too large for a machine integer becomes a bigint (Chapter 4). The function <code>int("x1")</code> fails the same way, and its error underlines the call to <code>int</code>.</p>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Calling a case method and ignoring the result.</strong></p>
+<pre><code class="language-ymm">define function main(): {
+   let name = "ada"
+   name.capitalize(false)
+   println(name)
+}
+</code></pre>
+<pre><code class="language-text">ada
+</code></pre>
+<p>With the <code>false</code> flag the original is untouched and the new string was thrown away. Either assign the result, <code>name = name.capitalize(false)</code>, or drop the flag so that the method changes the string.</p>
+<p><strong>Expecting <code>index</code> to return <code>-1</code>.</strong> On a string, <code>index(sub)</code> throws a <code>ValueError</code> when the substring is missing. Use <code>is in</code> or <code>contains</code> for a yes/no answer, and <code>find(sub)</code>, which returns <code>-1</code>, when a missing substring is a normal case.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 6-27. Write <code>is_palindrome(s)</code> using <code>reverse(false)</code>.</p>
+<p>Exercise 6-28. Count the vowels in a string with <code>count</code>, then again with a loop over its characters.</p>
+<p>Exercise 6-29. Write <code>title_case(s)</code>: split on spaces, capitalize each word with <code>capitalize(false)</code>, and join with <code>join(" ")</code> on a list.</p>
+<p>Exercise 6-30. Predict what <code>"héllo".chars()</code> prints. Run it. Why is the result surprising?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s6_7.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s6_9.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s6_7.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s6_9.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

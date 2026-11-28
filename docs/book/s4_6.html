@@ -1,0 +1,509 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>4.6 Scope and lifetime - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="46-scope-and-lifetime"><a class="header" href="#46-scope-and-lifetime">4.6 Scope and lifetime</a></h2>
+<p>Scope answers the question “where can this name be used?” Lifetime answers “how long does the value exist?” They are related but not the same, and y– handles each in a simple way.</p>
+<h3 id="461-block-scope"><a class="header" href="#461-block-scope">4.6.1 Block scope</a></h3>
+<p>A variable created with <code>let</code> exists from the line of its declaration to the end of the innermost block that contains it. A block is the text between <code>{</code> and <code>}</code>: a function body, an <code>if</code> branch, a loop body, a <code>try</code> body.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 1
+   if x &gt; 0: {
+      let y = 2
+      let x = 10
+      println("inside:", x, y)
+   }
+   println("outside x:", x)
+   for let i = 0 if i &lt; 2 then i++ do: {
+      let square = i * i
+      println(i, square)
+   }
+   try: {
+      println(y)
+   } catch NameError as e do: {
+      println("NameError:", e.message)
+   }
+   try: {
+      println(i)
+   } catch NameError as e do: {
+      println("NameError:", e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0026 shadowed-variable]: 'x' hides the variable of the same name
+ --&gt; scope_blocks.ymm:5:11
+  |
+5 |       let x = 10
+  |           ^
+  = help: the outer 'x' (line 2) is untouched and comes back when this block ends; assign with `x = ...` to change it, or pick another name
+
+warning[W0002 undefined-name]: 'y' is not defined
+  --&gt; scope_blocks.ymm:14:15
+   |
+14 |       println(y)
+   |               ^ not found in this scope
+   = help: define it with `let y = ...` before this line
+
+warning[W0002 undefined-name]: 'i' is not defined
+  --&gt; scope_blocks.ymm:19:15
+   |
+19 |       println(i)
+   |               ^ not found in this scope
+   = help: define it with `let i = ...` before this line
+
+warning: scope_blocks.ymm (3 warnings)
+inside: 10 2
+outside x: 1
+0 0
+1 1
+NameError: Undefined variable 'y'
+NameError: Undefined variable 'i'
+</code></pre>
+<p>Follow the output:</p>
+<ul>
+<li>Inside the <code>if</code>, <code>let y = 2</code> creates a variable that lives only until the closing brace. Outside, the name <code>y</code> does not exist, and using it is a <code>NameError</code>. The linter warns about it before the program runs (the <code>undefined-name</code> warnings at the top of the output).</li>
+<li><code>let x = 10</code> inside the <code>if</code> creates a new variable that hides the outer <code>x</code> for the length of the block. When the block ends the outer <code>x</code> is visible again, unchanged. This is called shadowing. The outer value of <code>1</code> was never touched. The linter points at the inner <code>let</code> with the <code>shadowed-variable</code> warning (code <code>W0026</code>) and names the line of the outer variable.</li>
+<li>The counter <code>i</code> of a C-style <code>for</code> loop belongs to the loop. After the loop the name is gone.</li>
+</ul>
+<p>A <code>for ... in</code> loop works the same way for its variable:</p>
+<pre><code class="language-ymm">define function main(): {
+   for item in [1, 2, 3] do: {
+      println(item)
+   }
+   try: {
+      println(item)
+   } catch NameError as e do: {
+      println("NameError:", e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'item' is not defined
+ --&gt; scope_loopvar.ymm:6:15
+  |
+6 |       println(item)
+  |               ^^^^ not found in this scope
+  = help: define it with `let item = ...` before this line
+
+warning: scope_loopvar.ymm (1 warning)
+1
+2
+3
+NameError: Undefined variable 'item'
+</code></pre>
+<p>The loop variable <code>item</code> exists inside the loop only.</p>
+<p>Shadowing is legal but it can mislead the reader of the code, which is why the linter warns about it. If you want to change the outer variable from inside the block, use <code>x = 10</code> without <code>let</code>. If you want a different variable, give it a different name. The difference in one program:</p>
+<pre><code class="language-ymm">define function main(): {
+   let count = 1
+   if count &gt; 0: {
+      let count = 5
+      println("inner:", count)
+   }
+   println("outer:", count)
+   if count &gt; 0: {
+      count = 5
+   }
+   println("outer after assignment:", count)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0026 shadowed-variable]: 'count' hides the variable of the same name
+ --&gt; scope_shadow.ymm:4:11
+  |
+4 |       let count = 5
+  |           ^^^^^
+  = help: the outer 'count' (line 2) is untouched and comes back when this block ends; assign with `count = ...` to change it, or pick another name
+
+warning: scope_shadow.ymm (1 warning)
+inner: 5
+outer: 1
+outer after assignment: 5
+</code></pre>
+<p>The first <code>if</code> declares a new <code>count</code> and the outer one is untouched; the second assigns, and the outer <code>count</code> changes.</p>
+<h3 id="462-global-variables"><a class="header" href="#462-global-variables">4.6.2 Global variables</a></h3>
+<p>A variable declared outside any function is global. A function can read a global without any special syntax, and it can assign to it:</p>
+<pre><code class="language-ymm">let total = 100
+let const NAME = "global"
+define function show(): { println("show sees", total, NAME) }
+define function bump(): { total += 1 }
+define function shadow(): {
+   let total = 5
+   total += 1
+   println("local total", total)
+}
+define function main(): {
+   show()
+   bump()
+   show()
+   shadow()
+   println("global total", total)
+}
+</code></pre>
+<pre><code class="language-text">show sees 100 global
+show sees 101 global
+local total 6
+global total 101
+</code></pre>
+<p><code>show</code> reads <code>total</code> and <code>NAME</code>. <code>bump</code> changes the global <code>total</code> with <code>+=</code>. <code>shadow</code> declares its own local <code>total</code> with <code>let</code>, so changes to that variable never reach the global one: the last line shows that the global is still <code>101</code>.</p>
+<p>The rule is the one you saw for blocks, applied to functions: <code>let</code> always creates a new variable in the current scope, while a plain assignment looks for an existing variable by that name, searching outward from the innermost scope to the globals.</p>
+<p>Globals are convenient for constants. For anything that changes, they make a program harder to understand, because any function may change them at any time. Prefer <code>let const</code> for globals, and pass values as arguments for everything else.</p>
+<h3 id="463-global-declarations-run-in-order"><a class="header" href="#463-global-declarations-run-in-order">4.6.3 Global declarations run in order</a></h3>
+<p>The top-level declarations execute from top to bottom, before <code>main()</code> is called. A global whose value is computed by a function call needs that function to exist already. Declaring the function after the use is an error, and the linter sees it coming. The <code>use-before-definition</code> warning says that functions are not hoisted (moved up to the top of the file) and tells you which line to move:</p>
+<pre><code class="language-ymm">let A = 2
+let B = double(A)
+define function double(n): { return n * 2 }
+define function main(): {
+   println(A, B)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0007 use-before-definition]: 'double' is called before it is defined
+ --&gt; scope_order_bad.ymm:2:9
+  |
+2 | let B = double(A)
+  |         ^^^^^^
+  = help: functions are not hoisted: move `define function double` (line 3) above this line
+
+warning: scope_order_bad.ymm (1 warning)
+error[E0013 NameError]: Undefined variable 'double'
+ --&gt; scope_order_bad.ymm:2:9
+  |
+2 | let B = double(A)
+  |         ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let double = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>Define the function first:</p>
+<pre><code class="language-ymm">let A = 2
+define function double(n): { return n * 2 }
+let B = double(A)
+define function main(): {
+   println(A, B)
+}
+</code></pre>
+<pre><code class="language-text">2 4
+</code></pre>
+<p>Inside functions, order does not matter. When <code>main</code> calls <code>double</code>, all the top-level declarations have run. The order rule applies only to the code that runs at the top level, which is why you should keep top-level initializers simple.</p>
+<h3 id="464-no-closures-nested-functions-see-globals-not-locals"><a class="header" href="#464-no-closures-nested-functions-see-globals-not-locals">4.6.4 No closures: nested functions see globals, not locals</a></h3>
+<p>A function defined inside another function can use the global variables, but it cannot see the local variables of the function that encloses it:</p>
+<pre><code class="language-ymm">let G = "global"
+define function main(): {
+   let local = "local"
+   define function inner(): {
+      println(G)
+   }
+   inner()
+   define function peek(): {
+      println(local)
+   }
+   try: {
+      peek()
+   } catch NameError as e do: {
+      println("NameError:", e.message)
+   }
+   println(local)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'local' is not defined
+ --&gt; scope_nested.ymm:9:15
+  |
+9 |       println(local)
+  |               ^^^^^ not found in this scope
+  = help: define it with `let local = ...` before this line
+
+warning: scope_nested.ymm (1 warning)
+global
+NameError: Undefined variable 'local'
+local
+</code></pre>
+<p><code>inner</code> prints the global <code>G</code>. <code>peek</code> tries to print <code>local</code>, which belongs to <code>main</code>, and fails with a <code>NameError</code>. The linter anticipates it with an <code>undefined-name</code> warning. This is a deliberate choice: a function in y– does not capture the variables around it (the feature that other languages call a closure). It keeps the meaning of every function independent of where it is written. If a nested function needs a value, pass it as a parameter. Chapter 8, Functions, shows patterns for working without closures.</p>
+<p>A nested function may not reuse the name of a global function. The definition would silently add an overload to the global one, so y– refuses it before the program starts:</p>
+<pre><code class="language-ymm">define function helper(): { return 1 }
+define function main(): {
+   define function helper(): { return 2 }
+   println(helper())
+}
+</code></pre>
+<pre><code class="language-text">error[nested-function-clash]: nested function 'helper' has the same name as a global function
+ --&gt; scope_clash.ymm:3:20
+  |
+3 |    define function helper(): { return 2 }
+  |                    ^^^^^^
+  = help: rename the nested function; the global one on line 1 would get an extra overload
+
+error: could not compile scope_clash.ymm (1 error)
+</code></pre>
+<p>The same holds for two global functions with the same name and the same parameters: the second definition is an error, and <code>main</code> never runs.</p>
+<pre><code class="language-ymm">define function total(a): { return a }
+define function total(b): { return b + 1 }
+define function main(): {
+   println(total(1))
+}
+</code></pre>
+<pre><code class="language-text">error[duplicate-definition]: 'total' is defined twice with the same parameters
+ --&gt; scope_dup.ymm:2:17
+  |
+2 | define function total(b): { return b + 1 }
+  |                 ^^^^^
+  = help: the earlier definition is on line 1; remove one, or give the two different parameters (an overload)
+
+error: could not compile scope_dup.ymm (1 error)
+</code></pre>
+<p>Functions with the same name but different parameters are overloads and are fine (Chapter 8).</p>
+<h3 id="465-lifetime"><a class="header" href="#465-lifetime">4.6.5 Lifetime</a></h3>
+<p>The value stored in a local variable lives as long as something refers to it. When a function returns, its local variables go away. A value that was returned, or stored somewhere that outlives the function, stays:</p>
+<pre><code class="language-ymm">define function make(): {
+   let items = [1, 2, 3]
+   println("inside make:", length(items))
+   return items
+}
+define function main(): {
+   let kept = make()
+   kept.append(4)
+   println(kept)
+}
+</code></pre>
+<pre><code class="language-text">inside make: 3
+[1, 2, 3, 4]
+</code></pre>
+<p>The list made inside <code>make</code> is still alive in <code>main</code>, because <code>main</code> holds it. You do not free memory yourself. y– finds values that nothing refers to and reclaims them; Chapter 14 describes how.</p>
+<p>References are the exception worth knowing about. A reference (<code>@x</code>, Chapter 5) points to a variable, not to a value, and a reference to a local variable stops being valid when that variable’s scope ends. y– does not let you return such a reference from a function. Chapter 5 covers it in full.</p>
+<p>A destructor, a method named <code>__destruct__</code>, runs when the last reference to an object goes away. That happens when the local variable that holds the only reference goes out of scope at the end of a function, when you assign something else to the variable, and when you <code>delete</code> the object (section 4.7). Objects that are still alive when the program ends are destroyed then, oldest first. A cleanup written in <code>__destruct__</code> therefore runs without a call from you, and section 4.7.3 shows each case.</p>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Using a variable after its block.</strong> Declare it in the outer scope first (<code>let label</code>) and assign inside the block.</p>
+<p><strong>Shadowing by accident.</strong> <code>let total = 0</code> inside a loop body creates a new variable on each iteration and the outer <code>total</code> stays at its old value. Use <code>total += x</code> (no <code>let</code>).</p>
+<p><strong>Calling a function from a top-level initializer before it is defined.</strong> Put function definitions before the variables that use them.</p>
+<p><strong>Expecting a nested function to see its parent’s locals.</strong> Pass them as parameters.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 4-27. Write a loop that sums the numbers 1 to 10 in a variable declared inside the loop body. Run it and see what the sum is after the loop. Then move the declaration so it works.</p>
+<p>Exercise 4-28. Define a global <code>counter</code> and a function <code>next_id()</code> that adds one to it and returns it. Call it three times from <code>main</code>. Then change <code>next_id</code> to declare <code>let counter = 0</code> as its first line. What happens, and why?</p>
+<p>Exercise 4-29. Write a function that contains a nested function using a local variable of the outer function. Run it and read the error. Rewrite it so the value is passed in.</p>
+<p>Exercise 4-30. Write a block that shadows a variable, run it, and read the <code>shadowed-variable</code> warning. Then rewrite the block so that it assigns to the outer variable instead.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s4_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s4_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s4_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s4_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

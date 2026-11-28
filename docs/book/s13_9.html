@@ -1,0 +1,407 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>13.9 Os - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="139-os"><a class="header" href="#139-os">13.9 Os</a></h2>
+<p>The <code>Os</code> module works with files, directories, environment variables and the shell. Two of its functions take a <strong>directory and a file name as two separate arguments</strong> (<code>Make</code>, <code>Exists</code>). The others take one path. The table marks which is which. Every function checks its arguments first (section 13.5), and the failures of the file system itself are reported as three error types that section 13.9.4 describes.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Arguments</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Make(dir, name)</code></td><td>two strings</td><td>None; creates an empty file</td></tr>
+<tr><td><code>Exists(dir, name)</code></td><td>two strings</td><td>boolean</td></tr>
+<tr><td><code>IsFile(path)</code></td><td>a path</td><td>boolean</td></tr>
+<tr><td><code>IsDir(path)</code></td><td>a path</td><td>boolean</td></tr>
+<tr><td><code>ListNames(path)</code></td><td>a directory or a file</td><td>list of names, or list of lines</td></tr>
+<tr><td><code>MkDir(path)</code></td><td>a path</td><td>None; creates the directory and its parents</td></tr>
+<tr><td><code>RmDir(path, recursive)</code></td><td>a path and an optional bool</td><td>None</td></tr>
+<tr><td><code>Remove(path)</code></td><td>a path</td><td>None; deletes a file</td></tr>
+<tr><td><code>Rename(old, new)</code></td><td>two paths</td><td>None</td></tr>
+<tr><td><code>Copy(from, to)</code></td><td>two paths</td><td>None</td></tr>
+<tr><td><code>FileSize(path)</code></td><td>a path</td><td>integer bytes</td></tr>
+<tr><td><code>Cwd()</code></td><td>none</td><td>the working directory</td></tr>
+<tr><td><code>Cd(path)</code></td><td>a path</td><td>None</td></tr>
+<tr><td><code>Env(name)</code></td><td>a string</td><td>the value, or <code>None</code></td></tr>
+<tr><td><code>SetEnv(name, value)</code></td><td>two strings</td><td>None</td></tr>
+<tr><td><code>Console(command)</code></td><td>a shell command</td><td>integer exit status; output goes to the screen</td></tr>
+<tr><td><code>Exec(command)</code></td><td>a shell command</td><td>string: captured output</td></tr>
+<tr><td><code>Direct(command, file)</code></td><td>a command and a file</td><td>integer exit status; output goes to the file</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="1391-files-and-directories"><a class="header" href="#1391-files-and-directories">13.9.1 Files and directories</a></h3>
+<p>This program creates a small directory tree, manipulates it, and removes it:</p>
+<pre><code class="language-ymm">import Os
+
+define function main(): {
+   let base = "/tmp/ymm_ch13c"
+   Os.MkDir(base + "/sub/deeper")
+   println(Os.IsDir(base), Os.IsFile(base), Os.Exists(base, "nothing"))
+   Os.Make(base, "one.txt")
+   Os.Make(base + "/", "two.txt")
+   println(Os.Exists(base, "one.txt"), Os.IsFile(base + "/one.txt"))
+   println(Os.ListNames(base).sort())
+   Os.Rename(base + "/one.txt", base + "/uno.txt")
+   Os.Copy(base + "/uno.txt", base + "/sub/copy.txt")
+   println(Os.ListNames(base).sort(), Os.ListNames(base + "/sub").sort())
+   println(Os.FileSize(base + "/uno.txt"))
+   Os.Remove(base + "/uno.txt")
+   println(Os.Exists(base, "uno.txt"))
+   Os.RmDir(base, true)
+   println(Os.IsDir(base))
+}
+</code></pre>
+<pre><code class="language-text">true false false
+true true
+["one.txt", "sub", "two.txt"]
+["sub", "two.txt", "uno.txt"] ["copy.txt", "deeper"]
+0
+false
+false
+</code></pre>
+<p>Points to notice:</p>
+<ul>
+<li><code>MkDir</code> creates the whole chain (<code>sub</code> and <code>deeper</code>) in one call, and does nothing if the directory exists.</li>
+<li><code>Make</code> adds the path separator itself, and a trailing <code>/</code> on the directory is accepted.</li>
+<li><code>ListNames</code> returns names in whatever order the file system gives them, so the example sorts them. Sorting uses the list method <code>sort</code> from Chapter 6 (<code>sort()</code> sorts in place and also returns the list).</li>
+<li><code>RmDir(path)</code> removes only an empty directory (a non-empty one is an <code>IOError</code>). <code>RmDir(path, true)</code> removes everything under it. Be careful with the <code>true</code> form; there is no undo. The second argument must be a bool: <code>RmDir(path, 1)</code> is a <code>TypeError</code>.</li>
+<li><code>Copy</code> copies a file, or a whole directory with everything in it. Copying onto an existing file replaces it; a missing source is a <code>FileNotFoundError</code>. <code>Rename</code> of a missing path is a <code>FileNotFoundError</code> too.</li>
+<li><code>Exists</code> opens the file for reading, so it reports <code>false</code> for a file you are not allowed to read, and <code>IsFile</code>/<code>IsDir</code> do not have that limitation.</li>
+</ul>
+<p><code>ListNames</code> also works on a <strong>file</strong>: it returns the lines of the file. That makes it the shortest way to read a text file into a list (section 13.10 shows <code>FileStream</code> for more control).</p>
+<h3 id="1392-the-working-directory-and-the-environment"><a class="header" href="#1392-the-working-directory-and-the-environment">13.9.2 The working directory and the environment</a></h3>
+<pre><code class="language-ymm">import Os
+
+define function main(): {
+   let start = Os.Cwd()
+   Os.Cd("/tmp")
+   println(Os.Cwd())
+   Os.Cd(start)
+   println(Os.Cwd() === start)
+   println(Os.Env("ABSENT_VAR_XYZ"))
+   Os.SetEnv("YMM_DEMO", "hello")
+   println(Os.Env("YMM_DEMO"))
+   println(typeof(Os.Env("HOME")))
+}
+</code></pre>
+<pre><code class="language-text">/tmp
+true
+None
+hello
+string
+</code></pre>
+<p>Remember that <code>Cd</code> changes the directory for the whole program, including how later relative <code>import "file.ymm"</code> paths resolve (section 13.3.6), but imports that already ran stay loaded. <code>Cd</code> to a path that is not a directory is a <code>FileNotFoundError</code>. <code>Env</code> returns <code>None</code> for a variable that is not set, which you can test with <code>is None</code> or <code>=== None</code>. <code>SetEnv</code> changes the variable only inside the current process and for the programs it starts afterwards. It does not affect your shell. A name that is empty or contains <code>=</code> is a <code>ValueError</code>, and both arguments must be strings.</p>
+<h3 id="1393-running-shell-commands"><a class="header" href="#1393-running-shell-commands">13.9.3 Running shell commands</a></h3>
+<p>Three functions run a command through the system shell, and differ in where the output goes:</p>
+<pre><code class="language-ymm">import Os
+
+define function main(): {
+   let code = Os.Console("echo from the shell")
+   println("code:", code)
+   let out = Os.Exec("echo captured")
+   println(out === "captured\n", length(out))
+   println(Os.Exec("printf 'a\\nb\\n'").split("\n"))
+   let rc = Os.Direct("echo to-a-file", "/tmp/ymm_direct.txt")
+   println(rc, Os.ListNames("/tmp/ymm_direct.txt"))
+   Os.Remove("/tmp/ymm_direct.txt")
+   println(Os.Console("exit 3"))
+}
+</code></pre>
+<pre><code class="language-text">from the shell
+code: 0
+true 9
+["a", "b", ""]
+0 ["to-a-file"]
+3
+</code></pre>
+<ul>
+<li><code>Console</code> lets the command write to your terminal and returns its status. The line “from the shell” came from the child process, not from <code>println</code>.</li>
+<li><code>Exec</code> captures the command’s standard output as a string, including the final newline. <code>Exec("echo captured")</code> is <code>"captured\n"</code>, nine characters. Splitting on <code>"\n"</code> leaves an empty last element, as the third line shows.</li>
+<li><code>Direct</code> sends both standard output and standard error into a file and returns the status.</li>
+<li><code>Console</code> and <code>Direct</code> return the <strong>exit status</strong> of the command: <code>Console("exit 3")</code> is <code>3</code>, the last line of the output above. A command killed by a signal gives 128 plus the signal number (<code>kill -9 $$</code> gives <code>137</code>), as in a shell, and a status above 255 wraps (<code>exit 300</code> gives <code>44</code>). <code>Exec</code> returns the output, not the status.</li>
+<li>The standard error of an <code>Exec</code> command is not captured: it goes to your terminal. <code>Direct</code> is the one that puts both streams in the file.</li>
+</ul>
+<p>Running shell commands built from user input is a security risk. If a user can put <code>; rm -rf ~</code> into a string you concatenate, the shell will obey. Validate the input, or do not use the shell for it.</p>
+<h3 id="1394-errors"><a class="header" href="#1394-errors">13.9.4 Errors</a></h3>
+<p>File-system failures are reported with three error types, all children of <code>IOError</code> (Chapter 11, Errors and Exceptions). <code>FileNotFoundError</code> (code -3300100) means something does not exist, <code>PermissionError</code> (-3300200) means the operating system refused, and a plain <code>IOError</code> (-3300000) covers the rest, such as removing a directory that is not empty. The message quotes the path and the system’s reason:</p>
+<pre><code class="language-ymm">import Os
+
+define function main(): {
+   try: { Os.Cd("/no/such/dir") } catch FileNotFoundError as e do: { println(e.message) }
+   try: { Os.Remove("/no/such/file") } catch FileNotFoundError as e do: { println(e.message) }
+   try: { Os.ListNames("/no/such") } catch FileNotFoundError as e do: { println(e.message) }
+   try: { Os.Make("/proc", "f") } catch PermissionError as e do: { println(e.message) }
+   try: { Os.FileSize("/tmp") } catch IOError as e do: { println(e.message) }
+   Os.Make("/tmp", "ymm_ch13_guard.txt")
+   try: { Os.RmDir("/tmp/ymm_ch13_guard.txt") } catch IOError as e do: { println(e.message) }
+   try: { Os.Remove("/tmp") } catch IOError as e do: { println(e.message) }
+   Os.Remove("/tmp/ymm_ch13_guard.txt")
+   try: { Os.Exists("only-one") } catch ArgumentError as e do: { println(e.message) }
+   try: { Os.IsDir(5) } catch TypeError as e do: { println(e.message) }
+   println("end")
+}
+</code></pre>
+<pre><code class="language-text">Cannot change directory to: /no/such/dir
+cannot remove '/no/such/file': No such file or directory
+Path not found: /no/such
+cannot create file '/proc/f': Permission denied
+cannot access '/tmp': Is a directory
+cannot remove '/tmp/ymm_ch13_guard.txt': not a directory (use Os.Remove for a file)
+cannot remove '/tmp': is a directory (use Os.RmDir)
+Os.Exists() is missing the argument 'name'
+Os.IsDir() needs a string for 'path', got int()
+end
+</code></pre>
+<p>The two middle lines show that the file functions keep files and directories apart: <code>RmDir</code> on a regular file and <code>Remove</code> on a directory are both an <code>IOError</code> whose message names the right function, and nothing is deleted. Every <code>Os</code> function that touches the file system turns a failure into one of these three, so <code>catch IOError</code> is the one handler that covers them all. A missing file in <code>Remove</code>, <code>Rename</code>, <code>Copy</code>, <code>FileSize</code>, <code>ListNames</code> and <code>RmDir</code> is a <code>FileNotFoundError</code>; creating a file where you may not write is a <code>PermissionError</code>. Without a <code>try</code>, the error ends the program with a report that names the file:</p>
+<pre><code class="language-ymm">import Os
+
+define function main(): {
+   Os.FileSize("/no/such/file")
+   println("after")
+}
+</code></pre>
+<pre><code class="language-text">error[E0045 FileNotFoundError]: cannot access '/no/such/file': No such file or directory
+ --&gt; os_filesize_missing.ymm:4:6  in main()
+  |
+4 |    Os.FileSize("/no/such/file")
+  |      ^
+  = note: FileNotFoundError (code -3300100): a file does not exist
+
+Program crashed: error code -3300100, process exit status 1
+</code></pre>
+<p>The note line gives the error’s name and code, and <code>catch IOError</code> or <code>catch FileNotFoundError</code> would both have matched it. To avoid the error rather than catch it, test first with <code>Os.IsFile(path)</code> or <code>Os.IsDir(path)</code>, which never raise for a missing path and just answer <code>false</code>.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 13-29. Write <code>file_count(dir)</code> that returns how many entries <code>Os.ListNames</code> finds, and test it on a directory you create.</p>
+<p>Exercise 13-30. Use <code>Os.Exec("date +%Y")</code> and compare it with <code>Time.Format(Time.Now(), "%Y")</code>. Why is the first one one character longer (hint: look at the end of the string)? Then use <code>Os.Console</code> to run <code>exit 7</code> and print the status.</p>
+<p>Exercise 13-31. Write a program that copies a file to a backup name, and prints the sizes of both. Wrap it in <code>catch IOError</code> and test it with a file name that does not exist.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s13_8.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s13_10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s13_8.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s13_10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

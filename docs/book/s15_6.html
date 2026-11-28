@@ -1,0 +1,391 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.6 The complete opcode reference - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="156-the-complete-opcode-reference"><a class="header" href="#156-the-complete-opcode-reference">15.6 The complete opcode reference</a></h2>
+<p>This is every opcode of the VM, in the order of the enum in <code>include/ylang/objects.hpp</code>, which is also the order of the numbers in the binary format (the byte <code>00</code> is <code>CONSTANT</code>, <code>06</code> is <code>DEFINE_VAR</code>, <code>6f</code> is <code>RETURN</code>). The columns are the number of the opcode, its mnemonic, its operand bytes in the order they appear in a <code>.yb</code> line, its stack effect, and a short note. In the stack effects, the top of the stack is on the right, <code>[a b -&gt; r]</code> pops <code>b</code> and then <code>a</code> and pushes <code>r</code>, and a bare <code>[ ]</code> means that the instruction does not touch the stack. A lower-case name in the operands (<code>k</code>, <code>s</code>, <code>n</code>, <code>argc</code>) stands for one byte, and <code>hi lo</code> for a 2-byte number with the high byte first. The stack effects are the ones the verifier uses when it counts the stack (section 15.9) and the ones the VM implements; where the two forms of a count depend on an operand, the note says so.</p>
+<p>Instructions that the compiler never emits, or that the VM refuses to run, are marked in the note, and section 15.5.13 explains them.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>No.</th><th>Opcode</th><th>Operands</th><th>Stack effect</th><th>Notes</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td><code>CONSTANT</code></td><td><code>k</code></td><td><code>[ -&gt; v]</code></td><td>push constant k</td></tr>
+<tr><td>1</td><td><code>CONSTANT_LONG</code></td><td><code>hi lo</code></td><td><code>[ -&gt; v]</code></td><td>push constant hi*256+lo</td></tr>
+<tr><td>2</td><td><code>TRUE</code></td><td></td><td><code>[ -&gt; true]</code></td><td></td></tr>
+<tr><td>3</td><td><code>FALSE</code></td><td></td><td><code>[ -&gt; false]</code></td><td></td></tr>
+<tr><td>4</td><td><code>NONE</code></td><td></td><td><code>[ -&gt; None]</code></td><td></td></tr>
+<tr><td>5</td><td><code>NOTYPE</code></td><td></td><td><code>[ -&gt; NoType]</code></td><td>the “no value” marker; ends every function</td></tr>
+<tr><td>6</td><td><code>DEFINE_VAR</code></td><td><code>n flags</code></td><td><code>[v -&gt; ]</code></td><td>create global named by constant n; flags 1 const, 2 type-locked; a function of the same name becomes an overload</td></tr>
+<tr><td>7</td><td><code>GET_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; v]</code></td><td>read global; NameError if missing</td></tr>
+<tr><td>8</td><td><code>SET_VAR</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>assign to existing global</td></tr>
+<tr><td>9</td><td><code>DEEP_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td><code>$x</code></td></tr>
+<tr><td>10</td><td><code>REF_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; ref]</code></td><td>reference to local slot s (<code>@x</code>)</td></tr>
+<tr><td>11</td><td><code>DEFINE_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ] or [base idx -&gt; ]</code></td><td>top-level <code>let n = @...</code>; sub 12 (REF_VAR) takes a third operand t, the target global; sub 13 (REF_INDEX) takes base and index from the stack</td></tr>
+<tr><td>12</td><td><code>REF_VAR</code></td><td><code>n</code></td><td><code>[ -&gt; ref]</code></td><td>reference to global n</td></tr>
+<tr><td>13</td><td><code>REF_INDEX</code></td><td></td><td><code>[base idx -&gt; ref]</code></td><td>reference to an element</td></tr>
+<tr><td>14</td><td><code>SET_REF</code></td><td><code>n sub [t]</code></td><td><code>[ ]</code></td><td>rebind an existing reference variable (same operands as DEFINE_REF)</td></tr>
+<tr><td>15</td><td><code>SHALLOW_COPY</code></td><td></td><td><code>[v -&gt; copy]</code></td><td>plain copy made by let, assignment and arguments</td></tr>
+<tr><td>16</td><td><code>MULTI_SET</code></td><td></td><td></td><td>not implemented: InternalError</td></tr>
+<tr><td>17</td><td><code>GET_LOCAL</code></td><td><code>s</code></td><td><code>[ -&gt; v]</code></td><td>push slot s (sees through a reference)</td></tr>
+<tr><td>18</td><td><code>SET_LOCAL</code></td><td><code>s</code></td><td><code>[v -&gt; v]</code></td><td>store top in slot s</td></tr>
+<tr><td>19</td><td><code>INC_LOCAL</code></td><td><code>s</code></td><td><code>[ ]</code></td><td>add 1 to slot s in place; must be followed by SET_LOCAL_POP s, which the VM skips on the fast path</td></tr>
+<tr><td>20</td><td><code>SET_FLAGS</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>mark top const (1) or type-locked (2)</td></tr>
+<tr><td>21</td><td><code>REF_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; ref]</code></td><td>reference to field n</td></tr>
+<tr><td>22</td><td><code>DELETE</code></td><td></td><td><code>[ref -&gt; None]</code></td><td>empty the target of a reference; <code>delete d[k]</code> removes the key</td></tr>
+<tr><td>23</td><td><code>ADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a + b</td></tr>
+<tr><td>24</td><td><code>SUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a - b</td></tr>
+<tr><td>25</td><td><code>MUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a * b</td></tr>
+<tr><td>26</td><td><code>DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a / b (float result for ints)</td></tr>
+<tr><td>27</td><td><code>FAST_IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts that both are ints</td></tr>
+<tr><td>28</td><td><code>FAST_ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>29</td><td><code>FAST_IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>30</td><td><code>FAST_IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>31</td><td><code>FAST_FADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; trusts floats</td></tr>
+<tr><td>32</td><td><code>FAST_FSUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>33</td><td><code>FAST_FMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>34</td><td><code>FAST_FDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted</td></tr>
+<tr><td>35</td><td><code>FAST_SADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>never emitted; string join</td></tr>
+<tr><td>36</td><td><code>CTLE_TICK</code></td><td></td><td><code>[ ]</code></td><td>compile-time evaluator counter; not in saved files</td></tr>
+<tr><td>37</td><td><code>FLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a // b</td></tr>
+<tr><td>38</td><td><code>MOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a % b</td></tr>
+<tr><td>39</td><td><code>POW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a ** b</td></tr>
+<tr><td>40</td><td><code>IADD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>+=</code>: in place for strings, <code>__plus_eq__</code> for objects</td></tr>
+<tr><td>41</td><td><code>ISUB</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>-=</code></td></tr>
+<tr><td>42</td><td><code>IMUL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>*=</code></td></tr>
+<tr><td>43</td><td><code>IDIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>/=</code></td></tr>
+<tr><td>44</td><td><code>IFLOOR_DIV</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>//=</code></td></tr>
+<tr><td>45</td><td><code>IMOD</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>%=</code></td></tr>
+<tr><td>46</td><td><code>IPOW</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>**=</code></td></tr>
+<tr><td>47</td><td><code>DUP</code></td><td></td><td><code>[a -&gt; a a]</code></td><td></td></tr>
+<tr><td>48</td><td><code>DUP_2</code></td><td></td><td><code>[a b -&gt; a b a b]</code></td><td></td></tr>
+<tr><td>49</td><td><code>EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>==</code></td></tr>
+<tr><td>50</td><td><code>NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>loose <code>!=</code></td></tr>
+<tr><td>51</td><td><code>LT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt; b</td></tr>
+<tr><td>52</td><td><code>GT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt; b</td></tr>
+<tr><td>53</td><td><code>LTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &lt;= b</td></tr>
+<tr><td>54</td><td><code>GTE</code></td><td></td><td><code>[a b -&gt; r]</code></td><td>a &gt;= b</td></tr>
+<tr><td>55</td><td><code>COLON</code></td><td></td><td><code>[k v -&gt; pair]</code></td><td>pairs a key with its value (dict entries, keyword arguments)</td></tr>
+<tr><td>56</td><td><code>STRICT_NEQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>!==</code></td></tr>
+<tr><td>57</td><td><code>NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>not a</code></td></tr>
+<tr><td>58</td><td><code>AND</code></td><td></td><td></td><td>not implemented (<code>and</code> is compiled to jumps)</td></tr>
+<tr><td>59</td><td><code>OR</code></td><td></td><td></td><td>not implemented (<code>or</code> is compiled to jumps)</td></tr>
+<tr><td>60</td><td><code>XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>xor</code></td></tr>
+<tr><td>61</td><td><code>IS</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is</code></td></tr>
+<tr><td>62</td><td><code>IN</code></td><td></td><td></td><td>not implemented (<code>is in</code> is IS_IN)</td></tr>
+<tr><td>63</td><td><code>IS_NOT</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not</code></td></tr>
+<tr><td>64</td><td><code>STRICT_EQ</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>===</code></td></tr>
+<tr><td>65</td><td><code>IS_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is in</code></td></tr>
+<tr><td>66</td><td><code>IS_NOT_IN</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>is not in</code></td></tr>
+<tr><td>67</td><td><code>NXOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nxor</code></td></tr>
+<tr><td>68</td><td><code>NAND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nand</code></td></tr>
+<tr><td>69</td><td><code>NOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td><code>nor</code></td></tr>
+<tr><td>70</td><td><code>NEGATE</code></td><td></td><td><code>[a -&gt; r]</code></td><td><code>-a</code></td></tr>
+<tr><td>71</td><td><code>INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>72</td><td><code>DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>73</td><td><code>BITWISE_AND</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>74</td><td><code>BITWISE_OR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>75</td><td><code>BITWISE_XOR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>76</td><td><code>BITWISE_NOT</code></td><td></td><td><code>[a -&gt; r]</code></td><td></td></tr>
+<tr><td>77</td><td><code>BITWISE_SHL</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>78</td><td><code>BITWISE_SHR</code></td><td></td><td><code>[a b -&gt; r]</code></td><td></td></tr>
+<tr><td>79</td><td><code>PRE_INCREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>80</td><td><code>PRE_DECREMENT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>81</td><td><code>BUILD_LIST</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; list]</code></td><td></td></tr>
+<tr><td>82</td><td><code>BUILD_TUPLE</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; tuple]</code></td><td></td></tr>
+<tr><td>83</td><td><code>BUILD_SET</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; set]</code></td><td></td></tr>
+<tr><td>84</td><td><code>BUILD_DICT</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; dict]</code></td><td>n pairs made by COLON</td></tr>
+<tr><td>85</td><td><code>UNPACK_DICT</code></td><td></td><td><code>[dict -&gt; keys values]</code></td><td>two lists, for <code>for k, v in d</code></td></tr>
+<tr><td>86</td><td><code>BUILD_RANGE</code></td><td><code>flags</code></td><td><code>[start end step -&gt; range]</code></td><td>flag 1 start included, 2 end included</td></tr>
+<tr><td>87</td><td><code>BUILD_VECTOR</code></td><td><code>n</code></td><td><code>[v1..vn -&gt; vector]</code></td><td>elements must be numbers</td></tr>
+<tr><td>88</td><td><code>BUILD_FSTRING</code></td><td><code>n</code></td><td><code>[p1..pn -&gt; string]</code></td><td>joins the pieces</td></tr>
+<tr><td>89</td><td><code>BUILD_FILE</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>90</td><td><code>BUILD_SLICE</code></td><td></td><td><code>[start end step -&gt; slice]</code></td><td></td></tr>
+<tr><td>91</td><td><code>CLASS</code></td><td><code>p</code></td><td><code>[parents.. name -&gt; class]</code></td><td>p parent classes below the name</td></tr>
+<tr><td>92</td><td><code>METHOD</code></td><td><code>a</code></td><td><code>[class fn -&gt; class]</code></td><td>a: 0 public, 1 private, 2 protected</td></tr>
+<tr><td>93</td><td><code>GET_PROPERTY</code></td><td><code>n</code></td><td><code>[obj -&gt; v]</code></td><td>field or class member n</td></tr>
+<tr><td>94</td><td><code>SET_PROPERTY</code></td><td><code>n f</code></td><td><code>[obj v -&gt; v]</code></td><td>f: 16 declaration (<code>let self.n</code>), 4 const, 8 type-locked</td></tr>
+<tr><td>95</td><td><code>INC_PROPERTY</code></td><td><code>n inc prefix</code></td><td><code>[obj -&gt; v]</code></td><td><code>obj.n++</code> and friends</td></tr>
+<tr><td>96</td><td><code>CLASS_FIELD</code></td><td><code>f n</code></td><td><code>[class v -&gt; class]</code></td><td>f: access in low 2 bits, 4 const, 8 type-locked</td></tr>
+<tr><td>97</td><td><code>SUPER</code></td><td></td><td><code>[ -&gt; super]</code></td><td>reads slots 0 and 1 of the frame</td></tr>
+<tr><td>98</td><td><code>LIST_APPEND</code></td><td><code>d</code></td><td><code>[.. list .. v -&gt; ..]</code></td><td>list is d below the top after the pop</td></tr>
+<tr><td>99</td><td><code>SET_ADD</code></td><td><code>d</code></td><td><code>[.. set .. v -&gt; ..]</code></td><td>same</td></tr>
+<tr><td>100</td><td><code>DICT_SET</code></td><td><code>d</code></td><td><code>[.. dict .. k v -&gt; ..]</code></td><td>dict is d below the top after the two pops</td></tr>
+<tr><td>101</td><td><code>LIST_TO_TUPLE</code></td><td></td><td><code>[list -&gt; tuple]</code></td><td></td></tr>
+<tr><td>102</td><td><code>LIST_TO_VECTOR</code></td><td></td><td><code>[list -&gt; vector]</code></td><td></td></tr>
+<tr><td>103</td><td><code>GET_INDEX</code></td><td></td><td><code>[base idx -&gt; v]</code></td><td>also slicing and string indexing</td></tr>
+<tr><td>104</td><td><code>SET_INDEX</code></td><td></td><td><code>[base idx v -&gt; v]</code></td><td></td></tr>
+<tr><td>105</td><td><code>INC_INDEX</code></td><td><code>inc prefix</code></td><td><code>[base idx -&gt; v]</code></td><td><code>xs[i]++</code></td></tr>
+<tr><td>106</td><td><code>INVOKE</code></td><td><code>n argc</code></td><td><code>[recv a1..an -&gt; r]</code></td><td>call method n</td></tr>
+<tr><td>107</td><td><code>CALL</code></td><td><code>argc</code></td><td><code>[a1..an callee -&gt; r]</code></td><td>callee on top</td></tr>
+<tr><td>108</td><td><code>JUMP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>forward jump</td></tr>
+<tr><td>109</td><td><code>JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward if top is false; does not pop</td></tr>
+<tr><td>110</td><td><code>LOOP</code></td><td><code>hi lo</code></td><td><code>[ ]</code></td><td>backward jump</td></tr>
+<tr><td>111</td><td><code>RETURN</code></td><td></td><td><code>[v -&gt; ]</code></td><td>leave the frame; v goes to the caller</td></tr>
+<tr><td>112</td><td><code>TO_STREAM</code></td><td></td><td><code>[iterable -&gt; stream]</code></td><td></td></tr>
+<tr><td>113</td><td><code>JUMP_IF_NOT_LT</code></td><td><code>s k hi lo</code></td><td><code>[ ]</code></td><td>jump forward unless local s &lt; integer constant k</td></tr>
+<tr><td>114</td><td><code>BREAK</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>115</td><td><code>CONTINUE</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>116</td><td><code>SKIP</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>117</td><td><code>OMIT</code></td><td></td><td></td><td>not implemented</td></tr>
+<tr><td>118</td><td><code>FOR_ITER</code></td><td><code>hi lo c rm cm</code></td><td><code>[s1..sc pos -&gt; s1..sc pos v1..vc]</code></td><td>at the end: jump, stack unchanged</td></tr>
+<tr><td>119</td><td><code>SKIP_ITER</code></td><td><code>s</code></td><td><code>[n -&gt; ]</code></td><td>add n to the position counter in slot s</td></tr>
+<tr><td>120</td><td><code>SWITCH_TABLE</code></td><td><code>k n e1..en</code></td><td><code>[v -&gt; v]</code></td><td>integer jump table, entries are 2-byte offsets</td></tr>
+<tr><td>121</td><td><code>THROW</code></td><td></td><td><code>[value type -&gt; ]</code></td><td>type “” means value is an error object</td></tr>
+<tr><td>122</td><td><code>ASSERT</code></td><td></td><td></td><td>not implemented (assert is compiled to a THROW)</td></tr>
+<tr><td>123</td><td><code>IMPORT</code></td><td><code>n</code></td><td><code>[lib s1..sn -&gt; m1..mn]</code></td><td>n=0: [lib -&gt; module]</td></tr>
+<tr><td>124</td><td><code>POP</code></td><td></td><td><code>[v -&gt; ]</code></td><td></td></tr>
+<tr><td>125</td><td><code>DEBUG_NAME</code></td><td><code>n</code></td><td><code>[v -&gt; v]</code></td><td>debug builds only</td></tr>
+<tr><td>126</td><td><code>REPL_PRINT</code></td><td></td><td><code>[v -&gt; ]</code></td><td>shell: prints <code>-&gt; v</code></td></tr>
+<tr><td>127</td><td><code>TRY_ENTER</code></td><td><code>ch cl fh fl</code></td><td><code>[ ]</code></td><td>push a handler; offsets from the first operand byte; fh fl = 0 for none</td></tr>
+<tr><td>128</td><td><code>TRY_EXIT</code></td><td></td><td><code>[ ]</code></td><td>pop the handler</td></tr>
+<tr><td>129</td><td><code>CATCH</code></td><td><code>n t1..tn</code></td><td><code>[err -&gt; err bool]</code></td><td>does err match one of the named types</td></tr>
+<tr><td>130</td><td><code>RETHROW</code></td><td></td><td><code>[err -&gt; ]</code></td><td>throw again, keeping the position</td></tr>
+<tr><td>131</td><td><code>END_FINALLY</code></td><td></td><td><code>[ ]</code></td><td>never emitted by the compiler</td></tr>
+<tr><td>132</td><td><code>CHECK_TYPE</code></td><td><code>spec n</code></td><td><code>[v -&gt; v]</code></td><td>check against .typespec number spec</td></tr>
+<tr><td>133</td><td><code>SET_LOCAL_POP</code></td><td><code>s</code></td><td><code>[v -&gt; ]</code></td><td></td></tr>
+<tr><td>134</td><td><code>ARITH_LOCAL</code></td><td><code>s kind</code></td><td><code>[v -&gt; ]</code></td><td>local s op= v; kind 0 <code>+=</code>, 1 <code>-=</code>, 2 <code>*=</code></td></tr>
+<tr><td>135</td><td><code>POP_JUMP_IF_FALSE</code></td><td><code>hi lo</code></td><td><code>[v -&gt; ]</code></td><td>pop, then forward if it was false</td></tr>
+<tr><td>136</td><td><code>SPREAD_ARG</code></td><td><code>kind</code></td><td><code>[list v -&gt; list]</code></td><td>0 append v, 1 append every element, 2 append keyword pairs</td></tr>
+<tr><td>137</td><td><code>SPREAD_EXPAND</code></td><td><code>kind</code></td><td><code>[list callee -&gt; args callee]</code></td><td>kind 0 (call); kind 1 (invoke): list on top. Patches the count of the next CALL/INVOKE</td></tr>
+<tr><td>138</td><td><code>UNPACK_DICT_REF</code></td><td></td><td><code>[dict -&gt; keys refs]</code></td><td>like UNPACK_DICT with a reference to each value</td></tr>
+<tr><td>139</td><td><code>INCDEC</code></td><td><code>flags</code></td><td><code>[v -&gt; v]</code></td><td>flag 1 increment, 2 postfix (old value stays below)</td></tr>
+<tr><td>140</td><td><code>JUMP_IF_NOT_OBJECT</code></td><td><code>hi lo</code></td><td><code>[v -&gt; v]</code></td><td>forward unless top is an instance; does not pop</td></tr>
+</tbody>
+</table>
+</div>
+<p>Three reading aids for the table. First, “constant” in the notes always means an entry of the current chunk’s constant list, and a name constant must be a string. Second, the instructions with a count operand (<code>CALL</code>, the <code>BUILD_</code> family, <code>IMPORT</code>, <code>CLASS</code>, <code>CATCH</code>) change the stack by an amount that depends on the operand, so the verifier computes the effect from the operand. Third, the verifier treats an instruction with an unknown effect as an end: a placeholder opcode never “continues”, so the code after it is not required to have a consistent stack.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-20. Using only the table, give the stack effect of <code>BUILD_DICT 3</code> and of <code>CALL 2</code>. How many values does the stack have afterwards if it held 5 before?</p>
+<p>Exercise 15-21. Which opcodes of the table take a 2-byte jump offset, and which of those jump backward?</p>
+<p>Exercise 15-22. In <code>hand/sum.yb</code> (section 15.8.3), replace <code>POP_JUMP_IF_FALSE</code> by <code>JUMP_IF_FALSE</code> and try to run it. What does the verifier say, and why? Then make the same change in <code>hand/cond.yb</code> (section 15.8.5). Does that file load? What does the difference tell you about what the verifier can and cannot find?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

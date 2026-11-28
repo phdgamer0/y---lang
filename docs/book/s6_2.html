@@ -1,0 +1,823 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>6.2 Lists - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="62-lists"><a class="header" href="#62-lists">6.2 Lists</a></h2>
+<p>A list is an ordered, mutable sequence of values of any types. It is the collection you will use most. The elements of one list do not have to share a type unless you ask for that (section 6.12).</p>
+<h3 id="621-reading-elements"><a class="header" href="#621-reading-elements">6.2.1 Reading elements</a></h3>
+<p>Indexes count from zero. A negative index counts from the end, so <code>-1</code> is the last element. Reading outside the list throws an <code>IndexError</code>. The method <code>get(index, default)</code> is the forgiving alternative: it returns <code>default</code>, or <code>None</code> if you gave no default, instead of throwing.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [10, 20, 30, 40, 50]
+   println(l[0], l[4], l[-1], l[-5])
+   println(l.get(2), l.get(-2), l.get(9), l.get(9, "missing"))
+   try: { println(l[5]) } catch IndexError as e do: { println(e.message) }
+   try: { println(l[-6]) } catch IndexError as e do: { println(e.message) }
+   try: { println(l[1.0]) } catch TypeError as e do: { println(e.message) }
+   println(l[1...3])
+}
+</code></pre>
+<pre><code class="language-text">10 50 50 10
+30 40 None missing
+List index out of range
+List index out of range
+List index must be int or slice
+[20, 30, 40]
+</code></pre>
+<p>Both ends are checked: index <code>5</code> is one past the last element, and <code>-6</code> is one before the first. An index must be an integer: a float index, even a whole one such as <code>1.0</code>, is a <code>TypeError</code>. A range as the index takes a slice and returns a new list (section 6.9). Use <code>get</code> when a missing element is a normal case and an <code>IndexError</code> when it is a bug that should stop the program.</p>
+<h3 id="622-changing-a-list"><a class="header" href="#622-changing-a-list">6.2.2 Changing a list</a></h3>
+<p>Assigning to an index replaces that element. Assigning to an index that does not exist throws an <code>IndexError</code>: a list does not grow by assignment. Use <code>append</code> or <code>insert</code> for that.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3, 4]
+   l[0] = 0
+   l[-1] = 99
+   println(l)
+   try: { l[10] = 1 } catch IndexError as e do: { println(e.message) }
+   l += [5]
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">[0, 2, 3, 99]
+List assignment index out of range
+[0, 2, 3, 99, 5]
+</code></pre>
+<p>The method table for changing a list:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>What it does</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>append(x)</code></td><td>adds <code>x</code> at the end</td><td>the list</td></tr>
+<tr><td><code>insert(i, x)</code></td><td>puts <code>x</code> before index <code>i</code> (negative <code>i</code> counts from the end)</td><td>the list</td></tr>
+<tr><td><code>pop()</code> / <code>pop(i)</code></td><td>removes and returns an element (the last by default; <code>i</code> may be negative)</td><td>the element</td></tr>
+<tr><td><code>remove(x)</code></td><td>removes the first element strictly equal to <code>x</code></td><td><code>None</code></td></tr>
+<tr><td><code>clear()</code></td><td>removes everything</td><td>the list</td></tr>
+<tr><td><code>extend(c)</code></td><td>appends every element of a list, tuple, set, vector or range</td><td>the list</td></tr>
+</tbody>
+</table>
+</div>
+<p>Because <code>append</code>, <code>insert</code>, <code>clear</code> and <code>extend</code> return the list itself, you can chain them or print the result. The returned list is the same list, not a copy, which has a consequence shown below.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [5, 3, 8]
+   l.append(1)
+   println(l)
+   l.insert(1, 77)
+   println(l)
+   l.insert(5, 6)
+   println(l)
+   l.insert(-1, 55)
+   println(l)
+   let last = l.pop()
+   let first = l.pop(0)
+   let second_last = l.pop(-2)
+   println(last, first, second_last, l)
+   l.remove(77)
+   println(l)
+   l.extend([100, 200])
+   l.extend({9})
+   l.extend(1...3)
+   l.extend((7, 8))
+   println(l)
+   l.clear()
+   println(l, length(l))
+}
+</code></pre>
+<pre><code class="language-text">[5, 3, 8, 1]
+[5, 77, 3, 8, 1]
+[5, 77, 3, 8, 1, 6]
+[5, 77, 3, 8, 1, 55, 6]
+6 5 1 [77, 3, 8, 55]
+[3, 8, 55]
+[3, 8, 55, 100, 200, 9, 1, 2, 3, 7, 8]
+[] 0
+</code></pre>
+<p><code>insert(i, x)</code> accepts any index from <code>0</code> to <code>length(l)</code>, so <code>l.insert(5, 6)</code> above appended at the end of a five-element list. A negative index counts from the end, the same way it does for reading: <code>insert(-1, x)</code> puts <code>x</code> just <em>before</em> the last element, not after it. (To add at the very end use <code>append</code>.) An index beyond either end throws an <code>IndexError</code>.</p>
+<p><code>extend</code> accepts a list, a tuple, a set, a vector or a range. Anything else is a <code>TypeError</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2]
+   l.extend((3, 4))
+   println(l)
+   try: { l.extend(5) } catch TypeError as e do: { println(e.message) }
+   try: { l.insert(99, 0) } catch IndexError as e do: { println(e.message) }
+   try: { l.insert(-99, 0) } catch IndexError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, 4]
+extend() requires an iterable (list, tuple, set, vector, or range)
+Index out of bounds
+Index out of bounds
+</code></pre>
+<p><code>pop</code> and <code>remove</code> fail loudly when they cannot do their job:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   try: { l.remove(1000) } catch ValueError as e do: { println(e.message) }
+   try: { l.pop(9) } catch IndexError as e do: { println(e.message) }
+   try: { l.pop(-9) } catch IndexError as e do: { println(e.message) }
+   println(l.pop(-1), l)
+   l.clear()
+   try: { l.pop() } catch EmptyContainerError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">list.remove(x): x not in list
+pop index out of bounds
+pop index out of bounds
+3 [1, 2]
+pop from empty list
+</code></pre>
+<p>Negative indexes work for <code>pop</code> as they do for reading: <code>pop(-1)</code> takes the last element, exactly like <code>pop()</code>, and <code>pop(-9)</code> on a three-element list is out of bounds.</p>
+<p>Here is the consequence of returning the same list. In the following program the first <code>println</code> shows two things that look different but are one list:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2]
+   println(l.append(3), l)
+   let before = length(l)
+   l.append(4)
+   println(before, length(l))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3] [1, 2, 3]
+3 4
+</code></pre>
+<p>Both columns of the first line show <code>[1, 2, 3]</code> because <code>append</code> returned the list <code>l</code> itself, and <code>println</code> shows its final state. It is not a bug, but it explains surprises when you print a list next to a call that changes it.</p>
+<h3 id="623-deleting-an-element-with-delete"><a class="header" href="#623-deleting-an-element-with-delete">6.2.3 Deleting an element with <code>delete</code></a></h3>
+<p>The <code>delete</code> statement (Chapter 4) works on a list element and removes it: the elements after it move down and the list gets shorter by one. A negative index counts from the end, and an index that does not exist throws an <code>IndexError</code>. <code>delete l[i]</code> and <code>l.pop(i)</code> have the same effect on the list; <code>pop</code> also hands you the removed element.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3, 4, 5]
+   delete l[0]
+   println(l, length(l))
+   delete l[-1]
+   println(l)
+   try: { delete l[10] } catch IndexError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[2, 3, 4, 5] 4
+[2, 3, 4]
+Cannot delete index 10: the list has 3 elements
+</code></pre>
+<p>A reference to an element (<code>let r = @l[1]</code>, Chapter 5) does not survive the deletion of that element: after <code>delete l[1]</code> the name <code>r</code> reads as <code>NoType</code>. The same holds for a reference to a dictionary entry after <code>delete d[k]</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   let q = @l[1]
+   println(q)
+   delete l[1]
+   println(q, l)
+   let d = {"a": 1}
+   let r = @d["a"]
+   delete d["a"]
+   println(r)
+}
+</code></pre>
+<pre><code class="language-text">2
+NoType [1, 3]
+NoType
+</code></pre>
+<h3 id="624-joining-and-repeating-lists"><a class="header" href="#624-joining-and-repeating-lists">6.2.4 Joining and repeating lists</a></h3>
+<p><code>+</code> makes a new list from two lists, <code>*</code> repeats a list, and <code>+=</code> appends to the left-hand list in place. Neither side of a <code>+</code> is changed. The new list is a new container, but it is only a <em>shallow</em> copy: the elements are shared. If an element is itself a list, the new list and the old one hold the same inner list. The program <code>tests/list_concat.ymm</code> that ships with the language checks this; the same behavior in a smaller form:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = [1, 2]
+   let b = [3, [4]]
+   let c = a + b
+   println(c)
+   c[3].append(5)
+   println(b)
+   println([0] * 3, [1, 2] * 2)
+   let grid = [[0] * 3] * 2
+   grid[0][0] = 5
+   println(grid)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, [4]]
+[3, [4, 5]]
+[0, 0, 0] [1, 2, 1, 2]
+[[5, 0, 0], [0, 0, 0]]
+</code></pre>
+<p>The second line shows the sharing: appending to <code>c[3]</code> also changed <code>b</code>, because both lists hold the same inner list. Chapter 5, Ownership, Copies and References, explains how to make a deep copy with <code>$</code> when you need an independent one.</p>
+<p>Repetition behaves differently. The last two lines show that <code>[[0] * 3] * 2</code> makes two independent rows. In Python, the same expression makes two references to one inner list, so changing one row changes both. In y– the repeated elements are copies, so each row is independent.</p>
+<h3 id="625-searching-and-counting"><a class="header" href="#625-searching-and-counting">6.2.5 Searching and counting</a></h3>
+<p><code>count(x)</code> returns how many elements are strictly equal to <code>x</code>. <code>index(x)</code> returns the position of the first one, or <code>-1</code> if there is none. Both compare with <code>===</code> rules, so <code>1</code> and <code>1.0</code> are different.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 1, 3, 1, 4, 4]
+   println(l.count(4), l.count(9), l.count(1.0))
+   println(l.index(3), l.index(4), l.index(9))
+   println([[1], [2]].index([2]))
+   println(3 is in l, 8 is in l)
+}
+</code></pre>
+<pre><code class="language-text">3 0 0
+2 0 -1
+1
+true false
+</code></pre>
+<p>Because <code>index</code> returns <code>-1</code> rather than throwing, check for it before using the result as an index. (A negative index is valid, so a careless <code>l[l.index(x)]</code> would silently return the last element when <code>x</code> is missing.)</p>
+<h3 id="626-sorting-and-reversing"><a class="header" href="#626-sorting-and-reversing">6.2.6 Sorting and reversing</a></h3>
+<p><code>sort()</code> sorts the list in place, ascending, and returns it. The method takes up to three optional arguments:</p>
+<pre><code class="language-text">sort(reverse_sort = false, modify_original = true, custom_lambda = None)
+</code></pre>
+<p>With <code>reverse_sort</code> set to <code>true</code> the order is descending. With <code>modify_original</code> set to <code>false</code> the method leaves the list alone and returns a sorted copy. The third argument is a comparison lambda that takes two elements and returns <code>true</code> if the first must come before the second.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 1, 3, 2, 2]
+   l.sort()
+   println(l)
+   l.sort(true)
+   println(l)
+   println(l.sort(false, false), l)
+   let words = ["pear", "fig", "banana", "kiwi"]
+   words.sort()
+   println(words)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 2, 3, 4]
+[4, 3, 2, 2, 1]
+[1, 2, 2, 3, 4] [4, 3, 2, 2, 1]
+["banana", "fig", "kiwi", "pear"]
+</code></pre>
+<p>For a custom order, pass a lambda. The lambda is written with <code>define lambda function(a, b): { ... }</code> (Chapter 8, Functions). This sorts words by length:</p>
+<pre><code class="language-ymm">define function main(): {
+   let by_length = define lambda function(a, b): { return length(a) &lt; length(b) }
+   let words = ["pear", "fig", "banana", "kiwi"]
+   words.sort(false, true, by_length)
+   println(words)
+   let pairs = [(2, "b"), (1, "z"), (2, "a")]
+   pairs.sort(false, true, define lambda function(a, b): { return a[0] &lt; b[0] })
+   println(pairs)
+}
+</code></pre>
+<pre><code class="language-text">["fig", "pear", "kiwi", "banana"]
+[(1, "z"), (2, "b"), (2, "a")]
+</code></pre>
+<p>Elements that compare equal keep their original relative order: <code>"pear"</code> stayed before <code>"kiwi"</code>, and <code>(2, "b")</code> stayed before <code>(2, "a")</code>. The sort is stable.</p>
+<p><code>reverse()</code> reverses the list in place and returns it. Pass <code>false</code> to get a reversed copy instead and leave the original alone. An optional second argument is a lambda applied to each element of the copy.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   println(l.reverse(false), l)
+   l.reverse()
+   println(l)
+   let doubled = [1, 2, 3].reverse(false, define lambda function(x): { return x * 2 })
+   println(doubled)
+}
+</code></pre>
+<pre><code class="language-text">[3, 2, 1] [1, 2, 3]
+[3, 2, 1]
+[6, 4, 2]
+</code></pre>
+<h3 id="627-adding-things-up"><a class="header" href="#627-adding-things-up">6.2.7 Adding things up</a></h3>
+<p><code>sum()</code>, <code>min()</code>, <code>max()</code> and <code>average()</code> work on lists of numbers. <code>min</code> and <code>max</code> also work on lists of strings, which they compare alphabetically. <code>average()</code> returns a float, and <code>sum()</code> returns an int for a list of ints and a float as soon as one element is a float. An empty list makes <code>min</code> and <code>max</code> throw a <code>ValueError</code>; <code>sum</code> of an empty list is <code>0</code> and <code>average</code> of an empty list is <code>0.0</code>. Summing a list with a non-number throws a <code>TypeError</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 8, 15, 16, 23, 42]
+   println(l.sum(), l.min(), l.max(), l.average())
+   println([1.5, 2].sum(), ["pear", "fig"].min(), ["pear", "fig"].max())
+   try: { println([].min()) } catch ValueError as e do: { println(e.message) }
+   try: { println([].max()) } catch ValueError as e do: { println(e.message) }
+   try: { println(["a", 1].sum()) } catch TypeError as e do: { println(e.message) }
+   println([].sum(), [].average(), [1, 2.0].sum())
+}
+</code></pre>
+<pre><code class="language-text">108 4 42 18.0
+3.5 fig pear
+min() on empty list
+max() on empty list
+sum() requires numeric values
+0 0.0 3.0
+</code></pre>
+<p>There are also built-in functions, not methods, with the same names: <code>sum(...)</code>, <code>min(...)</code> and <code>max(...)</code>. The built-in <code>sum</code> accepts several collections at once. It adds the elements with <code>+</code>, so a list of lists is concatenated (<code>sum([[1, 2], [3]])</code> is <code>[1, 2, 3]</code>) and a list of vectors gives a vector. Sums of big integers are exact. The built-in <code>min</code> and <code>max</code> accept either several values or one collection, so <code>max([3, 9])</code>, <code>max(3, 9)</code> and <code>[3, 9].max()</code> all give <code>9</code>. They work on tuples, sets, vectors and ranges too. Chapter 13 describes the built-ins.</p>
+<pre><code class="language-ymm">define function main(): {
+   println(sum([1, 2], [3]), sum((1, 2), {4}), sum(1...3), sum([[1, 2], [3]]))
+   println(max(3, 9, 2), min(3, 9, 2), max("a", "b"))
+   println([3, 9].max(), max([3, 9]), min((4, 2, 6)), max({5, 1}), min(1...4))
+}
+</code></pre>
+<pre><code class="language-text">6 7 6 [1, 2, 3]
+9 2 b
+9 9 2 5 1
+</code></pre>
+<h3 id="628-utility-methods"><a class="header" href="#628-utility-methods">6.2.8 Utility methods</a></h3>
+<p>The remaining list methods transform the list in some way. Most of them change the list in place, which the table makes explicit. The ones that change the list also return it.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>Effect</th><th>In place?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>unique()</code></td><td>removes duplicates, keeping the first occurrence</td><td>yes</td></tr>
+<tr><td><code>flatten()</code></td><td>flattens nested lists into one level</td><td>yes</td></tr>
+<tr><td><code>chunk(n)</code></td><td>splits into sub-lists of length <code>n</code></td><td>no, returns a new list</td></tr>
+<tr><td><code>rotate(n)</code></td><td>moves elements right by <code>n</code> (left if negative)</td><td>yes</td></tr>
+<tr><td><code>join(sep)</code></td><td>glues the text of all elements into a string</td><td>no</td></tr>
+<tr><td><code>fill(x)</code> / <code>fill(x, n)</code></td><td>overwrites every element with <code>x</code>, or makes <code>n</code> copies</td><td>yes</td></tr>
+<tr><td><code>sample(k)</code></td><td><code>k</code> random distinct elements</td><td>no</td></tr>
+<tr><td><code>shuffle()</code></td><td>random order</td><td>yes</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-ymm">define function main(): {
+   println([4, 4, 1, 4, 2, 1].unique())
+   println([1, [2, [3, [4]]]].flatten())
+   println([1, 2, 3, 4, 5, 6, 7].chunk(3))
+   let r = [1, 2, 3, 4, 5]
+   r.rotate(2)
+   println(r)
+   r.rotate(-2)
+   println(r)
+   println([1, "a", 2.5].join("-"), [1, 2, 3].join(), [].join(","))
+   let f = [0, 0, 0]
+   f.fill(7)
+   println(f)
+   f.fill(1, 5)
+   println(f)
+}
+</code></pre>
+<pre><code class="language-text">[4, 1, 2]
+[1, 2, 3, 4]
+[[1, 2, 3], [4, 5, 6], [7]]
+[4, 5, 1, 2, 3]
+[1, 2, 3, 4, 5]
+1-a-2.5 123 
+[7, 7, 7]
+[1, 1, 1, 1, 1]
+</code></pre>
+<p><code>unique</code>, <code>flatten</code>, <code>rotate</code> and <code>fill</code> all change the list they are called on, whereas <code>chunk</code> leaves it alone and returns a new list of sub-lists. <code>rotate</code> mutates its list, as the program shows: the first rotation moved the last two elements to the front, and the second moved them back. <code>fill(7)</code> replaced every element; <code>fill(1, 5)</code> replaced the whole content by five copies of <code>1</code>, so it also changed the length.</p>
+<p><code>unique()</code> keeps the first occurrence and drops later ones. To keep the original, call it on a copy: <code>let u = $l</code> first, or <code>l[:]</code>. <code>flatten()</code> goes all the way down: it flattens lists of lists of lists. <code>join</code> converts every element to its text form first, which is why it accepts numbers and strings together. With no separator, the pieces are glued together.</p>
+<pre><code class="language-ymm">define function main(): {
+   let u = [3, 3, 1, 3]
+   println(u.unique(), u)
+   let n = [[1, 2], [3, [4]]]
+   n.flatten()
+   println(n)
+   let keep = [5, 5, 6]
+   let fresh = $keep
+   fresh.unique()
+   println(keep, fresh)
+   let c = [1, 2, 3, 4, 5]
+   println(c.chunk(2), c)
+}
+</code></pre>
+<pre><code class="language-text">[3, 1] [3, 1]
+[1, 2, 3, 4]
+[5, 5, 6] [5, 6]
+[[1, 2], [3, 4], [5]] [1, 2, 3, 4, 5]
+</code></pre>
+<p><code>chunk(0)</code> and a <code>sample</code> larger than the list throw <code>ValueError</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   try: { [1, 2].chunk(0) } catch ValueError as e do: { println(e.message) }
+   try: { [1, 2].sample(5) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">Chunk size must be &gt; 0
+Sample larger than population
+</code></pre>
+<p><code>sample</code> and <code>shuffle</code> use the random number generator, so their results change from run to run. You can still test them by what they guarantee:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3, 4, 5, 6, 7]
+   let picked = l.sample(3)
+   println(length(picked), length(picked.unique()))
+   let copy = $l
+   l.shuffle()
+   println(length(l), l.sum(), copy.sum())
+   l.sort()
+   println(l === copy)
+}
+</code></pre>
+<pre><code class="language-text">3 3
+7 28 28
+true
+</code></pre>
+<p>The sample has three elements and no duplicates. After shuffling, the list has the same length and sum, and sorting restores the original order.</p>
+<h3 id="629-capacity-reserve-and-resize"><a class="header" href="#629-capacity-reserve-and-resize">6.2.9 Capacity: <code>reserve</code> and <code>resize</code></a></h3>
+<p>Lists, like most dynamic arrays, own a block of memory that can hold more elements than the list currently contains. <code>reserve(n)</code> asks for room for at least <code>n</code> elements without changing the contents; it is a speed hint for a loop that is about to append many items. <code>resize(n)</code> changes the length: growing a list fills the new slots with <code>NoType</code>, and shrinking cuts elements off the end.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   l.reserve(1000)
+   l.resize(5)
+   println(l, length(l))
+   println(typeof(l[4]))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3, NoType, NoType] 5
+NoType
+</code></pre>
+<p>Both methods return <code>None</code>, so do not write <code>l = l.resize(3)</code>.</p>
+<p>Two cases raise a warning instead of failing. Asking <code>reserve</code> for room the list already has raises a warning (“reserve() has no effect”). Asking <code>resize</code> for a <em>smaller</em> length raises a <code>DeprecationWarning</code> that says the cut might lose data. The list is shortened first and the warning follows, so the shrink happens whether or not anything catches the warning. An uncaught warning prints and the program carries on. The program below shrinks a list and a string. The warnings go to standard error, which is why they appear in the output block:</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3, 4, 5]
+   l.resize(2)
+   println(l)
+   let m = "hello"
+   m.resize(3)
+   println(m, length(m))
+   m.resize(5)
+   println(length(m), m.char_codes())
+}
+</code></pre>
+<pre><code class="language-text">DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+[1, 2]
+DeprecationWarning: Using a value smaller than the length of the container might cause loss of data...
+hel 3
+5 [104, 101, 108, 32, 32]
+</code></pre>
+<p>A string grows by padding with spaces (code 32), as the <code>char_codes()</code> list shows. To pad to a width without changing the string, use <code>pad_right</code> (section 6.8.9). Warnings can be caught (Chapter 11, Errors and Exceptions) with <code>catch Warning</code>. A catch lets you react to the warning, for example by logging it, but it does not undo the shrink: after <code>l.resize(1)</code> below the list already holds one element.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [1, 2, 3]
+   try: { l.resize(1) } catch Warning as w do: { println("caught:", w.message) }
+   println(l)
+   try: { l.reserve(2) } catch Warning as w do: { println("caught:", w.message) }
+}
+</code></pre>
+<pre><code class="language-text">caught: Using a value smaller than the length of the container might cause loss of data...
+[1]
+caught: reserve() has no effect: the container already has at least the requested capacity
+</code></pre>
+<p>Rather than rely on the warning, take a slice (section 6.9) when you want a shorter copy: <code>m = m[0:3]</code>. Use <code>reserve</code> only with a number larger than the current length.</p>
+<h3 id="6210-heaps"><a class="header" href="#6210-heaps">6.2.10 Heaps</a></h3>
+<p>A list can behave as a binary heap, the structure behind priority queues. Six methods maintain the heap property in place: <code>MaxHeapify()</code> and <code>MinHeapify()</code> turn any list into a max-heap or min-heap; <code>MaxHeapPush(x)</code> and <code>MinHeapPush(x)</code> add an element; <code>MaxHeapPop()</code> and <code>MinHeapPop()</code> remove and return the root (the largest or smallest element).</p>
+<p>The heap property is about the <em>root</em>: the pop methods always return the extreme element. The rest of the list is only partly ordered, so do not print a heap and expect it to be sorted.</p>
+<pre><code class="language-ymm">define function main(): {
+   let h = [5, 1, 9, 3, 7]
+   h.MaxHeapify()
+   let top = h.MaxHeapPop()
+   println(top)
+   h.MaxHeapPush(10)
+   println(h.MaxHeapPop(), h.MaxHeapPop(), h.MaxHeapPop())
+   let q = [8, 2, 6]
+   q.MinHeapify()
+   q.MinHeapPush(1)
+   println(q.MinHeapPop(), q.MinHeapPop(), q.MinHeapPop(), q.MinHeapPop())
+}
+</code></pre>
+<pre><code class="language-text">9
+10 7 5
+1 2 6 8
+</code></pre>
+<p>Pop from the heap with the matching method. If you heapify a list as a max-heap and then call <code>MinHeapPop</code>, the answer is not meaningful. Pick one flavor per list.</p>
+<p>A short priority-queue example. Each task has an urgency number, and a smaller number means more urgent. The program heaps the numbers and pops the three most urgent.</p>
+<pre><code class="language-ymm">define function main(): {
+   let tasks = [(3, "write"), (1, "fix"), (2, "test"), (5, "relax")]
+   let keys = [t[0] for t in tasks]
+   keys.MinHeapify()
+   let order = []
+   for _ in 1...3 do: { order.append(keys.MinHeapPop()) }
+   println(order)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3]
+</code></pre>
+<p>(Heaps compare their elements with the ordinary ordering, so numbers and strings work; whole tuples are not ordered, which is why the example heaps only the numeric keys.)</p>
+<h3 id="6211-the-extended-methods"><a class="header" href="#6211-the-extended-methods">6.2.11 The extended methods</a></h3>
+<p>Beyond the core methods above, a list has about eighty more. They follow one convention, the same on every collection: a method that <em>changes</em> the receiver says so in its description and returns the receiver itself, and a method that is a <em>query</em> returns a new value and leaves the receiver alone. The next three programs show the families. The man page <code>ValueTypeDoc/list</code> lists every method with its argument rules.</p>
+<p><strong>Access and slicing.</strong> <code>first()</code> and <code>last()</code> read the ends, <code>take(n)</code> and <code>drop(n)</code> return the first <code>n</code> elements or everything after them, and <code>windows(n)</code>, <code>pairs()</code>, <code>zip(...)</code> and <code>enumerate(start)</code> build lists of sub-lists or tuples. All of them return new lists, so <code>l</code> is unchanged at the end.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 1, 3, 2]
+   println(l.first(), l.last(), l.take(2), l.drop(2))
+   println(l.windows(2), l.pairs())
+   println(l.zip(["a", "b", "c"]), l.enumerate(1))
+   println(l.take_while(define lambda function(x): { return x &gt; 2 }), l.drop_while(define lambda function(x): { return x &gt; 2 }))
+   println(l.contains(3), l.contains_all([1, 2]), l.contains_any([9, 8]), l.starts_with([4, 1]), l.is_sorted())
+   println(l.index_of_all(1), [[1, 2], [3, 4]].transpose())
+   println(l)
+   try: { [].first() } catch EmptyContainerError as e do: { println(e.message) }
+   try: { l.take(-1) } catch ValueError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">4 2 [4, 1] [3, 2]
+[[4, 1], [1, 3], [3, 2]] [(4, 1), (1, 3), (3, 2)]
+[(4, "a"), (1, "b"), (3, "c")] [(1, 4), (2, 1), (3, 3), (4, 2)]
+[4] [1, 3, 2]
+true true false true false
+[1] [[1, 3], [2, 4]]
+[4, 1, 3, 2]
+list.first() on an empty list
+list.take() needs n &gt;= 0, got -1
+</code></pre>
+<p><code>zip</code> stops at the shortest input, <code>enumerate(1)</code> starts counting at 1, and <code>transpose</code> swaps the rows and columns of a list of equal-length lists. <code>first</code>, <code>last</code>, <code>median</code>, <code>mode</code> and <code>minmax</code> raise <code>EmptyContainerError</code> on an empty list, and a negative <code>take</code> or <code>drop</code> count raises <code>ValueError</code>.</p>
+<p><strong>Folding, grouping and statistics.</strong> These methods take a function (Chapter 8, Functions) or compute a number. <code>reduce(f)</code> folds the elements left to right with <code>f(acc, x)</code>, starting with the first element or with the optional second argument; <code>fold(init, f)</code> is the same with the start value first, and <code>scan(f, init)</code> returns every intermediate total. <code>group_by(f)</code> and <code>count_by(f)</code> build a dictionary keyed by <code>f(x)</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 1, 3, 2, 2]
+   let add = define lambda function(a, b): { return a + b }
+   let odd = define lambda function(x): { return x % 2 === 1 }
+   println(l.reduce(add), l.reduce(add, 100), l.fold(0, add), l.scan(add, 0))
+   println(l.any(odd), l.all(odd), l.none(odd), l.any(), [].all())
+   println(l.group_by(odd), l.count_by(odd))
+   println(l.find_index(odd), l.find_last(odd), l.sum_by(define lambda function(x): { return x * 10 }))
+   println(l.min_by(define lambda function(x): { return -x }), l.max_by(define lambda function(x): { return -x }))
+   println(l.sorted(), l.sorted(true), l.reversed(), l.sorted_by(define lambda function(x): { return -x }))
+   println(l.median(), l.mode(), l.variance(), l.stddev(), l.product(), l.cumsum(), l.diff(), l.minmax())
+   println(l.to_set(), l.to_tuple(), [["a", 1], ["b", 2]].to_dict())
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">12 112 12 [4, 5, 8, 10, 12]
+true false false true true
+{true : [1, 3], false : [4, 2, 2]} {true : 2, false : 3}
+1 3 120
+4 1
+[1, 2, 2, 3, 4] [4, 3, 2, 2, 1] [2, 2, 3, 1, 4] [4, 3, 2, 2, 1]
+2 2 1.0400000000000003 1.019803902718557 48 [4, 5, 8, 10, 12] [-3, 2, -1, 0] (1, 4)
+{2, 3, 1, 4} (4, 1, 3, 2, 2) {"b" : 2, "a" : 1}
+[4, 1, 3, 2, 2]
+</code></pre>
+<p><code>any</code>, <code>all</code> and <code>none</code> without an argument test the truthiness of the elements; <code>all</code> of an empty list is true. <code>sorted()</code>, <code>sorted_by(f)</code> and <code>reversed()</code> are the copying twins of <code>sort</code> and <code>reverse</code>: they return a new list and never touch the receiver. <code>variance</code> and <code>stddev</code> are the population versions. The grouping dictionaries print in the table’s own order, which you must not rely on (section 6.5.2).</p>
+<p>The <code>Math</code> library has statistics for lists as well (<code>Math.Mean</code>, <code>Math.Median</code>, <code>Math.Gcd</code>, <code>Math.Clamp</code>; Chapter 13). The same query names also exist as built-in functions that take any collection: <code>sorted(l)</code>, <code>reversed(l)</code>, <code>enumerate(l)</code>, <code>zip(a, b)</code>, <code>any(l)</code>, <code>all(l)</code>, <code>abs(x)</code>, <code>round(x, digits)</code>, <code>chr(n)</code>, <code>ord(s)</code>, <code>divmod(a, b)</code>, <code>repr(x)</code> and <code>clamp(x, lo, hi)</code>. Chapter 13 describes them.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [4, 1, 3, 2, 2]
+   println(sorted(l), reversed(l), enumerate(l))
+   println(zip(l, l), any(l), all(l))
+   println(abs(-3), round(2.567, 1), chr(65), ord("A"), divmod(17, 5), repr("a"), clamp(15, 0, 10))
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 2, 3, 4] [2, 2, 3, 1, 4] [(0, 4), (1, 1), (2, 3), (3, 2), (4, 2)]
+[(4, 4), (1, 1), (3, 3), (2, 2), (2, 2)] true true
+3 2.6 A 65 (3, 2) "a" 10
+</code></pre>
+<p><strong>Editing in place.</strong> These methods change the list and return it, so a call can sit in a chain or in a <code>println</code>. Do not write <code>let t = l.swap(0, 1)</code> expecting a copy: <code>t</code> and <code>l</code> would be the same list, and the compiler warns about it (lint <code>inplace-result</code>). When you need a changed copy, copy first: <code>($l).swap(0, 1)</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [3, 1, 2]
+   l.swap(0, -1)
+   println(l)
+   l.sort_by(define lambda function(x): { return -x })
+   println(l)
+   println([1, 2, 5].insert_sorted(3), [1, 1, 2, 2, 1].dedup(), [1, 2, 1, 3].remove_all(1))
+   println([1, 2, 3, 4].remove_if(define lambda function(x): { return x &gt; 2 }), [1, 2, 3, 4].retain(define lambda function(x): { return x &gt; 2 }))
+   println([1, None, 2].compact(), [1, 2, 3].intersperse(0), [1, 2].interleave([8, 9, 10]), [1, 2].repeat(3))
+   let c = [5, 6, 7]
+   let d = ($c).swap(0, 2)
+   println(c, d)
+}
+</code></pre>
+<pre><code class="language-text">[2, 1, 3]
+[3, 2, 1]
+[1, 2, 3, 5] [1, 2, 1] [2, 3]
+[1, 2] [3, 4]
+[1, 2] [1, 0, 2, 0, 3] [1, 8, 2, 9, 10] [1, 2, 1, 2, 1, 2]
+[5, 6, 7] [7, 6, 5]
+</code></pre>
+<p><code>dedup</code> collapses only runs of equal neighbours, where <code>unique</code> removes every repeat. <code>insert_sorted</code> assumes an ascending list. <code>remove_if</code> and <code>retain</code> are opposites. <code>compact</code> drops every <code>None</code>, <code>intersperse</code> puts a value between neighbours, and <code>interleave</code> alternates two sequences and appends the longer tail.</p>
+<h3 id="6212-common-mistakes"><a class="header" href="#6212-common-mistakes">6.2.12 Common mistakes</a></h3>
+<p><strong>Expecting <code>insert(-1, x)</code> to add at the end.</strong></p>
+<pre><code class="language-ymm">define function main(): {
+   let a = [1, 2, 3]
+   a.insert(-1, 99)
+   println(a)
+   a.append(100)
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 99, 3]
+[1, 2, 99, 3, 100]
+</code></pre>
+<p>A negative index in <code>insert</code> names the element to insert <em>before</em>, so <code>-1</code> puts the new value in front of the last element. Use <code>append</code> to add at the end.</p>
+<p><strong>Using <code>==</code> to compare lists.</strong></p>
+<pre><code class="language-ymm">define function main(): {
+   let a = [1, 2, 3]
+   let b = [9, 9]
+   if a == b: { println("equal?") }
+   if a === b: { println("really equal") } else: { println("different") }
+}
+</code></pre>
+<pre><code class="language-text">equal?
+different
+</code></pre>
+<p><strong>Indexing with <code>-1</code> after a failed <code>index</code>.</strong></p>
+<pre><code class="language-ymm">define function main(): {
+   let l = [10, 20, 30]
+   let i = l.index(99)
+   println(i)
+   println(l[i])
+}
+</code></pre>
+<pre><code class="language-text">-1
+30
+</code></pre>
+<p>The program prints <code>-1</code> and then happily reads the last element, which has nothing to do with <code>99</code>. Guard with <code>if i !== -1: { ... }</code>.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 6-5. Write a program that builds the list of the first ten squares with <code>append</code> in a loop, then prints the list reversed without changing it.</p>
+<p>Exercise 6-6. <code>l.pop(0)</code> removes the first element. What does a loop <code>while length(l) &gt; 0: { println(l.pop(0)) }</code> print for <code>[1, 2, 3]</code>? Rewrite it with <code>for</code>.</p>
+<p>Exercise 6-7. Use <code>chunk</code> and <code>sum</code> to print the sum of every group of three numbers in a list of nine.</p>
+<p>Exercise 6-8. Write <code>second_largest(xs)</code> using <code>unique</code> and <code>sort</code>. What should it do for a list with fewer than two distinct elements?</p>
+<p>Exercise 6-9. Build a min-heap of the words in a sentence (<code>"the quick brown fox".split()</code>) and pop them in alphabetical order.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s6_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s6_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s6_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s6_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

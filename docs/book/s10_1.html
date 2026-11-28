@@ -1,0 +1,416 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>10.1 How magic methods work - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="101-how-magic-methods-work"><a class="header" href="#101-how-magic-methods-work">10.1 How magic methods work</a></h2>
+<h3 id="1011-the-rule"><a class="header" href="#1011-the-rule">10.1.1 The rule</a></h3>
+<p>A magic method is an ordinary method whose name is one of a fixed list. You define it in the class like any other method, in any of the three access sections. The VM never asks you to register it. When an operation is applied to an instance, the VM runs this procedure:</p>
+<ol>
+<li>Decide the name of the dunder for the operation (<code>+</code> is <code>__plus__</code>, <code>length(x)</code> is <code>__count__</code>, and so on).</li>
+<li>Walk the <strong>method resolution order</strong> (MRO, see Chapter 9) of the object’s class, from the object’s own class up through its parents, and take the first class that defines a method with that name.</li>
+<li>If one is found, call it with <code>self</code> bound to the object and the other operands as ordinary arguments. Whatever it returns is the value of the operation.</li>
+<li>If none is found, fall back to the language’s built-in behaviour for that operation. For arithmetic and bitwise operators on an instance that behaviour is a <code>TypeError</code>. For comparisons, truthiness and text there is a default, and each section below says what it is.</li>
+</ol>
+<p>Because step 2 follows the MRO, dunders are inherited and can be overridden exactly like other methods, and <code>super()</code> works inside them. The next program shows both. <code>Big</code> inherits <code>__plus__</code> from <code>Num</code>, so <code>c + a</code> works. The method builds a <code>Num</code>, because that is the class written inside <code>__plus__</code>, not the class of the left operand.</p>
+<pre><code class="language-ymm">define class Num: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __plus__(o): { return Num(self.v + o.v) }
+      define function __display__(): { return "Num(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define class Big: inherits Num: {
+   #public:
+      define function __display__(): { return "Big(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Num(1)
+   let b = Num(2)
+   println(a + b)
+   println(a.__plus__(b))
+   println(a.__display__())
+   let c = Big(10)
+   println(c + a)
+   println(a + c)
+   println(c)
+}
+</code></pre>
+<pre><code class="language-text">Num(3)
+Num(3)
+Num(1)
+Num(11)
+Num(11)
+Big(10)
+</code></pre>
+<p>The calls <code>a.__plus__(b)</code> and <code>a.__display__()</code> show the second fact worth remembering: a dunder is an ordinary method. You can call it by name. The operator syntax is a shorter way of making the same call.</p>
+<p>The examples of this chapter write their results with <code>println</code>. <code>println(...)</code> writes its arguments, separated by single spaces, and ends the line. <code>print(...)</code> writes them and stays on the same line, so the next output continues after it. Use <code>print</code> when staying on the line is the point: a prompt, a progress mark, a line built piece by piece. Both ask the object for its text in the same way (Section 10.4):</p>
+<pre><code class="language-ymm">define class Num: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __display__(): { return "Num(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define function main(): {
+   print("one ")
+   print(Num(1))
+   print(" and ")
+   println(Num(2))
+   for i in 1...3 do: {
+      print(Num(i))
+   }
+   println()
+   println(Num(3))
+}
+</code></pre>
+<pre><code class="language-text">one Num(1) and Num(2)
+Num(1)Num(2)Num(3)
+Num(3)
+</code></pre>
+<p>The first three calls build one line: <code>print("one ")</code>, <code>print(Num(1))</code> and <code>print(" and ")</code> leave the cursor on the line, and <code>println(Num(2))</code> finishes it. In the loop each <code>print</code> adds one <code>Num</code> without a line break, and the bare <code>println()</code> ends the line (nothing separates the three <code>Num</code> texts: <code>print</code> puts spaces only between the arguments of one call). The last line is an ordinary <code>println</code>.</p>
+<p>A method read without a call is a value, a <strong>bound method</strong>: it remembers the object it was read from. <code>typeof</code> calls it <code>"bound method"</code>, it prints as <code>&lt;bound method Num.__plus__&gt;</code>, and you can store it and call it later. Read from the class, the same method needs the object as its first argument:</p>
+<pre><code class="language-ymm">define class Num: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __plus__(o): { return Num(self.v + o.v) }
+      define function __display__(): { return f"Num({self.v})" }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Num(1)
+   let b = Num(2)
+   let add = a.__plus__
+   println(typeof(add))
+   println(add)
+   println(add(b))
+   let h = Num.__plus__
+   println(h(a, b))
+}
+</code></pre>
+<pre><code class="language-text">bound method
+&lt;bound method Num.__plus__&gt;
+Num(3)
+Num(3)
+</code></pre>
+<p><code>add</code> is bound to <code>a</code>, so <code>add(b)</code> is <code>a + b</code>. <code>h</code> was read from the class, so <code>h(a, b)</code> passes the object explicitly.</p>
+<p>A bound method is an ordinary value, so it can be handed to any function that takes a callback. Built-in functions work as callbacks too:</p>
+<pre><code class="language-ymm">define class Scale: {
+   #public:
+      define function __construct__(k): { let self.k = k }
+      define function apply(x): { return x * self.k }
+   #private:
+   #protected:
+}
+define function main(): {
+   let triple = Scale(3)
+   let xs = [1, 2, 3]
+   println(xs.map(triple.apply))
+   println(xs.map(abs))
+   let f = triple.apply
+   println(f(5), f(x = 6))
+   try: {
+      f(1, 2)
+   } catch Error as e do: {
+      println(e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">[3, 6, 9]
+[1, 2, 3]
+15 18
+Too many arguments: 'apply' takes 1 but 2 were given
+</code></pre>
+<p><code>xs.map(triple.apply)</code> called <code>apply</code> on the same <code>Scale</code> object for every element. <code>xs.map(abs)</code> passed a native function. A bound method checks its argument count like any method, and it accepts keyword arguments by parameter name (<code>f(x = 6)</code>). An object with a <code>__call__</code> method is not a function value, so <code>map</code> rejects it with a <code>TypeError</code> (<code>map() argument must be a function or lambda</code>); pass <code>obj.__call__</code> instead.</p>
+<h3 id="1012-which-operand-is-asked"><a class="header" href="#1012-which-operand-is-asked">10.1.2 Which operand is asked</a></h3>
+<p>A binary operator has two operands, and either could be an object. The VM tries the left operand first. If the left operand is an instance and its class (or a parent) defines the normal dunder, that method is called with the right operand as its argument. If not, and the right operand is an instance, the VM looks for the <strong>reverse</strong> dunder on the right operand, whose name starts with <code>__r_</code>, and calls it with the left operand as its argument.</p>
+<p>So <code>3 * v</code> cannot call anything on <code>3</code>, because integers have no dunders, and the VM calls <code>v.__r_times__(3)</code>. In <code>v + w</code>, where both are objects, only <code>v.__plus__</code> is tried first. If <code>v</code> has no <code>__plus__</code>, then <code>w.__r_plus__(v)</code> is tried. Section 10.5 has runnable examples of all of this.</p>
+<h3 id="1013-what-a-dunder-receives-and-returns"><a class="header" href="#1013-what-a-dunder-receives-and-returns">10.1.3 What a dunder receives and returns</a></h3>
+<p>Every method in a class receives <code>self</code> (the instance) and <code>obj</code> (the class) implicitly, as Chapter 9 explained. A dunder follows the same rule, so you declare only the “real” parameters. <code>__plus__(o)</code> takes the right operand. <code>__at__(key)</code> takes the index. <code>__call__(a, b)</code> takes the call arguments. A dunder that takes the wrong number of parameters fails when it is invoked, with one of the argument errors of Chapter 8:</p>
+<pre><code class="language-ymm">define class V: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+      define function __plus__(o): {
+         if o.x &lt; 0: { throw ValueError, "no negatives" }
+         return V(self.x + o.x)
+      }
+      define function __minus__(): { return 1 }
+   #private:
+      define function __times__(o): { return "private times" }
+   #protected:
+}
+define function main(): {
+   let a = V(1)
+   try: { println((a + V(-1)).x) } catch ValueError as e do: { println("caught", e.message, e.line) }
+   try: { println(a - V(2)) } catch Error as e do: { println(e) }
+   try: { println(a * V(2)) } catch Error as e do: { println(e) }
+   println((a + V(2)).x)
+}
+</code></pre>
+<pre><code class="language-text">caught no negatives 5
+TooManyArgumentsError: Too many arguments: '__minus__' takes 0 but 1 were given
+private times
+3
+</code></pre>
+<p>Three things in that output deserve a note. First, an error thrown inside a dunder travels out through the operator to the surrounding <code>try</code> as if the operator itself had thrown it; <code>e.line</code> is the line of the <code>throw</code> inside <code>__plus__</code>. Second, <code>__minus__</code> was declared with no parameters, and <code>a - V(2)</code> passes one, so you get <code>TooManyArgumentsError: Too many arguments: '__minus__' takes 0 but 1 were given</code>. The counts are the ones you see in the source: no parameters declared, one value supplied. The implicit <code>self</code> and <code>obj</code> are not counted. Third, <code>__times__</code> is declared in the <code>#private:</code> section and it still ran. The VM does not apply access rules when it looks up a dunder. Put dunders in <code>#public:</code> anyway. A reader looking for the operations a class supports will look there first, and the reflection properties of Section 10.14 report each method under the section where you wrote it.</p>
+<h3 id="1014-the-map-of-this-chapter"><a class="header" href="#1014-the-map-of-this-chapter">10.1.4 The map of this chapter</a></h3>
+<p>The language reserves eighty-six names. The table groups them the way the rest of the chapter does and names the section that tests each group. Most are methods you define. The last row holds properties that the VM answers itself.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Group</th><th>Names</th><th>Section</th></tr>
+</thead>
+<tbody>
+<tr><td>Lifecycle</td><td><code>__construct__</code>, <code>__destruct__</code>, <code>__copy__</code>, <code>__clone__</code>, <code>__ref__</code></td><td>10.2, 10.3</td></tr>
+<tr><td>Text</td><td><code>__display__</code>, <code>__inspect__</code>, <code>__to_string__</code></td><td>10.4</td></tr>
+<tr><td>Arithmetic</td><td><code>__plus__</code>, <code>__minus__</code>, <code>__times__</code>, <code>__divide__</code>, <code>__int_divide__</code>, <code>__modulo__</code>, <code>__power__</code> and each <code>__r_</code> form</td><td>10.5</td></tr>
+<tr><td>Compound assignment</td><td><code>__plus_eq__</code>, <code>__minus_eq__</code>, <code>__times_eq__</code>, <code>__divide_eq__</code>, <code>__int_divide_eq__</code>, <code>__modulo_eq__</code>, <code>__power_eq__</code></td><td>10.5.4</td></tr>
+<tr><td>Comparison</td><td><code>__equals__</code>, <code>__differs__</code>, <code>__identical__</code>, <code>__distinct__</code>, <code>__less__</code>, <code>__less_eq__</code>, <code>__greater__</code>, <code>__greater_eq__</code></td><td>10.6</td></tr>
+<tr><td>Bitwise</td><td><code>__bit_and__</code>, <code>__bit_or__</code>, <code>__bit_xor__</code>, <code>__bit_shl__</code>, <code>__bit_shr__</code> and each <code>__r_</code> form</td><td>10.7.1</td></tr>
+<tr><td>Logic</td><td><code>__xor__</code>, <code>__nxor__</code> and their <code>__r_</code> forms; <code>__nand__</code>, <code>__nor__</code>, <code>__r_nand__</code>, <code>__r_nor__</code></td><td>10.7.2</td></tr>
+<tr><td>Unary and step</td><td><code>__negative__</code>, <code>__invert__</code>, <code>__increment__</code>, <code>__decrement__</code></td><td>10.7.3, 10.7.4</td></tr>
+<tr><td>Containers</td><td><code>__count__</code>, <code>__at__</code>, <code>__put__</code>, <code>__has__</code>, <code>__lacks__</code>, <code>__call__</code></td><td>10.8</td></tr>
+<tr><td>Iteration</td><td><code>__traverse__</code>, <code>__advance__</code></td><td>10.9</td></tr>
+<tr><td>Conversions</td><td><code>__to_int__</code>, <code>__to_float__</code>, <code>__to_bool__</code>, <code>__to_list__</code>, <code>__to_set__</code>, <code>__to_tuple__</code>, <code>__to_dict__</code>, <code>__to_vector__</code>, <code>__to_range__</code></td><td>10.10</td></tr>
+<tr><td>Information</td><td><code>__mro__</code>, <code>__var_count__</code>, <code>__var_names__</code>, <code>__var_values__</code>, <code>__var_pairs__</code>, <code>__var_reverse_pairs__</code>, <code>__function_count__</code>, <code>__function_names__</code>, <code>__all_count__</code>, <code>__all_names__</code></td><td>10.14 (read-only properties)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Of the eighty-six, ten are the properties of the last row. Of the other seventy-six, every one is called by an operation of the language, and each has a program in this chapter that shows the call.</p>
+<p>Some operators have no dunder at all, and the reference in Section 10.16 repeats this. The logical operators <code>and</code>, <code>or</code>, <code>not</code>, <code>&amp;</code>, <code>|</code> and <code>!</code> decide by truthiness and cannot be overloaded; give a class <code>__to_bool__</code> (Section 10.10) to change what truthiness means. Unary plus does not exist. And the bitwise operators are spelled <code>__bit_and__</code>, <code>__bit_or__</code> and so on, to keep them apart from the logical <code>and</code> and <code>or</code>.</p>
+<h3 id="1015-exercises"><a class="header" href="#1015-exercises">10.1.5 Exercises</a></h3>
+<p>Exercise 10-1. Write a class <code>Id</code> with a <code>__construct__(n)</code> and a <code>__plus__(o)</code> that returns an <code>Id</code>. Call <code>a.__plus__(b)</code> explicitly and with <code>+</code>, and check that both print the same result.</p>
+<p>Exercise 10-2. Make a subclass of <code>Id</code> that overrides <code>__plus__</code> and calls <code>super().__plus__(o)</code>. What class does the result have?</p>
+<p>Exercise 10-3. Declare <code>__plus__</code> in the <code>#private:</code> section and call <code>+</code> from <code>main</code>. Does it run? What does the reflection property <code>__function_names__</code> (Section 10.14) report for it?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="ch10.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s10_2.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="ch10.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s10_2.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

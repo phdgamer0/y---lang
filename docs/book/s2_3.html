@@ -1,0 +1,778 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>2.3 From source text to running program - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="23-from-source-text-to-running-program"><a class="header" href="#23-from-source-text-to-running-program">2.3 From source text to running program</a></h2>
+<p>When you type <code>ymm program.ymm</code>, a chain of stages turns the text of your file into behaviour. The stages run in a fixed order, and each one hands its result to the next:</p>
+<pre><code class="language-text">source text  -&gt;  tokens  -&gt;  syntax tree  -&gt;  lint warnings
+                                  |
+                                  v
+                          bytecode (a Chunk)  -&gt;  virtual machine  -&gt;  your program's output
+                                  ^
+                                  |
+        .ymc / .yb file  -&gt;  loader  -&gt;  verifier
+</code></pre>
+<p>The lower path is for compiled files (section 2.3.5): <code>ymm file.ymc</code> skips the first four stages and instead loads the bytecode and checks it with a verifier (section 2.3.6) before the machine runs it. Whichever way the bytecode arrives, the same virtual machine runs it.</p>
+<p>Each stage has its own job and its own kind of error. Knowing which stage reported a problem tells you a lot about what went wrong, so this section walks through them one by one, with the real messages each can produce.</p>
+<p>A quick word on the vocabulary:</p>
+<ul>
+<li>A <strong>token</strong> is the smallest meaningful piece of source text: a number, a name, a string, an operator, a keyword.</li>
+<li>A <strong>syntax tree</strong> (also called an AST, for abstract syntax tree) is the structure of the program as nested pieces: a function contains statements, a statement contains expressions, an expression contains smaller expressions.</li>
+<li><strong>Bytecode</strong> is a list of small numbered instructions, such as “push this constant” or “add the two top values”. It is not machine code for your processor. It is a compact program for a simple imaginary computer, which y– implements in software.</li>
+<li>A <strong>virtual machine</strong>, abbreviated VM, is that imaginary computer. It reads bytecode and carries out each instruction.</li>
+</ul>
+<h3 id="231-stage-one-the-lexer"><a class="header" href="#231-stage-one-the-lexer">2.3.1 Stage one: the lexer</a></h3>
+<p>The lexer reads your file as a stream of characters and cuts it into tokens. It throws away whitespace and comments (<code>~</code> to the end of a line, or text between backticks), and it records for every token its kind, its text, and the line and column where it began. Those positions are the reason error messages can point to an exact column, long after the lexer has finished.</p>
+<p>The lexer also performs the one piece of text substitution in the language. A <code>&lt;&lt;replace&gt;&gt;</code> declaration defines a macro, and every later occurrence of the target word is replaced by the replacement text before tokens are produced:</p>
+<pre><code class="language-ymm">&lt;&lt;replace&gt;&gt; "SQUARE_LIMIT" with "100"
+
+define function main(): {
+   println(SQUARE_LIMIT + 1)
+   println("SQUARE_LIMIT")
+}
+</code></pre>
+<pre><code class="language-text">101
+SQUARE_LIMIT
+</code></pre>
+<p>The first <code>println</code> sees <code>100 + 1</code>. The second prints the word itself, because the text inside a string literal is not treated as a name and is not replaced. Chapter 3, Lexical Structure and Expressions, covers macros in full. For this chapter the point is the position of the step: macros are resolved by the lexer, so by the time the parser, linter or compiler look at the program the macro no longer exists.</p>
+<p>Lexer errors are of two kinds: a string or block comment that is never closed, and a character that no y– token can start with. The lexer does not stop at the first one. It records the problem in a list, produces what tokens it can, and keeps going, so that the later stages (and you) see as many problems as possible in one run. Here one function has both kinds, on consecutive lines:</p>
+<pre><code class="language-ymm">define function main(): {
+   let s = "never closed
+   let t = 3 ? 4
+   println(s, t)
+}
+</code></pre>
+<pre><code class="language-text">error[E0011 UnterminatedLiteralError]: string is never closed
+ --&gt; lexerr.ymm:2:12
+  |
+2 |    let s = "never closed
+  |            ^^^^^^^^^^^^^
+  = help: add the closing " at the end of the text
+
+error[E0010 UnexpectedTokenError]: unexpected character '?'
+ --&gt; lexerr.ymm:3:14
+  |
+3 |    let t = 3 ? 4
+  |              ^
+  = help: remove it; y-- has no operator that uses this character
+
+error: could not compile lexerr.ymm (2 errors)
+</code></pre>
+<p>Both problems are reported, in file order. The unterminated string ends at the end of its own line, so the stray <code>?</code> on the next line is still found. If the lexer had stopped at the first error, you would have fixed the string, run again, and met the <code>?</code> only then.</p>
+<p>A stray character on its own is reported in the same way:</p>
+<pre><code class="language-ymm">define function main(): {
+   let y = 3 ? 4
+   println(y)
+}
+</code></pre>
+<pre><code class="language-text">error[E0010 UnexpectedTokenError]: unexpected character '?'
+ --&gt; stray.ymm:2:14
+  |
+2 |    let y = 3 ? 4
+  |              ^
+  = help: remove it; y-- has no operator that uses this character
+
+error: could not compile stray.ymm (1 error)
+</code></pre>
+<h3 id="232-stage-two-the-parser"><a class="header" href="#232-stage-two-the-parser">2.3.2 Stage two: the parser</a></h3>
+<p>The parser reads the tokens and builds the syntax tree. It knows the grammar of y–: that <code>define function</code> is followed by a name, a parameter list, an optional return type, a colon and a block, that <code>if</code> takes a condition and a body, that an expression such as <code>a + b * c</code> has to be grouped according to the precedence rules (Chapter 3 has the table). If the tokens do not fit the grammar, the parser reports a <code>SyntaxError</code>.</p>
+<p>Two details of the parser matter to you.</p>
+<p><strong>The parser decides what is allowed at the top level.</strong> The rule from section 2.2 is enforced here. When the parser is at the top of the file and finds a token that starts a statement rather than a declaration, it produces the error you saw in <code>top_stmt.ymm</code>.</p>
+<p><strong>The parser keeps going after an error.</strong> A parser that stopped at its first error would make you fix one problem, run again, fix the next, and so on. y– instead records the error, skips ahead to a place where a new statement probably begins (a statement-starting keyword on a later line, outside the braces of the broken statement), and carries on. In one run you get the syntax errors of the whole file. Two rules keep the list useful: only one error is reported per line, because the rest are usually echoes of the first, and at most one hundred errors are shown, followed by a line saying how many more were left out.</p>
+<pre><code class="language-ymm">define function a(): {
+   let x = (1 + 
+}
+
+define function b(): {
+   let y = 3 ? 4
+   println(y)
+}
+
+define function main(): {
+   a()
+   b()
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '+'
+ --&gt; syn2.ymm:2:16
+  |
+2 |    let x = (1 + 
+  |                ^
+
+error[E0010 UnexpectedTokenError]: unexpected character '?'
+ --&gt; syn2.ymm:6:14
+  |
+6 |    let y = 3 ? 4
+  |              ^
+  = help: remove it; y-- has no operator that uses this character
+
+error: could not compile syn2.ymm (2 errors)
+</code></pre>
+<p>Two problems, in two different functions, both reported. The first comes from the parser (an expression that stops short), the second from the lexer (a stray character). The runner collects lexer errors and parser errors together, sorts them by line and column, and prints them in file order. The last line says how many there were. If there is any error at all, the program does not run: the first rule of the pipeline is that <strong>a program with errors in it never starts</strong>.</p>
+<p>The parser also gives some errors a <code>help</code> line, such as the one that tells you to put <code>do</code> before <code>:</code> in a <code>for</code> loop. These hints exist because they are common slips. For instance, a counting loop is written with <code>do:</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 0
+   for i in 0..5 do: {
+      total += i
+   }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">10
+</code></pre>
+<p>(Notice that <code>0..5</code> stops before 5; the sum of 0 through 4 is 10.) Writing <code>for i in 0..5: {</code> instead, without the <code>do</code>, produces this:</p>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected 'do'
+ --&gt; fornodo.ymm:3:17
+  |
+3 |    for i in 0..5: {
+  |                 ^ found ':'
+  = help: add 'do' before ':'
+
+error: could not compile fornodo.ymm (1 error)
+</code></pre>
+<p>Another hint catches a misspelt keyword. A line that starts with a word that is not a keyword, followed by another word, is compared with the list of keywords, and the closest one is suggested:</p>
+<pre><code class="language-ymm">define function main(): {
+   println("hi")
+}
+
+defin function other(): {
+   return 1
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --&gt; typo.ymm:5:1
+  |
+5 | defin function other(): {
+  | ^^^^^ found 'defin'
+  = help: 'defin' is not a keyword; did you mean 'define'?
+  = suggestion: write `define`
+5 ~ define function other(): {
+
+error: could not compile typo.ymm (1 error)
+</code></pre>
+<p>The parser’s result is a list of statements, the syntax tree of the whole file. After this point no stage looks at your text again, except to print a source line in an error message. They work from the tree and from the positions stored in it.</p>
+<h3 id="233-stage-three-the-linter"><a class="header" href="#233-stage-three-the-linter">2.3.3 Stage three: the linter</a></h3>
+<p>If the file parsed, the linter looks at the tree. The linter does not change the program and cannot stop it. It looks for code that is legal but suspicious, and it produces <strong>warnings</strong>. There are 43 lints, from <code>unused-variable</code> and <code>undefined-name</code> to <code>use-before-definition</code>, <code>truthiness-comparison</code> and <code>unused-parameter</code>. Each has a code (<code>W0001</code>, <code>W0002</code>, …) that appears in the header of its warning. Chapter 12, Diagnostics and Lints, describes each of them in depth. Here is the idea in one example:</p>
+<pre><code class="language-ymm">define function main(): {
+   let unused = 5
+   let n = 3
+   println(n + missing)
+   return
+   println("never")
+}
+</code></pre>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'unused' is never read
+ --&gt; lint1.ymm:2:8
+  |
+2 |    let unused = 5
+  |        ^^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_unused`
+2 ~    let _unused = 5
+
+warning[W0002 undefined-name]: 'missing' is not defined
+ --&gt; lint1.ymm:4:16
+  |
+4 |    println(n + missing)
+  |                ^^^^^^^ not found in this scope
+  = help: define it with `let missing = ...` before this line
+
+warning[W0008 unreachable-code]: this code never runs
+ --&gt; lint1.ymm:6:4
+  |
+6 |    println("never")
+  |    ^^^^^^^
+  = help: the 'return' on line 5 always leaves the block first
+
+warning: lint1.ymm (3 warnings)
+error[E0013 NameError]: Undefined variable 'missing'
+ --&gt; lint1.ymm:4:16  in main()
+  |
+4 |    println(n + missing)
+  |                ^^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let missing = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The program had three warnings, and then it ran anyway. The warnings arrived first, in the same style as an error but headed <code>warning</code>. Then the program started, reached the line with <code>missing</code>, and the machine itself produced a real <code>NameError</code>. That error is separate from the warning. The linter predicted the problem from the text. The machine confirmed it at run time. (The third warning follows from the bare <code>return</code> on line 5: a <code>return</code> with no value ends the block, so the <code>print</code> below it can never run.)</p>
+<p>Two things follow from this design.</p>
+<p>First, <strong>the linter is a prediction, not a promise.</strong> It looks at the names a file defines and the names a function uses, and it knows about the built-in names. When it sees a use it cannot match with a definition, it warns. It can be wrong in both directions: a program may have a warning and run fine (if, say, a name is added by an <code>import *</code>; the linter notices <code>import *</code> and stops reporting undefined names), and a program may have no warnings and still fail at run time (everything in the next sections is about that). Treat a warning as “look here”, not as a verdict.</p>
+<p>Second, <strong>warnings never stop a program.</strong> If you want a warning-free codebase (and you should), that is a habit you keep, not a rule <code>ymm</code> enforces. There are also lints that are errors in everything but name, such as the check for a <code>break</code> outside a loop. That one is not a lint, it is a compile error, reported in the next stage.</p>
+<p>The linter runs only if the parse found no errors, because a broken tree could produce misleading warnings.</p>
+<p>Many lints know the correction. A warning of that kind adds a <code>suggestion</code> line and shows the corrected source line under a <code>~</code> gutter. The next program has two such mistakes: <code>==</code> compares <em>truthiness</em> (Chapter 3), so <code>n == 5</code> is the wrong operator for comparing values, and <code>s.upper()</code> changes <code>s</code> itself, because methods work in place and return the receiver (Chapter 5):</p>
+<pre><code class="language-ymm">define function main(): {
+   let n = 5
+   if n == 5: println("five")
+   let s = "abc"
+   let t = s.upper()
+   println(s, t)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --&gt; lint2.ymm:3:9
+  |
+3 |    if n == 5: println("five")
+  |         ^^
+  = help: `x == 5` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+3 ~    if n === 5: println("five")
+
+warning[W0022 inplace-result]: 'upper' also changes 's' itself
+ --&gt; lint2.ymm:5:12
+  |
+5 |    let t = s.upper()
+  |            ^
+  = help: methods work in place and return the receiver, so 't' and 's' both hold the new value; `($s).upper(...)` works on a copy
+  = suggestion: work on a copy: `($s).upper(...)`
+5 ~    let t = ($s).upper()
+
+warning: lint2.ymm (2 warnings)
+five
+ABC ABC
+</code></pre>
+<p>The program ran, and the second line shows the surprise that the lint predicted: <code>s</code> is <code>ABC</code> as well. <code>ymm fix --dry-run file.ymm</code> lists the corrections without touching the file, and <code>ymm fix file.ymm</code> applies them and rewrites the file:</p>
+<pre><code class="language-bash">ymm fix --dry-run lint2.ymm
+</code></pre>
+<pre><code class="language-text">lint2.ymm:3: truthiness-comparison: compare the values with `===`
+  -    if n == 5: println("five")
+  +    if n === 5: println("five")
+lint2.ymm:5: inplace-result: work on a copy: `($s).upper(...)`
+  -    let t = s.upper()
+  +    let t = ($s).upper()
+lint2.ymm: 2 fixes available (dry run: the file is unchanged)
+</code></pre>
+<p>After <code>ymm fix lint2.ymm</code> the file holds <code>if n === 5:</code> and <code>let t = ($s).upper()</code>, and it runs without warnings. The parentheses and the <code>$</code> in <code>($s).upper()</code> make a deep copy first, so <code>s</code> keeps its value. (Writing <code>$s.upper()</code> without the parentheses is not the same thing.)</p>
+<p>Every diagnostic has an explanation page. <code>ymm explain</code> alone lists all the error kinds and lints with their codes. <code>ymm explain E0013</code> (or <code>ymm explain NameError</code>, or the name of a lint such as <code>ymm explain unused-variable</code>) prints the page for one of them: what it means, a program that causes it, how to fix it and how to catch it.</p>
+<h3 id="234-stage-four-the-compiler"><a class="header" href="#234-stage-four-the-compiler">2.3.4 Stage four: the compiler</a></h3>
+<p>The compiler walks the syntax tree and produces <strong>bytecode</strong>. Its output is a structure the source calls a <code>Chunk</code>: a list of instruction bytes, a table of constants (the numbers, strings and functions the code mentions), and, for each instruction, the line and column it came from. Every function has its own chunk. The file as a whole has one more chunk, the “main” chunk, which holds the top-level declarations.</p>
+<p>You can see the compiler’s output. <code>ymm -c -h file.ymm</code> writes a readable assembly listing into <code>file.yb</code>. Here is a small program and the bytecode of its two functions.</p>
+<pre><code class="language-ymm">define function add(a, b): {
+   return a + b
+}
+
+define function main(): {
+   let total = 0
+   for i in 1..4 do: {
+      total += add(i, 2)
+   }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">12
+</code></pre>
+<pre><code class="language-bash">ymm -c -h add.ymm
+cat add.yb
+</code></pre>
+<p>The listing starts with a <code>.version</code> line and a <code>.source</code> line (section 2.3.5 explains them), and then the compiled function <code>add</code>:</p>
+<pre><code class="language-text">.function 0
+  .name "add"
+  .params 2
+    "a" 0 0 0 0 0
+    .default
+      .nullchunk
+    "b" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 0
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .const
+    .code
+    0000  GET_LOCAL 0 @2:11
+    0002  GET_LOCAL 1 @2:15
+    0004  ADD @2:13
+    0005  RETURN @2:4
+    0006  NOTYPE @1:1
+    0007  RETURN @1:1
+    .endchunk
+</code></pre>
+<p>Ignore the lines under <code>.function</code> that describe parameters for now (Chapter 14, Tools, Internals and a Final Project, reads <code>.yb</code> files in detail). The part that matters is under <code>.code</code>. The body of <code>add</code> is four real instructions:</p>
+<ul>
+<li><code>GET_LOCAL 0</code> pushes the first parameter, <code>a</code>, onto the machine’s stack.</li>
+<li><code>GET_LOCAL 1</code> pushes the second, <code>b</code>.</li>
+<li><code>ADD</code> takes the two top values, adds them, and pushes the result.</li>
+<li><code>RETURN</code> leaves the function and hands back the top value.</li>
+</ul>
+<p>The trailing <code>NOTYPE</code> and <code>RETURN</code> at the end of every function are a safety net: if execution ever falls off the end of the body without a <code>return</code>, the function gives back <code>NoType</code>. The <code>@2:11</code> after each instruction is the line and column in the source that it came from. This is what lets a runtime error say “line 2, column 13” even though the machine is executing bytes, not text.</p>
+<p>Now the part that shows the third promise at work. Here is the second function:</p>
+<pre><code class="language-text">.function 1
+  .name "main"
+  .params 0
+  ...
+  .code
+    0000  CONSTANT 0 @6:16
+    0002  CONSTANT 1 @7:13
+    0004  CONSTANT 2 @7:16
+    0006  CONSTANT 1 @0
+    0008  BUILD_RANGE 1 @0
+    0010  TO_STREAM @7:4
+    0011  CONSTANT 0 @7:4
+    0013  FOR_ITER 0 20 1 0 0 @7:4
+    0019  GET_LOCAL 0 @8:13
+    0021  GET_LOCAL 3 @8:20
+    0023  CONSTANT 3 @8:23
+    0025  GET_VAR 4 @8:16  ; add
+    0027  CALL 2 @8:16
+    0029  IADD @8:13
+    0030  SET_LOCAL_POP 0 @8:13
+    0032  POP @7:4
+    0033  LOOP 0 23 @7:4  ; -&gt; 13
+    0036  POP @7:4
+    0037  POP @7:4
+    0038  GET_LOCAL 0 @10:12
+    0040  GET_VAR 5 @10:4  ; println
+    0042  CALL 1 @10:4
+    0044  POP @10:4
+    0045  NOTYPE @5:1
+    0046  RETURN @5:1
+</code></pre>
+<p>(The <code>...</code> stands for the lines of the listing that were cut for length.) Look at two instructions in particular.</p>
+<p><code>GET_LOCAL 0</code> appears for <code>total</code> and <code>GET_LOCAL 3</code> for <code>i</code>. A local variable has been given a numbered slot at compile time, and reading it is a direct access by number. The compiler worked out where each local lives while it was compiling, so the machine never searches for a local by name.</p>
+<p><code>GET_VAR 4 ... ; add</code> is different. The name <code>add</code> is not a local, so the compiler could not turn it into a slot. It emits <code>GET_VAR</code> with the name as a constant, and the machine finds <code>add</code> by name, among the global variables, <strong>when the instruction runs</strong>. The same is true of <code>println</code>, which is also looked up by name (<code>GET_VAR 5 ... ; println</code>). This single distinction, locals by slot and globals by name, is the key to the next two sections.</p>
+<p>The last chunk of the listing is the “main” chunk, which holds the top-level declarations. For this program it reads:</p>
+<pre><code class="language-text">.main
+  .const
+  0 : FUNC 0
+  1 : STR "add"
+  2 : FUNC 1
+  3 : STR "main"
+  .code
+  0000  CONSTANT 0 @1:1
+  0002  DEFINE_VAR 1 0 @1:1  ; add
+  0005  CONSTANT 2 @5:1
+  0007  DEFINE_VAR 3 0 @5:1  ; main
+  0010  NOTYPE @5:1
+  0011  RETURN @5:1
+</code></pre>
+<p>A top-level function declaration is compiled into two instructions: push the compiled function as a constant, then <code>DEFINE_VAR</code> to bind it to a global name. When the program starts, the VM runs this chunk and the two functions come into existence, in file order. That is exactly why, in section 2.2.4, a global initialiser could not call a function defined below it: the <code>DEFINE_VAR</code> for that function had not run yet.</p>
+<p>The compiler also performs some checks of its own. The best known is the check for loop control statements outside a loop. The compiler checks each top-level declaration separately, so a mistake in one function does not hide mistakes in the others:</p>
+<pre><code class="language-ymm">define function first(): {
+   break
+}
+
+define function main(): {
+   for i in 0..3 do: {
+      println(i)
+   }
+   continue
+   println("never")
+}
+</code></pre>
+<pre><code class="language-text">error[E0003 ControlFlowError]: break outside of loop
+ --&gt; cerr1.ymm:2:4
+  |
+2 |    break
+  |    ^^^^^
+
+error[E0003 ControlFlowError]: continue outside of loop
+ --&gt; cerr1.ymm:9:4
+  |
+9 |    continue
+  |    ^^^^^^^^
+
+warning[W0008 unreachable-code]: this code never runs
+  --&gt; cerr1.ymm:10:4
+   |
+10 |    println("never")
+   |    ^^^^^^^
+   = help: the 'continue' on line 9 always leaves the block first
+
+error: could not compile cerr1.ymm (2 errors, 1 warning)
+</code></pre>
+<p>These are compile-time errors: the program did not start, and nothing was printed. The <code>for</code> loop above them is fine, and its <code>println(i)</code> would have printed 0, 1 and 2 had the program run. Notice that the same run printed two errors from the compiler and a warning from the linter, together, in line order. The runner gathers all the diagnostics and prints them once. The linter ran first, so its warning was ready; the compiler then added its errors; and the runner sorted everything by position. If there is even one error in the list, the program does not start.</p>
+<p>The compiler is also an optimiser, in a small way. It knows, when a variable is type-locked, that a later operation on it will always be on the same type, so it can emit a faster, specialised instruction. Here are two additions, one on an ordinary variable and one on a type-locked variable:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b := 1
+   a += 2
+   b += 2
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">3 3
+</code></pre>
+<p>In the bytecode, the two statements are different:</p>
+<pre><code class="language-text">    0006  GET_LOCAL 0 @4:6
+    0008  CONSTANT 1 @4:9
+    0010  IADD @4:6
+    0011  SET_LOCAL_POP 0 @4:6
+    0013  CONSTANT 1 @5:9
+    0015  ARITH_LOCAL 1 0 @5:6
+</code></pre>
+<p><code>a += 2</code> became a fetch, a constant, an integer add (<code>IADD</code>) and a store. The statement <code>b += 2</code> became one fused instruction, <code>ARITH_LOCAL</code>, which updates the local in place, because the type of <code>b</code> is locked and it can never stop being a number of the right kind. This is one reason Chapter 14’s performance guide says that <code>:=</code> is both a safety feature and a speed feature.</p>
+<p>There is one limit to know about, because it shows that the compiler works on one constant table per function. A function can use at most 255 entries in its table of names and constants (variable names, numbers, strings and nested functions together). The top level of a file counts as one function for this purpose: every <code>let</code> and <code>define function</code> there adds its name and its value. A file of 128 top-level declarations therefore reaches the limit, and the compiler stops with <code>error[E0033 RangeError]: Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)</code>, pointing at the declaration that did not fit. The same limit applies to a function body with a few hundred different literals. The cure is to split the file into modules (Chapter 13): each module has its own top level and its own tables. Equal constants are stored once, so <code>s += 7</code> written 300 times in a function counts as one constant.</p>
+<h3 id="235-compile-only-mode"><a class="header" href="#235-compile-only-mode">2.3.5 Compile-only mode</a></h3>
+<p>The compiler can run without running the program afterwards. <code>ymm -c file.ymm</code> writes the bytecode to <code>file.ymc</code>, and <code>-c -h</code> writes the readable <code>file.yb</code>. Then <code>ymm file.ymc</code> runs the compiled file, skipping the lexer, parser, linter and compiler:</p>
+<pre><code class="language-bash">ymm -c trace.ymm
+ymm trace.ymc
+</code></pre>
+<p>Every compiled file begins with a header that names its format version, and, for the <code>.yb</code> listing, a <code>.version</code> line and a <code>.source</code> line that records the path, size and hash of the source it was compiled from. A file written by an older <code>ymm</code> is refused with a message that says to recompile it; section 2.3.6 shows what that looks like.</p>
+<p>Everything that is checked at compile time is checked by <code>-c</code>: syntax errors, the lints, the compile errors such as <code>break</code> outside a loop. What is not checked is anything that happens at run time. Compare these two programs, each compiled with <code>-c</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = 0
+   println(1 / d)
+}
+</code></pre>
+<pre><code class="language-text">Successfully compiled to cerr3.ymc
+</code></pre>
+<p>The compiler accepted it, and only running it fails:</p>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; cerr3.ymm:3:14  in main()
+  |
+3 |    println(1 / d)
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The same holds for a write to a constant. <code>-c</code> compiles a program with <code>let const k = 1</code> followed by <code>k = 2</code> and prints the lints <code>unused-variable</code> and <code>const-reassignment</code>; the compiler itself does not object, and the <code>ConstError</code> appears only when the program runs. A warning is a prediction from the text, an error is the machine refusing to do something.</p>
+<p>A runtime error from a <code>.ymc</code> file has the same line and column as from source, because the bytecode keeps them. The file does not carry the text of your source, but it carries the path, the size and a hash of it. When the <code>.ymm</code> file is still where it was and has not changed, <code>ymm</code> reads it again to quote the source line, and the report looks exactly like the report from a source run:</p>
+<pre><code class="language-text">6.0
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; trace.ymm:2:14  in inner()
+  |
+2 |    return 10 / d
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at trace.ymm:5:11
+      main() at trace.ymm:9:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>If the source has been edited since, or is gone, the hash no longer matches and the report omits the quoted line. Add a comment line to <code>trace.ymm</code> after compiling and run <code>trace.ymc</code> again:</p>
+<pre><code class="language-text">6.0
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; trace.ymm:2:14  in inner()
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at trace.ymm:5:11
+      main() at trace.ymm:9:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>(The <code>trace.ymm</code> program has three functions, <code>inner</code>, <code>middle</code> and <code>main</code>, each calling the next, and <code>inner</code> divides by zero when given 0.) Notice the <code>called from</code> part. It is the call trace: the list of functions that were active when the error happened, innermost first. The machine has this information because it keeps one record, a <strong>frame</strong>, for every active call. The frames are the subject of section 2.3.7.</p>
+<h3 id="236-loading-compiled-files-the-verifier"><a class="header" href="#236-loading-compiled-files-the-verifier">2.3.6 Loading compiled files: the verifier</a></h3>
+<p>A <code>.ymc</code> or <code>.yb</code> file is not source that was checked by the stages above; it is a list of bytes that the VM is about to obey. Bytes can be wrong. A file can be cut short by a full disk, edited by hand, produced by another version of <code>ymm</code>, or damaged in transit. If the VM executed such bytes blindly, a jump to the middle of an instruction or a constant index past the end of a table would not produce a y– error. It would produce a crash of the interpreter itself.</p>
+<p>So loading has two steps in front of the VM. The <strong>loader</strong> reads the file and rebuilds the chunks, and rejects a file with a missing or foreign header, an unknown format version, or a truncated body. Then the <strong>bytecode verifier</strong> examines every chunk before any of it runs. It checks that:</p>
+<ul>
+<li>every instruction byte is a known instruction and the instruction is whole, with all its operand bytes inside the code;</li>
+<li>every constant index and every name index points into the chunk’s constant table, and a name operand points at a string;</li>
+<li>every jump, loop, <code>try</code> and <code>switch</code> target lands on the start of an instruction inside the code, and execution cannot fall off the end of a chunk;</li>
+<li>the stack never underflows: the verifier follows every path through the chunk, counts the values each instruction pushes and pops, and checks that each instruction finds what it needs, that two paths which meet agree on the stack’s depth, and that every local slot an instruction names exists at that point;</li>
+<li>the table of line numbers is exactly as long as the code.</li>
+</ul>
+<p>The verifier is cheap, because it only counts: it never looks at what the values are. It is the reason a damaged file produces a message instead of a crash. It is a structural check, not a proof that the program is correct: a verified program can still divide by zero or add a string to a number, and those are ordinary run-time errors. A file that fails is refused with <code>FATAL ERROR: cannot load</code>, followed by the file’s name and the reason, and the process exits before the VM starts. Here are four damaged copies of the listing of <code>add.ymm</code>. In the first, the constant index of an instruction was changed to one that does not exist, and in the second, a jump target was changed to a place outside the code:</p>
+<pre><code class="language-text">FATAL ERROR: cannot load bad3.yb: corrupt bytecode at offset 4: constant index 77 out of range in CONSTANT
+FATAL ERROR: cannot load bad5.yb: corrupt bytecode at offset 33: execution leaves the code (jump target or fall-through past the end)
+</code></pre>
+<p>The third is a binary <code>.ymc</code> file cut off after sixty bytes. The fourth is a <code>.yb</code> file whose <code>.version</code> line was changed to say version 7:</p>
+<pre><code class="language-text">FATAL ERROR: cannot load trunc.ymc: corrupt or truncated file (string longer than the file)
+FATAL ERROR: cannot load ver.yb: assembly format version 7 is not supported (this ymm reads version 1): recompile from the .ymm source
+</code></pre>
+<p>A file that is not a compiled file at all, such as the text <code>garbage</code> saved as <code>junk.ymc</code>, is turned away by the header check:</p>
+<pre><code class="language-text">FATAL ERROR: cannot load junk.ymc: not a ymm compiled file (missing header); it was made by an older ymm or is damaged: recompile it from the .ymm source with `ymm -c`
+</code></pre>
+<p>Three practical consequences follow. A compiled file is tied to the <code>ymm</code> that wrote it: after you upgrade, recompile. You may hand-edit a <code>.yb</code> listing to experiment (Chapter 14 reads these files), and <code>ymm</code> will refuse the result with a precise message if the edit makes the program structurally impossible. And the verifier runs only on this path: a program compiled from source in the same run never needs it, because the compiler wrote the bytes a moment ago.</p>
+<h3 id="237-stage-five-the-virtual-machine"><a class="header" href="#237-stage-five-the-virtual-machine">2.3.7 Stage five: the virtual machine</a></h3>
+<p>The virtual machine is the part that runs your program. Its design is simple, and understanding it makes several behaviours of y– predictable.</p>
+<p><strong>The stack.</strong> The VM has a single stack of values, a list that grows and shrinks at one end. Instructions take their inputs from the top of the stack and put their results there. <code>GET_LOCAL</code> pushes, <code>ADD</code> pops two and pushes one, <code>CALL</code> consumes a function and its arguments and leaves the result. Local variables also live on this stack: a function’s locals occupy a contiguous run of stack slots, which is why a local can be reached by slot number.</p>
+<p><strong>Frames.</strong> Every call creates a frame, a small record holding which function is running, where in its bytecode it is, and where its locals begin on the stack. Calling pushes a frame; returning pops it. The list of frames is what the error report prints as <code>called from</code>. It is also what limits recursion: the VM allows at most 20,000 nested calls, and when a program calls itself more deeply (or holds so many live values that the stack would overflow), the VM raises a <code>RecursionError</code> instead of running out of memory.</p>
+<pre><code class="language-ymm">define function down(n): {
+   return down(n + 1)
+}
+
+define function main(): {
+   try: {
+      down(0)
+   } catch RecursionError as e do: {
+      println("caught:", e.message)
+   }
+}
+</code></pre>
+<pre><code class="language-text">caught: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+</code></pre>
+<p>The recursion was caught like any other error: the program recovered and carried on. Recursion that is deep but finite works fine, as the following program shows with a depth of ten thousand calls:</p>
+<pre><code class="language-ymm">define function depth(n): {
+   if n === 0: return 0
+   return 1 + depth(n - 1)
+}
+define function main(): {
+   println(depth(1000))
+   println(depth(10000))
+}
+</code></pre>
+<pre><code class="language-text">1000
+10000
+</code></pre>
+<p>The limit counts calls, not memory. A function with several parameters and locals can still be called 19,990 deep, and the call that goes past 20,000 is a catchable <code>RecursionError</code> instead of a crash of the interpreter:</p>
+<pre><code class="language-ymm">define function down(n, a, b, _c): {
+   let x = [n, a]
+   let y = n * 2
+   if n === 0: return 0
+   return 1 + down(n - 1, x, y, b)
+}
+define function main(): {
+   println(down(19990, 1, 2, 3))
+   try: {
+      println(down(20000, 1, 2, 3))
+   } catch RecursionError as _e do: {
+      println("caught at 20000+")
+   }
+}
+</code></pre>
+<pre><code class="language-text">19990
+caught at 20000+
+</code></pre>
+<p><strong>The dispatch loop.</strong> The core of the VM is a loop: read the next instruction byte, jump to the code that handles it, do the work, repeat. The source implements that jump with a table of addresses (a technique called computed goto), because it is the cheapest way to do it on the compilers that support it. You never see this; you only see that a program such as the following runs in a fraction of a second.</p>
+<pre><code class="language-ymm">define function fib(n): {
+   if n &lt; 2: return n
+   return fib(n - 1) + fib(n - 2)
+}
+define function main(): {
+   println(fib(27))
+}
+</code></pre>
+<pre><code class="language-text">196418
+</code></pre>
+<p>That is about 600,000 calls, and the whole run takes a few hundredths of a second on the machine used to write this chapter. Do not read that number as a benchmark. It is only meant to show that the machine is not slow enough to be worth worrying about when you write ordinary programs. Chapter 14 has the performance guide.</p>
+<p><strong>Where errors come from.</strong> Most of the runtime errors you have seen so far are thrown by the VM, from inside an instruction: <code>ADD</code> throws a <code>TypeError</code> for an impossible addition, <code>GET_VAR</code> throws a <code>NameError</code> for an unknown name, <code>GET_INDEX</code> throws an <code>IndexError</code>. An error unwinds the frames, looking for a <code>try</code> that will catch it (Chapter 11). If there is none, it reaches the runner, which prints the report and exits with status 1.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 2-8. Compile <code>add.ymm</code> with <code>ymm -c -h</code> and read the <code>.yb</code> file. Find the instruction that reads the loop variable <code>i</code>, and the one that calls <code>add</code>. Which of the two refers to its target by number, and which by name?</p>
+<p>Exercise 2-9. Write a program with two errors: a stray <code>?</code> in one function and a missing parenthesis in another. Run it and confirm that both are reported. Fix one and run again.</p>
+<p>Exercise 2-10. Compile a program that divides by a variable that holds zero with <code>ymm -c</code>, then run the <code>.ymc</code>. In which of the two steps does the error appear? Delete the <code>.ymc</code> afterwards. Then compile <code>add.ymm</code> with <code>-c -h</code>, change one constant index in the <code>.yb</code> file to a number larger than the constant table, and run it. Which stage rejects it, and what does the message say?</p>
+<p>Exercise 2-11. In the listing for <code>main</code>, locate the <code>CONSTANT</code>, <code>BUILD_RANGE</code> and <code>FOR_ITER</code> instructions. Guess from their names what the loop does, then check your guess by changing <code>1..4</code> to <code>1..6</code> and seeing how the constants change.</p>
+<p>Exercise 2-27. Write a program with <code>if x == 3:</code> and a <code>let y = text.upper()</code> that you then use together with <code>text</code>. Run it, read the two <code>suggestion</code> lines, and run <code>ymm fix --dry-run</code> and then <code>ymm fix</code> on it. Use <code>ymm explain</code> with the name of each lint to read its page.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s2_2.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s2_4.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s2_2.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s2_4.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

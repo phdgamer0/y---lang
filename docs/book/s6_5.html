@@ -1,0 +1,486 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>6.5 Dictionaries - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="65-dictionaries"><a class="header" href="#65-dictionaries">6.5 Dictionaries</a></h2>
+<p>A dictionary maps keys to values. You look up a value by its key, add new pairs by assigning to a new key, and walk over the pairs in a loop.</p>
+<h3 id="651-creating-and-reading"><a class="header" href="#651-creating-and-reading">6.5.1 Creating and reading</a></h3>
+<p>A dictionary literal is a comma-separated list of <code>key : value</code> pairs inside braces. Keys can be strings, numbers, booleans or tuples. Reading a key that is not present throws a <code>KeyError</code>; <code>get(key, default)</code> returns the default (or <code>None</code>) instead.</p>
+<pre><code class="language-ymm">define function main(): {
+   let ages = {"ann": 31, "bob": 27}
+   println(ages["ann"], ages["bob"])
+   println(ages.get("cy"), ages.get("cy", 0), ages.get("ann", 0))
+   try: { println(ages["cy"]) } catch KeyError as e do: { println(e.message) }
+   ages["cy"] = 45
+   ages["ann"] = 32
+   println(length(ages), ages["cy"], ages["ann"])
+   println("ann" is in ages, "dan" is in ages)
+}
+</code></pre>
+<pre><code class="language-text">31 27
+None 0 31
+Key not found: cy
+3 45 32
+true false
+</code></pre>
+<p>Assigning to a key that does not exist creates it. Assigning to one that exists replaces its value. There is no way to get an “undefined” element by accident, which is why a plain read of a missing key is an error.</p>
+<h3 id="652-ordering"><a class="header" href="#652-ordering">6.5.2 Ordering</a></h3>
+<p>A dictionary is a hash table. The order in which <code>println</code>, <code>keys()</code> and <code>for</code> show the pairs is decided by the table, not by you. In the next program the pairs were inserted from 1 up, and they come out in a different order.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {}
+   for i in 1...6 do: { d[i * 7] = i }
+   println(d)
+   let names = {}
+   for w in ["pear", "apple", "fig", "kiwi", "plum"] do: { names[w] = length(w) }
+   println(names)
+}
+</code></pre>
+<pre><code class="language-text">{42 : 6, 35 : 5, 28 : 4, 21 : 3, 14 : 2, 7 : 1}
+{"plum" : 4, "kiwi" : 4, "fig" : 3, "apple" : 5, "pear" : 4}
+</code></pre>
+<p>Do not write code that depends on that order. When you need a predictable order, ask for the keys, sort them, and walk the sorted list.</p>
+<pre><code class="language-ymm">define function main(): {
+   let stock = {"pear": 4, "apple": 7, "fig": 2}
+   let ks = stock.keys()
+   ks.sort()
+   for k in ks do: { println(k, stock[k]) }
+}
+</code></pre>
+<pre><code class="language-text">apple 7
+fig 2
+pear 4
+</code></pre>
+<h3 id="653-the-dictionary-methods"><a class="header" href="#653-the-dictionary-methods">6.5.3 The dictionary methods</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Method</th><th>What it does</th><th>Returns</th></tr>
+</thead>
+<tbody>
+<tr><td><code>get(k)</code> / <code>get(k, d)</code></td><td>the value for <code>k</code>, or <code>d</code> (default <code>None</code>) if absent</td><td>the value</td></tr>
+<tr><td><code>get_default(k, d)</code></td><td>the value for <code>k</code>; if absent, <strong>stores</strong> <code>d</code> under <code>k</code> and returns it</td><td>the value</td></tr>
+<tr><td><code>update(other)</code></td><td>copies every pair of <code>other</code> into the dictionary, replacing equal keys</td><td><code>None</code></td></tr>
+<tr><td><code>pop(k)</code></td><td>removes <code>k</code> and returns its value</td><td>the value</td></tr>
+<tr><td><code>pop()</code></td><td>removes an arbitrary pair, returns its value</td><td>the value</td></tr>
+<tr><td><code>keys()</code></td><td>a list of the keys</td><td>list</td></tr>
+<tr><td><code>values()</code></td><td>a list of the values</td><td>list</td></tr>
+<tr><td><code>items()</code></td><td>a list of <code>(key, value)</code> tuples</td><td>list</td></tr>
+<tr><td><code>clear()</code></td><td>removes every pair</td><td><code>None</code></td></tr>
+<tr><td><code>select(f)</code> / <code>reject(f)</code></td><td>the pairs whose key passes / fails the lambda <code>f</code></td><td>dict</td></tr>
+<tr><td><code>partition(f)</code></td><td>both of those at once</td><td>list of two dicts</td></tr>
+<tr><td><code>reserve(n)</code></td><td>pre-allocates room</td><td><code>None</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>get</code> and <code>get_default</code> differ in one crucial way: <code>get</code> only reads, <code>get_default</code> writes when the key is missing. The first lines of the program show the difference through <code>length(d)</code>, which grows after <code>get_default</code> and stays the same after <code>get</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"a": 1, "b": 2}
+   println(d.get_default("c", 3), length(d))
+   println(d.get_default("c", 99), length(d))
+   println(d.get("z", 0), length(d))
+   d.update({"a": 100, "k": 5})
+   println(d["a"], d["k"], length(d))
+   println(d.pop("k"), length(d))
+   println(d.keys().sort(false, false), d.values().sort(false, false))
+   for it in d.items() do: { println(it[0], it[1]) }
+}
+</code></pre>
+<pre><code class="language-text">3 3
+3 3
+0 3
+100 5 4
+5 3
+["a", "b", "c"] [2, 3, 100]
+c 3
+a 100
+b 2
+</code></pre>
+<p><code>pop(k)</code> on a missing key throws a <code>KeyError</code>. <code>pop()</code> with no key removes some pair; use it only to drain a dictionary in no particular order.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"a": 1}
+   try: { d.pop("nope") } catch KeyError as e do: { println(e.message) }
+   println(d.pop())
+   println(d, length(d))
+}
+</code></pre>
+<pre><code class="language-text">Key nope is not in the dictionary
+1
+{:} 0
+</code></pre>
+<p>A dictionary has no <code>remove</code> method, but the <code>delete</code> statement removes a pair by key, with no return value. Deleting a key that is not there throws a <code>KeyError</code>, just as reading it does. Use <code>pop(key)</code> when you want the value that was removed.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"a": 1, "b": 2}
+   delete d["a"]
+   println(d, length(d))
+   try: { delete d["a"] } catch KeyError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">{"b" : 2} 1
+Cannot delete key a: it is not in the dictionary
+</code></pre>
+<p><code>keys()</code>, <code>values()</code> and <code>items()</code> return <strong>lists</strong>, and the lists are copies made when you call them. Changing the list does not change the dictionary, and changing the dictionary afterwards does not change a list you already took.</p>
+<h3 id="654-counting-with-a-dictionary"><a class="header" href="#654-counting-with-a-dictionary">6.5.4 Counting with a dictionary</a></h3>
+<p>The most common dictionary program counts things. The idiom is <code>counts[w] = counts.get(w, 0) + 1</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let counts = {}
+   let text = "the cat and the hat and the bat"
+   for w in text.split() do: {
+      counts[w] = counts.get(w, 0) + 1
+   }
+   let ks = counts.keys()
+   ks.sort()
+   for k in ks do: { println(k, counts[k]) }
+}
+</code></pre>
+<pre><code class="language-text">and 2
+bat 1
+cat 1
+hat 1
+the 3
+</code></pre>
+<h3 id="655-iterating"><a class="header" href="#655-iterating">6.5.5 Iterating</a></h3>
+<p>A plain <code>for</code> over a dictionary gives the keys. With two loop variables you get a key and its value. (Chapter 7 covers the <code>for</code> forms.)</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"x": 10}
+   for k in d do: { println(k) }
+   for k, v in d do: { println(k, v) }
+   let total = 0
+   let prices = {"a": 3, "b": 4, "c": 5}
+   for k, v in prices do: { total += v }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">x
+x 10
+12
+</code></pre>
+<p>If the loop should change the stored values, take the value by reference: <code>for k, @v in d</code> makes <code>v</code> refer to the stored value, so <code>v = v * 2</code> writes back into the dictionary (section 6.13.1). The one-variable form <code>for @v in d</code> is refused with an <code>OwnershipError</code>, because it would be a reference to a key and keys must not change: use <code>for k, @v in d</code>.</p>
+<h3 id="656-nested-dictionaries-and-values-of-any-type"><a class="header" href="#656-nested-dictionaries-and-values-of-any-type">6.5.6 Nested dictionaries and values of any type</a></h3>
+<p>Values can be anything, including lists and other dictionaries. Reading a nested value is a chain of <code>[...]</code>. Assigning through a chain updates the inner container in place.</p>
+<pre><code class="language-ymm">define function main(): {
+   let db = {"users": {"ann": {"age": 31}}}
+   println(db["users"]["ann"]["age"])
+   db["users"]["ann"]["age"] = 32
+   db["users"]["bob"] = {"age": 27}
+   println(db["users"]["bob"]["age"], length(db["users"]))
+   let groups = {"even": [], "odd": []}
+   for n in 1...6 do: {
+      if n % 2 === 0: { groups["even"].append(n) } else: { groups["odd"].append(n) }
+   }
+   println(groups["even"], groups["odd"])
+}
+</code></pre>
+<pre><code class="language-text">31
+27 2
+[2, 4, 6] [1, 3, 5]
+</code></pre>
+<p>Keys of different types can live in one dictionary, and <code>1</code> and <code>true</code> are different keys. A key of type <code>float</code> such as <code>2.5</code> works as well. Lists are accepted by the interpreter as keys, but you should not use them, because a mutable key cannot be found again once it changes. Use a tuple.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
+   println(d[1], d[true], d["s"], d[(1, 2)], d[2.5])
+   println(length(d))
+}
+</code></pre>
+<pre><code class="language-text">int bool string tuple float
+5
+</code></pre>
+<h3 id="657-method-names-and-keys"><a class="header" href="#657-method-names-and-keys">6.5.7 Method names and keys</a></h3>
+<p>If a string key has the same name as a dictionary method, as in <code>{"get": 5}</code>, then <code>d.get(...)</code> calls the method. To read the value, use the index operator <code>d["get"]</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"get": 5, "k": 1}
+   println(d["get"])
+   println(d.get("k"))
+}
+</code></pre>
+<pre><code class="language-text">5
+1
+</code></pre>
+<h3 id="658-more-dictionary-methods"><a class="header" href="#658-more-dictionary-methods">6.5.8 More dictionary methods</a></h3>
+<p>The extended methods follow the convention of section 6.2.11: a method that edits the dictionary says so and returns it, a query returns a new value. <code>has_key</code>, <code>has_value</code>, <code>find_key</code>, <code>key_of_max</code> and <code>key_of_min</code> look things up; <code>sorted_keys</code> and <code>sorted_by_value</code> give ordered lists (the latter as <code>(key, value)</code> tuples), which is the clean way out of the hash order of section 6.5.2; <code>map_values</code>, <code>map_keys</code>, <code>filter_keys</code> and <code>filter_values</code> build new dictionaries; <code>any</code>, <code>all</code> and <code>count</code> take a lambda of <em>two</em> parameters, the key and the value.</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"a": 3, "b": 1, "c": 2}
+   let twice = define lambda function(v): { return v * 2 }
+   let up = define lambda function(k): { return k.upper() }
+   println(d.has_key("a"), d.has_value(2), d.find_key(1), d.key_of_max(), d.key_of_min())
+   println(d.sorted_keys(), d.sorted_keys(true), d.sorted_by_value(), d.sorted_by_value(true))
+   println(d.map_values(twice), d.map_keys(up), d.filter_values(define lambda function(v): { return v &gt; 1 }))
+   println(d.any(define lambda function(k, v): { return v &gt; 2 }), d.all(define lambda function(k, v): { return v &gt; 2 }), d.count(define lambda function(k, v): { return v &gt; 1 }))
+   println(d.invert(), d.to_list(), d.is_empty(), d.copy() === d)
+   println(d)
+}
+</code></pre>
+<pre><code class="language-text">true true b a b
+["a", "b", "c"] ["c", "b", "a"] [("b", 1), ("c", 2), ("a", 3)] [("a", 3), ("c", 2), ("b", 1)]
+{"c" : 4, "b" : 2, "a" : 6} {"B" : 1, "C" : 2, "A" : 3} {"c" : 2, "a" : 3}
+true false 2
+{2 : "c", 1 : "b", 3 : "a"} [("a", 3), ("b", 1), ("c", 2)] false true
+{"a" : 3, "b" : 1, "c" : 2}
+</code></pre>
+<p><code>invert</code> swaps keys and values; when two keys share a value, only one of them survives. <code>to_list</code> returns the <code>(key, value)</code> tuples, like <code>items</code>. The editing methods are <code>merge(other)</code>, which copies every pair of <code>other</code> in (the other side wins on a clash), <code>merge_with(other, f)</code>, which settles a clash with <code>f(old, new)</code>, and <code>get_or_insert(key, value)</code>, the same operation as <code>get_default</code>: it stores the value when the key is missing and returns whatever the key holds.</p>
+<pre><code class="language-ymm">define function main(): {
+   let m = {"a": 1}
+   m.merge({"a": 10, "b": 2})
+   println(m === {"a": 10, "b": 2})
+   m.merge_with({"a": 5}, define lambda function(old, new): { return old + new })
+   println(m["a"])
+   println(m.get_or_insert("z", 0), length(m))
+}
+</code></pre>
+<pre><code class="language-text">true
+15
+0 3
+</code></pre>
+<h3 id="659-common-mistakes"><a class="header" href="#659-common-mistakes">6.5.9 Common mistakes</a></h3>
+<p><strong>Reading a key that may not exist.</strong></p>
+<pre><code class="language-ymm">define function main(): {
+   let counts = {}
+   counts["a"] += 1
+   println(counts)
+}
+</code></pre>
+<pre><code class="language-text">error[E0032 KeyError]: Key not found: a
+ --&gt; e12_mistake_missing.ymm:3:16  in main()
+  |
+3 |    counts["a"] += 1
+  |                ^^
+  = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+</code></pre>
+<p>The fix is <code>counts["a"] = counts.get("a", 0) + 1</code>.</p>
+<p><strong>Relying on iteration order.</strong> If a program prints a dictionary in a fixed order only by luck, it will break the day the table grows. Sort the keys.</p>
+<p><strong>Expecting <code>d.pop()</code> to remove the last inserted pair.</strong> It removes an arbitrary pair; there is no “last”.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 6-16. Count the letters of a string with a dictionary and print the letters in alphabetical order with their counts.</p>
+<p>Exercise 6-17. Write <code>invert(d)</code>, returning a dictionary that maps each value of <code>d</code> to its key. What happens if two keys share a value?</p>
+<p>Exercise 6-18. Use <code>get_default</code> to group a list of words by their first letter, so that <code>groups["b"]</code> is the list of words starting with <code>b</code>. (Remember that <code>get_default</code> stores the default you give it; give it a new empty list each time.)</p>
+<p>Exercise 6-19. Merge two dictionaries with <code>update</code> without changing either original. (Use <code>$</code> to copy first; see Chapter 5.)</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s6_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s6_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s6_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s6_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

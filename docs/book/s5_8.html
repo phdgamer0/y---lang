@@ -1,0 +1,666 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>5.8 Reference parameters - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="58-reference-parameters"><a class="header" href="#58-reference-parameters">5.8 Reference parameters</a></h2>
+<p>A function that needs to change a variable of its caller has two ways to do it. It can return the new value and let the caller store it, or it can receive a reference. The second way is the subject of this section. (Chapter 8, Functions, covers the other parameter forms: defaults, typed, variadic, keyword.)</p>
+<h3 id="581-the-parameter-binds-the-reference"><a class="header" href="#581-the-parameter-binds-the-reference">5.8.1 The parameter binds the reference</a></h3>
+<p>A reference parameter involves <code>@</code> in two places:</p>
+<ul>
+<li>In the <strong>definition</strong>, <code>@</code> before the parameter name declares that the function works through a reference: <code>define function inc(@x)</code>.</li>
+<li>At the <strong>call</strong>, <code>@</code> before the argument hands over the variable itself: <code>inc(@n)</code>.</li>
+</ul>
+<p>When you call a top-level function by its name, the <code>@</code> in the definition is enough. The function binds a reference to whatever place the argument names, whether or not the call repeats the mark.</p>
+<pre><code class="language-ymm">define function inc(@x): { x = x + 1 }
+
+define function main(): {
+   let n = 1
+   inc(@n)
+   inc(n)
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">3
+</code></pre>
+<p>Inside the function, <code>x</code> is a name for the caller’s <code>n</code>. Reading <code>x</code> reads <code>n</code>; assigning to <code>x</code> assigns to <code>n</code>. When the function returns, the name <code>x</code> goes away and <code>n</code> keeps the new value. Both calls above changed <code>n</code>.</p>
+<p>The call-site mark is still allowed, and it can do something the definition does not: it makes a reference even for a parameter that has no <code>@</code>. You can see all four combinations by leaving each mark off in turn:</p>
+<pre><code class="language-ymm">define function marked(@x): { x = x + 1 }
+define function unmarked(x): { x = x + 1 }
+
+define function main(): {
+   let a = 1
+
+   marked(a)
+   println("marked, plain call:     ", a)
+
+   unmarked(a)
+   println("unmarked, plain call:   ", a)
+
+   unmarked(@a)
+   println("unmarked, @ at the call: ", a)
+
+   marked(@a)
+   println("marked, @ at the call:   ", a)
+}
+</code></pre>
+<pre><code class="language-text">marked, plain call:      2
+unmarked, plain call:    2
+unmarked, @ at the call:  3
+marked, @ at the call:    4
+</code></pre>
+<p>Only the <code>unmarked(a)</code> call left <code>a</code> alone: no mark on the parameter and no mark at the call, so the function got a shallow copy. In the other three, <code>x</code> was <code>a</code> itself.</p>
+<p>The argument may be any place: a variable, a list element, a dict entry or an object field. The function gets a reference to that slot.</p>
+<p>The parameter mark reaches only calls of top-level functions by name. A <strong>method</strong> call, or a call through a function stored in a variable, binds a reference only when the call writes <code>@</code>:</p>
+<pre><code class="language-ymm">define function marked(@x): { x = x + 1 }
+
+define class Acct: {
+   #public:
+      define function __construct__(): { let self.balance = 100 }
+      define function adjust(@v, d): { v += d }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let a = Acct()
+   marked(a.balance)
+   println(a.balance)
+
+   a.adjust(a.balance, 5)
+   println(a.balance)
+   a.adjust(@a.balance, 5)
+   println(a.balance)
+
+   let fn = marked
+   let n = 1
+   fn(n)
+   println(n)
+   fn(@n)
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">101
+101
+106
+1
+2
+</code></pre>
+<p>Because of that gap, the habit that serves you best is the one C++ programmers know: say it at both ends. Write <code>@</code> in the definition so the signature tells the truth, and write <code>@</code> at every call so that a reader of <code>main</code> can see which calls may change a variable.</p>
+<h3 id="582-literals-results-and--parameters"><a class="header" href="#582-literals-results-and--parameters">5.8.2 Literals, results and <code>$</code> parameters</a></h3>
+<p>The argument for a reference parameter does not have to be a variable. A value with no name, such as a literal or the result of another call, is bound to a temporary, and the function works on that. The effect on the caller is then nothing, because there is no caller variable:</p>
+<pre><code class="language-ymm">define function inc(@x): { x = x + 1 return x }
+
+define function main(): {
+   let a = 1
+   println(inc(a))
+   println(a)
+   println(inc(5))
+   println(inc(@a))
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">2
+2
+6
+3
+3
+</code></pre>
+<p><code>inc(a)</code> returned 2 and <code>a</code> is now 2. <code>inc(5)</code> returned 6 and changed nothing that you can see. In C++ it would be a compile error to pass a literal to an <code>int &amp;</code> parameter; in y– the program is accepted. Only the call with a place changes anything.</p>
+<p>A parameter written <code>$x</code> asks for a deep copy, and it gets one every time. A call-site <code>@</code> does not override it:</p>
+<pre><code class="language-ymm">define function reset($x): {
+   x = 5
+   println(x)
+}
+
+define function main(): {
+   let a = 1
+   let b = 1
+   reset(a)
+   reset(@b)
+   println(a, b)
+}
+</code></pre>
+<pre><code class="language-text">5
+5
+1 1
+</code></pre>
+<p>Neither call changed its argument. With a <code>$</code> parameter the caller is protected, whatever the call writes. The same is true for containers: a function with a <code>$l</code> parameter can change <code>l</code> all the way down and the caller’s list is untouched (see 5.4.7).</p>
+<h3 id="583-the-classic-swap"><a class="header" href="#583-the-classic-swap">5.8.3 The classic swap</a></h3>
+<p>The standard example for reference parameters is exchanging two values:</p>
+<pre><code class="language-ymm">define function exchange(@a, @b): {
+   let t = a
+   a = b
+   b = t
+}
+
+define function main(): {
+   let x = 1
+   let y = 2
+   exchange(@x, @y)
+   println(x, y)
+
+   let l = [10, 20, 30]
+   exchange(@l[0], @l[2])
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">2 1
+[30, 20, 10]
+</code></pre>
+<p>The second call shows that arguments can be places other than plain variables: a list element works.</p>
+<p>There is also a built-in <code>swap</code>. It is not a function with <code>@</code> parameters that you wrote, so it needs the marks at the call and tells you so when you leave them off:</p>
+<pre><code class="language-ymm">define function main(): {
+   let a = 1
+   let b = 2
+   swap(@a, @b)
+   println(a, b)
+
+   let x = [1]
+   let y = [2, 3]
+   swap(@x, @y)
+   println(x, y)
+
+   swap(a, b)
+}
+</code></pre>
+<pre><code class="language-text">2 1
+[2, 3] [1]
+error[E0017 TypeError]: swap requires references. use swap(@a, @b)
+  --&gt; builtin_swap.ymm:12:4  in main()
+   |
+12 |    swap(a, b)
+   |    ^^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>Containers swap as whole values. The last line is a call without the marks, which <code>swap</code> reports as a <code>TypeError</code>.</p>
+<h3 id="584-references-to-elements-and-fields"><a class="header" href="#584-references-to-elements-and-fields">5.8.4 References to elements and fields</a></h3>
+<p>Any place that <code>@</code> accepts can be an argument. That includes list elements and object fields.</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      define function __construct__(): { let self.balance = 100 }
+      define function adjust(@amount, delta): { amount = amount + delta }
+   #private:
+   #protected:
+}
+
+define function add_ten(@x): { x = x + 10 }
+
+define function main(): {
+   let scores = [1, 2, 3]
+   add_ten(@scores[1])
+   println(scores)
+
+   let acct = Account()
+   add_ten(@acct.balance)
+   println(acct.balance)
+
+   acct.adjust(@acct.balance, -30)
+   println(acct.balance)
+}
+</code></pre>
+<pre><code class="language-text">[1, 12, 3]
+110
+80
+</code></pre>
+<p>A method takes reference parameters too, but remember that for a method the <code>@</code> at the call is what binds the reference (5.8.1). The call <code>acct.adjust(@acct.balance, -30)</code> hands the field itself to the method.</p>
+<h3 id="585-aliasing-two-parameters-one-variable"><a class="header" href="#585-aliasing-two-parameters-one-variable">5.8.5 Aliasing: two parameters, one variable</a></h3>
+<p>Nothing stops you from passing the same variable twice. Both parameters are then names for the same storage, and the function sees its own writes through either name:</p>
+<pre><code class="language-ymm">define function twice(@a, @b): {
+   a = a + 1
+   b = b + 10
+}
+
+define function main(): {
+   let x = 1
+   twice(@x, @x)
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">12
+</code></pre>
+<p>First <code>a = a + 1</code> made <code>x</code> 2, then <code>b = b + 10</code> made it 12. If the function had assumed that <code>a</code> and <code>b</code> are independent, it would have computed the wrong thing. This is the reason that C has <code>restrict</code> and that Rust forbids two mutable borrows of one variable. y– allows the aliasing and leaves the careful reading to you. If a function must not be called with aliased arguments, the simplest defence is to make the function read all of its inputs into local variables before it writes any of them.</p>
+<h3 id="586-containers-through-a-reference"><a class="header" href="#586-containers-through-a-reference">5.8.6 Containers through a reference</a></h3>
+<p>A reference parameter that names a container is the same container as the caller’s. So the function can add to it, remove from it, and even replace everything in it:</p>
+<pre><code class="language-ymm">define function push(@lst, v): { lst.append(v) }
+define function clear_to(@lst, v): {
+   lst = [v]
+   println(lst)
+}
+define function plain_clear_to(lst, v): {
+   lst = [v]
+   println(lst)
+}
+
+define function main(): {
+   let l = []
+   push(@l, 1)
+   push(@l, 2)
+   println(l)
+
+   plain_clear_to(l, 9)
+   println(l)
+
+   clear_to(@l, 9)
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2]
+[9]
+[1, 2]
+[9]
+[9]
+</code></pre>
+<p><code>plain_clear_to</code> assigned its parameter and the caller never knew: the parameter was a private shallow copy. <code>clear_to</code> assigned through a reference, and the caller’s list became <code>[9]</code>. Contrast this with the “pass-by-pointer” style in C, where <code>*lst = ...</code> is needed to do the same, and with Python, where assigning a parameter never affects the caller and the only way to change a caller’s list is to mutate it in place.</p>
+<h3 id="587-references-defaults-and-recursion"><a class="header" href="#587-references-defaults-and-recursion">5.8.7 References, defaults and recursion</a></h3>
+<p>A reference parameter may be followed by parameters with default values (<code>y = 5</code> below). A reference parameter may also be passed along to a recursive call, and each level then writes to the same original:</p>
+<pre><code class="language-ymm">define function add(@x, y = 5): { x = x + y }
+
+define function total(@n, k): {
+   if k === 0: return n
+   n = n + k
+   return total(@n, k - 1)
+}
+
+define function main(): {
+   let a = 1
+   add(@a)
+   println(a)
+   add(@a, 10)
+   println(a)
+
+   let n = 0
+   println(total(@n, 10))
+   println(n)
+}
+</code></pre>
+<pre><code class="language-text">6
+16
+55
+55
+</code></pre>
+<p><code>total</code> adds 10, 9, …, 1 to <code>n</code> through ten nested calls. At the bottom it returns <code>n</code> and the answer, 55, is also what <code>n</code> holds when everything has returned.</p>
+<h3 id="588-references-instead-of-closures"><a class="header" href="#588-references-instead-of-closures">5.8.8 References instead of closures</a></h3>
+<p>Chapter 2 and Chapter 8 explain that nested functions and lambdas cannot see the variables of the function around them. A reference parameter is the tool for sharing a variable with a helper function. The helper is defined at the top level (or anywhere) and receives the variable by reference:</p>
+<pre><code class="language-ymm">define function tick(@c): { c = c + 1 }
+
+define function main(): {
+   let clicks = 0
+   for i in range(0, 5) do: {
+      if i % 2 === 0: tick(@clicks)
+   }
+   println(clicks)
+}
+</code></pre>
+<pre><code class="language-text">3
+</code></pre>
+<p>In a language with closures the helper would “capture” <code>clicks</code>. Here you do the capturing explicitly: the call <code>tick(@clicks)</code> says in the text of the program which variable the helper can change. (<code>tick(clicks)</code> would bind it as well, since <code>tick</code> is a top-level function with an <code>@</code> parameter, but the visible mark is what makes the call readable.)</p>
+<h3 id="589-typed-reference-parameters"><a class="header" href="#589-typed-reference-parameters">5.8.9 Typed reference parameters</a></h3>
+<p>A parameter may carry a type annotation. For an ordinary parameter, the type is checked when the function assigns to it:</p>
+<pre><code class="language-ymm">define function h(x: int()): { x = "s" return x }
+
+define function main(): {
+   println(h(1))
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Cannot change type of locked variable: it holds int(), got string()
+ --&gt; param_typed_value.ymm:1:34  in h()
+  |
+1 | define function h(x: int()): { x = "s" return x }
+  |                                  ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at param_typed_value.ymm:4:12
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>A typed reference parameter checks its type in two places. The argument must have the right type when the reference is bound, and an assignment through the reference must keep the type. Binding first:</p>
+<pre><code class="language-ymm">define function inc(@x: int()): { x = x + 1 }
+
+define function main(): {
+   let n = 1
+   inc(n)
+   println(n)
+
+   let s = "text"
+   try: { inc(s) } catch TypeError as e do: { println(e.message) }
+   println(s)
+}
+</code></pre>
+<pre><code class="language-text">2
+Type mismatch for 'x': expected int(), got string()
+text
+</code></pre>
+<p>The string was refused before the function body ran, and <code>s</code> is unchanged. Now the assignment:</p>
+<pre><code class="language-ymm">define function g(@x: int()): {
+   x = "str"
+   println(x)
+}
+
+define function main(): {
+   let a = 1
+   g(@a)
+   println(a)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Cannot change type of locked variable via reference: it holds int(), got string()
+ --&gt; param_typed_ref.ymm:2:6  in g()
+  |
+2 |    x = "str"
+  |      ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at param_typed_ref.ymm:8:4
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The function tried to turn the caller’s integer into a string and got a <code>TypeError</code> at the assignment; the variable <code>a</code> still holds its integer. The annotation is a promise about the caller’s variable, and the language keeps it.</p>
+<h3 id="5810-value-deep-and-const-parameters"><a class="header" href="#5810-value-deep-and-const-parameters">5.8.10 Value, deep and const parameters</a></h3>
+<p>A parameter list can say how the <em>callee</em> wants to receive each argument:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Parameter</th><th>What the function gets</th><th>Caller’s variable can change?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x</code></td><td>a shallow copy (one level for containers; the same object for instances); a reference if the call wrote <code>@</code></td><td>not at the top level; yes through shared inner values, or fully if the call wrote <code>@</code></td></tr>
+<tr><td><code>$x</code></td><td>always a deep copy, even if the call wrote <code>@</code></td><td>no</td></tr>
+<tr><td><code>@x</code></td><td>a reference (top-level function called by name); for a method or a function value, only if the call wrote <code>@</code></td><td>yes, fully</td></tr>
+<tr><td><code>const x</code></td><td>a read-only value</td><td>no</td></tr>
+<tr><td><code>@const x</code></td><td>a read-only reference</td><td>no</td></tr>
+</tbody>
+</table>
+</div>
+<p>The <code>const</code> forms are explained in 5.10. A short program to compare the first three, on a nested list:</p>
+<pre><code class="language-ymm">define function plain(x): { x.append(0)  x[0].append(1) }
+define function deep($x): { x.append(0)  x[0].append(2) }
+define function ref(@x): { x.append(0)  x[0].append(3) }
+
+define function main(): {
+   let d = [[]]
+   plain(d)
+   println(d)
+   deep(d)
+   println(d)
+   ref(d)
+   println(d)
+}
+</code></pre>
+<pre><code class="language-text">[[1]]
+[[1]]
+[[1, 3], 0]
+</code></pre>
+<p>Read it in order. <code>plain</code> appended <code>0</code> to a private copy of the outer list and <code>1</code> to the shared inner list: the caller sees only the inner change. <code>deep</code> got its own copy of everything, so the caller sees nothing. <code>ref</code> changed both levels. (The function is called <code>ref</code> here as a plain identifier; <code>ref</code> is not a keyword.)</p>
+<h3 id="5811-const-parameters"><a class="header" href="#5811-const-parameters">5.8.11 Const parameters</a></h3>
+<p><code>const x</code> as a parameter gives the function a read-only value. Assigning to it is a <code>ConstError</code>:</p>
+<pre><code class="language-ymm">define function f(const x): {
+   println(x)
+   x = 1
+}
+
+define function main(): {
+   let l = [1]
+   try: { f(l) } catch ConstError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'x' is const and cannot be assigned
+ --&gt; param_const.ymm:3:6
+  |
+3 |    x = 1
+  |      ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: param_const.ymm (1 warning)
+[1]
+Cannot assign to const variable
+</code></pre>
+<p>The compiler sees the assignment to a const name before the program runs and prints the <code>const-reassignment</code> warning with the position of the write. The program still starts, and the write raises the <code>ConstError</code> that the <code>catch</code> handles. Wherever the example is a deliberate mistake, the warning is part of what you see.</p>
+<h3 id="5812-common-mistakes"><a class="header" href="#5812-common-mistakes">5.8.12 Common mistakes</a></h3>
+<p><strong>Mistake: a reference parameter and a function that never writes.</strong> If the function does not assign through the parameter, you do not need <code>@</code>; you pay in confusion for nothing. Use <code>@const</code> (5.10) when the only reason for <code>@</code> is to avoid a copy.</p>
+<p><strong>Mistake: mutating a plain parameter and expecting the caller to see it.</strong> For a container, a method call such as <code>lst.append(v)</code> on a plain parameter mutates the <em>copy</em>. The program below expects <code>l</code> to grow:</p>
+<pre><code class="language-ymm">define function add_item(lst, v): { lst.append(v) }
+
+define function main(): {
+   let l = []
+   add_item(l, 1)
+   println(l)
+}
+</code></pre>
+<pre><code class="language-text">[]
+</code></pre>
+<p>The fix is to declare the parameter <code>@lst</code>, so that the function works on <code>l</code> itself (and to write <code>add_item(@l, 1)</code> at the call, to make that visible), or to return the list and assign it at the call.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 5-22. Write <code>min_max(@lo, @hi, a, b)</code> that stores the smaller of <code>a</code> and <code>b</code> in <code>lo</code> and the larger in <code>hi</code>. Call it with two uninitialised-looking variables (set both to 0 first) and print them.</p>
+<p>Exercise 5-23. Write <code>normalize(@v)</code> that divides every element of a list of numbers by the list’s largest element, in place. Then write a variant <code>normalized(v)</code> that returns a new list and leaves its argument alone. Which of the two needs <code>@</code>? Which needs <code>$</code>, or a new list?</p>
+<p>Exercise 5-24. Predict the output of <code>twice(@x, @x)</code> if the body were <code>b = b + 10</code> followed by <code>a = a + 1</code>. Run it.</p>
+<p>Exercise 5-25. Replace the global <code>counter</code> in 5.6.4 by a local variable in <code>main</code> that is passed by reference to two helper functions.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s5_7.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s5_9.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s5_7.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s5_9.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

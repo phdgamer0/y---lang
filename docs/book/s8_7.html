@@ -1,0 +1,447 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>8.7 Return values - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="87-return-values"><a class="header" href="#87-return-values">8.7 Return values</a></h2>
+<h3 id="871-return"><a class="header" href="#871-return">8.7.1 <code>return</code></a></h3>
+<p><code>return expression</code> leaves the function immediately and gives <code>expression</code> to the caller. Code after it in the same path is never run. A function may have many <code>return</code> statements: the usual pattern is to handle special cases early and finish with the main result.</p>
+<pre><code class="language-ymm">define function find(items, target): {
+   let i = 0
+   for it in items do: {
+      if it === target: { return i }
+      i += 1
+   }
+   return -1
+}
+
+define function main(): {
+   println(find(["a", "b", "c"], "b"))
+   println(find(["a"], "z"))
+}
+</code></pre>
+<pre><code class="language-text">1
+-1
+</code></pre>
+<p>Here <code>return</code> inside the loop leaves both the <code>if</code> and the <code>for</code> and the function. The <code>-1</code> after the loop is reached only when the item is missing, a common way to signal “not found”.</p>
+<p>A function returns one value. There is no <code>return 1, 2</code>:</p>
+<pre><code class="language-ymm">define function two(): { return 1, 2 }
+
+define function main(): {
+   println(two())
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression
+ --&gt; returntwo.ymm:1:34
+  |
+1 | define function two(): { return 1, 2 }
+  |                                  ^ found ','
+
+error: could not compile returntwo.ymm (1 error)
+</code></pre>
+<p>To give back several results, return a tuple (or a list, or a dict) and let the caller pick it apart by index:</p>
+<pre><code class="language-ymm">define function minmax(xs): {
+   let lo = xs[0]
+   let hi = xs[0]
+   for x in xs do: {
+      if x &lt; lo: { lo = x }
+      if x &gt; hi: { hi = x }
+   }
+   return (lo, hi)
+}
+
+define function main(): {
+   let r = minmax([3, 9, 1, 4])
+   println(r)
+   println(r[0], r[1])
+}
+</code></pre>
+<pre><code class="language-text">(1, 9)
+1 9
+</code></pre>
+<p>A tuple is the natural choice for a fixed number of related results, since the caller cannot change its length by mistake. The caller can also write several declarations of one line when the values are written out (<code>let a, b = 1, 2</code>), but that form does not unpack a tuple returned from a call: <code>let lo, hi = minmax(xs)</code> is rejected with “Mismatch in number of variables and values”. Index the result instead.</p>
+<h3 id="872-falling-off-the-end"><a class="header" href="#872-falling-off-the-end">8.7.2 Falling off the end</a></h3>
+<p>If a function reaches its closing brace, or executes a bare <code>return</code>, the caller receives the function’s <strong>default return value</strong>. Unless you say otherwise, that value is <code>None</code>. This was shown in Section 8.1.2. Now we show how to say otherwise.</p>
+<h3 id="873-the---clause"><a class="header" href="#873-the---clause">8.7.3 The <code>-&gt;</code> clause</a></h3>
+<p>After the parameter list you may write <code>-&gt;</code> and a type spec. The spec does two jobs at once:</p>
+<ol>
+<li>It states the type of the value the function returns.</li>
+<li>If the spec carries a value in its parentheses, that value is the default return: the result when the function ends without returning.</li>
+</ol>
+<pre><code class="language-ymm">define function f(x) -&gt; int(5): {
+   if x &gt; 1: { return 9 }
+}
+
+define function g(x) -&gt; string("none"): {
+   if x &gt; 1: { return "big" }
+}
+
+define function flag() -&gt; bool(true): { }
+
+define function main(): {
+   println(f(0), f(3))
+   println(g(0), g(2))
+   println(flag())
+}
+</code></pre>
+<pre><code class="language-text">5 9
+none big
+true
+</code></pre>
+<p><code>f(0)</code> does not reach the <code>return</code>, so it produces the default 5; <code>f(3)</code> returns 9. The same happens with a bare <code>return</code>: it also gives the default.</p>
+<p>This feature is handy for “found/not found” functions where the caller wants a sentinel without writing an explicit <code>return</code> at the end. It is also easy to overuse. A function whose result depends on falling off the end can be harder to read than one with an explicit final <code>return</code>. Use the default return when it makes the function shorter without hiding what it does.</p>
+<p>If the spec has no value in the parentheses, the default stays <code>None</code>, even for container types:</p>
+<pre><code class="language-ymm">define function make_list() -&gt; list(): { }
+define function seeded() -&gt; list([1, 2]): { }
+define function make_dict() -&gt; dict(): { return }
+
+define function main(): {
+   println(make_list(), seeded(), make_dict())
+}
+</code></pre>
+<pre><code class="language-text">None [1, 2] None
+</code></pre>
+<p>Be careful with this one: <code>-&gt; list()</code> does not mean “an empty list unless something else is returned”. It means “a list when something is returned”, and the fallback stays <code>None</code>. If you want an empty list as the fallback, put it in the spec, <code>-&gt; list([])</code>, or say <code>return []</code> explicitly. The default in the parentheses can be any value of that type, as <code>seeded</code> shows.</p>
+<h3 id="874-return-types-are-checked-and-values-are-converted"><a class="header" href="#874-return-types-are-checked-and-values-are-converted">8.7.4 Return types are checked, and values are converted</a></h3>
+<p>When a return type is given, the returned value is checked against it. Scalars are converted when that is possible, and anything else raises a <code>TypeError</code>.</p>
+<pre><code class="language-ymm">define function a() -&gt; int(): { return "s" }
+define function b() -&gt; int(): { return 3.0 }
+define function c() -&gt; float(): { return 3 }
+define function d() -&gt; string(): { return 5 }
+define function e() -&gt; int(): { return "12" }
+define function g() -&gt; bool(): { return 0 }
+
+define function main(): {
+   try: { a() } catch TypeError as err do: { println(err.message) }
+   println(b(), typeof(b()))
+   println(c(), typeof(c()))
+   println(d(), typeof(d()))
+   println(e(), typeof(e()))
+   println(g(), typeof(g()))
+}
+</code></pre>
+<pre><code class="language-text">Return type mismatch in 'a': expected int(), got string()
+3 integer
+3.0 float
+5 string
+12 integer
+false boolean
+</code></pre>
+<p>Read these results as a rule: the return type acts as a cast. A float with no fractional part becomes an int (a fractional float such as <code>2.9</code> is a <code>TypeError</code>), an int becomes a float, a number becomes a string, a string that looks like a number becomes an int, an integer becomes a boolean. Only a value that cannot be converted without loss, such as the string <code>"s"</code> or the float <code>2.9</code> for <code>int()</code>, is an error. Conversions are described in Chapter 4, Variables, Types and Constness.</p>
+<p>Be aware that this conversion means a return type does not prove that the function returned a value of that type; it proves that the result could be made into one. A whole number follows the rules of Section 8.5.2: a function declared <code>-&gt; int()</code> that produces a BigInt raises a <code>TypeError</code>, so a function whose results may outgrow 64 bits is declared <code>-&gt; bigint()</code> or <code>-&gt; int() | bigint()</code>. The message names the function, the expected type and the type found (<code>Return type mismatch in 'fib': expected int(), got bigint()</code>). If you want a hard failure when the types differ, check the type yourself, or use a collection spec, which is checked strictly:</p>
+<pre><code class="language-ymm">define function pick(k) -&gt; list()[int(), string()]|list()[list()[int()]]: {
+   if k === 1: { return [1, "a", 2] }
+   if k === 2: { return [[1, 2], [3]] }
+   return [1.5]
+}
+
+define function main(): {
+   println(pick(1))
+   println(pick(2))
+   try: { pick(3) } catch TypeError as e do: { println(e.message) }
+}
+</code></pre>
+<pre><code class="language-text">[1, "a", 2]
+[[1, 2], [3]]
+Type mismatch for the return value of 'pick': expected list()[int(), string()]|list()[list()[int()]], got list()[float()]
+</code></pre>
+<p>The return spec here is a union of two list types. The third call returns a list of floats, which fits neither, and the <code>TypeError</code> message names the function and says what was expected and what was found.</p>
+<p>A function with <code>-&gt; None</code> has no value to check; it always gives back <code>None</code>.</p>
+<h3 id="875-returning-references-and-constants"><a class="header" href="#875-returning-references-and-constants">8.7.5 Returning references and constants</a></h3>
+<p>You may put <code>@</code> or <code>const</code> in front of the return type.</p>
+<p><code>-&gt; @int()</code> says that the function returns a reference to an existing variable instead of a copy. If the caller stores the result with <code>let</code>, the new variable is bound to the same storage:</p>
+<pre><code class="language-ymm">let store = [10, 20, 30]
+
+define function first() -&gt; @int(): {
+   return @store[0]
+}
+
+define function main(): {
+   let r = first()
+   r = 99
+   println(r)
+   println(store)
+}
+</code></pre>
+<pre><code class="language-text">99
+[99, 20, 30]
+</code></pre>
+<p>Assigning to <code>r</code> changed the global list. This is how a function can hand out write access to an element. It is a sharp tool; the full rules, and what can go wrong, are in Chapter 5.</p>
+<p>A reference may only point at something that outlives the call. Returning a reference to a local variable is refused:</p>
+<pre><code class="language-ymm">define function leak() -&gt; @int(): {
+   let x = 5
+   return @x
+}
+
+define function main(): {
+   try: { leak() } catch OwnershipError as e do: { println(e.message) }
+   leak()
+}
+</code></pre>
+<pre><code class="language-text">Cannot return a reference to a local variable
+error[E0029 OwnershipError]: Cannot return a reference to a local variable
+ --&gt; returnlocal.ymm:3:4  in leak()
+  |
+3 |    return @x
+  |    ^^^^^^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+  = called from:
+      main() at returnlocal.ymm:8:4
+
+Program crashed: error code -3070000, process exit status 1
+</code></pre>
+<p>The first call is caught, and the message says why; the second is not, so you see the full report. <code>x</code> dies when <code>leak</code> ends, so a reference to it would point at nothing.</p>
+<p><code>-&gt; const list()</code> marks the result as constant. Using it directly is checked, but a variable you create from it is a normal copy:</p>
+<pre><code class="language-ymm">let store = [10, 20, 30]
+
+define function whole() -&gt; const list(): {
+   return store
+}
+
+define function main(): {
+   try: { whole().append(1) } catch ConstError as e do: { println(e.message) }
+   let w = whole()
+   w.append(5)
+   println(w, store)
+}
+</code></pre>
+<pre><code class="language-text">Cannot call mutating method 'append' on const object
+[10, 20, 30, 5] [10, 20, 30]
+</code></pre>
+<p><code>whole().append(1)</code> is blocked, but <code>let w = whole()</code> makes a copy for <code>w</code>, and <code>w</code> may be changed freely without touching <code>store</code>.</p>
+<h3 id="876-functions-as-procedures"><a class="header" href="#876-functions-as-procedures">8.7.6 Functions as procedures</a></h3>
+<p>Many functions exist only for their effect: they print, fill a list, or change a global. Such a function should return nothing. Do not return a value just so that the caller has something to ignore, and do not rely on a surprising default value. A function should either compute a value or perform an action, and its name should say which.</p>
+<p>A good habit is to name functions after what they produce (<code>area</code>, <code>find_index</code>) when they return a value, and after what they do (<code>print_report</code>, <code>fill_board</code>) when they do not.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 8-22. Write <code>safe_divide(a, b) -&gt; float(0)</code> that returns <code>a / b</code>, except when <code>b</code> is zero, in which case it falls off the end and the default 0.0 is returned. Test with <code>b = 0</code>. Then rewrite it with an explicit <code>return</code> and decide which version you prefer.</p>
+<p>Exercise 8-23. Write <code>parse_digit(s) -&gt; int()</code> that returns <code>s</code> as an integer. Call it with <code>"7"</code>, <code>"x"</code> and <code>"7.9"</code> and see which calls fail. What does the conversion do to the third?</p>
+<p>Exercise 8-24. Write <code>stats(xs)</code> that returns a tuple <code>(count, total, mean)</code>. Print each element in <code>main</code>.</p>
+<p>Exercise 8-25. Write a function with the return spec <code>list()[int()]</code> that sometimes returns a list of strings. Catch the error and print its message.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s8_6.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s8_8.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s8_6.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s8_8.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

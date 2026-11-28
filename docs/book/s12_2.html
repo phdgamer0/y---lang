@@ -1,0 +1,608 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>12.2 Anatomy of a message - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="122-anatomy-of-a-message"><a class="header" href="#122-anatomy-of-a-message">12.2 Anatomy of a message</a></h2>
+<p>Every diagnostic, whether it is a syntax error, a lint, or a runtime crash, has the same layout. Learn it once and you can read all of them. Here is a runtime error with every part present.</p>
+<pre><code class="language-ymm">define function inner(n): {
+   return 10 / n
+}
+define function middle(n): {
+   return inner(n - 1) + 1
+}
+define function outer(): {
+   return middle(1)
+}
+define function main(): {
+   println("start")
+   println(outer())
+}
+</code></pre>
+<pre><code class="language-text">start
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; a04.ymm:2:14  in inner()
+  |
+2 |    return 10 / n
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at a04.ymm:5:11
+      outer() at a04.ymm:8:11
+      main() at a04.ymm:12:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The report has these parts, from top to bottom.</p>
+<p><strong>The header line.</strong> <code>error[E0050 DivisionByZeroError]: Division by zero</code>. The first word is the <em>severity</em>: <code>error</code> or <code>warning</code>. The text in brackets is the <em>code</em> followed by the <em>kind</em>. The code (<code>E0050</code>) is a stable identifier: <code>E</code> and four digits for an error class, <code>W</code> and four digits for a lint (<code>W0001 unused-variable</code>). The kind is the error class for runtime and syntax errors (<code>DivisionByZeroError</code>, <code>SyntaxError</code>) or the lint’s name for warnings. Two exceptions have no code: an error class that you wrote yourself (<code>error[MyError]: ...</code>), and the two lints that are errors, <code>duplicate-definition</code> for a function and <code>nested-function-clash</code> (<code>error[duplicate-definition]: ...</code>). After the colon is the <em>title</em>, a one-line description of what happened. An error class that you define yourself has no code, so its header is <code>error[MyError]: ...</code> (Chapter 11 shows how to define one).</p>
+<p>The code is what you search for and what you give to <code>ymm explain</code> (section 12.2.4). It is not the same number as the <em>error code</em> in the note and in the <code>Program crashed</code> line, which is the class’s numeric code (<code>-3400100</code>, section 12.1.2).</p>
+<p>How <code>ymm</code> decides the severity is simple: an error whose class is <code>Warning</code>, or inherits from it (<code>RuntimeWarning</code>, <code>DeprecationWarning</code>, or a class of your own that inherits <code>Warning</code>), is shown as a warning, and every other error is shown as an error. Lint kinds such as <code>unused-variable</code> are warnings because the linter creates them as warnings. Three of them are errors instead (<code>duplicate-definition</code> for functions, <code>nested-function-clash</code>, and the other compile-time checks of 12.1.1).</p>
+<p><strong>The location line.</strong> <code> --&gt; a04.ymm:2:14  in inner()</code>. This is <code>file:line:column</code>, with a line number counted from 1 and a column counted from 1. The text <code>in inner()</code> names the function that was running when the error happened. An error in the initialiser of a global <code>let</code> happens outside any function, so no <code>in ...</code> part is shown on the location line, and a call chain that starts there is traced back to <code>&lt;top level&gt;</code>. When the column is not known, the location is just <code>file:line</code>, with no second colon. When even the line is not known, only the file name is shown.</p>
+<p><strong>The source excerpt.</strong> <code>ymm</code> shows the line the error is on, a gutter on the left that holds the line number, and a line of <code>^</code> characters underneath it. The carets mark the part of the line the message is about. The width of the gutter adapts to the line number: for line 2 the gutter is one digit wide, for line 12 it is two digits, so the bars always line up.</p>
+<p>The underline is chosen carefully. If the position falls inside a word (an identifier or a keyword), the underline starts at the beginning of that word and covers all of it. If it falls on the opening quote of a string, the underline covers the whole string, quotes included. In every other case it is one character wide. Some messages also put a short <em>label</em> after the carets (<code>found 'let'</code>, <code>not found in this scope</code>).</p>
+<p><strong>Notes.</strong> A line that starts with <code>= note:</code> adds information. For a runtime error the first note always says which error class this is, what its code is, and what it means in a few words (<code>DivisionByZeroError (code -3400100): a number was divided by zero</code>). If the error is a class you wrote yourself, the note shows its ancestry instead: <code>ConfigError (code 42) inherits AppError -&gt; Error</code>.</p>
+<p><strong>Help.</strong> A line that starts with <code>= help:</code> is a hint about what is wrong or what to try. Not every message has one. The syntax errors have help when the parser can say exactly what to add, and the lints have help as a rule.</p>
+<p><strong>Suggestion.</strong> When <code>ymm</code> knows the exact correction, it adds a line that starts with <code>= suggestion:</code>, and under it the corrected source line. The corrected line is printed with a <code>~</code> in the gutter instead of the <code>|</code>, and with the line number in front, so you can compare it with the excerpt above it:</p>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'total' is never read
+ --&gt; a03.ymm:2:8
+  |
+2 |    let total = 5
+  |        ^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_total`
+2 ~    let _total = 5
+</code></pre>
+<p>A suggestion is a machine-checked edit, not a guess about your intent: <code>ymm fix</code> (section 12.2.5) applies exactly these corrections to the file. A <code>help</code> line is advice for a person; a <code>suggestion</code> line is advice that a program can follow.</p>
+<p><strong>The trace.</strong> <code>= called from:</code> lists the functions that were calling each other when the error occurred, innermost first. In the example, the crash happened in <code>inner()</code>, which was called from line 5 of <code>middle()</code>, which was called from line 8 of <code>outer()</code>, which was called from line 12 of <code>main()</code>. Each entry shows the line of the <em>call</em>, not the line of the function. The trace is the answer to “how did the program get here?”</p>
+<p><strong>A blank line</strong> ends every report, and for runtime errors the runner then prints the <code>Program crashed</code> line.</p>
+<h3 id="1221-what-the-columns-mean"><a class="header" href="#1221-what-the-columns-mean">12.2.1 What the columns mean</a></h3>
+<p>The column of an error is the position of the token the parser or the virtual machine was looking at. For a lint, the column is where its underline starts (<code>let total = 5</code> is reported at the column of <code>total</code>). For most runtime errors this is a useful place, but it is not always the start of the expression. In the division example earlier, the caret sits under the <code>/</code> operator, because that operator is what failed:</p>
+<pre><code class="language-ymm">define function main(): {
+   let zero = 0
+   println(1 / zero)
+}
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; a02.ymm:3:14  in main()
+  |
+3 |    println(1 / zero)
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>For a failed index (<code>nums[10]</code>), the caret sits under the <code>[</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+   let nums = [1, 2, 3]
+   println(nums[10])
+}
+</code></pre>
+<pre><code class="language-text">error[E0031 IndexError]: List index out of range
+ --&gt; a01.ymm:3:16  in main()
+  |
+3 |    println(nums[10])
+  |                ^
+  = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+</code></pre>
+<p>Pay attention to the position of the caret. It points at the operation that failed, and in a long line with several operations that is exactly the information you need. If the line is <code>println(a / b + c / d)</code> and the caret is under the second <code>/</code>, you know it was <code>d</code> that was zero.</p>
+<p>A tab character in a source line is shown as a single space in the excerpt, and counted as one column. That keeps the underline aligned whatever your terminal’s tab width is. Here is a syntax error on a line indented with a tab:</p>
+<pre><code class="language-ymm">define function main(): {
+	let x = 1 +
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '+'
+ --&gt; tab.ymm:2:13
+  |
+2 |  let x = 1 +
+  |             ^
+
+error: could not compile tab.ymm (1 error)
+</code></pre>
+<p>The caret is under the end of <code>+</code>, one column to the right of it. Notice that the line is shown with one space where the tab was.</p>
+<p>Windows line endings (<code>\r\n</code>) are handled: the carriage return is removed from the excerpt, so a CRLF file produces the same report as an LF file.</p>
+<h3 id="1222-reports-with-no-source-line"><a class="header" href="#1222-reports-with-no-source-line">12.2.2 Reports with no source line</a></h3>
+<p>Sometimes there is nothing to excerpt, or the excerpt is a different line from the one you expect. Four cases happen in practice.</p>
+<p><em>The line is past the end of the file.</em> When a block is never closed, the parser reaches the end of the file and complains there. The report points just after the last character of the file, and the excerpt shows the last line of the file, with the caret one column past its end. The <code>note</code> tells you where the block started.</p>
+<pre><code class="language-ymm">define function main(): {
+   let x = 5
+   if x &gt; 3: {
+      println("big")
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected '}' to close block
+ --&gt; e02.ymm:5:2
+  |
+5 | }
+  |  ^ found end of file
+  = note: the block was opened at line 1, column 25
+
+error: could not compile e02.ymm (1 error)
+</code></pre>
+<p>The location says <code>5:2</code>: line 5 is the last line of the file, and column 2 is the position after its only character, <code>}</code>. The caret says <code>found end of file</code>. The note is the useful part: the block was opened at line 1, column 25, which is the <code>{</code> at the end of <code>define function main(): {</code>. When you meet this error, look at the note and then check your braces from that line down.</p>
+<p><em>The file has no lines at all.</em> An empty file has nothing to excerpt, and the lint that reports the missing <code>main()</code> (section 12.4.10) has to point somewhere:</p>
+<pre><code class="language-bash">: &gt; empty.ymm; ymm empty.ymm; rm empty.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0012 missing-main]: this program has no main() function
+ --&gt; empty.ymm:1:1
+  = help: the program runs `define function main(): { ... }`; without it only the top-level declarations are executed
+
+warning: empty.ymm (1 warning)
+</code></pre>
+<p>The location is line 1, column 1, and the line is not shown because the file has none.</p>
+<p><em>The code is compiled, and the source is unavailable or has changed.</em> A <code>.ymc</code> or <code>.yb</code> file remembers the file name, line, column and trace of every instruction, and it also remembers a fingerprint of the source file it came from. When you run the compiled file, <code>ymm</code> looks for the source file next to the name it remembers. If the file is there and unchanged, the report quotes the source line exactly as if you had run the source:</p>
+<pre><code class="language-bash">ymm -c a04.ymm
+</code></pre>
+<pre><code class="language-text">Successfully compiled to a04.ymc
+</code></pre>
+<pre><code class="language-bash">ymm a04.ymc
+</code></pre>
+<pre><code class="language-text">start
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; a04.ymm:2:14  in inner()
+  |
+2 |    return 10 / n
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at a04.ymm:5:11
+      outer() at a04.ymm:8:11
+      main() at a04.ymm:12:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>If the source file has been edited since the compile, or has been moved or deleted, the line numbers could point at the wrong text, so <code>ymm</code> quotes nothing. You still get the file name, line, column and trace. The next commands copy the program, compile it, add a line at the top of the copy, and run the old bytecode:</p>
+<pre><code class="language-bash">rm -rf cdir2; mkdir cdir2; cp a04.ymm cdir2/; cd cdir2; ymm -c a04.ymm; sed -i '1i ~ a new first line' a04.ymm; ymm a04.ymc; cd ..; rm -rf cdir2
+</code></pre>
+<pre><code class="language-text">Successfully compiled to a04.ymc
+start
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; a04.ymm:2:14  in inner()
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at a04.ymm:5:11
+      outer() at a04.ymm:8:11
+      main() at a04.ymm:12:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>Compare the two reports: the same lines, the same trace, minus the source lines and underline. The message cannot be wrong about the text because it says nothing about the text. Recompile after you edit.</p>
+<p><em>The position is unknown.</em> Some runtime errors report only a line, not a column, and some only the file. A missing dictionary key and a failed <code>int()</code> conversion are examples:</p>
+<pre><code class="language-ymm">define function main(): {
+   let d = {"a": 1}
+   println(d["b"])
+}
+</code></pre>
+<pre><code class="language-text">error[E0032 KeyError]: Key not found: b
+ --&gt; v06.ymm:3:13  in main()
+  |
+3 |    println(d["b"])
+  |             ^
+  = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+</code></pre>
+<p>The caret is placed under the start of the expression that failed (here the <code>d</code> of <code>d["b"]</code>), and the location has no <code>in</code> part naming a call. Some other errors have no column at all; treat the line as the place to look.</p>
+<h3 id="1223-several-problems-one-report"><a class="header" href="#1223-several-problems-one-report">12.2.3 Several problems, one report</a></h3>
+<p>A single run can print many reports. They are sorted by line, regardless of which phase found them. Reports on the same line keep the order in which they were found, not the order of their columns. A lint on line 4 and a syntax error on line 9 would appear in that order. (This only matters when more than one kind can occur together, for example in <code>-c</code> mode, section 12.7.)</p>
+<p>The reports end with a <em>summary line</em>. It counts errors and warnings:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Summary</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>warning: file (3 warnings)</code></td><td>the file parsed and has 3 lints; the program then runs</td></tr>
+<tr><td><code>error: could not compile file (5 errors)</code></td><td>syntax or compile errors; nothing ran</td></tr>
+<tr><td><code>error: could not compile file (1 error, 4 warnings)</code></td><td>compile errors plus lints (<code>-c</code> mode)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The words are singular when the count is 1: <code>(1 warning)</code>, <code>(1 error)</code>.</p>
+<h3 id="1224-codes-and-ymm-explain"><a class="header" href="#1224-codes-and-ymm-explain">12.2.4 Codes and <code>ymm explain</code></a></h3>
+<p>Every error class and every lint has a code, and <code>ymm explain</code> prints a page about one of them. Without an argument it lists them all: the 65 error classes (<code>E0001</code> to <code>E0065</code>) first, then the 43 lints (<code>W0001</code> to <code>W0043</code>). The first lines of the list are:</p>
+<pre><code class="language-text">Errors:
+  E0001  Error: the root of every error
+  E0002  InternalError: a bug inside ymm itself
+  E0003  ControlFlowError: break/continue/return used where it cannot apply
+  E0004  ReturnSignal: internal: carries a return value
+  E0005  BreakSignal: internal: carries a break
+  E0006  ContinueSignal: internal: carries a continue
+  E0007  ParseError: the source text could not be read as a program
+  E0008  SyntaxError: the program breaks a grammar rule
+  E0009  IndentationError: inconsistent indentation
+  E0010  UnexpectedTokenError: a token appeared where it cannot
+  E0011  UnterminatedLiteralError: a string or comment was never closed
+</code></pre>
+<p>The argument may be the code (<code>E0013</code>, in either case, or <code>W1</code> for <code>W0001</code>), the name of an error class (<code>NameError</code>), the numeric code of an error class (<code>-3010000</code>), or the name of a lint (<code>unused-variable</code>). The page says what the error or lint means, shows a small program that triggers it, shows the message <code>ymm</code> prints for it, and shows how to fix the program. Here is the page of an error class:</p>
+<pre><code class="language-bash">ymm explain E0013
+</code></pre>
+<pre><code class="language-text">E0013: NameError
+Error type, numeric code -3010000, inherits RuntimeError -&gt; Error
+In short: a name is not defined.
+
+NameError means the program used a name that nothing defines in the current scope: a
+variable that was never declared with `let`, a misspelling, or a local of another
+function. ymm usually warns about this before running (lint undefined-name) and suggests
+the closest known name.
+
+Example:
+    define function main(): {
+        let total = 1
+        println(totl)
+    }
+
+ymm says: Undefined variable 'totl'
+
+How to fix:
+Fix the spelling or declare the name first. Functions do not see the locals of the
+function that called them; pass the value as an argument.
+    define function main(): {
+        let total = 1
+        println(total)
+    }
+
+To catch it: try: { ... } catch NameError as e do: { ... }
+Also caught by: RuntimeError, Error.
+</code></pre>
+<p>A lint has the same layout, with the false alarms that the lint is known for:</p>
+<pre><code class="language-bash">ymm explain W0022
+</code></pre>
+<pre><code class="language-text">W0022: inplace-result
+Warning (lint)
+In short: the result of an in-place method is stored, but the receiver changed too.
+
+Collection and string methods change the receiver IN PLACE and return it. So in `let t =
+s.upper()` the variable `s` becomes upper case too, and `t` is the same string, not a
+copy. The lint fires when the result of such a method is stored while the receiver is a
+plain variable.
+
+Example:
+    define function main(): {
+        let s = "abc"
+        let t = s.upper()
+        println(s)
+        println(t)
+    }
+
+ymm says: 'upper' also changes 's' itself
+
+How to fix:
+Work on a copy: `$` makes a deep copy. `ymm fix file.ymm` inserts it. The copy has to be
+parenthesised before a method call:
+    define function main(): {
+        let s = "abc"
+        let t = ($s).upper()
+        println(s)
+        println(t)
+    }
+
+False alarm: When you want `s` to change, call the method as a statement (`s.upper()`)
+and do not store the result.
+</code></pre>
+<p>A name that matches nothing is not an error you have to puzzle over: <code>ymm explain</code> says so, offers the closest name when there is one, and exits with status 1. Case matters for names (<code>NameError</code>, not <code>nameerror</code>):</p>
+<pre><code class="language-bash">ymm explain nameerror; echo "status $?"
+</code></pre>
+<pre><code class="language-text">ymm explain: 'nameerror' is not an error code, an error type or a lint (did you mean 'NameError'?)
+Run `ymm explain` to list them all.
+status 1
+</code></pre>
+<p>The pages are written for the reader who has just seen the message in a header and wants the longer answer. The book describes the same behaviour in the rest of this chapter, but the pages are always at your fingertips.</p>
+<h3 id="1225-suggestions-and-ymm-fix"><a class="header" href="#1225-suggestions-and-ymm-fix">12.2.5 Suggestions and <code>ymm fix</code></a></h3>
+<p><code>ymm fix file.ymm</code> reads the file, collects the suggestions of every diagnostic that has one, applies them, and writes the file back. <code>ymm fix --dry-run file.ymm</code> prints what it would change and leaves the file alone. This program has four problems that carry a suggestion:</p>
+<pre><code class="language-ymm">define function main(): {
+   let total = 5
+   let name = "ann"
+   let loud = name.upper()
+   if total == 5: { println(loud, name) }
+   println(f"done")
+   println(totl)
+}
+</code></pre>
+<p>The dry run shows each fix as the line number, the lint, the suggestion, and the old and new line:</p>
+<pre><code class="language-bash">cp orig.ymm fx1.ymm; ymm fix --dry-run fx1.ymm; cmp orig.ymm fx1.ymm &amp;&amp; echo "file unchanged"
+</code></pre>
+<pre><code class="language-text">fx1.ymm:4: inplace-result: work on a copy: `($name).upper(...)`
+  -    let loud = name.upper()
+  +    let loud = ($name).upper()
+fx1.ymm:5: truthiness-comparison: compare the values with `===`
+  -    if total == 5: { println(loud, name) }
+  +    if total === 5: { println(loud, name) }
+fx1.ymm:6: useless-fstring: remove the `f` prefix
+  -    println(f"done")
+  +    println("done")
+fx1.ymm:7: undefined-name: rename it to `total`
+  -    println(totl)
+  +    println(total)
+fx1.ymm: 4 fixes available (dry run: the file is unchanged)
+file unchanged
+</code></pre>
+<p>Without <code>--dry-run</code>, the same fixes are written to the file. The file is then clean, and running it gives the output the program always meant to give:</p>
+<pre><code class="language-bash">ymm fix fx1.ymm; cat fx1.ymm; ymm fx1.ymm
+</code></pre>
+<pre><code class="language-text">fx1.ymm:4: inplace-result: work on a copy: `($name).upper(...)`
+  -    let loud = name.upper()
+  +    let loud = ($name).upper()
+fx1.ymm:5: truthiness-comparison: compare the values with `===`
+  -    if total == 5: { println(loud, name) }
+  +    if total === 5: { println(loud, name) }
+fx1.ymm:6: useless-fstring: remove the `f` prefix
+  -    println(f"done")
+  +    println("done")
+fx1.ymm:7: undefined-name: rename it to `total`
+  -    println(totl)
+  +    println(total)
+fx1.ymm: applied 4 fixes
+define function main(): {
+   let total = 5
+   let name = "ann"
+   let loud = ($name).upper()
+   if total === 5: { println(loud, name) }
+   println("done")
+   println(total)
+}
+ANN ann
+done
+5
+</code></pre>
+<p>Notice what the fixes did. <code>loud = name.upper()</code> became <code>($name).upper()</code>, a deep copy that leaves <code>name</code> alone (the <code>inplace-result</code> lint, 12.4.18). <code>==</code> became <code>===</code> (12.4.17), the <code>f</code> prefix of an f-string without fields was dropped, and the misspelt <code>totl</code> became <code>total</code>. The fix for <code>unused-variable</code> renames the variable to <code>_name</code>, which silences the lint but does not remove the variable; deleting a variable is for you to decide.</p>
+<p><code>fix</code> also repairs the syntax errors that come with a suggestion. The one you will meet most is the missing colon (12.3.4). The next commands apply it to a copy of <code>x02.ymm</code>, which has two missing colons and a missing <code>do</code>; the missing <code>do</code> has no suggestion, so one error is left for you:</p>
+<pre><code class="language-bash">cp ../x02.ymm xx.ymm; ymm fix xx.ymm; ymm xx.ymm 2&gt;&amp;1 | head -3; rm xx.ymm
+</code></pre>
+<pre><code class="language-text">xx.ymm:3: SyntaxError: add the missing ':'
+  -    if x &gt; 1 {
+  +    if x &gt; 1: {
+xx.ymm:8: SyntaxError: add the missing ':'
+  -    } else {
+  +    } else: {
+xx.ymm: applied 2 fixes
+xx.ymm: 1 syntax error left to fix by hand (run `ymm xx.ymm` to see them)
+error[E0008 SyntaxError]: Expected 'do'
+  --&gt; xx.ymm:11:20
+   |
+</code></pre>
+<p>Two more limits are worth knowing. <code>fix</code> only applies suggestions, so it says how many syntax errors are left and tells you to run the file to see them. And a file with nothing to fix is left untouched, and an unreadable file is a fatal error:</p>
+<pre><code class="language-bash">ymm fix clean.ymm; ymm fix ../e07b.ymm; ymm fix nofile.ymm; echo "status $?"
+</code></pre>
+<pre><code class="language-text">clean.ymm: nothing to fix
+e07b.ymm: nothing to fix
+e07b.ymm: 2 syntax errors left to fix by hand (run `ymm e07b.ymm` to see them)
+FATAL ERROR: ymm fix needs a readable .ymm source file, got 'nofile.ymm'
+status 1
+</code></pre>
+<p>Run <code>ymm fix --dry-run</code> first on a file you have not looked at for a while, and keep the file in version control: <code>fix</code> rewrites it in place and keeps no backup.</p>
+<h3 id="exercises-for-122"><a class="header" href="#exercises-for-122">Exercises for 12.2</a></h3>
+<p>Exercise 12-4. Write a function <code>a</code> that calls <code>b</code>, which calls <code>c</code>, which divides by zero. Predict the trace before you run it. Does the first entry in <code>called from</code> point at the division or at a call?</p>
+<p>Exercise 12-5. Make a runtime error on a line with two divisions, <code>println(10 / 2 + 5 / 0)</code>. Where is the caret?</p>
+<p>Exercise 12-6. Open a file with a block that you never close. Which line does <code>ymm</code> report? Which line does the <code>note</code> mention? Which is more useful?</p>
+<p>Exercise 12-7. Run <code>ymm explain</code> for the code of the error you get when you call an undefined function, then for the name of a lint that you have just triggered. Compare the page with the message that <code>ymm</code> printed.</p>
+<p>Exercise 12-8. Write a program with an unused variable, a <code>==</code> against a literal and an f-string without a field. Run <code>ymm fix --dry-run</code> on it, then <code>ymm fix</code>, and compare the file with the original. Which of the three fixes changes what the program does?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s12_1.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s12_3.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s12_1.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s12_3.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,1522 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>15.5 A tour of the instruction set - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="155-a-tour-of-the-instruction-set"><a class="header" href="#155-a-tour-of-the-instruction-set">15.5 A tour of the instruction set</a></h2>
+<p>The VM has 141 opcodes. That sounds like a great many, but they fall into a dozen groups, and most programs use fewer than forty of them. This section goes through the groups one by one, with listings that the compiler really produced. Section 15.6 then gives the complete table with every operand and stack effect, so you can look up anything you meet. Throughout, a stack is written with its top on the right, and <code>[a b -&gt; c]</code> means “pops <code>b</code> (the top) and <code>a</code>, pushes <code>c</code>”.</p>
+<h3 id="1551-constants-and-stack-housekeeping"><a class="header" href="#1551-constants-and-stack-housekeeping">15.5.1 Constants and stack housekeeping</a></h3>
+<p><code>CONSTANT k</code> pushes constant number <code>k</code> of the current chunk. <code>CONSTANT_LONG hi lo</code> does the same with a 2-byte index, for chunks with more than 256 constants. The compiler switches to the long form on its own, as the next program shows. It adds 300 numbers one after another, each a separate constant, inside a function that needs no name lookup beyond its first 256 constants (the reason for that care is explained at the end of section 15.11).</p>
+<pre><code class="language-bash">ymm t_many.ymm
+ymm -c -h t_many.ymm
+grep -c CONSTANT_LONG t_many.yb
+ymm t_many.yb
+</code></pre>
+<pre><code class="language-text">344850
+Successfully compiled to t_many.yb
+45
+344850
+</code></pre>
+<p>Here are the last short instruction and the first long ones in the file, taken from the listing of <code>sumall</code>.</p>
+<pre><code class="language-text">1775  CONSTANT 254 @256:14
+1777  IADD @256:11
+1778  SET_LOCAL_POP 0 @256:11
+1780  GET_LOCAL 0 @257:11
+1782  CONSTANT 255 @257:14
+1784  IADD @257:11
+1785  SET_LOCAL_POP 0 @257:11
+1787  GET_LOCAL 0 @258:11
+1789  CONSTANT_LONG 1 0 @258:14
+1792  IADD @258:11
+1793  SET_LOCAL_POP 0 @258:11
+1795  GET_LOCAL 0 @259:11
+1797  CONSTANT_LONG 1 1 @259:14
+1800  IADD @259:11
+1801  SET_LOCAL_POP 0 @259:11
+1803  GET_LOCAL 0 @260:11
+1805  CONSTANT_LONG 1 2 @260:14
+</code></pre>
+<p>Constant 255 is the last that fits in a byte (<code>CONSTANT 255</code>). Constant 256 is the first that does not, and it is written <code>CONSTANT_LONG 1 0</code>, which is 1 × 256 + 0. Constant 257 is <code>CONSTANT_LONG 1 1</code>, and so on. The long form is one byte longer, so the addresses grow by 3 instead of 2. A compiled <code>.yb</code> is runnable as it is: the last command above ran the compiled listing and printed the same sum as the source.</p>
+<p>Four instructions push a fixed value and need no constant: <code>TRUE</code>, <code>FALSE</code>, <code>NONE</code> and <code>NOTYPE</code>. <code>NOTYPE</code> pushes the “no value” marker. The compiler ends every function with <code>NOTYPE</code> and <code>RETURN</code>.</p>
+<p><code>POP</code> discards the top value. <code>DUP</code> copies it (<code>[a -&gt; a a]</code>) and <code>DUP_2</code> copies the top two (<code>[a b -&gt; a b a b]</code>). <code>DUP</code> shows up in postfix increments and in <code>p.hits += 1</code>, where the object has to be used twice, once to read the field and once to store it back (the listing is in 15.5.8). <code>DUP_2</code> shows up in <code>xs[i] += v</code> (the listing is in 15.5.11).</p>
+<h3 id="1552-locals-and-globals"><a class="header" href="#1552-locals-and-globals">15.5.2 Locals and globals</a></h3>
+<p>The local-variable instructions all carry a slot number, a position in the current frame.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Stack effect</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>GET_LOCAL s</code></td><td><code>[ -&gt; v]</code></td><td>push a copy of the value in slot <code>s</code> (if the slot holds a reference, the value it refers to)</td></tr>
+<tr><td><code>SET_LOCAL s</code></td><td><code>[v -&gt; v]</code></td><td>store the top into slot <code>s</code>; the value stays on the stack</td></tr>
+<tr><td><code>SET_LOCAL_POP s</code></td><td><code>[v -&gt; ]</code></td><td>store the top into slot <code>s</code> and pop it</td></tr>
+<tr><td><code>INC_LOCAL s</code></td><td><code>[ ]</code></td><td>add 1 to slot <code>s</code> in place (with a following <code>SET_LOCAL_POP s</code>, see 15.5.11)</td></tr>
+</tbody>
+</table>
+</div>
+<p>The compiler uses <code>SET_LOCAL_POP</code> for an assignment used as a statement and <code>SET_LOCAL</code> when the assigned value is also an expression’s result. The statement <code>let old = n++</code> is an example of the second kind, because the new value of <code>n</code> is stored while the old one is still needed.</p>
+<p>The global instructions carry the index of a name constant.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Stack effect</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>GET_VAR n</code></td><td><code>[ -&gt; v]</code></td><td>push the global named by constant <code>n</code></td></tr>
+<tr><td><code>SET_VAR n</code></td><td><code>[v -&gt; v]</code></td><td>assign to an existing global; <code>NameError</code> if it does not exist</td></tr>
+<tr><td><code>DEFINE_VAR n flags</code></td><td><code>[v -&gt; ]</code></td><td>create the global named by constant <code>n</code> with the top as its value</td></tr>
+</tbody>
+</table>
+</div>
+<p>The second operand of <code>DEFINE_VAR</code> is a set of flags: bit 0 (value 1) makes the variable <code>const</code>, bit 1 (value 2) locks its type, as <code>:=</code> does. The main chunk of the next program defines a variable, a const, a reference and a class. Read the <code>DEFINE_VAR</code> lines.</p>
+<pre><code class="language-ymm">let counter = 10
+let const LIMIT = 3
+let alias = @counter
+
+define class P: {
+    #public:
+        define function __construct__(): {
+            let self.hits = 0
+        }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    counter += 1
+    alias += 1
+    let p = P()
+    p.hits += 1
+    p.hits++
+    let xs = [1, 2]
+    xs[1]++
+    let n = 5
+    let old = n++
+    println(counter, LIMIT, p.hits, xs, old, n)
+}
+</code></pre>
+<pre><code class="language-bash">ymm glob.ymm
+ymm -c -h glob.ymm
+</code></pre>
+<pre><code class="language-text">12 3 2 [1, 3] 5 6
+Successfully compiled to glob.yb
+</code></pre>
+<pre><code class="language-text">.const
+0 : INT 10
+1 : STR "counter"
+2 : INT 3
+3 : STR "LIMIT"
+4 : STR "alias"
+5 : STR "P"
+6 : FUNC 0
+7 : FUNC 1
+8 : STR "main"
+.code
+0000  CONSTANT 0 @1:15
+0002  DEFINE_VAR 1 0 @1:1  ; counter
+0005  CONSTANT 2 @2:19
+0007  DEFINE_VAR 3 1 @2:1  ; LIMIT
+0010  DEFINE_REF 4 12 1 @3:1
+0014  CONSTANT 5 @5  ; P
+0016  CLASS 0 @5
+0018  CONSTANT 6 @7:9
+0020  METHOD 0 @5
+0022  DEFINE_VAR 5 0 @5  ; P
+0025  CONSTANT 7 @14:1
+0027  DEFINE_VAR 8 0 @14:1  ; main
+0030  NOTYPE @14:1
+0031  RETURN @14:1
+</code></pre>
+<p><code>let counter = 10</code> is <code>CONSTANT 0</code> and <code>DEFINE_VAR 1 0</code>: push 10, create a global named by constant 1 with flags 0. <code>let const LIMIT = 3</code> is the same with flags 1. The line <code>DEFINE_REF 4 12 1</code> is <code>let alias = @counter</code> at the top level. A reference to a global has no value to push, so <code>DEFINE_REF</code> does everything itself: it names the new variable (constant 4, <code>alias</code>), says which kind of reference it is (12 is the opcode number of <code>REF_VAR</code>, a reference to a global variable) and names the target (constant 1, <code>counter</code>). The VM has a second form, <code>DEFINE_REF name 13</code>, whose sub-instruction <code>REF_INDEX</code> takes a list and an index from the stack, for a top-level <code>let e = @xs[0]</code>. The compiler of this release does not write that form correctly (it puts the instructions for the list and the index in the wrong place), so a top-level reference to an element does not work; a reference to an element inside a function is fine, as section 15.5.9 shows. <code>SET_REF</code> is the counterpart of <code>DEFINE_REF</code> for an existing variable. Inside functions, references are made differently (section 15.5.9).</p>
+<p>Local variables with a declared type or a <code>:=</code> lock carry a few more instructions. A declared type becomes <code>CHECK_TYPE spec name</code>: <code>spec</code> is an index into the chunk’s <code>.typespec</code> list and <code>name</code> is a constant used in the error message. It leaves the value on the stack. A <code>:=</code> or a <code>const</code> becomes <code>SET_FLAGS flags</code>, with the same two flags as <code>DEFINE_VAR</code>, applied to the top of the stack. The program below shows both, and the error that <code>CHECK_TYPE</code> gives when the value does not fit.</p>
+<pre><code class="language-ymm">define function main(): {
+    let age: int() = 30
+    let mode := 5
+    let const limit = 9
+    println(age, mode, limit)
+    age = "old"
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_typed.ymm
+ymm -c -h t_typed.ymm
+</code></pre>
+<pre><code class="language-text">30 5 9
+error[E0017 TypeError]: Type mismatch for 'age': expected int(), got string()
+ --&gt; t_typed.ymm:6:9  in main()
+  |
+6 |     age = "old"
+  |         ^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+Successfully compiled to t_typed.yb
+</code></pre>
+<pre><code class="language-text">.function 0
+  .name "main"
+  .params 0
+  .returnType 0
+  .returnsConst 0
+  .isCached 0
+  .returnsRef 0
+  .retChunks 0
+  .body
+    .typespec int()
+    .typespec int()
+    .const
+    0 : INT 30
+    1 : STR "age"
+    2 : INT 5
+    3 : INT 9
+    4 : STR "println"
+    5 : STR "old"
+    .code
+    0000  CONSTANT 0 @2:22
+    0002  CHECK_TYPE 0 1 @2:5
+    0005  CONSTANT 2 @3:17
+    0007  SET_FLAGS 2 @3:5
+    0009  CONSTANT 3 @4:23
+    0011  SET_FLAGS 1 @4:5
+    0013  GET_LOCAL 0 @5:13
+    0015  GET_LOCAL 1 @5:18
+    0017  GET_LOCAL 2 @5:24
+    0019  GET_VAR 4 @5:5  ; println
+    0021  CALL 3 @5:5
+    0023  POP @5:5
+    0024  CONSTANT 5 @6:11  ; old
+    0026  SHALLOW_COPY @6:9
+    0027  CHECK_TYPE 1 1 @6:9
+    0030  SET_LOCAL_POP 0 @6:9
+    0032  NOTYPE @1:1
+    0033  RETURN @1:1
+</code></pre>
+<p>The <code>.typespec</code> lines are numbered in order of use: <code>CHECK_TYPE 0 1</code> uses the first, <code>int()</code>, and the constant <code>STR "age"</code> for its message. Four things happen in the first half of <code>main</code>. <code>let age: int() = 30</code> is <code>CONSTANT 0</code>, <code>CHECK_TYPE 0 1</code>. <code>let mode := 5</code> is <code>CONSTANT 2</code> and <code>SET_FLAGS 2</code>: push, then mark the top as type-locked. <code>let const limit = 9</code> is <code>SET_FLAGS 1</code>. The assignment <code>age = "old"</code> pushes the string and checks it against the spec <code>int()</code> again (the second <code>.typespec</code> line repeats the first, because every declaration and every assignment to a typed variable has its own entry), so the error is raised by <code>CHECK_TYPE</code>, not by the store, and it names the variable.</p>
+<h3 id="1553-arithmetic-comparison-and-logic"><a class="header" href="#1553-arithmetic-comparison-and-logic">15.5.3 Arithmetic, comparison and logic</a></h3>
+<p>Binary operators pop two values and push one. The right operand is on top. These are the opcodes: <code>ADD</code>, <code>SUB</code>, <code>MUL</code>, <code>DIV</code>, <code>FLOOR_DIV</code>, <code>MOD</code>, <code>POW</code>, the six comparisons <code>LT</code>, <code>GT</code>, <code>LTE</code>, <code>GTE</code>, <code>EQ</code>, <code>NEQ</code>, the strict ones <code>STRICT_EQ</code> and <code>STRICT_NEQ</code>, the logic operators <code>XOR</code>, <code>NXOR</code>, <code>NAND</code>, <code>NOR</code>, the type and membership tests <code>IS</code>, <code>IS_NOT</code>, <code>IS_IN</code>, <code>IS_NOT_IN</code>, and the bitwise <code>BITWISE_AND</code>, <code>BITWISE_OR</code>, <code>BITWISE_XOR</code>, <code>BITWISE_SHL</code>, <code>BITWISE_SHR</code>. The unary operators <code>NOT</code>, <code>NEGATE</code> and <code>BITWISE_NOT</code> pop one and push one.</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = 7
+    let s = "x"
+    println(a - 2, a / 2, a // 2, a % 3, a ** 2, 2 + 3 * 4)
+    s += "y"
+    a -= 1
+    a *= 2
+    println(a, s, -a)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_arith.ymm
+ymm -c -h t_arith.ymm
+</code></pre>
+<pre><code class="language-text">5 3.5 3 1 49 14
+12 xy -12
+Successfully compiled to t_arith.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  CONSTANT 1 @3:13  ; x
+0004  SHALLOW_COPY @3:5
+0005  GET_LOCAL 0 @4:13
+0007  CONSTANT 2 @4:17
+0009  SUB @4:15
+0010  GET_LOCAL 0 @4:20
+0012  CONSTANT 2 @4:24
+0014  DIV @4:22
+0015  GET_LOCAL 0 @4:27
+0017  CONSTANT 2 @4:32
+0019  FLOOR_DIV @4:29
+0020  GET_LOCAL 0 @4:35
+0022  CONSTANT 3 @4:39
+0024  MOD @4:37
+0025  GET_LOCAL 0 @4:42
+0027  CONSTANT 2 @4:47
+0029  POW @4:44
+0030  CONSTANT 4 @4:52
+0032  GET_VAR 5 @4:5  ; println
+0034  CALL 6 @4:5
+0036  POP @4:5
+0037  GET_LOCAL 1 @5:7
+0039  CONSTANT 6 @5:10  ; y
+0041  IADD @5:7
+0042  SET_LOCAL_POP 1 @5:7
+</code></pre>
+<p>Each of the six operators in the first <code>println</code> is one instruction, with its two operands pushed just before it (<code>GET_LOCAL 0</code>, <code>CONSTANT 2</code>, <code>SUB</code>). The last expression, <code>2 + 3 * 4</code>, is a single <code>CONSTANT 4</code>. The compiler <strong>folds constants</strong>: when both operands of an operator are literals, it computes the result itself, and the file contains only the answer. Constant 4 is <code>INT 14</code>. Folding goes through whole expressions, so a literal expression of any depth costs one instruction. A variable blocks folding, even a variable that the program never changes (<code>a</code> above is read at run time, so <code>a - 2</code> is a <code>SUB</code>). Folding stops at a divisor of zero: the compiler leaves <code>10 / 0</code> as a <code>DIV</code> and the VM raises the error when it runs, as section 15.10 shows.</p>
+<p>Now the part that is easy to misread. The instructions <code>IADD</code>, <code>ISUB</code>, <code>IMUL</code>, <code>IDIV</code>, <code>IFLOOR_DIV</code>, <code>IMOD</code> and <code>IPOW</code> look like integer-only versions, but the <strong>I stands for “in place”</strong>. The compiler uses them for the compound assignments <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code>, <code>%=</code> and <code>**=</code>. They do what <code>ADD</code> does for numbers. They differ for the two kinds of value that can be changed in place: a string is extended without making a copy, and an object gets a chance to define <code>__plus_eq__</code> and its relatives. In the listing, <code>s += "y"</code> is <code>GET_LOCAL 1</code>, <code>CONSTANT 6</code>, <code>IADD</code>, <code>SET_LOCAL_POP 1</code>. Notice that <code>a -= 1</code> is not an <code>ISUB</code> at all: it is <code>GET_LOCAL 0</code>, <code>INCDEC 0</code>, <code>SET_LOCAL_POP 0</code>, because subtracting 1 is compiled as a decrement. <code>INCDEC flags</code> adds or subtracts 1 from the top of the stack: bit 0 set means increment, and bit 1 set means that the old value is kept below the new one (a postfix <code>x++</code> used as an expression). Section 15.5.11 comes back to it.</p>
+<p>The comparison and logic operators are in the next program.</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = 3
+    let b = 4
+    let l = [3, 5]
+    println(a &lt; b, a === b, a !== b, not true)
+    println(a &lt; b and b &lt; 9, a &gt; b or b &gt; 1)
+    println(a is in l, a is not in l)
+    println(a if a &gt; b else b)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_logic.ymm
+</code></pre>
+<pre><code class="language-text">true false true false
+true true
+true false
+4
+</code></pre>
+<pre><code class="language-text">0010  GET_LOCAL 0 @5:13
+0012  GET_LOCAL 1 @5:17
+0014  LT @5:15
+0015  GET_LOCAL 0 @5:20
+0017  GET_LOCAL 1 @5:26
+0019  STRICT_EQ @5:22
+0020  GET_LOCAL 0 @5:29
+0022  GET_LOCAL 1 @5:35
+0024  STRICT_NEQ @5:31
+0025  TRUE @5:42
+0026  NOT @5:38
+0027  GET_VAR 3 @5:5  ; println
+0029  CALL 4 @5:5
+0031  POP @5:5
+0032  GET_LOCAL 0 @6:13
+0034  GET_LOCAL 1 @6:17
+0036  LT @6:15
+0037  JUMP_IF_FALSE 0 6 @6:19  ; -&gt; 46
+0040  POP @6:19
+0041  GET_LOCAL 1 @6:23
+0043  CONSTANT 4 @6:27
+0045  LT @6:25
+0046  GET_LOCAL 0 @6:30
+0048  GET_LOCAL 1 @6:34
+0050  GT @6:32
+0051  JUMP_IF_FALSE 0 3 @6:36  ; -&gt; 57
+0054  JUMP 0 6 @6:36  ; -&gt; 63
+0057  POP @6:36
+0058  GET_LOCAL 1 @6:39
+0060  CONSTANT 5 @6:43
+0062  GT @6:41
+0063  GET_VAR 3 @6:5  ; println
+0065  CALL 2 @6:5
+0067  POP @6:5
+</code></pre>
+<p>Two things stand out. First, <code>a === b</code> is <code>STRICT_EQ</code> and <code>a !== b</code> is <code>STRICT_NEQ</code>. The loose <code>==</code> and <code>!=</code> are <code>EQ</code> and <code>NEQ</code>. They are different instructions, as Chapter 3 said they should be. Second, <code>and</code> and <code>or</code> are not instructions at all, although the enum has <code>AND</code> and <code>OR</code> (see section 15.5.11). They are compiled to <strong>short-circuit jumps</strong>. For <code>a &lt; b and b &lt; 9</code>:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Address</th><th>Instruction</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>0032 to 0036</td><td><code>GET_LOCAL 0</code>, <code>GET_LOCAL 1</code>, <code>LT</code></td><td>the left operand</td></tr>
+<tr><td>0037</td><td><code>JUMP_IF_FALSE 0 6</code> (to 46)</td><td>if the left operand is false, skip the right operand. The value is <strong>not</strong> popped, so the false value is the result of the whole expression.</td></tr>
+<tr><td>0040</td><td><code>POP</code></td><td>the left operand was true; discard it</td></tr>
+<tr><td>0041 to 0045</td><td><code>GET_LOCAL 1</code>, <code>CONSTANT 4</code>, <code>LT</code></td><td>the right operand, which becomes the result</td></tr>
+</tbody>
+</table>
+</div>
+<p>For <code>or</code> the code is the mirror image: <code>JUMP_IF_FALSE</code> jumps to the right operand and a <code>JUMP</code> skips it when the left operand was already true. <code>not</code> is the one-operand <code>NOT</code>. The <code>nand</code> and <code>nor</code> operators have a further wrinkle: they need to test whether the left side is an object, because an object may define the operator itself. <code>JUMP_IF_NOT_OBJECT hi lo</code> is “jump unless the value on top is an instance, leaving it on the stack”. It exists only for them.</p>
+<h3 id="1554-jumps"><a class="header" href="#1554-jumps">15.5.4 Jumps</a></h3>
+<p>Five instructions move the instruction pointer. All have a 2-byte offset (section 15.4.3).</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>JUMP</code></td><td>jump forward, always</td></tr>
+<tr><td><code>JUMP_IF_FALSE</code></td><td>look at the top of the stack (without popping); jump forward if it is false</td></tr>
+<tr><td><code>POP_JUMP_IF_FALSE</code></td><td>pop the top of the stack; jump forward if it was false</td></tr>
+<tr><td><code>LOOP</code></td><td>jump backward, always</td></tr>
+<tr><td><code>JUMP_IF_NOT_OBJECT</code></td><td>jump forward unless the top of the stack (not popped) is an instance</td></tr>
+</tbody>
+</table>
+</div>
+<p>“False” means what Chapter 3 said it means in a condition: <code>false</code>, <code>0</code>, <code>None</code>, an empty string or collection. An object may define <code>__to_bool__</code> to decide for itself.</p>
+<p>An <code>if</code> compiles to a test and jumps. The <code>sign</code> function from earlier is the clearest example.</p>
+<pre><code class="language-ymm">define function sign(n): {
+    if n &gt; 0: {
+        return "positive"
+    } elif n &lt; 0: {
+        return "negative"
+    } else: {
+        return "zero"
+    }
+}
+
+define function main(): {
+    println(sign(5))
+    println(sign(-2))
+    println(sign(0))
+}
+</code></pre>
+<pre><code class="language-bash">ymm ifelse.ymm
+ymm -c -h ifelse.ymm
+</code></pre>
+<pre><code class="language-text">positive
+negative
+zero
+Successfully compiled to ifelse.yb
+</code></pre>
+<pre><code class="language-text">0000  GET_LOCAL 0 @2:8
+0002  CONSTANT 0 @2:12
+0004  GT @2:10
+0005  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 14
+0008  CONSTANT 1 @3:16  ; positive
+0010  RETURN @3:9
+0011  JUMP 0 17 @2:5  ; -&gt; 31
+0014  GET_LOCAL 0 @4:12
+0016  CONSTANT 0 @4:16
+0018  LT @4:14
+0019  POP_JUMP_IF_FALSE 0 6 @2:5  ; -&gt; 28
+0022  CONSTANT 2 @5:16  ; negative
+0024  RETURN @5:9
+0025  JUMP 0 3 @2:5  ; -&gt; 31
+0028  CONSTANT 3 @7:16  ; zero
+0030  RETURN @7:9
+0031  NOTYPE @1:1
+0032  RETURN @1:1
+</code></pre>
+<p>Read it as a map. <code>POP_JUMP_IF_FALSE 0 6</code> at 0005 skips the <code>then</code> part when <code>n &gt; 0</code> is false (target 14). The <code>then</code> part is <code>CONSTANT 1</code>, <code>RETURN</code>, and then a <code>JUMP 0 17</code> to 31, the end of the whole chain, which can never run here because of the <code>RETURN</code>, but which the compiler writes anyway. At 14 the <code>elif</code> repeats the pattern with <code>n &lt; 0</code>. At 28 is the <code>else</code> part. At 31 is the end of the function. Every branch of an <code>if</code> ends with a jump to the end except the last, which falls through to it.</p>
+<p>A conditional expression <code>a if c else b</code> is the same pattern with <code>JUMP_IF_FALSE</code> and <code>POP</code>s, in <code>t_logic.yb</code> at addresses 0083 to 0098. A <code>switch</code> is a table: <code>SWITCH_TABLE minConst count e0 e1 ...</code> looks at the value on top of the stack; if it is an integer in the range from the integer constant <code>minConst</code> up to <code>minConst + count - 1</code>, it jumps to the entry for that value, and otherwise it falls through past the table. The compiler uses it only when every case is an integer literal in a small dense range. Here is the one from section 7.9, with its listing.</p>
+<pre><code class="language-ymm">define function main(): {
+    let s = 2
+    switch s: {
+        case 1 then do: {
+            println("one")
+            break
+        }
+        case 2 then do: {
+            println("two")
+            break
+        }
+        default do: {
+            println("many")
+            break
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_switch.ymm
+ymm -c -h t_switch.ymm
+</code></pre>
+<pre><code class="language-text">two
+Successfully compiled to t_switch.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  GET_LOCAL 0 @3:12
+0004  SWITCH_TABLE 1 2 0 16 0 28 @3:5
+0011  CONSTANT 2 @13:21  ; many
+0013  GET_VAR 3 @13:13  ; println
+0015  CALL 1 @13:13
+0017  POP @13:13
+0018  JUMP 0 32 @14:13  ; -&gt; 53
+0021  POP @3:5
+0022  LOOP 0 23 @3:5  ; -&gt; 2
+0025  CONSTANT 4 @5:21  ; one
+0027  GET_VAR 3 @5:13  ; println
+0029  CALL 1 @5:13
+0031  POP @5:13
+0032  JUMP 0 18 @6:13  ; -&gt; 53
+0035  POP @3:5
+0036  LOOP 0 37 @3:5  ; -&gt; 2
+0039  CONSTANT 5 @9:21  ; two
+0041  GET_VAR 3 @9:13  ; println
+0043  CALL 1 @9:13
+0045  POP @9:13
+0046  JUMP 0 4 @10:13  ; -&gt; 53
+0049  POP @3:5
+0050  LOOP 0 51 @3:5  ; -&gt; 2
+0053  POP @3:5
+0054  NOTYPE @1:1
+0055  RETURN @1:1
+</code></pre>
+<p><code>SWITCH_TABLE 1 2 0 16 0 28</code> at 0004 has the minimum in constant 1 (<code>INT 1</code>), two entries, and the offsets 16 and 28. The entry for case 1 is the two bytes at addresses 7 and 8, and its target is the end of the entry plus its offset: 7 + 2 + 16 = 25, the body of <code>case 1</code>. The entry for case 2 is at 9, so its target is 9 + 2 + 28 = 39. A value outside the table falls through to 0011, which is the code of the <code>default</code> branch. The compiler puts <code>default</code> first, then each case. After a body, <code>POP</code> removes the switched value and <code>LOOP 0 23</code> jumps back to address 2, the <code>GET_LOCAL</code> that evaluates the value again. That is the “repeat until you leave” rule of Chapter 7, made visible: a <code>switch</code> is a loop, and <code>break</code> is the <code>JUMP</code> to address 53, past the end.</p>
+<h3 id="1555-loops-and-iteration"><a class="header" href="#1555-loops-and-iteration">15.5.5 Loops and iteration</a></h3>
+<p>The compiler has three shapes for loops. A <code>while</code> loop with a simple condition compiles to the fused <code>JUMP_IF_NOT_LT</code> at the top and a <code>LOOP</code> at the bottom. The loop below uses it three ways: the counting loop, the <code>do</code>/<code>while</code> and the loop over a range.</p>
+<pre><code class="language-ymm">define function main(): {
+    for let k = 0 if k &lt; 3 then k++ do: {
+        println(k)
+    }
+    let n = 3
+    do: {
+        n -= 1
+    } while n &gt; 0
+    println(n)
+    for i in 1...2 do: {
+        println(i)
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_loops.ymm
+ymm -c -h t_loops.ymm
+</code></pre>
+<pre><code class="language-text">0
+1
+2
+0
+1
+2
+Successfully compiled to t_loops.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:17
+0002  JUMP_IF_NOT_LT 0 1 0 14 @2:5
+0007  GET_LOCAL 0 @3:17
+0009  GET_VAR 2 @3:9  ; println
+0011  CALL 1 @3:9
+0013  POP @3:9
+0014  INC_LOCAL 0 @2:34
+0016  SET_LOCAL_POP 0 @2:34
+0018  LOOP 0 19 @2:5  ; -&gt; 2
+0021  POP @2:5
+</code></pre>
+<p>The counting loop is <code>for let k = 0 if k &lt; 3 then k++ do: {...}</code>. The local <code>k</code> is slot 0 (the <code>CONSTANT 0</code> at 0000). Address 0002 is <code>JUMP_IF_NOT_LT 0 1 0 14</code>: slot 0 against constant 1 (<code>INT 3</code>); if not less, jump to 2 + 5 + 14 = 21, the exit. The body is <code>println(k)</code>. At 0014 comes the step, <code>INC_LOCAL 0</code> with its <code>SET_LOCAL_POP 0</code>. At 0018 <code>LOOP 0 19</code> jumps back to 0002 (18 + 3 - 19 = 2). At 0021, the <code>POP</code> removes <code>k</code>. Everything about a counting loop is in these five instructions, and no part of them allocates anything. That is why the performance guide of Chapter 14 tells you to write simple counting loops: they compile to the shortest possible code.</p>
+<p>The <code>do</code>/<code>while</code> loop has no test at the top. The body comes first, at 0024, the test follows (<code>GT</code>, then <code>JUMP_IF_FALSE</code> to leave), and the <code>LOOP</code> goes back to 0024.</p>
+<pre><code class="language-text">0022  CONSTANT 1 @5:13
+0024  GET_LOCAL 0 @7:11
+0026  INCDEC 0 @7:11
+0028  SET_LOCAL_POP 0 @7:11
+0030  GET_LOCAL 0 @8:13
+0032  CONSTANT 0 @8:17
+0034  GT @8:15
+0035  JUMP_IF_FALSE 0 4 @6:5  ; -&gt; 42
+0038  POP @6:5
+0039  LOOP 0 18 @6:5  ; -&gt; 24
+0042  POP @6:5
+</code></pre>
+<p>The test for <code>n &gt; 0</code> is not a <code>JUMP_IF_NOT_LT</code>, because <code>&gt;</code> is not <code>&lt;</code>. A general condition is <code>POP_JUMP_IF_FALSE</code> for an <code>if</code> or <code>while</code> and <code>JUMP_IF_FALSE</code> plus a <code>POP</code> here. The compiler uses the fused <code>JUMP_IF_NOT_LT</code> only when it can prove the shape: a local variable on the left, a numeric literal on the right.</p>
+<p><strong>The for-each loop.</strong> <code>for x in collection</code> is the most elaborate loop, because the machine must keep an iterator and a position. Look at the whole loop over a range.</p>
+<pre><code class="language-text">0050  CONSTANT 3 @10:14
+0052  CONSTANT 4 @10:18
+0054  CONSTANT 3 @10:14
+0056  BUILD_RANGE 3 @10:14
+0058  TO_STREAM @10:5
+0059  CONSTANT 0 @10:5
+0061  FOR_ITER 0 14 1 0 0 @10:5
+0067  GET_LOCAL 3 @11:17
+0069  GET_VAR 2 @11:9  ; println
+0071  CALL 1 @11:9
+0073  POP @11:9
+0074  POP @10:5
+0075  LOOP 0 17 @10:5  ; -&gt; 61
+0078  POP @10:5
+0079  POP @10:5
+0080  NOTYPE @1:1
+0081  RETURN @1:1
+</code></pre>
+<p>The setup is four instructions: the collection is pushed (here a <code>BUILD_RANGE</code> made from the two ends), <code>TO_STREAM</code> turns it into an iterable stream, and <code>CONSTANT 0</code> pushes the integer 0, the current position. Now the stack holds <code>[n, stream, 0]</code> (<code>n</code> is slot 0 from the earlier <code>let n = 3</code>; the stream is slot 1, the position slot 2). At 0061 comes the loop header.</p>
+<pre><code class="language-text">FOR_ITER 0 14 1 0 0
+</code></pre>
+<p>The five operands are a 2-byte exit offset, the number of streams (1), a reference mask and a const mask. The instruction looks at the position on top of the stack. If the stream has an element at that position, <code>FOR_ITER</code> pushes it, which makes it a new local (slot 3, read by <code>GET_LOCAL 3</code>), and adds 1 to the position. If the stream is used up, it jumps to the exit with the stack unchanged. The body runs, then a <code>POP</code> removes the loop variable (0074), and <code>LOOP 0 17</code> goes back to the header. At the exit (0078) two <code>POP</code>s remove the position and the stream.</p>
+<p>The masks are bit sets over the streams, bit <code>i</code> for stream <code>i</code>. A bit in the first mask asks for a reference to the element (<code>for @v in xs</code>) instead of a copy. A bit in the second mask makes the element const (<code>for @const v in xs</code>). The value 128 in the first mask is a special bit that means “do not copy”, used by comprehensions, whose loop variable is never seen outside. A loop over several collections at once, <code>for a, b in xs, ys</code>, has a stream count of 2 and pushes two values per step. A loop over a dictionary with two variables, <code>for k, v in d</code>, uses <code>UNPACK_DICT</code> to split the dictionary into a list of keys and a list of values and then loops over those two streams with a count of 2. The <code>UNPACK_DICT_REF</code> form is used when the value variable is a reference (<code>for k, @v in d</code>). The next program has one loop of each kind.</p>
+<pre><code class="language-ymm">import * from Math
+
+define function main(): {
+    let a = [1, 2]
+    let b = [3, 4]
+    let d = {"k": 1}
+    for x, y in a, b do: {
+        println(x, y)
+    }
+    for k, @v in d do: {
+        v += 1
+    }
+    println(d, Sqrt(4))
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_multi.ymm
+ymm -c -h t_multi.ymm
+</code></pre>
+<pre><code class="language-text">1 3
+2 4
+{"k" : 2} 2.0
+Successfully compiled to t_multi.yb
+</code></pre>
+<pre><code class="language-text">0019  GET_LOCAL 0 @8:17
+0021  TO_STREAM @8:5
+0022  GET_LOCAL 1 @8:20
+0024  TO_STREAM @8:5
+0025  CONSTANT 5 @8:5
+0027  FOR_ITER 0 17 2 0 0 @8:5
+0033  GET_LOCAL 6 @9:17
+0035  GET_LOCAL 7 @9:20
+0037  GET_VAR 6 @9:9  ; println
+0039  CALL 2 @9:9
+0041  POP @9:9
+0042  POP @8:5
+0043  POP @8:5
+0044  LOOP 0 20 @8:5  ; -&gt; 27
+0047  POP @8:5
+0048  POP @8:5
+0049  POP @8:5
+0050  GET_LOCAL 2 @11:18
+0052  UNPACK_DICT_REF @11:5
+0053  CONSTANT 5 @11:5
+0055  FOR_ITER 0 12 2 0 0 @11:5
+0061  INC_LOCAL 7 @12:11
+0063  SET_LOCAL_POP 7 @12:11
+0065  POP @11:5
+0066  POP @11:5
+0067  LOOP 0 15 @11:5  ; -&gt; 55
+0070  POP @11:5
+0071  POP @11:5
+0072  POP @11:5
+</code></pre>
+<p>In the first loop the two lists <code>a</code> and <code>b</code> are slots 0 and 1, and the dictionary is slot 2. Each list becomes a stream (<code>TO_STREAM</code> twice), so the stack holds <code>[a, b, d, S1, S2, position]</code>, and <code>FOR_ITER 0 17 2 0 0</code> has a stream count of 2. Each step pushes two values, which are slots 6 and 7, and the body reads them with <code>GET_LOCAL 6</code> and <code>GET_LOCAL 7</code>. At the end of a step two <code>POP</code>s remove them, and at the exit three <code>POP</code>s remove the position and the two streams. In the second loop, <code>UNPACK_DICT_REF</code> replaces the dictionary by two lists, the keys and the references to the values, and the loop then runs over those two lists as a loop with 2 streams. The variable <code>v</code> is slot 7 and holds a reference, which is why <code>v += 1</code> is an <code>INC_LOCAL 7</code> that changes the dictionary: the dictionary prints as <code>{"k" : 2}</code> after the loop.</p>
+<p><code>break</code> is a <code>JUMP</code> to the exit code, after the <code>POP</code> that removes the loop variable. <code>continue</code> is a <code>POP</code> of the loop variable and a <code>LOOP</code> back to the header. <code>skip n</code> is <code>CONSTANT n</code> and <code>SKIP_ITER s</code>, which adds <code>n</code> to the position counter at slot <code>s</code> and pops the amount, so that the next <code>FOR_ITER</code> sees the later position. The test program here prints every other element.</p>
+<pre><code class="language-ymm">define function main(): {
+    for i in [1, 2, 3, 4, 5] do: {
+        println(i)
+        skip 1
+    }
+    println(true nand false, 1 xor 0)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_skipn.ymm
+</code></pre>
+<pre><code class="language-text">1
+3
+5
+true true
+</code></pre>
+<pre><code class="language-text">0010  BUILD_LIST 5 @2:14
+0012  TO_STREAM @2:5
+0013  CONSTANT 5 @2:5
+0015  FOR_ITER 0 18 1 0 0 @2:5
+0021  GET_LOCAL 2 @3:17
+0023  GET_VAR 6 @3:9  ; println
+0025  CALL 1 @3:9
+0027  POP @3:9
+0028  CONSTANT 0 @4:14
+0030  SKIP_ITER 1 @4:9
+0032  POP @2:5
+0033  LOOP 0 21 @2:5  ; -&gt; 15
+0036  POP @2:5
+0037  POP @2:5
+</code></pre>
+<p><code>SKIP_ITER 1</code> at 0030 adds 1 to the position in slot 1 (the stream is slot 0 here, because the list was never given a name). The loop variable is slot 2. The next <code>FOR_ITER</code> finds the position advanced by one extra step, so the element after the current one is skipped. The <code>break</code> and <code>continue</code> forms are in <code>t_skip.yb</code>.</p>
+<pre><code class="language-ymm">define function main(): {
+    for i in [1, 2, 3, 4] do: {
+        if i === 2: continue
+        if i === 4: break
+        println(i)
+    }
+}
+</code></pre>
+<pre><code class="language-text">0019  GET_LOCAL 2 @3:12
+0021  CONSTANT 1 @3:18
+0023  STRICT_EQ @3:14
+0024  POP_JUMP_IF_FALSE 0 7 @3:9  ; -&gt; 34
+0027  POP @3:21
+0028  LOOP 0 18 @3:21  ; -&gt; 13
+0031  JUMP 0 0 @3:9  ; -&gt; 34
+0034  GET_LOCAL 2 @4:12
+0036  CONSTANT 3 @4:18
+0038  STRICT_EQ @4:14
+0039  POP_JUMP_IF_FALSE 0 7 @4:9  ; -&gt; 49
+0042  POP @4:21
+0043  JUMP 0 14 @4:21  ; -&gt; 60
+0046  JUMP 0 0 @4:9  ; -&gt; 49
+0049  GET_LOCAL 2 @5:17
+0051  GET_VAR 5 @5:9  ; println
+0053  CALL 1 @5:9
+0055  POP @5:9
+0056  POP @2:5
+0057  LOOP 0 47 @2:5  ; -&gt; 13
+0060  POP @2:5
+0061  POP @2:5
+</code></pre>
+<p>The <code>continue</code> at 0027 is <code>POP</code>, <code>LOOP 0 18</code> (back to 13, the header). The <code>break</code> at 0042 is <code>POP</code> and <code>JUMP 0 14</code>, to 60, which is the exit, where the position and the stream are popped. Both jump to the same loop header or exit that the normal flow uses.</p>
+<h3 id="1556-calls-and-returns"><a class="header" href="#1556-calls-and-returns">15.5.6 Calls and returns</a></h3>
+<p><code>CALL n</code> pops the callee and calls it with the <code>n</code> values below it. <code>INVOKE name n</code> is the method-call form: it expects the receiver below its <code>n</code> arguments and looks the method up by the name in a constant. <code>RETURN</code> pops the result and leaves the frame. Section 15.3.4 described all three in detail.</p>
+<p>Calls with default values, variadic parameters and keyword arguments all use the same <code>CALL</code>. The decision about which argument goes where is made by the VM when the call runs, not by the compiler. Here is a function with a default, a rest parameter and four kinds of call.</p>
+<pre><code class="language-ymm">define function show(a, b = 2, *rest): {
+    println(a, b, rest)
+}
+
+define function main(): {
+    show(1)
+    show(1, 5, 6, 7)
+    show(b = 9, a = 8)
+    let xs = [1, 2]
+    show(*xs)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_args.ymm
+ymm -c -h t_args.ymm
+</code></pre>
+<pre><code class="language-text">1 2 ()
+1 5 (6, 7)
+8 9 ()
+1 2 ()
+Successfully compiled to t_args.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @6:10
+0002  GET_VAR 1 @6:5  ; show
+0004  CALL 1 @6:5
+0006  POP @6:5
+0007  CONSTANT 0 @7:10
+0009  CONSTANT 2 @7:13
+0011  CONSTANT 3 @7:16
+0013  CONSTANT 4 @7:19
+0015  GET_VAR 1 @7:5  ; show
+0017  CALL 4 @7:5
+0019  POP @7:5
+0020  CONSTANT 5 @8:12  ; b
+0022  CONSTANT 6 @8:14
+0024  COLON @8:12
+0025  CONSTANT 7 @8:19  ; a
+0027  CONSTANT 8 @8:21
+0029  COLON @8:19
+0030  GET_VAR 1 @8:5  ; show
+0032  CALL 2 @8:5
+0034  POP @8:5
+0035  CONSTANT 0 @9:15
+0037  CONSTANT 9 @9:18
+0039  BUILD_LIST 2 @9:14
+0041  BUILD_LIST 0 @10:5
+0043  GET_LOCAL 0 @10:11
+0045  SPREAD_ARG 1 @10:5
+0047  GET_VAR 1 @10:5  ; show
+0049  SPREAD_EXPAND 0 @10:5
+0051  CALL 0 @10:5
+0053  POP @10:5
+0054  NOTYPE @5:1
+0055  RETURN @5:1
+</code></pre>
+<p><code>show(1)</code> is <code>CONSTANT</code>, <code>GET_VAR</code>, <code>CALL 1</code>: one argument, and <code>show</code> expects up to three. The VM sees the shortfall, runs the default chunk of <code>b</code> (which pushes 2) and builds an empty tuple for the rest parameter. <code>show(b = 9, a = 8)</code> pushes two <strong>pairs</strong>, built by <code>COLON</code> (<code>[key value -&gt; pair]</code>), and calls with 2 arguments. The VM sees pairs, and sorts them by name. <code>show(*xs)</code> cannot be a plain <code>CALL</code>, because the compiler does not know how many elements <code>xs</code> has. It builds an argument list in a list object (<code>BUILD_LIST 0</code>), adds <code>xs</code> to it with <code>SPREAD_ARG 1</code> (kind 1 means “append every element”), pushes the callee, and then <code>SPREAD_EXPAND 0</code> pours the list’s elements onto the stack and <strong>writes their number into the operand of the <code>CALL</code> that follows</strong>. The <code>CALL 0</code> in the file has a placeholder count, which the VM replaces just before it executes. This is the one place where the VM changes the code it is running. The verifier knows it and refuses any file in which another instruction jumps into the middle of such a pair. A spread argument list is limited to 255 elements, the largest count that fits in <code>CALL</code>’s operand.</p>
+<p>Method calls and class constructors have extra hidden parameters, <code>self</code> and <code>obj</code>. They are discussed with the classes, in 15.5.8.</p>
+<h3 id="1557-collections-indexing-and-comprehensions"><a class="header" href="#1557-collections-indexing-and-comprehensions">15.5.7 Collections, indexing and comprehensions</a></h3>
+<p><code>BUILD_LIST n</code>, <code>BUILD_TUPLE n</code>, <code>BUILD_SET n</code> and <code>BUILD_VECTOR n</code> pop <code>n</code> values and push the collection. <code>BUILD_DICT n</code> pops <code>n</code> pairs, each made earlier by <code>COLON</code>. <code>BUILD_RANGE flags</code> pops start, end and step and pushes a range; bit 0 of the flags says the start is included and bit 1 that the end is. <code>BUILD_SLICE</code> pops start, end and step (with <code>NONE</code> for an omitted part) and pushes a slice object. <code>BUILD_FSTRING n</code> pops <code>n</code> pieces, some constant text and some values, and joins them into a string. The count in these is one byte, so an instruction cannot build more than 255 values at once. The compiler of this release does not split a longer literal; section 15.11 shows what it does instead.</p>
+<p><code>GET_INDEX</code> is <code>[base index -&gt; value]</code>, <code>SET_INDEX</code> is <code>[base index value -&gt; value]</code>. Slicing is a <code>GET_INDEX</code> whose index is a slice object. The program below uses most of them.</p>
+<pre><code class="language-ymm">define function main(): {
+    let v = &lt;1, 2, 3&gt;
+    let l = [10, 20, 30]
+    l[1] = 99
+    let t = l[0]
+    let d = {"a": 1}
+    d["b"] = 2
+    println(v, l, t, d, l[1:3], "abc"[0])
+    let s = {x * 2 for x in [1, 2]}
+    let m = {k: k + 1 for k in [1, 2]}
+    println(s, m)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_coll.ymm
+ymm -c -h t_coll.ymm
+</code></pre>
+<pre><code class="language-text">&lt;1, 2, 3&gt; [10, 99, 30] 10 {"b" : 2, "a" : 1} [99, 30] a
+{4, 2} {2 : 3, 1 : 2}
+Successfully compiled to t_coll.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:14
+0002  CONSTANT 1 @2:17
+0004  CONSTANT 2 @2:20
+0006  BUILD_VECTOR 3 @2:13
+0008  CONSTANT 3 @3:14
+0010  CONSTANT 4 @3:18
+0012  CONSTANT 5 @3:22
+0014  BUILD_LIST 3 @3:13
+0016  GET_LOCAL 1 @4:5
+0018  CONSTANT 0 @4:7
+0020  CONSTANT 6 @4:12
+0022  SET_INDEX @4:10
+0023  POP @4:10
+0024  GET_LOCAL 1 @5:13
+0026  CONSTANT 7 @5:15
+0028  GET_INDEX @5:14
+0029  SHALLOW_COPY @5:5
+0030  CONSTANT 8 @6:14  ; a
+0032  CONSTANT 0 @6:19
+0034  COLON @6:13
+0035  BUILD_DICT 1 @6:13
+0037  GET_LOCAL 3 @7:5
+0039  CONSTANT 9 @7:7  ; b
+0041  CONSTANT 1 @7:14
+0043  SET_INDEX @7:12
+0044  POP @7:12
+0045  GET_LOCAL 0 @8:13
+0047  GET_LOCAL 1 @8:16
+0049  GET_LOCAL 2 @8:19
+0051  GET_LOCAL 3 @8:22
+0053  GET_LOCAL 1 @8:25
+0055  CONSTANT 0 @8:27
+0057  CONSTANT 2 @8:29
+0059  NONE @8:26
+0060  BUILD_SLICE @8:26
+0061  GET_INDEX @8:26
+0062  CONSTANT 10 @8:33  ; abc
+0064  CONSTANT 7 @8:39
+0066  GET_INDEX @8:38
+0067  GET_VAR 11 @8:5  ; println
+0069  CALL 6 @8:5
+0071  POP @8:5
+0072  BUILD_SET 0 @9:13
+</code></pre>
+<p><code>let v = &lt;1, 2, 3&gt;</code> is three constants and <code>BUILD_VECTOR 3</code>. <code>l[1] = 99</code> is <code>GET_LOCAL 1</code>, <code>CONSTANT 0</code>, <code>CONSTANT 6</code>, <code>SET_INDEX</code>, <code>POP</code>: the list, the index, the new value, the store, and a <code>POP</code> because the store leaves the value as the result of the assignment. <code>d["b"] = 2</code> is the same. The slice <code>l[1:3]</code> pushes the list, then <code>CONSTANT 0</code>, <code>CONSTANT 2</code> and <code>NONE</code> (no step), <code>BUILD_SLICE</code>, <code>GET_INDEX</code>. A string index is also <code>GET_INDEX</code>.</p>
+<p>A <strong>comprehension</strong> has no instruction of its own. It builds an empty collection, loops over the source with <code>FOR_ITER</code>, computes the element, and appends it with <code>LIST_APPEND</code>, <code>SET_ADD</code> or <code>DICT_SET</code>.</p>
+<pre><code class="language-text">0072  BUILD_SET 0 @9:13
+0074  CONSTANT 0 @9:30
+0076  CONSTANT 1 @9:33
+0078  BUILD_LIST 2 @9:29
+0080  TO_STREAM @9:13
+0081  CONSTANT 7 @9:13
+0083  FOR_ITER 0 14 1 128 0 @9:13
+0089  GET_LOCAL 7 @9:14
+0091  CONSTANT 1 @9:18
+0093  MUL @9:16
+0094  SET_ADD 4 @9:13
+0096  POP @9:13
+0097  LOOP 0 17 @9:13  ; -&gt; 83
+0100  POP @9:13
+0101  POP @9:13
+0102  SHALLOW_COPY @9:5
+0103  BUILD_DICT 0 @10:13
+0105  CONSTANT 0 @10:33
+0107  CONSTANT 1 @10:36
+0109  BUILD_LIST 2 @10:32
+0111  TO_STREAM @10:13
+0112  CONSTANT 7 @10:13
+0114  FOR_ITER 0 16 1 128 0 @10:13
+0120  GET_LOCAL 8 @10:14
+0122  GET_LOCAL 8 @10:17
+0124  CONSTANT 0 @10:21
+0126  ADD @10:19
+0127  DICT_SET 4 @10:13
+0129  POP @10:13
+0130  LOOP 0 19 @10:13  ; -&gt; 114
+0133  POP @10:13
+0134  POP @10:13
+0135  SHALLOW_COPY @10:5
+</code></pre>
+<p>Look at the <code>{x * 2 for x in [1, 2]}</code> set comprehension. <code>BUILD_SET 0</code> makes the empty set (slot 4). The loop machinery is the same as for a plain loop, and the first mask is 128, because the loop variable need not be copied. The element <code>x * 2</code> is computed, and <code>SET_ADD 4</code> adds it to the set. The operand 4 is the distance: counting from the top of the stack after the element has been popped, the set is the 4th value from the top. The stack at that moment is <code>[set, stream, position, x]</code>, so the set is 4 down. <code>LIST_APPEND</code> and <code>DICT_SET</code> take the same distance operand. The distance depends on the loop’s hidden slots, and the verifier checks that it is not zero and that the stack is deep enough.</p>
+<p><code>LIST_TO_TUPLE</code> and <code>LIST_TO_VECTOR</code> convert a finished list: the compiler builds a tuple or vector comprehension as a list and converts it.</p>
+<h3 id="1558-classes-objects-and-properties"><a class="header" href="#1558-classes-objects-and-properties">15.5.8 Classes, objects and properties</a></h3>
+<p>A class is built by the main chunk, one instruction per piece, and then stored in a global like any value. The class lives on the stack while it is being built, and each building instruction leaves it there.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Stack effect</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>CLASS p</code></td><td><code>[parent1 ... parentp name -&gt; class]</code></td><td>create a class with the name on top and <code>p</code> parent classes</td></tr>
+<tr><td><code>METHOD a</code></td><td><code>[class function -&gt; class]</code></td><td>add the function as a method with access level <code>a</code> (0 public, 1 private, 2 protected)</td></tr>
+<tr><td><code>CLASS_FIELD f n</code></td><td><code>[class value -&gt; class]</code></td><td>add a class (static) field named by constant <code>n</code>; the low two bits of <code>f</code> are the access level, bit 2 (4) means const, bit 3 (8) type-locked</td></tr>
+</tbody>
+</table>
+</div>
+<p>The program below has a base class, a subclass with a static field, a private method and a call to <code>super()</code>.</p>
+<pre><code class="language-ymm">define class Base: {
+    #public:
+        define function __construct__(n): {
+            let self.n = n
+        }
+        define function show(): {
+            return self.n
+        }
+    #private:
+    #protected:
+}
+
+define class Kid: inherits Base: {
+    #public:
+        let KIND = "kid"
+        define function __construct__(n): {
+            super().__construct__(n + 1)
+        }
+    #private:
+        define function secret(): {
+            return 1
+        }
+    #protected:
+}
+
+define function main(): {
+    let k = Kid(1)
+    println(k.show(), Kid.KIND)
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_super.ymm
+ymm -c -h t_super.ymm
+</code></pre>
+<pre><code class="language-text">2 kid
+Successfully compiled to t_super.yb
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "Base"
+1 : FUNC 0
+2 : FUNC 1
+3 : STR "Kid"
+4 : STR "kid"
+5 : STR "KIND"
+6 : FUNC 2
+7 : FUNC 3
+8 : FUNC 4
+9 : STR "main"
+.code
+0000  CONSTANT 0 @1  ; Base
+0002  CLASS 0 @1
+0004  CONSTANT 1 @3:9
+0006  METHOD 0 @1
+0008  CONSTANT 2 @6:9
+0010  METHOD 0 @1
+0012  DEFINE_VAR 0 0 @1  ; Base
+0015  GET_VAR 0 @13  ; Base
+0017  CONSTANT 3 @13  ; Kid
+0019  CLASS 1 @13
+0021  CONSTANT 4 @15:20  ; kid
+0023  CLASS_FIELD 0 5 @15:9
+0026  CONSTANT 6 @16:9
+0028  METHOD 0 @13
+0030  CONSTANT 7 @20:9
+0032  METHOD 1 @13
+0034  DEFINE_VAR 3 0 @13  ; Kid
+0037  CONSTANT 8 @26:1
+0039  DEFINE_VAR 9 0 @26:1  ; main
+0042  NOTYPE @26:1
+0043  RETURN @26:1
+</code></pre>
+<p>Read the main chunk as a script. <code>CONSTANT 0</code> pushes the name <code>Base</code>, <code>CLASS 0</code> makes the class and leaves it on the stack. <code>CONSTANT 1</code> pushes function 0 (the constructor), <code>METHOD 0</code> attaches it as a public method named by the function itself. The same for function 1, <code>show</code>. <code>DEFINE_VAR 0 0</code> stores the finished class in the global <code>Base</code>. For <code>Kid</code>, <code>GET_VAR 0</code> pushes the parent first, then <code>CONSTANT 3</code> pushes the name, and <code>CLASS 1</code> pops both. <code>CONSTANT 4</code> and <code>CLASS_FIELD 0 5</code> add the static field <code>KIND</code> with the value <code>"kid"</code>. <code>CONSTANT 7</code> and <code>METHOD 1</code> add the private method <code>secret</code>: the operand 1 is the access level <code>private</code>. The access sections <code>#public:</code>, <code>#private:</code> and <code>#protected:</code> of the source are not instructions. They have become the operand of each <code>METHOD</code>, which is why a class with an empty section still needs it only in the source.</p>
+<p>Instances are created by calling the class. <code>CALL n</code> on a class value makes an empty instance and then runs the constructor with the instance and the class pushed in front of the arguments. This is why every method has the two hidden parameters <code>self</code> and <code>obj</code> (the first two slots, so a method’s own parameters start at slot 2), and why <code>return</code> from a constructor yields slot 0, the instance, whatever value the code returns. The constructor of <code>Kid</code> shows how <code>super()</code> works.</p>
+<pre><code class="language-text">0000  SUPER @17:13
+0001  GET_LOCAL 2 @17:35
+0003  CONSTANT 0 @17:39
+0005  ADD @17:37
+0006  INVOKE 1 1 @17:20  ; __construct__
+0009  POP @17:20
+0010  NOTYPE @16:9
+0011  RETURN @16:9
+</code></pre>
+<p><code>SUPER</code> pushes a special object: the instance (read from slot 0) together with the class that comes after the current method’s class in the method resolution order. <code>INVOKE 1 1</code> then calls the method named by constant 1 (<code>__construct__</code>) on it with one argument. The verifier knows that <code>SUPER</code> reads the first slot, so it demands that the stack not be empty when it runs.</p>
+<p>The property instructions take a name constant.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Instruction</th><th>Stack effect</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>GET_PROPERTY n</code></td><td><code>[obj -&gt; value]</code></td><td>read the field or class member named by constant <code>n</code></td></tr>
+<tr><td><code>SET_PROPERTY n f</code></td><td><code>[obj value -&gt; value]</code></td><td>write a field. Flag 16 in <code>f</code> means a <code>let</code> declaration, as in <code>let self.n = n</code>; 4 and 8 mean const and type-locked</td></tr>
+<tr><td><code>INC_PROPERTY n inc prefix</code></td><td><code>[obj -&gt; value]</code></td><td><code>obj.n++</code>, <code>--obj.n</code> and the like. <code>inc</code> is 1 for increment, <code>prefix</code> is 1 for the prefix form</td></tr>
+<tr><td><code>REF_PROPERTY n</code></td><td><code>[obj -&gt; reference]</code></td><td>a reference to the field</td></tr>
+<tr><td><code>INVOKE n argc</code></td><td><code>[receiver arg1 ... -&gt; result]</code></td><td>call method <code>n</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The next program shows the property instructions in compound statements: <code>p.hits += 1</code> (a <code>DUP</code> of the object, <code>GET_PROPERTY</code>, the addition, <code>SET_PROPERTY</code>), <code>p.hits++</code> and <code>xs[1]++</code> (<code>INC_PROPERTY</code> and <code>INC_INDEX</code>, one instruction each) and <code>let old = n++</code> (<code>DUP</code> and <code>INCDEC 3</code>).</p>
+<pre><code class="language-text">0014  GET_VAR 2 @17:13  ; P
+0016  CALL 0 @17:13
+0018  SHALLOW_COPY @17:5
+0019  GET_LOCAL 0 @18:5
+0021  DUP @18:12
+0022  GET_PROPERTY 3 @18:12  ; hits
+0024  CONSTANT 4 @18:15
+0026  IADD @18:12
+0027  SET_PROPERTY 3 0 @18:12  ; hits
+0030  POP @18:12
+0031  GET_LOCAL 0 @19:5
+0033  INC_PROPERTY 3 1 0 @19:11
+0037  POP @19:11
+0038  CONSTANT 4 @20:15
+0040  CONSTANT 5 @20:18
+0042  BUILD_LIST 2 @20:14
+0044  GET_LOCAL 1 @21:5
+0046  CONSTANT 4 @21:8
+0048  INC_INDEX 1 0 @21:10
+0051  POP @21:10
+0052  CONSTANT 6 @22:13
+0054  GET_LOCAL 2 @23:16
+0056  DUP @23:16
+0057  INCDEC 3 @23:16
+0059  SET_LOCAL 2 @23:16
+0061  POP @23:16
+0062  SHALLOW_COPY @23:5
+</code></pre>
+<p>The first <code>SET_PROPERTY</code> in every constructor in this chapter has the operands <code>0 16</code>: name constant 0 and the flag 16, “declare this field”. A later assignment <code>self.n = ...</code> in an ordinary method is <code>SET_PROPERTY 0 0</code>. Reading a module member such as <code>Math.Sqrt</code> is an <code>INVOKE</code> on the module object, which is why the compiler writes <code>import Math</code> as an <code>IMPORT</code> that defines a global (section 15.5.12).</p>
+<h3 id="1559-references-and-copies"><a class="header" href="#1559-references-and-copies">15.5.9 References and copies</a></h3>
+<p>Chapter 5 spent a whole chapter on the difference between a copy and a reference. In bytecode the difference is a single instruction.</p>
+<pre><code class="language-ymm">define function bump(@n): {
+    n += 1
+}
+
+define function main(): {
+    let x = 1
+    let r = @x
+    r = 5
+    let l = [1, 2, 3]
+    let e = @l[1]
+    e = 20
+    bump(@x)
+    let c = $l
+    delete c
+    println(x, l)
+    let const k = 3
+    println(k)
+}
+</code></pre>
+<pre><code class="language-bash">ymm refs.ymm
+ymm -c -h refs.ymm
+</code></pre>
+<pre><code class="language-text">6 [1, 20, 3]
+3
+Successfully compiled to refs.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @6:13
+0002  REF_LOCAL 0 @7:13
+0004  CONSTANT 1 @8:9
+0006  SET_LOCAL_POP 1 @8:7
+0008  CONSTANT 0 @9:14
+0010  CONSTANT 2 @9:17
+0012  CONSTANT 3 @9:20
+0014  BUILD_LIST 3 @9:13
+0016  GET_LOCAL 2 @10:14
+0018  CONSTANT 0 @10:16
+0020  REF_INDEX @10:13
+0021  CONSTANT 4 @11:9
+0023  SET_LOCAL_POP 3 @11:7
+0025  REF_LOCAL 0 @12:5
+0027  GET_VAR 5 @12:5  ; bump
+0029  CALL 1 @12:5
+0031  POP @12:5
+0032  GET_LOCAL 2 @13:14
+0034  DEEP_COPY @13:13
+0035  REF_LOCAL 4 @14:5
+0037  DELETE @14:5
+0038  POP @14:5
+0039  GET_LOCAL 0 @15:13
+0041  GET_LOCAL 2 @15:16
+0043  GET_VAR 6 @15:5  ; println
+0045  CALL 2 @15:5
+0047  POP @15:5
+0048  CONSTANT 3 @16:19
+0050  SET_FLAGS 1 @16:5
+0052  GET_LOCAL 5 @17:13
+0054  GET_VAR 6 @17:5  ; println
+0056  CALL 1 @17:5
+0058  POP @17:5
+</code></pre>
+<p>Every <code>let</code> whose value is not a literal number, boolean, list, dictionary, set, vector or lambda is followed by <code>SHALLOW_COPY</code>, as you have seen after <code>let s = "x"</code> and after <code>GET_INDEX</code> in the listings of this chapter. <code>SHALLOW_COPY</code> pops a value and pushes a copy of it. For numbers, booleans and <code>None</code> the copy is the value itself, so the instruction just clears the flags. <code>DEEP_COPY</code> is <code>$x</code>: at 0032 and 0034, <code>GET_LOCAL 2</code> followed by <code>DEEP_COPY</code> makes <code>let c = $l</code>.</p>
+<p><code>let r = @x</code> has no <code>GET_LOCAL</code>. It is <code>REF_LOCAL 0</code> at 0002, which pushes a <strong>reference</strong> to slot 0. <code>r</code> is slot 1, a slot that holds a reference. <code>r = 5</code> at 0004 and 0006 is <code>CONSTANT 1</code> and <code>SET_LOCAL_POP 1</code>, and this works on the target, because <code>SET_LOCAL</code> and <code>GET_LOCAL</code> see through a reference: assigning to a slot that holds a reference assigns to what it refers to. <code>REF_LOCAL</code> of a slot that is already a reference passes the reference on.</p>
+<p><code>let e = @l[1]</code> is the list, the index and <code>REF_INDEX</code>, which pushes a reference to element 1. <code>bump(@x)</code> at 0025 is <code>REF_LOCAL 0</code> as the argument, so <code>bump</code> receives a reference and its <code>n += 1</code> changes <code>x</code>. <code>REF_VAR n</code> is the same for a global variable. <code>REF_PROPERTY n</code> is for a field.</p>
+<p><code>delete c</code> is <code>REF_LOCAL 4</code> at 0035 and <code>DELETE</code> at 0037: a reference to the variable, and the instruction that empties what it refers to (the variable keeps its slot and now holds <code>NoType</code>; the list that was in it is released). <code>DELETE</code> pushes <code>None</code>, so a <code>POP</code> follows. The slot stays on the stack, which is the reason why <code>delete</code> leaves the name valid, as Chapter 4 explained.</p>
+<p>One more fact about references and the stack: a reference to a local slot knows which stack position it points to and checks, whenever it is used, that the position is still the same variable. After the function returns, the position is gone and the reference reads as <code>NoType</code>. This is the “dead reference” of Chapter 5, and <code>RETURN</code> is where it is enforced. If the returned value is a reference to a slot of the frame that is ending, the VM raises an <code>OwnershipError</code>.</p>
+<h3 id="15510-try-catch-and-finally"><a class="header" href="#15510-try-catch-and-finally">15.5.10 <code>try</code>, <code>catch</code> and <code>finally</code></a></h3>
+<p>Exceptions use a handler stack that each frame keeps. <code>TRY_ENTER</code> pushes a handler, <code>TRY_EXIT</code> pops it. When an error is thrown, the VM looks at the handler on top of the current frame (and then the callers’ frames), cuts the stack back to the depth it had at <code>TRY_ENTER</code>, pushes the error object, and jumps to the handler’s address. The listing for a <code>try</code> with a <code>finally</code> is the best way to see the layout.</p>
+<pre><code class="language-ymm">define class MyError: inherits Error: {
+    #public:
+    #private:
+    #protected:
+}
+
+define function risky(n): {
+    if n &gt; 1: {
+        throw MyError("too big", 7)
+    }
+    return n
+}
+
+define function main(): {
+    try: {
+        println(risky(1))
+        println(risky(2))
+    } catch MyError as e do: {
+        println(e.message, e.code)
+    } finally do: {
+        println("cleanup")
+    }
+    assert 1 &lt; 2, "never fails"
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_throw.ymm
+ymm -c -h t_throw.ymm
+</code></pre>
+<pre><code class="language-text">1
+too big 7
+cleanup
+Successfully compiled to t_throw.yb
+</code></pre>
+<pre><code class="language-text">0000  TRY_ENTER 0 72 0 0 @15
+0005  TRY_ENTER 0 30 0 0 @15
+0010  CONSTANT 0 @16:23
+0012  GET_VAR 1 @16:17  ; risky
+0014  CALL 1 @16:17
+0016  GET_VAR 2 @16:9  ; println
+0018  CALL 1 @16:9
+0020  POP @16:9
+0021  CONSTANT 3 @17:23
+0023  GET_VAR 1 @17:17  ; risky
+0025  CALL 1 @17:17
+0027  GET_VAR 2 @17:9  ; println
+0029  CALL 1 @17:9
+0031  POP @17:9
+0032  TRY_EXIT @15
+0033  JUMP 0 26 @15  ; -&gt; 62
+0036  CATCH 1 4 @15
+0039  JUMP_IF_FALSE 0 18 @15  ; -&gt; 60
+0042  POP @15
+0043  GET_LOCAL 0 @19:17
+0045  GET_PROPERTY 5 @19:18  ; message
+0047  GET_LOCAL 0 @19:28
+0049  GET_PROPERTY 6 @19:29  ; code
+0051  GET_VAR 2 @19:9  ; println
+0053  CALL 2 @19:9
+0055  POP @19:9
+0056  POP @15
+0057  JUMP 0 2 @15  ; -&gt; 62
+0060  POP @15
+0061  RETHROW @15
+0062  TRY_EXIT @15
+0063  CONSTANT 7 @21:17  ; cleanup
+0065  GET_VAR 2 @21:9  ; println
+0067  CALL 1 @21:9
+0069  POP @21:9
+0070  JUMP 0 10 @15  ; -&gt; 83
+0073  CONSTANT 7 @21:17  ; cleanup
+0075  GET_VAR 2 @21:9  ; println
+0077  CALL 1 @21:9
+0079  POP @21:9
+0080  GET_LOCAL 0 @15
+0082  RETHROW @15
+0083  CONSTANT 8 @23:14
+0085  JUMP_IF_FALSE 0 4 @23  ; -&gt; 92
+0088  POP @23
+0089  JUMP 0 6 @23  ; -&gt; 98
+0092  POP @23
+0093  CONSTANT 9 @23:19  ; never fails
+0095  CONSTANT 10 @23  ; AssertionError
+0097  THROW @23:5
+0098  NOTYPE @14:1
+</code></pre>
+<p>The structure has two nested handlers because of the <code>finally</code>. (The <code>return</code> inside a <code>try</code> is shown a little further down.) At 0000 the outer <code>TRY_ENTER 0 72 0 0</code> registers a handler for the whole statement; its first offset says the handler code is at 1 + 72 = 73. At 0005 the inner <code>TRY_ENTER 0 30 0 0</code> registers the handler for the <code>try</code> body, whose code is at 5 + 1 + 30 = 36, the <code>CATCH</code>. The offsets of <code>TRY_ENTER</code> are counted from the first operand byte, not from the end of the instruction, and the last two bytes, a second offset for an optional <code>finally</code> address, are 0 in compiled code.</p>
+<p>The body runs from 0010 to 0031. When it finishes normally, <code>TRY_EXIT</code> removes the inner handler (0032) and <code>JUMP 0 26</code> goes to 62, past all the <code>catch</code> code. When an error is thrown, the VM jumps to 0036 with the error on the stack, slot 0 here. <code>CATCH 1 4</code> peeks at the error and pushes a boolean: does it match any of the <code>n</code> named types, here one, the name in constant 4 (<code>MyError</code>)? <code>JUMP_IF_FALSE 0 18</code> at 0039 skips this clause when it does not match. When it matches, <code>POP</code> removes the boolean, and the clause runs with the error as the variable <code>e</code> (<code>GET_LOCAL 0</code>). At 0056 the <code>POP</code> removes <code>e</code>. If no clause matches, 0060 <code>POP</code>s the boolean and <code>RETHROW</code> throws the same error again, with its original position. A <code>catch A, B</code> clause has <code>CATCH 2 a b</code>, with both names in the instruction. A clause with no <code>as</code> pops the error right away.</p>
+<p>The code from 0062 is the <code>finally</code> part, and the compiler <strong>writes it twice</strong> (three times if the <code>try</code> contains a <code>return</code>). At 0062, <code>TRY_EXIT</code> removes the outer handler and the first copy of the <code>finally</code> code (0063 to 0069) runs on the normal path, followed by a <code>JUMP</code> over the second copy. The second copy (0073 to 0079) is the outer handler’s code: an error that no clause caught, or that a clause threw itself, lands there. After the cleanup it runs <code>GET_LOCAL 0</code> and <code>RETHROW</code> to continue with the error. A <code>return</code> inside the <code>try</code> gets a copy of the cleanup of its own, because it leaves the statement by a third way. The next program returns from inside the <code>try</code>.</p>
+<pre><code class="language-ymm">define function f(): {
+    try: {
+        return 1
+    } finally do: {
+        println("cleanup")
+    }
+}
+
+define function main(): {
+    println(f())
+}
+</code></pre>
+<pre><code class="language-bash">ymm tfret.ymm
+ymm -c -h tfret.ymm
+</code></pre>
+<pre><code class="language-text">cleanup
+1
+Successfully compiled to tfret.yb
+</code></pre>
+<pre><code class="language-text">0000  TRY_ENTER 0 26 0 0 @2
+0005  CONSTANT 0 @3:16
+0007  TRY_EXIT @3:9
+0008  CONSTANT 1 @5:17  ; cleanup
+0010  GET_VAR 2 @5:9  ; println
+0012  CALL 1 @5:9
+0014  POP @5:9
+0015  RETURN @3:9
+0016  TRY_EXIT @2
+0017  CONSTANT 1 @5:17  ; cleanup
+0019  GET_VAR 2 @5:9  ; println
+0021  CALL 1 @5:9
+0023  POP @5:9
+0024  JUMP 0 10 @2  ; -&gt; 37
+0027  CONSTANT 1 @5:17  ; cleanup
+0029  GET_VAR 2 @5:9  ; println
+0031  CALL 1 @5:9
+0033  POP @5:9
+0034  GET_LOCAL 0 @2
+0036  RETHROW @2
+0037  NOTYPE @1:1
+0038  RETURN @1:1
+</code></pre>
+<p>The value to return is computed (<code>CONSTANT 0</code> at 0005), <code>TRY_EXIT</code> removes the handler (0007), the cleanup runs (0008 to 0014), and only then does <code>RETURN</code> execute (0015). That is the third copy of the <code>println("cleanup")</code> code: the first is on this path, the second is the normal path at 0017, and the third is the handler for errors at 0027. The output shows <code>cleanup</code> before <code>1</code>, as it must.</p>
+<p><code>THROW</code> is <code>[value type -&gt; ]</code>. The type is a name string: <code>throw ValueError, "bad"</code> pushes the message and then the string <code>ValueError</code>. The form <code>throw MyError("too big", 7)</code> creates the instance with a normal call and then pushes an empty string as the type, which means “the value is already an error object”. In <code>risky</code>, the function that throws, the compiler writes <code>CONSTANT 4</code>, the empty string, and then <code>THROW</code>.</p>
+<pre><code class="language-text">0008  CONSTANT 1 @9:23  ; too big
+0010  CONSTANT 2 @9:34
+0012  GET_VAR 3 @9:15  ; MyError
+0014  CALL 2 @9:15
+0016  CONSTANT 4 @9  ;
+0018  THROW @9:9
+0019  JUMP 0 0 @8:5  ; -&gt; 22
+</code></pre>
+<p>An <code>assert</code> is the same instruction: it is compiled as a conditional jump around a <code>THROW</code> of an <code>AssertionError</code> (0083 to 0097). The opcode <code>ASSERT</code> is not used.</p>
+<p>The instruction <code>END_FINALLY</code> is part of the VM, together with a second offset in <code>TRY_ENTER</code> for a handler that runs <code>finally</code> code, but the compiler of this release never uses either, because it copies the <code>finally</code> code as shown. Section 15.5.13 lists what is left.</p>
+<h3 id="15511-the-fused-and-super-instructions"><a class="header" href="#15511-the-fused-and-super-instructions">15.5.11 The fused and super instructions</a></h3>
+<p>Several instructions exist only because certain statements are so common that it pays to do their work in one step. Chapter 14 called them fused instructions. Here they are with their expansions.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Fused</th><th>Expansion</th><th>Where the compiler uses it</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SET_LOCAL_POP s</code></td><td><code>SET_LOCAL s</code> + <code>POP</code></td><td>assignment statements to a local</td></tr>
+<tr><td><code>POP_JUMP_IF_FALSE</code></td><td><code>JUMP_IF_FALSE</code> + <code>POP</code></td><td>the condition of <code>if</code> and <code>while</code></td></tr>
+<tr><td><code>JUMP_IF_NOT_LT s k off</code></td><td><code>GET_LOCAL s</code>, <code>CONSTANT k</code>, <code>LT</code>, <code>POP_JUMP_IF_FALSE</code></td><td>the top of a counting loop</td></tr>
+<tr><td><code>INC_LOCAL s</code></td><td><code>GET_LOCAL s</code>, <code>CONSTANT 1</code>, <code>IADD</code>, <code>SET_LOCAL_POP s</code></td><td><code>i++</code> and <code>i += 1</code> on a plain local</td></tr>
+<tr><td><code>ARITH_LOCAL s kind</code></td><td><code>GET_LOCAL s</code>, value, <code>IADD</code>/<code>ISUB</code>/<code>IMUL</code>, <code>SET_LOCAL_POP s</code></td><td><code>x += e</code>, <code>-=</code>, <code>*=</code> on a local of fixed numeric type, when <code>e</code> is also numeric</td></tr>
+<tr><td><code>INCDEC flags</code></td><td>the add or subtract of 1 for <code>x++</code>, <code>x--</code> and <code>x -= 1</code></td><td>postfix and prefix forms, and <code>-= 1</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The operand of <code>ARITH_LOCAL</code> is the slot and a kind, 0 for <code>+=</code>, 1 for <code>-=</code> and 2 for <code>*=</code>. It is emitted for a local with a known numeric type, as in <code>let k := 5</code> followed by <code>k += 2</code>, and not for a plain <code>let</code>. Here is such a program. The first <code>+=</code> is on a plain local and the second on a <code>:=</code> local.</p>
+<pre><code class="language-ymm">define function main(): {
+    let n = 0
+    n += 3
+    n -= 1
+    n *= 2
+    n += 1
+    let f = 1.5
+    f += 2.5
+    let k := 5
+    k += 2
+    println(n, f, k)
+    let a = [1, 2]
+    a[0] += 5
+    let i = 0
+    i += n
+    println(a, i)
+}
+</code></pre>
+<pre><code class="language-bash">ymm arith.ymm
+ymm -c -h arith.ymm
+</code></pre>
+<pre><code class="language-text">5 4.0 7
+[6, 2] 5
+Successfully compiled to arith.yb
+</code></pre>
+<pre><code class="language-text">0000  CONSTANT 0 @2:13
+0002  GET_LOCAL 0 @3:7
+0004  CONSTANT 1 @3:10
+0006  IADD @3:7
+0007  SET_LOCAL_POP 0 @3:7
+0009  GET_LOCAL 0 @4:7
+0011  INCDEC 0 @4:7
+0013  SET_LOCAL_POP 0 @4:7
+0015  GET_LOCAL 0 @5:7
+0017  CONSTANT 2 @5:10
+0019  IMUL @5:7
+0020  SET_LOCAL_POP 0 @5:7
+0022  INC_LOCAL 0 @6:7
+0024  SET_LOCAL_POP 0 @6:7
+0026  CONSTANT 3 @7:13
+0028  GET_LOCAL 1 @8:7
+0030  CONSTANT 4 @8:10
+0032  IADD @8:7
+0033  SET_LOCAL_POP 1 @8:7
+0035  CONSTANT 5 @9:14
+0037  SET_FLAGS 2 @9:5
+0039  CONSTANT 2 @10:10
+0041  ARITH_LOCAL 2 0 @10:7
+0044  GET_LOCAL 0 @11:13
+0046  GET_LOCAL 1 @11:16
+0048  GET_LOCAL 2 @11:19
+0050  GET_VAR 6 @11:5  ; println
+0052  CALL 3 @11:5
+0054  POP @11:5
+0055  CONSTANT 7 @12:14
+0057  CONSTANT 2 @12:17
+0059  BUILD_LIST 2 @12:13
+0061  GET_LOCAL 3 @13:5
+0063  CONSTANT 0 @13:7
+0065  DUP_2 @13:10
+0066  GET_INDEX @13:10
+0067  CONSTANT 5 @13:13
+0069  IADD @13:10
+0070  SET_INDEX @13:10
+0071  POP @13:10
+0072  CONSTANT 0 @14:13
+</code></pre>
+<p><code>n += 3</code> on the plain local <code>n</code> is <code>GET_LOCAL 0</code>, <code>CONSTANT 1</code>, <code>IADD</code>, <code>SET_LOCAL_POP 0</code> (0002 to 0007). <code>k += 2</code> on the type-locked <code>k</code> is <code>CONSTANT 2</code> and <code>ARITH_LOCAL 2 0</code> (0039 and 0041): slot 2, kind 0. Notice also <code>n -= 1</code> at 0009, which is again an <code>INCDEC 0</code>, and <code>n += 1</code> at 0022, which is <code>INC_LOCAL</code>. The compound assignment <code>a[0] += 5</code> at the end (0061 to 0071) shows <code>DUP_2</code>: after <code>GET_LOCAL 3</code> and <code>CONSTANT 0</code> the stack holds the list and the index, <code>DUP_2</code> copies both, <code>GET_INDEX</code> consumes the copies and leaves the old element, the constant 5 is added with <code>IADD</code>, and <code>SET_INDEX</code> uses the original list and index, which are still on the stack, to store the sum. A final <code>POP</code> discards the value that the store leaves.</p>
+<p><code>INC_LOCAL</code> has a peculiarity that the verifier checks: it must be followed by a <code>SET_LOCAL_POP</code> for the same job. When the local holds an integer or a float, <code>INC_LOCAL</code> increments it in place and the VM <strong>skips</strong> the <code>SET_LOCAL_POP</code> that follows. When it holds anything else (a string, a BigInt, an object with <code>__increment__</code>), <code>INC_LOCAL</code> computes the new value by the general path and leaves it on the stack, and the <code>SET_LOCAL_POP</code> stores it. That is why the pair always travels together, as in <code>INC_LOCAL 0</code> and <code>SET_LOCAL_POP 0</code> in the counting loop above.</p>
+<h3 id="15512-imports"><a class="header" href="#15512-imports">15.5.12 Imports</a></h3>
+<p><code>IMPORT n</code> pops <code>n</code> symbol names and then the module name, and pushes the imported members: <code>n</code> values for <code>n</code> names, or one value (the module) when <code>n</code> is 0. After it, one <code>DEFINE_VAR</code> per value stores them in the globals, in reverse order, because the last value is on top. A star import, <code>import * from Math</code>, is <code>IMPORT 1</code> with the single name <code>*</code>, and the VM makes every member of the module available itself. The compiler still writes a <code>DEFINE_VAR</code> after it, as for the other forms. The main chunk of the program <code>t_multi.ymm</code> of section 15.5.5 begins with a star import:</p>
+<pre><code class="language-text">0000  CONSTANT 0 @1  ; Math
+0002  CONSTANT 1 @1  ; *
+0004  IMPORT 1 @1  ; *
+0006  DEFINE_VAR 1 0 @1  ; *
+0009  CONSTANT 2 @4:1
+0011  DEFINE_VAR 3 0 @4:1  ; main
+</code></pre>
+<p>The two other forms:</p>
+<pre><code class="language-ymm">import Math
+import Sqrt, Abs from Math
+
+define function main(): {
+    println(Math.Sqrt(9), Sqrt(16), Abs(-3))
+}
+</code></pre>
+<pre><code class="language-bash">ymm t_import.ymm
+ymm -c -h t_import.ymm
+</code></pre>
+<pre><code class="language-text">3.0 4.0 3
+Successfully compiled to t_import.yb
+</code></pre>
+<pre><code class="language-text">.const
+0 : STR "Math"
+1 : STR "Sqrt"
+2 : STR "Abs"
+3 : FUNC 0
+4 : STR "main"
+.code
+0000  CONSTANT 0 @1  ; Math
+0002  IMPORT 0 @1  ; Math
+0004  DEFINE_VAR 0 1 @1  ; Math
+0007  CONSTANT 0 @2  ; Math
+0009  CONSTANT 1 @2  ; Sqrt
+0011  CONSTANT 2 @2  ; Abs
+0013  IMPORT 2 @2  ; Abs
+0015  DEFINE_VAR 2 0 @2  ; Abs
+0018  DEFINE_VAR 1 0 @2  ; Sqrt
+0021  CONSTANT 3 @4:1
+0023  DEFINE_VAR 4 0 @4:1  ; main
+0026  NOTYPE @4:1
+0027  RETURN @4:1
+</code></pre>
+<p><code>import Math</code> is <code>CONSTANT 0</code> (the name <code>Math</code>), <code>IMPORT 0</code>, <code>DEFINE_VAR 0 1</code>: the module object is stored in the global <code>Math</code>, const, so it cannot be replaced. <code>import Sqrt, Abs from Math</code> pushes the module name and the two member names and runs <code>IMPORT 2</code>. The two functions come back in order, and the two <code>DEFINE_VAR</code>s store them in reverse. A module that is a <code>.ymm</code> file is imported with a string ending in <code>.ymm</code>, and the VM loads and compiles it at that moment, so a <code>.ymc</code> or a <code>.yb</code> of the importing program still needs the imported source file next to it when it runs. Chapter 13 describes the search rules. An import inside a function or block is the same instruction with bit 7 of its count set. The VM then loads the module without touching the global table and leaves the values on the stack, where the compiler has already given them local slots; the const flag of a function, class or whole-module name travels with the value.</p>
+<h3 id="15513-opcodes-that-exist-but-never-run"><a class="header" href="#15513-opcodes-that-exist-but-never-run">15.5.13 Opcodes that exist but never run</a></h3>
+<p>Not every name in the enum is a working instruction. Four groups are worth knowing about, because a hand-written file can use them and a reader of the VM’s source will find them.</p>
+<ol>
+<li><code>FAST_IADD</code>, <code>FAST_ISUB</code>, <code>FAST_IMUL</code>, <code>FAST_IDIV</code>, <code>FAST_FADD</code>, <code>FAST_FSUB</code>, <code>FAST_FMUL</code>, <code>FAST_FDIV</code> and <code>FAST_SADD</code> are type-specialised arithmetic. The VM implements them, but the compiler of this release never emits them, because the type guesses behind them were not reliable. They check their operands: a value of the wrong kind raises a <code>TypeError</code> (<code>FAST_IADD needs two int operands</code>), and a division by zero raises <code>DivisionByZeroError</code>. Nothing in the compiler needs them, so there is little reason to write them by hand.</li>
+<li><code>AND</code>, <code>OR</code>, <code>IN</code>, <code>INCREMENT</code>, <code>DECREMENT</code>, <code>PRE_INCREMENT</code>, <code>PRE_DECREMENT</code>, <code>MULTI_SET</code>, <code>BUILD_FILE</code>, <code>BREAK</code>, <code>CONTINUE</code>, <code>SKIP</code>, <code>OMIT</code> and <code>ASSERT</code> are placeholders. If the VM reaches one it raises <code>InternalError</code>, “Optimized or unimplemented OpCode was executed!”. The verifier treats them as instructions after which execution does not continue, so a placeholder may stand at the very end of a function without a <code>RETURN</code> after it.</li>
+<li><code>CTLE_TICK</code> is the loop counter of the compile-time evaluator, an internal optimisation that tries to run simple loops during compilation. It never appears in a saved file.</li>
+<li><code>REPL_PRINT</code> and <code>DEBUG_NAME</code> serve the interactive shell and the debugger. <code>REPL_PRINT</code> pops the value of a top-level expression and prints it as <code>-&gt; value</code>. <code>DEBUG_NAME</code> attaches a variable name to the top of the stack in debug builds. In an ordinary build, it does nothing.</li>
+</ol>
+<p>Running a placeholder looks like this. This is <code>hello.yb</code> with the <code>POP</code> replaced by <code>AND</code>.</p>
+<pre><code class="language-bash">ymm e22_and.yb
+</code></pre>
+<pre><code class="language-text">Hello from bytecode
+error[E0002 InternalError]: Optimized or unimplemented OpCode was executed!
+ --&gt; e22_and.ymm  in main()
+  = note: InternalError (code -1100000): a bug inside ymm itself
+
+Program crashed: error code -1100000, process exit status 1
+</code></pre>
+<p>The error is an <code>InternalError</code>, which the language reference describes as “a bug inside ymm itself”. Here it is the result of feeding the machine an instruction that it does not implement.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 15-14. Compile <code>define function main(): { let i = 0 while i &lt; 3 do: { i += 1 } }</code>. Find the <code>JUMP_IF_NOT_LT</code> and decode its three operands. To which address does it jump when the loop is over?</p>
+<p>Exercise 15-15. Compile a function that contains <code>let x = 1</code> and then <code>let y = x + 2 * 3</code>. How many instructions does <code>y</code>’s initialiser take? Which part was folded?</p>
+<p>Exercise 15-16. In the <code>for k in 1...3</code> listing, why does the loop variable have slot 3, and what would its slot be if <code>let n = 3</code> had not come before the loop?</p>
+<p>Exercise 15-17. Compile a <code>for</code> loop that uses <code>for @v in xs</code>. Which mask of <code>FOR_ITER</code> changes, and to what value?</p>
+<p>Exercise 15-18. Why does the compiler write the code of a <code>finally</code> block twice? What would a <code>return</code> inside the <code>try</code> need if it were written only once?</p>
+<p>Exercise 15-19. Write a class with a <code>#private:</code> method and look at the <code>METHOD</code> instructions in the main chunk. Which operand tells the VM that the method is private?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s15_4.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s15_6.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s15_4.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s15_6.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

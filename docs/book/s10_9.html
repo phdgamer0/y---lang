@@ -1,0 +1,492 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>10.9 Iteration: traverse and advance - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="109-iteration-__traverse__-and-__advance__"><a class="header" href="#109-iteration-__traverse__-and-__advance__">10.9 Iteration: <code>__traverse__</code> and <code>__advance__</code></a></h2>
+<p>A <code>for</code> loop (Chapter 7) works over lists, tuples, sets, strings, ranges and vectors. Two dunders let your own objects be looped over. They work as a pair, and the order of the two matters.</p>
+<h3 id="1091-__traverse__-returning-a-collection"><a class="header" href="#1091-__traverse__-returning-a-collection">10.9.1 <code>__traverse__</code> returning a collection</a></h3>
+<p>The simplest way: <code>__traverse__</code> returns something the loop already understands, a list, tuple, string, set or range. The loop walks the returned value.</p>
+<pre><code class="language-ymm">define class Words: {
+   #public:
+      define function __construct__(text): { let self.text = text }
+      define function __traverse__(): { return self.text.split(" ") }
+   #private:
+   #protected:
+}
+define function main(): {
+   for w in Words("the quick brown fox") do: { println(w) }
+   println([w for w in Words("a b c")])
+}
+</code></pre>
+<pre><code class="language-text">the
+quick
+brown
+fox
+["a", "b", "c"]
+</code></pre>
+<p><code>Words("the quick brown fox")</code> walks the four words; the same object works in a list comprehension. <code>__traverse__</code> is called once, when the loop starts. If your data is already in a list, return that list (or a copy of it); the object then has all the behaviour of the list in a loop, including the multi-collection form. The next loop pairs a range with the words of a <code>Words</code> object and stops when the shorter source ends:</p>
+<pre><code class="language-ymm">define class Words: {
+   #public:
+      define function __construct__(text): { let self.text = text }
+      define function __traverse__(): { return self.text.split(" ") }
+   #private:
+   #protected:
+}
+define function main(): {
+   for i, w in range(10), Words("a b c") do: { println(i, w) }
+}
+</code></pre>
+<pre><code class="language-text">0 a
+1 b
+2 c
+</code></pre>
+<h3 id="1092-__traverse__-returning-an-iterator-object"><a class="header" href="#1092-__traverse__-returning-an-iterator-object">10.9.2 <code>__traverse__</code> returning an iterator object</a></h3>
+<p>The second form separates the container from the cursor. <code>__traverse__</code> returns <em>another object</em>, the iterator, and the loop calls the iterator’s <code>__advance__(step)</code> to get each item. The argument <code>step</code> is the number of the iteration, starting at 0 and growing by 1 each time. The method returns the item for that step. When there are no more items, it throws <code>IteratorError</code>, and the loop ends quietly.</p>
+<pre><code class="language-ymm">define class CountIter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __advance__(step): {
+         if step &gt;= self.n: { throw IteratorError, "done" }
+         return self.n - step
+      }
+   #private:
+   #protected:
+}
+define class Countdown: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __traverse__(): { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+define function main(): {
+   for x in Countdown(4) do: { println(x) }
+   let total = 0
+   for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
+   println(total)
+   println([x * x for x in Countdown(3)])
+   println(list(Countdown(3)))
+}
+</code></pre>
+<pre><code class="language-text">4
+3
+2
+1
+100
+[9, 4, 1]
+[3, 2, 1]
+</code></pre>
+<p><code>CountIter.__advance__</code> returns <code>n - step</code>, so <code>Countdown(4)</code> yields 4, 3, 2, 1, and at step 4 it throws <code>IteratorError("done")</code>, which the loop treats as the end. The multi-collection loop (<code>for a, b in Countdown(3), [10, 20, 30]</code>) pairs the items one by one: <code>3 * 10 + 2 * 20 + 1 * 30</code> is 100. An iterator that throws <code>IteratorError</code> ends a multi-collection loop even when the other source has more items:</p>
+<pre><code class="language-ymm">define class CountIter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __advance__(step): {
+         if step &gt;= self.n: { throw IteratorError, "done" }
+         return step
+      }
+   #private:
+   #protected:
+}
+define class C: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __traverse__(): { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+define function main(): {
+   for a, b in C(5), C(2) do: { println(a, b) }
+   for a, b in C(2), C(5) do: { println(a, b) }
+}
+</code></pre>
+<pre><code class="language-text">0 0
+1 1
+0 0
+1 1
+</code></pre>
+<p>Both loops printed two pairs, whichever source is shorter. The comprehension <code>[x * x for x in Countdown(3)]</code> works as well.</p>
+<p>The last line shows that <code>list(Countdown(3))</code> walks the object too, and gives <code>[3, 2, 1]</code>. That is the next subsection.</p>
+<p>Because <code>__advance__</code> is given the step number, an iterator can be stateless. If the sequence depends on earlier items, as in Fibonacci numbers, keep the state in fields of the iterator. An object may be its own iterator:</p>
+<pre><code class="language-ymm">define class Fib: {
+   #public:
+      define function __construct__(limit): {
+         let self.limit = limit
+         let self.a = 0
+         let self.b = 1
+      }
+      define function __traverse__(): { return self }
+      define function __advance__(step): {
+         if self.a &gt; self.limit: { throw IteratorError, "past the limit" }
+         let out = self.a
+         let t = self.a + self.b
+         self.a = self.b
+         self.b = t
+         return out
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let f = Fib(50)
+   for x in f do: { println(x) }
+   println("again:")
+   for x in Fib(5) do: { println(x) }
+}
+</code></pre>
+<pre><code class="language-text">0
+1
+1
+2
+3
+5
+8
+13
+21
+34
+again:
+0
+1
+1
+2
+3
+5
+</code></pre>
+<p><code>Fib.__traverse__</code> returns <code>self</code>, so the loop calls <code>Fib.__advance__</code>. The method ignores <code>step</code>, advances the pair stored in <code>self.a</code> and <code>self.b</code>, and ends with <code>IteratorError</code> when the value passes the limit. The second loop uses a fresh <code>Fib(5)</code>. An object that is its own iterator, like this one, is used up by the first loop, since the state is in the object. Create a new object for each loop, or reset the fields in <code>__traverse__</code>.</p>
+<h3 id="1093-listobj-and-the-other-converters"><a class="header" href="#1093-listobj-and-the-other-converters">10.9.3 <code>list(obj)</code> and the other converters</a></h3>
+<p><code>list(obj)</code> uses <code>__traverse__</code> in the same way a <code>for</code> loop does, for both forms: a collection returned by <code>__traverse__</code> is converted, and an iterator object is advanced until it throws <code>IteratorError</code>. If the class also defines <code>__to_list__</code> (Section 10.10), that method wins, because a class that converts itself to a list knows best what the list is. <code>tuple(obj)</code> and <code>set(obj)</code> walk <code>__traverse__</code> too, and so does <code>x is in obj</code> when the class has no <code>__has__</code>; a class with <code>__to_tuple__</code> or <code>__to_set__</code> is converted by that method instead.</p>
+<pre><code class="language-ymm">define class Row: {
+   #public:
+      define function __construct__(): { let self.n = 3 }
+      define function __traverse__(): { return [10, 20, 30] }
+   #private:
+   #protected:
+}
+define class CountIter: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __advance__(step): {
+         if step &gt;= self.n: { throw IteratorError, "done" }
+         return self.n - step
+      }
+   #private:
+   #protected:
+}
+define class Countdown: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __traverse__(): { return CountIter(self.n) }
+   #private:
+   #protected:
+}
+define class Both: {
+   #public:
+      define function __construct__(): { let self.items = [1, 2] }
+      define function __traverse__(): { return [7, 8, 9] }
+      define function __to_list__(): { return ["from to_list"] }
+   #private:
+   #protected:
+}
+define class OnlyAdvance: {
+   #public:
+      define function __advance__(step): { return step }
+   #private:
+   #protected:
+}
+define function main(): {
+   println(list(Row()))
+   println(list(Countdown(4)))
+   println(list(Both()))
+   println(tuple(Countdown(3)), set(Row()))
+   try: { println(list(OnlyAdvance())) } catch Error as e do: { println(e) }
+   println(list(Countdown(0)))
+}
+</code></pre>
+<pre><code class="language-text">[10, 20, 30]
+[4, 3, 2, 1]
+["from to_list"]
+(3, 2, 1) {30, 20, 10}
+[&lt;OnlyAdvance instance&gt;]
+[]
+</code></pre>
+<p>The first two lines are <code>list</code> over a class whose <code>__traverse__</code> returns a list and over a class whose <code>__traverse__</code> returns an iterator object. <code>Both</code> defines <code>__traverse__</code> (giving <code>[7, 8, 9]</code>) and <code>__to_list__</code> (giving one string), and <code>list</code> returned the string’s list. <code>tuple(Countdown(3))</code> and <code>set(Row())</code> walk their arguments in the same way: the iterator gave the tuple <code>(3, 2, 1)</code> and the list gave the set <code>{30, 20, 10}</code> (a set prints in hash order). A class with only <code>__advance__</code> (<code>OnlyAdvance</code>) is not iterable, so <code>list</code> gave a list that holds the object, and an empty iterator (<code>Countdown(0)</code>) gave <code>[]</code>.</p>
+<h3 id="1094-__advance__-alone-is-not-enough"><a class="header" href="#1094-__advance__-alone-is-not-enough">10.9.4 <code>__advance__</code> alone is not enough</a></h3>
+<p><code>__advance__</code> is only called on the object returned by <code>__traverse__</code>. A class that defines only <code>__advance__</code> cannot be looped over:</p>
+<pre><code class="language-ymm">define class Countdown: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __advance__(step): {
+         if step &gt;= self.n: { throw IteratorError, "done" }
+         return self.n - step
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   for x in Countdown(4) do: { println(x) }
+   let total = 0
+   for a, b in Countdown(3), [10, 20, 30] do: { total += a * b }
+   println(total)
+}
+</code></pre>
+<pre><code class="language-text">error[E0017 TypeError]: Object is not iterable
+  --&gt; iter1.ymm:12:4  in main()
+   |
+12 |    for x in Countdown(4) do: { println(x) }
+   |    ^^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+</code></pre>
+<p>The error is <code>TypeError: Object is not iterable</code>. Add <code>__traverse__</code> (returning <code>self</code> or another object) and it works. If a class has both, and <code>__traverse__</code> returns a collection, the collection is used and <code>__advance__</code> is never called:</p>
+<pre><code class="language-ymm">define class Both: {
+   #public:
+      define function __traverse__(): { return [1, 2, 3] }
+      define function __advance__(i): {
+         if i &gt;= 2: { throw IteratorError, "end" }
+         return i * 100
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   for x in Both() do: { println(x) }
+}
+</code></pre>
+<pre><code class="language-text">1
+2
+3
+</code></pre>
+<p>The loop printed 1, 2, 3, the list from <code>__traverse__</code>, not the values 0, 100, 200 that <code>__advance__</code> would give.</p>
+<h3 id="1095-exercises"><a class="header" href="#1095-exercises">10.9.5 Exercises</a></h3>
+<p>Exercise 10-34. Write a <code>Fib</code> iterator that stops after <code>n</code> terms instead of a limit.</p>
+<p>Exercise 10-35. Write a class <code>Evens</code> with an iterator class that yields the even numbers up to a limit. Use it in a list comprehension.</p>
+<p>Exercise 10-36. Make a linked list class whose <code>__traverse__</code> returns an iterator object that remembers the current node in a field. What happens if you loop over it twice?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s10_8.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s10_10.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s10_8.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s10_10.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

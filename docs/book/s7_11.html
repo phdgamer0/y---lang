@@ -1,0 +1,471 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>7.11 More loop patterns - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="711-more-loop-patterns"><a class="header" href="#711-more-loop-patterns">7.11 More loop patterns</a></h2>
+<p>The loop forms of this chapter combine in a handful of recurring shapes. The patterns below use the whole toolbox: <code>break</code> and <code>continue</code> in for-each loops, <code>skip</code>, reference loop variables over dicts, and comprehensions with several clauses.</p>
+<h3 id="7111-comprehensions-with-several-clauses"><a class="header" href="#7111-comprehensions-with-several-clauses">7.11.1 Comprehensions with several clauses</a></h3>
+<p>A comprehension is a loop that builds a collection (Chapter 6, Collections). It may have more than one <code>for</code> clause and more than one <code>if</code> clause. The clauses nest from left to right, exactly like the nested loops they replace: the first <code>for</code> is the outermost loop, and each <code>if</code> filters the combinations built so far.</p>
+<pre><code class="language-ymm">define function main(): {
+    let pairs = [[a, b] for a in range(1, 5) for b in range(a, 5) if (a + b) % 2 === 0]
+    println(pairs)
+}
+</code></pre>
+<pre><code class="language-text">[[1, 1], [1, 3], [2, 2], [2, 4], [3, 3], [4, 4]]
+</code></pre>
+<p>The same result with explicit loops needs a list, two loops and an <code>if</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+    let pairs = []
+    for a in range(1, 5) do: {
+        for b in range(a, 5) do: {
+            if (a + b) % 2 === 0: pairs.append([a, b])
+        }
+    }
+    println(pairs)
+}
+</code></pre>
+<pre><code class="language-text">[[1, 1], [1, 3], [2, 2], [2, 4], [3, 3], [4, 4]]
+</code></pre>
+<p>Because the second clause starts at <code>a</code>, each pair appears once. A third <code>for</code> clause gives three nested loops. The next program finds Pythagorean triples, the integer solutions of <code>a * a + b * b === c * c</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+    let triples = [[a, b, c] for a in range(1, 20) for b in range(a, 20) for c in range(b, 20) if a * a + b * b === c * c]
+    println(triples)
+}
+</code></pre>
+<pre><code class="language-text">[[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17], [9, 12, 15]]
+</code></pre>
+<p>An <code>if</code> can also sit between two <code>for</code> clauses. It then filters the outer loop before the inner loop starts, which skips work. Here the words shorter than four letters are dropped first, and only the remaining words are searched for vowels:</p>
+<pre><code class="language-ymm">define function main(): {
+    let words = ["apple", "fig", "cherry", "kiwi"]
+    let vowels = [f"{w}:{ch}" for w in words if length(w) &gt; 3 for ch in w if ch is in "aeiou"]
+    println(vowels)
+}
+</code></pre>
+<pre><code class="language-text">["apple:a", "apple:e", "cherry:e", "kiwi:i", "kiwi:i"]
+</code></pre>
+<p>Several <code>if</code> clauses in a row all have to hold, and a dict comprehension takes the same clauses:</p>
+<pre><code class="language-ymm">define function main(): {
+    let xs = [3, 1, 4, 1, 5, 9, 2, 6]
+    println([x * x for x in xs if x &gt; 2 if x % 2 === 1])
+    let table = {f"{a}x{b}": a * b for a in range(1, 4) for b in range(1, 4) if a &lt;= b}
+    println(table)
+}
+</code></pre>
+<pre><code class="language-text">[9, 25, 81]
+{"3x3" : 9, "2x3" : 6, "2x2" : 4, "1x3" : 3, "1x2" : 2, "1x1" : 1}
+</code></pre>
+<p>A comprehension can also walk a dict with two variables, as a <code>for k, v in d</code> loop does:</p>
+<pre><code class="language-ymm">define function main(): {
+    let d = {"a": 1, "b": 2}
+    println([k + string(v) for k, v in d])
+    println([v * 2 for k, v in d if v &gt; 1])
+}
+</code></pre>
+<pre><code class="language-text">["a1", "b2"]
+[4]
+</code></pre>
+<p>The order of the entries in a dict comes from the hash of its keys, as section 7.7.4 explained, and not from the order of the loops. Use a comprehension when the loop body is one expression and one condition. When you need <code>break</code>, <code>continue</code>, a second statement, or an update of a variable outside the loop, write the loops out.</p>
+<h3 id="7112-updating-a-dict-in-place"><a class="header" href="#7112-updating-a-dict-in-place">7.11.2 Updating a dict in place</a></h3>
+<p>Section 7.7.4 showed that <code>for k, @v in d</code> binds <code>v</code> to the stored value. That makes in-place updates of every entry a short loop. The keys never change during the walk, so you can also decide per entry what to do:</p>
+<pre><code class="language-ymm">define function main(): {
+    let scores = {"ann": 70, "bob": 55, "cy": 90}
+    for name, @s in scores do: {
+        if s &lt; 60: s = 60
+        else: s += 5
+    }
+    println(scores)
+}
+</code></pre>
+<pre><code class="language-text">{"ann" : 75, "bob" : 60, "cy" : 95}
+</code></pre>
+<p>Because the loop variable is a reference to the value, in-place methods change the stored list or dict, and an element of a nested dict can be assigned:</p>
+<pre><code class="language-ymm">define function main(): {
+    let teams = {"red": ["a"], "blue": []}
+    for t, @members in teams do: {
+        if not members: members.append("(empty)")
+    }
+    println(teams)
+    let nested = {"x": {"n": 1}}
+    for k, @inner in nested do: inner["n"] += 10
+    println(nested)
+}
+</code></pre>
+<pre><code class="language-text">{"red" : ["a"], "blue" : ["(empty)"]}
+{"x" : {"n" : 11}}
+</code></pre>
+<p>Use a plain <code>for k, v in d</code> when you only read, a <code>@const</code> reference when you read large values and want the compiler to refuse accidental writes, and <code>@v</code> when you change the values. Changing the values through <code>@v</code> is the only change this section recommends while you walk a dict.</p>
+<h3 id="7113-searching-nested-collections"><a class="header" href="#7113-searching-nested-collections">7.11.3 Searching nested collections</a></h3>
+<p>A search that stops at the first hit is a for-each loop with <code>break</code> or <code>return</code>. When the search has two levels, as in a list of records that each hold a list of tags, the inner loop finds the hit and the outer loop must also stop. A function with <code>return</code> is the cleanest form. This one returns the name of the first record that has a given tag:</p>
+<pre><code class="language-ymm">define function owner_of(records, tag): {
+    for r in records do: {
+        for t in r["tags"] do: {
+            if t === tag: return r["name"]
+        }
+    }
+    return None
+}
+define function main(): {
+    let records = [
+        {"name": "first", "tags": ["a", "b"]},
+        {"name": "second", "tags": ["c"]},
+        {"name": "third", "tags": ["c", "d"]}
+    ]
+    println(owner_of(records, "c"), owner_of(records, "z"))
+}
+</code></pre>
+<pre><code class="language-text">second None
+</code></pre>
+<p>When the loops have to stay in <code>main</code>, <code>break</code> the inner loop and test a flag after it, as in section 7.8.1. A <code>continue</code> in the outer loop is the right tool for the opposite case, where an inner loop rejects the outer element:</p>
+<pre><code class="language-ymm">define function main(): {
+    let candidates = [12, 17, 21, 23, 25, 29]
+    for n in candidates do: {
+        let composite = false
+        for d in range(2, n) do: {
+            if n % d === 0: {
+                composite = true
+                break
+            }
+        }
+        if composite: continue
+        println(n, "is prime")
+    }
+}
+</code></pre>
+<pre><code class="language-text">17 is prime
+23 is prime
+29 is prime
+</code></pre>
+<h3 id="7114-grouping-runs-with-skip"><a class="header" href="#7114-grouping-runs-with-skip">7.11.4 Grouping runs with skip</a></h3>
+<p><code>skip</code> shines when one pass consumes several elements. To collapse runs of equal values into <code>[value, count]</code> pairs, count the run with a <code>while</code> loop and then skip over the elements that were counted. The loop variable <code>x</code> is the first element of the run:</p>
+<pre><code class="language-ymm">define function runs(xs): {
+    let out = []
+    let i = 0
+    for x in xs do: {
+        let n = 1
+        while i + n &lt; length(xs) and xs[i + n] === x do: n += 1
+        out.append([x, n])
+        i += n
+        skip n - 1
+    }
+    return out
+}
+define function main(): {
+    println(runs([1, 1, 1, 2, 2, 3, 1, 1]))
+    println(runs([]))
+    println(runs("aaabcc"))
+}
+</code></pre>
+<pre><code class="language-text">[[1, 3], [2, 2], [3, 1], [1, 2]]
+[]
+[["a", 3], ["b", 1], ["c", 2]]
+</code></pre>
+<p><code>i</code> tracks the position of <code>x</code> in <code>xs</code>, because <code>skip</code> moves the iterator and the loop does not keep a counter for you. A <code>skip 0</code> (when <code>n</code> is 1) does nothing, so single elements need no special case. The function also works on a string, since a string is iterated and indexed like a list.</p>
+<h3 id="7115-a-command-loop-with-switch-and-continue"><a class="header" href="#7115-a-command-loop-with-switch-and-continue">7.11.5 A command loop with switch and continue</a></h3>
+<p>The <code>switch</code> statement and <code>continue</code> combine in the shape of a small interpreter: a loop reads one command per pass, and a switch chooses the action. Blank lines and comments are cases that do nothing except move to the next command.</p>
+<pre><code class="language-ymm">define function main(): {
+    let lines = ["push 3", "push 4", "# add them", "", "add", "print", "mul", "push 10", "mul", "print"]
+    let stack = []
+    for line in lines do: {
+        let parts = line.split()
+        switch "" if length(parts) === 0 else parts[0]: {
+            case "" then do: { continue }
+            case "#" then do: { continue }
+            case "push" then do: {
+                stack.append(int(parts[1]))
+                break
+            }
+            case "add" then do: {
+                stack.append(stack.pop() + stack.pop())
+                break
+            }
+            case "mul" then do: {
+                if length(stack) &lt; 2: {
+                    println("mul needs two values, stack is", stack)
+                    break
+                }
+                stack.append(stack.pop() * stack.pop())
+                break
+            }
+            case "print" do: {
+                println(stack)
+                break
+            }
+            default do: {
+                println("unknown command:", line)
+                break
+            }
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-text">[7]
+mul needs two values, stack is [7]
+[70]
+</code></pre>
+<p>Each <code>break</code> leaves the switch and the loop goes on to the next line. Each <code>continue</code> leaves the switch and starts the next line at once. In this program the two behave alike, because nothing follows the switch in the loop body; add a statement after the switch (a command counter, say) and <code>continue</code> is the form that skips it.</p>
+<h3 id="7116-built-ins-that-replace-loops"><a class="header" href="#7116-built-ins-that-replace-loops">7.11.6 Built-ins that replace loops</a></h3>
+<p>Many loops only walk a list to ask a question or to pair elements up. The list type has methods for these jobs, and <code>enumerate</code>, <code>zip</code>, <code>any</code>, <code>all</code>, <code>sorted</code> and <code>reversed</code> also exist as plain functions (Chapter 6, Collections, lists them all). The methods that take a test use a function value, here the named function <code>big</code>.</p>
+<pre><code class="language-ymm">define function big(x): {
+    return x &gt; 2
+}
+define function main(): {
+    let names = ["ann", "bob", "cy"]
+    for t in enumerate(names) do: println(t[0], t[1])
+    for t in zip(names, [31, 25, 40]) do: println(t)
+    for t in names.enumerate(1) do: println(t)
+    println([1, 2, 3].any(big), [1, 2, 3].all(big), [1, 2, 3].find_index(big))
+    println(any([0, 0]), all([1, 1]), sorted([3, 1, 2]), reversed([1, 2, 3]))
+    for w in [1, 2, 3, 4].windows(2) do: println(w)
+}
+</code></pre>
+<pre><code class="language-text">0 ann
+1 bob
+2 cy
+("ann", 31)
+("bob", 25)
+("cy", 40)
+(1, "ann")
+(2, "bob")
+(3, "cy")
+true false 2
+false true [1, 2, 3] [3, 2, 1]
+[1, 2]
+[2, 3]
+[3, 4]
+</code></pre>
+<p><code>enumerate</code> and <code>zip</code> give a list of tuples, and the loop variable is one whole tuple that you index with <code>t[0]</code> and <code>t[1]</code>. With two loop variables, <code>for i, t in enumerate(names)</code> unpacks each tuple into its two parts (section 7.7.4). <code>any</code> asks whether some element passes the test, <code>all</code> whether every one does, and <code>find_index</code> returns the position of the first element that passes, or -1. Without a test, <code>any</code> and <code>all</code> look at the truthiness of the elements. <code>windows(n)</code> gives the overlapping sub-lists of length <code>n</code>. Each of these replaces a loop with a flag variable and a <code>break</code>, and says what it does by its name.</p>
+<h3 id="7117-exercises"><a class="header" href="#7117-exercises">7.11.7 Exercises</a></h3>
+<p>Exercise 7-44. Write a comprehension with two <code>for</code> clauses and one <code>if</code> that lists every pair <code>[a, b]</code> with <code>1 &lt;= a &lt; b &lt;= 10</code> whose sum is a multiple of 5. Then write the same thing with nested loops and compare.</p>
+<p>Exercise 7-45. Given <code>{"a": 1, "b": 2, "c": 3}</code>, use <code>for k, @v in d</code> to replace every value with its square. Then do it with <code>for k, v in d</code> and see what happens to the dict.</p>
+<p>Exercise 7-46. Extend <code>runs</code> so that it returns a string such as <code>"a3b1c2"</code> for <code>"aaabcc"</code>.</p>
+<p>Exercise 7-47. Add a <code>pop</code> command and a <code>dup</code> command to the command loop, and make <code>add</code> print an error instead of crashing when the stack has fewer than two values.</p>
+<p>Exercise 7-48. Write <code>find_cell(grid, target)</code> that returns <code>[row, col]</code> of the first cell of a list of lists equal to <code>target</code>, or <code>None</code>. Do it with nested for-each loops and <code>return</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s7_10.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s7_12.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s7_10.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s7_12.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,886 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>1.8 A guided tour: the lap timer - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="18-a-guided-tour-the-lap-timer"><a class="header" href="#18-a-guided-tour-the-lap-timer">1.8 A guided tour: the lap timer</a></h2>
+<p>The best way to learn a language is to build something with it. In this section you will write a program called the lap timer. It reads lap times for a run or a race, one number per line, and prints a report with a table of laps, the best and worst lap, the total and the average. It starts as five lines and grows through seven steps. After every step you will run it and look at its output.</p>
+<p>The tour uses a handful of features that later chapters describe in full: lists, loops, functions, string methods, f-strings, command-line arguments, reading input, exceptions and a class. Each is introduced with a one-sentence explanation, and the text points to the chapter that teaches it properly. Do not try to memorize anything. Type the steps in, change them, and break them.</p>
+<h3 id="181-step-1-a-list-of-laps"><a class="header" href="#181-step-1-a-list-of-laps">1.8.1 Step 1: a list of laps</a></h3>
+<p>Start with a list of four lap times in seconds and print it:</p>
+<pre><code class="language-ymm">define function main(): {
+   let laps = [72.5, 70.1, 69.8, 71.3]
+   println("Laps:", laps)
+   println("Count:", length(laps))
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm lap1.ymm
+</code></pre>
+<pre><code class="language-text">Laps: [72.5, 70.1, 69.8, 71.3]
+Count: 4
+Program finished successfully in 5.9751e-05 seconds with code 0
+</code></pre>
+<p>A list is written with square brackets and commas. <code>laps</code> is a variable, introduced by <code>let</code>. <code>length(laps)</code> is a built-in function that returns the number of elements. <code>println</code> accepts several arguments and puts a space between them, so the label and the value appear on the same line. Notice how the floats print: <code>72.5</code> is shown as typed, and a whole-number float would keep its <code>.0</code>. Chapter 6 (Collections) covers lists in detail.</p>
+<h3 id="182-step-2-totals-best-and-worst"><a class="header" href="#182-step-2-totals-best-and-worst">1.8.2 Step 2: totals, best and worst</a></h3>
+<p>Now compute the total, the best (smallest) and the worst (largest) lap with a loop:</p>
+<pre><code class="language-ymm">define function main(): {
+   let laps = [72.5, 70.1, 69.8, 71.3]
+   let total = 0
+   let best = laps[0]
+   let worst = laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap &lt; best: best = lap
+      if lap &gt; worst: worst = lap
+   }
+   println("Total:", total)
+   println("Best:", best)
+   println("Worst:", worst)
+   println("Average:", total / length(laps))
+   println("Same as the built-ins:", best === min(laps), worst === max(laps))
+   println(f"Average to one decimal: {total / length(laps):.1f}")
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm lap2.ymm
+</code></pre>
+<pre><code class="language-text">Total: 283.7
+Best: 69.8
+Worst: 72.5
+Average: 70.925
+Same as the built-ins: true true
+Average to one decimal: 70.9
+Program finished successfully in 8.4845e-05 seconds with code 0
+</code></pre>
+<p>Here is how the loop works. <code>total</code> starts at the integer 0, and each <code>+=</code> adds a lap to it. After the first addition, <code>total</code> holds a float, because an int plus a float is a float. This is why <code>let total = 0</code> is enough: the variable was declared with plain <code>let</code>, so it may change type. <code>best</code> and <code>worst</code> start as the first lap. The loop then visits every lap. The line <code>for lap in laps do: {</code> means “for each element of <code>laps</code>, call it <code>lap</code> and run the block”. Inside the block, <code>if lap &lt; best: best = lap</code> is a one-statement <code>if</code>, so it needs no braces.</p>
+<p>The average is the total divided by the count. The division is exact and gives a float. A float is printed with the fewest digits that read back as the same number: <code>70.925</code> is shown whole, and <code>1/3</code> would show as <code>0.3333333333333333</code>. Binary floats cannot hold most decimal fractions exactly, so sums of such numbers can show a long tail, as <code>0.1 + 0.2</code> does with <code>0.30000000000000004</code>. Section 1.8.3 shows how to control the digits.</p>
+<p>A word about <code>for lap in laps</code>: the variable <code>lap</code> is a copy of each element, not the element itself. That makes no difference here because the loop only reads it. If you want to change the elements of the list in a loop, there is a reference form, <code>for @lap in laps</code>. Chapter 5 (Ownership, Copies and References) explains it.</p>
+<p>The two new lines at the end compare the loop’s answers with the built-in functions <code>min</code> and <code>max</code>, which take a list and return its smallest and largest element. They print <code>true</code> twice. The comparison uses <code>===</code>, the strict comparison, which asks for the same type and the same value. The last line uses an f-string with a format specifier: after the colon, <code>.1f</code> asks for one digit after the decimal point, so the average prints as <code>70.9</code>.</p>
+<p>You can already see the quality of the language’s checking. Try changing <code>laps[0]</code> to <code>laps[4]</code> in the line that sets <code>best</code>. The list has only four elements, so the program stops with an error that points at the index.</p>
+<h3 id="183-step-3-a-function-that-formats-times"><a class="header" href="#183-step-3-a-function-that-formats-times">1.8.3 Step 3: a function that formats times</a></h3>
+<p>Seconds like <code>283.7</code> are hard to read. A lap time is easier to read as minutes and seconds: <code>4:43</code>. We will write a function that does the conversion:</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+   let whole = int(seconds)
+   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define function main(): {
+   let laps = [72.5, 70.1, 69.8, 71.3]
+   let total = 0
+   let best = laps[0]
+   let worst = laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap &lt; best: best = lap
+      if lap &gt; worst: worst = lap
+   }
+   println("Total:  ", clock(total))
+   println("Best:   ", clock(best))
+   println("Worst:  ", clock(worst))
+   println("Average:", clock(total / length(laps)))
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm lap3.ymm
+</code></pre>
+<pre><code class="language-text">Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 9.1454e-05 seconds with code 0
+</code></pre>
+<p>Take the new function apart.</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+</code></pre>
+<p>The part after <code>-&gt;</code> is the return type. <code>string()</code> says that <code>clock</code> returns a string. Return types are optional. When one is given, <code>ymm</code> checks the value that the function returns against it. Chapter 8 (Functions) explains return types and parameter types.</p>
+<pre><code class="language-ymm">   let whole = int(seconds)
+</code></pre>
+<p><code>int(...)</code> converts a number to an integer, dropping the fractional part. <code>283.7</code> becomes <code>283</code>. Note that this truncates; it does not round. Rounding 69.8 up to 70 would give <code>1:10</code>, but the program shows <code>1:09</code>.</p>
+<pre><code class="language-ymm">   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+</code></pre>
+<p>The <code>//</code> operator divides and keeps only the whole part, so 283 // 60 is 4. The <code>%</code> operator gives the remainder, so 283 % 60 is 43. The remainder is turned into text with <code>string(...)</code>, and the string method <code>rjust(2, "0")</code> pads it on the left to two characters with zeros. This is why 9 seconds shows as <code>09</code>.</p>
+<pre><code class="language-ymm">   return f"{minutes}:{rest}"
+</code></pre>
+<p>An f-string is a string with a leading <code>f</code>. Anything between braces inside it is an expression whose value is inserted. Chapter 3 (Lexical Structure and Expressions) covers f-strings and the escapes you can use in ordinary strings.</p>
+<p>In <code>main</code>, the four <code>println</code> calls now pass the values through <code>clock</code>. The labels have trailing spaces so that the values line up in a column.</p>
+<p>Why convert the number with <code>string(...)</code> before padding it? Because <code>rjust</code> is a method of strings. Calling it on an int would not work. Chapter 6 covers the string methods.</p>
+<p>An f-string can also pad numbers itself. After a colon inside the braces comes a format specifier, as in <code>f"{rest:02}"</code>, which pads an int to two characters with a leading zero. The line <code>let rest = string(whole % 60).rjust(2, "0")</code> could therefore be written as <code>f"{minutes}:{whole % 60:02}"</code>. This book keeps <code>rjust</code> here because it shows that strings have methods. The specifiers you will use most are these:</p>
+<pre><code class="language-ymm">define function main(): {
+   println(2.0, 1000.0, 0.1 + 0.2, 10 / 4, 10 / 5, 2.5 * 2, 1e3, .5)
+   println(string(2.5), float("2.5") + 1, int(7.9), 7 // 2, -7 // 2, 7 % 3)
+   println(f"{2.5:.2f} {42:5}| {'ab':&gt;6}| {1234567:,} {255:x} {0.256:.1%}")
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm fl.ymm
+</code></pre>
+<pre><code class="language-text">2.0 1000.0 0.30000000000000004 2.5 2.0 5.0 1000.0 0.5
+2.5 3.5 7 3 -4 1
+2.50    42|     ab| 1,234,567 ff 25.6%
+Program finished successfully in 9.4003e-05 seconds with code 0
+</code></pre>
+<p><code>.2f</code> fixes the number of decimals, a bare number such as <code>5</code> sets a minimum width, <code>&gt;6</code> right-aligns text in six characters, <code>,</code> groups thousands, <code>x</code> prints hexadecimal and <code>.1%</code> prints a fraction as a percentage. The first line shows how plain floats print: <code>2.0</code> and <code>1000.0</code> keep their <code>.0</code>, and <code>10 / 5</code> is the float <code>2.0</code>. The second line shows that <code>float("2.5")</code> gives the float 2.5, and that <code>//</code> and <code>%</code> round toward minus infinity, so <code>-7 // 2</code> is <code>-4</code>. A specifier that does not make sense raises a <code>FormatError</code>; Chapter 3 (Lexical Structure and Expressions) lists the specifiers.</p>
+<h3 id="184-step-4-reading-laps-from-the-user"><a class="header" href="#184-step-4-reading-laps-from-the-user">1.8.4 Step 4: reading laps from the user</a></h3>
+<p>Hard-coded laps are useless. The next step reads them from standard input, and takes a title for the session from the command line. The new program has a new <code>main</code>:</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+   let whole = int(seconds)
+   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define function main(args): {
+   let title = "Untitled session"
+   if length(args) &gt; 0: title = args[0]
+   println("==", title, "==")
+
+   let laps = []
+   while true do: {
+      let value = input("lap&gt; ", 0.0)
+      if value is None: break
+      laps.append(value)
+   }
+   println("")
+   println("Laps recorded:", length(laps))
+   if length(laps) === 0: return
+
+   let total = 0
+   let best = laps[0]
+   let worst = laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap &lt; best: best = lap
+      if lap &gt; worst: worst = lap
+   }
+   println("Total:  ", clock(total))
+   println("Best:   ", clock(best))
+   println("Worst:  ", clock(worst))
+   println("Average:", clock(total / length(laps)))
+}
+</code></pre>
+<p>Run it with four laps piped in and a title as the argument. The prompts run together because the input comes from a pipe, as Section 1.4.5 explained. The file <code>clean.txt</code> has one lap per line:</p>
+<pre><code class="language-bash">$ cat clean.txt
+</code></pre>
+<pre><code class="language-text">72.5
+70.1
+69.8
+71.3
+</code></pre>
+<pre><code class="language-bash">$ ymm lap4.ymm "Sunday practice" &lt; clean.txt
+</code></pre>
+<pre><code class="language-text">== Sunday practice ==
+lap&gt; lap&gt; lap&gt; lap&gt; lap&gt; 
+Laps recorded: 4
+Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 0.000140512 seconds with code 0
+</code></pre>
+<p>Four laps were read, and the report is the same as in Step 3. Walk through the new code.</p>
+<pre><code class="language-ymm">define function main(*args): {
+</code></pre>
+<p><code>args</code> is the list of command-line words, as Section 1.4.4 explained. <code>args[0]</code>, if the list is not empty, is the first word the user typed.</p>
+<pre><code class="language-ymm">   let title = "Untitled session"
+   if length(args) &gt; 1: title = args[1]
+</code></pre>
+<p>The title has a default. If the user passes an argument, it replaces the default. Without the test, <code>args[0]</code> on an empty list would be an <code>IndexError</code>.</p>
+<pre><code class="language-ymm">   let laps = []
+   while true do: {
+      let value = input("lap&gt; ", 0.0)
+      if value is None: break
+      laps.append(value)
+   }
+</code></pre>
+<p>The empty brackets make an empty list. <code>while true do: {</code> repeats forever, until <code>break</code> leaves the loop. <code>input("lap&gt; ", 0.0)</code> prints the prompt and reads one line. The second argument, the float <code>0.0</code>, asks for the line to be converted to a float. When the input ends, <code>input</code> returns <code>None</code>, and the test <code>value is None</code> becomes true. The <code>is</code> operator checks identity. It is the right way to ask whether a value is <code>None</code>. Then <code>break</code> leaves the loop. Otherwise the lap is appended to the list.</p>
+<pre><code class="language-ymm">   println("")
+   println("Laps recorded:", length(laps))
+   if length(laps) === 0: return
+</code></pre>
+<p>If there are no laps, the program has nothing to report, so it returns from <code>main</code> at once.</p>
+<p>The rest of <code>main</code> is the loop from Step 3, unchanged.</p>
+<p>Try the empty input. The program must not divide by zero when there are no laps:</p>
+<pre><code class="language-bash">$ ymm lap4.ymm &lt; /dev/null
+</code></pre>
+<pre><code class="language-text">== Untitled session ==
+lap&gt; 
+Laps recorded: 0
+Program finished successfully in 6.6494e-05 seconds with code 0
+</code></pre>
+<p>The count is zero and the program stops quietly.</p>
+<p>Now the bad input. Suppose the input holds a line that is not a number. Two laps, the second one the word <code>fast</code>, are enough to show it:</p>
+<pre><code class="language-bash">$ printf '72.5\nfast\n' | ymm lap4.ymm
+</code></pre>
+<pre><code class="language-text">== Untitled session ==
+lap&gt; lap&gt; error[E0023 ValueError]: Could not convert input 'fast' to float
+  --&gt; lap4.ymm:15:19  in main()
+   |
+15 |       let value = input("lap&gt; ", 0.0)
+   |                   ^^^^^
+   = note: ValueError (code -3050000): a value has the right type but an invalid content
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>The program crashed with the kind of report you read in Section 1.4.2. It points at the <code>input</code> call that failed. The <code>fast</code> line was not a number, and nothing in the program expected that. A program that reads from people must expect it.</p>
+<h3 id="185-step-5-surviving-bad-input"><a class="header" href="#185-step-5-surviving-bad-input">1.8.5 Step 5: surviving bad input</a></h3>
+<p>The cure is to catch the error. A <code>try</code> block runs its statements, and if a <code>ValueError</code> is thrown inside it, the matching <code>catch</code> block runs instead of crashing the program. Here is the loop in its new form. This is the whole program, so you can type it in:</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+   let whole = int(seconds)
+   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define function main(args): {
+   let title = "Untitled session"
+   if length(args) &gt; 0: title = args[0]
+   println("==", title, "==")
+
+   let laps = []
+   while true do: {
+      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch ValueError do: {
+         println("  not a number, try again")
+         continue
+      }
+      if value is None: break
+      laps.append(value)
+   }
+   println("")
+   println("Laps recorded:", length(laps))
+   if length(laps) === 0: return
+
+   let total = 0
+   let best = laps[0]
+   let worst = laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap &lt; best: best = lap
+      if lap &gt; worst: worst = lap
+   }
+   println("Total:  ", clock(total))
+   println("Best:   ", clock(best))
+   println("Worst:  ", clock(worst))
+   println("Average:", clock(total / length(laps)))
+}
+</code></pre>
+<p>The file <code>laps.txt</code> has the four laps from before, with the line <code>fast</code> added after the first:</p>
+<pre><code class="language-bash">$ cat laps.txt
+</code></pre>
+<pre><code class="language-text">72.5
+fast
+70.1
+69.8
+71.3
+</code></pre>
+<pre><code class="language-bash">$ ymm lap5.ymm "Sunday practice" &lt; laps.txt
+</code></pre>
+<pre><code class="language-text">== Sunday practice ==
+lap&gt; lap&gt;   not a number, try again
+lap&gt; lap&gt; lap&gt; lap&gt; 
+Laps recorded: 4
+Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 0.000212356 seconds with code 0
+</code></pre>
+<p>The line <code>fast</code> produced the message <code>not a number, try again</code>, and then the loop went on to read the other laps. The bad line did not stop the run.</p>
+<p>Look at the shape of the <code>try</code>:</p>
+<pre><code class="language-ymm">      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch ValueError do: {
+         println("  not a number, try again")
+         continue
+      }
+</code></pre>
+<p><code>try: {</code> opens the block that may fail. <code>} catch ValueError do: {</code> names the error class and starts the handler. A handler that does not need the error object, as this one does not, leaves out <code>as e</code>. Inside the handler, <code>continue</code> goes straight back to the top of the loop for the next line.</p>
+<p>There is one more detail. The variable <code>value</code> is created before the <code>try</code> and not inside it. A variable declared inside a block lives only in that block. If the <code>let</code> were inside the <code>try</code>, <code>value</code> would not exist after the closing brace, and the line <code>if value is None: break</code> could not see it. This small program shows the rule:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      let inner = 5
+      println(inner)
+   } catch ValueError do: {
+      println("never")
+   }
+   println(inner)
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm scope1.ymm
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'inner' is not defined
+ --&gt; scope1.ymm:8:12
+  |
+8 |    println(inner)
+  |            ^^^^^ not found in this scope
+  = help: define it with `let inner = ...` before this line
+
+warning: scope1.ymm (1 warning)
+5
+error[E0013 NameError]: Undefined variable 'inner'
+ --&gt; scope1.ymm:8:12  in main()
+  |
+8 |    println(inner)
+  |            ^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let inner = ...
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The first print shows 5 because <code>inner</code> exists inside the block. The second fails because the block has ended. The warning that comes before the run is the linter, which noticed the same thing statically. Chapter 4 (Variables, Types and Constness) covers scope in full. Chapter 11 (Errors and Exceptions) covers <code>try</code>, <code>catch</code>, <code>else</code>, <code>finally</code> and the way errors are classified.</p>
+<p>The <code>ValueError</code> class is one of many. All built-in errors descend from a root class named <code>Error</code>, and you can write your own.</p>
+<h3 id="186-step-6-organize-with-a-class"><a class="header" href="#186-step-6-organize-with-a-class">1.8.6 Step 6: organize with a class</a></h3>
+<p>The program is a single long <code>main</code>. Its calculations (total, best, worst, average) are a natural group of operations on one piece of data, the list of laps. A class keeps the data and the operations together. Here is the program again, with a <code>Session</code> class that owns the title and the laps:</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+   let whole = int(seconds)
+   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define class Session: {
+   #public:
+      define function __construct__(title): {
+         let self.title = title
+         let self.laps = []
+      }
+      define function add(lap): {
+         self.laps.append(lap)
+      }
+      define function count(): {
+         return length(self.laps)
+      }
+      define function total(): {
+         return sum(self.laps)
+      }
+      define function best(): {
+         return min(self.laps)
+      }
+      define function worst(): {
+         return max(self.laps)
+      }
+      define function average(): {
+         return self.total() / self.count()
+      }
+      define function report(): {
+         println("==", self.title, "==")
+         println("Laps:   ", self.count())
+         println("Total:  ", clock(self.total()))
+         println("Best:   ", clock(self.best()))
+         println("Worst:  ", clock(self.worst()))
+         println("Average:", clock(self.average()))
+      }
+   #private:
+   #protected:
+}
+
+define function read_laps(session): {
+   while true do: {
+      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch ValueError do: {
+         println("  not a number, try again")
+         continue
+      }
+      if value is None: break
+      session.add(value)
+   }
+}
+
+define function main(args): {
+   let title = "Untitled session"
+   if length(args) &gt; 0: title = args[0]
+   let session = Session(title)
+   read_laps(session)
+   println("")
+   if session.count() === 0: {
+      println("No laps recorded.")
+      return
+   }
+   session.report()
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm lap6.ymm "Sunday practice" &lt; laps.txt
+</code></pre>
+<pre><code class="language-text">lap&gt; lap&gt;   not a number, try again
+lap&gt; lap&gt; lap&gt; lap&gt; 
+== Sunday practice ==
+Laps:    4
+Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 0.00021464 seconds with code 0
+</code></pre>
+<p>The output is the same as in Step 5, except for the labels. A refactoring should change the structure and keep the behavior, and that is what happened. Now the pieces.</p>
+<pre><code class="language-ymm">define class Session: {
+   #public:
+      define function __construct__(title): {
+         let self.title = title
+         let self.laps = []
+      }
+</code></pre>
+<p><code>define class Session: {</code> starts a class. A class body has access sections. <code>#public:</code> starts the section of members that code outside the class may use. The sections <code>#private:</code> and <code>#protected:</code> appear at the bottom, empty. Every class must list all three tags, even if one of them has nothing in it. Chapter 9 (Classes and Objects) explains why and what the sections do.</p>
+<p><code>__construct__</code> is the constructor. It runs when you create an object. Inside every method, <code>self</code> is the object being worked on. The line <code>let self.title = title</code> creates a field on the object and gives it a value. The fields of an object are made by <code>let self.name = ...</code>.</p>
+<pre><code class="language-ymm">      define function add(lap): {
+         self.laps.append(lap)
+      }
+      define function total(): {
+         return sum(self.laps)
+      }
+      define function best(): {
+         return self.laps.min()
+      }
+</code></pre>
+<p>Methods are functions defined inside the class. <code>sum</code>, <code>min</code> and <code>max</code> are built-in functions that take a list, here <code>self.laps</code>. You have to call the class’s own methods through <code>self</code>, as <code>self.total()</code> does inside <code>average</code>. Chapter 6 lists the methods of every collection, and Chapter 8 lists the built-in functions.</p>
+<pre><code class="language-ymm">define function read_laps(session): {
+   while true do: {
+      ...
+      session.add(value)
+   }
+}
+</code></pre>
+<p>The reading loop now lives in its own function. It takes the session as a parameter and calls <code>session.add(...)</code> for each lap. After <code>read_laps</code> returns, <code>main</code> finds all the laps in the session it created. That works because the function was handed the very same object. Chapter 5 (Ownership, Copies and References) explains exactly what is copied when you pass a value to a function, and what is shared.</p>
+<pre><code class="language-ymm">define function main(*args): {
+   let title = "Untitled session"
+   if length(args) &gt; 1: title = args[1]
+   let session = Session(title)
+   read_laps(session)
+   println("")
+   if session.count() === 0: {
+      println("No laps recorded.")
+      return
+   }
+   session.report()
+}
+</code></pre>
+<p><code>main</code> has become short and easy to read. It makes a session, fills it, and asks it to print a report. The empty case is still handled:</p>
+<pre><code class="language-bash">$ ymm lap6.ymm &lt; /dev/null
+</code></pre>
+<pre><code class="language-text">lap&gt; 
+No laps recorded.
+Program finished successfully in 7.4629e-05 seconds with code 0
+</code></pre>
+<h3 id="187-step-7-the-table"><a class="header" href="#187-step-7-the-table">1.8.7 Step 7: the table</a></h3>
+<p>The last step adds the part that makes the report useful: a table with one row per lap. Each row shows the lap number, the time, how far it is from the best lap, and a bar made of <code>#</code> characters whose length grows with the gap. The best lap is marked. Only the <code>Session</code> class changes: a new method <code>table</code>, and one new line in <code>report</code> that calls it.</p>
+<pre><code class="language-ymm">define function clock(seconds) -&gt; string(): {
+   let whole = int(seconds)
+   let minutes = whole // 60
+   let rest = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define class Session: {
+   #public:
+      define function __construct__(title): {
+         let self.title = title
+         let self.laps = []
+      }
+      define function add(lap): {
+         self.laps.append(lap)
+      }
+      define function count(): {
+         return length(self.laps)
+      }
+      define function total(): {
+         return sum(self.laps)
+      }
+      define function best(): {
+         return min(self.laps)
+      }
+      define function worst(): {
+         return max(self.laps)
+      }
+      define function average(): {
+         return self.total() / self.count()
+      }
+      define function table(): {
+         let best = self.best()
+         let n = 0
+         for lap in self.laps do: {
+            n++
+            let gap = lap - best
+            let bar = "#" * (int(gap * 2) + 1)
+            let marker = "  &lt;- best" if gap === 0 else ""
+            let delta = f"+{gap:.1f}"
+            println(f"{string(n).rjust(2)}  {clock(lap)}  {delta.ljust(6)} {bar}{marker}")
+         }
+      }
+      define function report(): {
+         println("==", self.title, "==")
+         self.table()
+         println("Laps:   ", self.count())
+         println("Total:  ", clock(self.total()))
+         println("Best:   ", clock(self.best()))
+         println("Worst:  ", clock(self.worst()))
+         println("Average:", clock(self.average()))
+      }
+   #private:
+   #protected:
+}
+
+define function read_laps(session): {
+   while true do: {
+      let value = None
+      try: {
+         value = input("lap&gt; ", 0.0)
+      } catch ValueError do: {
+         println("  not a number, try again")
+         continue
+      }
+      if value is None: break
+      session.add(value)
+   }
+}
+
+define function main(args): {
+   let title = "Untitled session"
+   if length(args) &gt; 0: title = args[0]
+   let session = Session(title)
+   read_laps(session)
+   println("")
+   if session.count() === 0: {
+      println("No laps recorded.")
+      return
+   }
+   session.report()
+}
+</code></pre>
+<pre><code class="language-bash">$ ymm lap7.ymm "Sunday practice" &lt; laps.txt
+</code></pre>
+<pre><code class="language-text">lap&gt; lap&gt;   not a number, try again
+lap&gt; lap&gt; lap&gt; lap&gt; 
+== Sunday practice ==
+ 1  1:12  +2.7   ######
+ 2  1:10  +0.3   #
+ 3  1:09  +0.0   #
+ 4  1:11  +1.5   ####
+Laps:    4
+Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 0.000278004 seconds with code 0
+</code></pre>
+<p>Compare the table rows with the laps in the input. Lap 3, at <code>1:09</code>, is the best, so it has a gap of zero, a bar of one <code>#</code> and the marker. Lap 1 is 2.7 seconds slower, so its bar is longer. The delta column uses the format specifier <code>.1f</code>, so every gap shows one decimal. Without it, subtraction noise would print <code>+2.700000000000003</code>. The bar grows by one <code>#</code> for every half second of gap, plus one so that even the best lap has a bar.</p>
+<p>The new method is worth reading line by line.</p>
+<pre><code class="language-ymm">      define function table(): {
+         let best = self.best()
+         let n = 0
+         for lap in self.laps do: {
+            n++
+            let gap = lap - best
+            let bar = "#" * (int(gap * 2) + 1)
+            let marker = "  &lt;- best" if gap === 0 else ""
+            let delta = f"+{gap}"
+            println(f"{string(n).rjust(2)}  {clock(lap)}  {delta.ljust(6)} {bar}{marker}")
+         }
+      }
+</code></pre>
+<p><code>n++</code> adds one to <code>n</code>. <code>gap</code> is how much slower this lap is than the best. Multiplying a string by an int repeats it, so <code>"#" * 3</code> is <code>###</code>. The conditional expression <code>"  &lt;- best" if gap === 0 else ""</code> picks the marker, or an empty string for every lap except the best. <code>delta.ljust(6)</code> pads the delta on the right to six characters, so the bars start in the same column. The final f-string puts it all together, using <code>rjust</code> on the lap number so that numbers with one digit and two digits would line up.</p>
+<p>Notice that the table is a method of the class, and that <code>report</code> calls it with <code>self.table()</code>. A method that is called through <code>self</code> can use all the other methods and fields.</p>
+<h3 id="188-the-finished-program-compiled"><a class="header" href="#188-the-finished-program-compiled">1.8.8 The finished program, compiled</a></h3>
+<p>The last thing to try is compiling it. The program does not change. Only the way it is started changes:</p>
+<pre><code class="language-bash">$ ymm -c lap7.ymm
+</code></pre>
+<pre><code class="language-text">Successfully compiled to lap7.ymc
+</code></pre>
+<pre><code class="language-bash">$ ymm lap7.ymc "Sunday practice" &lt; laps.txt
+</code></pre>
+<pre><code class="language-text">lap&gt; lap&gt;   not a number, try again
+lap&gt; lap&gt; lap&gt; lap&gt; 
+== Sunday practice ==
+ 1  1:12  +2.7   ######
+ 2  1:10  +0.3   #
+ 3  1:09  +0.0   #
+ 4  1:11  +1.5   ####
+Laps:    4
+Total:   4:43
+Best:    1:09
+Worst:   1:12
+Average: 1:10
+Program finished successfully in 0.000332966 seconds with code 0
+</code></pre>
+<p>You can ship <code>lap7.ymc</code> and your friends need only <code>ymm</code>. The behaviour is the same as the source version. And the readable form lets you inspect what the compiler produced. The listing for the lap timer is long, so here are only its first lines and a count of its size:</p>
+<pre><code class="language-bash">$ ymm -c -h lap7.ymm
+</code></pre>
+<pre><code class="language-text">Successfully compiled to lap7.yb
+</code></pre>
+<pre><code class="language-bash">$ wc -l lap7.yb
+</code></pre>
+<pre><code class="language-text">634 lap7.yb
+</code></pre>
+<pre><code class="language-bash">$ head -n 12 lap7.yb
+</code></pre>
+<pre><code class="language-text">; Generated by y--lang Assembler
+.version 1
+.source "/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work/examples/ch01/lap7.ymm" 2161 9934099689103654328
+
+.function 0
+  .name "clock"
+  .params 1
+    "seconds" 0 0 0 0 0
+    .default
+      .nullchunk
+  .returnType 4
+  .returnsConst 0
+</code></pre>
+<p>That is more than 600 lines of listing for an 82-line program. The first function in the listing is <code>clock</code>, the first function defined in the source. The header lines <code>.version</code> and <code>.source</code> come first, as they did for <code>hello.yb</code>.</p>
+<h3 id="189-what-the-tour-showed"><a class="header" href="#189-what-the-tour-showed">1.8.9 What the tour showed</a></h3>
+<p>In seven steps the program used lists, loops, conditionals, functions with return types, string methods and f-strings, command-line arguments, typed input, exceptions and a class. It also turned up several of the rules that the later chapters teach: that a block ends where its brace says, that a variable lives in the block that created it, that f-string format specifiers control how many digits a float shows, that <code>int(...)</code> truncates, and that <code>main(args)</code> receives the command-line words as a list.</p>
+<p>Here are the lessons in a list, each with the chapter that explains it.</p>
+<ul>
+<li>Declarations at the top level, statements in functions (Chapter 2).</li>
+<li>Literals, f-strings and format specifiers, operators (Chapter 3).</li>
+<li><code>let</code>, scope, types (Chapter 4).</li>
+<li>Passing values to functions (Chapter 5).</li>
+<li>Lists, tuples, string methods (Chapter 6).</li>
+<li><code>if</code>, <code>while</code>, <code>for</code>, <code>break</code>, <code>continue</code> (Chapter 7).</li>
+<li>Functions, return types, <code>main(args)</code> and <code>*args</code> (Chapter 8).</li>
+<li>Classes, access sections, <code>self</code> (Chapter 9).</li>
+<li><code>try</code> and <code>catch</code> (Chapter 11).</li>
+<li>Warnings (Chapter 12).</li>
+<li><code>input</code>, <code>println</code>, <code>print</code>, <code>length</code>, <code>sum</code>, <code>exit</code> (Chapter 13).</li>
+</ul>
+<h3 id="exercises-for-18"><a class="header" href="#exercises-for-18">Exercises for 1.8</a></h3>
+<p>Exercise 1-19. Change the title default from <code>"Untitled session"</code> to a text of your own. Run the program with and without an argument.</p>
+<p>Exercise 1-20. Add a method <code>spread</code> to <code>Session</code> that returns the difference between the worst and the best lap, and print it in <code>report</code>.</p>
+<p>Exercise 1-20a. In <code>lap2.ymm</code>, replace the loop by calls to <code>min</code>, <code>max</code> and <code>sum</code>. Print the average with two decimals using an f-string specifier.</p>
+<p>Exercise 1-21. The <code>clock</code> function truncates seconds. Change it so that it rounds to the nearest second. (Hint: add 0.5 before you convert with <code>int</code>.)</p>
+<p>Exercise 1-22. Make the bar one <code>#</code> per whole second of gap instead of one per half second.</p>
+<p>Exercise 1-23. In <code>read_laps</code>, reject laps that are zero or negative. Print a message and ask again. Use <code>if lap &lt;= 0</code> and <code>continue</code>.</p>
+<p>Exercise 1-24. Add a second command-line argument for a target time, and print in the report how many laps beat the target.</p>
+<p>Exercise 1-25. In the table, mark the worst lap with <code>&lt;- worst</code>. Does a program with only one lap mark the same lap twice? Decide what should happen and implement it.</p>
+<p>Exercise 1-26. Write the laps to a file at the end. (You will need the <code>FileStream</code> module from Chapter 13; read its man page under <code>Documentations/LibDoc</code>.)</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s1_7.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s1_9.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s1_7.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s1_9.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

@@ -1,0 +1,660 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>4.8 Constness - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="48-constness"><a class="header" href="#48-constness">4.8 Constness</a></h2>
+<p><code>let const</code> declares a variable that cannot change after it is set. The rule in y– is stronger than in many languages: it is not only the name that is fixed, but also the value behind it. Nothing that is reachable through a const name can be modified.</p>
+<h3 id="481-const-variables"><a class="header" href="#481-const-variables">4.8.1 Const variables</a></h3>
+<pre><code class="language-ymm">let const MAX_USERS = 100
+let const GREETING = "hello"
+define function main(): {
+   let const local = 3.5
+   println(MAX_USERS, GREETING, local)
+   try: { MAX_USERS = 200 } catch ConstError as e do: { println("1:", e.message) }
+   try: { local += 1 } catch ConstError as e do: { println("2:", e.message) }
+   try: { local++ } catch ConstError as e do: { println("3:", e.message) }
+   try: { GREETING += "!" } catch ConstError as e do: { println("4:", e.message) }
+   println(MAX_USERS, GREETING, local)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'MAX_USERS' is const and cannot be assigned
+ --&gt; const_basic.ymm:6:21
+  |
+6 |    try: { MAX_USERS = 200 } catch ConstError as e do: { println("1:", e.message) }
+  |                     ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'local' is const and cannot be assigned
+ --&gt; const_basic.ymm:7:17
+  |
+7 |    try: { local += 1 } catch ConstError as e do: { println("2:", e.message) }
+  |                 ^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'GREETING' is const and cannot be assigned
+ --&gt; const_basic.ymm:9:20
+  |
+9 |    try: { GREETING += "!" } catch ConstError as e do: { println("4:", e.message) }
+  |                    ^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_basic.ymm (3 warnings)
+100 hello 3.5
+1: Cannot assign to const variable 'MAX_USERS'
+2: Cannot assign to const variable
+3: Cannot assign to const variable
+4: Cannot assign to const variable 'GREETING'
+100 hello 3.5
+</code></pre>
+<p>A const variable can be global (<code>MAX_USERS</code>) or local (<code>local</code>). Every form of assignment is refused: plain <code>=</code>, compound assignment such as <code>+=</code> and <code>+= "!"</code> on a string, and the <code>++</code> operator. The error is a <code>ConstError</code>. The message names the variable when y– knows it (<code>'MAX_USERS'</code>) and is shorter when it does not. After four failed attempts all three values are unchanged.</p>
+<p>The three warnings at the top come from the linter. <code>const-reassignment</code> (code <code>W0039</code>) fires for every assignment to a const name that it can see: the line will raise <code>ConstError</code> every time it runs. The warnings do not change what the program does. In the rest of this section, the examples that assign to a const name on purpose print the same warning, and <code>ymm explain const-reassignment</code> has the long explanation.</p>
+<p>Uncaught, it looks like this:</p>
+<pre><code class="language-ymm">let const LIMIT = 10
+define function main(): {
+   LIMIT = 20
+   println(LIMIT)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'LIMIT' is const and cannot be assigned
+ --&gt; const_uncaught.ymm:3:10
+  |
+3 |    LIMIT = 20
+  |          ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_uncaught.ymm (1 warning)
+error[E0027 ConstError]: Cannot assign to const variable 'LIMIT'
+ --&gt; const_uncaught.ymm:3:4  in main()
+  |
+3 |    LIMIT = 20
+  |    ^^^^^
+  = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+</code></pre>
+<p>The note says <code>a const value was changed</code>, the meaning of <code>ConstError</code>. A broken type lock is a different error, <code>TypeError</code> (section 4.4).</p>
+<p>Convention: write names of global constants in capitals, like <code>MAX_USERS</code>. It is only a convention. The language does not require it.</p>
+<h3 id="482-const-values-are-deeply-frozen"><a class="header" href="#482-const-values-are-deeply-frozen">4.8.2 Const values are deeply frozen</a></h3>
+<p>For a number or a string, “cannot change” means “cannot be assigned”. For a collection it also means “cannot be modified in place”. Here is what happens to a const list and a const dictionary:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const xs = [3, 1, 2]
+   let const d = {"k": 1}
+   try: { xs.append(4) } catch ConstError as e do: { println("append:", e.message) }
+   try: { xs.sort() } catch ConstError as e do: { println("sort:", e.message) }
+   try: { xs.pop() } catch ConstError as e do: { println("pop:", e.message) }
+   try: { xs.clear() } catch ConstError as e do: { println("clear:", e.message) }
+   try: { xs[0] = 9 } catch ConstError as e do: { println("index:", e.message) }
+   try: { xs[0]++ } catch ConstError as e do: { println("index++:", e.message) }
+   try: { xs += [5] } catch ConstError as e do: { println("+=:", e.message) }
+   try: { d["k"] = 2 } catch ConstError as e do: { println("dict:", e.message) }
+   try: { d["new"] = 2 } catch ConstError as e do: { println("dict new key:", e.message) }
+   println(xs, d)
+   println(xs[0], length(xs), xs[0] + xs[1])
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'xs' is const and cannot be assigned
+  --&gt; const_list.ymm:10:14
+   |
+10 |    try: { xs += [5] } catch ConstError as e do: { println("+=:", e.message) }
+   |              ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_list.ymm (1 warning)
+append: Cannot call mutating method 'append' on const object
+sort: Cannot call mutating method 'sort' on const object
+pop: Cannot call mutating method 'pop' on const object
+clear: Cannot call mutating method 'clear' on const object
+index: Cannot modify a const value
+index++: Cannot modify a const value
++=: Cannot assign to const variable
+dict: Cannot modify a const value
+dict new key: Cannot modify a const value
+[3, 1, 2] {"k" : 1}
+3 3 4
+</code></pre>
+<p>Every method that changes a list (<code>append</code>, <code>sort</code>, <code>pop</code>, <code>clear</code>) is refused, and the message says so: <code>Cannot call mutating method 'append' on const object</code>. Writing to an element, <code>xs[0] = 9</code>, or incrementing one, is refused, and so is adding or changing a key of a const dictionary. Reading is fine: the last line indexes the list, takes its length and does arithmetic on its elements.</p>
+<p>The freeze goes down through nested collections:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const nest = [[1], [2]]
+   try: { nest[0].append(9) } catch ConstError as e do: { println("nested:", e.message) }
+   try: { nest[1][0] = 7 } catch ConstError as e do: { println("nested index:", e.message) }
+   println(nest)
+}
+</code></pre>
+<pre><code class="language-text">nested: Cannot call mutating method 'append' on const object
+nested index: Cannot modify a const value
+[[1], [2]]
+</code></pre>
+<p><code>nest[0]</code> is itself a list, but you reach it through a const name, so it is frozen too.</p>
+<p>A const object (an instance of a class) is frozen in the same way. You cannot set its properties, and you cannot call a method that sets them:</p>
+<pre><code class="language-ymm">define class Counter: {
+   #public:
+      define function __construct__(): { let self.items = [1]  let self.n = 0 }
+      define function bump(): { self.n = self.n + 1 }
+      define function value() -&gt; int(): { return self.n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let const c = Counter()
+   println(c.value())
+   try: { c.bump() } catch ConstError as e do: { println("method:", e.message) }
+   try: { c.n = 5 } catch ConstError as e do: { println("property:", e.message) }
+   try: { c.items.append(2) } catch ConstError as e do: { println("nested:", e.message) }
+   let same = c
+   try: { same.bump() } catch ConstError do: { println("a plain copy of an object is the same object") }
+   let fresh = Counter()
+   fresh.bump()
+   fresh.items.append(3)
+   println(fresh.n, fresh.items, c.n)
+}
+</code></pre>
+<pre><code class="language-text">0
+method: Cannot change property 'n' of a const object
+property: Cannot change property 'n' of a const object
+nested: Cannot call mutating method 'append' on const object
+a plain copy of an object is the same object
+1 [1, 3] 0
+</code></pre>
+<p>The method <code>bump</code> is refused because it would change <code>self.n</code>. The method <code>value</code> only reads, so it works. A method that only reads is safe on a const object; a method that writes is not. y– does not look at the method in advance. It lets the call start, and the error comes at the line of the write.</p>
+<p>The next lines show that the object stays frozen when you copy the name: <code>let same = c</code> is not an independent copy for objects. It is the same object, and <code>same.bump()</code> is refused as well. To get an object you can change, create a new one, as <code>fresh</code> does.</p>
+<h3 id="483-copies-of-const-values"><a class="header" href="#483-copies-of-const-values">4.8.3 Copies of const values</a></h3>
+<p>The constness belongs to the variable, not to the value’s type. A plain copy of a const list is a separate list that you may change at its top level:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const original = [1, 2, 3]
+   let copy = original
+   copy.append(4)
+   println(original, copy)
+   let deep = $original
+   deep[0] = 100
+   println(original, deep)
+   let ref = @original
+   try: { ref.append(5) } catch ConstError as e do: { println("through a reference:", e.message) }
+   let first = original[0]
+   first = 50
+   println(first, original)
+}
+</code></pre>
+<pre><code class="language-text">[1, 2, 3] [1, 2, 3, 4]
+[1, 2, 3] [100, 2, 3]
+through a reference: Cannot call mutating method 'append' on const object
+50 [1, 2, 3]
+</code></pre>
+<p>Read this program carefully.</p>
+<ul>
+<li><code>let copy = original</code> makes a new list with the same elements. It is not const, and changing it does not touch <code>original</code>.</li>
+<li><code>let deep = $original</code> makes a deep copy (Chapter 5). It is not const either.</li>
+<li><code>let ref = @original</code> is a reference. A reference to a const value is const too, because it is the same value. The attempt to append through <code>ref</code> is refused.</li>
+<li><code>let first = original[0]</code> copies the integer. Assigning to <code>first</code> does not touch the list.</li>
+</ul>
+<p>So you can always get a mutable version of constant data by copying it. That is useful: a function can take a const table of defaults and copy it, then change the copy.</p>
+<h4 id="copies-of-nested-collections"><a class="header" href="#copies-of-nested-collections">Copies of nested collections</a></h4>
+<p>A plain copy is shallow: it copies the outer list and shares the inner lists with the original. Because the inner lists belong to the const value, they stay const in the copy. Changing the copy’s own elements works, and changing an inner list is refused:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const grid = [1, [2, 3]]
+   let copy = grid
+   copy.append(9)
+   copy[0] = 100
+   println(copy, grid)
+   try: { copy[1].append(4) } catch ConstError as e do: { println("inner list:", e.message) }
+   println(isConst(copy), isConst(copy[1]))
+   let safe = $grid
+   safe[1].append(5)
+   println(grid, safe)
+   println(isConst(safe), isConst(safe[1]))
+}
+</code></pre>
+<pre><code class="language-text">[100, [2, 3], 9] [1, [2, 3]]
+inner list: Cannot call mutating method 'append' on const object
+false true
+[1, [2, 3]] [1, [2, 3, 5]]
+false false
+</code></pre>
+<p><code>copy</code> accepted <code>append(9)</code> and <code>copy[0] = 100</code>, and <code>grid</code> is unchanged. <code>copy[1]</code> is the inner list of <code>grid</code>, and the attempt to append to it raised a <code>ConstError</code>, so the const <code>grid</code> can never be changed through a copy. <code>isConst</code> shows the same: the copy itself is not const, but its inner list is. To get a mutable version of a const collection that contains collections, copy it with <code>$</code>: the deep copy <code>safe</code> has new inner lists, none of them const, and <code>grid</code> is still <code>[1, [2, 3]]</code>.</p>
+<p>The conversion <code>list(x)</code> is a copy too, and it is independent all the way down. The inner lists of the result are new, not const and not shared with the const original. A deep copy <code>$t</code> of a const tuple is fully mutable as well:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const grid = [[1, 2], [3]]
+   let plain = grid
+   let made = list(grid)
+   try: { plain[0].append(9) } catch ConstError as e do: { println("plain:", e.message) }
+   made[0].append(9)
+   println(made, grid)
+   println(isConst(plain[0]), isConst(made[0]))
+   let const duo = ([1], 2)
+   let t = $duo
+   t[0].append(5)
+   println(t, duo)
+}
+</code></pre>
+<pre><code class="language-text">plain: Cannot call mutating method 'append' on const object
+[[1, 2, 9], [3]] [[1, 2], [3]]
+true false
+([1, 5], 2) ([1], 2)
+</code></pre>
+<p><code>plain[0]</code> is the const inner list, so the append is refused. <code>made = list(grid)</code> has its own inner lists: the append works, and <code>grid</code> is unchanged. <code>isConst</code> confirms it (<code>true</code> for the inner list of the plain copy, <code>false</code> for the list copy). The deep copy of the const tuple <code>duo</code> can be changed inside, and <code>duo</code> is untouched.</p>
+<p>Chapter 5 explains shallow and deep copies fully.</p>
+<h4 id="copies-of-strings"><a class="header" href="#copies-of-strings">Copies of strings</a></h4>
+<p>A copy of a const string is an ordinary string, and changing the copy never changes the original (a string is copied when you assign it):</p>
+<pre><code class="language-ymm">define function main(): {
+   let const s = "ab"
+   try: { s[0] = "x" } catch ConstError as e do: { println("index:", e.message) }
+   try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
+   let t = s + "c"
+   println(s, t)
+   let u = s
+   u[0] = "X"
+   u += "!"
+   println(s, u)
+   println(isConst(s), isConst(u))
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 's' is const and cannot be assigned
+ --&gt; const_string.ymm:4:13
+  |
+4 |    try: { s += "c" } catch ConstError as e do: { println("append:", e.message) }
+  |             ^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_string.ymm (1 warning)
+index: Cannot modify a const value
+append: Cannot assign to const variable
+ab abc
+ab Xb!
+true false
+</code></pre>
+<p>Index assignment and <code>+=</code> on the const <code>s</code> are refused. <code>let t = s + "c"</code> builds a new string, and <code>let u = s</code> makes an independent copy that you may change freely.</p>
+<h3 id="484-const-parameters"><a class="header" href="#484-const-parameters">4.8.4 Const parameters</a></h3>
+<p>A function can promise not to change an argument by declaring the parameter <code>const</code>, and it can take a reference with <code>@const</code>:</p>
+<pre><code class="language-ymm">define function total(const xs): {
+   let s = 0
+   for x in xs do: { s += x }
+   return s
+}
+define function sneaky(const xs): { xs.append(1) }
+define function peek(@const xs): { return xs[0] }
+define function poke(@const xs): { xs[0] = 99 }
+define function main(): {
+   let data = [1, 2, 3]
+   println(total(data))
+   try: { sneaky(data) } catch ConstError as e do: { println("const param:", e.message) }
+   println(peek(@data))
+   try: { poke(@data) } catch ConstError as e do: { println("@const param:", e.message) }
+   println(data)
+}
+</code></pre>
+<pre><code class="language-text">6
+const param: Cannot call mutating method 'append' on const object
+1
+@const param: Cannot modify a const value
+[1, 2, 3]
+</code></pre>
+<ul>
+<li><code>const xs</code> receives a copy of the argument and treats it as const. <code>total</code> only reads it, so it works. <code>sneaky</code> tries to append and is refused.</li>
+<li><code>@const xs</code> receives a reference to the caller’s variable and promises not to write through it. Reading works. <code>poke(@data)</code> tries to assign an element and is refused. The caller’s list is unchanged.</li>
+</ul>
+<p>A <code>@const</code> parameter is the cheap way to give a function read-only access to a large list: nothing is copied and nothing can be changed. Chapter 8 lists all the parameter forms.</p>
+<h3 id="485-const-loop-variables"><a class="header" href="#485-const-loop-variables">4.8.5 Const loop variables</a></h3>
+<p>The variable of a <code>for ... in</code> loop receives a copy of each element by default. <code>for @v in list</code> makes it a reference to the element, so assignments reach the list, and <code>for @const v in list</code> makes it a read-only reference:</p>
+<pre><code class="language-ymm">define function main(): {
+   let scores = [10, 20, 30]
+   for @const s in scores do: {
+      try: { s = 0 } catch ConstError do: { println("cannot write through", s) }
+   }
+   for @s in scores do: { s = s + 1 }
+   println(scores)
+   for s in scores do: { s = 0 }
+   println(scores)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0040 loop-variable-reassigned]: the loop variable 's' is overwritten
+ --&gt; const_loop.ymm:8:26
+  |
+8 |    for s in scores do: { s = 0 }
+  |                          ^
+  = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @s in ...` to change the elements, or use another name
+
+warning: const_loop.ymm (1 warning)
+cannot write through 10
+cannot write through 20
+cannot write through 30
+[11, 21, 31]
+[11, 21, 31]
+</code></pre>
+<p>The first loop cannot write through its variable. The second changes the list in place, adding one to each element. The third receives copies, so <code>s = 0</code> changes only the copy, and the list keeps the values from before. The linter notices that assignment and prints the <code>loop-variable-reassigned</code> warning: the variable is a copy of the element, so the next pass replaces it and the list is unchanged; its help line suggests <code>for @s in ...</code> when you meant to change the elements. Chapter 5 returns to loops and references.</p>
+<h3 id="486-details"><a class="header" href="#486-details">4.8.6 Details</a></h3>
+<p><strong>Const without a value.</strong> <code>let const later</code> declares a const variable that holds <code>NoType</code>. You cannot assign it later, so it can never get a value. There is no use for it.</p>
+<pre><code class="language-ymm">define function main(): {
+   let const a, b = 1, 2
+   let const name = "fixed"
+   println(a, b, name)
+   let const later
+   println(later)
+   try: { later = 5 } catch ConstError as e do: { println("later:", e.message) }
+   println(later)
+}
+</code></pre>
+<pre><code class="language-text">warning[W0039 const-reassignment]: 'later' is const and cannot be assigned
+ --&gt; const_decl.ymm:7:60
+  |
+7 |    try: { later = 5 } catch ConstError as e do: { println("later:", e.message) }
+  |                                                            ^^^^^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: const_decl.ymm (1 warning)
+1 2 fixed
+NoType
+later: Cannot assign to const variable
+NoType
+</code></pre>
+<p>The same program also shows that <code>let const a, b = 1, 2</code> makes both names const.</p>
+<p><strong>Strings.</strong> A const string cannot be changed by index assignment or by <code>+=</code>. Building a new string with <code>+</code> is fine, and a copy is not const (section 4.8.3).</p>
+<p><strong><code>isConst</code>.</strong> The built-in <code>isConst(value)</code> tells you whether a value is const. It reports <code>true</code> for a const variable that holds a value, and <code>false</code> for an ordinary one, including a plain copy of a const list:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const xs = [1]
+   let ys = [1]
+   println(isConst(xs), isConst(ys))
+   let const n = 5
+   println(isConst(n))
+   let copy = xs
+   println(isConst(copy), isConst(@xs))
+}
+</code></pre>
+<pre><code class="language-text">true false
+true
+false true
+</code></pre>
+<p><strong>Delete.</strong> A const variable cannot be deleted either. <code>delete</code> on a const is refused with a <code>ConstError</code>, and the value stays:</p>
+<pre><code class="language-ymm">define function main(): {
+   let const x = 1
+   delete x
+   println(x)
+}
+</code></pre>
+<pre><code class="language-text">error[E0027 ConstError]: Cannot delete a const value
+ --&gt; const_delete.ymm:3:4  in main()
+  |
+3 |    delete x
+  |    ^^^^^^
+  = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+</code></pre>
+<p>Section 4.7.4 shows the same refusal for the elements of a const collection.</p>
+<p><strong>Const fields of classes.</strong> You may write <code>let const</code> for a class field (<code>let const BANK = ...</code> in the class body, or <code>let const self.id = ...</code> in a constructor). The field cannot be assigned after that, through an object or through the class name:</p>
+<pre><code class="language-ymm">define class Account: {
+   #public:
+      let const BANK = "y-bank"
+      define function __construct__(id): {
+         let const self.id = id
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Account(7)
+   try: { a.id = 8 } catch ConstError as e do: { println(e.message) }
+   try: { Account.BANK = "other" } catch ConstError as e do: { println(e.message) }
+   println(a.id, Account.BANK)
+   a.id = 9
+}
+</code></pre>
+<pre><code class="language-text">Cannot assign to const field 'id'
+Cannot assign to const field 'Account.BANK'
+7 y-bank
+error[E0027 ConstError]: Cannot assign to const field 'id'
+  --&gt; const_class_field.ymm:15:9  in main()
+   |
+15 |    a.id = 9
+   |         ^
+   = note: ConstError (code -3060000): a const value was changed
+
+Program crashed: error code -3060000, process exit status 1
+</code></pre>
+<p>The error message names the field (<code>id</code>, or <code>Account.BANK</code> for a class field). The last line, which is not inside a <code>try</code>, shows the uncaught report. Chapter 9 describes fields.</p>
+<h3 id="487-why-const"><a class="header" href="#487-why-const">4.8.7 Why const?</a></h3>
+<p>There are three reasons to use <code>let const</code>.</p>
+<ol>
+<li><strong>It documents intent.</strong> When a reader sees <code>let const TAX_RATE = 0.2</code>, they know that the value is the same everywhere in the program.</li>
+<li><strong>It catches mistakes.</strong> An accidental <code>=</code> instead of <code>===</code>, or a function that modifies its argument, becomes a <code>ConstError</code> at the line of the mistake, not a wrong result somewhere else.</li>
+<li><strong>It tells the compiler too.</strong> The compiler knows that the value will not change. Chapter 14 describes what, if anything, it does with that knowledge.</li>
+</ol>
+<p>The cost is that a const collection is read-only for good, and that you must copy it, with <code>$</code> when it nests, to get something you can edit.</p>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Trying to initialize a const later.</strong> <code>let const x</code> followed by <code>x = 5</code> is an error. Give the value in the declaration.</p>
+<p><strong>Expecting to change a copy’s nested lists.</strong> A plain copy of a const list keeps the inner lists const. Use <code>$</code> for a deep copy.</p>
+<p><strong>Assuming a const variable is a const type.</strong> The constness is attached to the variable (and to the value you reach through it). A copy such as <code>let y = x</code> is a new variable that can change at its top level, except for objects, which stay the same object.</p>
+<p><strong>Catching the wrong error.</strong> Changing a const raises <code>ConstError</code>; breaking a type lock or a declared type raises <code>TypeError</code>. They are different classes.</p>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 4-33. Declare a const list of the names of the months. Try to sort it, append to it, and assign to one element. Then copy it, sort the copy, and print both.</p>
+<p>Exercise 4-34. Write a function <code>first_word(const text)</code> that returns the first word of a string (use a loop and indexing). What happens if you try to modify <code>text</code> inside?</p>
+<p>Exercise 4-35. Build a const nested list with <code>let const m = [[1, 2], [3, 4]]</code>. Use <code>let c = m</code> and try to change <code>c[0][0]</code>. Does it work? Does <code>m</code> change? Repeat with <code>$m</code>.</p>
+<p>Exercise 4-36. Write a class with a method that increments a counter. Make an instance <code>let const</code>, call the method, and read the error. Which line does the report point to, the call or the write?</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s4_7.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s4_9.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s4_7.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s4_9.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

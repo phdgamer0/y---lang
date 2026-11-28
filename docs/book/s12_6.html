@@ -1,0 +1,692 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>12.6 Runtime reports and traces - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="126-runtime-reports-and-traces"><a class="header" href="#126-runtime-reports-and-traces">12.6 Runtime reports and traces</a></h2>
+<p>When a running program throws an error that nothing catches, the virtual machine unwinds the call stack and prints a report. Everything in 12.2 applies. This section covers the specific details of runtime reports: the note for the kind of error, the trace, the folded recursion, errors rethrown, and the differences between imported code, bytecode and the REPL.</p>
+<h3 id="1261-the-error-note"><a class="header" href="#1261-the-error-note">12.6.1 The error note</a></h3>
+<p>For every uncaught error, the first note is made of the kind, the code and a short gloss:</p>
+<pre><code class="language-ymm">define function check(n): {
+   assert n &gt; 0, "n must be positive"
+   return n
+}
+define function main(): {
+   println(check(1))
+   println(check(-1))
+}
+</code></pre>
+<pre><code class="language-text">1
+error[E0034 AssertionError]: n must be positive
+ --&gt; t05.ymm:2:4  in check()
+  |
+2 |    assert n &gt; 0, "n must be positive"
+  |    ^^^^^^
+  = note: AssertionError (code -3110000): an assert failed
+  = called from:
+      main() at t05.ymm:7:12
+
+Program crashed: error code -3110000, process exit status 1
+</code></pre>
+<p>The first <code>println</code> ran and showed <code>1</code>. The second call failed an <code>assert</code>, whose message appears as the title. The note says <code>AssertionError (code -3110000): an assert failed</code>. The location is the <code>assert</code> keyword, which is underlined, and the trace shows who called <code>check</code>. The gloss comes from the same table that Chapter 11 reproduces in full.</p>
+<p>If the error is a class you wrote, the note shows the <em>ancestry</em> in place of the gloss, and the code is the one you gave:</p>
+<pre><code class="language-ymm">define class AppError: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class ConfigError: inherits AppError: {
+   #public:
+   #private:
+   #protected:
+}
+define function load(key): {
+   throw ConfigError("missing key " + key, 42)
+}
+define function main(): {
+   load("port")
+}
+</code></pre>
+<pre><code class="language-text">error[ConfigError]: missing key port
+  --&gt; t02.ymm:12:4  in load()
+   |
+12 |    throw ConfigError("missing key " + key, 42)
+   |    ^^^^^
+   = note: ConfigError (code 42) inherits AppError -&gt; Error
+   = called from:
+       main() at t02.ymm:15:4
+
+Program crashed: error code 42, process exit status 1
+</code></pre>
+<p>The first note says <code>ConfigError (code 42) inherits AppError -&gt; Error</code>: a <code>ConfigError</code> is an <code>AppError</code>, which is an <code>Error</code>. The code <code>42</code> is the one passed to the constructor, and it is also the first number printed in <code>Program crashed: error code 42, process exit status 1</code>. The process exit status of this program is 1 (12.1.2).</p>
+<h3 id="1262-the-call-trace"><a class="header" href="#1262-the-call-trace">12.6.2 The call trace</a></h3>
+<p><code>called from:</code> lists the callers, from the nearest outward. Each entry shows <code>name()</code> and the location of the call that was made. The first line of the report already gives the function where the error happened, and the trace starts one level up. Look at this one again:</p>
+<pre><code class="language-ymm">define function inner(n): {
+   return 10 / n
+}
+define function middle(n): {
+   return inner(n - 1) + 1
+}
+define function outer(): {
+   return middle(1)
+}
+define function main(): {
+   println("start")
+   println(outer())
+}
+</code></pre>
+<pre><code class="language-text">start
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; a04.ymm:2:14  in inner()
+  |
+2 |    return 10 / n
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      middle() at a04.ymm:5:11
+      outer() at a04.ymm:8:11
+      main() at a04.ymm:12:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>Each <code>called from</code> entry is a <em>call site</em>: line 5 of <code>middle</code> is the line <code>return inner(n - 1) + 1</code>, the call that led to <code>inner</code>. The very bottom entry is <code>main()</code> at line 12, the line in <code>main</code> that called <code>outer</code>. The call that starts <code>main</code> itself has no source line and is not shown.</p>
+<p>Methods and constructors are listed by their method name. A division by zero inside a method of a class:</p>
+<pre><code class="language-ymm">define class Shape: {
+   #public:
+      define function __construct__(w): {
+         let self.w = w
+      }
+      define function ratio(h): {
+         return self.w / h
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let s = Shape(3)
+   let f = lambda_free
+   println(s.ratio(0))
+}
+define function lambda_free(): { return 1 }
+</code></pre>
+<pre><code class="language-text">warning[W0001 unused-variable]: 'f' is never read
+  --&gt; t08.ymm:14:8
+   |
+14 |    let f = lambda_free
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_f`
+14 ~    let _f = lambda_free
+
+warning: t08.ymm (1 warning)
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; t08.ymm:7:24  in ratio()
+  |
+7 |          return self.w / h
+  |                        ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      main() at t08.ymm:15:13
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The report says <code>in ratio()</code>, and <code>main</code> called it at line 15, column 13. The method is shown by its short name, without the class. (The unused-variable warning above it is for <code>f</code>, which is a leftover from the program.)</p>
+<h3 id="1263-deep-and-repeated-recursion"><a class="header" href="#1263-deep-and-repeated-recursion">12.6.3 Deep and repeated recursion</a></h3>
+<p>When a function calls itself, the trace would repeat the same line over and over. <code>ymm</code> folds a run of <em>identical</em> entries (same function, same line) into one line with a count:</p>
+<pre><code class="language-ymm">define function fact(n): {
+   if n === 0: { return 1 / n }
+   return n * fact(n - 1)
+}
+define function main(): {
+   println(fact(5))
+}
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; t04.ymm:2:27  in fact()
+  |
+2 |    if n === 0: { return 1 / n }
+  |                           ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      fact() at t04.ymm:3:15  (x5)
+      main() at t04.ymm:6:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The factorial recursed five levels and then divided by zero. The trace has <code>fact()</code> at line 3, column 15 once, with <code>(x5)</code> after it. Without folding, the trace would have five identical lines.</p>
+<p>The fold only applies to <em>consecutive identical</em> entries. Two functions that call each other alternate, and are not folded:</p>
+<pre><code class="language-ymm">define function even(n): {
+   if n === 0: { return 1 / n }
+   return odd(n - 1)
+}
+define function odd(n): {
+   return even(n - 1)
+}
+define function main(): {
+   println(even(4))
+}
+</code></pre>
+<pre><code class="language-text">error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; t03.ymm:2:27  in even()
+  |
+2 |    if n === 0: { return 1 / n }
+  |                           ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      odd() at t03.ymm:6:11
+      even() at t03.ymm:3:11
+      odd() at t03.ymm:6:11
+      even() at t03.ymm:3:11
+      main() at t03.ymm:9:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p><code>even</code> and <code>odd</code> call each other, so the trace goes <code>odd</code>, <code>even</code>, <code>odd</code>, <code>even</code>, <code>main</code>, one line each. If this recursion were a thousand levels deep, the trace would have a thousand lines. Keep this in mind when you read a long trace for a mutual recursion: the interesting part is usually the first few lines and the last few.</p>
+<p>The folding matters most for runaway recursion. A function that calls itself without a base case runs until the recursion limit:</p>
+<pre><code class="language-ymm">define function down(n): {
+   return down(n + 1)
+}
+define function main(): {
+   down(0)
+}
+</code></pre>
+<pre><code class="language-text">error[E0035 RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+ --&gt; a05.ymm:2:11  in down()
+  |
+2 |    return down(n + 1)
+  |           ^^^^
+  = note: RecursionError (code -3120000): the call stack grew too deep
+  = called from:
+      down() at a05.ymm:2:11  (x19997)
+      main() at a05.ymm:5:4
+
+Program crashed: error code -3120000, process exit status 1
+</code></pre>
+<p>Without folding, this report would be 20,000 lines long. With folding, the trace is two lines. The kind is <code>RecursionError</code>, and the title says what the limit is and what to look at: 20,000 nested calls, and the base case. The count after <code>x</code> is the number of identical calls that were folded (19,997 here). It is not the same as the limit, because the first calls of the run are not part of the fold, so do not write the exact number in a test. Chapter 8 covers the recursion limit and how to avoid it.</p>
+<h3 id="1264-rethrown-errors"><a class="header" href="#1264-rethrown-errors">12.6.4 Rethrown errors</a></h3>
+<p>When you catch an error and throw it again with <code>throw e</code>, the report shows <em>where the error was first thrown</em>, not where you rethrew it. The rethrow location appears in an added note:</p>
+<pre><code class="language-ymm">define function risky(): {
+   throw ValueError, "inner"
+}
+define function main(): {
+   try: {
+      risky()
+   } catch ValueError as e do: {
+      println("log:", e.message)
+      throw e
+   }
+}
+</code></pre>
+<pre><code class="language-text">log: inner
+error[E0023 ValueError]: inner
+ --&gt; t06.ymm:2:4
+  |
+2 |    throw ValueError, "inner"
+  |    ^^^^^
+  = note: ValueError (code -3050000): a value has the right type but an invalid content
+  = note: caught and thrown again in main() at t06.ymm:9:7
+
+Program crashed: error code -3050000, process exit status 1
+</code></pre>
+<p>The caret is under the original <code>throw</code> in <code>risky</code>, which is where the bug is. The note <code>caught and thrown again in main() at t06.ymm:9:7</code> gives the line of the <code>throw e</code>. Because a rethrown error keeps its original place, the <code>in function</code> part of the location line and the <code>called from</code> trace are left out; they would describe the rethrow and not the origin.</p>
+<p>The note appears only for a real rethrow, with <code>throw e</code> in a <code>catch</code>. An error that passes through a <code>try</code> that does not catch it (the catch types do not match) is reported as if the <code>try</code> were not there:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      throw ZeroDivisionError, "no"
+   } catch Exception as e do: {
+      println(e)
+   }
+}
+</code></pre>
+<pre><code class="language-text">warning[W0002 undefined-name]: 'ZeroDivisionError' is not defined
+ --&gt; n06.ymm:3:13
+  |
+3 |       throw ZeroDivisionError, "no"
+  |             ^^^^^^^^^^^^^^^^^ not found in this scope
+  = help: did you mean 'DivisionByZeroError'?
+  = suggestion: rename it to `DivisionByZeroError`
+3 ~       throw DivisionByZeroError, "no"
+
+warning[W0013 unknown-error-type]: 'Exception' is not an error type, so this catch never matches it
+ --&gt; n06.ymm:4:12
+  |
+4 |    } catch Exception as e do: {
+  |            ^^^^^^^^^
+  = help: did you mean 'Error'?
+
+warning: n06.ymm (2 warnings)
+error[E0013 NameError]: Undefined variable 'ZeroDivisionError'
+ --&gt; n06.ymm:3:13  in main()
+  |
+3 |       throw ZeroDivisionError, "no"
+  |             ^^^^^^^^^^^^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p>The <code>NameError</code> was raised inside the <code>try</code> whose only catch was for <code>Exception</code>. That name is not an error class here, so the catch does not match, and the error goes on to the top. The report has no note about a rethrow, and the location line and the position are those of the <code>throw</code> that failed.</p>
+<p>The two warnings above that error are the lints for the same two problems that caused it: <code>ZeroDivisionError</code> is not defined (it is a Python name), and <code>Exception</code> is not an error type here.</p>
+<h3 id="1265-modules-and-bytecode"><a class="header" href="#1265-modules-and-bytecode">12.6.5 Modules and bytecode</a></h3>
+<p>A runtime report names the file in which the code <em>is</em>, not the file you ran. For an error inside a function you imported from another file, the location line names that file, and the excerpt is the line of that file:</p>
+<pre><code class="language-ymm">import safe_div from "mathx.ymm"
+define function main(): {
+   println(safe_div(4, 2))
+   println(safe_div(1, 0))
+}
+</code></pre>
+<pre><code class="language-text">2.0
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; mathx.ymm:2:13  in safe_div()
+  |
+2 |    return a / b
+  |             ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      main() at m01.ymm:4:12
+
+Program crashed: error code -3400100, process exit status 1
+</code></pre>
+<p>The error happened in <code>safe_div()</code> of <code>mathx.ymm</code>, on line 2, <code>return a / b</code>. The location says <code>mathx.ymm:2:13</code>, the excerpt is that line, and the caret is under the <code>/</code>. The trace goes back into the file you ran: <code>main()</code> at <code>m01.ymm:4:12</code> is the call. Read it as a path that crosses from one file into another. The same holds for an error that is a name problem inside the module:</p>
+<pre><code class="language-ymm">import bad_name from "errmod.ymm"
+define function main(): {
+   println(bad_name())
+}
+</code></pre>
+<pre><code class="language-text">error[E0013 NameError]: Undefined variable 'missing_thing'
+ --&gt; errmod.ymm:6:11  in bad_name()
+  |
+6 |    return missing_thing
+  |           ^^^^^^^^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let missing_thing = ...
+  = called from:
+      main() at z06.ymm:3:12
+
+Program crashed: error code -3010000, process exit status 1
+</code></pre>
+<p><code>bad_name</code> is defined in <code>errmod.ymm</code>, and the report points there (line 6, the name <code>missing_thing</code>), with the call in <code>z06.ymm</code> in the trace.</p>
+<p>A <em>syntax</em> error inside an imported file stops the program when the import is loaded. Because the main file already parsed, the report is a <code>SyntaxError</code> with the module’s name, line and column, and it is reported like a crash (the code is the error’s own, <code>-2000100</code>). Here a module has a brace that never closes:</p>
+<pre><code class="language-ymm">import broken from "badmod.ymm"
+define function main(): {
+   println(broken())
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected '}' to close block
+ --&gt; badmod.ymm:7:2
+  |
+7 | }
+  |  ^ found end of file
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+  = note: the block was opened at line 4, column 27
+
+Program crashed: error code -2000100, process exit status 1
+</code></pre>
+<p>The location is <code>badmod.ymm:7:2</code>, the end of that file, and the notes name the line where the block started in <em>that</em> file (line 4). The program never reaches <code>main</code>. The lints do not read imported files (12.1.1), so there is no warning from <code>badmod.ymm</code>.</p>
+<p>The module is parsed as strictly as the main file. A small mistake, such as an operator with nothing after it, is a syntax error of the program too, and it names the module file and its line. This module has such a mistake on line 2, and a second one (a missing <code>)</code>) on line 6:</p>
+<pre><code class="language-ymm">define function twice(n): {
+   let doubled = n *
+   return n + n
+}
+define function broken(): {
+   println(1
+   println(2)
+}
+</code></pre>
+<p>The program that imports one of its functions stops when the import is loaded:</p>
+<pre><code class="language-ymm">import twice from "badmod2.ymm"
+define function main(): {
+   println(twice(2))
+}
+</code></pre>
+<pre><code class="language-text">error[E0008 SyntaxError]: Expected expression after '*'
+ --&gt; badmod2.ymm:2:21
+  |
+2 |    let doubled = n *
+  |                     ^
+  = note: SyntaxError (code -2000100): the program breaks a grammar rule
+
+Program crashed: error code -2000100, process exit status 1
+</code></pre>
+<p>Only the first syntax error of the module is reported. When you are fixing a module, fix that one and run again, as in 12.3.</p>
+<p>A <code>.ymc</code> or <code>.yb</code> file prints the same report as the source would, with the excerpt when the source file is still there and unchanged (12.2.2).</p>
+<h3 id="1266-the-repl"><a class="header" href="#1266-the-repl">12.6.6 The REPL</a></h3>
+<p>The interactive shell shows the same reports, with <code>&lt;input&gt;</code> where a file name would be, and it keeps running after an error. It does not run the linter, so a misspelled name is reported only when the line runs. An entry that is not finished (an <code>if</code> with a colon and no body yet) makes the shell ask for more on the next line, and a bare string shows with its quotes:</p>
+<pre><code class="language-bash">printf 'let x = 5\nprintln(x +)\nprintln(y)\nprintln(1/0)\nprintln("hi")\n"abc"\nif x &gt; 1:\n   println(x)\n\nexit\n' | ymm
+</code></pre>
+<pre><code class="language-text">y-- 1.0.0 Interactive Shell
+Type 'exit' to quit.
+Type 'ts' to toggle output suppression.
+Type 'clear' to clear the screen.
+error[E0008 SyntaxError]: Expected expression
+ --&gt; &lt;input&gt;:1:12
+  |
+1 | println(x +)
+  |            ^ found ')'
+
+error[E0013 NameError]: Undefined variable 'y'
+ --&gt; &lt;input&gt;:1:9
+  |
+1 | println(y)
+  |         ^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let y = ...
+
+error[E0050 DivisionByZeroError]: Division by zero
+ --&gt; &lt;input&gt;:1:10
+  |
+1 | println(1/0)
+  |          ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+hi
+-&gt; "abc"
+5
+Exiting the interactive shell...
+</code></pre>
+<p>The session was produced by piping those lines into <code>ymm</code>. Notice that there is no summary line in the REPL. Each entry is checked and run on its own, and an error in one entry does not affect the next: <code>x</code> still exists after the three failed entries, and the last entry prints <code>5</code>. A <code>println</code> shows no <code>-&gt; None</code>, while a bare string like <code>"abc"</code> is echoed after an arrow, with its quotes.</p>
+<h3 id="1267-warnings-thrown-at-run-time"><a class="header" href="#1267-warnings-thrown-at-run-time">12.6.7 Warnings thrown at run time</a></h3>
+<p>A <code>throw Warning, "message"</code> in your own code (or a class of yours that inherits <code>Warning</code>, or a built-in <code>RuntimeWarning</code> or <code>DeprecationWarning</code>) is not an error: it prints a report and the program carries on. The report has the shape of every other, with severity <code>warning</code> and the class name as the kind. It has a source excerpt, an underline under the <code>throw</code> keyword, and a blank line after it, and it has no <code>note</code> or <code>called from</code> lines, since nothing went wrong:</p>
+<pre><code class="language-ymm">define function main(): {
+   try: {
+      throw Warning, "careful"
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   throw Warning, "uncaught"
+   println("continues")
+}
+</code></pre>
+<pre><code class="language-text">caught: careful
+warning[E0062 Warning]: uncaught
+ --&gt; z07.ymm:7:4
+  |
+7 |    throw Warning, "uncaught"
+  |    ^^^^^
+
+continues
+</code></pre>
+<p>The first warning is thrown inside a <code>try</code> and caught with <code>catch Warning as w</code>, so nothing is printed for it except what the <code>catch</code> prints (<code>caught: careful</code>). The second one is uncaught. It is printed in the middle of the program’s output, in the position where it was thrown, and <code>continues</code> follows. The exit status of the program is 0. Because the report goes to the error stream like all the others, <code>ymm prog.ymm 2&gt; warnings.txt</code> collects warnings in the file. Chapter 11 describes <code>Warning</code> as an error class. The lint <code>unreachable-code</code> knows that code after a <code>throw</code> of a warning is alive (12.4.3).</p>
+<p>An error in a destructor (Chapter 10) is also turned into a warning, so that an object going away cannot hide the real result of the run. The report names the object’s class and the error, and points at the line inside <code>__destruct__</code>:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(): {
+         let self.n = 0
+      }
+      define function __destruct__(): {
+         println(1 / self.n)
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let _r = Res()
+   println("done")
+}
+</code></pre>
+<pre><code class="language-text">done
+warning[E0062 Warning]: __destruct__ of Res failed: DivisionByZeroError: Division by zero
+ --&gt; w03.ymm:7:20
+  |
+7 |          println(1 / self.n)
+  |                    ^
+</code></pre>
+<p>The program printed <code>done</code>, ran its destructor when <code>main</code> ended, printed the warning, and finished normally.</p>
+<p>The warning of a destructor can be caught like any other <code>Warning</code>. Here the object is destroyed when the <code>try</code> block ends, and the <code>catch Warning</code> clause receives the failure:</p>
+<pre><code class="language-ymm">define class Res: {
+   #public:
+      define function __construct__(): {
+         let self.n = 0
+      }
+      define function __destruct__(): {
+         println(1 / self.n)
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   try: {
+      let _r = Res()
+      println("working")
+   } catch Warning as _w do: {
+      println("caught a warning")
+   }
+   println("done")
+}
+</code></pre>
+<pre><code class="language-text">working
+caught a warning
+done
+</code></pre>
+<p>The program prints <code>working</code>, then <code>caught a warning</code> (the destructor ran when <code>_r</code> went out of scope, at the end of the <code>try</code> block, and its error arrived as a <code>Warning</code>), and then <code>done</code>.</p>
+<h3 id="exercises-for-126"><a class="header" href="#exercises-for-126">Exercises for 12.6</a></h3>
+<p>Exercise 12-54. Write three functions that call each other in a chain, with an error at the end, and read the trace. Then make the chain a loop of two functions and compare.</p>
+<p>Exercise 12-55. Use <code>throw e</code> inside a <code>catch</code> and compare the report to the one you get when the error is not caught. What changes in the location line and in the notes?</p>
+<p>Exercise 12-56. Import a function from a file you wrote that fails inside the function. Compare the line the report names with the actual file.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s12_5.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="s12_7.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s12_5.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="s12_7.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>

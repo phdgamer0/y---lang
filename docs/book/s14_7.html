@@ -1,0 +1,1098 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>14.7 Final project: Tally, an exact calculator - The y-- Book</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="favicon-de23e50b.svg">
+        <link rel="shortcut icon" href="favicon-8114d1fc.png">
+        <link rel="stylesheet" href="css/variables-8adf115d.css">
+        <link rel="stylesheet" href="css/general-e96d0476.css">
+        <link rel="stylesheet" href="css/chrome-d279d366.css">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "searchindex-938631d0.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="toc-cf3f39a0.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The y-- Book</h1>
+
+                    <div class="right-buttons">
+                        <a href="https://github.com/phdgamer0/y---lang" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h2 id="147-final-project-tally-an-exact-calculator"><a class="header" href="#147-final-project-tally-an-exact-calculator">14.7 Final project: Tally, an exact calculator</a></h2>
+<p>The project is a small calculator program called <strong>Tally</strong>. It reads lines such as <code>total = price * qty</code> or <code>2 ^ -2 + choose(10, 3)</code>, evaluates them with exact fractions instead of floating-point numbers (so <code>0.1 + 0.2</code> is exactly <code>3/10</code>), remembers variables between lines, and reports mistakes with a caret under the place where they happened. It can run a script file, check itself, and describe its own classes.</p>
+<p>It is a deliberate tour of the language. By the end it uses:</p>
+<ul>
+<li>functions with typed parameters and return types, default arguments, recursion, a <code>cached</code> function, and a call with a spread argument (<code>f(*list)</code>);</li>
+<li>a class with operator overloading (<code>__plus__</code>, <code>__minus__</code>, <code>__times__</code>, <code>__divide__</code>, <code>__equals__</code>, <code>__less__</code>, <code>__display__</code>), and classes whose internals are private;</li>
+<li>an <code>Enum</code>, plain classes, and a small error hierarchy of your own that inherits <code>Error</code>;</li>
+<li>string handling, slicing, lists, dictionaries, f-strings with format specs, <code>switch</code>, <code>while</code>, C-style <code>for</code>, a comprehension with a filter;</li>
+<li><code>try</code>, <code>catch ... then do</code>, <code>else do</code>, <code>finally</code>, <code>throw</code>, <code>assert</code>, <code>AccessError</code>;</li>
+<li>the <code>FileStream</code> module, command-line arguments through <code>main(args)</code>, and reflection (<code>__function_names__</code>, <code>__variable_names__</code>, <code>__parents__</code>);</li>
+<li>compiling to bytecode and running the result.</li>
+</ul>
+<p>The program is built in six stages. After each stage there is a <code>main</code> that exercises exactly what has been written so far, and the program is run. Every stage file contains all the code of the stages before it, so each one is a complete program you can run; the listings show only what is new. The final program is 436 lines. The code lives in separate files in the book’s examples folder and is concatenated for each stage: <code>p1.ymm</code> through <code>p5.ymm</code>, with a <code>main</code> file per stage (the import in <code>p0.ymm</code> joins them from stage 5 on).</p>
+<p>A word on the design before we start. The calculator has four layers, and each is one stage:</p>
+<ol>
+<li><code>Fraction</code>: exact rational numbers, with operators.</li>
+<li>The lexer: text to tokens, with errors that know their position.</li>
+<li>The parser and evaluator: tokens to a value, in one pass (a recursive-descent parser that computes as it parses, with no syntax tree).</li>
+<li>The session: lines, variables, error reports.</li>
+<li>The entry point: files, self-test, reflection.</li>
+<li>Measurement.</li>
+</ol>
+<h3 id="1471-stage-1-exact-fractions"><a class="header" href="#1471-stage-1-exact-fractions">14.7.1 Stage 1: exact fractions</a></h3>
+<p>A fraction is a pair of integers, a numerator and a denominator, kept in lowest terms with the sign carried by the numerator. We need a greatest-common-divisor function to reduce them, and a class that overloads the arithmetic operators so that <code>a + b</code> works on two fractions. Type specs in this chapter are written without the empty parentheses, <code>int</code> and <code>-&gt; int</code>; <code>int()</code> means the same.</p>
+<pre><code class="language-ymm">~ tally: exact fraction calculator
+
+define function gcd(a: int, b: int) -&gt; int: {
+    while b !== 0 do: {
+        let t = a % b
+        a = b
+        b = t
+    }
+    return a
+}
+
+define class Fraction: {
+    #public:
+        define function __construct__(num: int, den: int = 1): {
+            if den === 0: throw DivisionByZeroError, "fraction with denominator 0"
+            if den &lt; 0: {
+                num = -num
+                den = -den
+            }
+            let g = gcd(-num if num &lt; 0 else num, den)
+            let self.num = num // g
+            let self.den = den // g
+        }
+
+        define function __plus__(other): {
+            return Fraction(self.num * other.den + other.num * self.den, self.den * other.den)
+        }
+
+        define function __minus__(other): {
+            return Fraction(self.num * other.den - other.num * self.den, self.den * other.den)
+        }
+
+        define function __times__(other): {
+            return Fraction(self.num * other.num, self.den * other.den)
+        }
+
+        define function __divide__(other): {
+            return Fraction(self.num * other.den, self.den * other.num)
+        }
+
+        define function __equals__(other): {
+            return self.num === other.num and self.den === other.den
+        }
+
+        define function __less__(other): {
+            return self.num * other.den &lt; other.num * self.den
+        }
+
+        define function __display__(): {
+            if self.den === 1: return f"{self.num}"
+            return f"{self.num}/{self.den}"
+        }
+    #private:
+    #protected:
+}
+</code></pre>
+<p>Read it in pieces.</p>
+<p><code>gcd</code> is Euclid’s algorithm. Its parameters and return type are declared, so a call with the wrong kind of argument fails immediately and the compiler can choose integer instructions. Note <code>!==</code>: the loop condition <code>b !== 0</code> compares strictly. We will say why in a moment. The <code>%</code> in <code>a % b</code> is a floor remainder; for the non-negative inputs we pass it is the ordinary remainder.</p>
+<p>The constructor takes a numerator and a denominator that defaults to 1, so <code>Fraction(4)</code> is the fraction 4/1. It rejects a zero denominator by throwing the built-in <code>DivisionByZeroError</code>, moves a negative sign from the denominator to the numerator, divides both by their gcd, and stores the results in the instance fields <code>num</code> and <code>den</code> (created with <code>let self.x</code>, as Chapter 9 explained). Notice the expression <code>-num if num &lt; 0 else num</code>: the y– ternary puts the value first, the condition second. It computes the absolute value, because our <code>gcd</code> expects non-negative input.</p>
+<p>The dunder methods are the part of Chapter 10 at work. <code>__plus__</code>, <code>__minus__</code>, <code>__times__</code> and <code>__divide__</code> are called for <code>+</code>, <code>-</code>, <code>*</code> and <code>/</code> when the left operand is a <code>Fraction</code>. Each builds a new fraction with the textbook formula, and the constructor reduces it. <code>__equals__</code> is called for <code>==</code>, and <code>__less__</code> for <code>&lt;</code>. The last method turns the value into text. <code>__display__</code> is the one hook that <code>print</code>, <code>string()</code> and f-strings all use (they fall back to <code>__to_string__</code> when there is no <code>__display__</code>), so the rest of the program can write <code>{value}</code> inside an f-string and get <code>5/6</code>, and can apply a format spec to it: <code>{b:&gt;5}</code> pads the text of the fraction to five characters.</p>
+<p>Now the first <code>main</code>:</p>
+<pre><code class="language-ymm">define function main(): {
+    let a = Fraction(1, 2)
+    let b = Fraction(1, 3)
+    println(a + b)
+    println(a - b)
+    println(a * b)
+    println(a / b)
+    println(Fraction(6, -8))
+    println(Fraction(4, 2))
+    println(f"sum is 5/6: {a + b == Fraction(5, 6)}, a is 2/3: {a == Fraction(2, 3)}")
+    println(string(a) + "!", f"[{b:&gt;5}]")
+}
+</code></pre>
+<pre><code class="language-bash">ymm stage1.ymm
+</code></pre>
+<pre><code class="language-text">5/6
+1/6
+1/6
+3/2
+-3/4
+2
+sum is 5/6: true, a is 2/3: false
+1/2! [  1/3]
+</code></pre>
+<p>1/2 + 1/3 is 5/6, 1/2 - 1/3 is 1/6, their product is 1/6 and their quotient is 3/2. <code>Fraction(6, -8)</code> was normalised to <code>-3/4</code>, and <code>Fraction(4, 2)</code> to <code>2</code>. The next line shows <code>==</code> working through <code>__equals__</code>: the sum equals 5/6 and 1/2 does not equal 2/3. The last line shows <code>string(a)</code> and the format spec on an instance.</p>
+<h4 id="why--inside-the-class"><a class="header" href="#why--inside-the-class">Why <code>===</code> inside the class</a></h4>
+<p>Look again at <code>__equals__</code>:</p>
+<pre><code class="language-ymm">define function __equals__(other): {
+    return self.num === other.num and self.den === other.den
+}
+</code></pre>
+<p>It uses <code>===</code>. Chapter 3 explained that <code>==</code> is a loose comparison, and the rule it follows can surprise you: two values are loosely equal when they are both “truthy” or both “falsy”. Every non-zero number is truthy, so <code>3 == 4</code> is <code>true</code>. If we had written <code>==</code> inside <code>__equals__</code>, any two non-zero fractions would compare equal. Here is exactly that mistake, with money in cents:</p>
+<pre><code class="language-ymm">define class Money: {
+    #public:
+        define function __construct__(cents): { let self.cents = cents }
+        define function __equals__(other): {
+            return self.cents == other.cents
+        }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let a = Money(100)
+    let b = Money(250)
+    println(a == b)
+}
+</code></pre>
+<pre><code class="language-bash">ymm m1.ymm
+</code></pre>
+<pre><code class="language-text">true
+</code></pre>
+<p>One dollar equals two dollars fifty. The class would pass a casual test with equal values and fail in production. Whenever you compare values for sameness, use <code>===</code> and <code>!==</code>, and keep <code>==</code> for the cases in which you actually want the loose rule. The whole of Tally uses the strict forms except where it calls the overloaded <code>==</code> on two fractions.</p>
+<h3 id="1472-stage-2-errors-tokens-and-the-lexer"><a class="header" href="#1472-stage-2-errors-tokens-and-the-lexer">14.7.2 Stage 2: errors, tokens and the lexer</a></h3>
+<p>Next, the vocabulary of mistakes and the lexer. A lexer turns the text <code>x = 3/4 + 2</code> into a list of tokens: a name, an equals sign, a number, and so on. We define our own error classes first, so every error the calculator raises can say where in the line it happened.</p>
+<pre><code class="language-ymm">
+~ ---- errors ----
+
+define class TallyError: inherits Error: {
+    #public:
+        define function __construct__(msg, pos): {
+            super().__construct__(msg, 7001)
+            let self.pos = pos
+        }
+    #private:
+    #protected:
+}
+
+define class LexError: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+define class EvalError: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+define class ParseFailure: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+~ ---- tokens ----
+
+define class TokenKind: inherits Enum: {
+    #public:
+        let NUM
+        let IDENT
+        let PLUS
+        let MINUS
+        let STAR
+        let SLASH
+        let CARET
+        let LPAREN
+        let RPAREN
+        let COMMA
+        let ASSIGN
+        let END
+    #private:
+    #protected:
+}
+
+define class Token: {
+    #public:
+        define function __construct__(kind, text, pos): {
+            let self.kind = kind
+            let self.text = text
+            let self.pos = pos
+        }
+
+        define function __display__(): {
+            return f"{TokenKind.name(self.kind)}({self.text})"
+        }
+    #private:
+    #protected:
+}
+
+define function tokenize(src: string) -&gt; list: {
+    let tokens = []
+    let n = length(src)
+    let i = 0
+    let symbols = {
+        "+": TokenKind.PLUS, "-": TokenKind.MINUS, "*": TokenKind.STAR,
+        "/": TokenKind.SLASH, "^": TokenKind.CARET, "(": TokenKind.LPAREN,
+        ")": TokenKind.RPAREN, ",": TokenKind.COMMA, "=": TokenKind.ASSIGN
+    }
+    while i &lt; n do: {
+        let ch = src[i]
+        if ch === " ": {
+            i += 1
+            continue
+        }
+        if ch.isdecimal(): {
+            let j = i
+            while j &lt; n and (src[j].isdecimal() or src[j] === ".") do: { j += 1 }
+            tokens.append(Token(TokenKind.NUM, src[i:j], i))
+            i = j
+            continue
+        }
+        if ch.isalpha() or ch === "_": {
+            let j = i
+            while j &lt; n and (src[j].isalpha() or src[j].isdecimal() or src[j] === "_") do: { j += 1 }
+            tokens.append(Token(TokenKind.IDENT, src[i:j], i))
+            i = j
+            continue
+        }
+        if ch is in symbols: {
+            tokens.append(Token(symbols[ch], ch, i))
+            i += 1
+            continue
+        }
+        throw LexError(f"unexpected character '{ch}'", i)
+    }
+    tokens.append(Token(TokenKind.END, "", n))
+    return tokens
+}
+</code></pre>
+<p><strong>The error classes.</strong> <code>TallyError</code> inherits the built-in root <code>Error</code> and adds a <code>pos</code> field. Its constructor calls the parent’s with a message and the code 7001, a number of our choosing, so that every Tally error carries the same code. The three subclasses, <code>LexError</code>, <code>EvalError</code> and <code>ParseFailure</code>, have empty bodies: they exist as distinct names so that a <code>catch</code> can tell them apart. Note that even an empty class has the three access tags. Chapter 11 covered the design; the point here is that a hierarchy of three or four names costs a dozen lines and lets callers be precise.</p>
+<p><strong>The enum.</strong> <code>TokenKind</code> inherits <code>Enum</code>, so each member becomes a constant numbered from 0. <code>TokenKind.name(kind)</code> turns a number back into its name, which <code>Token.__display__</code> uses.</p>
+<p><strong>The token.</strong> <code>Token</code> is a plain data class: a kind, the text it came from and the position (the index of its first character in the line).</p>
+<p><strong>The lexer.</strong> <code>tokenize</code> walks the string with an index <code>i</code>. A space is skipped. A digit starts a number, which runs over digits and dots. A letter or underscore starts a name. A character found in the <code>symbols</code> dictionary becomes an operator token. Anything else throws a <code>LexError</code>. The <code>continue</code> statements keep the loop simple: each branch consumes its characters and starts the next round. The <code>src[i:j]</code> slice extracts the text of a token. At the end, an <code>END</code> token marks the end of the line, so that later code never has to check for “ran out of tokens”.</p>
+<p>A condition like <code>src[j].isdecimal() or src[j] === "."</code> shows the string methods of Chapter 6. Every <code>while</code> has <code>do:</code> after its condition, as the language requires.</p>
+<pre><code class="language-ymm">
+define function main(): {
+    println(tokenize("x = 3/4 + (2 - y) ^ 2"))
+    try: {
+        tokenize("1 + $")
+    } catch LexError as e do: {
+        println(e.message, "at", e.pos, "code", e.code)
+    }
+}
+</code></pre>
+<pre><code class="language-bash">ymm stage2.ymm
+</code></pre>
+<pre><code class="language-text">[IDENT(x), ASSIGN(=), NUM(3), SLASH(/), NUM(4), PLUS(+), LPAREN((), NUM(2), MINUS(-), IDENT(y), RPAREN()), CARET(^), NUM(2), END()]
+unexpected character '$' at 4 code 7001
+</code></pre>
+<p>The first line is the token list printed with <code>__display__</code>. The second shows a caught <code>LexError</code>: the message, its position (the <code>$</code> is at index 4) and the code, 7001, inherited from <code>TallyError</code>.</p>
+<h3 id="1473-stage-3-parsing-and-evaluating"><a class="header" href="#1473-stage-3-parsing-and-evaluating">14.7.3 Stage 3: parsing and evaluating</a></h3>
+<p>The parser reads the tokens left to right and computes the answer as it goes. It follows a grammar with one function per precedence level, from loosest to tightest:</p>
+<pre><code class="language-text">statement = IDENT "=" expr END | expr END
+expr      = term   { ("+" | "-") term }
+term      = power  { ("*" | "/") power }
+power     = unary  [ "^" power ]
+unary     = "-" unary | primary
+primary   = NUMBER | IDENT | IDENT "(" [expr {"," expr}] ")" | "(" expr ")"
+</code></pre>
+<p>Each level calls the next-tighter level for its operands, which is what makes <code>1 + 2 * 3</code> come out as 7. <code>power</code> calls itself for the right side, so <code>2 ^ 3 ^ 2</code> groups to the right, as in mathematics.</p>
+<pre><code class="language-ymm">
+~ ---- evaluation ----
+
+define cached function binom(n: int, k: int) -&gt; int: {
+    if k === 0 or k === n: return 1
+    return binom(n - 1, k - 1) + binom(n - 1, k)
+}
+
+define function fraction_power(base, e: int): {
+    let result = Fraction(1)
+    let count = -e if e &lt; 0 else e
+    for let i = 0 if i &lt; count then i++ do: { result = result * base }
+    if e &lt; 0: return Fraction(1) / result
+    return result
+}
+
+define function parse_number(tok): {
+    let parts = tok.text.split(".")
+    if length(parts) &gt; 2: throw ParseFailure(f"'{tok.text}' is not a number", tok.pos)
+    if length(parts) === 1: return Fraction(int(parts[0]))
+    return Fraction(int(parts[0] + parts[1]), 10 ** length(parts[1]))
+}
+
+define class Parser: {
+    #public:
+        define function __construct__(tokens, vars): {
+            let private self.tokens = tokens
+            let private self.vars = vars
+            let private self.i = 0
+        }
+
+        define function statement(): {
+            let first = self.peek()
+            if first.kind === TokenKind.IDENT and self.tokens[self.i + 1].kind === TokenKind.ASSIGN: {
+                self.advance()
+                self.advance()
+                let value = self.expr()
+                self.expect(TokenKind.END, "end of line")
+                return [first.text, value]
+            }
+            let value = self.expr()
+            self.expect(TokenKind.END, "end of line")
+            return [None, value]
+        }
+    #private:
+        define function peek(): {
+            return self.tokens[self.i]
+        }
+
+        define function advance(): {
+            let tok = self.tokens[self.i]
+            if tok.kind !== TokenKind.END: self.i += 1
+            return tok
+        }
+
+        define function expect(kind, what): {
+            let tok = self.peek()
+            if tok.kind !== kind: {
+                throw ParseFailure(f"expected {what}", tok.pos)
+            }
+            return self.advance()
+        }
+
+        define function expr(): {
+            let left = self.term()
+            while self.peek().kind === TokenKind.PLUS or self.peek().kind === TokenKind.MINUS do: {
+                let op = self.advance()
+                let right = self.term()
+                if op.kind === TokenKind.PLUS: left = left + right
+                else: left = left - right
+            }
+            return left
+        }
+
+        define function term(): {
+            let left = self.power()
+            while self.peek().kind === TokenKind.STAR or self.peek().kind === TokenKind.SLASH do: {
+                let op = self.advance()
+                let right = self.power()
+                if op.kind === TokenKind.STAR: left = left * right
+                else: {
+                    if right.num === 0: throw EvalError("division by zero", op.pos)
+                    left = left / right
+                }
+            }
+            return left
+        }
+
+        define function power(): {
+            let base = self.unary()
+            if self.peek().kind === TokenKind.CARET: {
+                let op = self.advance()
+                let e = self.power()
+                if e.den !== 1: throw EvalError("the exponent must be a whole number", op.pos)
+                return fraction_power(base, e.num)
+            }
+            return base
+        }
+
+        define function unary(): {
+            if self.peek().kind === TokenKind.MINUS: {
+                self.advance()
+                return Fraction(0) - self.unary()
+            }
+            return self.primary()
+        }
+
+        define function primary(): {
+            let tok = self.advance()
+            switch tok.kind: {
+                case TokenKind.NUM then do: { return parse_number(tok) }
+                case TokenKind.IDENT then do: {
+                    if self.peek().kind === TokenKind.LPAREN: return self.call(tok)
+                    if tok.text is not in self.vars: {
+                        throw EvalError(f"'{tok.text}' has no value yet", tok.pos)
+                    }
+                    return self.vars[tok.text]
+                }
+                case TokenKind.LPAREN do: {
+                    let inner = self.expr()
+                    self.expect(TokenKind.RPAREN, "')'")
+                    return inner
+                }
+                default do: { throw ParseFailure("expected a number, a name or '('", tok.pos) }
+            }
+        }
+
+        define function call(name_tok): {
+            self.advance()
+            let args = []
+            if self.peek().kind !== TokenKind.RPAREN: {
+                args.append(self.expr())
+                while self.peek().kind === TokenKind.COMMA do: {
+                    self.advance()
+                    args.append(self.expr())
+                }
+            }
+            self.expect(TokenKind.RPAREN, "')'")
+            let name = name_tok.text
+            if name === "abs" and length(args) === 1: {
+                if args[0] &lt; Fraction(0): return Fraction(0) - args[0]
+                return args[0]
+            }
+            if name === "min" and length(args) === 2: {
+                if args[1] &lt; args[0]: return args[1]
+                return args[0]
+            }
+            if name === "choose" and length(args) === 2: {
+                let ints = [a.num for a in args if a.den === 1]
+                if length(ints) !== 2: throw EvalError("choose needs whole numbers", name_tok.pos)
+                return Fraction(binom(*ints))
+            }
+            throw EvalError(f"no function '{name}' takes {length(args)} argument(s)", name_tok.pos)
+        }
+    #protected:
+}
+
+define function evaluate(line: string, vars) -&gt; list: {
+    let parser = Parser(tokenize(line), vars)
+    return parser.statement()
+}
+</code></pre>
+<p>Points worth reading closely:</p>
+<ul>
+<li><strong><code>binom</code> is a <code>cached</code> function.</strong> The recursive definition of the binomial coefficient, <code>binom(n, k) = binom(n-1, k-1) + binom(n-1, k)</code>, takes exponential time without caching because the same sub-problems recur. With <code>cached</code> each distinct pair is computed once. This is exactly the case for which the keyword exists: a pure function with typed integer parameters, called with repeated arguments.</li>
+<li><strong><code>fraction_power</code></strong> uses a C-style <code>for</code> loop and returns early for negative exponents by inverting the result.</li>
+<li><strong><code>parse_number</code></strong> turns <code>0.75</code> into 75/100 by splitting at the dot, so decimals are exact. A token like <code>1.2.3</code> is rejected with a <code>ParseFailure</code>.</li>
+<li><strong>The <code>Parser</code> class</strong> keeps the token list, the variables and the current position in <strong>private</strong> fields (<code>let private self.tokens = tokens</code>). Only <code>statement</code> is public, and it is the only method the rest of the program calls. All the others sit in the <code>#private:</code> section: <code>peek</code> and <code>advance</code> read the stream (and <code>advance</code> stops at <code>END</code> instead of running off the end), <code>expect</code> is the standard “this token must be here” helper that throws <code>ParseFailure</code> with the position of the offending token, and <code>expr</code>, <code>term</code>, <code>power</code>, <code>unary</code> and <code>primary</code> are the grammar. Methods of the class call each other freely; code outside it that tried <code>parser.peek()</code> would get an <code>AccessError</code>.</li>
+<li><strong><code>primary</code> uses <code>switch</code>.</strong> The first two cases end in <code>then do</code>, meaning more cases follow; the third is <code>do</code>, a terminal case; the <code>default</code> is required. The <code>IDENT</code> case is a function call when a <code>(</code> follows, otherwise a variable look-up. Notice <code>tok.text is not in self.vars</code>: <code>is not in</code> is one operator, the negation of <code>is in</code>, so no parentheses and no separate <code>not</code> are needed.</li>
+<li><strong>Division by zero</strong> is caught in two places. The explicit test in <code>term</code> raises our own <code>EvalError</code> with a useful position. A zero that arises elsewhere, such as <code>0 ^ -1</code>, reaches the <code>Fraction</code> constructor, which throws the built-in <code>DivisionByZeroError</code>. The next stage handles both.</li>
+<li><strong><code>call</code></strong> dispatches on the function name and the argument count, and reports unknown combinations with a message that includes both. <code>choose</code> collects the whole-number values of its arguments with a comprehension and a filter, <code>[a.num for a in args if a.den === 1]</code>, refuses a call whose arguments are not all whole, and passes the two numbers to <code>binom</code> as <code>binom(*ints)</code>: the star spreads the list into two arguments.</li>
+</ul>
+<p>A first <code>main</code> that evaluates several lines:</p>
+<pre><code class="language-ymm">define function main(): {
+    let vars = {}
+    let lines = ["1/2 + 1/3", "2 ^ 10", "2 ^ -2", "0.75 * 4", "-(1 + 2) * 3", "choose(30, 15)", "min(1/3, 1/4)", "abs(2 - 7)"]
+    for line in lines do: {
+        let result = evaluate(line, vars)
+        println(f"{line:&lt;15} =&gt; {result[1]}")
+    }
+    println(evaluate("rate = 3/8", vars)[0])
+}
+</code></pre>
+<pre><code class="language-bash">ymm stage3.ymm
+</code></pre>
+<pre><code class="language-text">1/2 + 1/3       =&gt; 5/6
+2 ^ 10          =&gt; 1024
+2 ^ -2          =&gt; 1/4
+0.75 * 4        =&gt; 3
+-(1 + 2) * 3    =&gt; -9
+choose(30, 15)  =&gt; 155117520
+min(1/3, 1/4)   =&gt; 1/4
+abs(2 - 7)      =&gt; 5
+rate
+</code></pre>
+<p>Every result is exact. The left column is padded with a format spec, <code>{line:&lt;15}</code>, so the arrows line up. <code>2 ^ -2</code> is 1/4, <code>0.75 * 4</code> is the whole number 3, and <code>choose(30, 15)</code> is 155,117,520: with the cache, the recursion finishes immediately, though its call tree would otherwise have over 155 million leaves. The last line prints <code>rate</code>, the name that <code>evaluate("rate = 3/8", vars)</code> returned as the assignment target; the <code>vars</code> table is the session’s job, and it is the next stage.</p>
+<h3 id="1474-stage-4-the-session"><a class="header" href="#1474-stage-4-the-session">14.7.4 Stage 4: the session</a></h3>
+<p>A session holds the variables and the counters, and turns each input line into either output or an error report.</p>
+<pre><code class="language-ymm">~ ---- the session ----
+
+define class Session: {
+    #public:
+        define function __construct__(): {
+            let self.vars = {}
+            let private self.lines_run = 0
+            let private self.failures = 0
+        }
+
+        define function run_line(raw: string): {
+            let line = ($raw).strip()
+            if length(line) === 0 or line[0] === "#": return
+            self.lines_run += 1
+            if line === "vars": {
+                self.show_vars()
+                return
+            }
+            let parsed = []
+            try: {
+                parsed = evaluate(line, self.vars)
+            } catch TallyError as e then do: {
+                self.failures += 1
+                println(f"  {line}")
+                println(f"  {' ' * e.pos}^ {e.message}")
+            } catch DivisionByZeroError as e do: {
+                self.failures += 1
+                println(f"  {line}")
+                println(f"  arithmetic error: {e.message}")
+            } else do: {
+                if parsed[0] === None: {
+                    println(parsed[1])
+                } else: {
+                    self.vars[parsed[0]] = parsed[1]
+                    println(f"{parsed[0]} = {parsed[1]}")
+                }
+            }
+        }
+
+        define function show_vars(): {
+            if length(self.vars) === 0: {
+                println("(no variables)")
+                return
+            }
+            let names = list(self.vars)
+            names.sort()
+            for name in names do: { println(f"  {name:&lt;6} = {self.vars[name]}") }
+        }
+
+        define function failed(): {
+            return self.failures
+        }
+
+        define function summary(): {
+            return f"{self.lines_run} lines, {self.failures} failed"
+        }
+    #private:
+    #protected:
+}
+</code></pre>
+<p><code>run_line</code> is the heart of the program. It strips the line (<code>($raw).strip()</code>: <code>strip</code> works in place, so the parenthesised <code>$</code> copy keeps <code>raw</code> unchanged and the linter’s <code>inplace-result</code> warning has nothing to say), ignores blank lines and <code>#</code> comments, and then evaluates. Its first guard is a one-line <code>if</code> with a bare <code>return</code>:</p>
+<pre><code class="language-ymm">if length(line) === 0 or line[0] === "#": return
+</code></pre>
+<p>The counters <code>lines_run</code> and <code>failures</code> are <strong>private</strong> fields, declared <code>let private self.lines_run = 0</code>. Nothing outside <code>Session</code> can read or change them; the public methods <code>failed()</code> and <code>summary()</code> report them, and the next section shows what happens when code tries to reach in.</p>
+<p>The <code>try</code> has two <code>catch</code> blocks and an <code>else</code>. <code>catch TallyError as e then do:</code> takes our whole family of errors at once (the lexer, parser and evaluator errors all inherit <code>TallyError</code>), prints the line, a caret positioned with <code>' ' * e.pos</code> inside an f-string (quotes are allowed inside the braces), and the message. The <code>then do</code> means another <code>catch</code> follows. The second block, <code>catch DivisionByZeroError as e do:</code>, catches the built-in error that the fraction class throws, and since it is the last catch it ends in <code>do</code>. The <code>else do:</code> block runs only when <code>evaluate</code> raised nothing: it stores the variable and prints the result. Putting the printing there rather than inside the <code>try</code> means that the <code>catch</code> blocks guard exactly one thing, the evaluation, and a failure while printing cannot be mistaken for a bad input line. <code>parsed</code> is declared before the <code>try</code> so that the <code>else</code> block can see it.</p>
+<p>The <code>vars</code> command makes a list of the names with <code>list(self.vars)</code>, sorts it, and prints each as <code>{name:&lt;6} = {value}</code>, with a format spec that pads the names to the same width. It sorts because the iteration order of a dictionary is not something to rely on. The session ends with <code>summary()</code>, a one-line report.</p>
+<pre><code class="language-ymm">
+define function main(): {
+    let s = Session()
+    let script = [
+        "# a tiny session",
+        "price = 19.99",
+        "qty = 3",
+        "total = price * qty",
+        "total / 7",
+        "vars",
+        "1 + * 2",
+        "4 $ 4",
+        "oops + 1",
+        "10 / (2 - 2)",
+        "0 ^ -1",
+        "2 ^ (1/2)",
+        "choose(5)",
+        "(1 + 2"
+    ]
+    for line in script do: { s.run_line(line) }
+    println(s.summary())
+}
+</code></pre>
+<pre><code class="language-bash">ymm stage4.ymm
+</code></pre>
+<pre><code class="language-text">price = 1999/100
+qty = 3
+total = 5997/100
+5997/700
+  price  = 1999/100
+  qty    = 3
+  total  = 5997/100
+  1 + * 2
+      ^ expected a number, a name or '('
+  4 $ 4
+    ^ unexpected character '$'
+  oops + 1
+  ^ 'oops' has no value yet
+  10 / (2 - 2)
+     ^ division by zero
+  0 ^ -1
+  arithmetic error: fraction with denominator 0
+  2 ^ (1/2)
+    ^ the exponent must be a whole number
+  choose(5)
+  ^ no function 'choose' takes 1 argument(s)
+  (1 + 2
+        ^ expected ')'
+13 lines, 8 failed
+</code></pre>
+<p>Read the error reports. The <code>vars</code> listing shows the padded names. The caret for <code>1 + * 2</code> sits under the <code>*</code>, the token where an operand was expected. <code>oops + 1</code> points at the name that has no value. The division by zero in <code>10 / (2 - 2)</code> points at the <code>/</code>. <code>0 ^ -1</code> has no position, because the error came from the <code>Fraction</code> constructor, which does not know about lines; we print the message alone. <code>(1 + 2</code> reports the missing <code>)</code> at the end of the line. Thirteen lines were run (the comment line was skipped) and eight failed, which is exactly the count of broken lines in the script.</p>
+<p>Fractions also appear exactly: <code>price = 19.99</code> is stored as 1999/100, and <code>total / 7</code> prints 5997/700.</p>
+<h3 id="common-mistakes"><a class="header" href="#common-mistakes">Common mistakes</a></h3>
+<p><strong>Reaching into a private field.</strong> <code>failures</code> is private, so a statement outside the class cannot change it, however convenient that looks. Here is the same idea in a smaller class:</p>
+<pre><code class="language-ymm">define class Counter: {
+    #public:
+        define function __construct__(): {
+            let private self.count = 0
+        }
+        define function bump(): { self.count += 1 }
+        define function total(): { return self.count }
+    #private:
+    #protected:
+}
+
+define function main(): {
+    let c = Counter()
+    c.bump()
+    println(c.total())
+    c.count = 99
+}
+</code></pre>
+<pre><code class="language-bash">ymm m5.ymm
+</code></pre>
+<pre><code class="language-text">1
+error[E0016 AccessError]: Cannot access private field 'count' of 'Counter'
+  --&gt; m5.ymm:16:13  in main()
+   |
+16 |     c.count = 99
+   |             ^
+   = note: AccessError (code -3020100): a private or protected member was used from outside
+   = help: a private field can only be used by methods of 'Counter'
+
+Program crashed: error code -3020100, process exit status 1
+</code></pre>
+<p>The method <code>bump</code> changes <code>count</code> freely, because methods of the class may use its private fields, and <code>total</code> reads it. The assignment from <code>main</code> raises an <code>AccessError</code> (a kind of <code>AttributeError</code>) that names the field and the class. Add a method for what the outside needs, instead of making the field public.</p>
+<p><strong>Counting arguments from 1.</strong> <code>main(args)</code> receives the words after the script’s path as one list, so the first argument is <code>args[0]</code>. A program that expects the script’s path at index 0, as <code>main(*args)</code> provides, goes one too far:</p>
+<pre><code class="language-ymm">define function main(args): {
+    println("first argument:", args[1])
+}
+</code></pre>
+<pre><code class="language-bash">ymm m2.ymm --test
+</code></pre>
+<pre><code class="language-text">error[E0031 IndexError]: List index out of range
+ --&gt; m2.ymm:2:36  in main()
+  |
+2 |     println("first argument:", args[1])
+  |                                    ^
+  = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+</code></pre>
+<p>The list had one element, so <code>args[1]</code> is out of range. The difference between the two forms is easy to see:</p>
+<pre><code class="language-ymm">define function main(args): {
+    println(length(args), args)
+}
+</code></pre>
+<pre><code class="language-ymm">define function main(*args): {
+    println(length(args), args)
+}
+</code></pre>
+<pre><code class="language-bash">ymm m3.ymm a b
+ymm m4.ymm a b
+</code></pre>
+<pre><code class="language-text">2 ["a", "b"]
+3 ("m4.ymm", "a", "b")
+</code></pre>
+<p>With <code>main(args)</code> the list holds only <code>"a"</code> and <code>"b"</code>. With a variadic <code>main(*args)</code> the tuple starts with the script’s path. Tally uses <code>main(args)</code>.</p>
+<h3 id="1475-stage-5-files-a-self-test-and-reflection"><a class="header" href="#1475-stage-5-files-a-self-test-and-reflection">14.7.5 Stage 5: files, a self-test and reflection</a></h3>
+<p>The last layer is the entry point: it reads a script file, offers a <code>--test</code> switch that checks the program against known answers, and an <code>--about</code> switch that uses reflection. The file begins with one import, <code>import Open from FileStream</code> (<code>p0.ymm</code>); imports are among the few things allowed at the top level.</p>
+<pre><code class="language-ymm">import Open from FileStream
+</code></pre>
+<pre><code class="language-ymm">~ ---- self test and entry point ----
+
+define function self_test(): {
+    let cases = [
+        ["1/2 + 1/3", "5/6"], ["2 ^ 10", "1024"], ["2 ^ -2", "1/4"],
+        ["0.75 * 4", "3"], ["-(1 + 2) * 3", "-9"], ["choose(10, 3)", "120"],
+        ["min(1/3, 1/4)", "1/4"], ["1 - 1/2 - 1/4", "1/4"], ["2 * 3 ^ 2", "18"]
+    ]
+    for pair in cases do: {
+        let got = string(evaluate(pair[0], {})[1])
+        assert got === pair[1], f"{pair[0]} gave {got}, expected {pair[1]}"
+    }
+    let failed = 0
+    try: { evaluate("1 +", {}) } catch ParseFailure do: { failed += 1 }
+    try: { evaluate("1 / 0", {}) } catch EvalError do: { failed += 1 }
+    try: { evaluate("1 # 2", {}) } catch LexError do: { failed += 1 }
+    try: { evaluate("choose(1/2, 2)", {}) } catch EvalError do: { failed += 1 }
+    assert failed === 4, "four bad lines must raise four errors"
+    println(f"{length(cases)} results and 4 errors checked")
+}
+
+define function run_file(path: string) -&gt; int: {
+    let session = Session()
+    let file = None
+    try: {
+        file = Open(path)
+        for line in file.ReadLines() do: { session.run_line(line) }
+        return session.failed()
+    } catch FileNotFoundError do: {
+        println("cannot open " + path)
+        return 2
+    } finally do: {
+        if file !== None: file.Close()
+        println(session.summary())
+    }
+}
+
+define function main(args): {
+    if length(args) === 0: {
+        println("usage: tally.ymm &lt;script&gt; | --test | --about")
+        return
+    }
+    let cmd = args[0]
+    if cmd === "--test": { self_test() }
+    elif cmd === "--about": {
+        println("Fraction methods:", Fraction.__function_names__)
+        println("Fraction fields:", Fraction(1, 2).__variable_names__)
+        println("Session fields:", Session().__variable_names__)
+        println("LexError parents:", LexError.__parents__)
+        println("Token kinds:", TokenKind.names())
+    }
+    else: { run_file(cmd) }
+}
+</code></pre>
+<p><strong><code>self_test</code></strong> keeps a list of <code>[line, expected]</code> pairs, evaluates each line with an empty variable table and asserts that the text of the result, <code>string(...)</code> of the value, is the expected text. The <code>assert</code> statement has a message after the comma, built with an f-string, so a failure tells you which line broke and what it produced. Then it checks that four bad lines raise four particular errors, counting them in <code>failed</code>; the fourth, <code>choose(1/2, 2)</code>, is the whole-number check of the previous stage. The <code>catch ParseFailure do:</code> blocks have no <code>as e</code>: the linter would flag an unused variable.</p>
+<p><strong><code>run_file</code></strong> opens the file, runs every line through a session, and reports. It is the one place that uses <code>finally</code>: whatever happens inside the <code>try</code>, the <code>finally</code> block closes the file if it was opened and prints the summary. It can return from inside the <code>try</code> and from inside the <code>catch</code>: the <code>finally</code> block runs on every one of those exits, exactly once. The success path returns the number of failed lines, <code>session.failed()</code>; a missing file prints a message and returns 2; in both cases the summary line comes last, from the <code>finally</code>. (If the <code>finally</code> block itself contained a <code>return</code>, that value would replace the pending one and would swallow a pending error, so cleanup blocks should not return.)</p>
+<p><strong><code>main(args)</code></strong> receives only the real arguments, so <code>args[0]</code> is the first one. <code>--test</code> runs the checks; <code>--about</code> prints reflection data; anything else is a script path. With no argument it prints a usage line.</p>
+<p>Run it. First with no arguments, then the self-test:</p>
+<pre><code class="language-bash">ymm tally.ymm
+ymm tally.ymm --test
+</code></pre>
+<pre><code class="language-text">usage: tally.ymm &lt;script&gt; | --test | --about
+9 results and 4 errors checked
+</code></pre>
+<p>Now a script file. This is <code>session.tally</code>:</p>
+<pre><code class="language-text"># prices
+price = 19.99
+qty = 3
+total = price * qty
+total / 7
+1 + * 2
+vars
+</code></pre>
+<pre><code class="language-bash">ymm tally.ymm session.tally
+</code></pre>
+<pre><code class="language-text">price = 1999/100
+qty = 3
+total = 5997/100
+5997/700
+  1 + * 2
+      ^ expected a number, a name or '('
+  price  = 1999/100
+  qty    = 3
+  total  = 5997/100
+6 lines, 1 failed
+</code></pre>
+<p>The summary line comes from the <code>finally</code> block. Six lines were run (the comment is not counted), one failed. A missing file is reported without a crash:</p>
+<pre><code class="language-bash">ymm tally.ymm nothere.tally
+</code></pre>
+<pre><code class="language-text">cannot open nothere.tally
+0 lines, 0 failed
+</code></pre>
+<p>The <code>FileNotFoundError</code> is caught by name, and the <code>catch</code> returns 2. The <code>finally</code> block still ran, as the “0 lines” summary shows, and <code>file</code> was still <code>None</code>, so the guard <code>if file !== None</code> skipped the close.</p>
+<p>Last, <code>--about</code>. Reflection (Chapter 10) lets a program ask a class what it contains:</p>
+<pre><code class="language-bash">ymm tally.ymm --about
+</code></pre>
+<pre><code class="language-text">Fraction methods: {"protected" : [], "private" : [], "public" : ["__construct__", "__display__", "__divide__", "__equals__", "__less__", "__minus__", "__plus__", "__times__"]}
+Fraction fields: {"protected" : {"class" : [], "instance" : []}, "private" : {"class" : [], "instance" : []}, "public" : {"class" : [], "instance" : ["den", "num"]}}
+LexError parents: ("TallyError",)
+Token kinds: ["NUM", "IDENT", "PLUS", "MINUS", "STAR", "SLASH", "CARET", "LPAREN", "RPAREN", "COMMA", "ASSIGN", "END"]
+</code></pre>
+<p><code>__function_names__</code> on the class lists the methods by access section; <code>__variable_names__</code> on an <em>instance</em> lists its fields (a class has no instance fields until it has an instance, so the program builds one to look at), and for a <code>Session</code> it shows <code>failures</code> and <code>lines_run</code> under <code>private</code> while <code>vars</code> is public; <code>__parents__</code> of <code>LexError</code> shows its parent, <code>TallyError</code>; and <code>TokenKind.names()</code> is the enum’s member list.</p>
+<h4 id="compiling-tally"><a class="header" href="#compiling-tally">Compiling Tally</a></h4>
+<p>The program is a complete product now, so compile it and run the bytecode with the same arguments. <code>tally.ymc</code> is a self-contained file: it needs <code>ymm</code>, but not the source.</p>
+<pre><code class="language-bash">ymm -c tally.ymm
+ymm tally.ymc session.tally
+</code></pre>
+<pre><code class="language-text">Successfully compiled to tally.ymc
+price = 1999/100
+qty = 3
+total = 5997/100
+5997/700
+  1 + * 2
+      ^ expected a number, a name or '('
+  price  = 1999/100
+  qty    = 3
+  total  = 5997/100
+6 lines, 1 failed
+</code></pre>
+<p>The output is identical to the run from source, and so is an error: the header of <code>tally.ymc</code> remembers <code>tally.ymm</code>, so errors quote the source line as long as that file is unchanged. The bytecode file is 39835 bytes for 436 lines of source. Notice that the transpiler of section 14.4 cannot build Tally: it contains classes, which <code>-t</code> refuses.</p>
+<h3 id="1476-stage-6-measuring"><a class="header" href="#1476-stage-6-measuring">14.7.6 Stage 6: measuring</a></h3>
+<p>A program that works deserves a measurement before anyone guesses at speed. We add <code>import Time</code> and a <code>main</code> that feeds thousands of generated lines through a session.</p>
+<pre><code class="language-ymm">define function main(): {
+    let s = Session()
+    let t0 = Time.Clock()
+    for let i = 0 if i &lt; 2000 then i++ do: {
+        s.run_line(f"x{i % 50} = {i} / 7 + choose(24, 12)")
+    }
+    let t1 = Time.Clock()
+    println(f"2000 assignments: {t1 - t0:.0f} ms")
+    for let i = 0 if i &lt; 2000 then i++ do: {
+        s.run_line(f"(({i} + 1) * 3 - 2) ^ 3 / 11")
+    }
+    let t2 = Time.Clock()
+    println(f"2000 bigger expressions: {t2 - t1:.0f} ms")
+    println(s.summary())
+}
+</code></pre>
+<p>The program prints a line per input, so we keep only the lines that report times and totals:</p>
+<pre><code class="language-bash">ymm stage6.ymm | grep -E "ms$|lines"
+</code></pre>
+<pre><code class="language-text">2000 assignments: 294 ms
+2000 bigger expressions: 346 ms
+4000 lines, 0 failed
+</code></pre>
+<p>About a quarter of a second for each batch of 2,000 lines: roughly a tenth of a millisecond per line, with output. Where does the time go? A second <code>main</code> times the three layers separately on one representative line:</p>
+<pre><code class="language-ymm">define function main(): {
+    let line = "(1234 + 1) * 3 - 2 ^ 3 / 11"
+    let t0 = Time.Clock()
+    for let i = 0 if i &lt; 2000 then i++ do: { tokenize(line) }
+    let t1 = Time.Clock()
+    for let i = 0 if i &lt; 2000 then i++ do: { evaluate(line, {}) }
+    let t2 = Time.Clock()
+    for let i = 0 if i &lt; 20000 then i++ do: { Fraction(i, 7) }
+    let t3 = Time.Clock()
+    println(f"tokenize x2000: {t1 - t0:.0f} ms")
+    println(f"tokenize + parse + evaluate x2000: {t2 - t1:.0f} ms")
+    println(f"Fraction(i, 7) x20000: {t3 - t2:.0f} ms")
+}
+</code></pre>
+<pre><code class="language-bash">ymm stage7.ymm
+</code></pre>
+<pre><code class="language-text">tokenize x2000: 94 ms
+tokenize + parse + evaluate x2000: 310 ms
+Fraction(i, 7) x20000: 27 ms
+</code></pre>
+<p>Lexing takes about a third of the time, the parser and evaluator the rest, and creating a <code>Fraction</code> costs about a microsecond. Tokenising a 27-character line allocates a <code>Token</code> object per token and runs a <code>while</code> loop with string tests per character. Using the guide of section 14.3, the cheapest improvements are: skipping the dictionary construction in <code>tokenize</code> by making <code>symbols</code> a global constant (a global lookup per use costs more than a local, but building a dictionary per call costs more than both), avoiding the creation of tokens for punctuation, or caching <code>evaluate</code> results by line text if the same lines come up repeatedly. None is needed: a tenth of a millisecond per line is far below what a person can type. The exercise is the point of the stage: you now know, for this program, which layer to look at if it ever mattered.</p>
+<h3 id="1477-what-the-project-used"><a class="header" href="#1477-what-the-project-used">14.7.7 What the project used</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Feature</th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td>Typed parameters and returns, defaults, spread</td><td><code>gcd</code>, <code>Fraction.__construct__</code>, <code>tokenize</code>, <code>run_file</code>, <code>Parser.call</code> (<code>binom(*ints)</code>)</td></tr>
+<tr><td><code>cached</code> function</td><td><code>binom</code></td></tr>
+<tr><td>Classes, <code>self</code>, fields, three access tags</td><td><code>Fraction</code>, <code>Token</code>, <code>Parser</code>, <code>Session</code></td></tr>
+<tr><td>Private fields and methods, <code>AccessError</code></td><td><code>Parser</code>, <code>Session</code></td></tr>
+<tr><td>Operator overloading, <code>__display__</code> (print, <code>string</code>, f-strings)</td><td><code>Fraction</code></td></tr>
+<tr><td><code>Enum</code></td><td><code>TokenKind</code></td></tr>
+<tr><td>Error hierarchy, <code>super().__construct__</code>, codes</td><td><code>TallyError</code> and subclasses</td></tr>
+<tr><td><code>try</code>, <code>catch ... then do</code>, <code>else do</code>, <code>finally</code> with <code>return</code>, <code>throw</code>, <code>assert</code></td><td><code>Session.run_line</code>, <code>run_file</code>, <code>self_test</code>, <code>Parser.expect</code></td></tr>
+<tr><td><code>switch</code> with <code>then do</code></td><td><code>Parser.primary</code></td></tr>
+<tr><td>Strings, slices, <code>split</code>, <code>strip</code>, f-strings and format specs</td><td><code>tokenize</code>, <code>parse_number</code>, <code>Session</code>, stage 6</td></tr>
+<tr><td>Lists, dictionaries, comprehension with a filter, sorting</td><td><code>tokenize</code>, <code>Session.vars</code>, <code>show_vars</code>, <code>Parser.call</code></td></tr>
+<tr><td><code>FileStream</code> and <code>import ... from</code></td><td><code>run_file</code></td></tr>
+<tr><td><code>main(args)</code></td><td>entry point</td></tr>
+<tr><td>Reflection</td><td><code>--about</code></td></tr>
+<tr><td>Bytecode compilation</td><td><code>ymm -c</code></td></tr>
+<tr><td>Timing with <code>Time.Clock</code></td><td>stages 6 and 7</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="exercises"><a class="header" href="#exercises">Exercises</a></h3>
+<p>Exercise 14-25. Add a <code>%</code> operator (remainder of whole numbers) to Tally. Which three places in the program must change: the lexer’s <code>symbols</code>, the <code>TokenKind</code> enum, and which parser level?</p>
+<p>Exercise 14-26. Add the functions <code>max(a, b)</code> and <code>round(x)</code> (to the nearest whole number) to <code>Parser.call</code>. Add the cases to <code>self_test</code>.</p>
+<p>Exercise 14-27. Make <code>vars</code> print the variables in the order they were assigned. (Hint: keep a list of names in <code>Session</code>.)</p>
+<p>Exercise 14-28. Teach Tally a <code>print</code> command and a <code>clear</code> command so that a script can show a single value and reset the variables. Where does the new code belong: the parser or the session?</p>
+<p>Exercise 14-29. Replace <code>Fraction</code>’s <code>__plus__</code> and friends so that they also accept a plain whole number on the right (<code>Fraction(1, 2) + 1</code>). Hint: overloads by type are described in Chapter 10.</p>
+<p>Exercise 14-30. Write a <code>--repl</code> switch for Tally that reads lines with <code>input()</code> until the user types <code>quit</code>.</p>
+<p>Exercise 14-31. Add a public method <code>reset()</code> to <code>Session</code> that clears the variables and both counters. Try to do it from <code>main</code> without a method and read the error you get.</p>
+<p>Exercise 14-32. Raise the project’s quality by running <code>ymm tally.ymm --test</code> after every change. Break one of the expected answers in <code>self_test</code> on purpose and read the <code>AssertionError</code> report that results.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="s14_6.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="appendix-a-keywords.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="s14_6.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="appendix-a-keywords.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="elasticlunr-ef4e11c1.min.js"></script>
+        <script src="mark-09e88c2c.min.js"></script>
+        <script src="searcher-09f2665d.js"></script>
+
+        <script src="clipboard-1626706a.min.js"></script>
+        <script src="highlight-abc7f01d.js"></script>
+        <script src="book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+
+
+
+    </div>
+    </body>
+</html>
