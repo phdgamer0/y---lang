@@ -1,0 +1,15 @@
+define function shout(text): {
+   println(text, "...")
+}
+
+define function early(n): {
+   if n < 0: { return }
+   println("n is fine")
+}
+
+define function main(): {
+   let a = shout("hey")
+   println(a)
+   println(early(-1))
+   early(1)
+}

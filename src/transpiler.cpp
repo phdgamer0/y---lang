@@ -1760,11 +1760,18 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 						ord += "auto &&_o" + std::to_string(k) + " = " + pieces[k] + "; ";
 						fwd += (k ? ", " : "") + std::string("std::forward<decltype(_o") + std::to_string(k) + ")>(_o" + std::to_string(k) + ")";
 					}
-					ord += "return " + targetFunc + "(" + fwd + "); }()";
+					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None
+					else ord += "return " + targetFunc + "(" + fwd + "); }()";
 					if (programHasDelete)
 						return "__y_pend([&]() -> decltype(auto) { return " + ord + "; })";
 					return ord;
 				}
+			}
+			if (info.returnTypeStr == "void") { // the value of a call to a function without a result is None
+				std::string call = targetFunc + "(" + argsStr + ")";
+				if (programHasDelete)
+					return "__y_pend([&]() -> Value { " + call + "; return Value::None(); })";
+				return "(" + call + ", Value::None())";
 			}
 			if (programHasDelete) // a local's destructor that failed as the function returned is raised at the call (as OP_RETURN does)
 				return "__y_pend([&]() -> decltype(auto) { return " + targetFunc + "(" + argsStr + "); })";
