@@ -1,0 +1,78 @@
+~ call sites that see several classes, access tags, typed/const fields and re-defined classes (inline attribute caches)
+define class A: {
+   #public:
+      define function __construct__(): {
+         let self.v = 1
+         let private self.p = 10
+         let const self.k = 5
+         let self.t: int = 3
+      }
+      define function name(): { return "A" }
+      define function peek(o): { return o.p }
+   #private:
+   #protected:
+}
+define class B: inherits A: {
+   #public:
+      define function name(): { return "B" }
+   #private:
+   #protected:
+}
+define class C: {
+   #public:
+      define function __construct__(): { let self.v = 2.5 }
+      define function name(): { return "C" }
+   #private:
+      define function hidden(): { return 1 }
+   #protected:
+}
+define function probe(o): {
+   try: {
+      o.v = o.v + 1
+      println(o.name(), o.v)
+   } catch Error as e do: { println("err", e.message) }
+}
+define function readp(o): {
+   try: { println(o.p) } catch Error as e do: { println("err", e.message) }
+}
+define function writek(o): {
+   try: { o.k = 9 } catch Error as e do: { println("err", e.message) }
+}
+define function writet(o): {
+   try: { o.t = "x" } catch Error as e do: { println("err", e.message) }
+}
+define function callh(o): {
+   try: { println(o.hidden()) } catch Error as e do: { println("err", e.message) }
+}
+define function make(n): {
+   define class Tmp: {
+      #public:
+         define function __construct__(k): { let self.k = k }
+         define function get(): { return self.k }
+      #private:
+      #protected:
+   }
+   return Tmp(n)
+}
+define function main(): {
+   let a = A()
+   let b = B()
+   let c = C()
+   for i in 0..2 do: {
+      probe(a)
+      probe(b)
+      probe(c)
+      readp(a)
+      readp(b)
+      writek(a)
+      writet(a)
+      writet(b)
+      callh(c)
+   }
+   println(a.peek(b), a.peek(a))
+   println(a.k, a.t, b.t)
+   for i in 0..3 do: {
+      let m = make(i)
+      println(m.get())
+   }
+}

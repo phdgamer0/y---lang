@@ -317,8 +317,9 @@ void VM::run(Chunk &chunk) {
 			ClassObject *clsA = instanceA->klass;
 			ClassObject::MethodInfo *methodA = nullptr;
 			for (auto *ancestor : clsA->mro) {
-				if (ancestor->methods.count(leftOp)) {
-					methodA = &ancestor->methods[leftOp];
+				auto mit = ancestor->methods.find(leftOp);
+				if (mit != ancestor->methods.end()) {
+					methodA = &mit->second;
 					break;
 				}
 			}
@@ -326,8 +327,7 @@ void VM::run(Chunk &chunk) {
 				stack.push_back(a);
 				Value objVal;
 				objVal.type = ValueType::CLASS;
-				objVal.ref =
-					std::shared_ptr<HeapObject>(clsA, [](HeapObject *) {});
+				objVal.ref = borrowRef(clsA);
 				stack.push_back(objVal);
 				stack.push_back(b);
 				callSynced(methodA->func, 3, line, col);
@@ -339,8 +339,9 @@ void VM::run(Chunk &chunk) {
 			ClassObject *clsB = instanceB->klass;
 			ClassObject::MethodInfo *methodB = nullptr;
 			for (auto *ancestor : clsB->mro) {
-				if (ancestor->methods.count(rightOp)) {
-					methodB = &ancestor->methods[rightOp];
+				auto mit = ancestor->methods.find(rightOp);
+				if (mit != ancestor->methods.end()) {
+					methodB = &mit->second;
 					break;
 				}
 			}
@@ -348,8 +349,7 @@ void VM::run(Chunk &chunk) {
 				stack.push_back(b);
 				Value objVal;
 				objVal.type = ValueType::CLASS;
-				objVal.ref =
-					std::shared_ptr<HeapObject>(clsB, [](HeapObject *) {});
+				objVal.ref = borrowRef(clsB);
 				stack.push_back(objVal);
 				stack.push_back(a);
 				callSynced(methodB->func, 3, line, col);
@@ -4052,7 +4052,7 @@ void VM::run(Chunk &chunk) {
 
 						if (receiver.type == ValueType::DICT && static_cast<DictObject *>(receiver.ref.get())->isModule) {
 							auto &members = static_cast<DictObject *>(receiver.ref.get())->items;
-							auto member = members.find(Value::String(methodName));
+							auto member = members.find(currentChunk->constants[nameIdx]); // the name constant is already a string Value
 							if (member != members.end()) {
 								Value callee = member->second;
 								stack.erase(stack.end() - 1 - argCount);
