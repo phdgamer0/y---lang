@@ -1,0 +1,17 @@
+[10, 99, 30]
+false false false false false false
+1200 -1300 0 1200
+Math.Floor() needs a finite number
+Math.Ceil() needs a finite number
+Invalid literal for bigint(): 'x'
+Object of type class has no length
+int too large to convert to float
+divmod() by zero
+sorted() does not take keyword arguments
+__display__() must return a string, got int
+method recursion stopped
+display recursion stopped
+103
+[1, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

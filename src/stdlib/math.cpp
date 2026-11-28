@@ -91,7 +91,10 @@ void Interpreter::registerMathModules() {
 			if (args[0].type == ValueType::INT ||
 				 args[0].type == ValueType::BIGINT)
 				return args[0];
-			return Value::Int((long long)std::floor(valueToFloat(args[0], l, c)));
+			double v = std::floor(valueToFloat(args[0], l, c));
+			if (!std::isfinite(v))
+				throw ValueError("Math.Floor() needs a finite number", l, c);
+			return std::fabs(v) < 9.2e18 ? Value::Int((long long)v) : Value::Float(v);
 		}, "x:a");
 		define("Ceil", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -99,7 +102,10 @@ void Interpreter::registerMathModules() {
 			if (args[0].type == ValueType::INT ||
 				 args[0].type == ValueType::BIGINT)
 				return args[0];
-			return Value::Int((long long)std::ceil(valueToFloat(args[0], l, c)));
+			double v = std::ceil(valueToFloat(args[0], l, c));
+			if (!std::isfinite(v))
+				throw ValueError("Math.Ceil() needs a finite number", l, c);
+			return std::fabs(v) < 9.2e18 ? Value::Int((long long)v) : Value::Float(v);
 		}, "x:a");
 		define("Sqrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)

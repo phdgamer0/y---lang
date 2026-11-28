@@ -284,7 +284,15 @@ void Interpreter::registerBuiltins() {
 	env->set("int", Value::Native(intFn), false);
 	env->set("bigint", Value::Native([intFn](const vector<Value> &args, int l, int c) {
 		rejectKeywordArgs("bigint", args, l, c);
-		Value v = intFn(args, l, c); // same conversions as int(), then widened
+		Value v;
+		try {
+			v = intFn(args, l, c); // same conversions as int(), then widened
+		} catch (LangError &e) {
+			size_t at = e.message.find("int()");
+			if (at != std::string::npos)
+				e.message.replace(at, 5, "bigint()"); // the message names the function the user called
+			throw;
+		}
 		if (v.type == ValueType::INT)
 			return Value::BigInt(std::make_shared<BigIntObject>(BigIntObject(v.asInt())));
 		return v;
@@ -316,7 +324,7 @@ void Interpreter::registerBuiltins() {
 		if (v.type == ValueType::BIGINT) {
 			double d = v.asFloat();
 			if (std::isinf(d))
-				throw ValueError("int too large to convert to float", l, c);
+				throw OverflowError("int too large to convert to float", l, c);
 			return Value::Float(d);
 		}
 		if (v.type == ValueType::STRING) {

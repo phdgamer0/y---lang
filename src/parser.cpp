@@ -1258,6 +1258,8 @@ Stmt *Parser::parseStmt() {
 					}
 					return setPos(new ImportStmt(libName, symbols), t);
 				}
+				if (peek().type == TokenType::COLON)
+					throw SyntaxError("Expected 'from' after the imported names (write `import Name from " + firstWord + "`)", peek().line, peek().col);
 				return setPos(new ImportStmt(firstWord, {}), t);
 			} else if (match(TokenType::STRING)) {
 				return setPos(new ImportStmt(tokens[pos - 1].value, {}), t);
@@ -1794,6 +1796,8 @@ Stmt *Parser::parseStmt() {
 				Token catchTok = tokens[pos - 1];
 				vector<string> types;
 				do {
+					if (peek().type == TokenType::LPAREN)
+						throw SyntaxError("Expected error type (write several types without parentheses: catch ValueError, TypeError as e do: { ... })", peek().line, peek().col);
 					consume(TokenType::IDENTIFIER, "Expected error type");
 					types.push_back(tokens[pos - 1].value);
 				} while (match(TokenType::COMMA));
@@ -1943,6 +1947,7 @@ const char *typeName(ValueType t) {
 	case ValueType::FUNCTION: return "function";
 	case ValueType::NATIVE_FUNCTION: return "function";
 	case ValueType::INSTANCE: return "object";
+	case ValueType::CLASS: return "class";
 	case ValueType::NONE: return "None";
 	case ValueType::FILE: return "file";
 	case ValueType::NOTYPE: return "NoType";

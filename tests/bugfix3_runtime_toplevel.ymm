@@ -1,0 +1,17 @@
+define class Box: {
+    #public:
+        define function get(): { return 1 }
+    #private:
+    #protected:
+}
+
+let xs = [1, 2, 3]
+let e = @xs[0]
+let b = Box()
+
+define function main(): {
+    xs[0] = 50
+    println(xs, e)
+    try: { Box = 5 } catch NameError as err do: { println(err.message) }
+    println(b.get())
+}

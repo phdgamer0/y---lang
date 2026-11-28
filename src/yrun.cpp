@@ -199,8 +199,13 @@ int main(int argc, char *argv[]) {
 		runREPL();
 		return 0;
 	}
-	if (std::string(argv[1]) == "explain")
+	if (std::string(argv[1]) == "explain") {
+		if (argc > 3) {
+			std::cerr << "usage: ymm explain [code or name]   (one at a time)\n";
+			return 1;
+		}
 		return explainCommand(argc > 2 ? argv[2] : "", std::cout, std::cerr);
+	}
 	if (std::string(argv[1]) == "fix") {
 		bool dry = argc > 2 && std::string(argv[2]) == "--dry-run";
 		if (argc < (dry ? 4 : 3)) {
@@ -239,7 +244,7 @@ int main(int argc, char *argv[]) {
 
 	if (scriptArgs.empty()) {
 		std::cerr << "FATAL ERROR: No input file provided.\n";
-		std::cerr << "Usage: ymm [-c [-h]] <file.ymm|file.ymc|file.yb> [args...]   (ymm --help for more)\n";
+		std::cerr << "Usage: ymm [-c [-h] | -t] <file.ymm|file.ymc|file.yb> [args...], ymm fix <file.ymm>, ymm explain [code]   (ymm --help for more)\n";
 		return 1;
 	}
 	if (humanReadable && !compileOnly) {
@@ -549,8 +554,11 @@ void runREPL() {
 		std::string prompt = codeBuffer.empty() ? "\033[38;2;100;180;255m>>>\033[38;2;0m " : "\033[38;2;100;180;255m...\033[38;2;0m ";
 		errno = 0;
 		char const *c_line = rx.input(prompt);
-		if (!c_line)
+		if (!c_line) {
+			if (!codeBuffer.empty())
+				std::cerr << "unexpected end of input: the statement was not finished and was not run\n";
 			break;
+		}
 		std::string line(c_line);
 		// input that can never arrive (closed or unreadable stdin, a background job): stop instead of prompting forever
 		if (line.empty() && (errno == EBADF || errno == EIO) && ++deadReads > 3)
