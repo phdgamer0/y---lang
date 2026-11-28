@@ -252,3 +252,16 @@ Decision D26: builds set `TMPDIR` to a folder on disk. Why: `/tmp` is a 7.8 GB R
 with "Disk quota exceeded" while agents were linking.
 Running: `vm/super` (call overhead, fused instructions), `tp2/modules`, `tp2/diffs`, `tp2/perf` (with type inference).
 Owner (2026-11-28): `let l = [s]; l[0].upper()` changing `s` is intended; a separate element is `[$s]`. Not a bug.
+
+## Reference count: dropped (2026-11-28 evening)
+Decision D32: the intrusive reference count (`vm/ref`, kept as local tag `archive/vm-ref-2026-11-28`) is NOT merged.
+Why: it failed the gate set before it started. Instructions executed: string_build -5.5%, tuple_loop -5.5%,
+char_loop -4.8%, dict -3.7%, sort -3.0%, list push/pop -2.9%, but `fib(32)` +2.6%, typed loop +1.5%, untyped loop
++1.6%; user seconds equal within noise. The research estimate (about 10% overall, 2.5 times on string copies) did
+not hold in the real VM. `Value` became 24 bytes in that state; a 16-byte `Value` might turn it positive, but that
+needs the scalar and the pointer to share storage, and a reference value uses both. Too deep a change while the
+owner wants the VM stable. ASan/UBSan on that branch found no error (and none on the 55 example programs).
+Ported from it to `unified`: `cppCompile` no longer compiles against `value_for_cpp_compile.h`, a 4-month-old copy
+of the object layout that crashed on lists returned from compiled code (`ch13/q2.ymm` now prints
+`[10, 20, 30] list`); the file only includes `objects.hpp` now. Also: `for ch in s` copied the string on every
+step (1,000,000 characters: about 33 s -> 0.15 s).
