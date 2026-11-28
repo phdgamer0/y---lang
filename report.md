@@ -339,5 +339,5 @@ function or lambda cannot see the enclosing scope's imported names (y-- has no c
 Running (started 17:00): `tp3/tail` (the last 106 failing programs, compile time of the 100,000-statement program,
 object cycles) and `vm/ref` (intrusive non-atomic reference count in place of `std::shared_ptr<HeapObject>`, gated:
 dropped if it does not save at least 5% of instructions on string and collection benchmarks; ASan run required).
-Regex module gaps found (not queued, owner undecided): no flags, no multi-line anchors, no lookbehind or named
+Deferred by the owner (2026-11-28: stdlib and libraries after the transpiler is done and the VM is stable). Regex module gaps: no flags, no multi-line anchors, no lookbehind or named
 groups, byte-based UTF-8, `find_all` drops groups, no positions, no function replacement.
