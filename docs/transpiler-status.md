@@ -70,6 +70,52 @@ Linking: the generated file includes `ylang/transpiler_runtime.hpp` (which pulls
 native program therefore contains no interpreter loop for user code but does carry the whole
 core library (built-in methods, modules, error types).
 
+## Classes and objects (branch tp/classes)
+
+What was chosen: the program uses the VM's own object model, not C++ classes. A class is a `ClassObject` built at
+run time by the VM's own instructions (`OP_CLASS`, `OP_METHOD`, `OP_CLASS_FIELD`), instances are `InstanceObject`,
+so MRO, access tables, static fields, enums, error classes, reflection properties, destructor tracking and every
+built-in that prints, sorts, copies or iterates an object (`printValue`, `deepCopy`, `traverseToList`, ...) work
+unchanged. Why: the object semantics are spread over about 1,500 lines of `vm.cpp` / `vm_ops.cpp` (access rules, const and
+type locks, dunder dispatch, super, enum members, `__fields__`); copying them would diverge, calling them cannot.
+
+How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Classes and objects", and
+`CppTranspiler::transpileClass` / `transpileMethod` / `transpileFieldLet` / `newOp` in `src/transpiler.cpp`):
+
+- A method body is a C++ function `m_<Class>_<name>_<n>(Value self, Value obj, params...)`, emitted by the same
+  machinery as a top-level function (a synthetic `FuncStmt` with `self` and `obj` in front, so `analyzeFunction`,
+  native locals, try/catch, loops all apply). It is wrapped by `__y_method(...)` in a `FunctionObject` (`__YNative`)
+  whose chunk only calls the C++ body with the bound parameters (`OP_GET_LOCAL ... OP_CALL native`, `OP_REF_LOCAL`
+  for `@` parameters). The VM's binder therefore does defaults, keywords, `*args`/`**kw`, type checks and copy modes, and
+  `OP_RETURN` the return type, `__construct__` returning `self` and `cached`; the C++ body just returns a `Value`.
+  Parameter default values and `-> int(5)` defaults are C++ expressions behind native chunks.
+- Every other operation on an object is one VM instruction run by a `__YOp` (property read / write / `+=` / `++` /
+  `@`, method call, `super()`, constructing, `delete`, `[]`, `is in`, `++`, operators with an object operand, `$x`
+  and `let b = a` copy hooks). A `__YOp` is a static object per source site, bound to the class whose method
+  contains the site (a `FunctionObject` with `owner` set and a two-instruction chunk), because the VM decides
+  private/protected from the running function's owner. Calls pass their arguments as ONE list expanded with
+  `OP_SPREAD_EXPAND`, so keyword packs reach the callee untouched.
+- A VM cannot be re-entered while it has frames (`OP_RETURN` of the nested main frame would resume the outer one), so ops
+  run on VMs taken from a pool (`__YLease`). They are never the outermost VM, which keeps the VM's cycle collector
+  off: it cannot see C++ locals.
+- Fast paths in C++ (`__y_get_prop`, `__y_set_prop`, `__y_invoke`) answer the common case with the same checks (access,
+  const, locks, declared types, exact argument fit) and call the method body directly; everything unusual, and every
+  error, goes to the VM instruction. This is also why recursion through methods is not limited by the VM's 500 nested
+  `run()` calls (a 20,000 depth counter gives the VM's own RecursionError text).
+- `EvaluateConstBinary` is a macro in the runtime header that routes object operands to the VM (`__y_binop`); `==`,
+  `<`, ... return the dunder's own value (`__y_veq` ...); `x and y` returns an operand.
+- Objects with destructors: when the program has a `__destruct__` or a `delete`, every local lives in an `Env`
+  (`programHasDelete`), Envs register themselves (`__y_live_envs`) so `delete` can scrub other references, and a call or
+  block ends by releasing its locals oldest first (`__y_release_env`), as the VM pops its stack slots. A Warning raised by
+  a destructor is seen by `warningCaught` through a stand-in frame per C++ `try` (`__YTryReg`), and raised at the points
+  the VM raises it (`__y_pending`). `runExitDestructors()` runs at the end and on an uncaught error.
+
+Known limits (see docs/transpiler-log-classes.md): cycles of objects are not collected (the VM's collector would free
+live C++ locals), so the destructor of an unreachable cycle runs at the end, not when the VM's GC would run it; other
+references to a deleted object are scrubbed only in globals, Envs and VM stacks (all locals are Envs in programs that delete);
+a class defined inside a function sees only globals from its methods; `typeof` of a function value prints
+`native function` for every function (not a class issue).
+
 ## Compiling an emitted file by hand
 
 From the repository root, with `R=$PWD`, `S=<scratch dir>`:
@@ -101,9 +147,7 @@ built-in error classes, `main(args)`.
 
 | construct | where | message |
 |---|---|---|
-| `define class` (any class) | T:2522 | `class definition` |
 | import of a non-built-in library or a `.ymm` file | T:2525-2530 | `import of 'X' (only built-in modules)` |
-| `delete` | T:2537 | `delete` |
 | comprehension with more than one `for`/`if` clause | T:1498 | `a comprehension with more than one \`for\` / \`if\`` |
 | any expression kind without a case (`default:` of `transpileExpr`) | T:1534 | `this expression` |
 | any statement kind without a case | T:2541 | `this statement` |
