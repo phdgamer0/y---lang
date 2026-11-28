@@ -17,6 +17,8 @@
 #include <sys/resource.h>
 #endif
 
+inline VM transpiled_vm;
+
 // --- Value Constructor / Identity Helpers ---
 inline Value __y_val(const Value& v) { return v; }
 inline Value __y_val(Value&& v) { return std::move(v); }
@@ -59,11 +61,30 @@ template <class T> inline T &__y_tmp_lvalue(T &&v) { return v; }
 inline long long __y_ck_add(long long a, long long b) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
 inline long long __y_ck_sub(long long a, long long b) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
 inline long long __y_ck_mul(long long a, long long b) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
-inline long long __y_imod(long long a, long long b) { if (b == 0) throw DivisionByZeroError("Modulo by zero", 0, 0); return a % b; }
-inline long long __y_ifloordiv(long long a, long long b) { if (b == 0) throw DivisionByZeroError("Division by zero", 0, 0); return a / b; }
+inline long long __y_imod(long long a, long long b) { // floored: the result takes the sign of the divisor
+    if (b == 0) throw DivisionByZeroError("Modulo by zero", 0, 0);
+    if (b == -1) return 0;
+    long long r = a % b;
+    return (r != 0 && ((r ^ b) < 0)) ? r + b : r;
+}
+inline long long __y_ifloordiv(long long a, long long b) {
+    if (b == 0) throw DivisionByZeroError("Division by zero", 0, 0);
+    if (a == LLONG_MIN && b == -1) __y_int_overflow();
+    long long q = a / b, r = a - q * b;
+    return (r != 0 && ((r ^ b) < 0)) ? q - 1 : q;
+}
 inline double __y_fdiv(double a, double b) { if (b == 0.0) throw DivisionByZeroError("Division by zero", 0, 0); return a / b; }
-inline long long __y_ffloordiv(double a, double b) { if (b == 0.0) throw DivisionByZeroError("Division by zero", 0, 0); return (long long)std::floor(a / b); }
-inline double __y_fmod(double a, double b) { if (b == 0.0) throw DivisionByZeroError("Modulo by zero", 0, 0); return std::fmod(a, b); }
+inline long long __y_ffloordiv(double a, double b) {
+    if (b == 0.0) throw DivisionByZeroError("Division by zero", 0, 0);
+    double q = std::floor(a / b);
+    if (std::isnan(q) || std::isinf(q)) throw ValueError("Floor division result is " + std::string(std::isnan(q) ? "nan" : q < 0 ? "-inf" : "inf") + ", which is not an int", 0, 0);
+    return (long long)q;
+}
+inline double __y_fmod(double a, double b) {
+    if (b == 0.0) throw DivisionByZeroError("Modulo by zero", 0, 0);
+    double r = std::fmod(a, b);
+    return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
+}
 inline long long __y_shr(long long a, long long b) { if (b < 0) throw ValueError("Negative shift count", 0, 0); return b >= 63 ? (a < 0 ? -1 : 0) : a >> b; }
 
 // --- Errors: same types and report as the VM ---
@@ -73,15 +94,42 @@ inline LangError __y_current_error() {
         throw;
     } catch (const LangError &e) {
         return e;
+    } catch (const std::runtime_error &e) { // the VM's mapping (OperandTypeError -> TypeError, "zero" -> DivisionByZeroError, ...)
+        try { throwOpError(e, 0, 0); } catch (const LangError &le) { return le; }
+        return ValueError(e.what(), 0, 0);
     } catch (const std::exception &e) {
         std::string m = e.what();
         if (m.find("zero") != std::string::npos) return DivisionByZeroError(m, 0, 0);
         return ValueError(m, 0, 0);
     }
 }
-[[noreturn]] inline void __y_throw_value(const Value &v, int line, int col) { throwErrorValue(v, line, col); }
-[[noreturn]] inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
-    throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
+// the catch clauses of the `try` blocks being executed (innermost last); "*" is a catch-all
+inline std::vector<std::vector<std::string>> __y_try_stack;
+struct __YTryScope {
+    explicit __YTryScope(std::vector<std::string> t) { __y_try_stack.push_back(std::move(t)); }
+    ~__YTryScope() { __y_try_stack.pop_back(); }
+};
+// a Warning no try catches is shown and the program goes on after the `throw` (as in the VM's dispatch loop)
+inline void __y_raise(const LangError &e) {
+    if (isWarningError(e)) {
+        Value err = errorInstance(e);
+        bool caught = false;
+        for (const auto &v : __y_try_stack)
+            for (const auto &n : v) caught = caught || n == "*" || errorValueMatches(err, n);
+        if (!caught) {
+            std::cout.flush();
+            renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+            return;
+        }
+    }
+    throw e;
+}
+inline void __y_throw_value(const Value &v, int line, int col) {
+    try { throwErrorValue(v, line, col); } catch (const LangError &e) { __y_raise(e); }
+}
+inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
+    __y_raise(makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col));
 }
 // `e.message` on a caught error instance (the only objects a transpiled program has)
 inline Value __y_get_field(const Value &obj, const char *name, int line, int col) {
@@ -90,9 +138,10 @@ inline Value __y_get_field(const Value &obj, const char *name, int line, int col
         auto it = inst->fields.find(name);
         if (it != inst->fields.end()) return it->second;
     }
+    if (obj.type == ValueType::INSTANCE)
+        throw AttributeError("Instance of '" + static_cast<InstanceObject *>(obj.ref.get())->klass->name + "' has no attribute '" + name + "'", line, col);
     throw AttributeError(std::string("no field '") + name + "' on " + valueToString(obj), line, col);
 }
-inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
 // same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
     LangError e = __y_current_error();
@@ -105,6 +154,7 @@ inline int __y_report_uncaught() {
 // deep recursion: throw the VM's RecursionError before the native stack runs out
 inline char *__y_stack_base = nullptr;
 inline long __y_stack_room = 0;
+inline long __y_thread_stack = 0; // size of the stack __y_run_big_stack gave the program (0: the process stack)
 inline void __y_stack_init(char *base) {
     __y_stack_base = base;
     long size = 1L << 20; // Windows default
@@ -112,6 +162,7 @@ inline void __y_stack_init(char *base) {
     struct rlimit rl;
     size = (getrlimit(RLIMIT_STACK, &rl) == 0 && rl.rlim_cur != RLIM_INFINITY) ? (long)rl.rlim_cur : 8L << 20;
 #endif
+    if (__y_thread_stack) size = __y_thread_stack;
     __y_stack_room = size - (256L << 10);
 }
 inline void __y_stack_check() {
@@ -119,23 +170,76 @@ inline void __y_stack_check() {
         throw RecursionError("Stack Overflow Maximum call stack size exceeded.", 0, 0);
 }
 
+// the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
+inline long __y_depth = 0;
+struct __YFrame {
+    __YFrame() {
+        if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
+        __y_depth++;
+        __y_stack_check();
+    }
+    ~__YFrame() { __y_depth--; }
+};
+#if !defined(_WIN32)
+#include <pthread.h>
+struct __YMainArgs { int (*f)(int, char **); int argc; char **argv; int rc; };
+inline void *__y_main_thread(void *p) {
+    auto *a = static_cast<__YMainArgs *>(p);
+    a->rc = a->f(a->argc, a->argv);
+    return nullptr;
+}
+// the program runs on a 1 GB (reserved, not committed) stack so that 20,000 nested calls fit like in the VM
+inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) {
+    __YMainArgs a{f, argc, argv, 1};
+    pthread_attr_t attr;
+    pthread_t th;
+    __y_thread_stack = 1L << 30;
+    if (pthread_attr_init(&attr) == 0 && pthread_attr_setstacksize(&attr, (size_t)__y_thread_stack) == 0 && pthread_create(&th, &attr, __y_main_thread, &a) == 0) {
+        pthread_join(th, nullptr);
+        return a.rc;
+    }
+    __y_thread_stack = 0;
+    return f(argc, argv);
+}
+#else
+inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) { return f(argc, argv); }
+#endif
+
 // --- Untyped locals kept as a C++ Value instead of in current_env (mirror Env::get / Env::assign) ---
 inline Value &__y_rd(Value &v) {
     if (v.type == ValueType::REFERENCE)
         if (Value *t = v.get_ptr_safe()) return *t;
     return v;
 }
+// OP_SET_LOCAL's general store: reference, const and locked checks, with the VM's errors
+inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value &nv, Value *alias = nullptr) {
+    Value *tgt = alias ? alias : (slot.type == ValueType::REFERENCE ? slot.get_ptr_safe() : nullptr);
+    if (tgt) {
+        if (isConst) throw ConstError("Cannot assign to const reference", 0, 0);
+        if (tgt->isConst) throw ConstError("Cannot assign to const variable via reference", 0, 0);
+        if ((tgt->isLocked || isLocked) && tgt->type != ValueType::NOTYPE && tgt->type != nv.type)
+            throw TypeError("Cannot change type of locked variable via reference: it holds " + typeSpecName(tgt->type) + ", got " + typeSpecName(nv.type), 0, 0);
+        if (slot.ref && slot.type == ValueType::REFERENCE) static_cast<RefObject *>(slot.ref.get())->checkStore(nv, 0, 0);
+        bool c = tgt->isConst, l = tgt->isLocked;
+        *tgt = nv;
+        tgt->isConst = c;
+        tgt->isLocked = l;
+        return;
+    }
+    if (isConst) throw ConstError("Cannot assign to const variable", 0, 0);
+    if (isLocked && slot.type != nv.type && !(slot.type == ValueType::BIGINT && nv.type == ValueType::INT)) {
+        if (slot.type == ValueType::INT && nv.type == ValueType::BIGINT)
+            throw TypeError("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", 0, 0);
+        throw TypeError("Cannot change type of locked variable: it holds " + typeSpecName(slot.type) + ", got " + typeSpecName(nv.type), 0, 0);
+    }
+    bool c = slot.isConst, l = slot.isLocked;
+    slot = nv;
+    slot.isConst = c;
+    slot.isLocked = l;
+}
 inline void __y_assign_local(Value &var, Value v) {
-    if (var.type == ValueType::REFERENCE)
-        if (Value *t = var.get_ptr_safe()) {
-            if (t->isConst) throw RuntimeError("Cannot assign to const variable via reference", 0, 0);
-            bool c = t->isConst, l = t->isLocked;
-            *t = std::move(v);
-            t->isConst = c;
-            t->isLocked = l;
-            return;
-        }
-    var = std::move(v);
+    if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
+    __y_store_val(var, var.isConst, var.isLocked, v);
 }
 
 inline long long __y_to_int(long long v) { return v; }
@@ -155,6 +259,50 @@ inline std::string __y_to_str(const std::string& v) { return v; }
 inline std::string __y_to_str(const char* v) { return std::string(v); }
 inline std::string __y_to_str(const Value& v) { return v.asString(); }
 
+// arguments for typed parameters: the VM's fit rules (coerceToType) and its error text
+[[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {
+    throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
+}
+inline long long __y_arg_int(long long v, const char *) { return v; }
+inline long long __y_arg_int(bool v, const char *) { return v ? 1 : 0; }
+inline long long __y_arg_int(double v, const char *n) {
+    if (v == std::floor(v) && std::fabs(v) < 9.2e18) return (long long)v;
+    __y_type_mismatch(n, "int()", Value::Float(v));
+}
+inline long long __y_arg_int(const Value &v0, const char *n) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::INT) return v.iVal;
+    if (v.type == ValueType::BOOL) return v.bVal ? 1 : 0;
+    if (v.type == ValueType::FLOAT) return __y_arg_int(v.fVal, n);
+    __y_type_mismatch(n, "int()", v);
+}
+inline double __y_arg_float(double v, const char *) { return v; }
+inline double __y_arg_float(long long v, const char *) { return (double)v; }
+inline double __y_arg_float(bool v, const char *) { return v ? 1.0 : 0.0; }
+inline double __y_arg_float(const Value &v0, const char *n) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    if (v.type == ValueType::INT) return (double)v.iVal;
+    if (v.type == ValueType::BOOL) return v.bVal ? 1.0 : 0.0;
+    __y_type_mismatch(n, "float()", v);
+}
+inline bool __y_arg_bool(bool v, const char *) { return v; }
+inline bool __y_arg_bool(const Value &v0, const char *n) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BOOL) return v.bVal;
+    __y_type_mismatch(n, "bool()", v);
+}
+inline std::string __y_arg_str(const std::string &v, const char *) { return v; }
+inline std::string __y_arg_str(const char *v, const char *) { return v; }
+inline std::string __y_arg_str(const Value &v0, const char *n) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::STRING) return v.asString();
+    __y_type_mismatch(n, "string()", v);
+}
+template <class T> [[noreturn]] inline T __y_missing_arg(const char *name) {
+    throw MissingArgumentError(std::string("Missing required argument '") + name + "'", 0, 0);
+}
+
 // --- Environment Reference Lookups ---
 // Env::lookup hands back a shared dummy for unknown names; the VM raises NameError instead
 inline Var &__y_lookup(const std::shared_ptr<Env>& env, const std::string& name) {
@@ -170,17 +318,28 @@ inline Value __y_get(const std::shared_ptr<Env>& env, const std::string& name) {
 }
 inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name, Value v) {
     Var &var = __y_lookup(env, name);
-    if (var.isLocked) { // the VM's error for a type change of a `:=` variable
-        const Value *cur = var.alias ? var.alias : (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) ? var.value.get_ptr_safe() : &var.value;
-        if (cur->type != v.type) throw ConstError("Cannot change type of locked variable", 0, 0);
-    }
-    env->assign(name, std::move(v));
+    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); return; }
+    __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
 }
 inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
     if (var.alias) return Value::Reference(var.alias, nullptr);
     if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value;
     return Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
+}
+
+inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
+// `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
+inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char *name) {
+    enforceType(v, sp, std::string("'") + name + "'", 0, 0);
+    return v;
+}
+// the value of `name` as a call argument: a variable that is a reference stays one, anything else is read (copied) as usual
+inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& name) {
+    auto& var = __y_lookup(env, name);
+    if (var.alias) return Value::Reference(var.alias, nullptr);
+    if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value;
+    return env->get(name);
 }
 
 inline long long& __y_env_int_ref(const std::shared_ptr<Env>& env, const std::string& name) {
@@ -221,24 +380,244 @@ inline bool __y_is_truthy(double d) { return d != 0.0; }
 inline bool __y_is_truthy(const std::string& s) { return !s.empty(); }
 inline bool __y_is_truthy(const Value& v) { return v.isTruthy(); }
 
+// --- Runtime-behaviour helpers: the VM's own rules for what the fast paths do not cover ---
+// a native function is called as func(args, line, col) by the VM; keyword arguments are the PAIRED tail
+inline int __y_pos_count(const std::vector<Value> &a) {
+    int n = 0;
+    while (n < (int)a.size() && a[n].type != ValueType::PAIRED) n++;
+    return n;
+}
+// EvaluateConstBinary raises plain runtime_errors; the VM turns them into typed errors (throwOpError) and handles `list * int` itself
+inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
+    try {
+        if (op == TokenType::STAR && a.type == ValueType::LIST && b.type == ValueType::INT) {
+            auto *l = static_cast<ListObject *>(a.ref.get());
+            std::vector<Value> res;
+            if (b.iVal > 0) {
+                if ((long long)l->elements.size() * b.iVal > 1000000) throw MemoryError("List repetition too large", 0, 0);
+                res.reserve(l->elements.size() * b.iVal);
+                for (long long i = 0; i < b.iVal; i++)
+                    for (const auto &el : l->elements) res.push_back(deepCopy(el));
+            }
+            return Value::List(res);
+        }
+        return EvaluateConstBinary(op, a, b);
+    } catch (const std::runtime_error &e) {
+        throwOpError(e, 0, 0);
+    }
+}
+// dict and set literals are built the way OP_BUILD_DICT / OP_BUILD_SET do (last entry first), so iteration order is the VM's
+inline Value __y_dict_lit(const std::vector<std::pair<Value, Value>> &kv) {
+    auto dict = std::make_shared<DictObject>();
+    for (size_t i = kv.size(); i-- > 0;) {
+        Value key = kv[i].first;
+        if (key.type == ValueType::LIST || key.type == ValueType::SET) {
+            key = deepCopy(key);
+            key.isConst = true;
+        }
+        if (!dict->items.count(key)) dict->items[key] = kv[i].second; // the last of equal keys wins
+    }
+    return Value::Dict(dict->items);
+}
+inline Value __y_set_lit(const std::vector<Value> &els) {
+    auto set = std::make_shared<SetObject>();
+    for (size_t i = els.size(); i-- > 0;) {
+        if (els[i].type == ValueType::REFERENCE) throw OwnershipError("Cannot take a reference into a set (its elements cannot be referenced)", 0, 0);
+        setAdd(set->elements, els[i]);
+    }
+    return Value::Set(set->elements);
+}
+// @base[index]: a reference to a list, vector or dict entry (OP_REF_INDEX)
+inline Value __y_ref_index(Value base, const Value &index) {
+    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
+    Value r;
+    if (base.type == ValueType::LIST) {
+        auto list = std::static_pointer_cast<ListObject>(base.ref);
+        if (index.type == ValueType::BIGINT) throw IndexError("List index out of range", 0, 0);
+        if (index.type != ValueType::INT) throw TypeError("List index must be an integer", 0, 0);
+        long long idx = index.iVal, n = (long long)list->elements.size();
+        if (idx < 0) idx += n;
+        if (idx < 0 || idx >= n) throw IndexError("List index out of range", 0, 0);
+        r = Value::FromExisting(std::make_shared<ListRefObject>(list, (int)idx), ValueType::REFERENCE);
+    } else if (base.type == ValueType::VECTOR) {
+        auto *vec = static_cast<VectorObject *>(base.ref.get());
+        long long idx = index.asInt(), n = (long long)vec->elements.size();
+        if (idx < 0) idx += n;
+        if (idx < 0 || idx >= n) throw IndexError("Vector index out of range", 0, 0);
+        r = Value::FromExisting(std::make_shared<VectorRefObject>(base.ref, (int)idx), ValueType::REFERENCE);
+    } else if (base.type == ValueType::DICT) {
+        auto d = std::static_pointer_cast<DictObject>(base.ref);
+        if (d->items.find(index) == d->items.end()) throw KeyError("Cannot take a reference to a missing dictionary key", 0, 0);
+        r = Value::FromExisting(std::make_shared<DictRefObject>(d, index), ValueType::REFERENCE);
+    } else {
+        throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", 0, 0);
+    }
+    r.isConst = base.isConst;
+    return r;
+}
+
+// for-each: the streams and the counter of OP_TO_STREAM / OP_UNPACK_DICT / OP_FOR_ITER. The counter lives in the generated loop
+// (`skip n` adds to it); next(i) fills `v` with the loop variables of step i, false once any stream is exhausted.
+struct __YLoop {
+    std::vector<Value> streams;
+    std::vector<Value> v;
+    unsigned refMask = 0;
+    __YLoop(const std::vector<Value> &cols, unsigned refs) : refMask(refs) {
+        for (size_t i = 0; i < cols.size(); i++) {
+            if ((refs & (1u << i))) { // `for @v in d` is refused for a dict
+                const Value *p = &cols[i];
+                while (p->type == ValueType::REFERENCE && p->get_ptr_safe()) p = p->get_ptr_safe();
+                if (p->type == ValueType::DICT) throw OwnershipError("Cannot loop over the keys of a dictionary by reference", 0, 0);
+            }
+            streams.push_back(toStream(cols[i]));
+        }
+    }
+    // `for k, v in x`: a dict (keys, values; values as references with `@v`) or a sequence of pairs
+    __YLoop(const Value &x0, unsigned refs, bool dictUnpack) : refMask(refs & 1u) {
+        (void)dictUnpack;
+        if (refs & 1u) throw OwnershipError("Cannot loop over the keys of a dictionary by reference", 0, 0);
+        Value x = x0;
+        while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
+        std::vector<Value> ks, vs;
+        if (x.type == ValueType::LIST || x.type == ValueType::TUPLE) {
+            const auto &els = x.type == ValueType::LIST ? static_cast<ListObject *>(x.ref.get())->elements : static_cast<TupleObject *>(x.ref.get())->elements;
+            for (const Value &e : els) {
+                if (e.type != ValueType::TUPLE && e.type != ValueType::LIST)
+                    throw TypeError("Cannot unpack " + std::string(typeName(e.type)) + "() into two variables (expected pairs)", 0, 0);
+                const auto &pr = e.type == ValueType::LIST ? static_cast<ListObject *>(e.ref.get())->elements : static_cast<TupleObject *>(e.ref.get())->elements;
+                if (pr.size() != 2) throw TypeError("Cannot unpack a " + std::to_string(pr.size()) + "-element pair into two variables", 0, 0);
+                ks.push_back(pr[0]);
+                vs.push_back(pr[1]);
+            }
+            if (refs & 2u) throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables with '@' (only a dict gives references; a list of pairs is a copy)", 0, 0);
+        } else if (x.type == ValueType::DICT) {
+            auto d = std::static_pointer_cast<DictObject>(x.ref);
+            for (const auto &pair : d->items) {
+                ks.push_back(pair.first);
+                if (refs & 2u) {
+                    Value r = Value::FromExisting(std::make_shared<DictRefObject>(d, pair.first), ValueType::REFERENCE);
+                    r.isConst = x.isConst;
+                    vs.push_back(r);
+                } else {
+                    vs.push_back(pair.second);
+                }
+            }
+            refMask = 0; // the values already are references
+        } else {
+            throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables (needs a dict or a list of pairs)", 0, 0);
+        }
+        streams.push_back(Value::List(ks));
+        streams.push_back(Value::List(vs));
+    }
+    Value toStream(const Value &c) {
+        if (c.type == ValueType::INSTANCE) {
+            auto d = tryCastDunder(c, "__traverse__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver);
+            if (d.first) return d.second;
+        }
+        return transpiled_vm.prepareIterable(c, 0, 0);
+    }
+    bool next(long long i) {
+        if (i < 0) i = 0;
+        v.clear();
+        for (size_t k = 0; k < streams.size(); k++) {
+            Value &s = streams[k];
+            bool ref = refMask & (1u << k);
+            if (ref && (s.type == ValueType::STRING || s.type == ValueType::RANGE || s.type == ValueType::SET))
+                throw TypeError(std::string("Cannot loop by reference over a ") + typeName(s.type) + "(): its items are not stored places", 0, 0);
+            if (s.type == ValueType::LIST) {
+                auto *l = static_cast<ListObject *>(s.ref.get());
+                if (i >= (long long)l->elements.size()) return false;
+                if (ref) v.push_back(Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(s.ref), (int)i), ValueType::REFERENCE));
+                else v.push_back(l->elements[i]);
+            } else if (s.type == ValueType::TUPLE) {
+                auto *t = static_cast<TupleObject *>(s.ref.get());
+                if (i >= (long long)t->elements.size()) return false;
+                v.push_back(t->elements[i]);
+            } else if (s.type == ValueType::SET) {
+                auto *st = static_cast<SetObject *>(s.ref.get());
+                s = Value::List(std::vector<Value>(st->elements.begin(), st->elements.end())); // a snapshot
+                auto *l = static_cast<ListObject *>(s.ref.get());
+                if (i >= (long long)l->elements.size()) return false;
+                v.push_back(l->elements[i]);
+            } else if (s.type == ValueType::STRING) {
+                std::string str = s.asString();
+                if (i >= (long long)str.size()) return false;
+                v.push_back(Value::String(std::string(1, str[i])));
+            } else if (s.type == ValueType::VECTOR) {
+                auto *vec = static_cast<VectorObject *>(s.ref.get());
+                if (i >= (long long)vec->elements.size()) return false;
+                if (ref) v.push_back(Value::FromExisting(std::make_shared<VectorRefObject>(s.ref, (int)i), ValueType::REFERENCE));
+                else v.push_back(vec->elements[i]);
+            } else if (s.type == ValueType::RANGE) {
+                auto *r = static_cast<RangeObject *>(s.ref.get());
+                double cur = r->start + (r->step * i);
+                bool in = r->step > 0 ? (r->endInclusive ? cur <= r->end : cur < r->end) : (r->endInclusive ? cur >= r->end : cur > r->end);
+                if (!in) return false;
+                v.push_back(r->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
+            } else {
+                throw TypeError("Unsupported stream type in iterator", 0, 0);
+            }
+        }
+        for (size_t k = 0; k < v.size(); k++) { // `for v in l` binds a copy; `@v` aliases
+            if (!(refMask & (1u << k)) && v[k].type != ValueType::REFERENCE) {
+                v[k] = shallowCopy(v[k]);
+                v[k].isLocked = false;
+                v[k].isConst = false;
+            }
+        }
+        return true;
+    }
+};
+
+// `a is b`: identity for objects, an instance test for `e is SomeClass`, equal value for scalars (OP_IS)
+inline bool __y_is(const Value &a0, const Value &b0) {
+    const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
+    const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
+    if (a.type == ValueType::INSTANCE && b.type == ValueType::CLASS) {
+        auto *want = static_cast<ClassObject *>(b.ref.get());
+        for (auto *c : static_cast<InstanceObject *>(a.ref.get())->klass->mro)
+            if (c == want) return true;
+        return false;
+    }
+    if (a.type != b.type) return false;
+    if (a.ref != nullptr || b.ref != nullptr) return a.ref.get() == b.ref.get();
+    return a.strictEquals(b);
+}
+inline Value __y_bitnot(const Value &v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::INT) return Value::Int(~v.iVal);
+    if (v.type == ValueType::BOOL) return Value::Int(~(long long)v.bVal);
+    if (v.type == ValueType::BIGINT) return __y_binop(TokenType::MINUS, Value::Int(-1), v);
+    throw TypeError("Bitwise NOT requires an integer", 0, 0);
+}
+// ordering of `<` (0), `<=` (1), `>` (2), `>=` (3) for anything but int/int and float/float, as OP_LT..OP_GTE
+inline bool __y_cmp_slow(int mode, const Value &a, const Value &b) {
+    requireOrderable(a, b, 0, 0);
+    bool r;
+    auto less = [](const Value &x, const Value &y) { return lessValue(x, y, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver); };
+    bool nan = (a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal));
+    if (setOrder(a, b, mode, r)) return r;
+    if (mode == 0) return less(a, b);
+    if (mode == 2) return less(b, a);
+    if (nan) return false;
+    return mode == 1 ? !less(b, a) : !less(a, b);
+}
+
 // --- Comparisons ---
 inline bool __y_lt(long long a, long long b) { return a < b; }
 inline bool __y_lt(double a, double b) { return a < b; }
 inline bool __y_lt(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal < b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal < b.fVal;
-    if (a.isNumber() && b.isNumber()) return a.asFloat() < b.asFloat();
-    return EvaluateConstBinary(TokenType::LT, a, b).isTruthy();
+    return __y_cmp_slow(0, a, b);
 }
 inline bool __y_lt(const Value& a, long long b) {
     if (a.type == ValueType::INT) return a.iVal < b;
-    if (a.isNumber()) return a.asFloat() < (double)b;
-    return EvaluateConstBinary(TokenType::LT, a, Value::Int(b)).isTruthy();
+    return __y_cmp_slow(0, a, Value::Int(b));
 }
 inline bool __y_lt(long long a, const Value& b) {
     if (b.type == ValueType::INT) return a < b.iVal;
-    if (b.isNumber()) return (double)a < b.asFloat();
-    return EvaluateConstBinary(TokenType::LT, Value::Int(a), b).isTruthy();
+    return __y_cmp_slow(0, Value::Int(a), b);
 }
 
 inline bool __y_lte(long long a, long long b) { return a <= b; }
@@ -246,18 +625,15 @@ inline bool __y_lte(double a, double b) { return a <= b; }
 inline bool __y_lte(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal <= b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal <= b.fVal;
-    if (a.isNumber() && b.isNumber()) return a.asFloat() <= b.asFloat();
-    return EvaluateConstBinary(TokenType::LTE, a, b).isTruthy();
+    return __y_cmp_slow(1, a, b);
 }
 inline bool __y_lte(const Value& a, long long b) {
     if (a.type == ValueType::INT) return a.iVal <= b;
-    if (a.isNumber()) return a.asFloat() <= (double)b;
-    return EvaluateConstBinary(TokenType::LTE, a, Value::Int(b)).isTruthy();
+    return __y_cmp_slow(1, a, Value::Int(b));
 }
 inline bool __y_lte(long long a, const Value& b) {
     if (b.type == ValueType::INT) return a <= b.iVal;
-    if (b.isNumber()) return (double)a <= b.asFloat();
-    return EvaluateConstBinary(TokenType::LTE, Value::Int(a), b).isTruthy();
+    return __y_cmp_slow(1, Value::Int(a), b);
 }
 
 inline bool __y_gt(long long a, long long b) { return a > b; }
@@ -265,18 +641,15 @@ inline bool __y_gt(double a, double b) { return a > b; }
 inline bool __y_gt(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal > b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal > b.fVal;
-    if (a.isNumber() && b.isNumber()) return a.asFloat() > b.asFloat();
-    return EvaluateConstBinary(TokenType::GT, a, b).isTruthy();
+    return __y_cmp_slow(2, a, b);
 }
 inline bool __y_gt(const Value& a, long long b) {
     if (a.type == ValueType::INT) return a.iVal > b;
-    if (a.isNumber()) return a.asFloat() > (double)b;
-    return EvaluateConstBinary(TokenType::GT, a, Value::Int(b)).isTruthy();
+    return __y_cmp_slow(2, a, Value::Int(b));
 }
 inline bool __y_gt(long long a, const Value& b) {
     if (b.type == ValueType::INT) return a > b.iVal;
-    if (b.isNumber()) return (double)a > b.asFloat();
-    return EvaluateConstBinary(TokenType::GT, Value::Int(a), b).isTruthy();
+    return __y_cmp_slow(2, Value::Int(a), b);
 }
 
 inline bool __y_gte(long long a, long long b) { return a >= b; }
@@ -284,18 +657,15 @@ inline bool __y_gte(double a, double b) { return a >= b; }
 inline bool __y_gte(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal >= b.iVal;
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) return a.fVal >= b.fVal;
-    if (a.isNumber() && b.isNumber()) return a.asFloat() >= b.asFloat();
-    return EvaluateConstBinary(TokenType::GTE, a, b).isTruthy();
+    return __y_cmp_slow(3, a, b);
 }
 inline bool __y_gte(const Value& a, long long b) {
     if (a.type == ValueType::INT) return a.iVal >= b;
-    if (a.isNumber()) return a.asFloat() >= (double)b;
-    return EvaluateConstBinary(TokenType::GTE, a, Value::Int(b)).isTruthy();
+    return __y_cmp_slow(3, a, Value::Int(b));
 }
 inline bool __y_gte(long long a, const Value& b) {
     if (b.type == ValueType::INT) return a >= b.iVal;
-    if (b.isNumber()) return (double)a >= b.asFloat();
-    return EvaluateConstBinary(TokenType::GTE, Value::Int(a), b).isTruthy();
+    return __y_cmp_slow(3, Value::Int(a), b);
 }
 
 // `==` is truthiness equality (Value::looseEquals, as OP_EQ); `===` compares values
@@ -423,7 +793,7 @@ inline Value __y_add(const Value& a, const Value& b) {
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) {
         return Value::Float(a.fVal + b.fVal);
     }
-    return EvaluateConstBinary(TokenType::PLUS, a, b);
+    return __y_binop(TokenType::PLUS, a, b);
 }
 
 inline Value __y_sub(long long a, long long b) {
@@ -460,7 +830,7 @@ inline Value __y_sub(const Value& a, const Value& b) {
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) {
         return Value::Float(a.fVal - b.fVal);
     }
-    return EvaluateConstBinary(TokenType::MINUS, a, b);
+    return __y_binop(TokenType::MINUS, a, b);
 }
 
 inline Value __y_mul(long long a, long long b) {
@@ -497,7 +867,7 @@ inline Value __y_mul(const Value& a, const Value& b) {
     if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) {
         return Value::Float(a.fVal * b.fVal);
     }
-    return EvaluateConstBinary(TokenType::STAR, a, b);
+    return __y_binop(TokenType::STAR, a, b);
 }
 
 inline Value __y_div(long long a, long long b) {
@@ -525,7 +895,7 @@ inline Value __y_div(const Value& a, const Value& b) {
         if (db == 0.0) throw DivisionByZeroError("Division by zero", 0, 0);
         return Value::Float(a.asFloat() / db);
     }
-    return EvaluateConstBinary(TokenType::SLASH, a, b);
+    return __y_binop(TokenType::SLASH, a, b);
 }
 
 // --- Zero-Overhead Container Accessors ---
@@ -643,34 +1013,86 @@ inline Value __y_list_ref(Value base, long long i) {
     return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
 }
 
-inline void __y_set_index(Value& base, long long idx, const Value& val) {
-    if (auto* vec = __y_get_vector_ptr(base)) {
-        if (idx < 0) idx += (long long)vec->size();
-        if (idx >= 0 && idx < (long long)vec->size()) (*vec)[idx] = val;
-        return;
-    }
-    if (auto* dict = __y_get_dict_ptr(base)) {
-        (*dict)[Value::Int(idx)] = val;
-        return;
-    }
-}
-
-inline void __y_set_index(Value& base, const Value& index, const Value& val) {
-    if (index.type == ValueType::INT) {
-        __y_set_index(base, index.iVal, val);
-        return;
-    }
-    if (auto* dict = __y_get_dict_ptr(base)) {
-        (*dict)[index] = val;
-        return;
-    }
-    if (auto* vec = __y_get_vector_ptr(base)) {
+// `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
+inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
+    Value base = base0;
+    while (base.type == ValueType::REFERENCE && base.get_ptr_safe()) base = *base.get_ptr_safe();
+    if (base.isConst) throw ConstError("Cannot modify a const value", 0, 0);
+    Value index = index0;
+    while (index.type == ValueType::REFERENCE && index.get_ptr_safe()) index = *index.get_ptr_safe();
+    auto plainIndex = [&]() { return index.isNumber() && index.type != ValueType::FLOAT && index.type != ValueType::BOOL; };
+    if (base.type == ValueType::LIST) {
+        auto *list = static_cast<ListObject *>(base.ref.get());
+        if (index.type == ValueType::RANGE) {
+            auto *r = static_cast<RangeObject *>(index.ref.get());
+            if (r->isFloat || (r->isValid && r->step <= 0))
+                throw IndexError("A range used as an index must be a non-empty integer range with a positive step", 0, 0);
+            long long lo = (long long)r->start + (r->startInclusive ? 0 : (long long)r->step);
+            long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : lo;
+            index = Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)(r->isValid ? r->step : 1)));
+        }
+        if (index.type == ValueType::SLICE) {
+            auto *sl = static_cast<SliceObject *>(index.ref.get());
+            if (sl->step.type == ValueType::INT && sl->step.asInt() != 1) throw ValueError("Slice assignment does not support a step", 0, 0);
+            std::vector<Value> repl;
+            if (val.type == ValueType::LIST) repl = static_cast<ListObject *>(val.ref.get())->elements;
+            else if (val.type == ValueType::TUPLE) repl = static_cast<TupleObject *>(val.ref.get())->elements;
+            else throw TypeError("Slice assignment needs a list or tuple", 0, 0);
+            long long len = (long long)list->elements.size();
+            long long a = sl->start.type == ValueType::INT ? sl->start.asInt() : 0;
+            long long b = sl->end.type == ValueType::INT ? sl->end.asInt() : len;
+            if (a < 0) a += len;
+            if (b < 0) b += len;
+            a = std::max(0LL, std::min(a, len));
+            b = std::max(a, std::min(b, len));
+            for (const auto &r : repl) checkElementWrite(base, r, 0, 0);
+            list->elements.erase(list->elements.begin() + a, list->elements.begin() + b);
+            list->elements.insert(list->elements.begin() + a, repl.begin(), repl.end());
+            return;
+        }
+        if (!plainIndex()) throw TypeError("List index must be a number", 0, 0);
         long long idx = index.asInt();
-        if (idx < 0) idx += (long long)vec->size();
-        if (idx >= 0 && idx < (long long)vec->size()) (*vec)[idx] = val;
-        return;
+        if (idx < 0) idx += list->elements.size();
+        if (idx < 0 || idx >= (long long)list->elements.size()) throw IndexError("List assignment index out of range", 0, 0);
+        checkElementWrite(base, val, 0, 0);
+        checkRefLoop(val, &list->elements[idx], 0, 0);
+        list->elements[idx] = val;
+    } else if (base.type == ValueType::DICT) {
+        auto *dict = static_cast<DictObject *>(base.ref.get());
+        if (index.type == ValueType::LIST || index.type == ValueType::SET) {
+            index = deepCopy(index);
+            index.isConst = true;
+        }
+        checkDictWrite(base, index, val, 0, 0);
+        if (auto it = dict->items.find(index); it != dict->items.end()) checkRefLoop(val, &it->second, 0, 0);
+        dict->items[index] = val;
+    } else if (base.type == ValueType::STRING) {
+        auto *str = static_cast<StringObject *>(base.ref.get());
+        if (!plainIndex()) throw TypeError("String index must be a number", 0, 0);
+        long long idx = index.asInt();
+        if (idx < 0) idx += str->value.size();
+        if (idx < 0 || idx >= (long long)str->value.size()) throw IndexError("String assignment index out of range", 0, 0);
+        if (val.type != ValueType::STRING) throw TypeError("String item assignment needs a string, got " + std::string(typeName(val.type)) + "()", 0, 0);
+        if (val.asString().size() != 1) throw ValueError("String element assignment needs a one-character string (strings keep their length)", 0, 0);
+        str->value[idx] = val.asString()[0];
+    } else if (base.type == ValueType::VECTOR) {
+        auto *vec = static_cast<VectorObject *>(base.ref.get());
+        if (!plainIndex()) throw TypeError("Vector index must be a number", 0, 0);
+        long long idx = index.asInt();
+        if (idx < 0) idx += vec->elements.size();
+        if (idx < 0 || idx >= (long long)vec->elements.size()) throw IndexError("Vector assignment index out of range", 0, 0);
+        if (!val.isNumber()) throw TypeError("Vector items must be numbers, got " + std::string(typeName(val.type)) + "()", 0, 0);
+        checkElementWrite(base, val, 0, 0);
+        vec->elements[idx] = val;
+    } else if (base.type == ValueType::SET) {
+        throw TypeError("Sets are unordered collections and do not support indexing or slicing.", 0, 0);
+    } else if (base.type == ValueType::TUPLE) {
+        throw MutationError("Tuple object does not support item assignment", 0, 0);
+    } else {
+        throw MutationError("Object does not support item assignment", 0, 0);
     }
 }
+inline void __y_set_index(const Value& base, long long idx, const Value& val) { __y_set_index(base, Value::Int(idx), val); }
 
 // --- Dynamic Function Invocation ---
 inline Value __y_call(Value callee, const std::vector<Value>& args) {
@@ -700,7 +1122,7 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
         }
         return instance;
     }
-    return Value::None();
+    throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), 0, 0);
 }
 
 // --- Scope Restoration ---
@@ -717,7 +1139,6 @@ struct EnvRestorer {
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
 inline Interpreter *y_transpile_interp = nullptr; // for imports written inside functions
-inline VM transpiled_vm;
 
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) obj = *obj.get_ptr_safe();
