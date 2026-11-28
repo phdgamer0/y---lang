@@ -42,6 +42,7 @@ struct NativeVar {
 	bool isRef;
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
+	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
 };
 
 // one declaration (param or `let`) inside the function being transpiled

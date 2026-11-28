@@ -1771,6 +1771,11 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return targetFunc + "(" + argsStr + ")";
 		}
 
+		if ((call->name == "isConst" || call->name == "isLocked") && call->args.size() == 1 && call->args[0]->type == ExprType::VAR) {
+			auto *nv = lookupNativeVar(static_cast<VarExpr *>(call->args[0])->name);
+			if (nv && baseCppType(nv->cppType) != "Value" && nv->cppType != "" && !nv->isRef) // a native int / float / bool: both flags are known here
+				return std::string("Value::Bool(") + ((call->name == "isConst" ? nv->isConst : nv->isLocked) ? "true" : "false") + ")";
+		}
 		if ((call->name == "isConst" || call->name == "isLocked") && call->args.size() == 1 && call->args[0]->type == ExprType::VAR &&
 			 !lookupNativeVar(static_cast<VarExpr *>(call->args[0])->name)) {
 			// the flags live on the variable in the Env (a const variable is also a C++ constant): ask it
@@ -2416,7 +2421,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				std::string val = let->value ? letValue(let->value, transpileExpr(let->value)) : "Value::NoType()";
 				output += "    Value " + cpp + " = __y_val(" + val + ");\n";
 			}
-			nativeScopes.back()[let->name] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
+			nativeScopes.back()[let->name] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp, d.kind == LocalDecl::NATIVE && let->isLocked};
 			shadowConst(let->name);
 			g_specOwner.erase(let->name);
 			if (let->spec && let->isLocked) g_lockedLets.insert(let->name); else g_lockedLets.erase(let->name);
