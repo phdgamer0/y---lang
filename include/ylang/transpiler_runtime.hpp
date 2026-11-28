@@ -117,9 +117,22 @@ inline LangError __y_current_error() {
         return ValueError(m, 0, 0);
     }
 }
-[[noreturn]] inline void __y_throw_value(const Value &v, int line, int col) { throwErrorValue(v, line, col); }
-[[noreturn]] inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
-    throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+// A Warning that no try catches is shown on stderr and the program goes on after the throw (as in the VM's run loop).
+// While a transpiled try runs a stand-in frame holds its catch types (__YTryReg), which is what warningCaught reads.
+inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
+inline void __y_throw_or_warn(LangError &e) {
+    if (isWarningError(e) && !warningCaught(e)) {
+        std::cout.flush();
+        renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+        return;
+    }
+    throw e;
+}
+inline void __y_throw_value(const Value &v, int line, int col) {
+    try { throwErrorValue(v, line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
+}
+inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
+    try { throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
 }
 // `e.message` on a caught error instance (the only objects a transpiled program has)
 inline Value __y_get_field(const Value &obj, const char *name, int line, int col) {
@@ -130,7 +143,6 @@ inline Value __y_get_field(const Value &obj, const char *name, int line, int col
     }
     throw AttributeError(std::string("no field '") + name + "' on " + valueToString(obj), line, col);
 }
-inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
 // same layout as the VM (error[Kind], --> file:line:col, = note:), without a source excerpt
 inline int __y_report_uncaught() {
     LangError e = __y_current_error();
@@ -1159,6 +1171,26 @@ struct __YTryReg {
     }
     ~__YTryReg() { transpiled_vm.frames.pop_back(); }
 };
+// a typed parameter that the C++ signature does not carry (object(), list(), string(), ...): the binder's check
+inline void __y_check_param(const Value &v, ValueType want, const char *name) {
+    Value c = v;
+    if (!coerceToType(c, want))
+        throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+}
+// `-> Point`: the value a function returns must fit its declared type
+inline Value __y_ret_spec(Value v, const char *specText, const char *fn) {
+    static std::unordered_map<std::string, std::shared_ptr<TypeSpec>> specs;
+    auto &sp = specs[specText];
+    if (!sp) sp = parseTypeSpecText(specText);
+    enforceType(v, sp, std::string("the return value of '") + fn + "'", 0, 0);
+    return v;
+}
+// `define class X` at run time: the name must be free (a class cannot be redefined: its instances point at it)
+inline void __y_define_class(const std::shared_ptr<Env> &env, const char *name, const Value &cls, int line, int col) {
+    if (env->exists(name) && env->get(name).type == ValueType::CLASS)
+        throw NameError(std::string("Cannot redefine class '") + name + "'", line, col);
+    env->set(name, cls, false, false);
+}
 // a destructor that failed under a `catch Warning` waits for the next point where the VM raises it (end of a try, a
 // return, a delete); here those points call this
 inline void __y_pending() { if (g_pendingWarning) transpiled_vm.raisePendingWarning(); }
@@ -1179,6 +1211,18 @@ inline void __y_delete(__YOp &del, const Value &ref) {
         gcKillTarget = nullptr;
     }
     __y_pending();
+}
+// the elements of whatever a comprehension or a multi-collection `for` walks: an object gives its __traverse__
+// (an iterator object is driven through __advance__ to its end), anything else is as before
+inline std::vector<Value> __y_iter_vector(const Value &v) {
+    Value st = __y_to_stream(v);
+    if (st.type == ValueType::INSTANCE) {
+        std::vector<Value> out;
+        Value item;
+        for (long long step = 0; __y_advance(st, step, item); step++) out.push_back(item);
+        return out;
+    }
+    return __y_to_vector(transpiled_vm.prepareIterable(st, 0, 0));
 }
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {

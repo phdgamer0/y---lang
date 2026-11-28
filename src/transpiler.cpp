@@ -1630,7 +1630,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
-		std::string iter = "__y_to_vector(transpiled_vm.prepareIterable(__y_val(" + transpileExpr(c->iterable) + "), 0, 0))";
+		std::string iter = "__y_iter_vector(__y_val(" + transpileExpr(c->iterable) + "))";
 		beginScope("");
 		nativeScopes.back()[c->varName] = {"", false, false}; // the loop variable lives in current_env
 		std::string body = "        EnvRestorer _comp_env(current_env);\n";
@@ -1797,7 +1797,30 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				ref = "__y_env_val_ref(current_env, " + cppStr(let->name) + ")";
 			if (!ref.empty())
 				output += "    { static auto _sp = parseTypeSpecText(" + cppStr(let->spec->str()) + "); enforceType(" + ref + ", _sp, " + cppStr("'" + let->name + "'") + ", " + std::to_string(let->line) + ", " + std::to_string(let->col) + "); }\n";
+			if (!nativeScopes.empty() && nativeScopes.back().count(let->name))
+				nativeScopes.back()[let->name].spec = let->spec->str(); // later assignments to the variable must fit too
 			return;
+		}
+	}
+	if (s->type == StmtType::ASSIGN && !specChecking) {
+		auto as = static_cast<AssignStmt *>(s);
+		if (as->target->type == ExprType::VAR) {
+			const std::string &vn = static_cast<VarExpr *>(as->target)->name;
+			std::string sp = lookupSpec(vn);
+			if (!sp.empty()) {
+				specChecking = true;
+				transpileStmt(s);
+				specChecking = false;
+				std::string ref;
+				if (auto *nv = lookupNativeVar(vn)) {
+					if (nv->cppType == "Value")
+						ref = nv->cppName.empty() ? vn : nv->cppName;
+				} else
+					ref = "__y_env_val_ref(current_env, " + cppStr(vn) + ")";
+				if (!ref.empty())
+					output += "    { static auto _sp = parseTypeSpecText(" + cppStr(sp) + "); enforceType(" + ref + ", _sp, " + cppStr("'" + vn + "'") + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + "); }\n";
+				return;
+			}
 		}
 	}
 
@@ -2250,7 +2273,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		} else {
 			output += "        std::vector<std::vector<Value>> _streams;\n";
 			for (auto col : fe->collections) {
-				output += "        _streams.push_back(__y_to_vector(" + transpileExpr(col) + "));\n";
+				output += "        _streams.push_back(__y_iter_vector(__y_val(" + transpileExpr(col) + ")));\n";
 			}
 			output += "        size_t _min_len_" + std::to_string(loopId) + " = _streams.empty() ? 0 : _streams[0].size();\n";
 			output += "        for (size_t _si = 1; _si < _streams.size(); _si++) { if (_streams[_si].size() < _min_len_" + std::to_string(loopId) + ") _min_len_" + std::to_string(loopId) + " = _streams[_si].size(); }\n";
@@ -2359,10 +2382,13 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					  currentFuncNativeReturnType == "const Value&") {
 			output += "    return " + valStr + ";\n";
 		} else {
+			std::string retVal = "__y_val(" + valStr + ")";
+			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
+				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			if (currentFuncReturnsConst) {
-				output += "    { Value _retVal = __y_val(" + valStr + "); _retVal.isConst = true; return _retVal; }\n";
+				output += "    { Value _retVal = " + retVal + "; _retVal.isConst = true; return _retVal; }\n";
 			} else {
-				output += "    return __y_val(" + valStr + ");\n";
+				output += "    return " + retVal + ";\n";
 			}
 		}
 		break;
@@ -2437,8 +2463,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		if (hasElse)
 			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
-		output += beginScope("env_restorer");
-		if (programHasDelete && !tstmt->catches.empty()) { // let a failing destructor see this try's catch types
+		if (programHasDelete)
+			output += "    {\n"; // the block's locals die before the pending destructor failure is raised
+		if (!tstmt->catches.empty()) { // let a Warning (and a failing destructor) see this try's catch types
 			std::string types;
 			for (const auto &cb : tstmt->catches)
 				for (const auto &t : cb.types)
@@ -2448,11 +2475,12 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				output += "    static Chunk *_tc_" + id + " = __y_try_chunk({" + types + "});\n    __YTryReg _tr_" + id + "(_tc_" + id + ");\n";
 			}
 		}
+		output += beginScope("env_restorer");
 		for (auto stmt : tstmt->tryBlock)
 			transpileStmt(stmt);
-		if (programHasDelete)
-			output += "    __y_pending();\n"; // a destructor that failed inside this try is raised while its catch is still active
 		endScope(true);
+		if (programHasDelete)
+			output += "    }\n    __y_pending();\n"; // a destructor that failed inside this try is raised while its catch is still active
 		output += "    }\n";
 		if (!tstmt->catches.empty()) {
 			output += "    catch (...) {\n";
@@ -2535,6 +2563,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		funcDef += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __y_stack_check();\n";
+		for (size_t pi = 0; pi < info.params.size(); pi++) { // object(), list(), string(), ...: a type the C++ signature does not carry
+			const auto &p = info.params[pi];
+			if (!p.spec && p.type != ValueType::NOTYPE && !p.isVariadic && !p.isKwargs && baseCppType(info.paramTypeStrs[pi]) == "Value")
+				funcDef += "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n";
+		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
 				funcDef += "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + p.name + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
@@ -2592,6 +2625,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		auto oldTries = std::move(tryStack);
 		tryStack.clear();
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
+		std::string oldRetSpec = currentFuncRetSpec, oldRetName = currentFuncNameForSpec;
+		int oldRetDepth = retSpecDepth;
+		currentFuncRetSpec = func->returnSpec ? func->returnSpec->str() : "";
+		currentFuncNameForSpec = func->name;
+		retSpecDepth = funcDepth;
 
 		std::string saved_output = output;
 		output = "";
@@ -2639,6 +2677,9 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		funcDepth--;
 		nativeScopes.pop_back();
 		constScopes.pop_back();
+		currentFuncRetSpec = oldRetSpec;
+		currentFuncNameForSpec = oldRetName;
+		retSpecDepth = oldRetDepth;
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
 		tryStack = std::move(oldTries);
@@ -2847,6 +2888,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	int oldMethodDepth = methodDepth;
 	std::string oldOwner = classOwner;
 	AccessLevel oldSection = sectionAccess;
+	std::string oldRetSpec = currentFuncRetSpec;
+	currentFuncRetSpec = ""; // a method's return type is checked by its FunctionObject (OP_RETURN)
 
 	analyzeFunction(&syn);
 	funcDepth++;
@@ -2927,6 +2970,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	methodDepth = oldMethodDepth;
 	classOwner = oldOwner;
 	sectionAccess = oldSection;
+	currentFuncRetSpec = oldRetSpec;
 	nativeScopes = std::move(savedNativeScopes);
 	constScopes = std::move(savedConstScopes);
 	envScopeStack = std::move(savedEnvScopes);
@@ -3071,7 +3115,7 @@ void CppTranspiler::transpileClass(ClassStmt *c) {
 		output += "    __y_class_method(__k, " + expr + ", " + std::to_string((int)AccessLevel::PRIVATE) + ", " + line + ", 0);\n";
 	}
 	output += "    " + var + " = static_cast<ClassObject *>(__k.ref.get());\n";
-	output += "    current_env->set(" + cppStr(cn) + ", __k, false, false);\n";
+	output += "    __y_define_class(current_env, " + cppStr(cn) + ", __k, " + line + ", " + col + ");\n";
 	output += "    }\n";
 	shadowWithEnv(cn);
 }

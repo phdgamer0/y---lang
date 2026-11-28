@@ -40,6 +40,7 @@ struct NativeVar {
 	bool isRef;
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
+	std::string spec = "";	 // declared type (`let x: Point`) that every later assignment must fit
 };
 
 // one declaration (param or `let`) inside the function being transpiled
@@ -167,6 +168,16 @@ struct CppTranspiler {
 	int methodDepth = 0;					// funcDepth inside the method body; a lambda in it is deeper and has no class
 	int opCounter = 0;
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
+	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
+	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
+	std::string lookupSpec(const std::string &name) const {
+		for (auto it = nativeScopes.rbegin(); it != nativeScopes.rend(); ++it) {
+			auto f = it->find(name);
+			if (f != it->end())
+				return f->second.spec;
+		}
+		return "";
+	}
 	bool specChecking = false; // transpiling a typed `let` a second time, to append its type check
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
