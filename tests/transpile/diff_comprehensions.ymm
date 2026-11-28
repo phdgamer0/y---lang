@@ -1,0 +1,10 @@
+define function main(): {
+   let xs = [a * b for a in [1, 2] for b in [3, 4]]
+   println(xs)
+   let ev = [a + b for a in 1..4 if a > 1 for b in [10, 20] if b > 10]
+   println(ev)
+   let d = {"x": 1, "y": 2}
+   println([k + string(v) for k, v in d])
+   println({a: b for a in [1, 2] for b in [a * 10]})
+   println({a % 2 for a in [1, 2, 3, 4]})
+}

@@ -252,6 +252,30 @@ static bool intLiteral(NumberExpr *n) {
 	}
 }
 
+// two top-level functions with one name are overloads: each has its own key and C++ name, calls go through the global
+static std::unordered_map<Stmt *, std::string> g_funcKey;
+static std::string funcKeyOf(FuncStmt *f) {
+	auto it = g_funcKey.find(f);
+	return it == g_funcKey.end() ? f->name : it->second;
+}
+
+// can evaluating the expression change anything (a call, ++/--)? Used to keep the VM's left-to-right argument order.
+static bool mayHaveEffects(Expr *e) {
+	if (!e)
+		return false;
+	switch (e->type) {
+	case ExprType::CALL:
+	case ExprType::METHOD_CALL:
+	case ExprType::INC_DEC:
+		return true;
+	case ExprType::BINARY: return mayHaveEffects(static_cast<BinExpr *>(e)->left) || mayHaveEffects(static_cast<BinExpr *>(e)->right);
+	case ExprType::INDEX: return mayHaveEffects(static_cast<IndexExpr *>(e)->base) || mayHaveEffects(static_cast<IndexExpr *>(e)->index);
+	case ExprType::GET: return mayHaveEffects(static_cast<GetExpr *>(e)->object);
+	case ExprType::TERNARY: return mayHaveEffects(static_cast<TernaryExpr *>(e)->condition) || mayHaveEffects(static_cast<TernaryExpr *>(e)->trueBranch) || mayHaveEffects(static_cast<TernaryExpr *>(e)->falseBranch);
+	default: return false;
+	}
+}
+
 std::string CppTranspiler::exprType(Expr *e, bool checked) {
 	if (!e)
 		return "";
@@ -282,7 +306,7 @@ std::string CppTranspiler::exprType(Expr *e, bool checked) {
 	case ExprType::CALL: {
 		if (lenBuiltin(this, static_cast<CallExpr *>(e)))
 			return "long long";
-		auto it = userFunctions.find(static_cast<CallExpr *>(e)->name);
+		auto it = findUserFn(static_cast<CallExpr *>(e)->name);
 		if (it == userFunctions.end() || it->second.returnsRef)
 			return "";
 		return isNativeType(it->second.returnTypeStr) ? it->second.returnTypeStr : "";
@@ -524,7 +548,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 				return true;
 		return false;
 	};
-	const auto &info = userFunctions[func->name];
+	const auto &info = userFunctions[funcKeyOf(func)];
 	for (size_t i = 0; i < func->params.size(); i++) {
 		const auto &p = func->params[i];
 		LocalDecl d;
@@ -592,7 +616,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			for (size_t i = 0; i < c->args.size(); i++) {
 				walkE(c->args[i]);
 				CopyMode m = i < c->modes.size() ? c->modes[i] : CopyMode::SHALLOW;
-				auto callee = userFunctions.find(c->name); // a parameter declared `@x` binds a reference without an `@` at the call
+				auto callee = findUserFn(c->name); // a parameter declared `@x` binds a reference without an `@` at the call
 				if (m == CopyMode::SHALLOW && callee != userFunctions.end() && i < callee->second.params.size() && callee->second.params[i].mode == CopyMode::REF)
 					m = CopyMode::REF;
 				if (m == CopyMode::REF && c->args[i] && c->args[i]->type == ExprType::VAR)
@@ -706,7 +730,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 				if (d.type.empty())
 					d.type = "Value";
 			} else if (let->value && let->value->type == ExprType::CALL) {
-				auto it = userFunctions.find(static_cast<CallExpr *>(let->value)->name);
+				auto it = findUserFn(static_cast<CallExpr *>(let->value)->name);
 				if (it != userFunctions.end() && it->second.returnsRef)
 					d.escapes = true; // aliased with setAlias
 			}
@@ -1309,8 +1333,8 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		std::set<std::string> bound;
 		collectBoundNames(program, bound);
 		for (Stmt *s : program)
-			if (s && s->type == StmtType::FUNC && bound.count(static_cast<FuncStmt *>(s)->name))
-				lateBound.insert(static_cast<FuncStmt *>(s)->name);
+			if (s && s->type == StmtType::FUNC && bound.count(static_cast<FuncStmt *>(s)->name) && static_cast<FuncStmt *>(s)->name != "main")
+				reassignedFuncs.insert(static_cast<FuncStmt *>(s)->name);
 	}
 	for (Stmt *s : program) {
 		if (!s || s->type != StmtType::FUNC)
@@ -1318,7 +1342,17 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		auto func = static_cast<FuncStmt *>(s);
 		UserFunctionInfo info;
 		info.name = func->name;
-		info.cppName = (func->name == "main") ? "y_user_main" : func->name;
+		info.cppName = (func->name == "main") ? "y_user_main" : "yf_" + func->name; // a prefix: a user name may be a C++ keyword or clash with a library name
+		std::string fkey = func->name;
+		if (userFunctions.count(fkey) && func->name != "main") { // an overload
+			int n = 2;
+			while (userFunctions.count(func->name + "#" + std::to_string(n)))
+				n++;
+			fkey = func->name + "#" + std::to_string(n);
+			info.cppName = "yf_" + func->name + "__ov" + std::to_string(n);
+			reassignedFuncs.insert(func->name);
+		}
+		g_funcKey[s] = fkey;
 		info.returnType = func->returnType;
 		info.returnsRef = func->returnsRef;
 		info.returnsConst = func->returnsConst;
@@ -1364,7 +1398,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 				paramsStr += ", ";
 		}
 
-		userFunctions[func->name] = info;
+		userFunctions[fkey] = info;
 
 		userFunctionDecls += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + ";\n";
 	}
@@ -1421,13 +1455,16 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::CALL: {
 		auto call = static_cast<CallExpr *>(e);
+		bool hasSpread = false;
+		for (Expr *a : call->args)
+			hasSpread |= a && a->type == ExprType::SPREAD;
 		if (call->name == "super") { // the next class in the MRO of the method's object
 			VarExpr selfVar("self"), objVar("obj");
 			std::string op = newOp("OP_SUPER", 0, "", "", e->line, e->col);
 			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
 		}
-		auto it = userFunctions.find(call->name);
-		if (it != userFunctions.end() && !lateBound.count(call->name)) {
+		auto it = (call->callee || hasSpread) ? userFunctions.end() : findUserFn(call->name);
+		if (it != userFunctions.end()) {
 			const auto &info = it->second;
 			std::string targetFunc = info.cppName;
 
@@ -1610,7 +1647,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					}
 					argsStr += "Value::Dict({" + dictElems + "})";
 				} else {
-					if (i < posArgs.size()) {
+					if (i < posArgs.size() && !(posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR)) {
 						argsStr += formatArg(paramType, posModes[i], posArgs[i]);
 					} else {
 						bool foundKw = false;
@@ -1623,6 +1660,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 							}
 						}
 						if (!foundKw) {
+							size_t mark = argsStr.size();
 							if (p.defaultValue) {
 								argsStr += formatArg(paramType, CopyMode::SHALLOW, p.defaultValue);
 							} else if (paramType == "long long" || paramType == "const long long") {
@@ -1636,11 +1674,69 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 							} else {
 								argsStr += "__y_missing_arg<Value>(" + cppStr(p.name) + ")";
 							}
+							if (i < posArgs.size() && posArgs[i] && posArgs[i]->type == ExprType::OMIT_MARKER_EXPR) // `omit` for a parameter without a default
+								for (size_t at; (at = argsStr.find("__y_missing_arg<", mark)) != std::string::npos;)
+									argsStr.replace(at, 16, "__y_omitted_arg<");
 						}
 					}
 				}
 				if (i < info.params.size() - 1)
 					argsStr += ", ";
+			}
+			if (info.kwargsIdx == -1) { // a keyword that fills no parameter (or one already filled by position)
+				for (size_t j = 0; j < kwArgs.size(); j++) {
+					if (kwConsumed[j])
+						continue;
+					bool known = false;
+					for (const auto &p : info.params)
+						if (p.name == kwArgs[j].first && !p.isVariadic && !p.isKwargs)
+							known = true;
+					std::string bad = "__y_bad_kw(" + cppStr(call->name) + ", " + cppStr(kwArgs[j].first) + ", " + (known ? "true" : "false") + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+					return "(" + bad + ", " + targetFunc + "(" + argsStr + "))";
+				}
+			}
+			if (info.variadicIdx == -1 && posArgs.size() > normalParamCount) { // the VM: after the arguments are evaluated
+				std::string over = "__y_too_many(" + cppStr(call->name) + ", " + std::to_string(normalParamCount) + ", " + std::to_string(posArgs.size() + kwArgs.size()) + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+				std::string ev;
+				for (size_t k = 0; k < posArgs.size(); k++)
+					ev += "(void)__y_val(" + transpileExpr(posArgs[k]) + "), ";
+				return "(" + ev + over + ", " + targetFunc + "(" + argsStr + "))";
+			}
+			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
+				int effectful = 0;
+				for (Expr *a : call->args)
+					if (mayHaveEffects(a))
+						effectful++;
+				if (effectful >= 2) {
+					std::vector<std::string> pieces;
+					int depth = 0;
+					bool inStr = false;
+					std::string cur;
+					for (size_t k = 0; k < argsStr.size(); k++) {
+						char ch = argsStr[k];
+						if (inStr) {
+							cur += ch;
+							if (ch == '\\' && k + 1 < argsStr.size()) cur += argsStr[++k];
+							else if (ch == '"') inStr = false;
+							continue;
+						}
+						if (ch == '"') inStr = true;
+						else if (ch == '(' || ch == '[' || ch == '{') depth++;
+						else if (ch == ')' || ch == ']' || ch == '}') depth--;
+						else if (ch == ',' && depth == 0) { pieces.push_back(cur); cur.clear(); if (k + 1 < argsStr.size() && argsStr[k + 1] == ' ') k++; continue; }
+						cur += ch;
+					}
+					pieces.push_back(cur);
+					std::string ord = "[&]() -> decltype(auto) { ", fwd;
+					for (size_t k = 0; k < pieces.size(); k++) {
+						ord += "auto &&_o" + std::to_string(k) + " = " + pieces[k] + "; ";
+						fwd += (k ? ", " : "") + std::string("std::forward<decltype(_o") + std::to_string(k) + ")>(_o" + std::to_string(k) + ")";
+					}
+					ord += "return " + targetFunc + "(" + fwd + "); }()";
+					if (programHasDelete)
+						return "__y_pend([&]() -> decltype(auto) { return " + ord + "; })";
+					return ord;
+				}
 			}
 			if (programHasDelete) // a local's destructor that failed as the function returned is raised at the call (as OP_RETURN does)
 				return "__y_pend([&]() -> decltype(auto) { return " + targetFunc + "(" + argsStr + "); })";
@@ -1670,11 +1766,18 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				}
 			} else if (mode == CopyMode::DEEP) {
 				argsStr += "__y_deep(__y_val(" + transpileExpr(call->args[i]) + "))";
+			} else if (call->args[i] && call->args[i]->type == ExprType::SPREAD) {
+				auto sp = static_cast<SpreadExpr *>(call->args[i]); // `*xs` / `**d`: the elements join the argument list
+				argsStr += "__y_spread_marker(" + std::string(sp->isDict ? "2" : "1") + ", __y_val(" + transpileExpr(sp->expr) + "))";
 			} else {
 				argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 			}
 			if (i < call->args.size() - 1)
 				argsStr += ", ";
+		}
+		if (hasSpread) { // the VM builds one list of the arguments, then expands it
+			std::string spreadOp = inMethod() ? "__y_call_in(" + newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col) + ", " + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_call(" + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))";
+			return spreadOp;
 		}
 		// For standard function calls (inside a method a constructor call must see the method's class: private constructors)
 		if (inMethod()) {
@@ -1685,62 +1788,59 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
-		// a `cached` lambda keeps its results per argument list (errors are not kept); in the VM the table belongs to the lambda
-		// expression, not to the value, so every lambda made by the same expression shares it: a static of the generated body
+		// a FunctionObject (typeof, printing, keyword calls, argument errors as the VM): its binder does defaults, keywords,
+		// *args/**kw, copy modes and type checks and hands the bound parameters to the C++ body in order
+		string lambdaStr;
+		{
+			std::string specs;
+			for (size_t i = 0; i < lambda->params.size(); i++) {
+				const auto &p = lambda->params[i];
+				std::string dflt = "nullptr";
+				if (p.defaultValue) {
+					auto sn = std::move(nativeScopes);
+					nativeScopes.clear();
+					funcDepth++;
+					std::string saved = output;
+					dflt = "[current_env]() -> Value { return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+					output = saved;
+					funcDepth--;
+					nativeScopes = std::move(sn);
+				}
+				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
+			}
+			lambdaStr = "__y_func(" + cppStr(pendingLambdaName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env](const std::vector<Value>& _a, int, int) mutable -> Value {\n";
+			pendingLambdaName.clear();
+		}
+		// a `cached` lambda keeps its results per bound argument list (errors are not kept, a None result is)
 		const bool memoLambda = lambda->isCached && !lambda->returnsRef;
-		string memoKey;
-		string lambdaStr = "Value::Native([current_env](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
+		if (memoLambda) {
+			lambdaStr += "        static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> __memo;\n";
+			lambdaStr += "        std::vector<Value> _memo_key(_a.begin(), _a.end());\n";
+			lambdaStr += "        { auto _hit = __memo.find(_memo_key); if (_hit != __memo.end()) return _hit->second; }\n";
+			lambdaStr += "        Value _memo_res = [&]() -> Value {\n";
+		}
 		lambdaStr += "        EnvRestorer env_restorer(current_env);\n";
 
 		constScopes.push_back({});
 
-		size_t pos_idx = 0;
-		for (const auto &p : lambda->params) {
+		for (size_t i = 0; i < lambda->params.size(); i++) {
+			const auto &p = lambda->params[i];
 			g_fnNames.insert(p.name);
 			shadowConst(p.name);
-			memoKey += string(memoKey.empty() ? "" : ", ") + (p.isVariadic ? "Value::Tuple(_rest_list)" : p.isKwargs ? "Value::Dict(_kw_items)" : "_arg_" + p.name);
 			bool isLocked = (p.type != ValueType::NOTYPE);
-			bool isConst = p.isConst;
+			std::string a = "_a[" + std::to_string(i) + "]";
 			if (p.isVariadic) {
-				lambdaStr += "        std::vector<Value> _rest_list;\n";
-				lambdaStr += "        for (size_t _i = " + std::to_string(pos_idx) + "; _i < (size_t)_pos_count; _i++) {\n";
-				lambdaStr += "            _rest_list.push_back(_args[_i]);\n";
-				lambdaStr += "        }\n";
-				lambdaStr += "        current_env->set(\"" + p.name + "\", Value::Tuple(_rest_list), false, true);\n";
+				lambdaStr += "        current_env->set(\"" + p.name + "\", " + a + ", false, true);\n";
 			} else if (p.isKwargs) {
-				lambdaStr += "        std::unordered_map<Value, Value, ValueHash, ValueEqual> _kw_items;\n";
-				lambdaStr += "        for (size_t _i = (size_t)_pos_count; _i < _args.size(); _i++) {\n";
-				lambdaStr += "            if (_args[_i].type == ValueType::PAIRED) {\n";
-				lambdaStr += "                auto* _pairObj = static_cast<PairedObject*>(_args[_i].ref.get());\n";
-				lambdaStr += "                for (const auto& entry : _pairObj->pairs) _kw_items[entry.first] = entry.second;\n";
-				lambdaStr += "            }\n";
-				lambdaStr += "        }\n";
-				lambdaStr += "        current_env->set(\"" + p.name + "\", Value::Dict(_kw_items), false, " + (p.isConst ? "true" : "false") + ");\n";
-			} else {
-				lambdaStr += "        Value _arg_" + p.name + ";\n";
-				lambdaStr += "        if (_pos_count > " + std::to_string(pos_idx) + ") {\n";
-				lambdaStr += "            _arg_" + p.name + " = _args[" + std::to_string(pos_idx) + "];\n";
+				lambdaStr += "        current_env->set(\"" + p.name + "\", " + a + ", false, " + (p.isConst ? "true" : "false") + ");\n";
+			} else if (p.mode == CopyMode::REF) {
+				lambdaStr += "        if (" + a + ".type == ValueType::REFERENCE && " + a + ".get_ptr_safe()) {\n";
+				lambdaStr += "            current_env->setAlias(\"" + p.name + "\", " + a + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				lambdaStr += "        } else {\n";
-				if (p.defaultValue) {
-					lambdaStr += "            _arg_" + p.name + " = " + transpileExpr(p.defaultValue) + ";\n";
-				} else {
-					lambdaStr += "            _arg_" + p.name + " = Value::NoType();\n";
-				}
+				lambdaStr += "            current_env->set(\"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				lambdaStr += "        }\n";
-
-				if (p.mode == CopyMode::REF) {
-					lambdaStr += "        if (_arg_" + p.name + ".type == ValueType::REFERENCE && _arg_" + p.name + ".get_ptr_safe()) {\n";
-					lambdaStr += "            current_env->setAlias(\"" + p.name + "\", _arg_" + p.name + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (isConst ? "true" : "false") + ");\n";
-					lambdaStr += "        } else {\n";
-					lambdaStr += "            current_env->set(\"" + p.name + "\", _arg_" + p.name + ", " + (isLocked ? "true" : "false") + ", " + (isConst ? "true" : "false") + ");\n";
-					lambdaStr += "        }\n";
-				} else {
-					if (p.mode == CopyMode::DEEP) {
-						lambdaStr += "        _arg_" + p.name + " = deepCopy(_arg_" + p.name + ");\n";
-					}
-					lambdaStr += "        current_env->set(\"" + p.name + "\", _arg_" + p.name + ", " + (isLocked ? "true" : "false") + ", " + (isConst ? "true" : "false") + ");\n";
-				}
-				pos_idx++;
+			} else {
+				lambdaStr += "        current_env->set(\"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 			}
 		}
 
@@ -1783,14 +1883,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		tryStack = std::move(oldTries);
 		funcDepth--;
 
-		if (memoLambda) {
-			lambdaStr += "        static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> __memo;\n";
-			lambdaStr += "        std::vector<Value> _memo_key{" + memoKey + "};\n";
-			lambdaStr += "        { auto _hit = __memo.find(_memo_key); if (_hit != __memo.end()) return _hit->second; }\n";
-			lambdaStr += "        Value _memo_res = [&]() -> Value {\n" + bodyOutput + "        }();\n";
-			lambdaStr += "        __memo[_memo_key] = _memo_res;\n        return _memo_res;\n";
-		} else
-			lambdaStr += bodyOutput;
+		lambdaStr += bodyOutput;
+		if (memoLambda)
+			lambdaStr += "        }();\n        __memo[_memo_key] = _memo_res;\n        return _memo_res;\n";
 		lambdaStr += "    })";
 		return lambdaStr;
 	}
@@ -2026,44 +2121,78 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		return "__y_slice(" + part(sl->start) + ", " + part(sl->end) + ", " + part(sl->step) + ")";
 	}
 	case ExprType::COMPREHENSION: {
-		// same as the VM: iterate the stream, bind the variable in a fresh scope, filter, collect
+		// same as the VM: the clauses (`for` / `if`, in source order) nest; each `for` iterates the stream and binds its
+		// variable(s) in a fresh scope, the innermost body collects
 		auto c = static_cast<CompExpr *>(e);
-		if (!c->rest.empty())
-			unsupportedAt("a comprehension with more than one `for` / `if`", e->line, e->col);
 		bool isDict = c->typeToken == TokenType::LBRACE && c->valueExpr;
 		bool isSet = c->typeToken == TokenType::LBRACE && !isDict;
-		size_t comma = c->varName.find(','); // `for k, v in d`: the entries of a dictionary (or a sequence of pairs), as in the loop statement
-		std::string var1 = comma == std::string::npos ? c->varName : c->varName.substr(0, comma), var2 = comma == std::string::npos ? "" : c->varName.substr(comma + 1);
-		std::string iter = "__y_iter_vector(__y_val(" + transpileExpr(c->iterable) + "))";
-		if (comma != std::string::npos)
-			iter = "__y_iter_pairs(__y_val(" + transpileExpr(c->iterable) + "))";
-		std::string body;
-		if (comma == std::string::npos) {
-			g_fnNames.insert(c->varName);
-			beginScope("");
-			std::string compVar = getUniqueVar("y_" + c->varName);
-			nativeScopes.back()[c->varName] = {"Value", false, false, compVar}; // the loop variable is a C++ local of the loop below (no Env per element)
-			body = "        Value " + compVar + " = _it;\n";
-		} else {
-			beginScope("");
-			nativeScopes.back()[var1] = {"", false, false}; // the two loop variables live in current_env
-			nativeScopes.back()[var2] = {"", false, false};
-			body = "        EnvRestorer _comp_env(current_env);\n";
-			body += "        current_env->set(" + cppStr(var1) + ", __y_tuple_at(_it, 0), false, false);\n";
-			body += "        current_env->set(" + cppStr(var2) + ", __y_tuple_at(_it, 1), false, false);\n";
+		std::vector<CompClause> clauses;
+		{
+			CompClause f;
+			f.var = c->varName;
+			f.iterable = c->iterable;
+			clauses.push_back(f);
+			if (c->filter) {
+				CompClause g;
+				g.cond = c->filter;
+				clauses.push_back(g);
+			}
+			clauses.insert(clauses.end(), c->rest.begin(), c->rest.end());
 		}
-		if (c->filter)
-			body += "        if (!(" + transpileCond(c->filter) + ")) continue;\n";
+		beginScope("");
+		const bool simpleComp = c->rest.empty() && c->varName.find(',') == std::string::npos; // one variable, at most one `if`: the variable is a C++ local
+		std::string compVar;
+		for (const auto &cl : clauses) {
+			if (cl.var.empty())
+				continue;
+			g_fnNames.insert(cl.var.substr(0, cl.var.find(',')));
+			size_t comma = cl.var.find(',');
+			if (simpleComp) {
+				compVar = getUniqueVar("y_" + cl.var);
+				nativeScopes.back()[cl.var] = {"Value", false, false, compVar}; // no Env per element
+			} else if (comma == std::string::npos) {
+				nativeScopes.back()[cl.var] = {"", false, false}; // the loop variable lives in current_env
+			} else {
+				nativeScopes.back()[cl.var.substr(0, comma)] = {"", false, false};
+				nativeScopes.back()[cl.var.substr(comma + 1)] = {"", false, false};
+			}
+		}
+		std::string code;
+		std::string closes;
+		int level = 0;
+		for (const auto &cl : clauses) {
+			if (!cl.var.empty()) {
+				std::string it = "_it" + std::to_string(level++);
+				size_t comma = cl.var.find(',');
+				if (simpleComp) {
+					code += "        for (const Value &" + it + " : __y_iter_vector(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
+					code += "        Value " + compVar + " = " + it + ";\n";
+				} else if (comma == std::string::npos) {
+					code += "        for (const Value &" + it + " : __y_iter_vector(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
+					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
+					code += "        current_env->set(" + cppStr(cl.var) + ", " + it + ", false, false);\n";
+				} else {
+					code += "        for (const auto &" + it + " : __y_pair_items(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
+					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(0, comma)) + ", " + it + ".first, false, false);\n";
+					code += "        current_env->set(" + cppStr(cl.var.substr(comma + 1)) + ", " + it + ".second, false, false);\n";
+				}
+				closes += "        }\n";
+			} else {
+				code += "        if (" + transpileCond(cl.cond) + ") {\n";
+				closes += "        }\n";
+			}
+		}
 		if (isDict)
-			body += "        _out[__y_val(" + transpileExpr(c->expression) + ")] = __y_val(" + transpileExpr(c->valueExpr) + ");\n";
+			code += "        _out[__y_val(" + transpileExpr(c->expression) + ")] = __y_val(" + transpileExpr(c->valueExpr) + ");\n";
 		else if (isSet)
-			body += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else
-			body += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
 		endScope(false);
 		std::string container = isDict ? "std::unordered_map<Value, Value, ValueHash, ValueEqual>" : isSet ? "std::unordered_set<Value, ValueHash, ValueEqual>" : "std::vector<Value>";
 		std::string make = isDict ? "Value::Dict(_out)" : isSet ? "Value::Set(_out)" : c->typeToken == TokenType::LPAREN ? "Value::Tuple(_out)" : c->typeToken == TokenType::LT ? "Value::Vector(_out)" : "Value::List(_out)";
-		return "([&]() -> Value {\n        " + container + " _out;\n        for (const Value &_it : " + iter + ") {\n" + body + "        }\n        return " + make + ";\n    })()";
+		return "([&]() -> Value {\n        " + container + " _out;\n" + code + closes + "        return " + make + ";\n    })()";
 	}
 	case ExprType::FSTRING: {
 		auto fs = static_cast<FStringExpr *>(e);
@@ -2079,6 +2208,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
 		return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
 	}
+	case ExprType::OMIT_MARKER_EXPR:
+		return "Value::Omit()"; // an argument left out: the callee's default applies
 	default:
 		unsupportedAt("this expression", e->line, e->col);
 		return "Value::None() /* Unimplemented Expr */";
@@ -2312,7 +2443,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		} else {
 			if (let->value && let->value->type == ExprType::CALL) {
 				auto call = static_cast<CallExpr *>(let->value);
-				auto it = userFunctions.find(call->name);
+				auto it = findUserFn(call->name);
 				if (it != userFunctions.end() && it->second.returnsRef) {
 					std::string refVarName = "";
 					for (size_t i = 0; i < call->args.size(); i++) {
@@ -2375,6 +2506,14 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 	}
 	case StmtType::MULTI_LET: {
 		auto ml = static_cast<MultiLetStmt *>(s);
+		if (ml->unpack && !ml->values.empty() && ml->values[0]) { // one value unpacked into every name
+			for (auto &n : ml->names) { shadowWithEnv(n); g_varSpecs.erase(n); }
+			output += "    { auto _un = __y_unpack(__y_val(" + transpileExpr(ml->values[0]) + "), " + std::to_string(ml->names.size()) + ", " + std::to_string(ml->line) + ", " + std::to_string(ml->col) + ");\n";
+			for (size_t i = 0; i < ml->names.size(); i++)
+				output += "    current_env->set(" + cppStr(ml->names[i]) + ", _un[" + std::to_string(i) + "], " + (ml->isLocked ? "true" : "false") + ", false);\n";
+			output += "    }\n";
+			break;
+		}
 		for (size_t i = 0; i < ml->names.size(); i++) {
 			std::string name = ml->names[i];
 			shadowWithEnv(name);
@@ -2474,7 +2613,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 						global = (std::next(it) == constScopes.rend());
 						break;
 					}
-				output += "    throw ConstError(" + cppStr(global ? "Cannot assign to const variable '" + v->name + "'" : "Cannot assign to const variable") + ", 0, 0);\n";
+				output += "    throw ConstError(__y_const_msg(current_env, " + cppStr(v->name) + ", " + cppStr(global ? "Cannot assign to const variable '" + v->name + "'" : "Cannot assign to const variable") + "), 0, 0);\n";
 				break;
 			}
 			if (auto *nv = lookupNativeVar(v->name)) {
@@ -2585,7 +2724,16 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += "    {\n";
 		beginScope("");
 		std::vector<std::string> temps;
-		for (size_t i = 0; i < ma->values.size(); i++) {
+		bool unpackOne = ma->unpack && ma->values.size() == 1;
+		if (unpackOne) {
+			output += "    auto _mu = __y_unpack(__y_val(" + transpileExpr(ma->values[0]) + "), " + std::to_string(ma->targets.size()) + ", " + std::to_string(ma->line) + ", " + std::to_string(ma->col) + ");\n";
+			for (size_t i = 0; i < ma->targets.size(); i++) {
+				std::string tmp = getUniqueVar("_ma");
+				output += "    Value " + tmp + " = _mu[" + std::to_string(i) + "];\n";
+				temps.push_back(tmp);
+			}
+		}
+		for (size_t i = 0; i < ma->values.size() && !unpackOne; i++) {
 			std::string tmp = getUniqueVar("_ma");
 			output += "    Value " + tmp + " = __y_val(" + transpileExpr(ma->values[i]) + ");\n";
 			temps.push_back(tmp);
@@ -3032,16 +3180,18 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		auto func = reinterpret_cast<struct FuncStmt *>(s);
 		if (funcDepth > 0) {
 			LambdaExpr lam(func->params, func->returnType, func->defaultRetArgs, func->returnsConst, func->body, func->isCached, func->returnsRef);
+			lam.returnSpec = func->returnSpec;
+			pendingLambdaName = func->name;
 			std::string fenv = getUniqueVar("_fenv");
 			std::string code = transpileExpr(&lam);
-			code.replace(code.find("[current_env]"), 13, "[current_env = " + fenv + "]");
+			code.replace(code.find("[current_env](const std::vector<Value>& _a"), 13, "[current_env = " + fenv + "]");
 			output += "    auto " + fenv + " = std::make_shared<Env>();\n";
 			output += "    " + fenv + "->parent = y_transpile_globals;\n";
 			output += "    { Value _fv = " + code + "; " + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false); }\n";
 			shadowWithEnv(func->name);
 			break;
 		}
-		auto it = userFunctions.find(func->name);
+		auto it = userFunctions.find(funcKeyOf(func));
 		if (it == userFunctions.end())
 			break;
 		const auto &info = it->second;
@@ -3134,8 +3284,20 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 
 		std::string saved_output = output;
 		output = "";
-		for (auto stmt : func->body) {
-			transpileStmt(stmt);
+		// runs of 200 plain expression statements go into lambdas: GCC's time is quadratic in the size of one function
+		// (30,000 `println(1)` took 20 minutes in one function). They declare nothing and cannot return or break.
+		for (size_t i = 0; i < func->body.size();) {
+			size_t run = 0;
+			while (i + run < func->body.size() && func->body[i + run]->type == StmtType::EXPR && run < 200)
+				run++;
+			bool chunk = run == 200;
+			if (chunk)
+				output += "    [&]() {\n";
+			for (size_t k = 0; k < (chunk ? run : 1); k++)
+				transpileStmt(func->body[i + k]);
+			if (chunk)
+				output += "    }();\n";
+			i += chunk ? run : 1;
 		}
 		if (currentFuncDefaultRet && info.returnTypeStr != "void") {
 			ReturnStmt fallOff(nullptr); // emits the declared default
@@ -3202,74 +3364,54 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 
-		// reflection wrapper: the function as a value in the globals (prints as <function name>, `main` too)
-		{
-			std::string wrapper = "    y_transpile_globals->set(\"" + func->name + "\", __y_named_native(" + cppStr(func->name) + ", [](const std::vector<Value>& _args, int, int) mutable -> Value {\n        const int _pos_count = __y_pos_count(_args); const int _kw_count = (int)_args.size() - _pos_count;\n";
-
-			size_t normalParamCount = 0;
-			for (const auto &p : info.params) {
-				if (!p.isVariadic && !p.isKwargs)
-					normalParamCount++;
-			}
-
-			if (info.variadicIdx != -1) {
-				wrapper += "        std::vector<Value> _rest_tuple;\n";
-				wrapper += "        for (size_t _i = " + std::to_string(normalParamCount) + "; _i < (size_t)_pos_count; _i++) {\n";
-				wrapper += "            _rest_tuple.push_back(_args[_i]);\n";
-				wrapper += "        }\n";
-				wrapper += "        Value _variadic_val = Value::Tuple(_rest_tuple);\n";
-			}
-
-			if (info.kwargsIdx != -1) {
-				wrapper += "        std::unordered_map<Value, Value, ValueHash, ValueEqual> _kw_items;\n";
-				wrapper += "        for (size_t _i = (size_t)_pos_count; _i < _args.size(); _i++) {\n";
-				wrapper += "            if (_args[_i].type == ValueType::PAIRED) {\n";
-				wrapper += "                auto* _pairObj = static_cast<PairedObject*>(_args[_i].ref.get());\n";
-				wrapper += "                for (const auto& entry : _pairObj->pairs) _kw_items[entry.first] = entry.second;\n";
-				wrapper += "            }\n";
-				wrapper += "        }\n";
-				wrapper += "        Value _kwargs_val = Value::Dict(_kw_items);\n";
-			}
-
-			std::string callArgs = "";
-			for (size_t i = 0; i < info.params.size(); i++) {
-				const auto &p = info.params[i];
-				const auto &pType = info.paramTypeStrs[i];
-				std::string idx = std::to_string(i);
-
-				if (p.isVariadic) {
-					callArgs += "_variadic_val";
-				} else if (p.isKwargs) {
-					callArgs += "_kwargs_val";
-				} else if (pType == "long long" || pType == "const long long") {
-					callArgs += "(_pos_count > " + idx + " ? _args[" + idx + "].asInt() : 0LL)";
-				} else if (pType == "long long&" || pType == "const long long&") {
-					callArgs += "(_pos_count > " + idx + " ? (_args[" + idx + "].get_ptr_safe() ? _args[" + idx + "].get_ptr_safe()->iVal : const_cast<Value&>(_args[" + idx + "]).iVal) : const_cast<Value&>(_args[" + idx + "]).iVal)";
-				} else if (pType == "double" || pType == "const double") {
-					callArgs += "(_pos_count > " + idx + " ? _args[" + idx + "].asFloat() : 0.0)";
-				} else if (pType == "double&" || pType == "const double&") {
-					callArgs += "(_pos_count > " + idx + " ? (_args[" + idx + "].get_ptr_safe() ? _args[" + idx + "].get_ptr_safe()->fVal : const_cast<Value&>(_args[" + idx + "]).fVal) : const_cast<Value&>(_args[" + idx + "]).fVal)";
-				} else if (pType == "bool" || pType == "const bool") {
-					callArgs += "(_pos_count > " + idx + " ? _args[" + idx + "].isTruthy() : false)";
-				} else if (pType == "bool&" || pType == "const bool&") {
-					callArgs += "(_pos_count > " + idx + " ? (_args[" + idx + "].get_ptr_safe() ? _args[" + idx + "].get_ptr_safe()->bVal : const_cast<Value&>(_args[" + idx + "]).bVal) : const_cast<Value&>(_args[" + idx + "]).bVal)";
-				} else if (pType == "std::string" || pType == "const std::string&") {
-					callArgs += "(_pos_count > " + idx + " ? _args[" + idx + "].asString() : \"\")";
-				} else if (pType == "Value&" || pType == "const Value&") {
-					callArgs += "(_pos_count > " + idx + " ? (_args[" + idx + "].get_ptr_safe() ? *_args[" + idx + "].get_ptr_safe() : const_cast<Value&>(_args[" + idx + "])) : const_cast<Value&>(_args[" + idx + "]))";
-				} else {
-					callArgs += "(_pos_count > " + idx + " ? _args[" + idx + "] : Value::NoType())";
+		// Generate reflection wrapper for globals in main()
+		{ // `main` too (println(main), main(args): the binder checks what the VM checks)
+			// the function value is a FunctionObject: the VM's own binder does defaults, keywords, *args/**kw, copy modes
+			// and the type checks, then calls the C++ body with the bound parameters
+			std::string specs, call;
+			for (size_t i = 0; i < func->params.size(); i++) {
+				const auto &p = func->params[i];
+				std::string dflt = "nullptr";
+				if (p.defaultValue) { // evaluated at each call that omits the argument
+					auto sn = std::move(nativeScopes);
+					nativeScopes.clear();
+					funcDepth++;
+					std::string saved = output;
+					dflt = "[]() -> Value { auto current_env = y_transpile_globals; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+					output = saved;
+					funcDepth--;
+					nativeScopes = std::move(sn);
 				}
-				if (i < info.params.size() - 1)
-					callArgs += ", ";
+				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
 			}
-			if (info.returnTypeStr == "void") {
-				wrapper += "        " + info.cppName + "(" + callArgs + ");\n";
-				wrapper += "        return Value::None();\n";
-			} else {
-				wrapper += "        return __y_val(" + info.cppName + "(" + callArgs + "));\n";
+			for (size_t i = 0; i < info.params.size(); i++) {
+				const auto &pType = info.paramTypeStrs[i];
+				std::string a = "_a[" + std::to_string(i) + "]";
+				std::string conv;
+				if (pType == "long long" || pType == "const long long")
+					conv = a + ".asInt()";
+				else if (pType == "double" || pType == "const double")
+					conv = a + ".asFloat()";
+				else if (pType == "bool" || pType == "const bool")
+					conv = a + ".isTruthy()";
+				else if (pType == "std::string" || pType == "const std::string&")
+					conv = a + ".asString()";
+				else if (pType == "long long&" || pType == "const long long&")
+					conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->iVal : const_cast<Value&>(" + a + ").iVal)";
+				else if (pType == "double&" || pType == "const double&")
+					conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->fVal : const_cast<Value&>(" + a + ").fVal)";
+				else if (pType == "bool&" || pType == "const bool&")
+					conv = "(" + a + ".get_ptr_safe() ? " + a + ".get_ptr_safe()->bVal : const_cast<Value&>(" + a + ").bVal)";
+				else if (pType == "std::string&")
+					conv = "const_cast<Value&>(" + a + ").asString()";
+				else if (pType == "Value&" || pType == "const Value&")
+					conv = "(" + a + ".get_ptr_safe() ? *" + a + ".get_ptr_safe() : const_cast<Value&>(" + a + "))";
+				else
+					conv = a;
+				call += (i ? ", " : "") + conv;
 			}
-			wrapper += "    }), false, false);\n";
+			std::string invoke = info.returnTypeStr == "void" ? "{ " + info.cppName + "(" + call + "); return Value::None(); }" : "{ return __y_val(" + info.cppName + "(" + call + ")); }";
+			std::string wrapper = "    __y_define_function(" + cppStr(func->name) + ", __y_func(" + cppStr(func->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)func->returnType) + "), " + (func->returnsConst ? "true" : "false") + ", " + (func->returnsRef ? "true" : "false") + ", " + (func->isCached ? "true" : "false") + ", " + cppStr(func->returnSpec ? func->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value " + invoke + "));\n";
 			userFunctionRegistrations += wrapper;
 		}
 
@@ -3307,6 +3449,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		std::string del = newOp("OP_DELETE", 1, "", "", s->line, s->col);
 		if (auto v = dynamic_cast<VarExpr *>(d->target)) {
 			output += "    __y_delete(" + del + ", __y_make_ref(current_env, " + cppStr(v->name) + "));\n";
+			output += "    __y_kill_var(current_env, " + cppStr(v->name) + ");\n";
 		} else if (auto ix = dynamic_cast<IndexExpr *>(d->target)) { // the same as pop(i) / pop(k)
 			std::string op = newOp("OP_INVOKE", 2, "__delete__", "1", s->line, s->col);
 			output += "    __y_invoke(" + op + ", __y_val(" + transpileExpr(ix->base) + "), {__y_val(" + transpileExpr(ix->index) + ")});\n";
@@ -3691,7 +3834,7 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 		} else {
 			ss << "    std::vector<Value> args_vec;\n";
 			ss << "    for (int i = 1; i < argc; i++) args_vec.push_back(Value::String(argv[i]));\n";
-			ss << "    y_user_main(Value::List(args_vec));\n";
+			ss << "    __y_call(y_transpile_globals->get(\"main\"), {Value::List(args_vec)});\n";
 		}
 	}
 

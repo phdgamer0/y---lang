@@ -1,0 +1,22 @@
+define function f(): { return 1 }
+define function add(a, b): { return a + b }
+define function greet(): { return "hello" }
+define function shout(): { return "HELLO" }
+define function show(): { println(greet()) }
+define function tag(s): { print(s) return s }
+define function addp(a, b): { return a + b }
+
+define function main(): {
+   println(f, typeof(f))
+   let lam = define lambda function(x): { return x }
+   println(typeof(lam), lam(3))
+   let add3 = define lambda function(a, b = 10): { return a + b }
+   println(add3(1), add3(b = 1, a = 5))
+   try: { f(1) } catch TooManyArgumentsError as e do: { println(e.message) }
+   try: { add(1, 2, 3) } catch ArgumentError as e do: { println(e.message) }
+   show()
+   greet = shout
+   show()
+   println(addp(tag("a"), tag("b")))
+   println(addp(tag("c"), addp(tag("d"), tag("e"))))
+}

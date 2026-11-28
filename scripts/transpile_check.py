@@ -212,7 +212,7 @@ def check(env, path, is_module):
         if nrc is None:
             rec["class"], rec["reason"] = "timeout", "native timeout (VM finished in %ss)" % rec["vm_seconds"]
             return rec
-        if nrc < 0 or nrc >= 128:
+        if (nrc < 0 or nrc >= 128) and nrc != vrc: # exit(255) in the program itself is not a crash
             rec["class"], rec["reason"] = "native_crash", f"signal/exit {nrc}"
             rec["detail"] = nerr.strip()[:200]
             return rec

@@ -375,6 +375,9 @@ inline std::string __y_arg_str(const Value &v0, const char *n) {
     if (v.type == ValueType::STRING) return v.asString();
     __y_type_mismatch(n, "string()", v);
 }
+template <class T> [[noreturn]] inline T __y_omitted_arg(const char *name) {
+    throw MissingArgumentError(std::string("Argument '") + name + "' cannot be omitted.", 0, 0);
+}
 template <class T> [[noreturn]] inline T __y_missing_arg(const char *name) {
     throw MissingArgumentError(std::string("Missing required argument '") + name + "'", 0, 0);
 }
@@ -398,10 +401,35 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
         auto g = transpiled_vm.globals->vars.find(name);
         if (g != transpiled_vm.globals->vars.end() && &g->second == &var) throw ConstError("Cannot assign to const variable '" + name + "'", 0, 0);
     }
-    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); return; }
+    if (v.type == ValueType::REFERENCE) { env->set(name, v, var.isLocked, var.isConst); var.alias = nullptr; return; } // no raw alias: a reference must be able to die
     __y_store_val(var.value, var.isConst, var.isLocked, v, var.alias);
 }
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
+// a reference to an Env variable dies when the variable is deleted (the VM: reads NoType, writes are dropped)
+inline std::unordered_map<const Var*, unsigned> __y_var_gen;
+struct __YVarRef : RefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
+    std::weak_ptr<Env> env; std::string name; unsigned gen;
+    __YVarRef(const std::shared_ptr<Env>& start, const std::string& n) : name(n) {
+        Env *e = start.get();
+        while (e && !e->vars.count(n)) e = e->parent.get();
+        std::shared_ptr<Env> owner;
+        for (std::shared_ptr<Env> c = start; c; c = c->parent) if (c.get() == e) { owner = c; break; }
+        env = owner;
+        auto it = e ? __y_var_gen.find(&e->vars.at(n)) : __y_var_gen.end(); gen = it == __y_var_gen.end() ? 0 : it->second;
+    }
+    Value *get_ptr() override {
+        auto e = env.lock();
+        if (!e) return deadRefTarget();
+        auto vi = e->vars.find(name);
+        if (vi == e->vars.end()) return deadRefTarget();
+        Var &var = vi->second;
+        auto it = __y_var_gen.find(&var);
+        if ((it == __y_var_gen.end() ? 0 : it->second) != gen) return deadRefTarget();
+        if (var.alias) return var.alias;
+        if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value.get_ptr_safe();
+        return &var.value;
+    }
+};
 inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
     {
@@ -411,7 +439,7 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
     Value r;
     if (var.alias) r = Value::Reference(var.alias, nullptr);
     else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
-    else r = Value::FromExisting(std::make_shared<VarRefObject>(env, name), ValueType::REFERENCE);
+    else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
     if (var.isConst) r.isConst = true; // a reference to a const variable is const
     return r;
 }
@@ -425,6 +453,7 @@ inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& na
 // `let r = @x`: a reference that is const (it points at a const place) makes a const binding
 inline void __y_let(const std::shared_ptr<Env>& env, const char *name, const Value &v, bool locked, bool isConst) {
     env->set(name, v, locked, isConst || (v.type == ValueType::REFERENCE && v.isConst));
+    if (v.type == ValueType::REFERENCE) __y_lookup(env, name).alias = nullptr; // read through the reference object, which can die
 }
 
 // `r = @y`: r now refers to y's place (a reference may not point at the place it is stored in)
@@ -439,6 +468,7 @@ inline void __y_rebind_env(const std::shared_ptr<Env> &env, const std::string &n
     Var &var = __y_lookup(env, name);
     checkRefLoop(ref, &var.value, 0, 0);
     env->set(name, ref, var.isLocked, var.isConst);
+    var.alias = nullptr;
 }
 inline Value __y_const(Value v) { v.isConst = true; return v; } // the value a `let const` holds
 // `x = v` for a variable declared with a type: the VM's check (and coercion) against the declared spec
@@ -1379,22 +1409,7 @@ inline void __y_const_imports(std::initializer_list<const char *> names) {
     }
 }
 
-// `for k, v in x` of a comprehension: the (key, value) pairs as tuples, read back with __y_tuple_at
-inline std::vector<Value> __y_iter_pairs(const Value &x) {
-    std::vector<Value> out;
-    __YLoop lp(x, 0u, true, 0u);
-    long long i = 0;
-    for (; lp.next(i); i++) out.push_back(Value::Tuple({lp.v[0], lp.v[1]}));
-    return out;
-}
-inline Value __y_tuple_at(const Value &t, size_t i) { return static_cast<TupleObject *>(t.ref.get())->elements[i]; }
 
-// a user function as a value: a native that prints as <function name>
-inline Value __y_named_native(const char *name, NativeFunc f) {
-    Value v = Value::Native(f);
-    static_cast<NativeFunctionObject *>(v.ref.get())->name = name;
-    return v;
-}
 
 // ===================== Classes and objects =====================
 // A transpiled class is the VM's own ClassObject (instances, MRO, access tables, static fields, magic methods all live
@@ -1890,6 +1905,126 @@ template <class F> inline decltype(auto) __y_pend(F &&f) {
     if constexpr (std::is_void_v<decltype(f())>) { f(); __y_pending(); }
     else { decltype(auto) r = f(); __y_pending(); return r; }
 }
+// after `delete x`: references to x (their ref objects die by generation; a variable that took the pointer as an
+// alias is pointed at the dead target)
+inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& name) {
+    Var *cur = &__y_lookup(env, name);
+    for (int hops = 0; cur && hops < 64; hops++) { // `delete b` with b = @a deletes a: every variable on the way dies
+        Value *target = cur->alias ? cur->alias : &cur->value;
+        ++__y_var_gen[cur];
+        auto scrub = [&](Env *e) { for (auto &kv : e->vars) if (&kv.second != cur && kv.second.alias == target) kv.second.alias = deadRefTarget(); };
+        scrub(y_transpile_globals.get());
+        for (Env *e : __y_live_envs) scrub(e);
+        Var *next = nullptr;
+        if (cur->value.type == ValueType::REFERENCE)
+            if (auto *vr = dynamic_cast<__YVarRef *>(cur->value.ref.get()))
+                if (auto e = vr->env.lock()) { auto it = e->vars.find(vr->name); if (it != e->vars.end()) next = &it->second; }
+        cur = next;
+    }
+}
+[[noreturn]] inline void __y_too_many(const char *name, int takes, int given, int line, int col) {
+    throw TooManyArgumentsError("Too many arguments: '" + std::string(name) + "' takes " + std::to_string(takes) + " but " + std::to_string(given) + " were given", line, col);
+}
+// `define function f` at the top level, as the VM does it: a second definition with other parameters makes an overload
+// (the VM chooses among them at each call), with the same parameters it is an error
+inline void __y_define_function(const char *name, const Value &val) {
+    auto &g = y_transpile_globals;
+    if (!g->exists(name)) { g->set(name, val, false, false); return; }
+    Value existing = g->get(name);
+    if (existing.type != ValueType::FUNCTION && existing.type != ValueType::NATIVE_FUNCTION && existing.type != ValueType::OVERLOAD) { g->set(name, val, false, false); return; }
+    auto sameSig = [&](const Value &o) {
+        if (o.type != ValueType::FUNCTION) return false;
+        auto &a = static_cast<FunctionObject *>(o.ref.get())->params;
+        auto &b = static_cast<FunctionObject *>(val.ref.get())->params;
+        if (a.size() != b.size()) return false;
+        for (size_t k = 0; k < a.size(); k++)
+            if (a[k].type != b[k].type || a[k].isVariadic != b[k].isVariadic || a[k].isKwargs != b[k].isKwargs ||
+                (a[k].spec ? a[k].spec->str() : "") != (b[k].spec ? b[k].spec->str() : "")) return false;
+        return true;
+    };
+    bool dup = sameSig(existing);
+    if (existing.type == ValueType::OVERLOAD)
+        for (auto &o : static_cast<OverloadObject *>(existing.ref.get())->overloads) dup = dup || sameSig(o);
+    if (dup) throw NameError("Function '" + std::string(name) + "' is already defined with the same parameters", 0, 0);
+    if (existing.type == ValueType::OVERLOAD) { static_cast<OverloadObject *>(existing.ref.get())->overloads.push_back(val); return; }
+    auto ov = std::make_shared<OverloadObject>(existing);
+    ov->overloads.push_back(val);
+    Value ovVal;
+    ovVal.type = ValueType::OVERLOAD;
+    ovVal.ref = ov;
+    g->set(name, ovVal, false, false);
+}
+// `f(a, *xs, **d)`: the argument list with the spread markers expanded (OP_SPREAD_ARG / OP_SPREAD_EXPAND)
+struct __YSpread { int kind; Value v; };
+inline Value __y_spread_marker(int kind, const Value &v) { Value m = Value::Paired({{Value::String("\x01spread"), Value::Int(kind)}, {Value::String("\x01v"), v}}); return m; }
+inline std::vector<Value> __y_spread_args(const std::vector<Value> &in, int line, int col) {
+    std::vector<Value> out;
+    for (const Value &a : in) {
+        if (a.type != ValueType::PAIRED || static_cast<PairedObject *>(a.ref.get())->pairs.size() != 2 || static_cast<PairedObject *>(a.ref.get())->pairs[0].first.type != ValueType::STRING || static_cast<PairedObject *>(a.ref.get())->pairs[0].first.asString() != "\x01spread") { out.push_back(a); continue; }
+        auto &pr = static_cast<PairedObject *>(a.ref.get())->pairs;
+        int kind = (int)pr[0].second.iVal;
+        Value v = pr[1].second;
+        const Value *src = &v;
+        if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) src = v.get_ptr_safe();
+        if (kind == 1) {
+            if (src->type == ValueType::LIST) for (auto &x : static_cast<ListObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::TUPLE) for (auto &x : static_cast<TupleObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::VECTOR) for (auto &x : static_cast<VectorObject *>(src->ref.get())->elements) out.push_back(x);
+            else if (src->type == ValueType::SET) for (auto &x : static_cast<SetObject *>(src->ref.get())->elements) out.push_back(x);
+            else throw TypeError("Cannot unpack a " + std::string(typeName(src->type)) + "() with '*' in a call", line, col).help("'*' takes a list, tuple, set or vector; to pass keyword arguments from a dict write '**d'");
+        } else {
+            if (src->type != ValueType::DICT) throw TypeError("Cannot unpack a " + std::string(typeName(src->type)) + "() with '**' in a call", line, col).help("'**' takes a dict whose keys are strings");
+            for (auto &kv : static_cast<DictObject *>(src->ref.get())->items) {
+                if (kv.first.type != ValueType::STRING) throw TypeError("'**' needs a dict with string keys (got a " + std::string(typeName(kv.first.type)) + "() key)", line, col);
+                out.push_back(Value::Paired({{kv.first, kv.second}}));
+            }
+        }
+    }
+    if (out.size() > 255) throw TooManyArgumentsError("Too many arguments in a call with '*' / '**' (" + std::to_string(out.size()) + "; the limit is 255)", line, col);
+    return out;
+}
+// `for k, v in x` of a comprehension: a dict's entries or a list of pairs (as OP_UNPACK_DICT)
+inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
+    Value x = x0;
+    while (x.type == ValueType::REFERENCE && x.get_ptr_safe()) x = *x.get_ptr_safe();
+    std::vector<std::pair<Value, Value>> out;
+    if (x.type == ValueType::DICT) {
+        for (auto &kv : static_cast<DictObject *>(x.ref.get())->items) out.push_back({kv.first, kv.second});
+    } else if (x.type == ValueType::LIST) {
+        for (auto &el : static_cast<ListObject *>(x.ref.get())->elements) {
+            const std::vector<Value> *pr = el.type == ValueType::LIST ? &static_cast<ListObject *>(el.ref.get())->elements : el.type == ValueType::TUPLE ? &static_cast<TupleObject *>(el.ref.get())->elements : nullptr;
+            if (!pr) throw TypeError("Cannot unpack " + std::string(typeName(el.type)) + "() into two variables (expected pairs)", 0, 0);
+            if (pr->size() != 2) throw TypeError("Cannot unpack a " + std::to_string(pr->size()) + "-element pair into two variables", 0, 0);
+            out.push_back({(*pr)[0], (*pr)[1]});
+        }
+    } else {
+        throw TypeError("Cannot unpack a " + std::string(typeName(x.type)) + "() into two variables (needs a dict or a list of pairs)", 0, 0);
+    }
+    return out;
+}
+// the message of an assignment to a const variable: a const bound with `@` says "reference"
+inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *name, const char *plain) {
+    for (Env *e = env.get(); e; e = e->parent.get()) {
+        auto it = e->vars.find(name);
+        if (it != e->vars.end()) return it->second.value.type == ValueType::REFERENCE ? "Cannot assign to const reference" : plain;
+    }
+    return plain;
+}
+[[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
+    if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
+    throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
+}
+// `let a, b = v` / `a, b = v`: one tuple or list unpacked into n variables (OP_UNPACK_N)
+inline std::vector<Value> __y_unpack(Value v, size_t n, int line, int col) {
+    while (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
+    const std::vector<Value> *elems = v.type == ValueType::LIST ? &static_cast<ListObject *>(v.ref.get())->elements
+                                    : v.type == ValueType::TUPLE ? &static_cast<TupleObject *>(v.ref.get())->elements : nullptr;
+    if (!elems) throw TypeError("Cannot unpack " + std::string(typeName(v.type)) + " into " + std::to_string(n) + " variables: expected a tuple or list", line, col);
+    if (elems->size() != n) throw ValueError("Cannot unpack " + std::to_string(elems->size()) + " values into " + std::to_string(n) + " variables", line, col);
+    std::vector<Value> out = *elems;
+    for (auto &e : out) e.isConst = false; // a tuple's elements are const; the new variables are not
+    return out;
+}
 // `delete x`: the object's __destruct__ runs now and every other reference to it reads NoType. The VM scrubs the
 // references it can reach (globals, its stacks); the Envs of running calls and blocks are reached here.
 inline void __y_delete(__YOp &del, const Value &ref) {
@@ -2024,6 +2159,27 @@ inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool
         p.defaultChunk = ch;
     }
     return p;
+}
+// the FunctionObject of a top-level function used as a value (typeof, printing, keyword calls through a variable)
+inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
+    auto *ch = new Chunk();
+    for (size_t i = 0; i < params.size(); i++) {
+        ch->write(params[i].mode == CopyMode::REF ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0);
+        ch->write((uint8_t)i, 0, 0);
+    }
+    ch->write(OpCode::OP_CONSTANT, 0, 0);
+    ch->write((uint8_t)ch->addConstant(Value::Native(body)), 0, 0);
+    ch->write(OpCode::OP_CALL, 0, 0);
+    ch->write((uint8_t)params.size(), 0, 0);
+    ch->write(OpCode::OP_RETURN, 0, 0);
+    auto *f = new __YNative(params, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
+    f->body = body;
+    if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
+    f->name = name;
+    Value v;
+    v.type = ValueType::FUNCTION;
+    v.ref = std::shared_ptr<HeapObject>(f);
+    return v;
 }
 // the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
 inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
