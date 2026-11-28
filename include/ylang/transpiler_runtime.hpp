@@ -1362,7 +1362,10 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
 inline std::vector<Env*> __y_live_envs;
 // A call or block ends: its locals die in the order they were made (the VM pops its stack slots that way; an Env
 // would free them in hash order), so the destructors run in that order. Heap objects are listed newest first.
-// While an error unwinds the VM pops the slots top down: then the newest local dies first.
+// While an error unwinds towards a try block the VM pops the slots top down: then the newest local dies first. An error that
+// no try block can take is not unwound by the VM at all: the survivors die at the end, oldest first (runExitDestructors).
+inline int __y_try_depth = 0; // open transpiled try blocks
+struct __YTryDepth { __YTryDepth() { __y_try_depth++; } ~__YTryDepth() { __y_try_depth--; } };
 inline bool __y_has_destructors = false; // some class has a __destruct__
 inline void __y_release_env(Env *e, bool unwinding = false) {
     if (!__y_has_destructors || e->vars.size() < 2) return;
@@ -1396,7 +1399,7 @@ struct __YEnvReg {
     Env *env;
     int uncaught = std::uncaught_exceptions(); // more at the destructor: an error is unwinding this scope
     explicit __YEnvReg(const std::shared_ptr<Env>& e) : env(e.get()) { __y_live_envs.push_back(env); }
-    ~__YEnvReg() { __y_release_env(env, std::uncaught_exceptions() > uncaught); __y_live_envs.pop_back(); }
+    ~__YEnvReg() { __y_release_env(env, std::uncaught_exceptions() > uncaught && __y_try_depth > 0); __y_live_envs.pop_back(); }
 };
 struct EnvRestorer {
     std::shared_ptr<Env>& current_env;
@@ -1407,7 +1410,7 @@ struct EnvRestorer {
         current_env->parent = previous_env;
         __y_live_envs.push_back(current_env.get());
     }
-    ~EnvRestorer() { __y_release_env(current_env.get(), std::uncaught_exceptions() > uncaught); __y_live_envs.pop_back(); current_env = previous_env; }
+    ~EnvRestorer() { __y_release_env(current_env.get(), std::uncaught_exceptions() > uncaught && __y_try_depth > 0); __y_live_envs.pop_back(); current_env = previous_env; }
 };
 
 // --- Globals & Method Dispatch ---

@@ -3173,7 +3173,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "    bool " + okVar + " = true;\n";
 		output += "    try {\n";
 		if (programHasDelete)
-			output += "    {\n"; // the block's locals die before the pending destructor failure is raised
+			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n    {\n"; // the block's locals die before the pending destructor failure is raised
 		if (!tstmt->catches.empty()) { // let a Warning (and a failing destructor) see this try's catch types
 			std::string types;
 			for (const auto &cb : tstmt->catches)

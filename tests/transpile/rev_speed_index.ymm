@@ -1,0 +1,62 @@
+define function attempt(f): {
+   try: { println(f()) } catch Error as e do: { println(e.message) }
+}
+define function main(): {
+   let l = [10, 20, 30]
+   println(l[0], l[2], l[0 - 1], l[0 - 3])
+   attempt(define lambda function(): { return l[3] })
+   attempt(define lambda function(): { return l[0 - 4] })
+   l[1] = 99
+   l[0 - 1] = 77
+   println(l)
+   try: { l[5] = 1 } catch IndexError as e do: { println(e.message) }
+   try: { l[0 - 9] = 1 } catch IndexError as e do: { println(e.message) }
+   try: { l["a"] = 1 } catch Error as e do: { println(e.message) }
+   l[1] = "str"
+   l[2] = [1, 2]
+   println(l)
+   let typed: list(int) = [1, 2, 3]
+   typed[0] = 5
+   try: { typed[1] = "x" } catch Error as e do: { println(e.message) }
+   try: { typed.append("y") } catch Error as e do: { println(e.message) }
+   typed.append(4)
+   println(typed)
+   let c = [1, 2, 3]
+   let const k = [4, 5]
+   try: { k[0] = 1 } catch Error as e do: { println(e.message) }
+   try: { k.append(1) } catch Error as e do: { println(e.message) }
+   println(k[1])
+   let r = @l[0]
+   r = 1000
+   println(l[0])
+   l.clear()
+   println(r)
+   let d = {"a": 1, 2: "two"}
+   println(d["a"], d[2])
+   d["b"] = 3
+   d["a"] = 11
+   d[5] = 5
+   println(d)
+   try: { println(d["zz"]) } catch KeyError as e do: { println(e.message) }
+   try: { println(d[7]) } catch KeyError as e do: { println(e.message) }
+   let td: dict(string, int) = {"x": 1}
+   td["y"] = 2
+   try: { td["z"] = "s" } catch Error as e do: { println(e.message) }
+   try: { td[3] = 1 } catch Error as e do: { println(e.message) }
+   println(td)
+   let const cd = {"q": 1}
+   try: { cd["q"] = 2 } catch Error as e do: { println(e.message) }
+   println(cd["q"])
+   let s = "hello"
+   println(s[1], s[0 - 1])
+   let t = (1, 2)
+   println(t[1])
+   try: { t[0] = 5 } catch Error as e do: { println(e.message) }
+   let nested = [[1, 2], [3, 4]]
+   nested[1][0] = 9
+   println(nested, nested[0][1])
+   let ll = [1, 2, 3]
+   let i = 1
+   ll[i] = ll[i] + 5
+   println(ll)
+}

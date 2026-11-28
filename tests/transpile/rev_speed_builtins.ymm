@@ -1,0 +1,75 @@
+define function shadow_param(abs): {
+   return abs + 1
+}
+define function shadow_let(): {
+   let total = 0
+   for i in [1, 2, 3] do: {
+      total += abs(0 - i)
+   }
+   let abs = 10
+   return total + abs
+}
+define function use_builtin(x): {
+   return abs(x)
+}
+define function loop_lets(): {
+   let out = []
+   for i in range(3) do: {
+      out.append(string(i))
+   }
+   let string = "local"
+   out.append(string)
+   return out
+}
+define function rebound(n): {
+   let acc = 0
+   for i in range(n) do: {
+      acc += i
+   }
+   return acc
+}
+define function fl(a, b): {
+   let out = []
+   for i in range(a, b) do: { out.append(i) }
+   return out
+}
+define function step(a, b, c): {
+   let out = []
+   for i in range(a, b, c) do: { out.append(i) }
+   return out
+}
+define function skipper(n): {
+   let out = []
+   for i in range(n) do: {
+      out.append(i)
+      if i == 2: { skip 2 }
+   }
+   return out
+}
+define function main(): {
+   println(use_builtin(0 - 4), shadow_param(1), shadow_let(), use_builtin(0 - 5))
+   println(loop_lets())
+   println(rebound(5), rebound(0), rebound(1))
+   println(fl(1, 4), fl(1.5, 4), fl(0 - 2, 2))
+   println(step(0, 10, 3), step(10, 0, 0 - 4), step(0.5, 3, 0.5))
+   println(skipper(6))
+   let big = 9223372036854775807
+   let c = 0
+   try: {
+      for i in range(big - 1, big + 2) do: { c += 1 }
+   } catch Error as e do: { println(e.message) }
+   println(c)
+   try: { for i in range(0, 3, 0) do: { println(i) } } catch ValueError as e do: { println(e.message) }
+   try: { for i in range("a") do: { println(i) } } catch Error as e do: { println(e.message) }
+   try: { for i in range(1, 2, 3, 4) do: { println(i) } } catch Error as e do: { println(e.message) }
+   let n = 3
+   for i in range(n) do: { print(i) }
+   println()
+   for i in range(n, 0, 0 - 1) do: { print(i) }
+   println()
+   let r = range
+   for i in r(2) do: { print(i) }
+   println()
+   let abs2 = abs
+   println(abs2(0 - 1))
+}
