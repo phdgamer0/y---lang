@@ -1,26 +1,26 @@
 warning[W0024 unused-parameter]: parameter 'a' is never read
- --> bugfix3_values_lints.Y:7:1
+ --> bugfix3_values_lints.Y:7:22
   |
 7 | define function trio(a, b, c): {
   |                      ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'b' is never read
- --> bugfix3_values_lints.Y:7:1
+ --> bugfix3_values_lints.Y:7:25
   |
 7 | define function trio(a, b, c): {
   |                         ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'c' is never read
- --> bugfix3_values_lints.Y:7:1
+ --> bugfix3_values_lints.Y:7:28
   |
 7 | define function trio(a, b, c): {
   |                            ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0001 unused-variable]: 'u' is never read
-  --> bugfix3_values_lints.Y:12:4
+  --> bugfix3_values_lints.Y:12:8
    |
 12 |    let u, v: int = 1, 2
    |        ^
@@ -29,7 +29,7 @@ warning[W0001 unused-variable]: 'u' is never read
 12 ~    let _u, v: int = 1, 2
 
 warning[W0001 unused-variable]: 'v' is never read
-  --> bugfix3_values_lints.Y:12:4
+  --> bugfix3_values_lints.Y:12:11
    |
 12 |    let u, v: int = 1, 2
    |           ^

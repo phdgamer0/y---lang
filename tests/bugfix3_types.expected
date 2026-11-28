@@ -1,5 +1,5 @@
 warning[W0001 unused-variable]: 'v' is never read
-  --> bugfix3_types.Y:27:11
+  --> bugfix3_types.Y:27:15
    |
 27 |    try: { let v: Point = Circle() } catch TypeError as e do: { println(e.message) }
    |               ^
@@ -8,7 +8,7 @@ warning[W0001 unused-variable]: 'v' is never read
 27 ~    try: { let _v: Point = Circle() } catch TypeError as e do: { println(e.message) }
 
 warning[W0001 unused-variable]: 'v' is never read
-  --> bugfix3_types.Y:30:11
+  --> bugfix3_types.Y:30:15
    |
 30 |    try: { let v: Point = 5 } catch TypeError as e do: { println(e.message) }
    |               ^
@@ -17,7 +17,7 @@ warning[W0001 unused-variable]: 'v' is never read
 30 ~    try: { let _v: Point = 5 } catch TypeError as e do: { println(e.message) }
 
 warning[W0001 unused-variable]: 'u' is never read
-  --> bugfix3_types.Y:36:11
+  --> bugfix3_types.Y:36:15
    |
 36 |    try: { let u: int = 3.5 } catch TypeError as e do: { println(e.message) }
    |               ^

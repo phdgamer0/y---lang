@@ -40,7 +40,6 @@ struct Linter {
 	};
 	int declSeq = 0;
 	std::vector<std::unordered_map<string, Decl>> scopes;
-	int declSeq = 0;
 
 	Diagnostic &warn(const char *kind, const string &title, int line, int col, const string &help = "", const string &label = "", const string &focus = "") {
 		Diagnostic d;
