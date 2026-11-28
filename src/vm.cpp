@@ -3313,6 +3313,9 @@ void VM::run(Chunk &chunk) {
 							int stackPos = stack.size() - 1 - count + i;
 							Value &stream = stack[stackPos];
 							std::shared_ptr<HeapObject> owner = stream.ref;
+							if ((refMask & (1u << i)) && (stream.type == ValueType::STRING || stream.type == ValueType::RANGE || stream.type == ValueType::SET)) // there is no stored element to write to: the write would be silently lost
+								throw TypeError(std::string("Cannot loop by reference over a ") + typeName(stream.type) + "(): its items are not stored places", line, col)
+									.help("loop without @, or loop over a list");
 							if (stream.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(stream.ref.get());
 								if (stepCount >= (long long)list->elements.size()) {
@@ -3464,7 +3467,10 @@ void VM::run(Chunk &chunk) {
 								col);
 						if (stack[absoluteSlot].type != ValueType::INT)
 							throw InternalError("skip target is not a for-each loop counter", line, col);
-						stack[absoluteSlot].iVal += skipN;
+						if (__builtin_add_overflow(stack[absoluteSlot].iVal, skipN, &stack[absoluteSlot].iVal)) // saturate: a wrapped counter never ends the loop
+							stack[absoluteSlot].iVal = skipN > 0 ? LLONG_MAX - 1 : LLONG_MIN;
+						else if (stack[absoluteSlot].iVal == LLONG_MAX)
+							stack[absoluteSlot].iVal = LLONG_MAX - 1; // the loop's own ++ must not wrap either
 					}
 					DISPATCH();
 				}
