@@ -490,7 +490,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						col);
 			}
 		} else
-			throw NotCallableError("Object is not callable", line, col);
+			throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), line, col);
 		if (nativeObj) {
 			vector<Value> args(stack.end() - argCount, stack.end());
 			stack.erase(stack.end() - argCount, stack.end());
@@ -1025,7 +1025,8 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 // y-- name of a value's type, for error messages
 static std::string opTypeName(const Value &v) {
 	switch (v.type) {
-	case ValueType::INT: case ValueType::BIGINT: return "int()";
+	case ValueType::INT: return "int()";
+	case ValueType::BIGINT: return "bigint()";
 	case ValueType::FLOAT: return "float()";
 	case ValueType::BOOL: return "bool()";
 	case ValueType::STRING: return "string()";
@@ -1083,6 +1084,16 @@ void printWarning(const LangError &w) {
 	if (warningCaught(w))
 		throw w;
 	std::cerr << "\033[1;36m" << w.type << ": " << w.message << "\033[0m\n";
+}
+
+void checkRangeBounds(const Value &a, const Value &b, const Value &c, int line, int col) {
+	for (const Value *v : {&a, &b, &c}) {
+		if (v->type != ValueType::INT && v->type != ValueType::FLOAT && v->type != ValueType::BOOL && v->type != ValueType::BIGINT)
+			throw TypeError("range bounds must be numbers, got " + std::string(typeName(v->type)) + "()", line, col);
+		// doubles hold integers exactly only up to 2**53; beyond it a range would skip values or wrap at INT64_MAX
+		if (v->type == ValueType::BIGINT || (v->type == ValueType::INT && (v->iVal > (1LL << 53) || v->iVal < -(1LL << 53))))
+			throw OverflowError("range bound is too large (limit 2**53)", line, col);
+	}
 }
 
 long long rangeLength(const RangeObject *r) {
@@ -1622,7 +1633,8 @@ Value EvaluateConstBinary(TokenType op, const Value &a0, const Value &b0) {
 	} else if (op == TokenType::OR) {
 		return Value::Bool(a.isTruthy() || b.isTruthy());
 	}
-	throw OperandTypeError("Unsupported operand types for this operator: " + opTypeName(a) + " and " + opTypeName(b));
+	const char *sym = op == TokenType::BITWISE_AND ? "&&" : op == TokenType::BITWISE_OR ? "||" : op == TokenType::BITWISE_XOR ? "^^" : op == TokenType::BITWISE_SHL ? "<<" : op == TokenType::BITWISE_SHR ? ">>" : "this operator";
+	throwOperandError(sym, a, b);
 }
 
 // `catch X` matches X and every error type below it (also used by transpiled code)
@@ -1788,7 +1800,7 @@ Value indexValue(Value base, const Value &index, int line, int col) {
 			if (dict->items.count(index) == 0)
 				throw KeyError(
 					"Key not found: " + valueToString(index), line,
-					0);
+					col);
 			return (dict->items.at(index));
 			break;
 		}

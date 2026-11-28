@@ -2709,7 +2709,7 @@ void VM::run(Chunk &chunk) {
 						} else if (v.type == ValueType::BOOL) {
 							stack.push_back(Value::Int(~(long long)v.bVal)); // a bool is 0/1, as in the binary bitwise operators
 						} else if (v.type == ValueType::BIGINT) {
-							throw std::runtime_error("Bitwise NOT on BigInt is not supported");
+							stack.push_back(EvaluateConstBinary(TokenType::MINUS, Value::Int(-1), v)); // ~v == -1 - v
 						} else {
 							throw TypeError("Bitwise NOT requires an integer", line, col);
 						}
@@ -3500,6 +3500,7 @@ void VM::run(Chunk &chunk) {
 						Value step = pop();
 						Value end = pop();
 						Value start = pop();
+						checkRangeBounds(start, end, step, line, col);
 						bool isFloat = (start.type == ValueType::FLOAT || end.type == ValueType::FLOAT || step.type == ValueType::FLOAT);
 						if (step.asFloat() == 0)
 							throw ValueError("range step must not be zero", line, col);
