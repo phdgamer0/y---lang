@@ -1758,7 +1758,7 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         }
         return __y_method_call(op.name, obj, std::move(args));
     }
-    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         ClassObject *caller = op.owner ? *op.owner : nullptr;
@@ -1858,7 +1858,7 @@ inline void __y_gc_poll() { if (__builtin_expect(gc_alloc_count > __y_gc_thresho
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site) {
     if (__y_has_destructors && gc_alloc_count > __y_gc_threshold) __y_gc_cycles();
     static __YOp anywhere(OpCode::OP_CALL, 2);
-    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     return (site ? *site : anywhere)(Value::List(args), callee);
 }
 
