@@ -11,7 +11,7 @@ Base: `e9e3fc7` (feature-transpiler). Acting on `docs/transpiler-review.md`. Reg
 | 2 | named arguments evaluated in parameter order | fixed | `rev_named_order` |
 | 3 | parameter names emitted raw | fixed | `rev_names`, `rev_names_main` |
 | 4 | `//@envr` text marker and other text passes | fixed | `rev_hostile_text` |
-| 5 | `__y_method_call` leaks `ValueExpr` nodes | fixed | (no output change; ASan-free by construction) |
+| 5 | `__y_method_call` leaks `ValueExpr` nodes | fixed | (no output change; the nodes are on the stack, nothing to free) |
 | 6 | exceptions through native frames | one difference found and fixed (destructor order while unwinding) | `rev_exceptions` |
 | 7 | -O3 against -O0 | no difference in 151 programs (72 of `tests/transpile`, 79 examples and benchmarks) | `scripts/transpile_opt_check.sh` |
 
@@ -183,3 +183,14 @@ missing keys, tuples, strings, nested lists).
 - `delete abs` on a built-in and then calling it raises `NotCallableError: Object is not callable: NoType()` (not a NameError).
   Native behaves the same.
 - `ch08/limit` and `ch14/depth4` recursion limits still differ by one level / by the VM's value-stack limit.
+
+## Final corpus run
+
+`transpile_check.py` over `example programs`, `tests/transpile` and `ylang-book-work/examples/ch*` (-O0, after A, B and C):
+pass 3,817, runtime_diff 2 (`ch08/limit`, `ch14/depth4`, both failing in the reference run too), vm_skip 90, by_nature 4,
+unsupported / cpp_error / native_crash / timeout 0. Compared program by program with `build/round3.json`: no program left `pass`.
+The first run after A and B found three regressions that were fixed: `ch01/p5/n_add4000` and `ch01/p6/ops3900` (4,000-term
+expressions overflowed the 8 MB stack of the transpiler once its frame grew; it now runs on a 512 MB thread stack) and
+`ch01/p7/b06` (an uncaught error: the VM runs the destructors oldest first; newest first now needs an open try block).
+`ch13/random_range` is random output: it passes or fails by chance (listed `by_nature`).
+`bash tests/run.sh build/release/ymm`: 215 passed, 0 failed. `scripts/transpile_opt_check.sh`: 74 same, 0 differ.
