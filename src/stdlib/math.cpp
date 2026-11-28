@@ -63,6 +63,14 @@ void Interpreter::registerMathModules() {
 			}
 			throw TypeError("Expected a number", l, c);
 		};
+		// log2 of a positive BigInt too large for a double: top 53 bits plus the dropped bit count
+		auto bigLog2 = [](const Value &v) -> double {
+			auto *big = static_cast<BigIntObject *>(v.ref.get());
+			long long bits = (long long)(big->chunks.size() - 1) * 32 + (32 - __builtin_clz(big->chunks.back()));
+			Value top = BigIntObject::bit_shr(v, Value::Int(bits - 53));
+			return std::log2((double)top.asInt()) + (double)(bits - 53);
+		};
+		auto hugeBig = [](const Value &v, double d) { return v.type == ValueType::BIGINT && std::isinf(d) && d > 0; };
 		auto defineValue = [&](string name, Value v) {
 			moduleNamespace->staticFields[name] = v;
 			if (symbols.size() == 1 && symbols[0] == "*") {
@@ -89,6 +97,8 @@ void Interpreter::registerMathModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Abs() expects 1 argument (num)", l, c);
 			const Value &v = args[0];
+			if (v.type == ValueType::INT && v.asInt() == LLONG_MIN) // 2**63 does not fit
+				return Value::BigInt(std::vector<uint32_t>{0, 0x80000000u}, false);
 			if (v.type == ValueType::INT)
 				return Value::Int(std::abs(v.asInt()));
 			if (v.type == ValueType::FLOAT)
@@ -112,7 +122,7 @@ void Interpreter::registerMathModules() {
 			double v = std::floor(valueToFloat(args[0], l, c));
 			if (!std::isfinite(v))
 				throw ValueError("Math.Floor() needs a finite number", l, c);
-			return std::fabs(v) < 9.2e18 ? Value::Int((long long)v) : Value::Float(v);
+			return bigFromDouble(v);
 		}, "x:a");
 		define("Ceil", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -123,7 +133,7 @@ void Interpreter::registerMathModules() {
 			double v = std::ceil(valueToFloat(args[0], l, c));
 			if (!std::isfinite(v))
 				throw ValueError("Math.Ceil() needs a finite number", l, c);
-			return std::fabs(v) < 9.2e18 ? Value::Int((long long)v) : Value::Float(v);
+			return bigFromDouble(v);
 		}, "x:a");
 		define("Sqrt", [&](const vector<Value> &args, int l, int c) {
 			if (args.size() != 1)
@@ -131,6 +141,8 @@ void Interpreter::registerMathModules() {
 			double val = valueToFloat(args[0], l, c);
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
+			if (hugeBig(args[0], val))
+				return Value::Float(std::exp2(bigLog2(args[0]) / 2));
 			return Value::Float(std::sqrt(val));
 		}, "x:a");
 		define("Cbrt", [&](const vector<Value> &args, int l, int c) {
@@ -185,8 +197,10 @@ void Interpreter::registerMathModules() {
 			double num = valueToFloat(args[0], l, c);
 			double power = valueToFloat(args[1], l, c);
 			double scale = std::pow(10.0, power);
-			double result = std::round(num / scale) * scale;
+			double result = std::isinf(scale) ? (power > 0 ? 0.0 : num) : std::round(num / scale) * scale;
 			if (power >= 0.0 && (args[0].type == ValueType::INT || args[0].type == ValueType::BIGINT)) {
+				if (std::fabs(result) >= 9.2e18)
+					throw OverflowError("Math.RoundToPower() result does not fit in an int, pass a float", l, c);
 				return Value::Int((long long)result);
 			}
 			return Value::Float(result);
@@ -213,20 +227,20 @@ void Interpreter::registerMathModules() {
 			long long m = args[2].asInt();
 			if (n < 2 || n > 36 || m < 2 || m > 36)
 				throw ValueError("ConvertToBase(): bases must be between 2 and 36", l, c);
-			long long decimalVal = 0;
-			long long power = 1;
-			for (int i = num.length() - 1; i >= 0; i--) {
+			unsigned __int128 decimalVal = 0;
+			for (size_t i = 0; i < num.length(); i++) {
 				int val = CharToVal(num[i]);
 				if (val < 0 || val >= n)
 					throw ValueError("ConvertToBase(): '" + num + "' is not a valid base-" + std::to_string(n) + " number", l, c);
-				decimalVal += val * power;
-				power *= n;
+				if (decimalVal > (~(unsigned __int128)0 - val) / n)
+					throw OverflowError("ConvertToBase(): '" + num + "' is too large (limit 2**128)", l, c);
+				decimalVal = decimalVal * n + val;
 			}
 			if (decimalVal == 0)
 				return Value::String("0");
 			std::string result = "";
 			while (decimalVal > 0) {
-				result += ValToChar(decimalVal % m);
+				result += ValToChar((long long)(decimalVal % m));
 				decimalVal /= m;
 			}
 			std::reverse(result.begin(), result.end());
@@ -306,6 +320,8 @@ void Interpreter::registerMathModules() {
 			double val = valueToFloat(args[0], l, c);
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
+			if (hugeBig(args[0], val))
+				return Value::Float(bigLog2(args[0]) * 0.6931471805599453);
 			return Value::Float(std::log(val));
 		}, "x:a");
 		define("Log2", [&](const vector<Value> &args, int l, int c) {
@@ -314,6 +330,8 @@ void Interpreter::registerMathModules() {
 			double val = valueToFloat(args[0], l, c);
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
+			if (hugeBig(args[0], val))
+				return Value::Float(bigLog2(args[0]));
 			return Value::Float(std::log2(val));
 		}, "x:a");
 		define("Log10", [&](const vector<Value> &args, int l, int c) {
@@ -322,6 +340,8 @@ void Interpreter::registerMathModules() {
 			double val = valueToFloat(args[0], l, c);
 			if (val < 0.0)
 				throw ValueError("argument cannot be negative", l, c);
+			if (hugeBig(args[0], val))
+				return Value::Float(bigLog2(args[0]) * 0.3010299956639812);
 			return Value::Float(std::log10(val));
 		}, "x:a");
 		registerMathExt(define, defineValue); // methods_ext / stdlib/ext.cpp

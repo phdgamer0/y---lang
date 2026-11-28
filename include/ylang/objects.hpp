@@ -429,6 +429,8 @@ struct BigIntObject : HeapObject {
 	static Value bit_shl(const Value &a, const Value &b) {
 		BigIntObject tempA(0);
 		BigIntObject *ba = (a.type == ValueType::BIGINT) ? static_cast<BigIntObject *>(a.ref.get()) : &(tempA = BigIntObject(a.asInt()));
+		if (b.type == ValueType::BIGINT || b.asInt() > (1LL << 24)) // refuse huge results instead of hanging
+			throw std::runtime_error("Integer result too large for <<");
 		return Value::BigInt(std::make_shared<BigIntObject>(*ba << b.asInt()));
 	}
 	static Value bit_shr(const Value &a, const Value &b) {
@@ -455,6 +457,16 @@ struct BigIntObject : HeapObject {
 		return isNegative ? -d : d;
 	}
 };
+// an integral double as an int, or a BigInt beyond 2**63 (exact: a double is mantissa * 2**shift)
+inline Value bigFromDouble(double v) {
+	if (std::fabs(v) < 9.2e18)
+		return Value::Int((long long)v);
+	int e;
+	double m = std::frexp(std::fabs(v), &e);
+	BigIntObject r = BigIntObject((long long)std::ldexp(m, 53)) << (e - 53);
+	r.isNegative = v < 0;
+	return Value::BigInt(std::make_shared<BigIntObject>(r));
+}
 struct ErrorObject : HeapObject {
 	string message;
 	string errType;

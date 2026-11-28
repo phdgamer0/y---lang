@@ -1,0 +1,26 @@
+import Math
+import Os
+import vector from Vector
+import FileStream
+
+define function main(): {
+   println(Math.Abs(-2**63), abs(-2**63))
+   println("[" + Math.ConvertToBase("ffffffffffffffff", 16, 2) + "]")
+   println("[" + Math.ConvertToBase("99999999999999999999", 10, 16) + "]")
+   println(Math.Gcd(-2**63, 0), Math.Lcm(-2**63, 1), Math.Gcd(12, -18), Math.Lcm(4, -6), Math.Lcm(-2**63, 3))
+   println(Math.RoundToPower(1234, 400), Math.RoundToPower(1234, 2))
+   try: { println(Math.RoundToPower(2**70, 3)) } catch OverflowError as e do: { println(e.message) }
+   println(Math.Floor(1e19), Math.Ceil(-1e19), Math.Trunc(1e19), Math.Floor(2.5), Math.Trunc(2**70))
+   println(Math.Log(2**2000), Math.Sqrt(2**2000), Math.Log2(2**2000))
+   let v = vector(1, 2)
+   try: { v[0] = "a" } catch TypeError as e do: { println(e.message) }
+   let s = "abc"
+   try: { s[1] = 5 } catch TypeError as e do: { println(e.message) }
+   s[1] = "X"
+   println(s, v)
+   try: { Os.Rename("/nonexistent", "/tmp/zz") } catch FileNotFoundError as e do: { println(e.message) }
+   try: { Os.Copy("/nonexistent", "/tmp/zz") } catch FileNotFoundError as e do: { println(e.message) }
+   let f = FileStream.Open("bugfix5_runtime_stdlib.ymm")
+   try: { println(f.Nope) } catch AttributeError as e do: { println(e.message) }
+   f.Close()
+}

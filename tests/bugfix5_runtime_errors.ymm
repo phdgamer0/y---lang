@@ -1,0 +1,10 @@
+define function main(): {
+   try: { println(1 << 10000000000) } catch MemoryError as e do: { println(e.message) }
+   try: { println(bigint(1) << 100000000000) } catch MemoryError as e do: { println(e.message) }
+   println(1 << 100)
+   try: { throw ValueError(message="x", code=3) } catch ValueError as e do: { println(e.message, e.code) }
+   try: { throw ValueError("x", foo=3) } catch ArgumentError as e do: { println(e.message) }
+   println(ValueError(code=3).code, "[" + ValueError(code=3).message + "]")
+   let xs = [1]
+   try: { xs.__delete__() } catch ArgumentError as e do: { println(e.message) }
+}

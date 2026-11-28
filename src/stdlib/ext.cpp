@@ -214,13 +214,28 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 			throw TypeError(string(fn) + "() needs an int for '" + what + "', got " + nativeTypeName(v), l, c);
 		return v.iVal;
 	};
-	define("Gcd", [=](Args a, int l, int c) { return Value::Int(gcdLL(intArg(a[0], "Math.Gcd", "a", l, c), intArg(a[1], "Math.Gcd", "b", l, c))); }, "a:a, b:a");
+	// |x| as a value: 2**63 needs a BigInt
+	auto fromU = [](unsigned long long u) -> Value {
+		if (u <= (unsigned long long)LLONG_MAX)
+			return Value::Int((long long)u);
+		return Value::BigInt(std::vector<uint32_t>{(uint32_t)u, (uint32_t)(u >> 32)}, false);
+	};
+	auto absU = [](long long x) -> unsigned long long { return x < 0 ? 0ULL - (unsigned long long)x : (unsigned long long)x; };
+	auto gcdU = [](unsigned long long x, unsigned long long y) {
+		while (y) {
+			unsigned long long t = x % y;
+			x = y;
+			y = t;
+		}
+		return x;
+	};
+	define("Gcd", [=](Args a, int l, int c) { return fromU(gcdU(absU(intArg(a[0], "Math.Gcd", "a", l, c)), absU(intArg(a[1], "Math.Gcd", "b", l, c)))); }, "a:a, b:a");
 	define("Lcm", [=](Args a, int l, int c) {
 		long long x = intArg(a[0], "Math.Lcm", "a", l, c), y = intArg(a[1], "Math.Lcm", "b", l, c);
 		if (!x || !y)
 			return Value::Int(0);
-		Value r = numMul(Value::Int(x / gcdLL(x, y)), Value::Int(y));
-		return r.type == ValueType::INT ? Value::Int(r.iVal < 0 ? -r.iVal : r.iVal) : r;
+		unsigned long long ux = absU(x), uy = absU(y);
+		return numMul(fromU(ux / gcdU(ux, uy)), fromU(uy));
 	}, "a:a, b:a");
 	define("Factorial", [=](Args a, int l, int c) {
 		long long n = intArg(a[0], "Math.Factorial", "n", l, c);
@@ -239,12 +254,12 @@ void registerMathExt(const std::function<void(string, NativeFunc, const char *)>
 	define("Exp", [](Args a, int, int) { return Value::Float(std::exp(a[0].asFloat())); }, "x:n");
 	define("Sign", [](Args a, int, int) { double v = a[0].asFloat(); return Value::Int(v > 0 ? 1 : v < 0 ? -1 : 0); }, "x:n");
 	define("Trunc", [](Args a, int l, int c) {
-		if (a[0].type == ValueType::INT)
+		if (a[0].type == ValueType::INT || a[0].type == ValueType::BIGINT)
 			return a[0];
 		double v = a[0].fVal;
 		if (!std::isfinite(v))
 			throw ValueError("Math.Trunc() needs a finite number", l, c);
-		return std::fabs(v) < 9.2e18 ? Value::Int((long long)std::trunc(v)) : Value::Float(std::trunc(v));
+		return bigFromDouble(std::trunc(v));
 	}, "x:n");
 	define("Fib", [=](Args a, int l, int c) {
 		long long n = intArg(a[0], "Math.Fib", "n", l, c);

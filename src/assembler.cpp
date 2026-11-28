@@ -397,6 +397,8 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 		double d = std::strtod(s.c_str(), &end);
 		if (s.empty() || *end)
 			throw std::runtime_error("bad FLOAT constant '" + s + "' in .yb file");
+		if (std::isinf(d) && s.find_first_of("iI") == std::string::npos) // a source literal that overflows is an error too
+			throw std::runtime_error("FLOAT constant '" + s + "' is out of range in .yb file");
 		return Value::Float(d);
 	}
 	if (tag == "BOOL") {
@@ -486,10 +488,14 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 		if (inConst) {
 			size_t colon = line.find(':');
 			if (colon == std::string::npos)
-				continue;
+				throw std::runtime_error("bad constant line in .yb file (needs 'index : value'): " + line);
+			if (trim(line.substr(0, colon)) != std::to_string(chunk->constants.size()))
+				throw std::runtime_error("constant label '" + trim(line.substr(0, colon)) + "' should be " + std::to_string(chunk->constants.size()) + " in .yb file: " + line);
 			auto t = tokens(line.substr(colon + 1));
 			size_t k = 0;
 			chunk->constants.push_back(readConst(t, k, funcs));
+			if (k != t.size())
+				throw std::runtime_error("extra text after the constant in .yb file: " + line);
 			Chunk::markLiteral(chunk->constants.back());
 		} else if (inCode) {
 			// "addr MNEMONIC b1 b2 ... @line": every number after the mnemonic is one operand byte
@@ -598,16 +604,25 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 				if (line.empty())
 					continue;
 
+				// the number after a directive, and nothing else on the line
+				auto directiveInt = [&](size_t skip, long long lo, long long hi) -> int {
+					std::stringstream ds(line.substr(skip));
+					long long v;
+					std::string extra;
+					if (!(ds >> v) || (ds >> extra) || v < lo || v > hi)
+						throw std::runtime_error("bad directive in .yb file (expected one number from " + std::to_string(lo) + " to " + std::to_string(hi) + "): " + line);
+					return (int)v;
+				};
 				if (line.substr(0, 5) == ".name") {
 					std::string n = line.substr(5);
+					if (trim(n).empty())
+						throw std::runtime_error("'.name' has no value in .yb file");
 					n.erase(0, n.find_first_not_of(" \t\""));
 					if (!n.empty() && n.back() == '"')
 						n.pop_back();
 					f->name = unescapeString(n);
 				} else if (line.substr(0, 7) == ".params") {
-					int pCount;
-					std::stringstream pss(line.substr(7));
-					pss >> pCount;
+					int pCount = directiveInt(7, 0, 1000);
 					for (int i = 0; i < pCount; i++) {
 						if (!std::getline(is, line))
 							throw std::runtime_error("wrong number of parameters in .yb file (unexpected end of file)");
@@ -616,6 +631,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						ParamSpec p;
 						std::string n;
 						argss >> n;
+						if (n.size() < 2 || n[0] != '"' || n.back() != '"')
+							throw std::runtime_error("a parameter name in a .yb file needs quotes: " + line);
 						n.erase(0, n.find_first_not_of(" \t\""));
 						if (!n.empty() && n.back() == '"')
 							n.pop_back();
@@ -623,7 +640,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						int m, t;
 						bool ic, iv, ik;
 						argss >> m >> t >> ic >> iv >> ik;
-						if (argss.fail() || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::INSTANCE)
+						std::string rest;
+						if (argss.fail() || (argss >> rest) || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::INSTANCE)
 							throw std::runtime_error("bad parameter line in .yb file: " + line);
 						p.mode = static_cast<CopyMode>(m);
 						p.type = static_cast<ValueType>(t);
@@ -641,30 +659,20 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						p.defaultChunk = loadChunkAssembly(is, funcs);
 						f->params.push_back(p);
 					}
-				} else if (line.rfind(".returnSpec ", 0) == 0) {
+				} else if (line.rfind(".returnSpec", 0) == 0) {
+					if (trim(line.substr(11)).empty())
+						throw std::runtime_error("'.returnSpec' has no value in .yb file");
 					f->returnSpec = parseSpecLine(line.substr(12));
 				} else if (line.substr(0, 11) == ".returnType") {
-					int v;
-					std::stringstream pss(line.substr(11));
-					if (!(pss >> v) || v < 0 || v > (int)ValueType::INSTANCE)
-						throw std::runtime_error("bad .returnType in .yb file: " + line);
-					f->returnType = static_cast<ValueType>(v);
+					f->returnType = static_cast<ValueType>(directiveInt(11, 0, (int)ValueType::INSTANCE));
 				} else if (line.substr(0, 13) == ".returnsConst") {
-					int v;
-					std::stringstream pss(line.substr(13));
-					pss >> v;
-					f->returnsConst = v;
+					f->returnsConst = directiveInt(13, 0, 1);
 				} else if (line.substr(0, 11) == ".returnsRef") {
-					f->returnsRef = std::stoi(line.substr(11));
+					f->returnsRef = directiveInt(11, 0, 1);
 				} else if (line.substr(0, 9) == ".isCached") {
-					int v;
-					std::stringstream pss(line.substr(9));
-					pss >> v;
-					f->isCached = v;
+					f->isCached = directiveInt(9, 0, 1);
 				} else if (line.substr(0, 10) == ".retChunks") {
-					int v;
-					std::stringstream pss(line.substr(10));
-					pss >> v;
+					int v = directiveInt(10, 0, 1000);
 					for (int i = 0; i < v; i++) {
 						if (!std::getline(is, line)) // .retchunk
 							throw std::runtime_error("wrong number of .retChunks in .yb file (unexpected end of file)");
@@ -673,7 +681,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 				} else if (line.substr(0, 5) == ".body") {
 					f->chunk = loadChunkAssembly(is, funcs);
 					break;
-				}
+				} else
+					throw std::runtime_error("unknown directive in a function header in .yb file: " + line);
 			}
 		} else if (line == ".main") {
 			mainChunk = loadChunkAssembly(is, funcs);
