@@ -1,0 +1,37 @@
+// y-- syntax colours for the book: registers a `ymm` language with mdBook's highlight.js (10.x)
+(function () {
+	if (!window.hljs) return;
+	hljs.registerLanguage('ymm', function (hljs) {
+		var KEYWORDS = {
+			keyword: 'let define function return if elif else for while do then break continue skip delete and or not xor ' +
+				'nand nor nxor cached lambda omit is in const try catch throw finally assert switch case default import ' +
+				'from as class inherits',
+			literal: 'true false NoType',
+			built_in: 'int float string bool list dict set tuple vector bigint self super print println input range length type'
+		};
+		var NUMBER = { className: 'number', begin: '\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?)\\b', relevance: 0 };
+		var SUBST = { className: 'subst', begin: '\\{', end: '\\}', keywords: KEYWORDS, contains: [] };
+		var STRING = { className: 'string', variants: [{ begin: '"', end: '"' }, { begin: "'", end: "'" }], contains: [hljs.BACKSLASH_ESCAPE] };
+		var FSTRING = { className: 'string', variants: [{ begin: '[fF]"', end: '"' }, { begin: "[fF]'", end: "'" }], contains: [hljs.BACKSLASH_ESCAPE, SUBST] };
+		SUBST.contains = [STRING, NUMBER];
+		return {
+			name: 'y--',
+			keywords: KEYWORDS,
+			contains: [
+				hljs.COMMENT('~', '$'),
+				hljs.COMMENT('`', '`'),
+				{ className: 'meta', begin: '#(public|private|protected):' },
+				FSTRING, STRING, NUMBER,
+				{ className: 'function', beginKeywords: 'function', end: '[(:]', excludeEnd: true, contains: [{ className: 'title', begin: '[A-Za-z_]\\w*' }] },
+				{ className: 'class', beginKeywords: 'class', end: '[:{]', excludeEnd: true, keywords: 'class inherits', contains: [{ className: 'title', begin: '(?!inherits\\b)[A-Za-z_]\\w*' }] },
+				{ className: 'title', begin: '\\b__\\w+__\\b' }
+			]
+		};
+	});
+	var blocks = document.querySelectorAll('code.language-ymm');
+	for (var i = 0; i < blocks.length; i++) {
+		blocks[i].textContent = blocks[i].textContent; // drop spans from the first, language-less pass
+		blocks[i].classList.remove('hljs');
+		hljs.highlightBlock(blocks[i]);
+	}
+})();

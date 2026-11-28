@@ -9,6 +9,7 @@ build-dir = "../docs/book"
 [output.html]
 git-repository-url = "https://github.com/phdgamer0/y---lang"
 no-section-label = true
+additional-js = ["ymm-highlight.js"]
 
 # one page with the whole book is the 2.5 MB problem again
 [output.html.print]
