@@ -1,0 +1,12 @@
+define function main(): {
+   let items = [10, 20, 30]
+   try: {
+      println(items[7])
+   } catch IndexError as e do: {
+      println("message:", e.message)
+      println("code:   ", e.code)
+      println("line:   ", e.line)
+      println("column: ", e.col)
+   }
+   println("the program carries on")
+}

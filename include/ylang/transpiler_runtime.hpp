@@ -1171,7 +1171,7 @@ inline std::vector<Value> __y_to_vector(const Value& val) {
 inline Value __y_obj_index(const Value& base, const Value& index); // objects: __at__ (see "Classes and objects")
 inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val); // objects: __put__
 // base[index] as OP_GET_INDEX: an element of a const value is const
-inline Value __y_get_index(const Value& base0, const Value& index) {
+inline Value __y_get_index(const Value& base0, const Value& index, int line = 0, int col = 0) {
     if (base0.type == ValueType::LIST && index.type == ValueType::INT) {
         const auto &el = static_cast<ListObject *>(base0.ref.get())->elements;
         long long k = index.iVal < 0 ? index.iVal + (long long)el.size() : index.iVal;
@@ -1198,11 +1198,11 @@ inline Value __y_get_index(const Value& base0, const Value& index) {
         base = *base.get_ptr_safe();
     }
     if (base.type == ValueType::INSTANCE) return __y_obj_index(base, index);
-    Value r = indexValue(base, index, 0, 0);
+    Value r = indexValue(base, index, line, col);
     if (baseConst) r.isConst = true;
     return r;
 }
-inline Value __y_get_index(const Value& base, long long idx) { return __y_get_index(base, Value::Int(idx)); }
+inline Value __y_get_index(const Value& base, long long idx, int line = 0, int col = 0) { return __y_get_index(base, Value::Int(idx), line, col); }
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
     Value v;
     v.type = ValueType::SLICE;

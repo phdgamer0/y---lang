@@ -1931,7 +1931,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		auto idx = static_cast<IndexExpr *>(e);
 		string baseStr = "__y_val(" + transpileExpr(idx->base) + ")";
 		string idxStr = operand(idx->index);
-		return "__y_get_index(" + baseStr + ", " + idxStr + ")";
+		return "__y_get_index(" + baseStr + ", " + idxStr + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
 	}
 	case ExprType::LIST: {
 		auto lst = static_cast<ListExpr *>(e);
