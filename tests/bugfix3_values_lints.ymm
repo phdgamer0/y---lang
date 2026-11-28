@@ -1,0 +1,21 @@
+import vector from Vector
+
+define function combine(_a: int(), _b: int()): { return 1 }
+define function combine(_a: int(), _b): { return 2 }
+define function combine(_a): { return 3 }
+
+define function trio(a, b, c): {
+   return 1
+}
+
+define function main(): {
+   let u, v: int = 1, 2
+   u = 3
+   v = 4
+   let l = [1, 2, 3]
+   let r = l.reverse(false)
+   let s = "ab"
+   let t = s.upper(false)
+   println(vector(1, 2), r, t, trio(1, 2, 3), 1..1)
+   println(combine())
+}
