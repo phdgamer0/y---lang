@@ -506,6 +506,11 @@ struct ErrorObject : HeapObject {
 			col(c) {}
 	string toString() const { return errType + ": " + message; }
 };
+// bumped whenever any class changes shape (method/field declared or replaced, MRO recomputed, class freed):
+// per-site attribute caches remember the epoch they were filled in and are dead once it moves
+inline uint64_t g_classEpoch = 1;
+// a Value::ref that points at an object owned elsewhere (a class): no control block, no refcount
+inline std::shared_ptr<HeapObject> borrowRef(HeapObject *p) { return std::shared_ptr<HeapObject>(std::shared_ptr<void>(), p); }
 struct ClassObject : HeapObject {
 	string name;
 	vector<Value> parents;
@@ -543,6 +548,7 @@ struct ClassObject : HeapObject {
 		auto b_ = std::move(staticFields);
 		auto c_ = std::move(methods);
 		mro.clear();
+		g_classEpoch++;
 	}
 };
 struct InstanceObject;
@@ -1530,6 +1536,20 @@ struct Chunk {
 		struct Env *env = nullptr;
 	};
 	vector<GlobalSlot> globalCache; // OP_GET_VAR: the Var each name constant resolved to
+	// OP_GET_PROPERTY / OP_SET_PROPERTY / OP_INVOKE: per name constant, what the last lookup decided for one
+	// (class, calling class); valid only while epoch == g_classEpoch
+	struct AttrSlot {
+		ClassObject *cls = nullptr, *caller = nullptr;
+		uint64_t epoch = 0;
+		ClassObject *owner = nullptr;
+		ClassObject::MethodInfo *method = nullptr;
+		uint8_t flags = 0; // set: fieldFlagsOf
+		bool hasSpec = false; // set: a declared collection/union type applies
+	};
+	struct AttrCache {
+		AttrSlot get, set, invoke;
+	};
+	vector<AttrCache> attrCache;
 	vector<int> lines;
 	vector<int> columns;
 	void write(uint8_t byte, int line, int col) {

@@ -722,6 +722,7 @@ Value BigIntObject::pow(Value a, Value b) {
 	}
 
 bool ClassObject::computeMRO() {
+		g_classEpoch++;
 		mro.clear();
 		mro.push_back(this);
 		std::vector<std::vector<ClassObject *>> lists;

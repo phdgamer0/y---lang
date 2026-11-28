@@ -367,6 +367,13 @@ void VM::run(Chunk &chunk) {
 			return callerCls == decl;
 		return std::find(callerCls->mro.begin(), callerCls->mro.end(), decl) != callerCls->mro.end();
 	};
+	// the per-name-constant cache entry of the running chunk (lazily sized)
+	auto attrCacheOf = [&](uint8_t nameIdx) -> Chunk::AttrCache & {
+		auto &ac = currentChunk->attrCache;
+		if (ac.size() < currentChunk->constants.size())
+			ac.resize(currentChunk->constants.size());
+		return ac[nameIdx];
+	};
 	auto checkFieldAccess = [&](ClassObject *targetClass, const string &name, int line, int col) {
 		ClassObject *first = nullptr;
 		for (auto *decl : targetClass->mro) {
@@ -715,6 +722,7 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
+						g_classEpoch++; // inline attribute caches of every site are stale now
 						if (isReflectionName(func->name) || func->name == "__super__")
 							throw NameError("'" + func->name + "' is a reserved name (it reads the class's reflection property) and cannot be a method of '" + cls->name + "'", line, col);
 						if (cls->methods.count(func->name) && cls->methods[func->name].func.type != ValueType::NATIVE_FUNCTION) { // same parameter list twice: say so now, not at the first call
@@ -766,7 +774,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_GET_PROPERTY) : {
 					{
 						uint8_t nameIdx = *ip++;
-						string name = currentChunk->constants[nameIdx].asString();
+						const string &name = currentChunk->constants[nameIdx].asString();
 						Value obj = pop();
 						// a property read off a const object is const too (same frame: not a getter call)
 						const bool objConst = isConstView(obj);
@@ -811,7 +819,7 @@ void VM::run(Chunk &chunk) {
 								DISPATCH();
 							}
 						}
-						if (!userDefined && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
+						if (!userDefined && name[0] == '_' && (name == "__mro__" || name == "__var_count__" || name == "__var_names__" ||
 							 name == "__function_count__" || name == "__var_reverse_pairs__" ||
 							 name == "__all_count__" || name == "__all_names__" || name == "__var_values__" || name == "__var_pairs__")) {
 							ClassObject *cls = nullptr;
@@ -932,9 +940,19 @@ void VM::run(Chunk &chunk) {
 							if (obj.type == ValueType::INSTANCE) {
 								auto *instance =
 									static_cast<InstanceObject *>(obj.ref.get());
-								checkFieldAccess(instance->klass, name, line, col);
-								if (instance->fields.count(name))
-									stack.push_back(instance->fields[name]);
+								{
+									auto &slot = attrCacheOf(nameIdx).get;
+									ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+									if (slot.cls != instance->klass || slot.epoch != g_classEpoch || slot.caller != callerCls) {
+										checkFieldAccess(instance->klass, name, line, col); // throws: nothing is cached
+										slot.cls = instance->klass;
+										slot.caller = callerCls;
+										slot.epoch = g_classEpoch;
+									}
+								}
+								auto fieldIt = instance->fields.find(name);
+								if (fieldIt != instance->fields.end())
+									stack.push_back(fieldIt->second);
 								else {
 									ClassObject *cls = instance->klass;
 									bool found = false;
@@ -1103,7 +1121,7 @@ void VM::run(Chunk &chunk) {
 				OP(OP_SET_PROPERTY) : {
 					{
 						uint8_t nameIdx = *ip++;
-						string name = currentChunk->constants[nameIdx].asString();
+						const string &name = currentChunk->constants[nameIdx].asString();
 						uint8_t accessByte = *ip++;
 						// low 2 bits: access; 4 const, 8 `:=` / typed; 16: a `let` declaration (else a plain assignment)
 						AccessLevel access = (AccessLevel)(accessByte & 3);
@@ -1126,19 +1144,50 @@ void VM::run(Chunk &chunk) {
 								lifeline = obj.ref;
 						}
 						if (obj.type == ValueType::INSTANCE) {
+							do { // (break: the cached fast store below)
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
 							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
 								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + instance->klass->name + "'", line, col);
-							checkFieldAccess(instance->klass, name, line, col);
+							auto &slot = attrCacheOf(nameIdx).set;
+							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							const bool cached = slot.cls == instance->klass && slot.epoch == g_classEpoch && slot.caller == callerCls;
+							if (!cached)
+								checkFieldAccess(instance->klass, name, line, col);
+							if (!isDecl && cached && slot.flags == 0 && !slot.hasSpec && !(accessByte & 8) && val.type != ValueType::REFERENCE) {
+								// plain store over an existing field of the same type: no const, lock or declared-type rule can fire
+								auto old = instance->fields.find(name);
+								if (old != instance->fields.end() && old->second.type == val.type) {
+									val.isLocked = old->second.isLocked;
+									old->second = val;
+									break;
+								}
+							}
+							if (!isDecl && !cached) {
+								slot.cls = instance->klass;
+								slot.caller = callerCls;
+								slot.epoch = g_classEpoch;
+								slot.flags = fieldFlagsOf(instance->klass, name);
+								slot.hasSpec = fieldSpecOf(instance->klass, name) != nullptr;
+							}
 							if (isDecl) { // the declaring class fixes access, const and lock; later assignments never change them
 								ClassObject *declCls = frame->function && frame->function->owner ? frame->function->owner : instance->klass;
-								if (!declCls->fieldAccess.count(name)) // access is fixed by the first declaration; a later untagged `let self.x` keeps it
+								if (!declCls->fieldAccess.count(name)) { // access is fixed by the first declaration; a later untagged `let self.x` keeps it
 									declCls->fieldAccess[name] = access;
-								declCls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
-								if (auto sp = declSpec(name))
+									g_classEpoch++;
+								}
+								{
+									uint8_t newFlags = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
+									auto fl = declCls->fieldFlags.find(name);
+									if (fl == declCls->fieldFlags.end() || fl->second != newFlags) {
+										declCls->fieldFlags[name] = newFlags;
+										g_classEpoch++;
+									}
+								}
+								if (auto sp = declSpec(name)) {
 									declCls->fieldSpecs[name] = sp;
-								else
-									declCls->fieldSpecs.erase(name);
+									g_classEpoch++;
+								} else if (declCls->fieldSpecs.erase(name))
+									g_classEpoch++;
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))
@@ -1156,6 +1205,7 @@ void VM::run(Chunk &chunk) {
 							if (val.type == ValueType::REFERENCE)
 								checkRefLoop(val, &instance->fields[name], line, col);
 							instance->fields[name] = val;
+							} while (false);
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
 							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
@@ -1163,6 +1213,8 @@ void VM::run(Chunk &chunk) {
 							auto old = cls->staticFields.find(name);
 							if (old != cls->staticFields.end() && old->second.isConst)
 								throw ConstError("Cannot assign to const field '" + cls->name + "." + name + "'", line, col);
+							if (isDecl || old == cls->staticFields.end())
+								g_classEpoch++;
 							if (isDecl) {
 								cls->fieldAccess[name] = access;
 								cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
@@ -1280,6 +1332,7 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						if (cls->staticFields.count(name))
 							throw NameError("'" + name + "' is declared twice in class '" + cls->name + "'", line, col).help("remove one declaration, or give them different names");
+						g_classEpoch++;
 						cls->fieldAccess[name] = access;
 						if (accessByte & 12)
 							cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
@@ -3993,7 +4046,7 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t nameIdx = *ip++;
 						uint8_t argCount = *ip++;
-						string methodName = currentChunk->constants[nameIdx].asString();
+						const string &methodName = currentChunk->constants[nameIdx].asString();
 						Value receiver = stack[stack.size() - 1 - argCount];
 						bool shouldDispatch = false;
 
@@ -4035,8 +4088,9 @@ void VM::run(Chunk &chunk) {
 
 							if (receiver.type == ValueType::INSTANCE) {
 								auto *inst = static_cast<InstanceObject *>(receiver.ref.get());
-								if (inst->fields.count(methodName)) {
-									Value dynamicMethod = inst->fields[methodName];
+								auto dynIt = inst->fields.empty() ? inst->fields.end() : inst->fields.find(methodName);
+								if (dynIt != inst->fields.end()) {
+									Value dynamicMethod = dynIt->second;
 									{
 										Value shown = dynamicMethod.type == ValueType::REFERENCE && dynamicMethod.get_ptr_safe() ? *dynamicMethod.get_ptr_safe() : dynamicMethod;
 										switch (shown.type) {
@@ -4058,12 +4112,22 @@ void VM::run(Chunk &chunk) {
 								}
 							}
 
+							auto &slot = attrCacheOf(nameIdx).invoke;
+							ClassObject *callerCls = frame->function ? frame->function->owner : nullptr;
+							bool siteHit = false;
 							if (!shouldDispatch) {
-								for (auto *ancestor : startClass->mro) {
-									if (ancestor->methods.count(methodName)) {
-										methodOwner = ancestor;
-										methodInfo = &ancestor->methods[methodName];
-										break;
+								if (slot.cls == startClass && slot.epoch == g_classEpoch && slot.caller == callerCls) {
+									methodOwner = slot.owner; // found and access-checked in this state of the classes
+									methodInfo = slot.method;
+									siteHit = true;
+								} else {
+									for (auto *ancestor : startClass->mro) {
+										auto mit = ancestor->methods.find(methodName);
+										if (mit != ancestor->methods.end()) {
+											methodOwner = ancestor;
+											methodInfo = &mit->second;
+											break;
+										}
 									}
 								}
 
@@ -4094,28 +4158,30 @@ void VM::run(Chunk &chunk) {
 								}
 
 								if (!shouldDispatch) {
-									if (methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
+									if (!siteHit && methodInfo->access != AccessLevel::PUBLIC && !memberAllowed(methodInfo->access, methodOwner)) {
 										bool priv = methodInfo->access == AccessLevel::PRIVATE;
 										throw AccessError("Cannot access " + string(priv ? "private" : "protected") + " method '" + methodName + "' of '" + methodOwner->name + "'", line, col)
 											.help(priv ? "a private method can only be called by methods of '" + methodOwner->name + "'"
 														  : "a protected method can only be called by '" + methodOwner->name + "' and its subclasses");
 									}
 
+									if (!siteHit) {
+										slot.cls = startClass;
+										slot.caller = callerCls;
+										slot.epoch = g_classEpoch;
+										slot.owner = methodOwner;
+										slot.method = methodInfo;
+									}
 									methodToCall = methodInfo->func;
 									objVal.type = ValueType::CLASS;
 									// a native method sees the class it was called on (Color.names() lists Color, not Enum)
 									// obj: the class the call was made on (the instance's real class for super())
 									ClassObject *objClass = receiver.type == ValueType::SUPER ? static_cast<SuperObject *>(receiver.ref.get())->objClass : startClass;
-									objVal.ref = std::shared_ptr<HeapObject>(objClass, [](HeapObject *) {});
+									objVal.ref = borrowRef(objClass);
 
-									vector<Value> args(argCount);
-									for (int i = argCount - 1; i >= 0; i--)
-										args[i] = pop();
-									pop();
-									stack.push_back(selfVal);
-									stack.push_back(objVal);
-									for (const auto &v : args)
-										stack.push_back(v);
+									// [receiver, args...] becomes [self, obj, args...] in place
+									stack[stack.size() - 1 - argCount] = selfVal;
+									stack.insert(stack.end() - argCount, objVal);
 
 									callSynced(methodToCall, argCount + 2, line, col);
 									shouldDispatch = true;
