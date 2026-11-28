@@ -536,6 +536,17 @@ void VM::run(Chunk &chunk) {
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
 	};
+	// `__ref__` returning the object itself gives no new target: fall back to a plain reference so `@` still writes through
+	auto invokeRefHook = [&](Value *ptr, int line, int col) -> bool {
+		Value self = *ptr;
+		if (!invokeUnaryDunder(self, "__ref__", line, col))
+			return false;
+		if (stack.back().type == self.type && self.ref && stack.back().ref == self.ref) {
+			stack.pop_back();
+			return false;
+		}
+		return true;
+	};
 	// SET_LOCAL's general case: references, const and locked checks (the value stays on the stack)
 	auto storeLocal = [&](Value &slotVal) {
 		Value newVal = stack.back();
@@ -1761,7 +1772,7 @@ void VM::run(Chunk &chunk) {
 						uint8_t slot = *ip++;
 						size_t idx = frame->basePointer + slot;
 						Value *ptr = &stack[idx];
-						if (!invokeUnaryDunder(*ptr, "__ref__", line, col)) {
+						if (!invokeRefHook(ptr, line, col)) {
 							if (ptr->type == ValueType::REFERENCE) {
 								stack.push_back(*ptr); // already a reference: pass it on
 							} else {
@@ -1787,7 +1798,7 @@ void VM::run(Chunk &chunk) {
 							throw undefinedName(name, globals.get(), line, col);
 						Var &v = globals->lookup(name);
 						Value *ptr = v.alias ? v.alias : &v.value;
-						if (!invokeUnaryDunder(*ptr, "__ref__", line, col)) {
+						if (!invokeRefHook(ptr, line, col)) {
 							stack.push_back(Value::FromExisting(std::make_shared<VarRefObject>(globals, name), ValueType::REFERENCE));
 						}
 					}
@@ -1879,8 +1890,10 @@ void VM::run(Chunk &chunk) {
 							} catch (const std::runtime_error &e) {
 								throwOpError(e, line, col);
 							}
-							if (target->isLocked && r.type != target->type)
+							if ((target->isLocked || stack[idx].isLocked) && r.type != target->type) // a typed `@x: int` parameter pins the target too
 								throw TypeError(r.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(target->type) + ", got " + typeSpecName(r.type), line, col);
+							if (r.type != target->type && stack[idx].type == ValueType::REFERENCE && stack[idx].ref) // `for @v in typed_list`, `let r = @xs[0]`: the element type applies
+								static_cast<RefObject *>(stack[idx].ref.get())->checkStore(r, line, col);
 							bool c = target->isConst, l = target->isLocked;
 							*target = r;
 							target->isConst = c;
@@ -3957,8 +3970,12 @@ void VM::run(Chunk &chunk) {
 							throw TypeError("Increment/Decrement requires numeric property", line, col);
 						}
 
+						if (newVal.type != oldVal.type)
+							checkElementWrite(obj, newVal, line, col); // an int that grows into a BigInt must still fit list[int]
 						if (obj.type == ValueType::DICT) {
 							auto *dictObj = static_cast<DictObject *>(obj.ref.get());
+							if (newVal.type != oldVal.type)
+								checkDictWrite(obj, index, newVal, line, col);
 							dictObj->items[index] = newVal;
 						} else if (obj.type == ValueType::LIST) {
 							auto *listObj = static_cast<ListObject *>(obj.ref.get());

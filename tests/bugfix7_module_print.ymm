@@ -1,0 +1,8 @@
+~ printing a module shows its current variable values
+import "bugfix7_module_lib.ymm"
+define function main(): {
+   bugfix7_module_lib.add(1)
+   bugfix7_module_lib.add(2)
+   println(bugfix7_module_lib.total)
+   println(string(bugfix7_module_lib).contains("\"total\" : 3"))
+}

@@ -31,6 +31,32 @@ Value numAdd(const Value &a, const Value &b) {
 	}
 	return BigIntObject::add(a, b);
 }
+Value roundIntDigits(const Value &v, long long k) {
+	string s = valueToString(v);
+	bool neg = s[0] == '-';
+	string d = neg ? s.substr(1) : s;
+	string out;
+	if ((size_t)std::min<long long>(k, 1000000) <= d.size()) {
+		size_t keep = d.size() - (size_t)k;
+		string head = keep ? d.substr(0, keep) : "0";
+		if (d[keep] >= '5') { // the first dropped digit decides: 5 or more rounds away from zero
+			int i = (int)head.size() - 1;
+			while (i >= 0 && head[i] == '9')
+				head[i--] = '0';
+			if (i >= 0)
+				head[i]++;
+			else
+				head.insert(head.begin(), '1');
+		}
+		out = head == "0" ? "0" : head + string((size_t)k, '0');
+	} else
+		out = "0";
+	if (neg && out != "0")
+		out = "-" + out;
+	if (out.size() <= 18)
+		return Value::Int(std::stoll(out));
+	return Value::BigInt(out);
+}
 Value numSub(const Value &a, const Value &b) {
 	if (a.type == ValueType::FLOAT || b.type == ValueType::FLOAT)
 		return Value::Float(a.asFloat() - b.asFloat());
@@ -454,7 +480,7 @@ const XTable &extListTable() {
 		t["remove_if"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (!x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
 		t["retain"] = XF(x.mut(); x.argc(1, 1); Value f = x.fnArg(0); vector<Value> out; for (auto &e : vector<Value>(x.elems())) if (x.test(f, e)) out.push_back(e); x.elems() = out; return x.self;);
 		t["repeat"] = XF(x.mut(); x.argc(1, 1); long long n = x.intArg(0, "n"); if (n < 0) x.fail<ValueError>(x.recv() + " needs n >= 0, got " + std::to_string(n));
-			vector<Value> out; for (long long i = 0; i < n; i++) for (auto &e : x.elems()) out.push_back(deepCopy(e)); x.elems() = out; return x.self;);
+			x.sizeCap(n, x.elems().size()); vector<Value> out; for (long long i = 0; !x.elems().empty() && i < n; i++) for (auto &e : x.elems()) out.push_back(deepCopy(e)); x.elems() = out; return x.self;);
 		t["sort_by"] = XF(x.mut(); x.argc(1, 2); Value f = x.fnArg(0); bool rev = x.a.size() > 1 ? x.a[1].asBool() : false;
 			Value r = sortedCopy(x, &f, rev); x.elems() = static_cast<ListObject *>(r.ref.get())->elements; return x.self;);
 		return t;

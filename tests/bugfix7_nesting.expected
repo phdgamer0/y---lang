@@ -1,0 +1,6 @@
+list 1802 true
+string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+copy: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+equal: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
+Program finished successfully in X seconds with code 0
+rc=0

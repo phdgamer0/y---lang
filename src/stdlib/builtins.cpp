@@ -832,16 +832,31 @@ void Interpreter::registerBuiltins() {
 	env->set("sum", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("sum", args, 1, -1, l, c);
 		Value total = Value::Int(0);
-		// adds with the language's own `+`: int overflow becomes BigInt, a float makes the result a float
-		std::function<void(const Value &)> add = [&](const Value &v) {
-			NestGuard nestGuard;
-			switch (v.type) {
-			case ValueType::INT:
-			case ValueType::FLOAT:
-			case ValueType::BIGINT:
-			case ValueType::BOOL:
+		bool have = false;
+		// elements are added with the language's own `+`: int overflow becomes BigInt, a float makes a float, vectors add up to a vector,
+		// lists concatenate. Only the argument itself is unpacked (list, tuple, set, range, or a lone vector), never its elements.
+		auto add = [&](Value v) {
+			while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+				v = *v.get_ptr_safe();
+			bool num = v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BIGINT || v.type == ValueType::BOOL;
+			if (!num && v.type != ValueType::VECTOR && v.type != ValueType::LIST && v.type != ValueType::TUPLE)
+				throw TypeError("sum() encountered non-numeric type: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), l, c);
+			if (!have) {
+				total = num ? EvaluateConstBinary(TokenType::PLUS, Value::Int(0), v) : deepCopy(v);
+				have = true;
+				return;
+			}
+			try {
 				total = EvaluateConstBinary(TokenType::PLUS, total, v);
-				break;
+			} catch (const std::runtime_error &e) {
+				throw TypeError(string("sum() cannot add these values: ") + e.what(), l, c);
+			}
+		};
+		for (const auto &arg : args) {
+			Value v = arg;
+			while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+				v = *v.get_ptr_safe();
+			switch (v.type) {
 			case ValueType::LIST:
 				for (const auto &e : static_cast<ListObject *>(v.ref.get())->elements)
 					add(e);
@@ -850,13 +865,17 @@ void Interpreter::registerBuiltins() {
 				for (const auto &e : static_cast<TupleObject *>(v.ref.get())->elements)
 					add(e);
 				break;
-			case ValueType::VECTOR:
-				for (const auto &e : static_cast<VectorObject *>(v.ref.get())->elements)
-					add(e);
-				break;
 			case ValueType::SET:
 				for (const auto &e : static_cast<SetObject *>(v.ref.get())->elements)
 					add(e);
+				break;
+			case ValueType::VECTOR:
+				if (args.size() == 1) {
+					for (const auto &e : static_cast<VectorObject *>(v.ref.get())->elements)
+						add(e);
+					break;
+				}
+				add(v);
 				break;
 			case ValueType::RANGE: {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
@@ -869,11 +888,9 @@ void Interpreter::registerBuiltins() {
 				break;
 			}
 			default:
-				throw TypeError("sum() encountered non-numeric type: " + (v.type == ValueType::NONE ? string("None") : string(typeName(v.type)) + "()"), l, c);
+				add(v);
 			}
-		};
-		for (const auto &arg : args)
-			add(arg);
+		}
 		return total;
 	}),
 		false);

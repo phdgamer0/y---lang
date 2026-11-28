@@ -209,6 +209,7 @@ static Value roundTo(XCtx &x) {
 	x.argc(0, 1);
 	if (x.a.empty()) return isF(x) ? (std::isfinite(x.self.fVal) ? fromD(std::round(x.self.fVal)) : (x.fail<ValueError>(x.recv() + " needs a finite number"), x.self)) : x.self;
 	long long d = reqIntArg(x, 0, "digits");
+	if (!isF(x) && d < 0) return roundIntDigits(x.self, d == LLONG_MIN ? LLONG_MAX : -d);
 	if (x.self.type == ValueType::BIGINT) return x.self;
 	double v = x.self.asFloat();
 	if (!std::isfinite(v)) return x.self;

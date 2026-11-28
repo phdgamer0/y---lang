@@ -1,0 +1,20 @@
+instance reserve() size cannot be negative
+instance reserve() size too large
+instance reserve() size too large
+instance reserve() size cannot be negative
+instance reserve() size too large
+instance reserve() needs an int argument, got string()
+instance insert() needs an int argument, got string()
+instance insert() needs an int argument, got float()
+instance insert() needs an int argument, got None
+instance insert() needs an int argument, got bool()
+instance pop() needs an int argument, got string()
+instance pop() needs an int argument, got float()
+instance get() needs an int argument, got float()
+instance chunk() needs an int argument, got string()
+instance rotate() needs an int argument, got float()
+instance Sample size cannot be negative
+instance Sample size cannot be negative
+[3, 7] 9 5 3 [3, 7] [[1, 2, 3], [4]]
+Program finished successfully in X seconds with code 0
+rc=0

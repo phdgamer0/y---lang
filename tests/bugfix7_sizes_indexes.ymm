@@ -1,0 +1,26 @@
+~ user-supplied sizes and indexes raise ValueError / MemoryError / TypeError, never an internal error
+define function attempt(f): {
+   try: { f() } catch Error as e do: { println(typeof(e), e.message) }
+}
+define function main(): {
+   attempt(define lambda function(): { [1].reserve(-5) })
+   attempt(define lambda function(): { [1].reserve(2**62) })
+   attempt(define lambda function(): { [1].reserve(2**40) })
+   attempt(define lambda function(): { "ab".reserve(-1) })
+   attempt(define lambda function(): { "ab".reserve(2**62) })
+   attempt(define lambda function(): { [1].reserve("a") })
+   attempt(define lambda function(): { [5, 3, 9].insert("a", 1) })
+   attempt(define lambda function(): { [5, 3, 9].insert(1.5, 7) })
+   attempt(define lambda function(): { [5, 3, 9].insert(None, 8) })
+   attempt(define lambda function(): { [5, 3, 9].insert(true, 4) })
+   attempt(define lambda function(): { [5, 3, 9].pop("a") })
+   attempt(define lambda function(): { [5, 3, 9].pop(1.5) })
+   attempt(define lambda function(): { [5, 3, 9].get(1.5) })
+   attempt(define lambda function(): { [5, 3, 9].chunk("a") })
+   attempt(define lambda function(): { [5, 3, 9].rotate(1.5) })
+   attempt(define lambda function(): { [5, 3, 9].sample(-1) })
+   attempt(define lambda function(): { (5, 3, 9).sample(-1) })
+   let l = [5, 3, 9]
+   l.insert(1, 7)
+   println(l, l.pop(), l.pop(0), l.get(-1), l.rotate(1), [1, 2, 3, 4].chunk(3))
+}

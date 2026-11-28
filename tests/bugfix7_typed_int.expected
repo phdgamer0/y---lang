@@ -1,0 +1,16 @@
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+9223372036854775807
+Cannot put bigint() into list()[int()]
+[9223372036854775807]
+Cannot put bigint() into dict()[string(), int()] as a value
+{"a" : 9223372036854775807}
+Cannot put bigint() into list()[int()]
+[9223372036854775807]
+Cannot put bigint() into list()[int()]
+[9223372036854775807]
+Cannot put bigint() into list()[int()]
+[-9223372036854775808]
+[9223372036854775808]
+Program finished successfully in X seconds with code 0
+rc=0

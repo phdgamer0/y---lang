@@ -14,12 +14,12 @@ define function main(): {
    try: { println(sum([h])) } catch RecursionError as e do: { println("sum:", e.message) }
    try: { throw h } catch RecursionError as e do: { println("throw:", e.message) }
    try: { println(h === [h]) } catch RecursionError as e do: { println("equal:", e.message) }
-   let ok = deep(4000)
+   let ok = deep(900)
    println(typeof($ok), length(string(ok)), sorted([ok, ok]) is None, ok === $ok)
    let a = [1]
    a.append(a)
    println(a, string(a), repr(a))
-   try: { println(sum(a)) } catch RecursionError as e do: { println("sum:", e.message) }
+   try: { println(sum(a)) } catch TypeError as _e do: { println("sum: TypeError") }
    let b = $a
    println(b)
 }

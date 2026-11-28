@@ -22,6 +22,11 @@ struct XCtx {
 	void argc(size_t lo, size_t hi) const;
 	void mut() const;
 	long long intArg(size_t i, const char *what) const;
+	// MemoryError when n units of `unit` elements would be absurdly large (a user-supplied size or repeat count)
+	void sizeCap(long long n, size_t unit = 1) const {
+		if (n > 0 && unit && (unsigned long long)n > 500000000ULL / unit)
+			throw MemoryError("result would be too large (" + std::to_string(n) + " x " + std::to_string(unit) + ")", m->line, m->col);
+	}
 	double numArg(size_t i, const char *what) const;
 	const string &strArg(size_t i, const char *what) const;
 	Value fnArg(size_t i) const;
@@ -52,6 +57,7 @@ bool extDispatch(Interpreter &in, MethodCallExpr *m, Value &target, bool constVi
 // numeric helpers shared with the Math module and the built-in functions
 bool isNum(const Value &v); // int, bigint or float
 Value numAdd(const Value &a, const Value &b);
+Value roundIntDigits(const Value &v, long long k); // an int or BigInt rounded to k digits left of the point, half away from zero
 Value numMul(const Value &a, const Value &b);
 Value numFactorial(long long n);
 long long gcdLL(long long a, long long b);

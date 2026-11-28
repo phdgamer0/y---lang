@@ -1,0 +1,4 @@
+~ helper module for bugfix7_module_print.ymm
+let total = 0
+define function add(n): { total += n return total }
+define function main(): { println("lib", add(0)) }

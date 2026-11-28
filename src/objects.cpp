@@ -304,6 +304,7 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 	}
 	case ValueType::DICT: {
 		auto *dict = static_cast<DictObject *>(v.ref.get());
+		dict->refreshModuleAll();
 		if (dict->items.empty()) {
 			std::cout << "{:}";
 			break;
@@ -925,10 +926,10 @@ bool Value::strictEquals(const Value &other) const {
 		EqDepth(int &d, bool o) : on(o) {
 			if (on)
 				d++;
-			if (on && d > 5000) {
+			if (on && d > MAX_NEST_DEPTH) {
 				d--;
 				on = false;
-				throw RecursionError("Maximum nesting depth exceeded (5000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
+				throw RecursionError("Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?", 0, 0);
 			}
 		}
 		~EqDepth() {
@@ -1071,6 +1072,12 @@ void DictObject::refreshModule(const Value &key) {
 	const Var &var = env->vars.at(key.asString());
 	if (!var.isConst && !var.alias && var.value.type != ValueType::REFERENCE)
 		it->second = var.value;
+}
+
+void DictObject::refreshModuleAll() {
+	if (isModule)
+		for (auto &kv : items)
+			refreshModule(kv.first);
 }
 
 std::size_t ValueHash::operator()(const Value &v) const {
@@ -1431,6 +1438,7 @@ std::string valueToString(const Value &v, int line, int col) {
 	}
 	case ValueType::DICT: {
 		auto *d = static_cast<DictObject *>(v.ref.get());
+		d->refreshModuleAll();
 		if (d->items.empty())
 			return "{:}";
 		string s = "{";

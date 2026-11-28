@@ -9,7 +9,7 @@ define function main(): {
    try: { let _d = $l } catch RecursionError as _e do: { println("copy: RecursionError") }
    try: { println(l < l) } catch RecursionError as _e do: { println("less: RecursionError") }
    try: { println(a < a) } catch RecursionError as _e do: { println("self less: RecursionError") }
-   try: { println(sum(a)) } catch RecursionError as _e do: { println("sum: RecursionError") }
+   try: { println(sum(a)) } catch TypeError as _e do: { println("sum: TypeError") }
    try: { println(t < t) } catch RecursionError as _e do: { println("tuple less: RecursionError") }
    println(length(l), a)
    let x = 1

@@ -79,6 +79,20 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			throw MathError(msg, m->line, m->col);
 		throw RuntimeError(msg, m->line, m->col);
 	};
+	// an integer argument: a float, string, bool or None is a TypeError (not silently truncated), a BigInt a ValueError
+	auto intArg = [&](size_t i) -> long long {
+		Value v = eval(m->args[i]);
+		while (v.type == ValueType::REFERENCE && v.get_ptr_safe())
+			v = *v.get_ptr_safe();
+		if (v.type == ValueType::BIGINT)
+			if (m->method == "get" || m->method == "insert" || m->method == "pop")
+				throw IndexError(m->method == "pop" ? "pop index out of bounds" : "Index out of bounds", m->line, m->col);
+			else
+				throw ValueError(m->method + "() argument is too large", m->line, m->col);
+		if (v.type != ValueType::INT)
+			throw TypeError(m->method + "() needs an int argument, got " + typeSpecName(v.type), m->line, m->col);
+		return v.iVal;
+	};
 	auto needArgs = [&](size_t lo, size_t hi) { // MissingArgumentError / TooManyArgumentsError for a method that reads args[0..hi)
 		string usage = m->method + "() takes " + (lo == hi ? std::to_string(lo) : std::to_string(lo) + " to " + std::to_string(hi)) + " argument" + (hi == 1 ? "" : "s") + ", got " + std::to_string(m->args.size());
 		if (m->args.size() < lo)
@@ -212,7 +226,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 	if (m->method == "base") {
 		if (m->args.size() != 1)
 			error("base() takes exactly one argument", "ArgumentError");
-		int base = eval(m->args[0]).asInt();
+		int base = intArg(0);
 		if (base < 2 || base > 36)
 			error("base() target must be between 2 and 36", "ValueError");
 		if (target.type == ValueType::INT || target.type == ValueType::FLOAT) {
@@ -364,7 +378,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		checkConst();
 		if (m->args.size() != 1)
 			error("reserve() takes exactly one argument (size)", "ArgumentError");
-		Value v = eval(m->args[0]);
+		Value v = Value::Int(intArg(0));
+		if (v.iVal < 0)
+			error("reserve() size cannot be negative", "ValueError");
+		if (v.iVal > 500000000)
+			throw MemoryError("reserve() size too large", m->line, m->col);
 		switch (target.type) {
 		case ValueType::LIST: {
 			auto *val = static_cast<ListObject *>(target.ref.get());
@@ -737,9 +755,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			int start = 0;
 			int end = INT_MAX;
 			if (m->args.size() >= 1)
-				start = eval(m->args[0]).asInt();
+				start = intArg(0);
 			if (m->args.size() >= 2)
-				end = eval(m->args[1]).asInt();
+				end = intArg(1);
 			std::vector<std::string> parts = chars(str->value, start, end);
 			std::vector<Value> valList;
 			valList.reserve(parts.size());
@@ -768,7 +786,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "center") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("center() needs 1 to 3 arguments (width, fillchar:string(' '), modify_original:bool(true))", "ArgumentError");
-			int width = eval(m->args[0]).asInt();
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;
@@ -812,17 +832,17 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				return Value::Int(
 					::count(str->value, eval(m->args[0]).asString()));
 			case 2:
-				if (eval(m->args[1]).asInt() < 0)
+				if (intArg(1) < 0)
 					error("starting position cannot be negative", "ValueError");
 				return Value::Int(::count(str->value,
 					eval(m->args[0]).asString(),
-					eval(m->args[1]).asInt()));
+					intArg(1)));
 			case 3:
-				if (eval(m->args[1]).asInt() < 0)
+				if (intArg(1) < 0)
 					error("starting position cannot be negative", "ValueError");
 				return Value::Int(
 					::count(str->value, eval(m->args[0]).asString(),
-						eval(m->args[1]).asInt(), eval(m->args[2]).asInt()));
+						intArg(1), intArg(2)));
 			}
 		}
 		if (m->method == "endswith") {
@@ -873,7 +893,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "ljust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("ljust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			int width = eval(m->args[0]).asInt();
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;
@@ -983,7 +1005,9 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "rjust") {
 			if (m->args.empty() || m->args.size() > 3)
 				error("rjust() needs 1 to 3 arguments (width, fillchar, modify_original)", "ArgumentError");
-			int width = eval(m->args[0]).asInt();
+			long long width = intArg(0);
+			if (width > 500000000)
+				throw MemoryError(m->method + "() width too large", m->line, m->col);
 			bool useFillChar = false;
 			char fillChar = ' ';
 			bool modifyOriginal = true;
@@ -1134,7 +1158,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					"optional "
 					"argument default_return",
 					"ArgumentError");
-			auto idx = eval(m->args[0]).asInt();
+			auto idx = intArg(0);
 			if (idx < 0 && elems.size() > elems.size() + idx)
 				return elems[idx + elems.size()];
 			else if (idx >= 0 and elems.size() > idx)
@@ -1170,7 +1194,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (m->args.size() != 2)
 				error("insert() takes exactly two arguments (index, value)",
 					"ArgumentError");
-			long long idx = eval(m->args[0]).asInt();
+			long long idx = intArg(0);
 			Value val = eval(m->args[1]);
 			if (idx < 0)
 				idx += (long long)elems.size();
@@ -1188,7 +1212,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("pop from empty list", "EmptyContainerError");
 			long long idx = (long long)elems.size() - 1;
 			if (!m->args.empty())
-				idx = eval(m->args[0]).asInt();
+				idx = intArg(0);
 			if (idx < 0)
 				idx += (long long)elems.size();
 			if (idx < 0 || idx >= (long long)elems.size())
@@ -1261,18 +1285,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return target;
 		}
 		if (m->method == "sum") {
-			double total = 0;
-			bool isFloat = false;
+			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
 			for (const auto &el : elems) {
-				if (el.type == ValueType::INT)
-					total += el.asInt();
-				else if (el.type == ValueType::FLOAT) {
-					total += el.asFloat();
-					isFloat = true;
-				} else
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
 					error("sum() requires numeric values", "TypeError");
+				total = EvaluateConstBinary(TokenType::PLUS, total, el);
 			}
-			return isFloat ? Value::Float(total) : Value::Int((long long)total);
+			return total;
 		}
 		if (m->method == "min") {
 			if (elems.empty())
@@ -1318,10 +1337,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "average") {
 			if (elems.empty())
 				return Value::Float(0);
-			double total = 0;
-			for (const auto &el : elems)
-				total += el.asFloat();
-			return Value::Float(total / elems.size());
+			Value total = Value::Int(0);
+			for (const auto &el : elems) {
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+					error("average() requires numeric values", "TypeError");
+				total = EvaluateConstBinary(TokenType::PLUS, total, el);
+			}
+			return Value::Float(total.asFloat() / elems.size());
 		}
 		if (m->method == "shuffle") {
 			checkConst();
@@ -1334,8 +1356,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "sample") {
 			needArgs(1, 1);
-			int k = eval(m->args[0]).asInt();
-			if (k > (int)elems.size())
+			long long k = intArg(0);
+			if (k < 0)
+				error("Sample size cannot be negative", "ValueError");
+			if (k > (long long)elems.size())
 				error("Sample larger than population", "ValueError");
 			static std::random_device rd;
 			static std::mt19937 gen(rd());
@@ -1372,7 +1396,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "chunk") {
 			needArgs(1, 1);
-			int size = eval(m->args[0]).asInt();
+			long long size = intArg(0);
 			if (size <= 0)
 				error("Chunk size must be > 0", "ValueError");
 			vector<Value> chunks;
@@ -1393,8 +1417,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (elems.empty())
 				return target;
-			int n = eval(m->args[0]).asInt();
-			n %= (int)elems.size();
+			long long n = intArg(0);
+			n %= (long long)elems.size();
 			if (n < 0)
 				n += elems.size();
 			std::rotate(elems.rbegin(), elems.rbegin() + n, elems.rend());
@@ -1437,9 +1461,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			Value val = eval(m->args[0]);
 			checkElementWrite(target, val, m->line, m->col);
 			if (m->args.size() > 1) {
-				int count = eval(m->args[1]).asInt();
+				long long count = intArg(1);
 				if (count < 0)
 					count = 0;
+				if (count > 50000000)
+					throw MemoryError("fill() count too large", m->line, m->col);
 				elems.clear();
 				elems.reserve(count);
 				for (int i = 0; i < count; i++)
@@ -1743,18 +1769,13 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		auto elems = tObj->elements;
 		if (m->method == "sum") {
-			double total = 0;
-			bool isFloat = false;
+			Value total = Value::Int(0); // exact: int overflow becomes a BigInt, a float makes the result a float
 			for (const auto &el : elems) {
-				if (el.type == ValueType::INT)
-					total += el.asInt();
-				else if (el.type == ValueType::FLOAT) {
-					total += el.asFloat();
-					isFloat = true;
-				} else
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
 					error("sum() requires numeric values", "TypeError");
+				total = EvaluateConstBinary(TokenType::PLUS, total, el);
 			}
-			return isFloat ? Value::Float(total) : Value::Int((long long)total);
+			return total;
 		}
 		if (m->method == "min") {
 			if (elems.empty())
@@ -1800,15 +1821,20 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "average") {
 			if (elems.empty())
 				return Value::Float(0);
-			double total = 0;
-			for (const auto &el : elems)
-				total += el.asFloat();
-			return Value::Float(total / elems.size());
+			Value total = Value::Int(0);
+			for (const auto &el : elems) {
+				if (el.type != ValueType::INT && el.type != ValueType::FLOAT && el.type != ValueType::BIGINT)
+					error("average() requires numeric values", "TypeError");
+				total = EvaluateConstBinary(TokenType::PLUS, total, el);
+			}
+			return Value::Float(total.asFloat() / elems.size());
 		}
 		if (m->method == "sample") {
 			needArgs(1, 1);
-			int k = eval(m->args[0]).asInt();
-			if (k > (int)elems.size())
+			long long k = intArg(0);
+			if (k < 0)
+				error("Sample size cannot be negative", "ValueError");
+			if (k > (long long)elems.size())
 				error("Sample larger than population", "ValueError");
 			static std::random_device rd;
 			static std::mt19937 gen(rd());
@@ -2067,9 +2093,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (m->args.size() != 1)
 				error("expand() takes 1 argument", "ArgumentError");
-			long long n = eval(m->args[0]).asInt();
+			long long n = intArg(0);
 			if (n < 0)
 				error("Cannot expand by negative amount", "ValueError");
+			if (n > 50000000)
+				throw MemoryError("expand() amount too large", m->line, m->col);
 			for (int i = 0; i < n; i++)
 				v->elements.push_back(Value::Int(0));
 			return target;
@@ -2078,7 +2106,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (m->args.size() != 1)
 				error("shrink() takes 1 argument", "ArgumentError");
-			long long n = eval(m->args[0]).asInt();
+			long long n = intArg(0);
 			if (n < 0)
 				error("Cannot shrink by negative amount", "ValueError");
 			if ((long long)v->elements.size() - n < 1)
