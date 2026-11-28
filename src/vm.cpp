@@ -3682,7 +3682,7 @@ void VM::run(Chunk &chunk) {
 								}
 								nextValues.push_back(list->elements[stepCount]); // a snapshot: nothing to refer back to
 							} else if (stream.type == ValueType::STRING) {
-								string s = stream.asString();
+								const string &s = stream.asString(); // no copy per step: `for ch in s` must not be quadratic
 								if (stepCount >= (long long)s.length()) {
 									valid = false;
 									break;

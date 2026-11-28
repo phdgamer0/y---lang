@@ -89,6 +89,9 @@ void Interpreter::registerFfi() {
 			// the header that declares Value: the 4th argument, or the project's own include/ylang/objects.hpp found next to the binary or in ~/.yenv
 			// (the hand-kept value_for_cpp_compile.h copy drifts from the real Value layout and crashes the compiled code)
 			std::string headerPath = args.size() == 4 ? args[3].asString() : "";
+			// the old hand-kept mirror of Value is gone: asking for it means the real headers
+			if (std::filesystem::path(headerPath).filename() == "value_for_cpp_compile.h")
+				headerPath.clear();
 			std::string includeRoot;
 			if (headerPath.empty()) {
 				std::vector<std::filesystem::path> roots;
