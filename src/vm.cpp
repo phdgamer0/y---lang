@@ -152,6 +152,14 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::fu
 }
 
 void VM::run(Chunk &chunk) {
+	// run() nested through natives and dunders uses the C stack; refuse before it overflows
+	static thread_local int runDepth = 0;
+	if (runDepth >= 500)
+		throw RecursionError("Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.", 0, 0);
+	struct RunDepthGuard {
+		RunDepthGuard() { runDepth++; }
+		~RunDepthGuard() { runDepth--; }
+	} runDepthGuard;
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
 	mainFrame.ip = chunk.code.data();

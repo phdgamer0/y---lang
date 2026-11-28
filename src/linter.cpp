@@ -93,10 +93,12 @@ struct Linter {
 	void pushScope() { scopes.emplace_back(); }
 	void popScope() {
 		for (auto &kv : scopes.back())
-			if (kv.second.report && !kv.second.used)
-				addFix(warn("unused-variable", "'" + kv.first + "' is never read", kv.second.line, kv.second.col,
-							 "remove it, or start its name with '_' if it is unused on purpose", "", kv.first),
-					kv.second.line, kv.second.col, kv.first, "_" + kv.first, "mark it as unused on purpose: `_" + kv.first + "`");
+			if (kv.second.report && !kv.second.used) {
+				Diagnostic &d = warn("unused-variable", "'" + kv.first + "' is never read", kv.second.line, kv.second.col,
+					"remove it, or start its name with '_' if it is unused on purpose", "", kv.first);
+				if (!scopes.back().count("_" + kv.first)) // renaming onto an existing name would redeclare it
+					addFix(d, kv.second.line, kv.second.col, kv.first, "_" + kv.first, "mark it as unused on purpose: `_" + kv.first + "`");
+			}
 			else if (kv.second.isParam && !kv.second.used && kv.first[0] != '_' && kv.second.line > 0)
 				warn("unused-parameter", "parameter '" + kv.first + "' is never read", kv.second.line, kv.second.col,
 					"remove it (and the argument at every call), or start its name with '_' if the signature must stay", "", kv.first);
