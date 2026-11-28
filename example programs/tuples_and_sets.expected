@@ -8,5 +8,5 @@ east
 [1, 2, 3, 4, 5] [3, 4] [1, 2] [1, 2, 5]
 true true true true
 [10, 30] 2 10 30 40
-missing: KeyError: element not found in set
+missing: Element not found in set: 99
 [1, 2, 4]

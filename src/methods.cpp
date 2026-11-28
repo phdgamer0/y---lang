@@ -1491,7 +1491,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 					return target;
 				}
 			}
-			error("KeyError: element not found in set", "KeyError");
+			error("Element not found in set: " + valueToString(val), "KeyError");
 		}
 		if (m->method == "discard") {
 			checkConst();
@@ -1917,8 +1917,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			return Value::None();
 		}
 		if (m->method == "Clear") {
-			if (!m->args.empty())
-				error("Clear() expects no arguments", "ArgumentError");
+			needArgs(0, 0);
 			f->Reset();
 			return Value::None();
 		}

@@ -1,0 +1,8 @@
+error[E0008 SyntaxError]: only one 'finally' is allowed after a try
+ --> bugfix4_runtime_finally.Y:2:51
+  |
+2 | define function main(): { try: { } finally do: {} finally do: {} }
+  |                                                   ^^^^^^^ found 'finally'
+
+error: could not compile bugfix4_runtime_finally.Y (1 error)
+rc=1

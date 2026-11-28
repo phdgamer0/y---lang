@@ -123,7 +123,7 @@ std::string unescapeString(const std::string &s) {
 			else if (n == '"')
 				r += '"';
 			else
-				r += n;
+				throw std::runtime_error(std::string("bad escape '\\") + n + "' in a string of the .yb file");
 			i++;
 		} else {
 			r += s[i];
@@ -343,6 +343,8 @@ static std::vector<std::string> tokens(const std::string &s) {
 					raw += s[i++];
 				raw += s[i];
 			}
+			if (i >= s.size())
+				throw std::runtime_error("unterminated string constant in .yb file: " + s);
 			i++;
 			out.push_back("\"" + unescapeString(raw));
 		} else {
@@ -354,6 +356,15 @@ static std::vector<std::string> tokens(const std::string &s) {
 		}
 	}
 	return out;
+}
+
+// a bad type spec is a file problem, not a program syntax error
+static std::shared_ptr<TypeSpec> parseSpecLine(const std::string &text) {
+	try {
+		return parseTypeSpecText(text);
+	} catch (const LangError &) {
+		throw std::runtime_error("bad type spec '" + text + "' in .yb file");
+	}
 }
 
 static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<int, FunctionObject *> &funcs) {
@@ -372,15 +383,33 @@ static Value readConst(const std::vector<std::string> &t, size_t &k, std::map<in
 			el.push_back(readConst(t, k, funcs));
 		return el;
 	};
-	if (tag == "INT")
-		return Value::Int(std::stoll(next()));
-	if (tag == "FLOAT")
-		return Value::Float(std::strtod(next().c_str(), nullptr));
-	if (tag == "BOOL")
-		return Value::Bool(next() == "true");
+	if (tag == "INT") {
+		const std::string &s = next();
+		size_t used = 0;
+		long long n = std::stoll(s, &used);
+		if (used != s.size())
+			throw std::runtime_error("bad INT constant '" + s + "' in .yb file");
+		return Value::Int(n);
+	}
+	if (tag == "FLOAT") {
+		const std::string &s = next();
+		char *end = nullptr;
+		double d = std::strtod(s.c_str(), &end);
+		if (s.empty() || *end)
+			throw std::runtime_error("bad FLOAT constant '" + s + "' in .yb file");
+		return Value::Float(d);
+	}
+	if (tag == "BOOL") {
+		const std::string &s = next();
+		if (s != "true" && s != "false")
+			throw std::runtime_error("bad BOOL constant '" + s + "' in .yb file (use true or false)");
+		return Value::Bool(s == "true");
+	}
 	if (tag == "STR") {
 		const std::string &s = next();
-		return Value::String(s.empty() ? s : s.substr(1));
+		if (s.empty() || s[0] != '"')
+			throw std::runtime_error("a STR constant in a .yb file needs a quoted string, got " + s);
+		return Value::String(s.substr(1));
 	}
 	if (tag == "BIG")
 		return Value::BigInt(next());
@@ -446,7 +475,7 @@ Chunk *loadChunkAssembly(std::istream &is, std::map<int, FunctionObject *> &func
 		if (line == ".endchunk")
 			break;
 		if (line.rfind(".typespec ", 0) == 0) {
-			chunk->typeSpecs.push_back(parseTypeSpecText(line.substr(10)));
+			chunk->typeSpecs.push_back(parseSpecLine(line.substr(10)));
 			continue;
 		}
 		if (line == ".const" || line == ".code") {
@@ -505,11 +534,15 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 			bodyStart = is.tellg();
 			continue;
 		}
+		if (t.rfind(".version", 0) == 0 && sawVersion)
+			throw std::runtime_error("corrupt .yb file: more than one '.version' line");
 		if (t.rfind(".version", 0) == 0 && !sawVersion) {
-			int v = -1;
-			std::stringstream vs(t.substr(8));
-			if (!(vs >> v) || v != (int)YMC_FORMAT_VERSION)
-				throw std::runtime_error("assembly format version " + (v < 0 ? std::string("?") : std::to_string(v)) + " is not supported (this ymm reads version " + std::to_string(YMC_FORMAT_VERSION) + "): recompile from the .ymm source");
+			long long v = -1;
+			std::string vtext = trim(t.substr(8));
+			std::stringstream vs(vtext);
+			bool parsed = (vs >> v) && vs.peek() == EOF;
+			if (!parsed || v != (long long)YMC_FORMAT_VERSION)
+				throw std::runtime_error("assembly format version " + (parsed ? std::to_string(v) : "'" + vtext + "'") + " is not supported (this ymm reads version " + std::to_string(YMC_FORMAT_VERSION) + "): recompile from the .ymm source");
 			sawVersion = true;
 			bodyStart = is.tellg();
 			continue;
@@ -590,6 +623,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						int m, t;
 						bool ic, iv, ik;
 						argss >> m >> t >> ic >> iv >> ik;
+						if (argss.fail() || m < 0 || m > (int)CopyMode::REF || t < 0 || t > (int)ValueType::INSTANCE)
+							throw std::runtime_error("bad parameter line in .yb file: " + line);
 						p.mode = static_cast<CopyMode>(m);
 						p.type = static_cast<ValueType>(t);
 						p.isConst = ic;
@@ -600,18 +635,19 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 						std::getline(is, line); // optional ".type <spec>", then .default
 						line = trim(stripComment(line));
 						if (line.rfind(".type ", 0) == 0) {
-							p.spec = parseTypeSpecText(line.substr(6));
+							p.spec = parseSpecLine(line.substr(6));
 							std::getline(is, line);
 						}
 						p.defaultChunk = loadChunkAssembly(is, funcs);
 						f->params.push_back(p);
 					}
 				} else if (line.rfind(".returnSpec ", 0) == 0) {
-					f->returnSpec = parseTypeSpecText(line.substr(12));
+					f->returnSpec = parseSpecLine(line.substr(12));
 				} else if (line.substr(0, 11) == ".returnType") {
 					int v;
 					std::stringstream pss(line.substr(11));
-					pss >> v;
+					if (!(pss >> v) || v < 0 || v > (int)ValueType::INSTANCE)
+						throw std::runtime_error("bad .returnType in .yb file: " + line);
 					f->returnType = static_cast<ValueType>(v);
 				} else if (line.substr(0, 13) == ".returnsConst") {
 					int v;

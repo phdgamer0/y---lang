@@ -369,6 +369,8 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 		std::cout << "<Object at " << v.ref << ">";
 		break;
 	}
+	if (isContainer && v.ref) // only an enclosing container is a cycle; the same list twice side by side is not
+		seen.erase(v.ref.get());
 }
 
 
@@ -679,6 +681,15 @@ Value BigIntObject::pow(Value a, Value b) {
 									 : &(tempB = BigIntObject(b.asInt()));
 		if (bb->isNegative)
 			return Value::Int(0);
+		{
+			// refuse results beyond ~2M bits instead of running for hours
+			bool trivial = ba->chunks.size() == 1 && ba->chunks[0] <= 1;
+			if (!trivial && !(bb->chunks.size() == 1 && bb->chunks[0] == 0)) {
+				unsigned long long bits = ba->chunks.size() * 32ULL - __builtin_clz(ba->chunks.back());
+				if (bb->chunks.size() > 1 || (unsigned long long)bb->chunks[0] * (bits - 1) > (1ULL << 21))
+					throw std::runtime_error("Integer result too large for **");
+			}
+		}
 		BigIntObject base = *ba;
 		BigIntObject exp = *bb;
 		BigIntObject res(1);
@@ -1294,6 +1305,19 @@ static std::string nestedToString(const Value &v, int line, int col) {
 }
 
 std::string valueToString(const Value &v, int line, int col) {
+	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
+	static thread_local std::unordered_set<const HeapObject *> active;
+	const HeapObject *activeKey = nullptr;
+	if (v.ref && (v.type == ValueType::LIST || v.type == ValueType::SET || v.type == ValueType::DICT || v.type == ValueType::VECTOR || v.type == ValueType::TUPLE)) {
+		if (!active.insert(v.ref.get()).second)
+			return "<self>";
+		activeKey = v.ref.get();
+	}
+	struct Release {
+		std::unordered_set<const HeapObject *> &s;
+		const HeapObject *k;
+		~Release() { if (k) s.erase(k); }
+	} release{active, activeKey};
 	switch (v.type) {
 	case ValueType::BOOL:
 		return v.asBool() ? "true" : "false";

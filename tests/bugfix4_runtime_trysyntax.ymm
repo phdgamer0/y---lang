@@ -1,0 +1,2 @@
+~ no-compile: bad try block
+define function main(): { try: { } catch ValueError do: {} else do: {} catch KeyError do: {} }

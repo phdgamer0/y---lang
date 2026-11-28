@@ -1,0 +1,2 @@
+~ no-compile: bad try block
+define function main(): { try: { } finally do: {} finally do: {} }

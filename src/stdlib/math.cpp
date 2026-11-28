@@ -16,8 +16,26 @@ void Interpreter::registerMathModules() {
 		auto moduleNamespace = std::make_shared<ClassObject>("Math");
 		moduleNamespace->mro.push_back(moduleNamespace.get());
 		auto define = [&](string name, NativeFunc f, const char *spec = nullptr) {
-			if (spec)
-				f = guardNative("Math." + name, spec, f);
+			if (spec) {
+				NativeFunc g = guardNative("Math." + name, spec, f);
+				// name the function in the two generic messages raised deeper down
+				f = [g, name](const vector<Value> &args, int l, int c) -> Value {
+					try {
+						return g(args, l, c);
+					} catch (const TypeError &e) {
+						if (e.message != "Expected a number")
+							throw;
+						string got = "a value";
+						for (const auto &a : args)
+							if (!a.isNumber() && a.type != ValueType::BOOL) { got = nativeTypeName(a); break; }
+						throw TypeError("Math." + name + "() needs a number, got " + got, l, c);
+					} catch (const ValueError &e) {
+						if (e.message != "argument cannot be negative")
+							throw;
+						throw ValueError("Math." + name + "() argument cannot be negative", l, c);
+					}
+				};
+			}
 			moduleNamespace->staticFields[name] = Value::Native(f);
 			if (symbols.size() == 1 && symbols[0] == "*") {
 				env->set(name, Value::Native(f), true);
@@ -126,6 +144,8 @@ void Interpreter::registerMathModules() {
 			if (args.size() != 1)
 				throw ArgumentError("Sgn() expects 1 argument (num)", l, c);
 			double val = valueToFloat(args[0], l, c);
+			if (std::isnan(val))
+				throw ValueError("Math.Sgn() needs a number that is not NaN", l, c);
 			if (val > 0.0)
 				return Value::Int(1);
 			else if (val < 0.0)
@@ -372,7 +392,7 @@ void Interpreter::registerMathModules() {
 			if (v.type == ValueType::RANGE) {
 				auto *r = static_cast<RangeObject *>(v.ref.get());
 				if (!r->isValid)
-					throw EmptyContainerError("Cannot choose from invalid range", l,
+					throw EmptyContainerError("Cannot choose from empty range", l,
 						c);
 				double diff = std::abs(r->end - r->start);
 				double steps = diff / std::abs(r->step);

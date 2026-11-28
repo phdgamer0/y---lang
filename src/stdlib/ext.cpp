@@ -45,6 +45,11 @@ static Value floorDivMod(const Value &a, const Value &b, int l, int c) {
 		}
 		return Value::Tuple({Value::Int(q), Value::Int(r)});
 	}
+	if ((a.type == ValueType::BIGINT || b.type == ValueType::BIGINT) && a.type != ValueType::FLOAT && b.type != ValueType::FLOAT) {
+		if (b.type == ValueType::INT && b.iVal == 0)
+			throw DivisionByZeroError("divmod() by zero", l, c);
+		return Value::Tuple({EvaluateConstBinary(TokenType::FLOOR_DIV, a, b), EvaluateConstBinary(TokenType::MOD, a, b)});
+	}
 	double x = a.asFloat(), y = b.asFloat();
 	if (y == 0)
 		throw DivisionByZeroError("divmod() by zero", l, c);
