@@ -972,6 +972,9 @@ inline Value __y_add(const Value& a, const Value& b) {
     return __y_binop(TokenType::PLUS, a, b);
 }
 
+inline Value __y_add(const Value& a, const std::string& b) { return __y_add(a, Value::String(b)); }
+inline Value __y_add(const std::string& a, const Value& b) { return __y_add(Value::String(a), b); }
+
 inline Value __y_sub(long long a, long long b) {
     long long res;
     if (!__builtin_sub_overflow(a, b, &res)) return Value::Int(res);
@@ -2146,19 +2149,28 @@ inline void __y_class_method(const Value &cls, const Value &fn, int access, int 
     if (static_cast<FunctionObject *>(fn.ref.get())->name == "__destruct__") __y_has_destructors = true;
     __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
 }
-inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value()> dflt = nullptr, const char *spec = "") {
+inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0) {
     ParamSpec p{name, mode, type, nullptr, nullptr, isConst, isVariadic, isKwargs};
     if (*spec) p.spec = parseTypeSpecText(spec);
     if (dflt) { // the default is evaluated by the VM at each call that omits it: a chunk that calls the C++ expression
         auto *ch = new Chunk();
+        for (int k = 0; k < prior; k++) { ch->write(OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
         ch->write(OpCode::OP_CONSTANT, 0, 0);
-        ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &, int, int) { return dflt(); })), 0, 0);
+        ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &a, int, int) { return dflt(a); })), 0, 0);
         ch->write(OpCode::OP_CALL, 0, 0);
-        ch->write((uint8_t)0, 0, 0);
+        ch->write((uint8_t)prior, 0, 0);
         ch->write(OpCode::OP_RETURN, 0, 0);
         p.defaultChunk = ch;
     }
     return p;
+}
+// a default value sees the parameters before it (the VM's `prior`) as locals of its own scope
+inline std::shared_ptr<Env> __y_dflt_env(const std::shared_ptr<Env> &base, std::initializer_list<const char *> names, const std::vector<Value> &prior) {
+    auto env = std::make_shared<Env>();
+    env->parent = base;
+    size_t i = 0;
+    for (const char *n : names) { if (i < prior.size()) __y_let(env, n, prior[i], false, false); i++; }
+    return env;
 }
 // the FunctionObject of a top-level function used as a value (typeof, printing, keyword calls through a variable)
 inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {

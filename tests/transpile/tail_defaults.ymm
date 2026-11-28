@@ -1,0 +1,13 @@
+~ defaults that use earlier parameters, typed string defaults, typed default plus string concatenation
+define function rect(w, h = w): { return w * h }
+define function label(s: string("anon")): { return "<" + s + ">" }
+define function ranged(lo: int(0), hi: int(10)): { return [lo, hi] }
+define function add3(a, b = a + 1, c = a + b): { return [a, b, c] }
+
+define function main(): {
+   let _w = 100
+   println(rect(3), rect(3, 4), add3(1), add3(1, 5), add3(1, c = 0))
+   println(label(), label("bob"), ranged(), ranged(5), ranged(hi = 3))
+   let f = define lambda function(x, y = x * 2): { return x + y }
+   println(f(2), f(2, 1))
+}

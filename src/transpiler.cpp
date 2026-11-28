@@ -260,6 +260,13 @@ static std::string funcKeyOf(FuncStmt *f) {
 }
 
 // can evaluating the expression change anything (a call, ++/--)? Used to keep the VM's left-to-right argument order.
+// a default value runs in a scope that holds the parameters before it (`prefix`: self and obj of a method)
+template <class P>
+static std::string dfltEnv(const std::vector<P> &ps, size_t i, const char *base, int prefix) {
+	std::string names = prefix ? "\"self\", \"obj\"" : "";
+	for (size_t k = 0; k < i; k++) names += (names.empty() ? "" : ", ") + std::string("\"") + ps[k].name + "\"";
+	return std::string("__y_dflt_env(") + base + ", {" + names + "}, _pa)";
+}
 static bool mayHaveEffects(Expr *e) {
 	if (!e)
 		return false;
@@ -1464,6 +1471,17 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return "__y_super(" + op + ", " + (inMethod() ? "__y_val(" + transpileExpr(&selfVar) + ")" : std::string("Value::None()")) + ", " + (inMethod() ? "__y_val(" + transpileExpr(&objVar) + ")" : std::string("Value::None()")) + ")";
 		}
 		auto it = (call->callee || hasSpread) ? userFunctions.end() : findUserFn(call->name);
+		if (it != userFunctions.end()) { // a default that is not a literal runs in the callee's scope (it may use earlier parameters): the VM's binder does it
+			size_t nNormal = 0;
+			bool complexDefault = false;
+			for (const auto &p : it->second.params) {
+				if (p.isVariadic || p.isKwargs) continue;
+				nNormal++;
+				if (p.defaultValue && p.defaultValue->type != ExprType::NUMBER && p.defaultValue->type != ExprType::STRING && p.defaultValue->type != ExprType::BOOL)
+					complexDefault = true;
+			}
+			if (complexDefault && call->args.size() < nNormal) it = userFunctions.end();
+		}
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;
 			std::string targetFunc = info.cppName;
@@ -1801,12 +1819,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					nativeScopes.clear();
 					funcDepth++;
 					std::string saved = output;
-					dflt = "[current_env]() -> Value { return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+					dflt = "[__b = current_env](const std::vector<Value> &_pa) -> Value { auto current_env = " + dfltEnv(lambda->params, i, "__b", 0) + "; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
 					output = saved;
 					funcDepth--;
 					nativeScopes = std::move(sn);
 				}
-				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
+				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ")";
 			}
 			lambdaStr = "__y_func(" + cppStr(pendingLambdaName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env](const std::vector<Value>& _a, int, int) mutable -> Value {\n";
 			pendingLambdaName.clear();
@@ -3377,12 +3395,12 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					nativeScopes.clear();
 					funcDepth++;
 					std::string saved = output;
-					dflt = "[]() -> Value { auto current_env = y_transpile_globals; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+					dflt = "[](const std::vector<Value> &_pa) -> Value { auto current_env = " + dfltEnv(func->params, i, "y_transpile_globals", 0) + "; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
 					output = saved;
 					funcDepth--;
 					nativeScopes = std::move(sn);
 				}
-				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
+				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ")";
 			}
 			for (size_t i = 0; i < info.params.size(); i++) {
 				const auto &pType = info.paramTypeStrs[i];
@@ -3670,12 +3688,12 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			nativeScopes.clear();
 			funcDepth++;
 			std::string saved = output;
-			dflt = "[]() -> Value { auto current_env = y_transpile_globals; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
+			dflt = "[](const std::vector<Value> &_pa) -> Value { auto current_env = " + dfltEnv(f->params, i, "y_transpile_globals", 2) + "; return __y_val(" + transpileExpr(p.defaultValue) + "); }";
 			output = saved;
 			funcDepth--;
 			nativeScopes = std::move(sn);
 		}
-		specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ")";
+		specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i + 2) + ")";
 	}
 	for (size_t i = 0; i < params.size(); i++) {
 		const auto &pType = info.paramTypeStrs[i];
