@@ -73,3 +73,12 @@ line, `= help:` and `called from` lines, the VM's closing "Program finished" lin
 
 - The position wrappers were only exercised by `tests/` (with and without `YMM_TP_POS=1`); no corpus program reads `.line` / `.col`.
 - `ch08/limit` is matched in the two tests above; other programs that probe the depth were not looked for.
+
+## Final counts
+
+- `tests` (VM regression tests): pass 277, vm_skip 1 (reads stdin), everything else 0 (was 16 runtime_diff, 1 unsupported, 1 cpp_error).
+- Corpus (`example programs` and book `ch*`, 3,840 programs in this worktree): pass 3,745, vm_skip 90, by_nature 5,
+  runtime_diff 0, all error classes 0. `ch08/limit` passes. No program that passed in `build/round5.json` left `pass`
+  except `ch13/random_range` and `ch13/u1` (random output, now in the by-nature table) and six files of `example programs`
+  that this worktree does not have.
+- `tests/run.sh`: 217 passed, 0 failed. `tests/transpile/run.sh`: 88 pass.
