@@ -1550,6 +1550,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					std::string conv = paramType == "long long&" ? "__y_arg_int" : paramType == "double&" ? "__y_arg_float" : paramType == "bool&" ? "__y_arg_bool" : paramType == "std::string&" ? "__y_arg_str" : "__y_val";
 					return "__y_tmp_lvalue(" + conv + "(" + transpileExpr(argExpr) + (conv == "__y_val" ? "" : ", " + cppStr(curParamName)) + "))";
 				}
+				if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX && (paramType == "long long&" || paramType == "double&" || paramType == "bool&")) {
+					auto idx = static_cast<IndexExpr *>(argExpr); // @l[i] to a typed `@x: int` parameter: the element itself, type-checked
+					return std::string(paramType == "long long&" ? "__y_ref_int" : paramType == "double&" ? "__y_ref_float" : "__y_ref_bool") + "(__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")), " + cppStr(curParamName) + ")";
+				}
 				if (paramType == "long long&" || paramType == "const long long&") {
 					if (auto v = dynamic_cast<VarExpr *>(argExpr)) {
 						if (auto *nv = lookupNativeVar(v->name)) {

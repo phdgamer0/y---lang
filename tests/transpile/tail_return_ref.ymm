@@ -10,7 +10,13 @@ define function pick(@a, @b, which) -> @int(): {
    return b
 }
 
+define function setint(@a: int): { a = 5 }
+
 define function main(): {
+   let ys = [1, 2]
+   setint(@ys[1])
+   println(ys)
+   try: { setint(@ys[0]) ; let zs = ["s"] ; setint(@zs[0]) } catch TypeError as e do: { println(e.message) }
    let x = 3
    let y = 8
    let r = larger(@x, @y)

@@ -1221,6 +1221,24 @@ inline Value __y_list_ref(Value base, long long i) {
     return Value::FromExisting(std::make_shared<ListRefObject>(list, (int)i), ValueType::REFERENCE);
 }
 
+inline long long& __y_ref_int(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::INT) throw TypeError(std::string("Type mismatch for '") + param + "': expected int(), got " + typeSpecName(p->type), 0, 0);
+    return p->iVal;
+}
+inline double& __y_ref_float(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::FLOAT) throw TypeError(std::string("Type mismatch for '") + param + "': expected float(), got " + typeSpecName(p->type), 0, 0);
+    return p->fVal;
+}
+inline bool& __y_ref_bool(const Value &r, const char *param) {
+    Value *p = r.type == ValueType::REFERENCE ? r.get_ptr_safe() : nullptr;
+    if (!p) throw RuntimeError("Null pointer dereference.", 0, 0);
+    if (p->type != ValueType::BOOL) throw TypeError(std::string("Type mismatch for '") + param + "': expected bool(), got " + typeSpecName(p->type), 0, 0);
+    return p->bVal;
+}
 // `return a` of a `-> @T` function where `a` is a C++ Value (or Value&): a reference to that place (a reference stays one)
 inline Value __y_ref_of(Value &a) { return a.type == ValueType::REFERENCE ? a : Value::Reference(&a, nullptr); }
 // `@base[index]` for a list, vector or dict (OP_REF_INDEX)
