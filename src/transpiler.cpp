@@ -2330,7 +2330,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 						global = (std::next(it) == constScopes.rend());
 						break;
 					}
-				output += "    throw ConstError(" + cppStr(global ? "Cannot assign to const variable '" + v->name + "'" : "Cannot assign to const variable") + ", 0, 0);\n";
+				output += "    throw ConstError(__y_const_msg(current_env, " + cppStr(v->name) + ", " + cppStr(global ? "Cannot assign to const variable '" + v->name + "'" : "Cannot assign to const variable") + "), 0, 0);\n";
 				break;
 			}
 			if (auto *nv = lookupNativeVar(v->name)) {

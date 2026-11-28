@@ -1925,6 +1925,14 @@ inline std::vector<std::pair<Value, Value>> __y_pair_items(const Value &x0) {
     }
     return out;
 }
+// the message of an assignment to a const variable: a const bound with `@` says "reference"
+inline std::string __y_const_msg(const std::shared_ptr<Env> &env, const char *name, const char *plain) {
+    for (Env *e = env.get(); e; e = e->parent.get()) {
+        auto it = e->vars.find(name);
+        if (it != e->vars.end()) return it->second.value.type == ValueType::REFERENCE ? "Cannot assign to const reference" : plain;
+    }
+    return plain;
+}
 [[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
     if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
     throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
