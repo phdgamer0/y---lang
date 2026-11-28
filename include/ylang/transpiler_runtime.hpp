@@ -33,11 +33,24 @@ inline Value __y_val(const char* v) { return Value::String(std::string(v)); }
 // operator helper of this file reaches the VM instruction through __y_binop (see "Classes and objects" at the end).
 // Plain values still go to EvaluateConstBinary (the macro below routes every later use through __y_binop).
 inline Value __y_obj_binop(TokenType op, const Value &a, const Value &b);
+inline Value __y_unop(OpCode op, const Value &a);
 inline Value __y_binop(TokenType op, const Value &a, const Value &b) {
     auto isObj = [](const Value &v) {
         return v.type == ValueType::INSTANCE ||
                (v.type == ValueType::REFERENCE && v.get_ptr_safe() && v.get_ptr_safe()->type == ValueType::INSTANCE);
     };
+    if (op == TokenType::IS || op == TokenType::IS_NOT) { // identity: same object, or `x is Class` (instance of it or a subclass); as OP_IS
+        const Value &va = (a.type == ValueType::REFERENCE && a.get_ptr_safe()) ? *a.get_ptr_safe() : a;
+        const Value &vb = (b.type == ValueType::REFERENCE && b.get_ptr_safe()) ? *b.get_ptr_safe() : b;
+        bool same = false;
+        if (va.type == ValueType::INSTANCE && vb.type == ValueType::CLASS) {
+            auto *want = static_cast<ClassObject *>(vb.ref.get());
+            for (auto *c : static_cast<InstanceObject *>(va.ref.get())->klass->mro) same = same || c == want;
+        } else if (va.type == vb.type) {
+            same = (va.ref != nullptr || vb.ref != nullptr) ? va.ref.get() == vb.ref.get() : va.strictEquals(vb);
+        }
+        return Value::Bool(op == TokenType::IS ? same : !same);
+    }
     if (isObj(a) || isObj(b)) return __y_obj_binop(op, a, b);
     return EvaluateConstBinary(op, a, b);
 }
@@ -888,6 +901,7 @@ inline OpCode __y_opcode_of(TokenType t) {
     }
 }
 inline Value __y_obj_binop(TokenType op, const Value &a, const Value &b) {
+    if (op == TokenType::BITWISE_NOT) return __y_unop(OpCode::OP_BITWISE_NOT, b); // `!!x` is emitted as 0 !! x
     static std::unordered_map<int, __YOp *> ops; // one op per operator, shared by every site
     auto &slot = ops[(int)op];
     if (!slot) slot = new __YOp(__y_opcode_of(op), 2);
@@ -967,6 +981,30 @@ inline Value __y_iop(OpCode inplace, TokenType plain, const Value &a, const Valu
 inline Value __y_neg(const Value &v) {
     if (v.type == ValueType::INSTANCE) return __y_unop(OpCode::OP_NEGATE, v);
     return __y_sub(Value::Int(0), v);
+}
+
+// `x op= v` on a variable: an object runs its in-place dunder
+inline Value __y_iadd(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IADD, TokenType::PLUS, a, b); }
+inline Value __y_isub(const Value &a, const Value &b) { return __y_iop(OpCode::OP_ISUB, TokenType::MINUS, a, b); }
+inline Value __y_imul(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b); }
+inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
+// nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
+inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
+        static __YOp nand(OpCode::OP_NAND, 2), nor(OpCode::OP_NOR, 2);
+        return op == TokenType::NAND ? nand(a, b) : nor(a, b);
+    }
+    bool x = __y_is_truthy(a), y = __y_is_truthy(b);
+    return Value::Bool(op == TokenType::NAND ? !(x && y) : !(x || y));
+}
+// x++ / x-- on a variable: an object runs __increment__ / __decrement__ (or its += / + fallbacks)
+inline Value __y_inc(const Value &v) {
+    if (v.type == ValueType::INSTANCE) { static __YOp op(OpCode::OP_INCDEC, 1, nullptr, {1}); return op(v); }
+    return __y_add(v, Value::Int(1LL));
+}
+inline Value __y_dec(const Value &v) {
+    if (v.type == ValueType::INSTANCE) { static __YOp op(OpCode::OP_INCDEC, 1, nullptr, {0}); return op(v); }
+    return __y_sub(v, Value::Int(1LL));
 }
 
 // --- building a class ---

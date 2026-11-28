@@ -1350,19 +1350,19 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 				std::string cpp = nv->cppName.empty() ? varExpr->name : nv->cppName;
 				std::string op = incDec->isIncrement ? "++" : "--";
 				if (nv->cppType == "Value") {
-					std::string helper = incDec->isIncrement ? "__y_add" : "__y_sub";
+					std::string helper = incDec->isIncrement ? "__y_inc" : "__y_dec";
 					if (incDec->isPrefix)
-						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + "), Value::Int(1LL)); __y_assign_local(" + cpp + ", tmp); return tmp; }()";
-					return "[&]() { Value tmp = __y_rd(" + cpp + "); __y_assign_local(" + cpp + ", " + helper + "(tmp, Value::Int(1LL))); return tmp; }()";
+						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); __y_assign_local(" + cpp + ", tmp); return tmp; }()";
+					return "[&]() { Value tmp = __y_rd(" + cpp + "); __y_assign_local(" + cpp + ", " + helper + "(tmp)); return tmp; }()";
 				}
 				return incDec->isPrefix ? "(" + op + cpp + ")" : "(" + cpp + op + ")";
 			}
 			string varName = "\"" + varExpr->name + "\"";
-			string helper = incDec->isIncrement ? "__y_add" : "__y_sub";
+			string helper = incDec->isIncrement ? "__y_inc" : "__y_dec";
 			if (incDec->isPrefix) {
-				return "[&]() { Value tmp = " + helper + "(__y_get(current_env, " + varName + "), Value::Int(1LL)); __y_assign(current_env, " + varName + ", tmp); return tmp; }()";
+				return "[&]() { Value tmp = " + helper + "(__y_get(current_env, " + varName + ")); __y_assign(current_env, " + varName + ", tmp); return tmp; }()";
 			} else {
-				return "[&]() { Value tmp = __y_get(current_env, " + varName + "); __y_assign(current_env, " + varName + ", " + helper + "(tmp, Value::Int(1LL))); return tmp; }()";
+				return "[&]() { Value tmp = __y_get(current_env, " + varName + "); __y_assign(current_env, " + varName + ", " + helper + "(tmp)); return tmp; }()";
 			}
 		}
 		if (incDec->expr->type == ExprType::GET) {
@@ -1466,6 +1466,14 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			return "EvaluateConstBinary(TokenType::IS, __y_val(" + left + "), __y_val(" + right + "))";
 		case TokenType::IS_NOT:
 			return "EvaluateConstBinary(TokenType::IS_NOT, __y_val(" + left + "), __y_val(" + right + "))";
+		case TokenType::XOR:
+			return "EvaluateConstBinary(TokenType::XOR, __y_val(" + left + "), __y_val(" + right + "))";
+		case TokenType::NXOR:
+			return "EvaluateConstBinary(TokenType::NXOR, __y_val(" + left + "), __y_val(" + right + "))";
+		case TokenType::NAND:
+			return "__y_nandnor(TokenType::NAND, __y_val(" + left + "), __y_val(" + right + "))";
+		case TokenType::NOR:
+			return "__y_nandnor(TokenType::NOR, __y_val(" + left + "), __y_val(" + right + "))";
 		case TokenType::COLON:
 			return "Value::Paired({ {__y_val(" + left + "), __y_val(" + right + ")} })";
 		default:
@@ -1845,7 +1853,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				std::string cpp = nv->cppName.empty() ? v->name : nv->cppName;
 				if (nv->cppType == "Value") {
 					std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
-					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_add" : assign->op == TokenType::MINUS_EQ ? "__y_sub" : assign->op == TokenType::STAR_EQ ? "__y_mul" : assign->op == TokenType::DIV_EQ ? "__y_div" : nullptr;
+					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_iadd" : assign->op == TokenType::MINUS_EQ ? "__y_isub" : assign->op == TokenType::STAR_EQ ? "__y_imul" : assign->op == TokenType::DIV_EQ ? "__y_idiv" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
 					output += "    __y_assign_local(" + cpp + ", " + val + ");\n";
@@ -1890,13 +1898,13 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			if (assign->op == TokenType::ASSIGN) {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
 			} else if (assign->op == TokenType::PLUS_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_add(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+				output += "    __y_assign(current_env, " + varName + ", __y_iadd(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::MINUS_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_sub(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+				output += "    __y_assign(current_env, " + varName + ", __y_isub(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::STAR_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_mul(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+				output += "    __y_assign(current_env, " + varName + ", __y_imul(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::DIV_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_div(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
+				output += "    __y_assign(current_env, " + varName + ", __y_idiv(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
 			}
@@ -2656,9 +2664,11 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	}
 	userFunctions[key] = info;
 
+	// C++ names of the parameters: a user name may be a C++ keyword (`short`, `new`)
+	auto cp = [](const ParamSpec &p) { return (p.name == "self" || p.name == "obj") ? p.name : "a_" + p.name; };
 	std::string paramsStr;
 	for (size_t i = 0; i < params.size(); i++)
-		paramsStr += (i ? ", " : "") + info.paramTypeStrs[i] + " " + params[i].name;
+		paramsStr += (i ? ", " : "") + info.paramTypeStrs[i] + " " + cp(params[i]);
 	userFunctionDecls += "inline auto " + cppName + "(" + paramsStr + ") -> Value;\n";
 
 	// the enclosing code (a class defined inside a function) keeps its analysis and scopes
@@ -2702,23 +2712,23 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		const std::string &pType = info.paramTypeStrs[i];
 		shadowConst(p.name);
 		if (p.isVariadic) {
-			funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, true);\n";
+			funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", false, true);\n";
 		} else if (p.isKwargs) {
-			funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", false, " + (p.isConst ? "true" : "false") + ");\n";
+			funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 		} else if (isNativeType(baseCppType(pType)) || baseCppType(pType) == "std::string") {
-			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst};
+			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cp(p)};
 		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
-			nativeScopes.back()[p.name] = {"Value", false, false, p.name};
+			nativeScopes.back()[p.name] = {"Value", false, false, cp(p)};
 		} else {
 			bool isLocked = (p.type != ValueType::NOTYPE);
 			if (p.mode == CopyMode::REF) {
-				funcDef += "    if (" + p.name + ".type == ValueType::REFERENCE && " + p.name + ".get_ptr_safe()) {\n";
-				funcDef += "        current_env->setAlias(\"" + p.name + "\", " + p.name + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    if (" + cp(p) + ".type == ValueType::REFERENCE && " + cp(p) + ".get_ptr_safe()) {\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", " + cp(p) + ".get_ptr_safe(), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				funcDef += "    } else {\n";
-				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + p.name + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cp(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				funcDef += "    }\n";
 			} else {
-				funcDef += "    current_env->set(\"" + p.name + "\", " + p.name + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    current_env->set(\"" + p.name + "\", " + cp(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 			}
 		}
 	}
