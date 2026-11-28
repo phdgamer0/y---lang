@@ -2842,6 +2842,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += beginScope("env_restorer_loop");
 		output += "        while (" + transpileCond(wStmt->condition) + ") {\n";
 		beginScope("");
+		if (programHasDelete)
+			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : wStmt->body)
 			transpileStmt(stmt);
 		endScope(false);
@@ -2859,6 +2861,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		output += beginScope("env_restorer_loop");
 		output += "        do {\n";
 		beginScope("");
+		if (programHasDelete)
+			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : dw->body)
 			transpileStmt(stmt);
 		endScope(false);
@@ -2885,6 +2889,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		}
 		output += ") {\n";
 		beginScope("");
+		if (programHasDelete)
+			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : fStmt->body)
 			transpileStmt(stmt);
 		endScope(false);
@@ -2925,6 +2931,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			output += "            if (!__y_range_at(_rs_" + id + ", _rt_" + id + ", " + idx + ", _re_" + id + ", _cur_" + id + ")) break;\n";
 			output += std::string("            ") + (d.kind == LocalDecl::NATIVE ? "long long " + cpp + " = _cur_" + id : "Value " + cpp + " = Value::Int(_cur_" + id + ")") + ";\n";
 			beginScope("");
+			if (programHasDelete)
+				output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 			nativeScopes.back()[fe->loopVars[0]] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
 			for (auto stmt : fe->body)
@@ -2964,6 +2972,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		}
 		output += "        for (; " + lp + ".next(" + idxVar + "); " + idxVar + "++) {\n";
 		beginScope("");
+		if (programHasDelete)
+			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		if (valueVar) {
 			output += "            Value " + valueCpp + " = " + lp + ".v[0];\n";
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, valueCpp};

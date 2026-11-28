@@ -1,0 +1,29 @@
+define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): {
+         println("destroying", self.name)
+      }
+   #private:
+   #protected:
+}
+
+define function make_pair(): {
+   let x = Node("x")
+   let y = Node("y")
+   x.other = y
+   y.other = x
+}
+
+define function main(): {
+   make_pair()
+   println("pair made")
+   let junk = []
+   for i in 0..60000 do: {
+      junk.append([i])
+   }
+   println("done", length(junk))
+}

@@ -1,0 +1,21 @@
+define class Node: {
+   #public:
+      define function __construct__(name): {
+         let self.name = name
+         let self.other = None
+      }
+      define function __destruct__(): { println("free", self.name, "linked to", self.other.name) }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Node("a")
+   let b = Node("b")
+   a.other = b
+   b.other = a
+   a = None
+   b = None
+   println("cycle unreachable, not freed yet")
+   for i in 0...60000 do: { let _t = [i] }
+   println("after churn")
+}
