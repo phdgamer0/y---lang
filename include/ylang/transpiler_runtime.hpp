@@ -1323,6 +1323,18 @@ inline std::vector<Value> __y_iter_vector(const Value &v) {
     }
     return __y_to_vector(transpiled_vm.prepareIterable(st, 0, 0));
 }
+// `f(@x)` binding a `Value&` parameter: x itself, or what x's __ref__ hook returned instead
+inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string &name) {
+    Value &v = __y_env_val_ref(env, name);
+    Value h;
+    if (__y_ref_hook(v, h)) {
+        static std::deque<Value> keep; // the callee only needs it during the call
+        keep.push_back(h);
+        if (keep.size() > 64) keep.pop_front();
+        return keep.back();
+    }
+    return v;
+}
 // nand / nor: objects answer with __nand__ / __r_nand__ (all operands are evaluated first)
 inline Value __y_nandnor(TokenType op, const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {

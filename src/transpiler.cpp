@@ -1185,7 +1185,7 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 								return transpileExpr(argExpr);
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						} else {
-							return "__y_env_val_ref(current_env, \"" + v->name + "\")";
+							return std::string(mode == CopyMode::REF ? "__y_hooked_ref" : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")"; // `@x` runs __ref__ of an object
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element
@@ -1999,7 +1999,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				}
 				std::string cpp = nv->cppName.empty() ? v->name : nv->cppName;
 				if (nv->cppType == "Value") {
-					std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
+					std::string val = "__y_val(" + (assign->op == TokenType::ASSIGN ? letValue(assign->value, transpileExpr(assign->value)) : transpileExpr(assign->value)) + ")"; // `b = a` copies like `let b = a`
 					const char *helper = assign->op == TokenType::PLUS_EQ ? "__y_iadd" : assign->op == TokenType::MINUS_EQ ? "__y_isub" : assign->op == TokenType::STAR_EQ ? "__y_imul" : assign->op == TokenType::DIV_EQ ? "__y_idiv" : nullptr;
 					if (helper)
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
@@ -2045,7 +2045,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			string valStr = transpileExpr(assign->value);
 			string varName = "\"" + v->name + "\"";
 			if (assign->op == TokenType::ASSIGN) {
-				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
+				output += "    __y_assign(current_env, " + varName + ", __y_val(" + letValue(assign->value, valStr) + "));\n";
 			} else if (assign->op == TokenType::PLUS_EQ) {
 				output += "    __y_assign(current_env, " + varName + ", __y_iadd(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
 			} else if (assign->op == TokenType::MINUS_EQ) {
@@ -2567,6 +2567,11 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			const auto &p = info.params[pi];
 			if (!p.spec && p.type != ValueType::NOTYPE && !p.isVariadic && !p.isKwargs && baseCppType(info.paramTypeStrs[pi]) == "Value")
 				funcDef += "    __y_check_param(" + p.name + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n";
+		}
+		for (size_t pi = 0; pi < info.params.size(); pi++) { // `$p`: the callee works on its own deep copy (an object's __clone__ runs)
+			const auto &p = info.params[pi];
+			if (p.mode == CopyMode::DEEP && !p.isVariadic && !p.isKwargs && info.paramTypeStrs[pi] == "Value")
+				funcDef += "    " + p.name + " = deepCopy(" + p.name + ");\n";
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
