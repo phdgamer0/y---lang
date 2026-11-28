@@ -19,7 +19,7 @@ OpCode mnemonicToOp(const std::string &mn) {
 }
 
 // Number of operand bytes after the opcode at code[i]. Must match how VM::run decodes each instruction.
-static size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
+size_t operandBytes(const std::vector<uint8_t> &code, size_t i) {
 	auto at = [&](size_t k) -> size_t { return k < code.size() ? code[k] : 0; };
 	switch ((OpCode)code[i]) {
 	case OpCode::OP_BUILD_DICT:

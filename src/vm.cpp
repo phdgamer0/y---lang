@@ -86,6 +86,78 @@ static Value freshConstant(const Value &c) {
 	}
 }
 
+
+// ---- fused (quickened) instructions: int/float fast paths; false means "take the plain instruction sequence" ----
+struct QRes {
+	ValueType type;
+	union {
+		long long i;
+		double f;
+		bool b;
+	};
+};
+static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
+	if (a.type == ValueType::INT && b.type == ValueType::INT) {
+		const long long x = a.iVal, y = b.iVal;
+		long long res;
+		r.type = ValueType::INT;
+		switch ((OpCode)op) {
+		case OpCode::OP_ADD:
+			if (__builtin_add_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_SUB:
+			if (__builtin_sub_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_MUL:
+			if (__builtin_mul_overflow(x, y, &res)) return false;
+			r.i = res; return true;
+		case OpCode::OP_MOD: {
+			if (y == 0 || y == -1) return false;
+			if (x >= 0 && y > 0 && ((unsigned long long)(x | y) >> 32) == 0) { // 32-bit division is several times faster than idiv r64
+				r.i = (long long)((uint32_t)x % (uint32_t)y);
+				return true;
+			}
+			long long m = x % y;
+			r.i = (m != 0 && ((m ^ y) < 0)) ? m + y : m; // floored, like OP_MOD
+			return true;
+		}
+		default: break;
+		}
+		r.type = ValueType::BOOL;
+		switch ((OpCode)op) {
+		case OpCode::OP_LT: r.b = x < y; return true;
+		case OpCode::OP_LTE: r.b = x <= y; return true;
+		case OpCode::OP_GT: r.b = x > y; return true;
+		case OpCode::OP_GTE: r.b = x >= y; return true;
+		case OpCode::OP_STRICT_EQ: r.b = x == y; return true;
+		case OpCode::OP_STRICT_NEQ: r.b = !(x == y); return true;
+		default: return false;
+		}
+	}
+	if (a.type == ValueType::FLOAT && b.type == ValueType::FLOAT) {
+		const double x = a.fVal, y = b.fVal;
+		r.type = ValueType::FLOAT;
+		switch ((OpCode)op) {
+		case OpCode::OP_ADD: r.f = x + y; return true;
+		case OpCode::OP_SUB: r.f = x - y; return true;
+		case OpCode::OP_MUL: r.f = x * y; return true;
+		default: break;
+		}
+		r.type = ValueType::BOOL;
+		switch ((OpCode)op) {
+		case OpCode::OP_LT: r.b = x < y; return true;
+		case OpCode::OP_LTE: r.b = x <= y; return true;
+		case OpCode::OP_GT: r.b = x > y; return true;
+		case OpCode::OP_GTE: r.b = x >= y; return true;
+		case OpCode::OP_STRICT_EQ: r.b = x == y; return true;
+		case OpCode::OP_STRICT_NEQ: r.b = !(x == y); return true;
+		default: return false;
+		}
+	}
+	return false;
+}
+void quickenChunk(Chunk &c); // vm_ops.cpp
+
 // a string literal stored in a container must not stay the shared constant: in-place string methods would work on a throw-away copy
 static Value ownString(Value v) {
 	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {
@@ -197,6 +269,33 @@ std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> g, std::fu
 	return {true, Value::List(out)};
 }
 
+#ifdef YLANG_OPSTATS
+#include <cstdio>
+#include <cstdlib>
+static unsigned long long g_pairHits[256][256], g_tripleHits;
+static unsigned g_prevOp = 0;
+static void opStatDump() {
+	struct E { unsigned long long n; unsigned a, b; };
+	std::vector<E> v;
+	unsigned long long total = 0;
+	for (unsigned a = 0; a < 256; a++)
+		for (unsigned b = 0; b < 256; b++)
+			if (g_pairHits[a][b]) {
+				v.push_back({g_pairHits[a][b], a, b});
+				total += g_pairHits[a][b];
+			}
+	std::sort(v.begin(), v.end(), [](const E &x, const E &y) { return x.n > y.n; });
+	fprintf(stderr, "OPSTATS total %llu\n", total);
+	for (size_t i = 0; i < v.size() && i < 25; i++)
+		fprintf(stderr, "%5.1f%% %s -> %s\n", 100.0 * v[i].n / total, OpCodeToString((OpCode)v[i].a).c_str(), OpCodeToString((OpCode)v[i].b).c_str());
+}
+void opStatHit(unsigned op) {
+	static bool reg = (atexit(opStatDump), true);
+	(void)reg;
+	g_pairHits[g_prevOp][op]++;
+	g_prevOp = op;
+}
+#endif
 void VM::run(Chunk &chunk) {
 	// run() nested through natives and dunders uses the C stack; refuse before it overflows
 	static thread_local int runDepth = 0;
@@ -206,6 +305,9 @@ void VM::run(Chunk &chunk) {
 		RunDepthGuard() { runDepth++; }
 		~RunDepthGuard() { runDepth--; }
 	} runDepthGuard;
+#ifdef USE_COMPUTED_GOTOS
+	quickenChunk(chunk);
+#endif
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
 	mainFrame.ip = chunk.code.data();
@@ -245,6 +347,47 @@ void VM::run(Chunk &chunk) {
 		callValue(callee, argCount, l, c);
 		ip = this->ip;
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
+	};
+	// positional call of a plain function: bind the arguments where they lie on the stack and enter it (false: nothing done, take the general path)
+	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) -> bool {
+		if (fn->plainCall < 0) {
+			fn->plainCall = 1;
+			for (const ParamSpec &p : fn->params)
+				if (p.isVariadic || p.isKwargs || p.spec || p.mode == CopyMode::DEEP)
+					fn->plainCall = 0;
+		}
+		const size_t base = stack.size() - argCount;
+		if (!fn->plainCall || fn->isCached || (size_t)argCount != fn->params.size() || (fn->owner && argCount >= 2 && stack[base + 1].type != ValueType::CLASS))
+			return false;
+		for (int i = 0; i < argCount; i++) {
+			const Value &a = stack[base + i];
+			const ValueType pt = fn->params[i].type;
+			if (a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER || (pt != ValueType::NOTYPE && a.type != pt))
+				return false;
+		}
+		for (int i = 0; i < argCount; i++) {
+			Value &a = stack[base + i];
+			const ParamSpec &p = fn->params[i];
+			if (p.mode == CopyMode::SHALLOW && a.ref)
+				a = shallowCopy(a); // a no-op for anything but list/set/tuple/dict
+			if (p.isConst)
+				a.isConst = true;
+			if (p.type != ValueType::NOTYPE)
+				a.isLocked = true;
+		}
+		if (frame)
+			frame->ip = retIp;
+		frames.emplace_back();
+		CallFrame &nf = frames.back();
+		nf.function = fn;
+		nf.ip = fn->chunk->code.data();
+		nf.basePointer = (int)base;
+		if (anyModuleLoaded)
+			switchGlobals(*this, fn, nf);
+		frame = &nf;
+		ip = nf.ip;
+		currentChunk = fn->chunk;
+		return true;
 	};
 	LazyPos line{instrStart, currentChunk, false}, col{instrStart, currentChunk, true};
 #ifdef USE_COMPUTED_GOTOS
@@ -309,7 +452,10 @@ void VM::run(Chunk &chunk) {
 		&&TARGET_OP_TRY_EXIT, &&TARGET_OP_CATCH, &&TARGET_OP_RETHROW,
 		&&TARGET_OP_END_FINALLY, &&TARGET_OP_CHECK_TYPE,
 		&&TARGET_OP_SET_LOCAL_POP, &&TARGET_OP_ARITH_LOCAL, &&TARGET_OP_POP_JUMP_IF_FALSE,
-		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT};
+		&&TARGET_OP_SPREAD_ARG, &&TARGET_OP_SPREAD_EXPAND, &&TARGET_OP_UNPACK_DICT_REF, &&TARGET_OP_INCDEC, &&TARGET_OP_UNPACK_N, &&TARGET_OP_JUMP_IF_NOT_OBJECT,
+		// quickened instructions (same order as the OpCode enum)
+		&&TARGET_OP_Q_GET2, &&TARGET_OP_Q_LL_BIN, &&TARGET_OP_Q_LK_BIN, &&TARGET_OP_Q_LL_CMPJ, &&TARGET_OP_Q_LK_CMPJ, &&TARGET_OP_Q_CMPJ,
+		&&TARGET_OP_Q_BIN_SC_SLP, &&TARGET_OP_Q_BIN_SC_CT_SLP, &&TARGET_OP_Q_SC_SLP, &&TARGET_OP_Q_SC_CT_SLP, &&TARGET_OP_Q_POP_LOOP, &&TARGET_OP_Q_GETVAR_CALL};
 #endif
 	auto binaryDunderSlow = [&](Value a, Value b, const string &leftOp, const string &rightOp, int line, int col) -> bool {
 		if (a.type == ValueType::INSTANCE) {
@@ -1400,7 +1546,11 @@ void VM::run(Chunk &chunk) {
 								line, col);
 						uint8_t argCount = *ip++;
 						Value callee = pop();
-						if (callee.type == ValueType::NATIVE_FUNCTION) {
+						bool calledInline = false;
+						if (callee.type == ValueType::FUNCTION)
+							calledInline = inlineCall(static_cast<FunctionObject *>(callee.ref.get()), argCount, ip);
+						if (calledInline) {
+						} else if (callee.type == ValueType::NATIVE_FUNCTION) {
 							vector<Value> args(stack.end() - argCount, stack.end());
 							stack.erase(stack.end() - argCount, stack.end());
 							auto native =
@@ -4590,8 +4740,11 @@ void VM::run(Chunk &chunk) {
 							}
 							FunctionObject *func = frame->function;
 							if (func) {
-								if (func->name == magic_methods_to_string(
-															Magic_Methods::__construct__)) {
+								if (func->isCtor < 0) {
+									static const string ctorName = magic_methods_to_string(Magic_Methods::__construct__);
+									func->isCtor = func->name == ctorName;
+								}
+								if (func->isCtor) {
 									result = stack[frame->basePointer];
 								} else {
 									if (result.type == ValueType::NOTYPE) {
@@ -4736,8 +4889,8 @@ void VM::run(Chunk &chunk) {
 								ip = frame->ip;
 								currentChunk = frame->function ? frame->function->chunk : &chunk;
 								stackLife->kill(returnSlot);
-								stack.resize(returnSlot);
-								stack.push_back(result);
+								stack.resize(returnSlot); // destroys the locals oldest first: __destruct__ order is observable
+								stack.push_back(std::move(result));
 							}
 						}
 					}
@@ -4748,6 +4901,204 @@ void VM::run(Chunk &chunk) {
 						raisePendingWarning(); // a local's destructor failed as the function returned
 					DISPATCH();
 				}
+#ifdef USE_COMPUTED_GOTOS
+				// ---- quickened instructions. ip is just past the first opcode byte; the operands are those of the original sequence. ----
+#define QFALLBACK()                                                                                                   \
+	do {                                                                                                               \
+		instruction = static_cast<OpCode>(currentChunk->quickOrig[instrStart - currentChunk->code.data()]);            \
+		goto *dispatch_table[static_cast<size_t>(instruction)];                                                         \
+	} while (false)
+#define QPUSH(r)                                  \
+	do {                                           \
+		Value &t_ = stack.emplace_back();           \
+		t_.type = (r).type;                         \
+		if ((r).type == ValueType::INT) t_.iVal = (r).i; \
+		else if ((r).type == ValueType::FLOAT) t_.fVal = (r).f; \
+		else t_.bVal = (r).b;                       \
+	} while (false)
+#define QKILL_TEMP(idx) \
+	do {                 \
+		StackLife &L_ = *stackLife; \
+		if (L_.any && (idx) < L_.gen.size()) L_.gen[idx] = 0; \
+	} while (false)
+				OP(OP_Q_GET2) : {
+					{
+						const Value &x = stack[frame->basePointer + ip[0]];
+						const Value &y = stack[frame->basePointer + ip[2]];
+						if (x.type == ValueType::REFERENCE || y.type == ValueType::REFERENCE || (isCTLE && (x.type == ValueType::NOTYPE || y.type == ValueType::NOTYPE)))
+							QFALLBACK();
+						push(x);
+						push(y);
+						ip += 3;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LL_BIN) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], stack[frame->basePointer + ip[2]], r))
+							QFALLBACK();
+						QPUSH(r);
+						ip += 4;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LK_BIN) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], currentChunk->constants[ip[2]], r))
+							QFALLBACK();
+						QPUSH(r);
+						ip += 4;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LL_CMPJ) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], stack[frame->basePointer + ip[2]], r))
+							QFALLBACK();
+						QKILL_TEMP(stack.size());
+						const uint16_t offset = (ip[5] << 8) | ip[6];
+						ip += 7;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_LK_CMPJ) : {
+					{
+						QRes r;
+						if (!quickBin(ip[3], stack[frame->basePointer + ip[0]], currentChunk->constants[ip[2]], r))
+							QFALLBACK();
+						QKILL_TEMP(stack.size());
+						const uint16_t offset = (ip[5] << 8) | ip[6];
+						ip += 7;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_CMPJ) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						const uint16_t offset = (ip[1] << 8) | ip[2];
+						ip += 3;
+						if (!r.b)
+							ip += offset;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_BIN_SC_SLP) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						Value &slotVal = stack[frame->basePointer + ip[2]];
+						if (slotVal.isConst || slotVal.type != r.type || slotVal.ref)
+							QFALLBACK();
+						if (r.type == ValueType::INT) slotVal.iVal = r.i; else slotVal.fVal = r.f;
+						slotVal.isAddress = false;
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						ip += 3;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_BIN_SC_CT_SLP) : {
+					{
+						QRes r;
+						const size_t n = stack.size();
+						if (!quickBin(currentChunk->quickOrig[instrStart - currentChunk->code.data()], stack[n - 2], stack[n - 1], r))
+							QFALLBACK();
+						const TypeSpec &ts = *currentChunk->typeSpecs[ip[2]];
+						Value &slotVal = stack[frame->basePointer + ip[5]];
+						if (r.type != ts.base || !ts.isPlain() || ts.isRef || slotVal.isConst || slotVal.type != r.type || slotVal.ref)
+							QFALLBACK();
+						if (r.type == ValueType::INT) slotVal.iVal = r.i; else slotVal.fVal = r.f;
+						slotVal.isAddress = false;
+						QKILL_TEMP(n - 2);
+						stack.pop_back();
+						stack.pop_back();
+						ip += 6;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_SC_SLP) : {
+					{
+						const Value &nv = stack.back();
+						Value &slotVal = stack[frame->basePointer + ip[1]];
+						if (!(nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) || nv.ref || slotVal.isConst || slotVal.type != nv.type || slotVal.ref)
+							QFALLBACK();
+						slotVal.iVal = nv.iVal;
+						slotVal.isAddress = nv.isAddress;
+						QKILL_TEMP(stack.size() - 1);
+						stack.pop_back();
+						ip += 2;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_SC_CT_SLP) : {
+					{
+						const Value &nv = stack.back();
+						const TypeSpec &ts = *currentChunk->typeSpecs[ip[1]];
+						Value &slotVal = stack[frame->basePointer + ip[4]];
+						if (!(nv.type == ValueType::INT || nv.type == ValueType::FLOAT || nv.type == ValueType::BOOL) || nv.ref || nv.type != ts.base || !ts.isPlain() || ts.isRef ||
+							 slotVal.isConst || slotVal.type != nv.type || slotVal.ref)
+							QFALLBACK();
+						slotVal.iVal = nv.iVal;
+						slotVal.isAddress = nv.isAddress;
+						QKILL_TEMP(stack.size() - 1);
+						stack.pop_back();
+						ip += 5;
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_POP_LOOP) : {
+					{
+						if (stack.empty())
+							QFALLBACK();
+						stackLife->kill(stack.size() - 1);
+						stack.pop_back();
+						const uint16_t offset = (ip[1] << 8) | ip[2];
+						ip += 3;
+						ip -= offset;
+						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
+							gc_collect();
+							gc_alloc_count = 0;
+						}
+					}
+					DISPATCH();
+				}
+				OP(OP_Q_GETVAR_CALL) : {
+					{
+						const uint8_t nameIndex = ip[0];
+						auto &cache = currentChunk->globalCache;
+						if (cache.size() <= nameIndex)
+							cache.resize(currentChunk->constants.size());
+						Chunk::GlobalSlot &slot = cache[nameIndex];
+						if (!slot.var || slot.shape != g_envShape || slot.env != globals.get())
+							QFALLBACK();
+						Var &v = *slot.var;
+						if (v.alias || v.value.type != ValueType::FUNCTION || gc_alloc_count > 50000 || frames.size() >= 20000 || stack.size() >= stackLimit)
+							QFALLBACK();
+						if (!inlineCall(static_cast<FunctionObject *>(v.value.ref.get()), ip[2], ip + 3))
+							QFALLBACK();
+					}
+					DISPATCH();
+				}
+#undef QFALLBACK
+#undef QPUSH
+#undef QKILL_TEMP
+#endif
 				OP(OP_MULTI_SET) : OP(OP_AND) : OP(OP_OR) : OP(OP_IN) : OP(OP_INCREMENT) : OP(OP_DECREMENT) : OP(OP_PRE_INCREMENT) : OP(OP_PRE_DECREMENT) : OP(OP_BUILD_FILE) : OP(OP_BREAK) : OP(OP_CONTINUE) : OP(OP_SKIP) : OP(OP_OMIT) : OP(OP_ASSERT) : {
 					throw InternalError("Optimized or unimplemented OpCode was executed!", line, col);
 					DISPATCH();

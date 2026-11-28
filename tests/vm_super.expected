@@ -1,0 +1,152 @@
+warning[W0030 division-by-zero]: division by zero
+  --> vm_super.Y:68:21
+   |
+68 |    try: { println(i % 0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |                     ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> vm_super.Y:71:23
+   |
+71 |    try: { println(1.5 % 0.0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   |                       ^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+  --> vm_super.Y:91:15
+   |
+91 |    try: { c = c + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   |               ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+  --> vm_super.Y:92:13
+   |
+92 |    try: { c = d + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   |             ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'c' is const and cannot be assigned
+  --> vm_super.Y:94:18
+   |
+94 |       try: { c = c + i } catch Error as e do: { println(e.message, e.line, e.col) }
+   |                  ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'f' is const and cannot be assigned
+  --> vm_super.Y:98:15
+   |
+98 |    try: { f = f * 2.0 } catch Error as e do: { println(e.message, e.line, e.col) }
+   |               ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0036 argument-count]: 'typed' is called with 1 argument, but it takes 2
+   --> vm_super.Y:235:11
+    |
+235 |    try: { typed(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+    |           ^^^^^
+    = help: the definition is on line 21; this call raises an argument error when it runs
+
+warning[W0036 argument-count]: 'add2' is called with 3 arguments, but it takes 2
+   --> vm_super.Y:236:11
+    |
+236 |    try: { add2(1, 2, 3) } catch Error as e do: { println(e.message, e.line, e.col) }
+    |           ^^^^
+    = help: the definition is on line 20; this call raises an argument error when it runs
+
+warning[W0002 undefined-name]: 'nosuch' is not defined
+   --> vm_super.Y:237:11
+    |
+237 |    try: { nosuch(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+    |           ^^^^^^ not found in this scope
+    = help: define it with `let nosuch = ...` before this line
+
+warning: vm_super.Y (9 warnings)
+13 7 30 1 14 6 40 2 1
+false false true true false true false true false
+3.0 2.0 1.25 false true false 4.0 true
+2 -1 -2 0 6 -1 0
+5 4 1
+7 -1 12
+true true false false false true
+4.0 1.0 3.75
+false false true true false true
+7.5 -1.5 13.5
+true true false false false true
+9223372036854775808 18446744073709551614 -9223372036854775812 9223372036854775808
+Type mismatch for 't': expected int(), got bigint() 49 13
+1
+9223372036854775808 9223372036854775808 18446744073709551616
+9223372037000250000 9223372033963249500
+4.5 4.5 4.5 1.5 false true false false 1.0
+abcd true false true abx ababab
+[1, 2] true [1, 1]
+3ab
+Cannot order int() and string() 67 21
+Modulo by zero 68 21
+Modulo by zero 69 21
+Unsupported operand types for +: int() and None 70 21
+Modulo by zero 71 23
+V103 V-97 V300 V3 true true false false true false
+V103 V1003 V-97 V300 V3 true false false
+V1003 V103 false true
+V300
+5
+7 10 false 1
+Cannot assign to const variable 91 13
+Cannot assign to const variable 92 13
+Cannot assign to const variable 94 16
+Cannot assign to const variable 94 16
+5
+Cannot assign to const variable 98 13
+1.5
+4 4.5 sxxx true
+Type mismatch for 't': expected int(), got float() 112 13
+Type mismatch for 't': expected int(), got float() 113 13
+Type mismatch for 't': expected int(), got string() 114 13
+Type mismatch for 'u': expected float(), got bool() 116 13
+Type mismatch for 'b': expected bool(), got int() 117 13
+Type mismatch for 't': expected int(), got bool() 118 13
+Type mismatch for 't': expected int(), got bigint() 120 13
+4 5.5 sxxx1 true
+now a string
+5
+9
+3
+13 13
+14 true 3 26
+6 6
+[6, 2, 3] 7
+6 6
+[1, 2] [1, 2, 3]
+[[1, 2], [1, 2]] [[1, 2], [1, 2], [1, 2]]
+hi hi!
+V1 V101
+2997
+10
+33435
+5.0
+1180591620717411303424
+[0, 1, 4, 9, 16] 30
+4
+aaaaa
+2503155504993241601315571986085849
+3.5
+5.5
+3
+3 3.5 ab [1, 2]
+12 6
+Type mismatch for 'a': expected int(), got string() 234 11
+Missing required argument 'b' 235 11
+Too many arguments: 'add2' takes 2 but 3 were given 236 11
+Undefined variable 'nosuch' 237 11
+3
+610
+4950
+[0, 1, 20, 30]
+100
+Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 256 15
+5
+Unsupported operand types for +: NoType and int() 279 24
+Program finished successfully in X seconds with code 0
+rc=0

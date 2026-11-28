@@ -1,0 +1,280 @@
+~ fused instructions: each one on its fast path (int / float) and on every path that must fall back
+define class V: {
+ #public:
+  define function __construct__(n): { let self.n = n }
+  define function __plus__(o): { return V(self.n + 100) }
+  define function __r_plus__(o): { return V(1000 + self.n) }
+  define function __minus__(o): { return V(self.n - 100) }
+  define function __times__(o): { return V(self.n * 100) }
+  define function __modulo__(o): { return V(self.n % 7) }
+  define function __less__(o): { return self.n < 5 }
+  define function __greater__(o): { return self.n > 5 }
+  define function __less_eq__(o): { return self.n <= 5 }
+  define function __greater_eq__(o): { return self.n >= 5 }
+  define function __identical__(o): { return true }
+  define function __distinct__(o): { return false }
+  define function __display__(): { return "V" + string(self.n) }
+ #private:
+ #protected:
+}
+define function add2(a, b): { return a + b }
+define function typed(a: int, b: int): { return a * b }
+define function bump(@x): { x = x + 1 }
+define function fib(n): {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function arith(a, b): {
+   println(a + b, a - b, a * b)
+   println(a < b, a <= b, a > b, a >= b, a === b, a !== b)
+}
+define function modk(a): { return a % 7 }
+define function modl(a, b): { return a % b }
+define function locals_const(): {
+   let x = 10
+   let y = 3
+   println(x + y, x - y, x * y, x % y, x + 4, x - 4, x * 4, x % 4, x % 3)
+   println(x < y, x <= y, x > y, x >= y, x === y, x !== y, x < 4, x === 10, x !== 10)
+   let f = 2.5
+   let g = 0.5
+   println(f + g, f - g, f * g, f < g, f >= g, f === g, f + 1.5, f > 1.0)
+   let n = -7
+   println(n % 3, n % -3, 7 % -3, n % 7, modk(-8), modl(8, -3), modl(0, 5))
+   println(modk(5), modk(123456789012), modl(2 ** 40, 3))
+}
+define function overflow(): {
+   let big = 9223372036854775807
+   println(big + 1, big * 2, -big - 5, big - -1)
+   let t: int = 1
+   try: { t = big + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(t)
+   let u = 4611686018427387904
+   println(u * 2, u + u, u * 4)
+   let m = 3037000500
+   println(m * m, m * 3037000499)
+}
+define function mixed(): {
+   let i = 3
+   let f = 1.5
+   println(i + f, f + i, i * f, i - f, i < f, f < i, i === 3.0, 3 === 3.0, i % 2.0)
+   let s = "ab"
+   let t = "cd"
+   println(s + t, s < t, s === t, s !== t, s + "x", s * 3)
+   let l = [1]
+   let m = [2]
+   println(l + m, l === [1], l * 2)
+   try: { println(i + s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i < s) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i % 0) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i % (i - 3)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(i + None) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(1.5 % 0.0) } catch Error as e do: { println(e.message, e.line, e.col) }
+}
+define function objects(): {
+   let a = V(3)
+   let b = V(9)
+   println(a + b, a - b, a * b, a % b, a < b, a <= b, a > b, a >= b, a === b, a !== b)
+   println(a + 1, 1 + a, a - 1, a * 2, a % 2, a < 1, 1 < a, a > 1)
+   let k = 4
+   println(k + a, a + k, k < a, k > a)
+   let r = V(0)
+   for i in range(3) do: { r = r + V(i) }
+   println(r)
+   let q = 0
+   while V(q) < V(1) do: { q = q + 1 }
+   println(q)
+}
+define function consts(): {
+   let const c = 5
+   let d = 2
+   println(c + d, c * d, c < d, c % d)
+   try: { c = c + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { c = d + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   for i in range(2) do: {
+      try: { c = c + i } catch Error as e do: { println(e.message, e.line, e.col) }
+   }
+   println(c)
+   let const f = 1.5
+   try: { f = f * 2.0 } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(f)
+}
+define function typed_targets(): {
+   let t: int = 1
+   let u: float = 1.5
+   let w: str = "s"
+   let b: bool = true
+   for i in range(3) do: {
+      t = t + i
+      u = u + 1.0
+      w = w + "x"
+   }
+   println(t, u, w, b)
+   try: { t = t + 0.5 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { t = t * 1.5 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { t = "a" } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { u = u + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { u = t < 3 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { b = t + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { t = t < 3 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { w = w + 1 } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { t = t + 4611686018427387904 * 4 } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(t, u, w, b)
+   let x = 1
+   x = x + 1
+   x = x + 0.5
+   x = x < 3
+   x = "now a string"
+   println(x)
+   let y: int = 0
+   let n: int = 5
+   while y < n do: { y = y + 1 }
+   println(y)
+   let tot: int = 0
+   for i in range(10) do: { tot = tot + i % 3 }
+   println(tot)
+}
+define function refs(): {
+   let v = 1
+   bump(v)
+   bump(v)
+   println(v)
+   let r = @v
+   r = r + 10
+   println(v, r)
+   let s = @v
+   println(s + 1, s < 20, s % 5, s * 2)
+   let p = 0
+   let q = @p
+   for i in range(4) do: { q = q + i }
+   println(p, q)
+   let xs = [1, 2, 3]
+   let e = @xs[0]
+   e = e + 5
+   println(xs, e + 1)
+   let n = 3
+   let m = @n
+   while m < 6 do: { m = m + 1 }
+   println(n, m)
+}
+define function copies(): {
+   let a = [1, 2]
+   let b = a
+   b = b + [3]
+   println(a, b)
+   let c = [a, a]
+   let d = c
+   d = d + [a]
+   println(c, d)
+   let s = "hi"
+   let t = s
+   t = t + "!"
+   println(s, t)
+   let o = V(1)
+   let p = o
+   p = p + V(0)
+   println(o, p)
+}
+define function loops(): {
+   let total = 0
+   for i in range(1000) do: { total = total + i % 7 }
+   println(total)
+   let i = 0
+   let n = 10
+   while i < n do: { i = i + 1 }
+   println(i)
+   let cnt = 0
+   for a in range(30) do: {
+      for b in range(30) do: {
+         if a < b: { cnt = cnt + 1 }
+         if a === b: { cnt = cnt + 100 }
+         if a >= 29: { cnt = cnt + 1000 }
+      }
+   }
+   println(cnt)
+   let f = 0.0
+   for k in range(10) do: { f = f + 0.5 }
+   println(f)
+   let acc = 1
+   for k in range(70) do: { acc = acc * 2 }
+   println(acc)
+   let xs = []
+   for k in range(5) do: { xs.append(k * k) }
+   let s = 0
+   for k in range(5) do: { s = s + xs[k] }
+   println(xs, s)
+   let w = 0
+   for k in range(5) do: {
+      if k === 2: { continue }
+      if k === 4: { break }
+      w = w + k
+   }
+   println(w)
+}
+define function loop_fallbacks(): {
+   let s = ""
+   for i in range(5) do: { s = s + "a" }
+   println(s)
+   let x = 1
+   for i in range(70) do: { x = x * 3 }
+   println(x)
+   let y = 1
+   for i in range(5) do: { y = y + 0.5 }
+   println(y)
+   let z = 0.5
+   for i in range(5) do: { z = z + 1 }
+   println(z)
+   let n = 0
+   let lim = 2.5
+   while n < lim do: { n = n + 1 }
+   println(n)
+}
+define function calls(): {
+   println(add2(1, 2), add2(1.5, 2), add2("a", "b"), add2([1], [2]))
+   println(typed(3, 4), typed(2.0, 3))
+   try: { typed("a", 1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { typed(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { add2(1, 2, 3) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { nosuch(1) } catch Error as e do: { println(e.message, e.line, e.col) }
+   println(add2(b = 1, a = 2))
+   println(fib(15))
+   let t = 0
+   for i in range(100) do: { t = add2(t, i) }
+   println(t)
+}
+define function redefine(): {
+   let r = []
+   for i in range(4) do: {
+      r.append(early(i))
+      if i === 1: { early = other }
+   }
+   println(r)
+}
+define function early(x): { return x }
+define function other(x): { return x * 10 }
+define function deep(n): {
+   if n === 0: { return 0 }
+   return 1 + deep(n - 1)
+}
+define function main(): {
+   locals_const()
+   arith(3, 4)
+   arith(2.5, 1.5)
+   arith(3, 4.5)
+   overflow()
+   mixed()
+   objects()
+   consts()
+   typed_targets()
+   refs()
+   copies()
+   loops()
+   loop_fallbacks()
+   calls()
+   redefine()
+   println(deep(100))
+   try: { println(deep(100000)) } catch RecursionError as e do: { println(e.message, e.line, e.col) }
+   let gone = 5
+   println(gone)
+   delete gone
+   try: { println(gone + 1) } catch Error as e do: { println(e.message, e.line, e.col) }
+}

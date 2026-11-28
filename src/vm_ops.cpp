@@ -372,16 +372,6 @@ bool coerceToType(Value &v, ValueType want) {
 		return false;
 	return true;
 }
-// a function runs against its own module's globals; the frame remembers the caller's so OP_RETURN / unwinding restore them
-static inline void switchGlobals(VM &vm, FunctionObject *f, CallFrame &nf) {
-	const std::shared_ptr<Env> &want = f->module ? f->module->env : vm.homeGlobals;
-	if (want && want != vm.globals) {
-		nf.switchedGlobals = true;
-		vm.globalsStack.push_back(std::move(vm.globals));
-		vm.globals = want;
-	}
-}
-
 void VM::callValue(Value callee, int argCount, int line, int col) {
 	if (frames.size() >= 20000) // same limit as OP_CALL: methods and constructors go through here too
 		throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", line, col);
@@ -2292,4 +2282,91 @@ void checkDictWrite(const Value &dict, const Value &key, const Value &val, int l
 		return;
 	checkWrite(spec, {spec->args[0]}, key, " as a key", line, col);
 	checkWrite(spec, {spec->args[1]}, val, " as a value", line, col);
+}
+
+// ---- quickening: see the OP_Q_* comment in objects.hpp ----
+size_t operandBytes(const std::vector<uint8_t> &code, size_t i); // assembler.cpp
+static bool isQuickArith(uint8_t op) {
+	return op == (uint8_t)OpCode::OP_ADD || op == (uint8_t)OpCode::OP_SUB || op == (uint8_t)OpCode::OP_MUL || op == (uint8_t)OpCode::OP_MOD;
+}
+static bool isQuickCmp(uint8_t op) {
+	return op == (uint8_t)OpCode::OP_LT || op == (uint8_t)OpCode::OP_LTE || op == (uint8_t)OpCode::OP_GT || op == (uint8_t)OpCode::OP_GTE ||
+			 op == (uint8_t)OpCode::OP_STRICT_EQ || op == (uint8_t)OpCode::OP_STRICT_NEQ;
+}
+void quickenChunk(Chunk &c) {
+	if (c.quickened)
+		return;
+	c.quickened = true;
+	for (const Value &k : c.constants)
+		if (k.type == ValueType::FUNCTION && k.ref)
+			if (Chunk *fc = static_cast<FunctionObject *>(k.ref.get())->chunk)
+				quickenChunk(*fc);
+	std::vector<uint8_t> &code = c.code;
+	const size_t N = code.size();
+	if (c.lines.size() != N)
+		return;
+	// instruction start offsets
+	std::vector<size_t> starts;
+	for (size_t i = 0; i < N; i += 1 + operandBytes(code, i))
+		starts.push_back(i);
+	if (starts.empty() || starts.back() + 1 + operandBytes(code, starts.back()) > N)
+		return; // truncated: leave it alone
+	auto opAt = [&](size_t idx) -> int { return idx < starts.size() ? code[starts[idx]] : -1; };
+	const int GL = (int)OpCode::OP_GET_LOCAL, KONST = (int)OpCode::OP_CONSTANT, PJIF = (int)OpCode::OP_POP_JUMP_IF_FALSE;
+	const int SC = (int)OpCode::OP_SHALLOW_COPY, CT = (int)OpCode::OP_CHECK_TYPE, SLP = (int)OpCode::OP_SET_LOCAL_POP;
+	std::vector<uint8_t> orig;
+	auto rewrite = [&](size_t idx, OpCode q) {
+		if (orig.empty())
+			orig.assign(N, 0);
+		orig[starts[idx]] = code[starts[idx]];
+		code[starts[idx]] = (uint8_t)q;
+	};
+	for (size_t i = 0; i < starts.size();) {
+		const int a = opAt(i), b = opAt(i + 1), d = opAt(i + 2), e = opAt(i + 3), f = opAt(i + 4);
+		size_t take = 1;
+		if (a == GL && (b == GL || b == KONST) && d >= 0 && (isQuickArith((uint8_t)d) || isQuickCmp((uint8_t)d))) {
+			if (isQuickCmp((uint8_t)d) && e == PJIF) {
+				rewrite(i, b == GL ? OpCode::OP_Q_LL_CMPJ : OpCode::OP_Q_LK_CMPJ);
+				take = 4;
+			} else {
+				rewrite(i, b == GL ? OpCode::OP_Q_LL_BIN : OpCode::OP_Q_LK_BIN);
+				take = 3;
+			}
+		} else if (a == GL && b == GL) {
+			// GL GL K BIN: let the second GL start an LK fusion
+			const int g = opAt(i + 4);
+			bool next = (d == KONST || d == GL) && e >= 0 && (isQuickArith((uint8_t)e) || isQuickCmp((uint8_t)e));
+			(void)g;
+			if (!next) {
+				rewrite(i, OpCode::OP_Q_GET2);
+				take = 2;
+			}
+		} else if (a == (int)OpCode::OP_ADD || a == (int)OpCode::OP_SUB || a == (int)OpCode::OP_MUL) {
+			if (b == SC && d == SLP) {
+				rewrite(i, OpCode::OP_Q_BIN_SC_SLP);
+				take = 3;
+			} else if (b == SC && d == CT && e == SLP) {
+				rewrite(i, OpCode::OP_Q_BIN_SC_CT_SLP);
+				take = 4;
+			}
+		} else if (isQuickCmp((uint8_t)a) && b == PJIF) {
+			rewrite(i, OpCode::OP_Q_CMPJ);
+			take = 2;
+		} else if (a == SC && b == SLP) {
+			rewrite(i, OpCode::OP_Q_SC_SLP);
+			take = 2;
+		} else if (a == SC && b == CT && d == SLP) {
+			rewrite(i, OpCode::OP_Q_SC_CT_SLP);
+			take = 3;
+		} else if (a == (int)OpCode::OP_POP && b == (int)OpCode::OP_LOOP) {
+			rewrite(i, OpCode::OP_Q_POP_LOOP);
+			take = 2;
+		} else if (a == (int)OpCode::OP_GET_VAR && b == (int)OpCode::OP_CALL) {
+			rewrite(i, OpCode::OP_Q_GETVAR_CALL);
+			take = 2;
+		}
+		(void)f;
+		i += take;
+	}
+	c.quickOrig = std::move(orig);
 }

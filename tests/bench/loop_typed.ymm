@@ -1,0 +1,5 @@
+define function main(): {
+   let total: int = 0
+   for i in range(20000000) do: { total = total + i % 7 }
+   println(total)
+}

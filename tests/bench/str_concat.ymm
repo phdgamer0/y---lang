@@ -1,0 +1,5 @@
+define function main(): {
+   let s = ""
+   for i in range(60000) do: { s = s + "ab" }
+   println(s[0:4])
+}

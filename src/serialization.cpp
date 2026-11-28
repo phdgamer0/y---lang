@@ -111,8 +111,13 @@ void saveChunk(Chunk *chunk, std::ostream &os) {
 	}
 	uint32_t codeSize = chunk->code.size();
 	os.write(reinterpret_cast<const char *>(&codeSize), sizeof(codeSize));
-	if (codeSize > 0)
-		os.write(reinterpret_cast<const char *>(chunk->code.data()), codeSize);
+	if (codeSize > 0) {
+		std::vector<uint8_t> plain = chunk->code; // a chunk that already ran carries quickened opcodes: write the originals
+		for (size_t i = 0; i < chunk->quickOrig.size() && i < plain.size(); i++)
+			if (chunk->quickOrig[i])
+				plain[i] = chunk->quickOrig[i];
+		os.write(reinterpret_cast<const char *>(plain.data()), codeSize);
+	}
 
 	uint32_t constSize = chunk->constants.size();
 	os.write(reinterpret_cast<const char *>(&constSize), sizeof(constSize));
