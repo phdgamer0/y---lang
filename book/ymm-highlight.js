@@ -23,7 +23,7 @@
 				{ className: 'meta', begin: '#(public|private|protected):' },
 				FSTRING, STRING, NUMBER,
 				{ className: 'function', beginKeywords: 'function', end: '[(:]', excludeEnd: true, contains: [{ className: 'title', begin: '[A-Za-z_]\\w*' }] },
-				{ className: 'class', beginKeywords: 'class', end: '[:{]', excludeEnd: true, keywords: 'class inherits', contains: [{ className: 'title', begin: '(?!inherits\\b)[A-Za-z_]\\w*' }] },
+				{ className: 'class', beginKeywords: 'class', end: '[:{]', excludeEnd: true, keywords: 'class inherits', contains: [{ className: 'title', begin: '\\b(?!inherits\\b)[A-Za-z_]\\w*' }] },
 				{ className: 'title', begin: '\\b__\\w+__\\b' }
 			]
 		};
