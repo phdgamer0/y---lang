@@ -1,0 +1,50 @@
+define function f1(new, long, struct, int, double, auto, this, template): {
+   return [new, long, struct, int, double, auto, this, template]
+}
+define function f2(current_env, __y_frame, Value, std, _a, _pa, a_x, x, y_x_1): {
+   println(current_env, __y_frame, Value, std, _a, _pa, a_x, x, y_x_1)
+}
+define function f3(namespace: int, volatile, @extern, *typename, **operator): {
+   namespace = namespace + 1
+   println(namespace, volatile, extern, typename, operator)
+}
+define function f4(virtual: int = 3, bool = true): {
+   try: { return virtual + "x" } catch TypeError as e do: { println(e.message) }
+   return bool
+}
+define function new(register): { return register * 2 }
+define function foo(a): { return a }
+define function foo(a, b): { return a + b }
+define function foo__ov1(a): { return a * 100 }
+define class union: {
+   #public:
+      let signed = 1
+      define function __construct__(long): { let self.friend = long }
+      define function inline(explicit, mutable): { return explicit + mutable + self.friend }
+   #private:
+   #protected:
+}
+define function main(): {
+   println(f1(1, 2, 3, 4, 5, 6, 7, 8))
+   f2(1, 2, 3, 4, 5, 6, 7, 8, 9)
+   f2(x = 1, a_x = 2, y_x_1 = 3, std = 4, Value = 5, _a = 6, _pa = 7, current_env = 8, __y_frame = 9)
+   f3(1, "w", [1], 5, 6, k = 7)
+   println(f4(), f4(virtual = 5, bool = false))
+   try: { f1(1, 2, 3, 4, 5, 6, 7) } catch MissingArgumentError as e do: { println(e.message) }
+   try: { f1(void = 1) } catch Error as e do: { println(e.message) }
+   println(new(4), foo(1), foo(1, 2), foo__ov1(2))
+   let u = union(10)
+   println(u.signed, u.inline(1, 2), u.friend)
+   let new = 3
+   let int = 4
+   let this = 5
+   let std = 6
+   println(new, int, this, std)
+   for long in [1, 2] do: { print(long) }
+   println()
+   for goto in range(2) do: { print(goto) }
+   println()
+   try: { throw ValueError, "boom" } catch ValueError as static do: { println(static.message) }
+   let lam = define lambda function(char, short): { return char + short }
+   println(lam(1, 2), lam(short = 5, char = 1))
+}

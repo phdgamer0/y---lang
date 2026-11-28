@@ -1,0 +1,29 @@
+let g: int = 1
+let h = 2
+define function setg(): {
+    try: { g = "bad" } catch TypeError as e do: { println("g rejected") }
+    h = "ok"
+    println(g, h)
+}
+define function shadow(g): {
+    g = "param"
+    println(g)
+}
+define function main(): {
+    setg()
+    shadow(0)
+    let k: int = 4
+    for k in [1] do: { k = "loopvar"
+    println(k) }
+    try: { k = "x" } catch TypeError as e do: { println("k rejected") }
+    try: { throw ValueError, "e" } catch ValueError as k do: { k = "catchvar"
+    println(k) }
+    let r = @k
+    try: { r = "y" } catch TypeError as e do: { println(e.message) }
+    if true: { let k = 1
+    k = "inner"
+    println(k) }
+    let f = define lambda function(g): { g = "lam"
+    return g }
+    println(f(1))
+}

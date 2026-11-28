@@ -1,0 +1,53 @@
+`
+  The N-Queens puzzle by backtracking.
+  Shows: recursion that tries a choice, goes deeper and undoes the choice
+  (append/pop), a safety test using columns and both diagonals, counting all
+  solutions for several board sizes and drawing the first one. The board is a
+  list: queens[row] is the column of the queen in that row.
+`
+
+~ Can a queen go in (row, col) given the queens already placed in rows 0..row-1?
+define function is_safe(queens, row, col): {
+   for r in 0..row do: {
+      let c = queens[r]
+      if c === col or abs(c - col) === row - r: { return false }
+   }
+   return true
+}
+
+~ Counts every solution; the first one found is stored in 'first'. Both lists
+~ are reference parameters (@): without @ the function would get copies.
+define function solve(n, @queens, @first): {
+   let row = length(queens)
+   if row === n: {
+      if length(first) === 0: { first.extend(queens) }
+      return 1
+   }
+   let count = 0
+   for col in 0..n do: {
+      if is_safe(queens, row, col): {
+         queens.append(col)
+         count += solve(n, queens, first)
+         queens.pop()
+      }
+   }
+   return count
+}
+
+define function draw(n, queens): {
+   for r in 0..n do: {
+      let line = ""
+      for c in 0..n do: { line += "Q " if queens[r] === c else ". " }
+      println(line)
+   }
+}
+
+define function main(): {
+   for n in 1...10 do: {
+      let first = []
+      let placed = []
+      let total = solve(n, @placed, @first)
+      println(f"{n} queens: {total} solutions")
+      if n === 6: { draw(n, first) }
+   }
+}

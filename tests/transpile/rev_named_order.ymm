@@ -1,0 +1,35 @@
+define function a(): { println("a")
+   return 1
+}
+define function b(): { println("b")
+   return 2
+}
+define function c(): { println("c")
+   return 3
+}
+define function add(x, y): { return x * 10 + y }
+define function add3(x, y, z = 7): { return x * 100 + y * 10 + z }
+define function typed(x: int, y: int): { return x - y }
+define function rest(p, *args, **kw): { return p }
+define class K: {
+   #public:
+      define function __construct__(x, y): { println("K", x, y) }
+      define function m(x, y): { return x - y }
+   #private:
+   #protected:
+}
+define function main(): {
+   println(add(y = a(), x = b()))
+   println(add3(z = a(), y = b(), x = c()))
+   println(add3(a(), z = b(), y = c()))
+   println(add3(y = a(), x = b()))
+   println(typed(y = a(), x = b()))
+   println(rest(p = a(), q = b(), r = c()))
+   println(rest(a(), r = b(), q = c()))
+   let k = K(y = a(), x = b())
+   println(k.m(y = a(), x = b()))
+   let f = define lambda function(x, y): { return x - y }
+   println(f(y = a(), x = b()))
+   println(add(*[a(), b()]))
+   println(add(a(), y = b()))
+}

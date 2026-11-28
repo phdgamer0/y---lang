@@ -37,12 +37,19 @@ struct UserFunctionInfo {
 	int kwargsIdx = -1;
 };
 
+// `let x: T` bookkeeping of one binding: the declared type text, the variable whose type a `let r = @x` inherited, `:=` lock
+struct SpecInfo {
+	std::string spec, owner;
+	bool locked = false;
+};
+
 struct NativeVar {
 	std::string cppType; // "" marks a name kept in current_env that shadows outer locals
 	bool isRef;
 	bool isConst;
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
 	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
+	SpecInfo si;			  // declared type of this binding (scoped like the binding itself)
 };
 
 // one declaration (param or `let`) inside the function being transpiled
@@ -70,6 +77,7 @@ struct CppTranspiler {
 	std::vector<TryCtx> tryStack;
 	std::vector<size_t> switchLoops; // per open switch: how many loops were open around it (a `break` there leaves the switch)
 	bool wrappingReturn = false;
+	char lastRetKind = 'P'; // the return statement emitted last: 'T' throws, 'V' returns nothing, 'C' returns a const Value, 'P' `return EXPR;`
 	void emitFinallyBlock(const std::vector<Stmt *> &body);
 	std::string unwindTries(size_t keep, bool (*stop)(const TryCtx &, size_t, size_t), size_t a, size_t b);
 	void wrapReturn(size_t start);
@@ -97,9 +105,24 @@ struct CppTranspiler {
 	bool hasUserMain = false;
 
 	std::vector<std::unordered_map<std::string, NativeVar>> nativeScopes;
-
-	// Store generated C++ constants block
-	std::string constantsBlock = "";
+	std::unordered_map<std::string, SpecInfo> topSpecs; // declared types of top-level bindings made outside every block
+	// the declared type of the innermost binding of `name` (nullptr: untyped, or the binding is not typed)
+	const SpecInfo *findSpec(const std::string &name) const {
+		for (auto it = nativeScopes.rbegin(); it != nativeScopes.rend(); ++it) {
+			auto f = it->find(name);
+			if (f != it->end())
+				return f->second.si.spec.empty() ? nullptr : &f->second.si;
+		}
+		auto t = topSpecs.find(name);
+		return t == topSpecs.end() ? nullptr : &t->second;
+	}
+	void setSpec(const std::string &name, const SpecInfo &si) {
+		if (nativeScopes.empty()) topSpecs[name] = si; else nativeScopes.back()[name].si = si;
+	}
+	// a plain (untyped) binding of `name` in the innermost scope: hides every outer declared type
+	void bindPlain(const std::string &name) {
+		if (nativeScopes.empty()) topSpecs.erase(name); else nativeScopes.back()[name].si = SpecInfo{};
+	}
 
 	CppTranspiler(Chunk *c) : chunk(c) {
 		constScopes.push_back({});
@@ -154,6 +177,8 @@ struct CppTranspiler {
 		shadowConst(name);
 		if (!nativeScopes.empty())
 			nativeScopes.back()[name] = {"", false, false};
+		else
+			topSpecs.erase(name);
 	}
 
 	std::string getUniqueVar(const std::string &base) {
@@ -182,6 +207,7 @@ struct CppTranspiler {
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
+	std::string pendingLambdaEnv; // the C++ Env a nested function definition's body starts in ("": a fresh one)
 	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
@@ -190,9 +216,6 @@ struct CppTranspiler {
 	void transpileClass(struct ClassStmt *c);
 	std::string transpileMethod(const std::string &className, struct FuncStmt *f, int access, const std::vector<Stmt *> &fieldInits);
 	void transpileFieldLet(struct LetStmt *let);
-
-	// Constant Pooling
-	void generateConstants();
 
 	// Final Assembly
 	std::string finalize(const std::string &scriptName);

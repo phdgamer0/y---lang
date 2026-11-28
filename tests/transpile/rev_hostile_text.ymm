@@ -1,0 +1,52 @@
+~ comment with //@envr0 and "quotes" and */ and ??/ and R"( and #include <x>
+~ second comment //@envr1 */
+define function plain(): {
+   println("a //@envr0 b")
+   println("EnvRestorer env_restorer(current_env);")
+   println("return _retVal;")
+   println("throw OwnershipError")
+   println("[current_env = __y_fresh_env()]")
+   println("current_env->set __y_frame y_x_1 a_x yf_plain c_x _a[0]")
+   println("quote \" backslash \\ star */ slash // hash #include <vector> trigraph ??/ ??( ??) ??< ??> ??= ??! ??' ??-")
+   println("raw R\"(x)\" and )\" end")
+   println("tab\tnl\nlast")
+   println("nul:\0:end")
+   println("utf8 é ü 日本 \x01 \x7f")
+}
+define function ret(x): {
+   try: {
+      return "return _retVal; //@envr3"
+   } finally do: {
+      println("fin //@envr9")
+   }
+}
+define function ret2(x): {
+   let y = x
+   try: {
+      if y > 0: {
+         let z = y
+         return "return z; // \x01 throw OwnershipError"
+      }
+   } finally do: {
+      println("fin2")
+   }
+   return "return "
+}
+define function lam(): {
+   define function inner(q = "[current_env = __y_fresh_env()]"): {
+      return q
+   }
+   return inner() + inner("x")
+}
+define function main(): {
+   plain()
+   println(ret(1))
+   println(ret2(1), ret2(0))
+   println(lam())
+   let s = "//@envr0"
+   println(s, length(s))
+   if true: {
+      let t = " //@envr1 "
+      println(t)
+   }
+}

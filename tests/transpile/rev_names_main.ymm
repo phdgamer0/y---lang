@@ -1,0 +1,4 @@
+define function main(new): {
+   println(length(new))
+   println(new)
+}

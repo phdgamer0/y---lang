@@ -1,178 +1,137 @@
 # C++ transpiler: status
 
-`ymm -t file.ymm` turns a program into C++ that runs on the same value model as the VM and links
-against `libylang_core.so`. The VM is the reference. Line numbers below are for the tree this
-document was written against (`src/transpiler.cpp` = T, `include/ylang/transpiler.hpp` = H,
-`include/ylang/transpiler_runtime.hpp` = R, `src/yrun.cpp` = Y).
+`ymm -t file.ymm` turns a program into C++ that runs on the same value model as the VM and links against
+`libylang_core.so`. THE VM IS THE REFERENCE: a transpiled program must print what the VM prints. Names, not line
+numbers, are used below so the text does not go stale. Files: `src/transpiler.cpp` (T),
+`include/ylang/transpiler.hpp` (H), `include/ylang/transpiler_runtime.hpp` (R), the driver in `src/yrun.cpp` (Y).
 
 ## Architecture
 
 The transpiler is not a separate compiler: it runs after the normal front end.
 
-1. Driver (Y:411-510). The file is lexed and parsed to an AST, then compiled to bytecode with
-   `isCompileOnly = true` (same static checks as `ymm -c`; a compile error stops here, so a
-   `SyntaxError`/`NameError` from the compiler is reported exactly as the VM reports it).
-   `transpiler.generateConstants()`, `prePass(program)`, then `transpileStmt` for every top-level
-   statement, then `finalize(stem)`. If `unsupported` is non-empty every entry is rendered as
-   `error[unsupported]: ymm -t cannot transpile <what>` (Y:464-476), the exit status is 1 and nothing is
-   written.
-2. `ymm --emit-cpp file.ymm [-o out.cpp]` stops after `finalize` and writes the C++ (Y:478-488). `-t`
-   additionally writes `<file>.cpp` next to the source, copies it to `build/release/transpiled.cpp`
-   (one shared file) and builds the CMake target `transpiled_bin` (CMakeLists.txt:176-194), then
-   copies the binary next to the source.
-3. `prePass` (T:887): registers every top-level `define function` as a `UserFunctionInfo` (H:21),
-   chooses its C++ signature (`getCppType`, T:779: typed parameters become `long long`, `double`,
-   `bool`, `std::string`, otherwise `Value`), emits the forward declaration. `main` becomes `y_user_main`.
-4. `analyzeFunction` (T:374): per function, one `LocalDecl` (H:40) per parameter and `let`. A
-   declaration nothing reaches by name (`@x`, lambda capture, `eval`-like use) is a C++ local:
-   `NATIVE` when every stored value has one static type (`long long`/`double`/`bool`; untyped ints
-   only if no store can overflow, because the VM would switch to BigInt), `VALUE` (boxed `Value`, no
-   hash lookup) otherwise. Anything else is `ENV`: stored in the runtime `Env` (a
-   `shared_ptr<Env>` chain, `current_env`) and read with `__y_get(current_env, "x")`. Type
-   inference is `exprType` (T:173) and `emitNative` (T:287): a bottom-up walk of literals,
-   arithmetic, comparisons, calls of typed functions; `joinType` (T:130) widens to `Value`.
-5. Expressions (`transpileExpr`, T:946-1538): everything non-native is built from `Value` and the
-   runtime helpers: literals, variables, calls to user functions (direct C++ call with named
-   arguments, defaults, varargs/kwargs packing, `ref`/deep/shallow copy modes, T:993-1205), calls
-   to anything else (`__y_call(__y_get(current_env, name), {args})`), lambdas (C++ lambda capturing
-   `current_env`, T:1209), method calls (`__y_method_call`, T:1307: sends a fake `MethodCallExpr` to
-   the VM's own method resolver, so all built-in methods behave as in the VM), index, list / dict /
-   tuple / vector / set literals, `++/--`, ownership (`@x`), binary ops (T:1384, with constant
-   folding through `EvaluateConstBinary`), ternary, ranges, slices, single-clause comprehensions
-   (T:1494), f-strings, `e.message`-style field reads (T:1528).
-6. Statements (`transpileStmt`, T:1640-2545): let/multi-let, assign/multi-assign, if, while,
-   do-while, for, for-each, skip/break/continue, return, switch, assert, throw,
-   try/catch/finally (finally also runs for return/break/continue, T:1590-1640 and 2248), function
-   definitions (T:2316; nested ones become lambdas stored in `current_env`), import of built-in
-   modules (T:2525: `y_transpile_interp->resolveImport`).
-7. `finalize` (T:2547): emits the header include, global declarations, function declarations and
-   definitions, constant pool, then `int main` which creates an `Interpreter`, wires
-   `transpiled_vm`, registers user functions in the global `Env`, runs the top-level statements,
-   calls `y_user_main` (with the same `args` convention as the VM) and wraps everything in
+1. Driver (Y, the `transpileToCpp` branch). The file is lexed and parsed, then compiled to bytecode with
+   `isCompileOnly = true` (the static checks of `ymm -c`; a compile error stops here and is reported as the VM reports
+   it). Then `CppTranspiler::prePass(program)`, `transpileStmt` for every top-level statement and `finalize(stem)`. If
+   `unsupported` is not empty every entry is rendered as `error[unsupported]: ymm -t cannot transpile <what>`, the
+   exit status is 1 and nothing is written.
+2. `ymm --emit-cpp file.ymm [-o out.cpp]` stops after `finalize` and writes the C++. `-t` also writes `<file>.cpp` next
+   to the source, copies it to `transpiled.cpp` in the CMake runtime output directory (`YLANG_RUNTIME_DIR`, the
+   directory that holds `ymm`), builds the CMake target `transpiled_bin` in the build tree the driver was built in
+   (`YLANG_BUILD_DIR`) and copies the binary next to the source. It is not re-entrant (one shared `transpiled.cpp`) and
+   needs the ymm source and build tree to exist (paths are baked in at build time).
+3. `prePass`: resets every per-program static, registers every top-level `define function` as a `UserFunctionInfo`,
+   chooses its C++ signature (`getCppType`: typed parameters become `long long`, `double`, `bool`, `std::string`,
+   otherwise `Value`) and writes the forward declaration. `main` becomes `y_user_main`; a function is `yf_<name>`, a
+   later overload `yfo<n>_<name>`, a parameter `a_<name>` (`cppParam`), a local `y_<name>_<n>`, so a y-- name can never
+   be a C++ keyword or a runtime name.
+4. `analyzeFunction`: one `LocalDecl` per parameter and `let`. A declaration nothing reaches by name (`@x`, lambda,
+   ...) is a C++ local: `NATIVE` when every stored value has one static type (`long long`, `double`, `bool`; untyped
+   ints only when no store can overflow, because the VM would switch to BigInt), `VALUE` (a boxed `Value`, no hash
+   lookup) otherwise. Anything else is `ENV`: stored in the runtime `Env` chain (`current_env`) and read with
+   `__y_get(current_env, "x")`. Types come from `exprType` / `emitNative` (a bottom-up walk of literals, arithmetic,
+   comparisons, calls of typed functions); `joinType` widens to `Value`.
+5. Declared types (`let x: int`) are kept per binding: `NativeVar::si` (a `SpecInfo`) lives in the same scope stack
+   (`nativeScopes`) as the binding, `topSpecs` holds bindings made outside every block. `findSpec` answers with the
+   innermost binding, so a type never leaks to another function, block or loop variable of the same name.
+6. Expressions (`transpileExpr`): calls to user functions are direct C++ calls (named arguments, defaults, `*args`,
+   `**kwargs`, copy modes; when two arguments have effects they are evaluated into temporaries in source order and passed
+   in parameter order); calls of anything else are `__y_call(__y_get(current_env, name), {args})` (a braced list, so
+   left to right); lambdas become `FunctionObject`s (`__y_func`) whose body is a C++ lambda; method calls go through
+   `__y_method_call`, which hands the VM's own method resolver a `MethodCallExpr` of stack nodes, so every built-in
+   method behaves as in the VM; indexing, literals (`__y_dict_lit` / set literals build in the VM's order), `++/--`,
+   ownership (`@x`, `$x`), binary operators, ternary, ranges, slices, comprehensions, f-strings.
+   Speed paths, all with the general path as fallback: a read of an Env variable or the callee of a built-in call
+   (`println`, `abs`, ...) goes through `__y_get_site`, a per-site cache of the `Var*` guarded by `g_envShape` (the
+   VM's own guard for its global slots; the value is read from the `Var` every time, so rebinding, shadowing and
+   `delete` are seen); `for i in range(a, b, c)` with bounds of unknown type evaluates them once into `Value`s and
+   runs on `long long` when all are ints and `range` still is the built-in (`__YRangeLoop`, the variable is a boxed
+   local); `l[i]` / `d[k]` reads and writes of a plain list or dict skip the copies and the general path when the
+   index is an int (or a string key) that is present / in range (`__y_get_index`, `__y_set_index`; typed
+   collections, constants, references, modules, missing keys and every error take the general path).
+7. Statements (`transpileStmt`): let / multi-let, assignment, if, while, do-while, for, for-each, skip / break /
+   continue, return, switch, assert, throw, try / catch / finally (finally also runs for return / break / continue:
+   `wrapReturn` uses the shape the return emitter recorded in `lastRetKind`), function definitions (nested ones become
+   lambdas), imports.
+8. `finalize`: the include, global declarations, function declarations and definitions, then `int main` which creates an
+   `Interpreter`, wires `transpiled_vm`, registers user functions in the global `Env`, runs the top-level statements,
+   calls `y_user_main` (same `args` convention as the VM) and wraps everything in
    `try { } catch (...) { return __y_report_uncaught(); }`.
 
-## Runtime header (R, 739 lines)
+Text post-processing: `finalize` removes the block `EnvRestorer` lines of blocks that declared nothing in
+`current_env`; a function whose body never touches `current_env` loses its Env. A restorer line is marked by a
+leading `\x01<id>\x01`, a byte `cppStr` always escapes inside a literal, so user text can never look like it. No
+other pass searches generated text for markers.
 
-Header-only helpers on top of the real VM types (`Value`, `Env`, `VM`, `Interpreter`; so the
-semantics of strings, lists, dicts, BigInt, errors, modules are the VM's own): `__y_val` /
-`__y_to_*` conversions (R:21-156); checked integer arithmetic that throws the VM's overflow
-behaviour (R:59-67); env access (`__y_get`, `__y_assign`, `__y_make_ref`, typed env refs,
-R:160-215); comparisons and arithmetic with `long long`/`double`/`Value` overloads (R:225-530);
-index/slice/range/set-index (R:532-670); `__y_call` (R:676: native functions, class constructors
-for the built-in error classes only, function objects); `EnvRestorer` for block scopes (R:707);
-`__y_method_call` (R:722); `__y_get_field` (R:87); uncaught error rendering (R:97: same layout as
-the VM, no source excerpt, `Program crashed: error code N, process exit status 1` on stderr);
-`__y_stack_check` which throws `RecursionError` before the native stack ends (R:106-121).
+## Runtime header
 
-Linking: the generated file includes `ylang/transpiler_runtime.hpp` (which pulls `objects.hpp`,
-`vm.hpp`, `diagnostics.hpp`, `ast.hpp`), is compiled with `-DYLANG_NO_HEAVY_INCLUDES`
-(CMakeLists.txt:191) and linked against `libylang_core.so` with an rpath to its directory. The
-native program therefore contains no interpreter loop for user code but does carry the whole
-core library (built-in methods, modules, error types).
+`transpiler_runtime.hpp` (about 2,400 lines) is header-only, on top of the real VM types (`Value`, `Env`, `VM`,
+`Interpreter`), so strings, lists, dicts, BigInt, errors and modules are the VM's own. Sections: value conversions
+(`__y_val`, `__y_to_*`), checked native arithmetic, errors and the uncaught-error report, boxed locals, Env access,
+truthiness, comparisons and arithmetic with `long long` / `double` / `Value` overloads, indexing and slices,
+`__y_call`, scope restoration (`EnvRestorer`, `__y_release_env`), `__y_method_call`, and the class machinery (below).
+`__y_stack_check` and `__YFrame` count calls and raise the VM's `RecursionError`; the program runs on a thread with a
+1 GB stack (`__y_run_big_stack`).
 
-## Classes and objects (branch tp/classes)
+## Classes and objects
 
-What was chosen: the program uses the VM's own object model, not C++ classes. A class is a `ClassObject` built at
-run time by the VM's own instructions (`OP_CLASS`, `OP_METHOD`, `OP_CLASS_FIELD`), instances are `InstanceObject`,
-so MRO, access tables, static fields, enums, error classes, reflection properties, destructor tracking and every
-built-in that prints, sorts, copies or iterates an object (`printValue`, `deepCopy`, `traverseToList`, ...) work
-unchanged. Why: the object semantics are spread over about 1,500 lines of `vm.cpp` / `vm_ops.cpp` (access rules, const and
-type locks, dunder dispatch, super, enum members, `__fields__`); copying them would diverge, calling them cannot.
+The program uses the VM's own object model: a class is a `ClassObject` built at run time by the VM's instructions,
+instances are `InstanceObject`, so MRO, access rules, static fields, enums, error classes, reflection and destructor
+tracking work unchanged. A method body is a C++ function `m_<Class>_<name>_<n>(Value self, Value obj, params...)`
+wrapped in a `FunctionObject`, so the VM's binder does defaults, keywords, type checks and copy modes. Every other
+operation on an object is one VM instruction run by a `__YOp` (a static object per source site, bound to the class that
+contains it) on a pooled VM (`__YLease`); `__y_get_prop`, `__y_set_prop` and `__y_invoke` answer the common case in C++
+with the same checks. When a program has a `__destruct__` or a `delete`, every local lives in an `Env`
+(`programHasDelete`); a call or block ends by releasing its locals oldest first, or newest first while an error unwinds towards an open try block
+(`__y_release_env`, `__y_try_depth`), as the VM pops its slots; an error no try block can take is not unwound by the
+VM, and the survivors die at the end oldest first. A try that has a typed catch is approximated: any open try counts. Details: `docs/transpiler-log-classes.md`.
 
-How it works (all of it in `include/ylang/transpiler_runtime.hpp`, section "Classes and objects", and
-`CppTranspiler::transpileClass` / `transpileMethod` / `transpileFieldLet` / `newOp` in `src/transpiler.cpp`):
+## What is supported
 
-- A method body is a C++ function `m_<Class>_<name>_<n>(Value self, Value obj, params...)`, emitted by the same
-  machinery as a top-level function (a synthetic `FuncStmt` with `self` and `obj` in front, so `analyzeFunction`,
-  native locals, try/catch, loops all apply). It is wrapped by `__y_method(...)` in a `FunctionObject` (`__YNative`)
-  whose chunk only calls the C++ body with the bound parameters (`OP_GET_LOCAL ... OP_CALL native`, `OP_REF_LOCAL`
-  for `@` parameters). The VM's binder therefore does defaults, keywords, `*args`/`**kw`, type checks and copy modes, and
-  `OP_RETURN` the return type, `__construct__` returning `self` and `cached`; the C++ body just returns a `Value`.
-  Parameter default values are C++ expressions behind native chunks (the VM evaluates them at each call that omits the
-  argument); a `-> int(5)` default is emitted inline at the `return`.
-- Every other operation on an object is one VM instruction run by a `__YOp` (property read / write / `+=` / `++` /
-  `@`, method call, `super()`, constructing, `delete`, `[]`, `is in`, `++`, operators with an object operand, `$x`
-  and `let b = a` copy hooks). A `__YOp` is a static object per source site, bound to the class whose method
-  contains the site (a `FunctionObject` with `owner` set and a two-instruction chunk), because the VM decides
-  private/protected from the running function's owner. Calls pass their arguments as ONE list expanded with
-  `OP_SPREAD_EXPAND`, so keyword packs reach the callee untouched.
-- A VM cannot be re-entered while it has frames (`OP_RETURN` of the nested main frame would resume the outer one), so ops
-  run on VMs taken from a pool (`__YLease`). They are never the outermost VM, which keeps the VM's cycle collector
-  off: it cannot see C++ locals.
-- Fast paths in C++ (`__y_get_prop`, `__y_set_prop`, `__y_invoke`) answer the common case with the same checks (access,
-  const, locks, declared types, exact argument fit) and call the method body directly; everything unusual, and every
-  error, goes to the VM instruction. This is also why recursion through methods is not limited by the VM's 500 nested
-  `run()` calls (`__YFrame`, at the top of every function and method body, counts to 20,000 and gives the VM's own RecursionError text).
-- `EvaluateConstBinary` is a macro in the runtime header that routes object operands to the VM (`__y_binop`); `==`,
-  `<`, ... return the dunder's own value (`__y_veq` ...); `x and y` returns an operand.
-- Objects with destructors: when the program has a `__destruct__` or a `delete`, every local lives in an `Env`
-  (`programHasDelete`), Envs register themselves (`__y_live_envs`) so `delete` can scrub other references, and a call or
-  block ends by releasing its locals oldest first (`__y_release_env`), as the VM pops its stack slots. A Warning raised by
-  a destructor is seen by `warningCaught` through a stand-in frame per C++ `try` (`__YTryReg`), and raised at the points
-  the VM raises it (`__y_pending`). `runExitDestructors()` runs at the end and on an uncaught error.
+Functions (typed and untyped parameters, defaults, named arguments, `*args` / `**kwargs`, `@` parameters, return types,
+`-> int(5)` defaults, `cached`), recursion, lambdas and nested functions, all loops, switch, try / catch / finally,
+throw / assert, ints with BigInt promotion, floats, bools, strings, lists, dicts, tuples, sets, vectors, ranges, slices,
+f-strings, comprehensions, ownership moves, classes (inheritance, access levels, static fields, enums, error classes,
+dunders, destructors), imports of built-in modules, `.ymm` files and installed libraries (also inside scopes), every
+built-in method, `main(args)`. Refused with `error[unsupported]`: an expression or statement kind without a case in
+`transpileExpr` / `transpileStmt` (`this expression`, `this statement`); none occurs in the corpus.
 
-The program runs on a thread with a 1 GB reserved stack (`__y_run_big_stack`, generated `main` calls `__y_main`), because a
-native frame is bigger than a VM frame and the VM allows 20,000 nested calls.
+## Known differences from the VM
 
-Known limits (see docs/transpiler-log-classes.md): cycles of objects are not collected (the VM's collector would free
-live C++ locals), so the destructor of an unreachable cycle runs at the end, not when the VM's GC would run it; other
-references to a deleted object are scrubbed only in globals, Envs and VM stacks (all locals are Envs in programs that delete);
-a class defined inside a function sees only globals from its methods; `typeof` of a function value prints
-`native function` for every function (not a class issue).
+- Native programs print no compile-time warnings (lints). A warning raised at run time (a failing `__destruct__`) is
+  printed with `<input>` as file name and without a source excerpt.
+- An uncaught error has no source excerpt, and errors raised by runtime helpers can carry position 0:0, so the `-->`
+  line differs; the error kind and message are the same. The checker compares stdout, exit status and the error header.
+- Recursion limit: `ch08/limit` and `ch14/depth4` count one level differently from the VM.
+- Cycles of objects are not collected during the run (the VM's collector would free live C++ locals); a destructor of an
+  unreachable cycle runs at the end.
+- Other references to a deleted object are scrubbed only in globals, Envs and VM stacks.
+- A class defined inside a function sees only globals from its methods.
+- Programs that print their script path or `Os.args`, or random numbers, cannot match (`BY_NATURE` in the checker).
+- `-t` always overwrites one shared `transpiled.cpp` and needs the ymm build tree.
 
 ## Compiling an emitted file by hand
 
-From the repository root, with `R=$PWD`, `S=<scratch dir>`:
+From the repository root, with `R=$PWD` and `S=<scratch dir>`:
 
     F="-w -O0 -std=c++17 -fPIE -DYLANG_NO_HEAVY_INCLUDES -I$R/include/ylang -I$R/include -I$R/src"
-    # once: precompiled header (3 s)
+    # once: a precompiled header (3 s)
     mkdir -p $S/pch && echo '#include "ylang/transpiler_runtime.hpp"' > $S/pch/pch.hpp
     c++ $F -x c++-header $S/pch/pch.hpp -o $S/pch/pch.hpp.gch
-    # per program (about 1.6 s at -O0 with the PCH, about 2.5 s without it)
+    # per program
     build/release/ymm --emit-cpp prog.ymm -o $S/prog.cpp
     c++ $F -I$S/pch -include pch.hpp $S/prog.cpp -o $S/prog -no-pie -rdynamic \
         -Wl,-rpath,$R/build/release $R/build/release/libylang_core.so -lm -ldl -lrt
 
-The X11 libraries on the CMake link line are not needed. Use `-O3` (as the CMake target does) for
-speed measurements; the PCH must be rebuilt when any header in `include/ylang` or the flags change
-(`scripts/transpile_check.py` keys it on a hash of both). `-fno-lto` is only needed if the global
-flags enable LTO.
+The X11 libraries on the CMake link line are not needed. Use `-O3` for speed. Rebuild the precompiled header when any
+header in `include/ylang` or the flags change.
 
-## Supported
+## Running the checker, the -O3 check and the benchmarks
 
-Functions (typed/untyped params, defaults, named args, varargs/kwargs, ref params, return types,
-`-> int(5)` defaults, `cached`), recursion, lambdas and nested functions, all loops, switch, try/catch/finally,
-throw/assert, ints (with BigInt promotion), floats, bools, strings, lists, dicts, tuples, sets,
-vectors, ranges, slices, f-strings, single-clause comprehensions, ownership moves, built-in
-modules (`import Math`, `Os`, ...) and every built-in method (they run through the VM's resolver),
-built-in error classes, `main(args)`.
+    TMPDIR=$PWD/build/tmp python3 scripts/transpile_check.py --ymm build/release/ymm -j 8 --json out.json <files or dirs>
+    scripts/transpile_opt_check.sh [ymm] [prog.ymm ...]    # -O0 against -O3: any difference is undefined behaviour
+    scripts/transpile_bench.sh [ymm] [prog.ymm ...]        # VM time, native -O3 time, ratio; programs in tests/transpile/bench
 
-## Refused: `error[unsupported]`
-
-| construct | where | message |
-|---|---|---|
-| any expression kind without a case (`default:` of `transpileExpr`) | T:1534 | `this expression` |
-| any statement kind without a case | T:2541 | `this statement` |
-
-Imports of `.ymm` files and installed libraries (loaded through the VM), comprehensions with several clauses and calls on
-expressions are no longer refused (docs/transpiler-log-modules.md, docs/transpiler-log-diffs.md).
-
-## Silently wrong or missing (found by reading and by the baseline run)
-
-See `docs/transpiler-baseline.md` for the measured list. From reading the code:
-
-- A user function called with too few arguments and no default gets `0`, `0.0`, `false`, `""` or
-  `NoType` instead of the VM's error (T:1167-1178).
-- Uncaught errors thrown by runtime helpers carry line/col 0:0 (for example the constant
-  reassignment errors at T:1813-1818, `__y_report_uncaught` renders no source excerpt), so the
-  `-->` line differs from the VM. The error type and message are what the check compares.
-- `Value::Float(std::to_string(...))` fallbacks at T:35 and T:956 keep only 6 decimals. No program
-  of the corpus reaches them (literals keep their raw text), but a folded constant could.
-- `serializeValue` (T:30-100) writes functions as `Value::NoType()` (T:93).
-- `__y_method_call` allocates fake AST nodes with `new` and leaks them if the method throws (R:731).
-- Dict/set literals use `unordered_map`/`unordered_set` in C++ literal order; the iteration order is
-  whatever the container gives, which can differ from the VM's order.
-- `-t` is not re-entrant: it always overwrites `build/release/transpiled.cpp` and the single
-  `transpiled_bin` target; baked in source/build paths mean it needs the ymm build tree (Y:489).
-- Block-scoped `current_env` handling relies on `//@envr` marker lines removed in `finalize`
-  (T:2596-2608): a text post-pass.
+`transpile_check.py` runs the VM and the native build (-O0) of every program and sorts it into `pass`, `unsupported`,
+`cpp_error`, `runtime_diff`, `native_crash`, `timeout`, `vm_skip` or `by_nature`. `tests/transpile/*.ymm` has no
+expected files: it compares with the live VM. `tests/transpile/rev_*.ymm` are the regression programs of the review
+round (declared types per scope, named-argument order, hostile names and text, exceptions through native frames).

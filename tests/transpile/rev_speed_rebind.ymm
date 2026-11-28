@@ -1,0 +1,29 @@
+let tick = 0
+define function f(x): {
+   return abs(x)
+}
+define function g(n): {
+   let s = 0
+   for i in range(n) do: { s += i }
+   return s
+}
+define function swap_abs(): {
+   abs = define lambda function(x): { return 100 }
+}
+define function main(): {
+   println(f(0 - 3), g(4))
+   swap_abs()
+   println(f(0 - 3))
+   delete abs
+   try: { println(f(1)) } catch Error as e do: { println(e.message) }
+   let abs = define lambda function(x): { return 7 }
+   println(abs(1))
+   try: { println(f(2)) } catch Error as e do: { println(e.message) }
+   println(max(1, 2))
+   let max = define lambda function(a, b): { return a + b }
+   println(max(1, 2))
+   for k in range(2) do: {
+      println(k, tick)
+      tick += 1
+   }
+}

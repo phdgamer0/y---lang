@@ -15,6 +15,43 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#ifndef _WIN32
+#include <exception>
+#include <pthread.h>
+#endif
+
+// The transpiler recurses once per nesting level of an expression (a 4,000-term sum is 4,000 levels deep): run it on a thread with a big stack.
+static void onBigStack(const std::function<void()> &f) {
+#ifdef _WIN32
+	f();
+#else
+	struct Job {
+		const std::function<void()> *f;
+		std::exception_ptr error;
+	} job{&f, nullptr};
+	pthread_attr_t attr;
+	pthread_t th;
+	pthread_attr_init(&attr);
+	pthread_attr_setstacksize(&attr, (size_t)1 << 29);
+	auto body = [](void *a) -> void * {
+		auto *j = static_cast<Job *>(a);
+		try {
+			(*j->f)();
+		} catch (...) {
+			j->error = std::current_exception();
+		}
+		return nullptr;
+	};
+	if (pthread_create(&th, &attr, body, &job) != 0) {
+		pthread_attr_destroy(&attr);
+		f();
+		return;
+	}
+	pthread_join(th, nullptr);
+	pthread_attr_destroy(&attr);
+	if (job.error) std::rethrow_exception(job.error);
+#endif
+}
 
 static const char *VERSION_TEXT = "y-- 1.0.0";
 static void printUsage(std::ostream &out) {
@@ -465,10 +502,11 @@ int main(int argc, char *argv[]) {
 		if (transpileToCpp) {
 			CppTranspiler transpiler(&chunk);
 			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
-			transpiler.generateConstants();
-			transpiler.prePass(program);
-			for (Stmt *stmt : program)
-				transpiler.transpileStmt(stmt);
+			onBigStack([&] {
+				transpiler.prePass(program);
+				for (Stmt *stmt : program)
+					transpiler.transpileStmt(stmt);
+			});
 			if (!transpiler.unsupported.empty()) {
 				// nothing is written or built: a program that would fail at run time is refused now
 				for (const auto &u : transpiler.unsupported) {
@@ -483,7 +521,8 @@ int main(int argc, char *argv[]) {
 				std::cerr << "error: could not transpile " << n << " (" << transpiler.unsupported.size() << (transpiler.unsupported.size() == 1 ? " unsupported construct)\n" : " unsupported constructs)\n");
 				return 1;
 			}
-			std::string cppOut = transpiler.finalize(p.stem().string());
+			std::string cppOut;
+			onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
 			if (emitOnly) {
 				std::ofstream out(emitPath.empty() ? (p.parent_path() / (p.stem().string() + ".cpp")).string() : emitPath, std::ios::binary);
 				out << cppOut;
@@ -503,8 +542,9 @@ int main(int argc, char *argv[]) {
 			std::ofstream(outCpp) << cppOut; // kept for the user to read
 			// the cached transpiled_bin target always builds this one file
 			// shortcut: paths are baked in at build time, so -t needs ymm's source/build tree to still exist
-			const std::filesystem::path srcDir = YLANG_SOURCE_DIR, buildDir = YLANG_BUILD_DIR;
-			std::ofstream(srcDir / "build/release/transpiled.cpp") << cppOut;
+			const std::filesystem::path runDir = YLANG_RUNTIME_DIR, buildDir = YLANG_BUILD_DIR; // where CMake puts ymm and transpiled_bin
+			std::filesystem::create_directories(runDir);
+			std::ofstream(runDir / "transpiled.cpp") << cppOut;
 			std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\n";
 			std::cout << "Compiling with CMake (linking y-- core)...\n";
 			std::string cmd = "cmake --build \"" + buildDir.string() + "\" --target transpiled_bin > /dev/null 2>&1";
@@ -513,7 +553,7 @@ int main(int argc, char *argv[]) {
 				return 1; // system() returns a wait status; 256 would wrap to exit code 0
 			}
 			std::filesystem::path outBin = p.parent_path() / p.stem();
-			std::filesystem::copy_file(srcDir / "build/release/transpiled_bin", outBin, std::filesystem::copy_options::overwrite_existing);
+			std::filesystem::copy_file(runDir / "transpiled_bin", outBin, std::filesystem::copy_options::overwrite_existing);
 			std::cout << "Successfully built native executable: " << outBin.string() << "\n";
 			return 0;
 		}
