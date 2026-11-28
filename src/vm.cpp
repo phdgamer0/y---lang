@@ -1877,6 +1877,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::INT || b.type != ValueType::INT)
+							throw TypeError("FAST_IADD needs two int operands", line, col);
 						long long res;
 						if (__builtin_add_overflow(a.iVal, b.iVal, &res)) {
 							stack.push_back(BigIntObject::add(Value::BigInt(a.iVal), Value::BigInt(b.iVal)));
@@ -1890,6 +1892,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::INT || b.type != ValueType::INT)
+							throw TypeError("FAST_ISUB needs two int operands", line, col);
 						long long res;
 						if (__builtin_sub_overflow(a.iVal, b.iVal, &res)) {
 							stack.push_back(BigIntObject::sub(Value::BigInt(a.iVal), Value::BigInt(b.iVal)));
@@ -1903,6 +1907,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::INT || b.type != ValueType::INT)
+							throw TypeError("FAST_IMUL needs two int operands", line, col);
 						long long res;
 						if (__builtin_mul_overflow(a.iVal, b.iVal, &res)) {
 							stack.push_back(BigIntObject::mul(Value::BigInt(a.iVal), Value::BigInt(b.iVal)));
@@ -1916,6 +1922,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::INT || b.type != ValueType::INT)
+							throw TypeError("FAST_IDIV needs two int operands", line, col);
 						if (b.iVal == 0) {
 							throw DivisionByZeroError("Division by zero", line, col);
 						}
@@ -1928,6 +1936,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)
+							throw TypeError("FAST_FADD needs two float operands", line, col);
 						stack.push_back(Value::Float(a.fVal + b.fVal));
 					}
 					DISPATCH();
@@ -1936,6 +1946,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)
+							throw TypeError("FAST_FSUB needs two float operands", line, col);
 						stack.push_back(Value::Float(a.fVal - b.fVal));
 					}
 					DISPATCH();
@@ -1944,6 +1956,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)
+							throw TypeError("FAST_FMUL needs two float operands", line, col);
 						stack.push_back(Value::Float(a.fVal * b.fVal));
 					}
 					DISPATCH();
@@ -1952,6 +1966,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::FLOAT || b.type != ValueType::FLOAT)
+							throw TypeError("FAST_FDIV needs two float operands", line, col);
 						if (b.fVal == 0.0) {
 							throw DivisionByZeroError("Division by zero", line, col);
 						}
@@ -1963,6 +1979,8 @@ void VM::run(Chunk &chunk) {
 					{
 						Value b = pop();
 						Value a = pop();
+						if (a.type != ValueType::STRING || b.type != ValueType::STRING)
+							throw TypeError("FAST_SADD needs two string operands", line, col);
 						stack.push_back(Value::String(a.asString() + b.asString()));
 					}
 					DISPATCH();
@@ -2437,7 +2455,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__greater_eq__", "__less_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if (!setOrder(a, b, 3, result)) result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
+								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 3, result)) result = !lessValue(a, b, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2497,7 +2515,7 @@ void VM::run(Chunk &chunk) {
 						Value a = pop();
 						if (!invokeBinaryDunder(a, b, "__less_eq__", "__greater_eq__", line, col)) {
 							requireOrderable(a, b, line, col);
-								bool result; if (!setOrder(a, b, 1, result)) result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
+								bool result; if ((a.type == ValueType::FLOAT && std::isnan(a.fVal)) || (b.type == ValueType::FLOAT && std::isnan(b.fVal))) result = false; /* NaN: every ordering is false */ else if (!setOrder(a, b, 1, result)) result = !lessValue(b, a, this->globals, this->methodResolver, this->importResolver);
 							stack.push_back(Value::Bool(result));
 						}
 					}
@@ -2871,6 +2889,8 @@ void VM::run(Chunk &chunk) {
 							if (identical) {
 								goto skip_define;
 							}
+							if (existing.type == ValueType::CLASS) // its instances point at it
+								throw NameError("Cannot redefine class '" + name + "'", line, col);
 						}
 						if (val.type == ValueType::FUNCTION || val.type == ValueType::NATIVE_FUNCTION) {
 							if (globals->exists(name)) {
@@ -3036,6 +3056,8 @@ void VM::run(Chunk &chunk) {
 						if (!globals->exists(name))
 							throw undefinedName(name, globals.get(), line, col);
 						Var &v = globals->lookup(name);
+						if (v.value.type == ValueType::CLASS && !v.alias) // its instances point at it
+							throw NameError("Cannot reassign class '" + name + "'", line, col);
 						if (val.type == ValueType::REFERENCE && val.ref && val.ref->type == ValueType::REFERENCE) {
 							v.alias = nullptr; // keep the reference object: it knows when its target dies
 							bool c = v.value.isConst, l = v.value.isLocked;

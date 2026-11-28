@@ -575,7 +575,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 					std::stringstream pss(line.substr(7));
 					pss >> pCount;
 					for (int i = 0; i < pCount; i++) {
-						std::getline(is, line);
+						if (!std::getline(is, line))
+							throw std::runtime_error("wrong number of parameters in .yb file (unexpected end of file)");
 						line.erase(0, line.find_first_not_of(" \t\r\n"));
 						std::stringstream argss(line);
 						ParamSpec p;
@@ -628,7 +629,8 @@ Chunk *loadAssembly(std::istream &is, CompiledSource *src) {
 					std::stringstream pss(line.substr(10));
 					pss >> v;
 					for (int i = 0; i < v; i++) {
-						std::getline(is, line); // .retchunk
+						if (!std::getline(is, line)) // .retchunk
+							throw std::runtime_error("wrong number of .retChunks in .yb file (unexpected end of file)");
 						f->defaultRetChunks.push_back(loadChunkAssembly(is, funcs));
 					}
 				} else if (line.substr(0, 5) == ".body") {

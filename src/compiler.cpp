@@ -3,6 +3,13 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 
+// an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
+static uint8_t countByte(size_t n, int line, int col) {
+	if (n > 255)
+		throw RangeError("Too many elements or arguments in one expression (limit 255)", line, col);
+	return (uint8_t)n;
+}
+
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
 		return;
@@ -214,7 +221,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		for (const auto &sym : imp->symbols)
 			emitConstant(Value::String(sym), imp->line, 0);
 		emitByte(OpCode::OP_IMPORT, imp->line, 0);
-		chunk->write((uint8_t)imp->symbols.size(), imp->line, 0);
+		chunk->write(countByte(imp->symbols.size(), imp->line, 0), imp->line, 0);
 		if (imp->symbols.empty()) {
 			auto getModuleName = [](const std::string &path) {
 				size_t slash = path.find_last_of("/\\");
@@ -300,16 +307,18 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			 let->value->type == ExprType::OWNERSHIP) {
 			auto o = static_cast<OwnershipExpr *>(let->value);
 			if (o->mode == CopyMode::REF) {
+				auto idx = dynamic_cast<IndexExpr *>(o->expr);
+				if (idx) { // DEFINE_REF pops the base and the index, so they go first
+					compile(idx->base);
+					compile(idx->index);
+				}
 				emitIdentifier(OpCode::OP_DEFINE_REF, let->name, let->line,
 					let->col);
 				if (auto v = dynamic_cast<VarExpr *>(o->expr))
 					emitIdentifier(OpCode::OP_REF_VAR, v->name, let->line,
 						let->col);
-				else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
-					compile(idx->base);
-					compile(idx->index);
+				else if (idx)
 					emitByte(OpCode::OP_REF_INDEX, let->line, let->col);
-				}
 				break;
 			}
 		}
@@ -917,16 +926,18 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 					 static_cast<OwnershipExpr *>(valExpr)->mode ==
 						 CopyMode::REF) {
 					auto o = static_cast<OwnershipExpr *>(valExpr);
+					auto idx = dynamic_cast<IndexExpr *>(o->expr);
+					if (idx) { // DEFINE_REF pops the base and the index, so they go first
+						compile(idx->base);
+						compile(idx->index);
+					}
 					emitIdentifier(OpCode::OP_DEFINE_REF, m->names[i], m->line,
 						m->col);
 					if (auto v = dynamic_cast<VarExpr *>(o->expr))
 						emitIdentifier(OpCode::OP_REF_VAR, v->name, m->line,
 							m->col);
-					else if (auto idx = dynamic_cast<IndexExpr *>(o->expr)) {
-						compile(idx->base);
-						compile(idx->index);
+					else if (idx)
 						emitByte(OpCode::OP_REF_INDEX, m->line, m->col);
-					}
 				} else {
 					emitIdentifier(OpCode::OP_DEFINE_VAR, m->names[i], m->line,
 						m->col);
@@ -2021,7 +2032,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				throw SyntaxError("F-String has too many parts (limit 255)",
 					fs->line, fs->col);
 			emitByte(OpCode::OP_BUILD_FSTRING, fs->line, fs->col);
-			chunk->write((uint8_t)fs->parts.size(), fs->line, fs->col);
+			chunk->write(countByte(fs->parts.size(), fs->line, fs->col), fs->line, fs->col);
 			break;
 		}
 		case ExprType::BINARY: {
@@ -2202,7 +2213,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 				compile(c->callee);
 				popTemps((int)c->args.size());
 				emitByte(OpCode::OP_CALL, c->line, c->col);
-				chunk->write(static_cast<uint8_t>(c->args.size()), c->line, c->col);
+				chunk->write(countByte(c->args.size(), c->line, c->col), c->line, c->col);
 				break;
 			}
 			popTemps((int)c->args.size());
@@ -2213,7 +2224,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			} else
 				emitIdentifier(OpCode::OP_GET_VAR, c->name, c->line, c->col);
 			emitByte(OpCode::OP_CALL, c->line, c->col);
-			chunk->write(static_cast<uint8_t>(c->args.size()), c->line, c->col);
+			chunk->write(countByte(c->args.size(), c->line, c->col), c->line, c->col);
 			break;
 		}
 		case ExprType::TERNARY: {
@@ -2237,7 +2248,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			popTemps((int)l->elements.size());
 			emitByte(OpCode::OP_BUILD_LIST, l->line, l->col);
-			chunk->write((uint8_t)l->elements.size(), l->line, l->col);
+			chunk->write(countByte(l->elements.size(), l->line, l->col), l->line, l->col);
 			break;
 		}
 		case ExprType::SET: {
@@ -2248,7 +2259,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			popTemps((int)s->elements.size());
 			emitByte(OpCode::OP_BUILD_SET, s->line, s->col);
-			chunk->write((uint8_t)s->elements.size(), s->line, s->col);
+			chunk->write(countByte(s->elements.size(), s->line, s->col), s->line, s->col);
 			break;
 		}
 		case ExprType::TUPLE: {
@@ -2259,7 +2270,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			popTemps((int)t->elements.size());
 			emitByte(OpCode::OP_BUILD_TUPLE, t->line, t->col);
-			chunk->write((uint8_t)t->elements.size(), t->line, t->col);
+			chunk->write(countByte(t->elements.size(), t->line, t->col), t->line, t->col);
 			break;
 		}
 		case ExprType::DICT: {
@@ -2274,7 +2285,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			popTemps((int)d->items.size());
 			emitByte(OpCode::OP_BUILD_DICT, d->line, d->col);
-			chunk->write((uint8_t)d->items.size(), d->line, d->col);
+			chunk->write(countByte(d->items.size(), d->line, d->col), d->line, d->col);
 			break;
 		}
 		case ExprType::RANGE: {
@@ -2343,7 +2354,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			}
 			popTemps((int)ve->elements.size());
 			emitByte(OpCode::OP_BUILD_VECTOR, ve->line, ve->col);
-			chunk->write((uint8_t)ve->elements.size(), ve->line, ve->col);
+			chunk->write(countByte(ve->elements.size(), ve->line, ve->col), ve->line, ve->col);
 			break;
 		}
 		case ExprType::METHOD_CALL: {
@@ -2370,8 +2381,10 @@ void ByteCodeCompiler::compile(Expr *e) {
 			popTemps(1 + (int)m->args.size());
 			emitByte(OpCode::OP_INVOKE, m->line, m->col);
 			int nameIdx = chunk->addConstant(Value::String(m->method));
+			if (nameIdx > 255)
+				throw RangeError("Too many constants in one function", m->line, m->col);
 			chunk->write((uint8_t)nameIdx, m->line, m->col);
-			chunk->write((uint8_t)m->args.size(), m->line, m->col);
+			chunk->write(countByte(m->args.size(), m->line, m->col), m->line, m->col);
 			break;
 		}
 		// will add more cases
@@ -2598,6 +2611,8 @@ void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
 
 void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name, int line, int col) {
 		int index = chunk->addConstant(Value::String(name));
+		if (index > 255)
+			throw RangeError("Too many constants in one function", line, col);
 		emitByte(op, line, col);
 		chunk->write(static_cast<uint8_t>(index), line, col);
 	}
