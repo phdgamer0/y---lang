@@ -1,5 +1,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
+#include <cstdlib>
+#include <unistd.h>
 
 void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
@@ -294,6 +296,8 @@ std::string typeSpecName(ValueType t) {
 	if (t == ValueType::BIGINT) return "bigint()";
 	return std::string(typeName(t)) + (t == ValueType::NONE || t == ValueType::NOTYPE ? "" : "()");
 }
+// an anonymous function has no name to quote
+static std::string lambdaName(const FunctionObject *f) { return f->name.empty() ? "<lambda>" : f->name; }
 // How well a value of type `got` fits a parameter type `want`: -1 no, else a score (exact 10).
 int typeFitScore(ValueType want, ValueType got) {
 	if (want == ValueType::NOTYPE) return 2;
@@ -402,6 +406,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 				NativeFunctionObject *bestNative = nullptr;
 				int bestScore = -1;
 				bool tied = false;
+				bool valueDependent = false; // a float for an `int` parameter fits by value (1.0 yes, 1.5 no): not cacheable by type
 				for (int i = (int)ov->overloads.size() - 1; i >= 0; i--) {
 					Value candVal = ov->overloads[i];
 					if (candVal.type == ValueType::FUNCTION) {
@@ -444,6 +449,12 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 								break;
 							}
 							int fit = typeFitScore(p.type, checkType);
+							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
+								valueDependent = true;
+								Value probe = argVal; // a whole float converts for `int`, as in a direct call
+								if (coerceToType(probe, ValueType::INT))
+									fit = 4;
+							}
 							if (fit < 0) {
 								typesMatch = false;
 								break;
@@ -475,7 +486,8 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					Value cachedTarget;
 					cachedTarget.type = ValueType::FUNCTION;
 					cachedTarget.ref = std::shared_ptr<HeapObject>(bestFunc, [](HeapObject *) {});
-					ov->signatureCache[sigHash] = cachedTarget;
+					if (!valueDependent)
+						ov->signatureCache[sigHash] = cachedTarget;
 				} else if (bestNative) {
 					nativeObj = bestNative;
 					found = true;
@@ -612,7 +624,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					for (const auto &p : function->params)
 						known |= !p.isKwargs && !p.isVariadic && p.name == kn;
 					if (!known)
-						throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + function->name + "'", line, col);
+						throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + lambdaName(function) + "'", line, col);
 				}
 			}
 		}
@@ -624,14 +636,14 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 			for (auto &pa : providedArgs)
 				positional += !isKwPack(pa);
 			if (!open && positional > function->params.size())
-				throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+				throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 		}
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];
 			Value argVal = Value::None();
 			if (p.isKwargs) {
 				if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-					throw TooManyArgumentsError("Too many positional arguments: '" + function->name + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+					throw TooManyArgumentsError("Too many positional arguments: '" + lambdaName(function) + "' takes " + std::to_string(i - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 				auto dict = std::make_shared<DictObject>();
 				for (auto &pa : providedArgs) {
 					if (!isKwPack(pa))
@@ -730,12 +742,12 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 		}
 		// leftovers: extra positional values, or keywords that matched nothing
 		if (argIndex < providedArgs.size() && !isKwPack(providedArgs[argIndex]))
-			throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
+			throw TooManyArgumentsError("Too many arguments: '" + lambdaName(function) + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 		for (auto &pa : providedArgs)
 			if (isKwPack(pa))
 				for (const auto &entry : static_cast<PairedObject *>(pa.ref.get())->pairs)
 					if (!usedKeys.count(entry.first.asString()))
-						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + function->name + "'", line, col);
+						throw UnknownArgumentError("Unknown keyword argument '" + entry.first.asString() + "' for '" + lambdaName(function) + "'", line, col);
 		if (function->isCached) {
 			if (finalArgs.size() == 1) {
 				if (function->singleArgCache.count(finalArgs[0])) {
@@ -1088,7 +1100,8 @@ bool warningCaught(const LangError &w) {
 void printWarning(const LangError &w) {
 	if (warningCaught(w))
 		throw w;
-	std::cerr << "\033[1;36m" << w.type << ": " << w.message << "\033[0m\n";
+	bool color = isatty(fileno(stderr)) && !std::getenv("NO_COLOR"); // plain when piped, like every other diagnostic
+	std::cerr << (color ? "\033[1;36m" : "") << w.type << ": " << w.message << (color ? "\033[0m\n" : "\n");
 }
 
 long long rangeLength(const RangeObject *r) {
@@ -1972,6 +1985,21 @@ static string describeValue(const Value &v, int depth = 0) {
 			tmp.push_back(e);
 		seq = &tmp;
 	}
+	if (x.type == ValueType::DICT && depth <= 2) { // dict()[K, V]: the distinct key kinds, then the value kinds, joined with |
+		auto &items = static_cast<DictObject *>(x.ref.get())->items;
+		if (items.empty())
+			return out;
+		vector<string> ks, vs;
+		for (const auto &kv : items) {
+			string k = describeValue(kv.first, depth + 1), val = describeValue(kv.second, depth + 1);
+			if (std::find(ks.begin(), ks.end(), k) == ks.end())
+				ks.push_back(k);
+			if (std::find(vs.begin(), vs.end(), val) == vs.end())
+				vs.push_back(val);
+		}
+		auto joined = [](const vector<string> &v) { string s; for (size_t i = 0; i < v.size(); i++) s += (i ? "|" : "") + v[i]; return s; };
+		return out + "[" + joined(ks) + ", " + joined(vs) + "]";
+	}
 	if (!seq || seq->empty() || depth > 2)
 		return out;
 	vector<string> kinds;
@@ -1994,9 +2022,17 @@ static std::shared_ptr<TypeSpec> shareAlt(const TypeSpec *alt, const std::shared
 	return std::shared_ptr<TypeSpec>(owner, const_cast<TypeSpec *>(alt));
 }
 
-static void attachElements(const Value &e, const vector<std::shared_ptr<TypeSpec>> &specs, const std::shared_ptr<TypeSpec> &owner) {
+// `list[float]` holds floats, like a `float` variable: an int that fits only by widening is widened in place
+static void widenForSpec(const Value &e, const TypeSpec *alt) {
+	if (alt->base == ValueType::FLOAT && (e.type == ValueType::INT || e.type == ValueType::BIGINT))
+		const_cast<Value &>(e) = Value::Float(e.asFloat());
+}
+
+static void attachElements(const Value &e, const vector<std::shared_ptr<TypeSpec>> &specs, const std::shared_ptr<TypeSpec> &owner, bool widen = true) {
 	for (const auto &s : specs)
 		if (const TypeSpec *alt = fitSpec(e, *s, true)) {
+			if (widen)
+				widenForSpec(e, alt);
 			attachSpec(e, alt, owner);
 			return;
 		}
@@ -2035,7 +2071,7 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 		auto *d = static_cast<DictObject *>(x.ref.get());
 		d->elemSpec = spec;
 		for (const auto &kv : d->items) {
-			attachElements(kv.first, {alt->args[0]}, owner);
+			attachElements(kv.first, {alt->args[0]}, owner, false); // a key stays as hashed
 			attachElements(kv.second, {alt->args[1]}, owner);
 		}
 		break;
@@ -2067,6 +2103,7 @@ bool valueFitsType(const Value &v, const TypeSpec &spec) { return fitSpec(v, spe
 static void checkWrite(const std::shared_ptr<TypeSpec> &spec, const vector<std::shared_ptr<TypeSpec>> &allowed, const Value &v, const string &where, int line, int col) {
 	for (const auto &s : allowed)
 		if (const TypeSpec *alt = fitSpec(v, *s, true)) {
+			widenForSpec(v, alt);
 			attachSpec(v, alt, spec);
 			return;
 		}

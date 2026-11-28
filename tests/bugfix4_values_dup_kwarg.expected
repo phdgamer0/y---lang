@@ -1,0 +1,9 @@
+error[E0021 TooManyArgumentsError]: Argument 'x' given twice
+ --> bugfix4_values_dup_kwarg.Y:3:12  in main()
+  |
+3 |    println(f(x = 1, x = 2))
+  |            ^
+  = note: TooManyArgumentsError (code -3040200): more arguments than parameters were passed
+
+Program crashed: error code -3040200, process exit status 1
+rc=1

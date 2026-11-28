@@ -1,0 +1,33 @@
+float float float
+float integer
+float float
+float
+integer float
+Cannot put string() into list()[int()]
+[1, 2]
+[7, 8, 2]
+resize() cannot grow a typed list: the new slots would hold NoType, which list()[int()] does not allow
+[7, 8, 2]
+min() takes 0 arguments, got 1
+sum() takes 0 arguments, got 1
+keys() takes 0 arguments, got 1
+values() takes 0 arguments, got 1
+items() takes 0 arguments, got 3
+clear() takes 0 arguments, got 1
+chars() takes 0 to 2 arguments, got 3
+join() takes 0 to 1 argument, got 2
+["b"] 1 1-2
+function() has no attribute 'foo'
+function() has no attribute 'foo'
+function() has no attribute 'zzz'
+list() has no attribute 'nonexistent'
+string() has no attribute 'nonexistent'
+dict() has no attribute 'nonexistent'
+bound method bound method
+int any int any int any
+Type mismatch for 'x': expected dict()[string(), int()], got dict()[int(), int()]
+Too many arguments: '<lambda>' takes 0 but 1 were given
+Cannot cast 'None' to bigint
+Cannot cast '[1]' to bigint
+Program finished successfully in X seconds with code 0
+rc=0

@@ -278,9 +278,13 @@ struct Linter {
 		for (auto a : c->args) {
 			if (a && a->type == ExprType::SPREAD)
 				return; // `f(*xs)`: the count is only known when the program runs
-			if (a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON)
+			if (a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) {
+				for (auto b : c->args)
+					if (b && b != a && b->type == ExprType::BINARY && static_cast<BinExpr *>(b)->op == TokenType::COLON &&
+						 sameTarget(static_cast<BinExpr *>(b)->left, static_cast<BinExpr *>(a)->left))
+						return; // `f(x = 1, x = 2)`: the run-time error "given twice" says it better than a count
 				keywords++;
-			else
+			} else
 				positional++;
 		}
 		string takes;

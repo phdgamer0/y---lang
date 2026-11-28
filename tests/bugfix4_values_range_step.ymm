@@ -1,0 +1,4 @@
+define function main(): {
+   println("before")
+   println(length(1...5..0))
+}
