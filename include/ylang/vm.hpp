@@ -117,8 +117,8 @@ void initErrorFields(InstanceObject *inst);
 // list(obj) for an object with __traverse__ (a list/tuple/string, or an iterator object driven through __advance__(step))
 std::pair<bool, Value> traverseToList(Value obj, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver, int l, int c);
 bool setOrder(const Value &a, const Value &b, int mode, bool &res);
-bool orderLess(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
-bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver);
+bool orderLess(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
+bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver);
 Value EvaluateConstBinary(TokenType op, const Value &a, const Value &b);
 
 Value indexValue(Value base, const Value &index, int line, int col);

@@ -962,7 +962,12 @@ static bool lessSeq(const std::vector<Value> &a, const std::vector<Value> &b, Le
 }
 static std::string opTypeName(const Value &v);
 static int numCompare(const Value &a, const Value &b);
-bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
+bool lessValue(const Value &a, const Value &b, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver) {
+	// the two common cases first: no nesting guard, no reference or dunder lookups
+	if (a.type == ValueType::INT && b.type == ValueType::INT)
+		return a.iVal < b.iVal;
+	if (a.type == ValueType::STRING && b.type == ValueType::STRING && a.ref && b.ref)
+		return static_cast<StringObject *>(a.ref.get())->value < static_cast<StringObject *>(b.ref.get())->value;
 	NestGuard nestGuard;
 	if (a.type == ValueType::REFERENCE) {
 		if (b.type == ValueType::REFERENCE) {
@@ -1228,7 +1233,7 @@ void requireOrderable(const Value &a0, const Value &b0, int line, int col) {
 
 // sets order by inclusion: mode 0 `<` proper subset, 1 `<=`, 2 `>`, 3 `>=`; false when the operands are not both sets
 // the comparison operators order tuples by their FIRST element only; sorting and internal keys keep lessValue's full order
-bool orderLess(const Value &a0, const Value &b0, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
+bool orderLess(const Value &a0, const Value &b0, const std::shared_ptr<Env> &globals, const std::function<Value(MethodCallExpr *)> &methodResolver, const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &importResolver) {
 	const Value &a = a0.type == ValueType::REFERENCE && a0.get_ptr_safe() ? *a0.get_ptr_safe() : a0;
 	const Value &b = b0.type == ValueType::REFERENCE && b0.get_ptr_safe() ? *b0.get_ptr_safe() : b0;
 	if (a.type == ValueType::TUPLE && b.type == ValueType::TUPLE) {
