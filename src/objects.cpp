@@ -1311,8 +1311,12 @@ std::string valueToString(const Value &v, int line, int col) {
 		const string &fname = static_cast<FunctionObject *>(v.ref.get())->name;
 		return "<function" + (fname.empty() ? "" : " " + fname) + ">";
 	}
-	case ValueType::NATIVE_FUNCTION:
+	case ValueType::NATIVE_FUNCTION: { // same text as print gives
+		auto &held = static_cast<NativeFunctionObject *>(v.ref.get())->held;
+		if (held.size() == 2 && held[0].type == ValueType::INSTANCE && held[1].type == ValueType::FUNCTION)
+			return "<bound method " + static_cast<InstanceObject *>(held[0].ref.get())->klass->name + "." + static_cast<FunctionObject *>(held[1].ref.get())->name + ">";
 		return "<native function>";
+	}
 	case ValueType::CLASS:
 		return static_cast<ClassObject *>(v.ref.get())->toString();
 	case ValueType::INSTANCE:

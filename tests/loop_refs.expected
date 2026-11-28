@@ -1,15 +1,15 @@
 warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
- --> loop_refs.Y:4:25
+ --> loop_refs.Y:4:21
   |
 4 |    for v in l do: { v = v * 10 }
-  |                         ^
+  |                     ^
   = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
 
 warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
-  --> loop_refs.Y:12:16
+  --> loop_refs.Y:12:14
    |
 12 |       try: { v = 0 } catch ConstError do: { println("const copy blocked") }
-   |                ^
+   |              ^
    = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
 
 warning: loop_refs.Y (2 warnings)

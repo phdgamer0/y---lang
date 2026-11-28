@@ -73,6 +73,28 @@ static Value freshConstant(const Value &c) {
 	}
 }
 
+// a string literal stored in a container must not stay the shared constant: in-place string methods would work on a throw-away copy
+static Value ownString(Value v) {
+	if (v.type == ValueType::STRING && v.ref && static_cast<StringObject *>(v.ref.get())->literal) {
+		bool c = v.isConst, l = v.isLocked;
+		v = Value::String(static_cast<StringObject *>(v.ref.get())->value);
+		v.isConst = c;
+		v.isLocked = l;
+	}
+	return v;
+}
+
+// truthiness as `if` sees it: an object with __to_bool__ answers for itself
+static bool truthyOf(const Value &v, int line, int col, const std::shared_ptr<Env> &g, const std::function<Value(MethodCallExpr *)> &mr,
+	const std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> &ir) {
+	if (v.type == ValueType::INSTANCE) {
+		auto d = tryCastDunder(v, "__to_bool__", line, col, g, mr, ir);
+		if (d.first)
+			return d.second.isTruthy();
+	}
+	return v.isTruthy();
+}
+
 // NameError with a "did you mean" for the closest defined name
 static LangError undefinedName(const string &name, Env *env, int line, int col) {
 	std::vector<string> names;
@@ -364,7 +386,7 @@ void VM::run(Chunk &chunk) {
 		uint8_t fl = fieldFlagsOf(cls, name);
 		if (fl & 1)
 			throw ConstError("Cannot assign to const field '" + what + "'", line, col);
-		if ((fl & 2) && old && old->type != ValueType::NOTYPE && old->type != val.type) {
+		if (((fl & 2) || (old && old->isLocked)) && old && old->type != ValueType::NOTYPE && old->type != val.type) {
 			if (old->type == ValueType::FLOAT && val.type == ValueType::INT) // a float field takes an int like a typed variable does
 				val = Value::Float((double)val.iVal);
 			else if (!(old->type == ValueType::BIGINT && val.type == ValueType::INT))
@@ -1063,6 +1085,8 @@ void VM::run(Chunk &chunk) {
 									throw ConstError(std::string(instance->klass->staticFields.count(name) ? "Cannot change member '" : "Cannot add member '") + name + (instance->klass->staticFields.count(name) ? "' of enum '" : "' to enum '") + instance->klass->name + "'", line, col)
 										.help("declare every member inside the enum body");
 								checkFieldWrite(instance->klass, name, old == instance->fields.end() ? nullptr : &old->second, val, name, line, col);
+								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
+									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
 							}
 							instance->fields[name] = val;
 						} else if (obj.type == ValueType::CLASS) {
@@ -1180,6 +1204,8 @@ void VM::run(Chunk &chunk) {
 							throw RuntimeError(
 								"Cannot define static field on non-class", line, col);
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
+						if (cls->staticFields.count(name))
+							throw NameError("'" + name + "' is declared twice in class '" + cls->name + "'", line, col).help("remove one declaration, or give them different names");
 						cls->fieldAccess[name] = access;
 						if (accessByte & 12)
 							cls->fieldFlags[name] = (accessByte & 4 ? 1 : 0) | (accessByte & 8 ? 2 : 0);
@@ -1699,7 +1725,7 @@ void VM::run(Chunk &chunk) {
 						std::shared_ptr<HeapObject> owner = base.ref;
 						if (base.type == ValueType::LIST) {
 							auto *list = static_cast<ListObject *>(base.ref.get());
-							if (index.type == ValueType::FLOAT || index.type == ValueType::BOOL) throw TypeError("List index must be an integer", line, col);
+							if (index.type != ValueType::INT) throw TypeError("List index must be an integer", line, col);
 							long long idx = index.asInt();
 							if (idx < 0)
 								idx += (long long)list->elements.size();
@@ -2643,7 +2669,7 @@ void VM::run(Chunk &chunk) {
 							b = Value::NoType();
 							DISPATCH();
 						}
-						stack.push_back(Value::Bool(a.isTruthy() != b.isTruthy()));
+						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) != truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
 					DISPATCH();
 				}
@@ -2656,7 +2682,7 @@ void VM::run(Chunk &chunk) {
 							b = Value::NoType();
 							DISPATCH();
 						}
-						stack.push_back(Value::Bool(a.isTruthy() == b.isTruthy()));
+						stack.push_back(Value::Bool(truthyOf(a, line, col, globals, methodResolver, importResolver) == truthyOf(b, line, col, globals, methodResolver, importResolver)));
 					}
 					DISPATCH();
 				}
@@ -2669,7 +2695,7 @@ void VM::run(Chunk &chunk) {
 							b = Value::NoType();
 							DISPATCH();
 						}
-						stack.push_back(Value::Bool(!(a.isTruthy() && b.isTruthy())));
+						stack.push_back(Value::Bool(!(truthyOf(a, line, col, globals, methodResolver, importResolver) && truthyOf(b, line, col, globals, methodResolver, importResolver))));
 					}
 					DISPATCH();
 				}
@@ -2682,14 +2708,14 @@ void VM::run(Chunk &chunk) {
 							b = Value::NoType();
 							DISPATCH();
 						}
-						stack.push_back(Value::Bool(!(a.isTruthy() || b.isTruthy())));
+						stack.push_back(Value::Bool(!(truthyOf(a, line, col, globals, methodResolver, importResolver) || truthyOf(b, line, col, globals, methodResolver, importResolver))));
 					}
 					DISPATCH();
 				}
 				OP(OP_NOT) : {
 					{
 						Value v = pop();
-						stack.push_back(Value::Bool(!v.isTruthy()));
+						stack.push_back(Value::Bool(!truthyOf(v, line, col, globals, methodResolver, importResolver)));
 					}
 					DISPATCH();
 				}
@@ -2798,6 +2824,14 @@ void VM::run(Chunk &chunk) {
 							} else if (rhs.type == ValueType::SET) {
 								auto *s = static_cast<SetObject *>(rhs.ref.get());
 								found = s->elements.count(lhs) > 0;
+							} else if (rhs.type == ValueType::INSTANCE) { // no __has__: walk __traverse__ like list() and for do
+								auto walked = traverseToList(rhs, globals, methodResolver, importResolver, line, col);
+								if (walked.first)
+									for (const auto &item : static_cast<ListObject *>(walked.second.ref.get())->elements)
+										if (item.strictEquals(lhs)) {
+											found = true;
+											break;
+										}
 							} else if (rhs.type == ValueType::RANGE) {
 								auto *rng = static_cast<RangeObject *>(rhs.ref.get());
 								if (lhs.isNumber()) {
@@ -2853,6 +2887,14 @@ void VM::run(Chunk &chunk) {
 							} else if (rhs.type == ValueType::SET) {
 								auto *s = static_cast<SetObject *>(rhs.ref.get());
 								found = s->elements.count(lhs) > 0;
+							} else if (rhs.type == ValueType::INSTANCE) { // no __has__: walk __traverse__ like list() and for do
+								auto walked = traverseToList(rhs, globals, methodResolver, importResolver, line, col);
+								if (walked.first)
+									for (const auto &item : static_cast<ListObject *>(walked.second.ref.get())->elements)
+										if (item.strictEquals(lhs)) {
+											found = true;
+											break;
+										}
 							} else if (rhs.type == ValueType::RANGE) {
 								auto *rng = static_cast<RangeObject *>(rhs.ref.get());
 								if (lhs.isNumber()) {
@@ -3420,7 +3462,7 @@ void VM::run(Chunk &chunk) {
 								"Stack underflow during list build", line, col);
 						list->elements.resize(count);
 						for (int i = count - 1; i >= 0; i--) {
-							list->elements[i] = pop();
+							list->elements[i] = ownString(pop());
 						}
 						stack.push_back(Value::FromExisting(list, ValueType::LIST));
 					}
@@ -3445,7 +3487,7 @@ void VM::run(Chunk &chunk) {
 										key.isConst = true;
 									}
 									if (!later.count(key))
-										dict->items[key] = entry.second;
+										dict->items[key] = ownString(entry.second);
 									mine.push_back(key);
 								}
 								for (auto &k : mine)
@@ -3460,8 +3502,12 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t count = *ip++;
 						auto set = std::make_shared<SetObject>();
-						for (int i = 0; i < count; i++)
-							setAdd(set->elements, pop());
+						for (int i = 0; i < count; i++) {
+							Value el = pop();
+							if (el.type == ValueType::REFERENCE)
+								throw OwnershipError("Cannot take a reference into a set (its elements cannot be referenced)", line, col);
+							setAdd(set->elements, el);
+						}
 						stack.push_back(Value::Set(set->elements));
 					}
 					DISPATCH();
@@ -3470,8 +3516,11 @@ void VM::run(Chunk &chunk) {
 					{
 						uint8_t count = *ip++;
 						vector<Value> elems(count);
-						for (int i = count - 1; i >= 0; i--)
+						for (int i = count - 1; i >= 0; i--) {
 							elems[i] = pop();
+							if (elems[i].type == ValueType::REFERENCE)
+								throw OwnershipError("Cannot take a reference into a tuple (tuple elements cannot be referenced)", line, col);
+						}
 						stack.push_back(Value::Tuple(elems));
 					}
 					DISPATCH();

@@ -90,12 +90,13 @@ bool reflectProperty(const Value &target, const string &name, Value &out) {
 	if (inst) {
 		auto owner = std::static_pointer_cast<InstanceObject>(obj.ref);
 		for (auto &kv : inst->fields)
-			add(0, kv.first, pairs ? Value::FromExisting(std::make_shared<PropRefObject>(owner, kv.first), ValueType::REFERENCE) : Value());
+			if (kv.second.type != ValueType::NOTYPE) // a deleted field reads as NoType and is gone
+				add(0, kv.first, pairs ? Value::FromExisting(std::make_shared<PropRefObject>(owner, kv.first), ValueType::REFERENCE) : Value());
 	}
 	std::unordered_set<string> seen;
 	for (auto *c : cls->mro)
 		for (auto &kv : c->staticFields)
-			if (seen.insert(kv.first).second) {
+			if (kv.second.type != ValueType::NOTYPE && seen.insert(kv.first).second) {
 				Value ref;
 				if (pairs) // the class owns the field; a non-owning handle is safe because cls keeps its MRO alive
 					ref = Value::Reference(&kv.second, c == cls && obj.type == ValueType::CLASS ? obj.ref : std::shared_ptr<HeapObject>(c, [](HeapObject *) {}));

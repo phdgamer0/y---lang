@@ -1526,6 +1526,7 @@ struct Local {
 	bool hasKnownType = false;
 	ValueType knownType = ValueType::NOTYPE;
 	std::shared_ptr<TypeSpec> spec; // declared type: every store is checked
+	string specOwner; // `let r = @x`: the variable that declared spec, for the error message
 };
 struct ExceptionHandler {
 	Chunk *chunk = nullptr; // where catchAddress points: a thrown Warning looks ahead at the OP_CATCH list there

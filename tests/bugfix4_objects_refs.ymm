@@ -1,0 +1,33 @@
+define function up(@s): { s.upper() }
+define function put(@a, b): { a = b }
+define function main(): {
+   let l = [1, 2, 3]
+   try: { let r = @l["a"]  println(r) } catch Error as e do: { println(e) }
+   try: { let r = @l[None]  println(r) } catch Error as e do: { println(e) }
+   ~ string methods work in place on elements
+   let w = ["a", "b"]
+   let r = @w[0]
+   r.upper()
+   println(w)
+   for @v in w do: { v.append("x") }
+   println(w)
+   w[1].lower()
+   println(w)
+   let d = {"k": "v"}
+   d["k"].upper()
+   println(d)
+   let m = ["x"]
+   up(m[0])
+   println(m)
+   let n = 1
+   put(@n, 5)
+   println(n)
+   ~ tuples and sets hold no references
+   let a = 1
+   try: { let t = (@a, 2)  println(t) } catch Error as e do: { println(e) }
+   try: { let s = {@a, 2}  println(s) } catch Error as e do: { println(e) }
+   ~ the error names the variable that holds the type
+   let x: int = 1
+   let q = @x
+   try: { q = "s" } catch Error as e do: { println(e) }
+}

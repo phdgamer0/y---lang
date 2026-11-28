@@ -326,10 +326,14 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 		}
 		bool hasDefault = false;
+		string refOwner;
 		std::shared_ptr<TypeSpec> refSpec; // `let r = @m`: r writes through to m, so it keeps m's declared type
 		if (!let->spec && let->value && let->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(let->value)->mode == CopyMode::REF)
 			if (auto rv = dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(let->value)->expr))
+			{
 				refSpec = specOf(rv->name);
+				refOwner = rv->name;
+			}
 		if (let->value) {
 			compile(let->value);
 			if (let->value->type != ExprType::OWNERSHIP &&
@@ -363,6 +367,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			}
 			addLocal(let->name);
 			locals.back().spec = let->spec ? let->spec : refSpec;
+			if (!let->spec && refSpec)
+				locals.back().specOwner = refOwner;
 			if (let->spec && let->spec->isPlain() && let->isLocked && let->value &&
 				 (let->spec->base == ValueType::INT || let->spec->base == ValueType::FLOAT)) {
 				locals.back().hasKnownType = true; // `let x: int() = ...`: checked, then locked
@@ -483,7 +489,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				compile(as->value); // Stack: [obj, val]
 			popTemps(1);
 			emitIdentifier(OpCode::OP_SET_PROPERTY, get->name, as->line, as->col);
-			chunk->write((uint8_t)AccessLevel::PUBLIC, as->line, as->col);
+			chunk->write((uint8_t)AccessLevel::PUBLIC | (as->lockType ? 8 : 0), as->line, as->col); // `:=` locks the type
 			emitByte(OpCode::OP_POP, as->line, as->col);
 			break;
 		}
@@ -670,8 +676,10 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				break;
 			}
 		}
-		if (targetSpec)
-			emitTypeCheck(targetSpec, v->name, as->line, as->col);
+		if (targetSpec) {
+			int sl = resolveLocal(v->name);
+			emitTypeCheck(targetSpec, sl != -1 && !locals[sl].specOwner.empty() ? locals[sl].specOwner : v->name, as->line, as->col);
+		}
 		if (arg != -1) {
 			emitByte(OpCode::OP_SET_LOCAL_POP, as->line, as->col);
 			chunk->write((uint8_t)arg, as->line, as->col);

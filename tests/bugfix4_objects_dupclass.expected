@@ -1,0 +1,10 @@
+error[E0013 NameError]: Undefined variable 'B'
+ --> bugfix4_objects_dupclass.Y:1
+  |
+1 | define class B: inherits B: {#public: #protected: #private:}
+  | ^^^^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: declare it first: let B = ...
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

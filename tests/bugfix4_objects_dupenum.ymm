@@ -1,0 +1,9 @@
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let RED
+      let BLUE
+   #private:
+   #protected:
+}
+define function main(): { println(Color.names(), Color.values(), Color.count()) }

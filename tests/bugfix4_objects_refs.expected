@@ -1,0 +1,13 @@
+TypeError: List index must be an integer
+TypeError: List index must be an integer
+["A", "b"]
+["Ax", "bx"]
+["Ax", "bx"]
+{"k" : "V"}
+["X"]
+5
+OwnershipError: Cannot take a reference into a tuple (tuple elements cannot be referenced)
+OwnershipError: Cannot take a reference into a set (its elements cannot be referenced)
+TypeError: Type mismatch for 'x': expected int(), got string()
+Program finished successfully in X seconds with code 0
+rc=0

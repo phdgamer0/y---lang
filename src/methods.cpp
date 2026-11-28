@@ -14,7 +14,13 @@
 
 // method names per receiver type, for "did you mean" on a typo
 // shortcut: copied from the dispatch below; add a name here when a method is added
-static bool isCallable(const Value &v) { return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION; }
+static bool isCallable(const Value &v) {
+	if (v.type == ValueType::INSTANCE) // an object with __call__ is called like a function
+		for (auto *c : static_cast<InstanceObject *>(v.ref.get())->klass->mro)
+			if (c->methods.count("__call__"))
+				return true;
+	return v.type == ValueType::FUNCTION || v.type == ValueType::NATIVE_FUNCTION;
+}
 
 static const std::vector<string> &methodNames(const string &kind) {
 	static const std::map<string, std::vector<string>> names = {

@@ -126,10 +126,10 @@ warning[W0039 const-reassignment]: 'LIMIT' is const and cannot be assigned
    = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
 
 warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
-  --> lints_extended.Y:35:28
+  --> lints_extended.Y:35:26
    |
 35 |    for v in [1, 2] do: { v = 3 }
-   |                            ^
+   |                          ^
    = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
 
 warning[W0035 infinite-loop]: this loop never ends

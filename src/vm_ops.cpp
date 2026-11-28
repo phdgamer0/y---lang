@@ -704,8 +704,12 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					if (p.defaultChunk != nullptr)
 						argVal = executeDefault(p.defaultChunk, line, std::vector<Value>(finalArgs.begin(), finalArgs.begin() + i));
 					else
-						throw MissingArgumentError(
-							"Missing required argument '" + p.name + "'", line, col);
+					{
+						MissingArgumentError err("Missing required argument '" + p.name + "'", line, col);
+						if (function && function->owner && i == 1 && p.name == "obj")
+							err.help("a method taken from a class (`let h = A.f`) cannot be called alone; call it as A.f(...) or on an object");
+						throw err;
+					}
 				}
 				if (!coerceToType(argVal, p.type))
 					throw typeMismatch(p, argVal);
@@ -1017,6 +1021,8 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 			// Recursive call for elements
 			[&](const Value &x, const Value &y) { return lessValue(x, y, globals, methodResolver, importResolver); });
 	}
+	case ValueType::INSTANCE:
+		throw TypeError("Cannot order " + static_cast<InstanceObject *>(a.ref.get())->klass->name + " objects: the class defines no __less__ or __greater__", 0, 0);
 	default:
 		return false;
 	}

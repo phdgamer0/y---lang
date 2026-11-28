@@ -1907,9 +1907,12 @@ Stmt *Parser::parseStmt() {
 			Token op = tokens[pos - 1];
 			checkAssignTarget(e, firstTok.line, firstTok.col);
 			Expr *rhs = parseExpr();
+			bool lock = op.type == TokenType::COLON_EQ && dynamic_cast<GetExpr *>(e);
 			if (op.type == TokenType::COLON_EQ)
 				op.type = TokenType::ASSIGN;
-			return setPos(new AssignStmt(e, op.type, rhs), op);
+			auto *as = new AssignStmt(e, op.type, rhs);
+			as->lockType = lock;
+			return setPos(as, op);
 		}
 		if (match(TokenType::INCREMENT)) {
 			Token op = tokens[pos - 1];

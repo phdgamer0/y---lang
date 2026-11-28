@@ -1,0 +1,18 @@
+TypeError: Cannot order A objects: the class defines no __less__ or __greater__
+TypeError: Cannot order A objects: the class defines no __less__ or __greater__
+TypeError: Cannot order A objects: the class defines no __less__ or __greater__
+TypeError: Cannot change type of locked field 'x': it holds int(), got string()
+2
+MissingArgumentError: Missing required argument 'obj'
+5
+false true true true
+[3, 1, 2, 3] (3, 1, 2, 3) [1, 2, 3]
+true true
+TypeError: __to_string__() must return a string, got int
+TypeError: __to_list__ must return a list, not int
+TypeError: __inspect__() must return a string, got int
+<bound method Bad.g> <bound method Bad.g> <bound method Bad.g> <bound method Bad.g>
+[2, 4]
+[]
+Program finished successfully in X seconds with code 0
+rc=0

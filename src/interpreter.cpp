@@ -2763,7 +2763,7 @@ bool Interpreter::runInstanceMethod(const Value &v, const std::string &method, s
 	if (tempVM.stack.empty())
 		return false;
 	Value res = tempVM.stack.back();
-	if (res.type != ValueType::STRING && (method == "__display__" || method == "__to_string__"))
+	if (res.type != ValueType::STRING && (method == "__display__" || method == "__to_string__" || method == "__inspect__"))
 		throw TypeError(method + "() must return a string, got " + valueToString(Value::String(typeName(res.type))), l, c);
 	out = res.type == ValueType::STRING ? res.asString() : valueToString(res);
 	return true;

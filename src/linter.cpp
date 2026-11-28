@@ -652,6 +652,7 @@ struct Linter {
 			if (d != scopes.back().end()) {
 				d->second.isParam = report && !p.isVariadic && !p.isKwargs;
 				d->second.isConst = p.isConst && p.mode != CopyMode::REF;
+				d->second.isRef = p.mode == CopyMode::REF; // writing through an @ parameter is its purpose
 			}
 		}
 		// a `return` with a value next to a bare `return`
@@ -688,16 +689,18 @@ struct Linter {
 		}
 		expr(c);
 	}
-	bool catches(const string &earlier, const string &later) { // does `catch earlier` take everything `catch later` takes?
+	bool catches(const string &earlier, const string &later, int depth = 0) { // does `catch earlier` take everything `catch later` takes?
 		if (earlier == "Error")
 			return true;
+		if (depth > 64) // cyclic `inherits`
+			return false;
 		for (string cur = later; !cur.empty();) {
 			if (cur == earlier)
 				return true;
 			auto p = classParent.find(cur);
 			if (p != classParent.end()) {
 				for (auto &parent : p->second)
-					if (catches(earlier, parent))
+					if (catches(earlier, parent, depth + 1))
 						return true;
 				return false;
 			}
@@ -845,7 +848,7 @@ struct Linter {
 			bool isFunc = s->type == StmtType::FUNC;
 			warn("duplicate-definition", "'" + name + "' is defined twice" + (isFunc && name != "main" ? " with the same parameters" : ""), s->line, s->col,
 				isFunc ? "the earlier definition is on line " + std::to_string(it->second) + (name == "main" ? "; a program has one main()" : "; remove one, or give the two different parameters (an overload)")
-						 : "the earlier definition on line " + std::to_string(it->second) + " is silently replaced; remove one or rename it",
+						 : "the earlier definition on line " + std::to_string(it->second) + " is not replaced: the program stops with a NameError when the second class is defined; remove one or rename it",
 				"", name);
 			if (isFunc) // the program would stop with a NameError on startup anyway
 				out.back().severity = Severity::Error;
@@ -933,7 +936,7 @@ struct Linter {
 							known = true;
 							f->second.used |= f->second.isRef;
 							if (f->second.isLoopVar && a->op == TokenType::ASSIGN)
-								warn("loop-variable-reassigned", "the loop variable '" + v->name + "' is overwritten", s->line, s->col,
+								warn("loop-variable-reassigned", "the loop variable '" + v->name + "' is overwritten", v->line, v->col,
 									"it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @" + v->name + " in ...` to change the elements, or use another name", "", v->name);
 						}
 					}

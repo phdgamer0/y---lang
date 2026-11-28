@@ -1,0 +1,53 @@
+define class A: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+      define function f(x): { return x }
+   #private:
+   #protected:
+}
+define class F: {
+   #public:
+      define function __to_bool__(): { return false }
+   #private:
+   #protected:
+}
+define class It: {
+   #public:
+      define function __traverse__(): { return [3, 1, 2, 3] }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __to_string__(): { return 1 }
+      define function __to_list__(): { return 5 }
+      define function __inspect__(): { return 7 }
+      define function __call__(x): { return x * 2 }
+      define function g(): { return 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   try: { println(A(1) < A(2)) } catch Error as e do: { println(e) }
+   try: { println(sorted([A(2), A(1)])) } catch Error as e do: { println(e) }
+   try: { println(max([A(2), A(1)])) } catch Error as e do: { println(e) }
+   let a = A(1)
+   a.x := 2
+   try: { a.x = "s" } catch Error as e do: { println(e) }
+   println(a.x)
+   let h = A.f
+   try: { println(h(5)) } catch Error as e do: { println(e) }
+   println(A.f(5))
+   let v = F()
+   println(bool(v), not v, !v, v xor true)
+   println(list(It()), tuple(It()), sorted(list(set(It()))))
+   println(2 is in It(), 9 is not in It())
+   try: { println(string(Bad())) } catch Error as e do: { println(e) }
+   try: { println(list(Bad())) } catch Error as e do: { println(e) }
+   try: { println(repr(Bad())) } catch Error as e do: { println(e) }
+   let m = Bad().g
+   println(m, string(m), f"{m}", repr(m))
+   println([1, 2].map(Bad()))
+   delete a.x
+   println(a.__variable_names__["public"]["instance"])
+}

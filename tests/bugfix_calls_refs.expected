@@ -1,10 +1,3 @@
-warning[W0024 unused-parameter]: parameter 'x' is never read
- --> bugfix_calls_refs.Y:2:28
-  |
-2 | define function typed_ref(@x: int()): { x = "s" }
-  |                            ^
-  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix_calls_refs.Y:16:16
    |
@@ -23,7 +16,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 16 ~   println(r[0] == 1, r[0] === 0, r[0] === None)
 
-warning: bugfix_calls_refs.Y (3 warnings)
+warning: bugfix_calls_refs.Y (2 warnings)
 NoType
 a dead reference is NoType: no arithmetic
 NoType

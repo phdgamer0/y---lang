@@ -1,0 +1,10 @@
+error[E0013 NameError]: 'RED' is declared twice in class 'Color'
+ --> bugfix4_objects_dupenum.Y:4:7
+  |
+4 |       let RED
+  |       ^^^
+  = note: NameError (code -3010000): a name is not defined
+  = help: remove one declaration, or give them different names
+
+Program crashed: error code -3010000, process exit status 1
+rc=1

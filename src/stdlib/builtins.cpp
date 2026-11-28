@@ -373,8 +373,11 @@ void Interpreter::registerBuiltins() {
 		auto dunder = tryCastDunder(args[0], "__display__", l, c, this->env, mRes, iRes); // same order as print and f-strings
 		if (!dunder.first)
 			dunder = tryCastDunder(args[0], "__to_string__", l, c, this->env, mRes, iRes);
-		if (dunder.first)
+		if (dunder.first) {
+			if (dunder.second.type != ValueType::STRING)
+				throw TypeError("__to_string__() must return a string, got " + string(typeName(dunder.second.type)), l, c);
 			return dunder.second; // The dunder handled it!
+		}
 		Value v = dunder.second;
 		switch (v.type) {
 		case ValueType::INT:
@@ -460,8 +463,11 @@ void Interpreter::registerBuiltins() {
 				this->resolveImport(lib, sym, targetEnv);
 			};
 			auto dunder = tryCastDunder(args[0], "__to_list__", l, c, this->env, mRes, iRes);
-			if (dunder.first)
+			if (dunder.first) {
+				if (dunder.second.type != ValueType::LIST)
+					throw TypeError("__to_list__ must return a list, not " + string(typeName(dunder.second.type)), l, c);
 				return dunder.second;
+			}
 			Value src = dunder.second;
 			if (src.type == ValueType::INSTANCE) {
 				auto walked = traverseToList(src, this->env, mRes, iRes, l, c);
@@ -540,9 +546,20 @@ void Interpreter::registerBuiltins() {
 				this->resolveImport(lib, sym, targetEnv);
 			};
 			auto dunder = tryCastDunder(args[0], "__to_set__", l, c, this->env, mRes, iRes);
-			if (dunder.first)
+			if (dunder.first) {
+				if (dunder.second.type != ValueType::SET)
+					throw TypeError("__to_set__ must return a set, not " + string(typeName(dunder.second.type)), l, c);
 				return dunder.second;
+			}
 			Value src = dunder.second;
+			if (src.type == ValueType::INSTANCE) {
+				auto walked = traverseToList(src, this->env, mRes, iRes, l, c);
+				if (walked.first) {
+					for (auto &e : static_cast<ListObject *>(walked.second.ref.get())->elements)
+						setAdd(elems, e);
+					return Value::Set(elems);
+				}
+			}
 			if (src.type == ValueType::LIST) {
 				auto *listObj = static_cast<ListObject *>(src.ref.get());
 				for (auto &e : listObj->elements)
@@ -597,9 +614,17 @@ void Interpreter::registerBuiltins() {
 				this->resolveImport(lib, sym, targetEnv);
 			};
 			auto dunder = tryCastDunder(args[0], "__to_tuple__", l, c, this->env, mRes, iRes);
-			if (dunder.first)
+			if (dunder.first) {
+				if (dunder.second.type != ValueType::TUPLE)
+					throw TypeError("__to_tuple__ must return a tuple, not " + string(typeName(dunder.second.type)), l, c);
 				return dunder.second;
+			}
 			Value src = dunder.second;
+			if (src.type == ValueType::INSTANCE) {
+				auto walked = traverseToList(src, this->env, mRes, iRes, l, c);
+				if (walked.first)
+					return Value::Tuple(static_cast<ListObject *>(walked.second.ref.get())->elements);
+			}
 			if (src.type == ValueType::LIST)
 				return Value::Tuple(static_cast<ListObject *>(src.ref.get())->elements);
 			if (src.type == ValueType::SET) {
@@ -658,8 +683,11 @@ void Interpreter::registerBuiltins() {
 				this->resolveImport(lib, sym, targetEnv);
 			};
 			auto dunder = tryCastDunder(args[0], "__to_dict__", l, c, this->env, mRes, iRes);
-			if (dunder.first)
+			if (dunder.first) {
+				if (dunder.second.type != ValueType::DICT)
+					throw TypeError("__to_dict__ must return a dict, not " + string(typeName(dunder.second.type)), l, c);
 				return dunder.second;
+			}
 		}
 		std::unordered_map<Value, Value, ValueHash, ValueEqual> map;
 		for (size_t i = 0; i < args.size(); i++) {

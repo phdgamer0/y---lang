@@ -6,13 +6,6 @@ warning[W0024 unused-parameter]: parameter 'a' is never read
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
 warning[W0024 unused-parameter]: parameter 'x' is never read
- --> bugfix_calls_args.Y:2:28
-  |
-2 | define function setref(a, @x): { x = 100 }
-  |                            ^
-  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
-
-warning[W0024 unused-parameter]: parameter 'x' is never read
  --> bugfix_calls_args.Y:8:20
   |
 8 | define function ov(x: int()): { return "int" }
@@ -89,7 +82,7 @@ warning[W0036 argument-count]: 'two' is called with 3 arguments, but it takes 2
    |          ^^^
    = help: the definition is on line 7; this call raises an argument error when it runs
 
-warning: bugfix_calls_args.Y (13 warnings)
+warning: bugfix_calls_args.Y (12 warnings)
 []
 100
 [1, 9]

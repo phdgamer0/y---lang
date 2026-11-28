@@ -1,0 +1,2 @@
+define class B: inherits B: {#public: #protected: #private:}
+define function main(): { println(1) }

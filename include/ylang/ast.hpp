@@ -279,6 +279,7 @@ struct AssignStmt : Stmt {
 	Expr *target;
 	TokenType op;
 	Expr *value;
+	bool lockType = false; // `a.x := v`: the field keeps the type of v
 	AssignStmt(Expr *n, TokenType o, Expr *v)
 		 : Stmt(StmtType::ASSIGN), target(n), op(o), value(v) {}
 };
