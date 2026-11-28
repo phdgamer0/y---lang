@@ -1,0 +1,55 @@
+warning[W0024 unused-parameter]: parameter 'x' is never read
+  --> r7_value_binding.Y:11:20
+   |
+11 | define function ov(x: int()): { return "int" }
+   |                    ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+  --> r7_value_binding.Y:12:20
+   |
+12 | define function ov(x: string()): { return "string" }
+   |                    ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'x' is never read
+  --> r7_value_binding.Y:13:20
+   |
+13 | define function ov(x: int(), y: int()): { return "two" }
+   |                    ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'y' is never read
+  --> r7_value_binding.Y:13:30
+   |
+13 | define function ov(x: int(), y: int()): { return "two" }
+   |                              ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r7_value_binding.Y (4 warnings)
+[1, 2, 10] [1, 5, 10] [1, 2, 3] [0, 1, 2] [1, 2, 4]
+instance Missing required argument 'a'
+instance Too many arguments: 'dflt' takes 3 but 4 were given
+instance Unknown keyword argument 'z' for 'dflt'
+instance Argument 'a' given twice (by position and by keyword)
+3.0 4.0 4.5
+instance Type mismatch for 'x': expected int(), got string()
+instance Type mismatch for 'x': expected int(), got float()
+5 5
+instance Return type mismatch in 'retint': expected int(), got float()
+instance Return type mismatch in 'retint': expected int(), got string()
+[1]
+[5]
+2 2
+[1, 9] [1]
+[1, 7] [1]
+[1, (), {:}] [1, (2, 3), {:}] [1, (2,), {"k" : 3}]
+4
+int string two
+instance No matching overload found with provided arguments
+instance No matching overload found with provided arguments
+75025 75025
+None
+None
+Program finished successfully in X seconds with code 0
+rc=0

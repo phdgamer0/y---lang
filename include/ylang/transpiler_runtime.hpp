@@ -83,6 +83,7 @@ inline Value __y_deep_copy(const Value &v);
 #define deepCopy(v) __y_deep_copy(v)
 struct __YOp;
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
+inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
 
 // --- Generic Template Cast Utility ---
@@ -1435,9 +1436,10 @@ inline Value __y_call(Value callee, const std::vector<Value>& args) {
     }
     if (callee.type == ValueType::FUNCTION) { // the VM holds one more frame for a call through a function value (ch08/limit counts it)
         __YFrame viaValue;
-        return __y_call_vm(callee, args);
+        return __y_call_direct(callee, args);
     }
-    if (callee.type == ValueType::CLASS || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
+    if (callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args);
+    if (callee.type == ValueType::CLASS || callee.type == ValueType::INSTANCE)
         return __y_call_vm(callee, args);
     throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), 0, 0);
 }
@@ -1788,10 +1790,79 @@ template <typename A> inline bool __y_neq(const A &a, const Value &b) { return _
 // makes (access, const, type locks); anything unusual (and every error) goes to the VM instruction, which then
 // raises exactly its error. A method call that stays in C++ also does not nest a VM run() (which is limited to 500).
 // the FunctionObject of a transpiled method: the C++ body behind it
+// What a call through a function value needs to enter a native body without a nested VM::run (see __y_call): the VM binds the
+// arguments in a run that ends at the body's first instruction (the trampoline below records them), the body then runs here.
+inline bool __y_has_ref_param(const std::vector<ParamSpec> &ps) { for (auto &p : ps) if (p.mode == CopyMode::REF) return true; return false; }
+struct __YCell { NativeFunc body; FunctionObject *fn = nullptr; bool direct = false; };
+struct __YCapture { std::vector<const __YCell *> targets; const __YCell *hit = nullptr; std::vector<Value> args; };
+inline __YCapture *__y_capture = nullptr;
+inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
+    return Value::Native([cell](const std::vector<Value> &a, int l, int c) -> Value {
+        __YCapture *cap = __y_capture;
+        if (cap && !cap->hit && cell->direct && std::find(cap->targets.begin(), cap->targets.end(), cell.get()) != cap->targets.end()) {
+            cap->hit = cell.get();
+            cap->args = a;
+            return Value::None();
+        }
+        return cell->body(a, l, c);
+    });
+}
 struct __YNative : FunctionObject {
     NativeFunc body;
+    std::shared_ptr<__YCell> cell;
     using FunctionObject::FunctionObject;
 };
+// A call through a function value whose target is a transpiled function: the VM binds the arguments (defaults, keywords, `omit`,
+// typed and reference parameters, overload choice, all its errors) in a run that stops at the body's first instruction, then the body
+// runs here, so a recursion through function values is not limited by the 500 nested VM runs. What the VM's OP_RETURN does to the
+// result (return type, default, const) is done by a one-instruction function when the result needs it.
+inline Value __y_finish_return(FunctionObject *fn, Value res) {
+    if (res.type == ValueType::NOTYPE) res = Value::None();
+    if (!fn->returnSpec && fn->defaultRetChunks.empty() && !fn->returnsConst && !fn->returnsRef &&
+        (fn->returnType == ValueType::NOTYPE || res.type == fn->returnType))
+        return res;
+    auto *ch = new Chunk();
+    ch->write(OpCode::OP_CONSTANT, 0, 0);
+    ch->write((uint8_t)ch->addConstant(res), 0, 0);
+    ch->write(OpCode::OP_RETURN, 0, 0);
+    auto done = std::make_shared<FunctionObject>(std::vector<ParamSpec>{}, fn->returnType, std::vector<Expr *>{}, fn->returnsConst, std::vector<Stmt *>{}, nullptr, false, ch, fn->returnsRef);
+    done->returnSpec = fn->returnSpec;
+    done->name = fn->name;
+    done->module = fn->module;
+    Value fv;
+    fv.type = ValueType::FUNCTION;
+    fv.ref = done;
+    return __y_call_vm(fv, {});
+}
+// run `viaVm` (a VM call that binds and enters one of `targets`) so that the entered body runs here and not inside the VM's nested run
+template <class F> inline Value __y_enter_direct(std::vector<const __YCell *> targets, F &&viaVm) {
+    __YCapture cap;
+    cap.targets = std::move(targets);
+    Value r;
+    __YCapture *saved = __y_capture;
+    __y_capture = &cap;
+    try { r = viaVm(); } catch (...) { __y_capture = saved; throw; }
+    __y_capture = saved;
+    if (!cap.hit) return r; // a cached result, or a target that is not a transpiled function
+    __y_stack_check();
+    Value res = cap.hit->body(cap.args, 0, 0);
+    return __y_finish_return(cap.hit->fn, std::move(res));
+}
+inline const __YCell *__y_direct_cell(const Value &v) {
+    if (v.type != ValueType::FUNCTION || !v.ref) return nullptr;
+    auto *nf = dynamic_cast<__YNative *>(v.ref.get());
+    return nf && nf->cell && nf->cell->direct ? nf->cell.get() : nullptr;
+}
+inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args, __YOp *site) {
+    std::vector<const __YCell *> targets;
+    if (callee.type == ValueType::OVERLOAD) {
+        for (auto &o : static_cast<OverloadObject *>(callee.ref.get())->overloads)
+            if (auto *c = __y_direct_cell(o)) targets.push_back(c);
+    } else if (auto *c = __y_direct_cell(callee)) targets.push_back(c);
+    if (targets.empty()) return __y_call_vm(callee, args, site);
+    return __y_enter_direct(std::move(targets), [&] { return __y_call_vm(callee, args, site); });
+}
+
 inline bool __y_member_ok(AccessLevel access, ClassObject *decl, ClassObject *caller) { // as `memberAllowed` in the VM
     if (access == AccessLevel::PUBLIC) return true;
     if (!caller) return false;
@@ -1902,6 +1973,17 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
                 return r;
             }
     }
+    if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // a method with defaults, keywords, typed parameters...: the VM binds, the body runs here
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        if (!inst->fields.count(op.name))
+            for (auto *anc : inst->klass->mro) {
+                auto mi = anc->methods.find(op.name);
+                if (mi == anc->methods.end()) continue;
+                if (auto *c = __y_direct_cell(mi->second.func))
+                    return __y_enter_direct({c}, [&] { return op(obj, Value::List(std::move(args))); });
+                break;
+            }
+    }
     return op(obj, Value::List(std::move(args)));
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
@@ -1978,7 +2060,8 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
 // a call inside a method: same as __y_call, but a class is constructed on behalf of the method's class
 inline Value __y_call_in(__YOp &site, Value callee, const std::vector<Value> &args) {
     if (callee.type == ValueType::REFERENCE && callee.get_ptr_safe()) callee = *callee.get_ptr_safe();
-    if (callee.type == ValueType::CLASS || callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD || callee.type == ValueType::INSTANCE)
+    if (callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args, &site);
+    if (callee.type == ValueType::CLASS || callee.type == ValueType::INSTANCE)
         return __y_call_vm(callee, args, &site);
     return __y_call(callee, args);
 }
@@ -2449,13 +2532,18 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
         ch->write(params[i].mode == CopyMode::REF ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0);
         ch->write((uint8_t)i, 0, 0);
     }
+    auto cell = std::make_shared<__YCell>();
+    cell->body = body;
+    cell->direct = !cached && std::string(name) != "__construct__" && !__y_has_ref_param(params); // a reference parameter would point into the VM stack that is gone when the body runs
     ch->write(OpCode::OP_CONSTANT, 0, 0);
-    ch->write((uint8_t)ch->addConstant(Value::Native(body)), 0, 0);
+    ch->write((uint8_t)ch->addConstant(__y_trampoline(cell)), 0, 0);
     ch->write(OpCode::OP_CALL, 0, 0);
     ch->write((uint8_t)params.size(), 0, 0);
     ch->write(OpCode::OP_RETURN, 0, 0);
     auto *f = new __YNative(params, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
     f->body = body;
+    f->cell = cell;
+    cell->fn = f;
     if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
     f->name = name;
     Value v;
@@ -2474,13 +2562,18 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
         ch->write(all[i].mode == CopyMode::REF ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0);
         ch->write((uint8_t)i, 0, 0);
     }
+    auto cell = std::make_shared<__YCell>();
+    cell->body = body;
+    cell->direct = !cached && std::string(name) != "__construct__" && !__y_has_ref_param(all); // a reference parameter would point into the VM stack that is gone when the body runs
     ch->write(OpCode::OP_CONSTANT, 0, 0);
-    ch->write((uint8_t)ch->addConstant(Value::Native(body)), 0, 0);
+    ch->write((uint8_t)ch->addConstant(__y_trampoline(cell)), 0, 0);
     ch->write(OpCode::OP_CALL, 0, 0);
     ch->write((uint8_t)all.size(), 0, 0);
     ch->write(OpCode::OP_RETURN, 0, 0);
     auto *f = new __YNative(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
     f->body = body;
+    f->cell = cell;
+    cell->fn = f;
     if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
     f->name = name;
     Value v;

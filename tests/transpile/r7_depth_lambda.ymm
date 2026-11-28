@@ -1,0 +1,13 @@
+~ a lambda that calls itself through a global variable
+let fact = define lambda function(n): {
+   if n === 0: { return 0 }
+   return 1 + fact(n - 1)
+}
+let t = define lambda function(n: int, acc = 0): {
+   if n === 0: { return acc }
+   return t(n - 1, acc + 1)
+}
+define function main(): {
+   println(fact(2500))
+   println(t(3000))
+}

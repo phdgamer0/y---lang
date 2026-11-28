@@ -1,0 +1,34 @@
+~ recursion through a function value, deeper than the old 500-run limit
+define function down(f, n): {
+   if n === 0: { return 0 }
+   return 1 + f(f, n - 1)
+}
+define function typed(f, n: int) -> int: {
+   if n === 0: { return 0 }
+   return 1 + f(f, n - 1)
+}
+define function dflt(f, n, acc = 0): {
+   if n === 0: { return acc }
+   return f(f, n - 1, acc + 1)
+}
+define function named(f, n, step = 1): {
+   if n <= 0: { return 0 }
+   return step + f(f, n = n - step, step = step)
+}
+define function overloaded(n: int): { return n }
+define function overloaded(n: int, m: int): { return n + m }
+define function viaoverload(f, n): {
+   if n === 0: { return 0 }
+   return 1 + f(f, n - 1)
+}
+define function main(): {
+   println(down(down, 5000))
+   println(typed(typed, 5000))
+   println(dflt(dflt, 5000))
+   println(named(named, 5000))
+   println(viaoverload(viaoverload, 5000))
+   let g = down
+   println(g(g, 7000))
+   try: { println(down(down, 30000)) } catch RecursionError as e do: { println(e.message) }
+   try: { println(typed(typed, 30000)) } catch RecursionError as e do: { println(e.message) }
+}

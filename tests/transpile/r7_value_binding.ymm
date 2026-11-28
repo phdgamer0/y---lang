@@ -1,0 +1,59 @@
+~ the VM's argument binding for calls through function values that run natively: defaults, keywords, omit, typed, reference, copy, overloads, return types
+define function dflt(a, b = a + 1, c = 10): { return [a, b, c] }
+define function typed(x: int, y: float = 1.5) -> float: { return x * y }
+define function retint(x) -> int: { return x }
+define function retlist(x) -> list(): { return x }
+define function ref(@a): { a = a + 1 return a }
+define function mut(l): { l.append(9) return l }
+define function dup($l): { l.append(7) return l }
+define function rest(first, *more, **kw): { return [first, more, kw] }
+define function cst(const a): { return a }
+define function ov(x: int()): { return "int" }
+define function ov(x: string()): { return "string" }
+define function ov(x: int(), y: int()): { return "two" }
+define cached function fib(n): { if n < 2: { return n } return fib(n - 1) + fib(n - 2) }
+define function nothing(): { }
+define function tryit(f, *args): {
+   try: { println(f(*args)) } catch Error as e do: { println(typeof(e), e.message) }
+}
+define function main(): {
+   let d = dflt
+   println(d(1), d(1, 5), d(1, c = 3), d(c = 2, a = 0), d(1, omit, 4))
+   tryit(d)
+   tryit(d, 1, 2, 3, 4)
+   try: { println(d(1, z = 3)) } catch Error as e do: { println(typeof(e), e.message) }
+   try: { println(d(1, a = 3)) } catch Error as e do: { println(typeof(e), e.message) }
+   let t = typed
+   println(t(2), t(2, 2), t(x = 3.0))
+   tryit(t, "s")
+   tryit(t, 2.5)
+   let r = retint
+   println(r(5), r(5.0))
+   tryit(r, 2.5)
+   tryit(r, "x")
+   let rl = retlist
+   tryit(rl, [1])
+   tryit(rl, 5)
+   let rf = ref
+   let n = 1
+   println(rf(@n), n)
+   let m = mut
+   let xs = [1]
+   println(m(xs), xs)
+   let dp = dup
+   let ys = [1]
+   println(dp(ys), ys)
+   let rs = rest
+   println(rs(1), rs(1, 2, 3), rs(1, 2, k = 3))
+   let c = cst
+   println(c(4))
+   let o = ov
+   println(o(1), o("s"), o(1, 2))
+   tryit(o, 1.5)
+   tryit(o, "a", "b")
+   let fb = fib
+   println(fb(25), fb(25))
+   let nn = nothing
+   println(nn())
+   println(typeof(nn()))
+}

@@ -1,0 +1,21 @@
+~ a method stored in a variable, and a method that recurses through a field holding a function value
+define class Walker: {
+   #public:
+      define function __construct__(): { let self.cb = None }
+      define function walk(n): {
+         if n === 0: { return 0 }
+         return 1 + self.go(n - 1)
+      }
+      define function go(n, extra = 0): { return self.walk(n) + extra }
+   #protected:
+      define function p1(): { return 1 }
+   #private:
+      define function p2(): { return 2 }
+}
+define function main(): {
+   let w = Walker()
+   let m = w.walk
+   println(m(2000))
+   println(w.walk(2000))
+   try: { println(w.walk(30000)) } catch RecursionError as e do: { println(e.message) }
+}
