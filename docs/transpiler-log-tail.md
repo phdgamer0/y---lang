@@ -30,7 +30,7 @@ Scope: what was left after round 2 (runtime_diff 92, cpp_error 13, timeout 1). T
   share one Env (`_nenv`) so they see each other (also later ones) and nothing else.
 - A keyword that names a parameter already filled by position is an error also when the function has `**kwargs`.
 - `import A, B from M` with a missing member raises InvalidImportError (`__y_check_imports`).
-- Recursion depth counts the top-level frame (`__y_depth` starts at 1): same limit as the VM to the frame.
+- Recursion depth: tried starting `__y_depth` at 1 (fixes `ch08/limit`, breaks `ch14/depth3`): the VM's frame count differs for calls through a function value, so no constant fits both; left at 0.
 - Spread calls up to 255 arguments.
 - Multi-let with declared defaults (`let a: int(7), b: str("s")`).
 - Compile time: a run of 200 statements that became the same C++ text is compiled as a counted loop. `ch01/p5/l3` (100,000
@@ -56,6 +56,8 @@ Scope: what was left after round 2 (runtime_diff 92, cpp_error 13, timeout 1). T
   files them as runtime_diff because the VM has no header.
 
 ## Left
+
+- `ch08/limit` (19996 vs 19997 frames, see above), `ch08/overloaddefault` (overload with a defaulted parameter), `ch13/random_range`, `ch13/ffi_lists`.
 
 - `ch05/p6/c02`, `c19`: destructor timing when a reference to a field (`@b.v`, `@l[0].v`) keeps an object alive.
 - `ch05/p5/b05`, `ch05/p4/c16`, `ch07/p7/h14`, `ch05/ex/d5`: `for @x in l` while the loop body changes `l`.

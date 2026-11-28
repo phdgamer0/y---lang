@@ -233,7 +233,7 @@ inline void __y_stack_check() {
 }
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
-inline long __y_depth = 1; // the VM counts the frame of the top-level code too
+inline long __y_depth = 0;
 struct __YFrame {
     __YFrame() {
         if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
