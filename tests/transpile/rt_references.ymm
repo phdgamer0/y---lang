@@ -1,0 +1,36 @@
+define function bump(@n): { n = n + 1 }
+define function plain(items): { items.append(1) }
+define function deep($items): { items.append(2) }
+
+define function main(): {
+   let l = [1, 2, 3]
+   for @v in l do: { v = v * 10 }
+   println(l)
+   let d = {"a": 1, "b": 2}
+   for k, @v in d do: { v = v + 100 }
+   println(d["a"], d["b"])
+   for @v in l do: { bump(v) }
+   println(l)
+   let x = 1
+   let y = 2
+   let r = @x
+   r = @y
+   r = 9
+   println(x, y)
+   let seen = []
+   plain(seen)
+   deep(seen)
+   println(seen)
+   let e = @l[0]
+   e = 0
+   println(l)
+   let f = @d["a"]
+   f = -1
+   println(d["a"])
+   let grow = [1, 2]
+   for g in grow do: { if length(grow) < 5: { grow.append(g) } }
+   println(grow)
+   let self = [1]
+   try: { self = @self } catch RuntimeError as err do: { println("refused") }
+   try: { for @c in (1, 2) do: { c = 0 } } catch ConstError as err do: { println(err.message) }
+}

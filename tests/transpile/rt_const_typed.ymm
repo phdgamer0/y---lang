@@ -1,0 +1,27 @@
+let const LIMIT = 10
+
+define function typed(n: int(), x: float(), s: string()): { return n }
+define function needs(a, b): { return a + b }
+
+define function main(): {
+   let const k = 1
+   try: { k = 2 } catch ConstError as e do: { println(e.message) }
+   try: { LIMIT = 2 } catch ConstError as e do: { println(e.message) }
+   let const grid = [1, 2]
+   try: { grid[0] = 5 } catch ConstError as e do: { println(e.message) }
+   let q := 5
+   try: { q = "s" } catch TypeError as e do: { println(e.message) }
+   let t: int() = 3
+   try: { t = "s" } catch TypeError as e do: { println(e.message) }
+   try: { let u: int() = "s" } catch TypeError as e do: { println(e.message) }
+   let b: int(5)
+   let c: list(1, 2)
+   println(b, c, typed(2.0, 1, "x"))
+   try: { typed("a", 1.0, "x") } catch TypeError as e do: { println(e.message) }
+   try: { typed(2.5, 1.0, "x") } catch TypeError as e do: { println(e.message) }
+   try: { typed(1, 1.0, 5) } catch TypeError as e do: { println(e.message) }
+   try: { needs(1) } catch MissingArgumentError as e do: { println(e.message) }
+   try: { println(1 + "a") } catch TypeError as e do: { println(e.message) }
+   let big := 9223372036854775807
+   try: { big += 1 } catch TypeError as e do: { println(e.message) }
+}

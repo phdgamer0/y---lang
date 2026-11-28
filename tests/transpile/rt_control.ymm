@@ -1,0 +1,52 @@
+let calls = 0
+
+define function next_value(): {
+   calls += 1
+   println("evaluating, call", calls)
+   return calls
+}
+
+define cached function fib(n: int()) -> int(): {
+   println("computing", n)
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+
+define function main(): {
+   switch next_value(): {
+      case 1 then do: { println("saw 1") }
+      case 2 then do: { println("saw 2") }
+      case 3 do: {
+         println("saw 3")
+         break
+      }
+      default do: {
+         println("other")
+         break
+      }
+   }
+   println(fib(4), fib(4))
+   println(0 or 5, 3 and 5, 0 and 5, "" or "x", None or 2)
+   let a = 7
+   a %= 4
+   let b = 10
+   b //= 3
+   let c = 3
+   c &= 5
+   let d = 1
+   d ^= 1
+   println(a, b, c, d)
+   println(next_value() - next_value())
+   let total = 0
+   for i in 0..6 do: {
+      switch i: {
+         case 1 then do: { continue }
+         case 4 then do: { break }
+         default do: {
+            total += i
+            break
+         }
+      }
+   }
+   println(total)
+}

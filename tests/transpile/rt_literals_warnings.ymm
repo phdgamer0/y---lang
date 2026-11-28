@@ -1,0 +1,14 @@
+define function down(n): { return down(n + 1) }
+
+define function main(): {
+   println({1, 2, 3, 4, 5}, {"x": 1, "y": 2, "z": 3, "w": 4})
+   println({3, 1, 2}, {"b": 1, "a": 2, "b": 3})
+   println([1, 2, 3, 4].take_while(define lambda function(v): { return v < 3 }))
+   throw Warning, "careful"
+   println("after the warning")
+   try: { throw Warning, "caught" } catch Warning as w do: { println("caught:", w.message) }
+   try: { down(0) } catch RecursionError as e do: { println(e.message) }
+   println(Math_ok())
+}
+
+define function Math_ok(): { return 1 % 3 }

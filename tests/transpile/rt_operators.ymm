@@ -1,0 +1,17 @@
+define function main(): {
+   println([0] * 3, [1, 2] * 2)
+   println(7 // 2, -7 // 2, 7 % -2, -7 % 2, -7.5 % 2, 7.5 // 2)
+   println(5 && 3, 5 || 2, 5 ^^ 1, 1 << 4, 256 >> 2, !!5)
+   println(true xor true, true nand true, false nor false, true nxor false)
+   println((1, 2) < (1, 3), [1, 2] < [1, 1], "a" < "b", {1, 2} < {1, 2, 3})
+   let a = [1]
+   let b = a
+   println(a is b, a is [1], 3 is 3)
+   try: { println([1] - 1) } catch TypeError as e do: { println(e.message) }
+   try: { println(1 // 0) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println(5 % 0) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println([1] < 1) } catch TypeError as e do: { println(e.message) }
+   let x = 10
+   try: { x(1) } catch TypeError as e do: { println(e.message) }
+   println(9223372036854775807 + 1, 2 ** 70)
+}
