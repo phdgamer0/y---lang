@@ -359,6 +359,12 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 	case ValueType::INSTANCE:
 		std::cout << instanceText(v);
 		break;
+	case ValueType::SLICE: {
+		auto *sl = static_cast<SliceObject *>(v.ref.get());
+		auto part = [](const Value &x) { return x.type == ValueType::NOTYPE || x.type == ValueType::NONE ? string() : valueToString(x); };
+		std::cout << "<slice " << part(sl->start) << ":" << part(sl->end) << (part(sl->step).empty() ? "" : ":" + part(sl->step)) << ">";
+		break;
+	}
 	default:
 		std::cout << "<Object at " << v.ref << ">";
 		break;

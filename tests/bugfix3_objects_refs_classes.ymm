@@ -1,0 +1,48 @@
+~ typed owner through a reference, __clone__ result, reflection fields, super() without a parent constructor, argument count before type, enum member message
+define class P: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __clone__(): { }
+   #private:
+   #protected:
+}
+define class S: {
+   #public:
+      define function area(): { return 1 }
+   #private:
+   #protected:
+}
+define class Q: inherits S: {
+   #public:
+      define function __construct__(s): { super().__construct__()  let self.s = s }
+   #private:
+   #protected:
+}
+define class A: {
+   #public:
+      define function same(o: A): { return 1 }
+   #private:
+   #protected:
+}
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #private:
+   #protected:
+}
+define function main(): {
+   let m: int = 1
+   let r = @m
+   r = 5
+   println(m)
+   try: { r = 2.5 } catch Error as e do: { println(e) }
+   println(m)
+   try: { let _q = $P(1) } catch Error as e do: { println(e) }
+   println(Q(7).s)
+   let a = A()
+   try: { a.__class_name__ = "x" } catch Error as e do: { println(e) }
+   try: { a.same(1, 2) } catch Error as e do: { println(e) }
+   try: { Color().RED = 5 } catch Error as e do: { println(e) }
+   try: { Color().NEW = 5 } catch Error as e do: { println(e) }
+}

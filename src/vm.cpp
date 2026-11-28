@@ -637,7 +637,7 @@ void VM::run(Chunk &chunk) {
 						auto *cls = static_cast<ClassObject *>(classVal.ref.get());
 						auto *func = static_cast<FunctionObject *>(funcVal.ref.get());
 						func->owner = cls;
-						if (isReflectionName(func->name))
+						if (isReflectionName(func->name) || func->name == "__super__")
 							throw NameError("'" + func->name + "' is a reserved name (it reads the class's reflection property) and cannot be a method of '" + cls->name + "'", line, col);
 						if (cls->methods.count(func->name) && cls->methods[func->name].func.type != ValueType::NATIVE_FUNCTION) { // same parameter list twice: say so now, not at the first call
 							auto sameSig = [&](const Value &o) {
@@ -701,7 +701,8 @@ void VM::run(Chunk &chunk) {
 								target = *target.get_ptr_safe();
 							ClassObject *rc = target.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(target.ref.get())->klass : target.type == ValueType::CLASS ? static_cast<ClassObject *>(target.ref.get()) : nullptr;
 							if (!rc)
-								throw AttributeError("Only classes and objects have '__super__'", line, col);
+								throw AttributeError("Only classes and objects have '__super__'", line, col)
+									.help("a method reached through __super__ runs on the class, so its `self` is None; call the parent's method with `super().name()` instead");
 							// the parent of the object's real class (like `obj` itself), whichever class wrote the running method
 							ClassObject *parent = rc->mro.size() > 1 ? rc->mro[1] : nullptr;
 							if (!parent)
@@ -1040,6 +1041,8 @@ void VM::run(Chunk &chunk) {
 						}
 						if (obj.type == ValueType::INSTANCE) {
 							auto *instance = static_cast<InstanceObject *>(obj.ref.get());
+							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
+								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + instance->klass->name + "'", line, col);
 							checkFieldAccess(instance->klass, name, line, col);
 							if (isDecl) { // the declaring class fixes access, const and lock; later assignments never change them
 								ClassObject *declCls = frame->function && frame->function->owner ? frame->function->owner : instance->klass;
@@ -1049,13 +1052,15 @@ void VM::run(Chunk &chunk) {
 							} else {
 								auto old = instance->fields.find(name);
 								if (old == instance->fields.end() && instance->klass->mro.size() > 1 && !(frame->function && frame->function->owner) && classIsA(instance->klass, "Enum"))
-									throw ConstError("Cannot add member '" + name + "' to enum '" + instance->klass->name + "'", line, col)
+									throw ConstError(std::string(instance->klass->staticFields.count(name) ? "Cannot change member '" : "Cannot add member '") + name + (instance->klass->staticFields.count(name) ? "' of enum '" : "' to enum '") + instance->klass->name + "'", line, col)
 										.help("declare every member inside the enum body");
 								checkFieldWrite(instance->klass, name, old == instance->fields.end() ? nullptr : &old->second, val, name, line, col);
 							}
 							instance->fields[name] = val;
 						} else if (obj.type == ValueType::CLASS) {
 							auto *cls = static_cast<ClassObject *>(obj.ref.get());
+							if (name[0] == '_' && (isReflectionName(name) || name == "__super__"))
+								throw NameError("'" + name + "' is a reserved name (it reads the reflection property) and cannot be a field of '" + cls->name + "'", line, col);
 							auto old = cls->staticFields.find(name);
 							if (old != cls->staticFields.end() && old->second.isConst)
 								throw ConstError("Cannot assign to const field '" + cls->name + "." + name + "'", line, col);
@@ -3476,7 +3481,10 @@ void VM::run(Chunk &chunk) {
 				OP(OP_DEEP_COPY) : {
 					{
 						Value v = pop();
-						if (!invokeUnaryDunder(v, "__clone__", line, col)) {
+						Value hooked;
+						if (v.type == ValueType::INSTANCE && instanceCloneHook && instanceCloneHook(v, hooked)) { // runs __clone__ to completion, rejects a missing result
+							stack.push_back(hooked);
+						} else if (!invokeUnaryDunder(v, "__clone__", line, col)) {
 							CloneDunderScope cloneScope;
 							Value res = deepCopy(v);
 							res.isConst = false;
@@ -3833,6 +3841,11 @@ void VM::run(Chunk &chunk) {
 											shouldDispatch = true;
 											break;
 										}
+									}
+									if (!foundStatic && receiver.type == ValueType::SUPER && methodName == "__construct__" && argCount == 0) {
+										pop(); // no constructor anywhere above: `super().__construct__()` has nothing to run
+										stack.push_back(Value::None());
+										foundStatic = shouldDispatch = true;
 									}
 									if (!foundStatic)
 										throw noAttribute("'" + startClass->name + "' object", methodName, startClass, receiver.type == ValueType::INSTANCE ? static_cast<InstanceObject *>(receiver.ref.get()) : nullptr, line, col);

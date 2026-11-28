@@ -199,6 +199,8 @@ static const bool cloneHookInstalled = [] {
 			return false;
 		VM *vm = activeVMs.front();
 		auto r = tryCastDunder(v, "__clone__", 0, 0, vm->globals, vm->methodResolver, vm->importResolver);
+		if (r.first && (r.second.type == ValueType::NONE || r.second.type == ValueType::NOTYPE))
+			throw TypeError("__clone__ must return the new object (it returned nothing)", 0, 0);
 		out = r.second;
 		return r.first;
 	};
@@ -611,6 +613,16 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						throw UnknownArgumentError("Unknown keyword argument '" + kn + "' for '" + function->name + "'", line, col);
 				}
 			}
+		}
+		{ // too many positional arguments is reported before any argument's type
+			bool open = false;
+			size_t positional = 0;
+			for (const auto &p : function->params)
+				open |= p.isVariadic || p.isKwargs;
+			for (auto &pa : providedArgs)
+				positional += !isKwPack(pa);
+			if (!open && positional > function->params.size())
+				throw TooManyArgumentsError("Too many arguments: '" + function->name + "' takes " + std::to_string(function->params.size() - implicitParams) + " but " + std::to_string(argCount - implicitParams) + " were given", line, col);
 		}
 		for (size_t i = 0; i < function->params.size(); i++) {
 			const ParamSpec &p = function->params[i];

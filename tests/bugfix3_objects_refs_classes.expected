@@ -1,0 +1,11 @@
+5
+TypeError: Type mismatch for 'r': expected int(), got float()
+5
+TypeError: __clone__ must return the new object (it returned nothing)
+7
+NameError: '__class_name__' is a reserved name (it reads the reflection property) and cannot be a field of 'A'
+TooManyArgumentsError: Too many arguments: 'same' takes 1 but 2 were given
+ConstError: Cannot change member 'RED' of enum 'Color'
+ConstError: Cannot add member 'NEW' to enum 'Color'
+Program finished successfully in X seconds with code 0
+rc=0
