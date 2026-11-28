@@ -9,14 +9,26 @@ reference), the C++ is emitted into the scratch dir (never next to the source), 
 precompiled header at -O0 (cached by content hash) and the native binary is run the same way.
 Programs run in a throw-away copy of their directory, with stdin from /dev/null.
 
-Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_skip.
+Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_skip, by_nature
+(by_nature = cannot match the VM by the nature of the program, see BY_NATURE; not a failure).
+A timeout (VM, compiler or native) is retried once, alone, after the parallel phase.
 (module = helper file that another program imports; listed but not counted.)
 Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 """
 import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 
 TIMEOUT = 10
-CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip"]
+CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
+
+# Programs whose output cannot equal the VM's, whatever the transpiler does (path suffix -> reason).
+# A program listed here that passes stays `pass`; one that does not pass is filed as by_nature.
+BY_NATURE = {
+    "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
+    "ch13/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
+    "ch13/scope_c.ymm": "VM runs the imported module's top level while compiling the call (its output comes first); native runs it at the import",
+    "ch13/random_range.ymm": "random output",
+    "ch13/u1.ymm": "random output",
+}
 
 
 def sha1(*parts):
@@ -91,7 +103,13 @@ def run(cmd, cwd, timeout=TIMEOUT):
             rc = None
         def rd(f):
             f.seek(0)
-            return f.read(4 << 20).decode("utf-8", "replace")
+            head = f.read(4 << 20)
+            if f.read(1):  # longer than 4 MB: keep the error headers too (a compile error comes after thousands of warnings)
+                f.seek(0)
+                for line in f:
+                    if re.match(rb"(\x1b\[[0-9;]*m)*(error\[|FATAL ERROR)", line):
+                        head += b"\n" + line[:2000]
+            return head.decode("utf-8", "replace")
         return rc, rd(o), rd(e)
 
 
@@ -100,15 +118,15 @@ def norm_out(s):
     return "\n".join(l for l in s.split("\n") if not l.startswith("Program finished"))
 
 
-HEADER = re.compile(r"^error\[([^\]]*)\]: (.*)$", re.M)
+HEADER = re.compile(r"^(?:error\[([^\]]*)\]|(FATAL ERROR)): (.*)$", re.M)
 
 
 def err_header(stderr):
     m = HEADER.search(re.sub(r"\x1b\[[0-9;]*m", "", stderr))
     if not m:
         return None
-    code = m.group(1).split()
-    return (code[-1] if code else "", m.group(2).strip())
+    code = (m.group(1) or m.group(2)).split()
+    return (code[-1] if code else "", m.group(3).strip())
 
 
 def generalize(s):
@@ -156,6 +174,15 @@ def compile_cpp(env, cpp_path, text):
 
 
 def check(env, path, is_module):
+    rec = check_one(env, path, is_module)
+    for suffix, why in BY_NATURE.items():
+        if path.endswith(suffix) and rec["class"] not in ("pass", "module"):
+            rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
+            rec["class"], rec["reason"] = "by_nature", why
+    return rec
+
+
+def check_one(env, path, is_module):
     rec = {"path": path, "class": None, "reason": "", "detail": ""}
     if is_module:
         rec["class"] = "module"
@@ -174,6 +201,7 @@ def check(env, path, is_module):
         vrc, vout, verr = run([env.ymm, name], sb)
         rec["vm_seconds"] = round(time.time() - t0, 2)
         if vrc is None:
+            rec["timed_out"] = True
             return skip(rec, "VM timeout")
         if "is not installed" in verr:
             return skip(rec, "library not installed")
@@ -206,11 +234,13 @@ def check(env, path, is_module):
         bin_, cerr = compile_cpp(env, cpp, text)
         if bin_ is None:
             rec["class"], rec["reason"], rec["detail"] = "cpp_error", generalize(cerr), cerr
+            rec["timed_out"] = cerr == "compiler timeout"
             return rec
         sb3 = sandbox(env, sdir); cleanup.append(sb3)
         nrc, nout, nerr = run([bin_], sb3)
         if nrc is None:
             rec["class"], rec["reason"] = "timeout", "native timeout (VM finished in %ss)" % rec["vm_seconds"]
+            rec["timed_out"] = True
             return rec
         if (nrc < 0 or nrc >= 128) and nrc != vrc: # exit(255) in the program itself is not a crash
             rec["class"], rec["reason"] = "native_crash", f"signal/exit {nrc}"
@@ -349,6 +379,12 @@ def main():
     mods = find_modules(progs)
     with cf.ThreadPoolExecutor(a.j) as ex:
         recs = list(ex.map(lambda p: check(env, p, p in mods), progs))
+    # a timeout under load is not a result: run those programs again, one at a time
+    for i, r in enumerate(recs):
+        if r.get("timed_out"):
+            r2 = check(env, r["path"], False)
+            r2["retried"] = True
+            recs[i] = r2
     rep = report(recs, time.time() - t0)
     print(rep)
     if a.md:
@@ -356,7 +392,7 @@ def main():
     if a.json:
         cnt = collections.Counter(r["class"] for r in recs)
         json.dump({"summary": dict(cnt), "programs": recs}, open(a.json, "w"), indent=1)
-    bad = [r for r in recs if r["class"] not in ("pass", "module")]
+    bad = [r for r in recs if r["class"] not in ("pass", "module", "by_nature")]
     if a.strict:
         for r in bad:
             print(f"NOT PASSING {r['class']}: {r['path']}: {r['reason']} {r['detail'][:200]}", file=sys.stderr)
