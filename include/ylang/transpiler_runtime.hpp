@@ -857,7 +857,7 @@ struct __YLease {
 inline Value __y_class_value(ClassObject *c) {
     Value v;
     v.type = ValueType::CLASS;
-    v.ref = std::shared_ptr<HeapObject>(c, [](HeapObject *) {});
+    v.ref = std::shared_ptr<HeapObject>(std::shared_ptr<HeapObject>(), c); // does not own the class and allocates nothing
     return v;
 }
 inline const Value &__y_any_class() { // what `obj` is for an op that does not use it (never an instance: see callValue)
@@ -1100,19 +1100,16 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
                     fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
                 }
                 if (!fits) break;
-                std::vector<Value> full;
-                full.reserve(args.size() + 2);
-                full.push_back(obj);
-                full.push_back(__y_class_value(inst->klass));
-                for (size_t i = 0; i < args.size(); i++) {
-                    const Value &a = args[i];
-                    full.push_back((a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) ? (shallowCopy)(a) : a);
+                for (size_t i = 0; i < args.size(); i++) { // the binder's work for a parameter that fits as it is
+                    Value &a = args[i];
+                    if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
                     const ParamSpec &p = nm->params[i + 2];
-                    if (p.isConst) full.back().isConst = true;
-                    if (p.type != ValueType::NOTYPE) full.back().isLocked = true; // a typed parameter is locked to its type
+                    if (p.isConst) a.isConst = true;
+                    if (p.type != ValueType::NOTYPE) a.isLocked = true; // a typed parameter is locked to its type
                 }
+                args.insert(args.begin(), {obj, __y_class_value(inst->klass)}); // self, obj, then the arguments
                 __YDepth depth;
-                Value r = nm->body(full, 0, 0);
+                Value r = nm->body(args, 0, 0);
                 if (r.type == ValueType::NOTYPE) r = Value::None();
                 return r;
             }
