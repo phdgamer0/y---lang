@@ -1,0 +1,18 @@
+~ overflow of a typed int (= vs :=, plain vs compound) and writes through a reference to a typed variable
+define function main(): {
+   let a: int = 9223372036854775807
+   try: { a += 1 } catch TypeError as e do: { println(e.message) }
+   try: { a = a + 1 } catch TypeError as e do: { println(e.message) }
+   let b: int := 9223372036854775807
+   try: { b += 1 } catch TypeError as e do: { println(e.message) }
+   try: { b = b + 1 } catch TypeError as e do: { println(e.message) }
+   let c = 9223372036854775807
+   try: { c += 1 } catch TypeError as e do: { println(e.message) }
+   println(c)
+   let x: int = 1
+   let r = @x
+   try: { r = "s" } catch TypeError as e do: { println(e.message) }
+   try: { r = 2.5 } catch TypeError as e do: { println(e.message) }
+   r = 7
+   println(x)
+}
