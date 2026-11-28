@@ -318,6 +318,8 @@ void Interpreter::registerBuiltins() {
 		if (dunder.first) {
 			if (!dunder.second.isNumber())
 				throw TypeError("__to_float__ must return a number, not " + string(typeName(dunder.second.type)), l, c);
+			if (dunder.second.type == ValueType::INT)
+				return Value::Float(dunder.second.asInt());
 			return dunder.second;
 		}
 		Value v = dunder.second;
@@ -794,8 +796,10 @@ void Interpreter::registerBuiltins() {
 		};
 		auto dunder = tryCastDunder(args[0], "__count__", l, c, this->env, mRes, iRes);
 		if (dunder.first) {
-			if (dunder.second.type != ValueType::INT)
+			if (dunder.second.type != ValueType::INT && dunder.second.type != ValueType::BIGINT)
 				throw TypeError("__count__ must return an int, not " + string(typeName(dunder.second.type)), l, c);
+			if (dunder.second.type == ValueType::BIGINT || dunder.second.asInt() < 0)
+				throw ValueError("__count__ must return a non-negative int that fits in 64 bits", l, c);
 			return dunder.second;
 		}
 		Value v = dunder.second;

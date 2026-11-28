@@ -1,0 +1,21 @@
+warning[W0001 unused-variable]: 'b' is never read
+  --> bugfix5_objects_refs.Y:15:15
+   |
+15 |    try: { let b = @l[2 ** 70] } catch IndexError as e do: { println("big:", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+15 ~    try: { let _b = @l[2 ** 70] } catch IndexError as e do: { println("big:", e.message) }
+
+warning: bugfix5_objects_refs.Y (1 warning)
+ref: Cannot put string() into list()[int()]
+for: Cannot put string() into list()[int()]
+arg: Cannot put string() into list()[int()]
+dict: Cannot put string() into dict()[string(), int()] as a value
+[9] {"a" : 1}
+big: List index out of range
+NoType NoType
+2 [1, 2, 3, 4]
+[1, 7, 4, 5]
+Program finished successfully in X seconds with code 0
+rc=0

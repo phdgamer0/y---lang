@@ -1203,6 +1203,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("extend() takes exactly one argument", "ArgumentError");
 			Value other = eval(m->args[0]);
 			size_t before = elems.size();
+			unsigned gen0 = elems.gen;
 			struct Undo { // a rejected element leaves the list as it was
 				vector<Value> &e;
 				size_t n;
@@ -1238,6 +1239,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			for (size_t k = before; k < elems.size(); k++)
 				checkElementWrite(target, elems[k], m->line, m->col);
 			undo.done = true;
+			elems.gen = gen0; // like append: nothing moved, element references stay alive
 			return target;
 		}
 		if (m->method == "sum") {

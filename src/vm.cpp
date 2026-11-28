@@ -534,6 +534,8 @@ void VM::run(Chunk &chunk) {
 						typeSpecName(target->type) + ", got " + typeSpecName(newVal.type),
 					line, col);
 			}
+			if (slotVal.ref && slotVal.ref->type == ValueType::REFERENCE)
+				static_cast<RefObject *>(slotVal.ref.get())->checkStore(newVal, line, col);
 			bool wasConst = target->isConst;
 			bool wasLocked = target->isLocked;
 			*target = newVal;
@@ -1736,6 +1738,7 @@ void VM::run(Chunk &chunk) {
 						std::shared_ptr<HeapObject> owner = base.ref;
 						if (base.type == ValueType::LIST) {
 							auto *list = static_cast<ListObject *>(base.ref.get());
+							if (index.type == ValueType::BIGINT) throw IndexError("List index out of range", line, col);
 							if (index.type != ValueType::INT) throw TypeError("List index must be an integer", line, col);
 							long long idx = index.asInt();
 							if (idx < 0)
@@ -3270,6 +3273,9 @@ void VM::run(Chunk &chunk) {
 						if (v.type == ValueType::INSTANCE) {
 							auto dunder = tryCastDunder(v, "__traverse__", line, col, this->globals, this->methodResolver, this->importResolver);
 							if (dunder.first) {
+								ValueType rt = dunder.second.type;
+								if (rt != ValueType::LIST && rt != ValueType::SET && rt != ValueType::TUPLE && rt != ValueType::STRING && rt != ValueType::VECTOR && rt != ValueType::RANGE && rt != ValueType::INSTANCE)
+									throw TypeError("__traverse__ must return a list, tuple, string or an iterator object", line, col);
 								stack.push_back(dunder.second);
 							} else {
 								stack.push_back(prepareIterable(v, line, col));
@@ -3717,6 +3723,14 @@ void VM::run(Chunk &chunk) {
 						if (!dunderFound) {
 							if (base.type == ValueType::LIST) {
 								auto *list = static_cast<ListObject *>(base.ref.get());
+								if (index.type == ValueType::RANGE) { // like the read: xs[a..b] is xs[a:b] (an inclusive end gets + 1)
+									auto *r = static_cast<RangeObject *>(index.ref.get());
+									if (r->isFloat || (r->isValid && r->step <= 0))
+										throw IndexError("A range used as an index must be a non-empty integer range with a positive step", line, col);
+									long long lo = r->isValid ? (long long)r->start + (r->startInclusive ? 0 : (long long)r->step) : 0;
+									long long hi = r->isValid ? (long long)r->end + (r->endInclusive ? 1 : 0) : 0;
+									index = Value::Slice(Value::Int(lo), Value::Int(hi), Value::Int((long long)(r->isValid ? r->step : 1)));
+								}
 								if (index.type == ValueType::SLICE) {
 									// xs[a:b] = values replaces that part (steps other than 1 are not supported)
 									auto *sl = static_cast<SliceObject *>(index.ref.get());
@@ -4322,6 +4336,10 @@ void VM::run(Chunk &chunk) {
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();
+						if (auto *sr = dynamic_cast<StackRefObject *>(refVal.ref.get())) // other references to the deleted local must not revive it
+							if (auto sl = sr->life.lock())
+								if (sr->index < sl->gen.size())
+									sl->gen[sr->index] = 0;
 						if (actualVal.type == ValueType::INSTANCE)
 							deleteInstance(actualVal); // __destruct__ now, other references die
 						stack.push_back(Value::None());

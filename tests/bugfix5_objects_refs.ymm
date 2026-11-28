@@ -1,0 +1,28 @@
+~ typed container through references, dead references, extend keeps references, range index assignment
+define function f(@a): { a = "s" }
+define function main(): {
+   let x: list[int] = [3]
+   let r = @x[0]
+   try: { r = "s" } catch TypeError as e do: { println("ref:", e.message) }
+   try: { for @v in x do: { v = "s" } } catch TypeError as e do: { println("for:", e.message) }
+   try: { f(@x[0]) } catch TypeError as e do: { println("arg:", e.message) }
+   let d: dict[string, int] = {"a": 1}
+   let q = @d["a"]
+   try: { q = "s" } catch TypeError as e do: { println("dict:", e.message) }
+   r = 9
+   println(x, d)
+   let l = [1, 2, 3]
+   try: { let b = @l[2 ** 70] } catch IndexError as e do: { println("big:", e.message) }
+   let y = 1
+   let ry = @y
+   delete y
+   ry = 2
+   println(ry, typeof(y))
+   let m = [1, 2, 3]
+   let rm = @m[1]
+   m.extend([4])
+   println(rm, m)
+   let n = [1, 2, 3, 4, 5]
+   n[1..3] = [7]
+   println(n)
+}

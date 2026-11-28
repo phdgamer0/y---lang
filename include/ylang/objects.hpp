@@ -527,6 +527,7 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 struct RefObject : HeapObject {
 	RefObject() : HeapObject(ValueType::REFERENCE) {}
 	virtual Value *get_ptr() = 0;
+	virtual void checkStore(const Value &, int, int) {} // typed container element: reject a wrong value (src/vm_ops.cpp)
 };
 // what a reference points at once its target is gone: reads give NoType, writes are dropped
 Value *deadRefTarget();
@@ -541,6 +542,7 @@ struct ListRefObject : RefObject {
 			return deadRefTarget(); // the element was removed (or the list shrank since: never revive)
 		return &list->elements[index];
 	}
+	void checkStore(const Value &v, int l, int c) override;
 	void breakCycles() override { auto t_ = std::move(list); }
 };
 // which variable each VM stack slot holds, so a reference to a local can tell it died
@@ -603,6 +605,7 @@ struct DictRefObject : RefObject {
 		auto it = dict->items.find(key);
 		return it == dict->items.end() ? deadRefTarget() : &it->second; // never re-create a removed key
 	}
+	void checkStore(const Value &v, int l, int c) override;
 	void breakCycles() override { auto t_ = std::move(dict); }
 };
 struct SuperObject : HeapObject {
