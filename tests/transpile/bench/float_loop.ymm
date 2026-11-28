@@ -1,0 +1,5 @@
+define function main(): {
+   let x: float = 0.0
+   for i in range(10000000) do: { x = x + 0.5 * 2.0 }
+   println(x)
+}

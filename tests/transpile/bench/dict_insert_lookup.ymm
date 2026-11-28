@@ -1,0 +1,7 @@
+define function main(): {
+   let d = {}
+   for i in range(200000) do: { d[string(i)] = i }
+   let s = 0
+   for i in range(200000) do: { s += d[string(i)] }
+   println(s, length(d))
+}

@@ -1,0 +1,13 @@
+define class Counter: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function add(k): { self.n += k }
+      define function get(): { return self.n }
+   #protected:
+   #private:
+}
+define function main(): {
+   let c = Counter()
+   for i in range(1000000) do: { c.add(i % 3) }
+   println(c.get())
+}

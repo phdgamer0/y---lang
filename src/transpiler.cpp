@@ -351,6 +351,14 @@ static std::string asDouble(const std::string &code, const std::string &type) {
 	return type == "double" ? code : "(double)(" + code + ")";
 }
 
+// checked int arithmetic: a store into `let x: int` names the variable in its overflow error (the Env path's text)
+static std::string g_ckName;
+static std::string ckCall(const char *op, const std::string &L, const std::string &R) {
+	if (g_ckName.empty())
+		return std::string("__y_ck_") + op + "(" + L + ", " + R + ")";
+	return std::string("__y_ckn_") + op + "(" + L + ", " + R + ", " + cppStr(g_ckName) + ")";
+}
+
 // C++ for an expression whose exprType is native
 std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 	switch (e->type) {
@@ -377,11 +385,11 @@ std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 		bool ints = lt == "long long" && rt == "long long";
 		switch (b->op) {
 		case TokenType::PLUS:
-			return ints ? "__y_ck_add(" + L + ", " + R + ")" : "(" + asDouble(L, lt) + " + " + asDouble(R, rt) + ")";
+			return ints ? ckCall("add", L, R) : "(" + asDouble(L, lt) + " + " + asDouble(R, rt) + ")";
 		case TokenType::MINUS:
-			return ints ? "__y_ck_sub(" + L + ", " + R + ")" : "(" + asDouble(L, lt) + " - " + asDouble(R, rt) + ")";
+			return ints ? ckCall("sub", L, R) : "(" + asDouble(L, lt) + " - " + asDouble(R, rt) + ")";
 		case TokenType::STAR:
-			return ints ? "__y_ck_mul(" + L + ", " + R + ")" : "(" + asDouble(L, lt) + " * " + asDouble(R, rt) + ")";
+			return ints ? ckCall("mul", L, R) : "(" + asDouble(L, lt) + " * " + asDouble(R, rt) + ")";
 		case TokenType::SLASH:
 			return "__y_fdiv(" + asDouble(L, lt) + ", " + asDouble(R, rt) + ")";
 		case TokenType::FLOOR_DIV:
@@ -453,6 +461,26 @@ void CppTranspiler::endScope(bool hadRestorer) {
 		envScopeStack.pop_back();
 }
 
+// `for v in range(a[, b[, c]])`: one plain loop variable, positional arguments only
+static NumberExpr g_loopInit(0, false, "0"); // the type a range loop variable starts with: a native int
+static bool rangeLoopShape(const ForEachStmt *f) {
+	if (f->loopVars.size() != 1 || f->collections.size() != 1 || (!f->isRef.empty() && f->isRef[0]) || (!f->isConst.empty() && f->isConst[0]))
+		return false;
+	Expr *c = f->collections[0];
+	if (!c || c->type != ExprType::CALL)
+		return false;
+	auto call = static_cast<CallExpr *>(c);
+	if (call->callee || call->name != "range" || call->args.empty() || call->args.size() > 3)
+		return false;
+	for (size_t i = 0; i < call->args.size(); i++) {
+		if (!call->args[i] || (call->args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(call->args[i])->op == TokenType::COLON))
+			return false;
+		if (i < call->modes.size() && call->modes[i] != CopyMode::SHALLOW)
+			return false;
+	}
+	return true;
+}
+
 void CppTranspiler::analyzeFunction(FuncStmt *func) {
 	decls.clear();
 	letDecl.clear();
@@ -473,6 +501,12 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			decls[id].escapes = true;
 	};
 
+	auto declared = [&](const std::string &name) { // is `name` bound by anything of this function (a local, parameter, nested function)?
+		for (auto &m : sc)
+			if (m.count(name))
+				return true;
+		return false;
+	};
 	const auto &info = userFunctions[func->name];
 	for (size_t i = 0; i < func->params.size(); i++) {
 		const auto &p = func->params[i];
@@ -495,6 +529,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		decls.push_back(d);
 	}
 
+	std::vector<std::pair<int, std::string>> specNatives; // typed lets that may stay native: decl, C++ type of the spec
+	std::vector<int> loopDecls;                           // `for i in range(..)` variables that may stay native: decl ids (the loop is letDecl[stmt])
 	std::function<void(Expr *)> walkE;
 	std::function<void(Stmt *)> walkS;
 	auto walkBlock = [&](const std::vector<Stmt *> &b) {
@@ -654,6 +690,14 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 				if (it != userFunctions.end() && it->second.returnsRef)
 					d.escapes = true; // aliased with setAlias
 			}
+			if (let->spec && !let->isConst && let->spec->isPlain() && !let->spec->isRef && !let->spec->isConst && let->spec->defaults.empty() && let->value && !d.fixed) {
+				// `let x: int = e`: a typed local; every store is statically one type (checked), else it stays in the Env
+				ValueType b = let->spec->base;
+				if (b == ValueType::INT || b == ValueType::FLOAT || b == ValueType::BOOL) {
+					d.locked = true;
+					specNatives.push_back({(int)decls.size(), b == ValueType::INT ? "long long" : b == ValueType::FLOAT ? "double" : "bool"});
+				}
+			}
 			letDecl[s] = (int)decls.size();
 			sc.back()[let->name] = (int)decls.size();
 			decls.push_back(d);
@@ -737,6 +781,21 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		}
 		case StmtType::FOR_EACH: {
 			auto f = static_cast<ForEachStmt *>(s);
+			if (rangeLoopShape(f) && !programHasDelete && !userFunctions.count("range") && !declared("range")) {
+				// the range arguments are evaluated outside the loop variable's scope
+				for (auto a : static_cast<CallExpr *>(f->collections[0])->args)
+					walkE(a);
+				sc.push_back({});
+				LocalDecl d;
+				d.init = &g_loopInit;
+				letDecl[s] = (int)decls.size();
+				loopDecls.push_back((int)decls.size());
+				sc.back()[f->loopVars[0]] = (int)decls.size();
+				decls.push_back(d);
+				walkBlock(f->body);
+				sc.pop_back();
+				break;
+			}
 			sc.push_back({});
 			for (auto &v : f->loopVars)
 				sc.back()[v] = -1;
@@ -808,6 +867,11 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			d.type = "Value";
 			d.fixed = true;
 		}
+	for (bool again = true; again;) {
+	again = false;
+	for (auto &d : decls)
+		if (!d.fixed && !d.escapes)
+			d.type = "?";
 	for (bool changed = true; changed;) {
 		changed = false;
 		for (auto &d : decls) {
@@ -836,6 +900,27 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			}
 		}
 	}
+	// a range loop stays native only when every bound is a native int; otherwise its variable lives in the Env (and its type must not be believed)
+	for (int id : loopDecls) {
+		if (decls[id].fixed)
+			continue;
+		const ForEachStmt *fe = nullptr;
+		for (auto &kv : letDecl)
+			if (kv.second == id)
+				fe = static_cast<const ForEachStmt *>(kv.first);
+		bool ok = fe != nullptr;
+		if (fe)
+			for (auto a : static_cast<CallExpr *>(fe->collections[0])->args)
+				if (exprType(a, false) != "long long")
+					ok = false;
+		if (!ok) {
+			decls[id].escapes = true;
+			decls[id].fixed = true;
+			decls[id].type = "Value";
+			again = true;
+		}
+	}
+	}
 	for (auto &d : decls) {
 		if (d.escapes) {
 			if (d.kind != LocalDecl::NATIVE && d.kind != LocalDecl::CONST)
@@ -849,6 +934,9 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 		else
 			d.kind = (d.locked || programHasDelete) ? LocalDecl::ENV : LocalDecl::VALUE; // a locked Value keeps Env's type-lock check; `delete` must find every local
 	}
+	for (auto &sn : specNatives) // a typed let is native only when its inferred type is exactly the declared one
+		if (decls[sn.first].kind == LocalDecl::NATIVE && decls[sn.first].type != sn.second)
+			decls[sn.first].kind = LocalDecl::ENV;
 }
 
 void CppTranspiler::generateConstants() {
@@ -1901,7 +1989,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			break;
 		}
 		auto declIt = letDecl.find(s);
-		if (!let->isConst && !let->spec && declIt != letDecl.end() && !nativeScopes.empty() &&
+		if (!let->isConst && declIt != letDecl.end() && !nativeScopes.empty() && (!let->spec || decls[declIt->second].kind == LocalDecl::NATIVE) &&
 			 (decls[declIt->second].kind == LocalDecl::NATIVE || decls[declIt->second].kind == LocalDecl::VALUE)) {
 			const LocalDecl &d = decls[declIt->second];
 			std::string cpp = getUniqueVar("y_" + let->name); // a fresh name per `let`: a redeclaration may change type
@@ -1915,6 +2003,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			}
 			nativeScopes.back()[let->name] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
 			shadowConst(let->name);
+			if (let->spec)
+				g_varSpecs[let->name] = let->spec->str(); // stores that overflow name the variable like the Env path does
+			else
+				g_varSpecs.erase(let->name);
 			break;
 		}
 		if (let->isConst && let->value) {
@@ -2150,7 +2242,10 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 					BinExpr bin(assign->target, assign->value, compoundOp(assign->op));
 					Expr *rhs = assign->op == TokenType::ASSIGN ? assign->value : &bin;
 					if (exprType(rhs, true) == bt) { // stores into typed ints are overflow-checked, like the VM's type lock
+						auto vs = g_varSpecs.find(v->name);
+						g_ckName = (vs != g_varSpecs.end() && vs->second == "int()") ? v->name : "";
 						output += "    " + cpp + " = " + emitNative(rhs, true) + ";\n";
+						g_ckName.clear();
 						break;
 					}
 				}
@@ -2336,6 +2431,44 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 		auto fe = static_cast<ForEachStmt *>(s);
 		int loopId = loopIdCounter++;
 		loopStack.push_back({loopId, true});
+		auto rl = letDecl.find(s);
+		if (rl != letDecl.end() && (decls[rl->second].kind == LocalDecl::NATIVE || decls[rl->second].kind == LocalDecl::VALUE)) {
+			// `for i in range(..)` with a variable nothing reaches by name: a C++ loop on long long (range arguments and counter as the VM's range does)
+			const LocalDecl &d = decls[rl->second];
+			auto call = static_cast<CallExpr *>(fe->collections[0]);
+			std::string idx = "_iter_idx_" + std::to_string(loopId), id = std::to_string(loopId);
+			std::string a0 = "0LL", a1, a2 = "1LL";
+			if (call->args.size() == 1) {
+				a1 = emitNative(call->args[0], false);
+			} else {
+				a0 = emitNative(call->args[0], false);
+				a1 = emitNative(call->args[1], false);
+				if (call->args.size() == 3)
+					a2 = emitNative(call->args[2], false);
+			}
+			std::string cpp = getUniqueVar("y_" + fe->loopVars[0]);
+			output += "    {\n";
+			output += beginScope("env_restorer_outer");
+			output += "        long long _rs_" + id + " = " + a0 + ", _re_" + id + " = " + a1 + ", _rt_" + id + " = " + a2 + ";\n";
+			output += "        __y_range_check(_rs_" + id + ", _re_" + id + ", _rt_" + id + ");\n";
+			output += "        long long " + idx + " = 0;\n";
+			output += "        for (;; " + idx + "++) {\n";
+			output += "            if (" + idx + " < 0) " + idx + " = 0; // `skip -n` past the start begins again\n";
+			output += "            long long _cur_" + id + ";\n";
+			output += "            if (!__y_range_at(_rs_" + id + ", _rt_" + id + ", " + idx + ", _re_" + id + ", _cur_" + id + ")) break;\n";
+			output += std::string("            ") + (d.kind == LocalDecl::NATIVE ? "long long " + cpp + " = _cur_" + id : "Value " + cpp + " = Value::Int(_cur_" + id + ")") + ";\n";
+			beginScope("");
+			nativeScopes.back()[fe->loopVars[0]] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
+			shadowConst(fe->loopVars[0]);
+			for (auto stmt : fe->body)
+				transpileStmt(stmt);
+			endScope(false);
+			output += "        }\n";
+			endScope(true);
+			output += "    }\n";
+			loopStack.pop_back();
+			break;
+		}
 		output += "    {\n";
 		output += beginScope("env_restorer_outer");
 		for (const auto &lv : fe->loopVars)
