@@ -21,6 +21,7 @@ static bool isSharedMutable(const Value &e) {
 	return e.type == ValueType::LIST || e.type == ValueType::DICT || e.type == ValueType::SET || e.type == ValueType::VECTOR || e.type == ValueType::STRING || e.type == ValueType::INSTANCE;
 }
 std::function<bool(const Value &, std::string &)> instanceTextHook;
+std::function<bool(const Value &, std::string &)> instanceInspectHook;
 bool g_cloneDunders = false;
 bool (*instanceCloneHook)(const Value &, Value &) = nullptr;
 static std::string instanceText(const Value &v) {

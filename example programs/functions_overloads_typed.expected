@@ -3,6 +3,6 @@ int 42 string 'hi' list of 3 float 2.5
 12 5
 25
 argument: Type mismatch for 'w': expected int(), got string()
-class type: Type mismatch for 'p': expected Point(), got int()
+class type: Type mismatch for 'p': expected Point, got int()
 return: Return type mismatch in 'label': expected int(), got string()
 0 instance integer string list float

@@ -60,6 +60,9 @@ Value numFactorial(long long n) {
 	return r;
 }
 string reprOf(const Value &v) {
+	string custom;
+	if (v.type == ValueType::INSTANCE && instanceInspectHook && instanceInspectHook(v, custom))
+		return custom;
 	if (v.type != ValueType::STRING)
 		return valueToString(v);
 	string out = "\"";

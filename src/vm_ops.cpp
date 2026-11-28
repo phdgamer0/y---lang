@@ -843,6 +843,7 @@ std::pair<bool, Value> tryCastDunder(Value v, const std::string &dunderName, int
 	return {false, v};
 }
 
+static std::string opTypeName(const Value &v);
 bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std::function<Value(MethodCallExpr *)> methodResolver, std::function<void(std::string, std::vector<std::string>, std::shared_ptr<Env>)> importResolver) {
 	if (a.type == ValueType::REFERENCE) {
 		if (b.type == ValueType::REFERENCE) {
@@ -935,7 +936,7 @@ bool lessValue(const Value &a, const Value &b, std::shared_ptr<Env> globals, std
 			BigIntObject *bb = (b.type == ValueType::BIGINT) ? static_cast<BigIntObject *>(b.ref.get()) : &(tempB = BigIntObject(b.asInt()));
 			return *ba < *bb;
 		}
-		return a.type < b.type;
+		throw TypeError("Cannot order " + opTypeName(a) + " and " + opTypeName(b), 0, 0); // as `1 < "a"` does
 	}
 	switch (a.type) {
 	case ValueType::INT:

@@ -870,6 +870,7 @@ struct VectorEqual {
 static void setAdd(std::unordered_set<Value, ValueHash, ValueEqual> &elems, const Value &v);
 // how an object turns into text (its __display__, else __to_string__): installed by the Interpreter, which can run user code
 extern std::function<bool(const Value &, std::string &)> instanceTextHook;
+extern std::function<bool(const Value &, std::string &)> instanceInspectHook; // __inspect__, for repr()
 // `$x` / `$param`: while g_cloneDunders is set, deepCopy hands every object that has a __clone__ to the hook (installed by the VM) and uses its result
 extern bool g_cloneDunders;
 extern bool (*instanceCloneHook)(const Value &, Value &); // a plain pointer: constant-initialised, so a static initialiser elsewhere can set it
