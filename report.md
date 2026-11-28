@@ -275,3 +275,29 @@ Decision D26: builds set `TMPDIR` to a folder on disk. Why: `/tmp` is a 7.8 GB R
 with "Disk quota exceeded" while agents were linking.
 Running: `vm/super` (call overhead, fused instructions), `tp2/modules`, `tp2/diffs`, `tp2/perf` (with type inference).
 Owner (2026-11-28): `let l = [s]; l[0].upper()` changing `s` is intended; a separate element is `[$s]`. Not a bug.
+
+## State 2026-11-28 about 15:00
+`unified` (`c45b27b`) and `feature-transpiler` both hold: VM fast paths, inline caches, inline calls and run-time
+fused instructions (`docs/vm-super.md`), string indexing without a copy. `feature-transpiler` also holds `tp2/perf`.
+Tests on both: 213 passed, 0 failed.
+
+VM, seconds, best of 3, busy machine: `fib(32)` 1.39 -> 0.60 (Python 0.46, Lua 0.22); 20,000,000-step loop
+untyped 2.4 -> 0.86, typed 5.5 -> 0.94 (Python 1.73, Lua 0.44); 300,000-character `s[i]` scan 2.81 -> 0.09.
+
+Transpiler after `tp2/perf` (agent's table, -O3, VM / native seconds): loop_sum 8.5 / 0.06, while_loop 5.5 / 0.03,
+nested_loops 2.5 / 0.32, string_build 5.4 / 0.09, list_build_sum 0.91 / 0.18, fib_typed(35) 5.6 / 0.18.
+My own check: 20,000,000-step typed loop native 0.02 s; typed `fib(35)` 0.08 s (hand C++ 0.05 s on the loaded
+machine); list and dict program VM 0.65 s, native 0.53 s (still boxed).
+Corpus after `tp2/perf`: the agent reports no program left `pass` (1,450 changed programs compared one by one);
+its full run gave 3,333 on a loaded machine with flaky programs, about 3,365 after re-runs. Not re-measured by me.
+
+Decision D27: fused instructions are done by rewriting the first opcode of a sequence when a chunk first runs, not
+by new compiler output (the agent's choice, accepted). Why: jump targets, position tables and both bytecode file
+formats stay untouched, and a failed fast condition runs the original instructions. Cost: only in GCC/Clang builds.
+Decision D28: unboxed `list[int]` in the transpiler is not done. Why: the agent found local lists mostly escape to
+`println`, untyped functions or other collections, so the proof would rarely fire. It did not count the escape
+reasons over the corpus, so this is a judgement, not a measurement.
+Known, not fixed: `s = s + "ab"` in a loop is quadratic in the VM (`s += "ab"` is not); `-DYLANG_OPSTATS` counter
+flag is still in the code; 1,586 of 12,433 locals in the corpus still live in the Env (682 because the program
+uses `delete` or a destructor).
+Running: `tp2/modules`, `tp2/diffs`. Queued: intrusive reference count (after both are merged).
