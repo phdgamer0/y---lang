@@ -62,3 +62,19 @@ Newest status first, then the chronological log.
 ### D6. `print` / `println`
 - Decision: `print` no longer ends the line; `println` does (owner request). Every test, example and book
   program was converted mechanically (`print(` -> `println(`), then reviewed through the test suite.
+
+### D7. Book third pass (2026-11-28)
+- Decision: all 14 chapters were revised by parallel agents against the `features` binary, and a new
+  Chapter 15 "Reading and Writing Bytecode" (39,000 words, every listing generated with the real tools) was
+  written from `src/assembler.cpp`, `src/serialization.cpp`, `src/vm.cpp`. The book is now about 472,000 words.
+- The pass logged 151 suspicious behaviours (`../ylang-book-work/BUGS3.md`). Four fixers work on them by
+  chapter group (`fix3/front`, `fix3/values`, `fix3/objects`, `fix3/runtime`); a fifth (`fix3/leftovers`) fixes
+  14 items from the examples work, the most serious being nested list literals shared between calls.
+- Rule for the loop: after each fix round the book examples are re-run; a chapter whose output changed is
+  revised again and its agent hunts for bugs again. The loop ends when a full round logs no real bug.
+
+### D8. Example programs
+- Decision: 13 existing programs repaired, 53 added (`example programs/`), each with `.expected` and comments;
+  `example programs/run_examples.sh` runs them and is one block of `tests/run.sh`.
+- 11 programs need Raylib or OpenNN, which are not installed on this machine; they carry a `~ needs:` marker
+  and the runner skips them. They were cleaned of warnings but could not be executed here.
