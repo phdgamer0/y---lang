@@ -483,6 +483,9 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			for (size_t i = 0; i < c->args.size(); i++) {
 				walkE(c->args[i]);
 				CopyMode m = i < c->modes.size() ? c->modes[i] : CopyMode::SHALLOW;
+				auto callee = userFunctions.find(c->name); // a parameter declared `@x` binds a reference without an `@` at the call
+				if (m == CopyMode::SHALLOW && callee != userFunctions.end() && i < callee->second.params.size() && callee->second.params[i].mode == CopyMode::REF)
+					m = CopyMode::REF;
 				if (m == CopyMode::REF && c->args[i] && c->args[i]->type == ExprType::VAR)
 					escape(static_cast<VarExpr *>(c->args[i])->name);
 			}
@@ -1117,6 +1120,10 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 			for (size_t i = 0; i < call->args.size(); i++) {
 				Expr *arg = call->args[i];
 				CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
+				// the callee declared this parameter `@x`: bind a reference even though the call site has no `@` (as the VM's compiler does)
+				if (mode == CopyMode::SHALLOW && i < info.params.size() && info.params[i].mode == CopyMode::REF && !info.params[i].isVariadic && arg &&
+					 (arg->type == ExprType::VAR || arg->type == ExprType::INDEX || arg->type == ExprType::GET))
+					mode = CopyMode::REF;
 				std::string kwName = "";
 				Expr *kwVal = nullptr;
 				if (arg && arg->type == ExprType::BINARY) {
@@ -1199,6 +1206,9 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element
 						return "__y_tmp_lvalue(__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + ")))";
+					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET) {
+						auto g = static_cast<GetExpr *>(argExpr); // @obj.field: the callee aliases the field
+						return "__y_tmp_lvalue(__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")))";
 					} else {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
 					}
@@ -1305,6 +1315,8 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 					argsStr += "__y_make_ref(current_env, \"" + v->name + "\")";
 				} else if (auto idx = dynamic_cast<IndexExpr *>(call->args[i])) {
 					argsStr += "__y_list_ref(__y_val(" + transpileExpr(idx->base) + "), __y_to_int(" + transpileExpr(idx->index) + "))";
+				} else if (auto g = dynamic_cast<GetExpr *>(call->args[i])) {
+					argsStr += "__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", e->line, e->col) + ", __y_val(" + transpileExpr(g->object) + "))";
 				} else {
 					argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
 				}
