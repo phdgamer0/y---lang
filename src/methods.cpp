@@ -4,6 +4,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "methods_ext.hpp"
+#include "ylang/stdlib_args.hpp"
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -407,6 +408,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *val = static_cast<ListObject *>(target.ref.get());
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() > 50000000)
+				throw MemoryError("List resize too large", m->line, m->col);
 			bool shrinks = v.asInt() < (long long)val->elements.size();
 			if (v.asInt() > (long long)val->elements.size()) {
 				try {
@@ -424,6 +427,8 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			auto *val = static_cast<StringObject *>(target.ref.get());
 			if (v.asInt() < 0)
 				error("resize() size cannot be negative", "ValueError");
+			if (v.asInt() > 500000000)
+				throw MemoryError("String resize too large", m->line, m->col);
 			bool shrinks = v.asInt() < (long long)val->value.size();
 			val->value.resize(v.asInt(), ' '); // growing pads with spaces, not NUL bytes
 			if (shrinks)
@@ -461,11 +466,19 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->args.size() > 3)
 			error("sort() accepts up to 3 arguments (reverse_sort:bool(false), modify_original:bool(true), custom_lambda = None)", "ArgumentError");
 		bool reverseSort = false;
-		if (m->args.size() >= 1)
-			reverseSort = eval(m->args[0]).asBool();
+		if (m->args.size() >= 1) {
+			Value rv = eval(m->args[0]);
+			if (rv.type != ValueType::BOOL)
+				error("sort() needs a bool for 'reverse_sort', got " + nativeTypeName(rv), "TypeError");
+			reverseSort = rv.asBool();
+		}
 		bool modifyOriginal = true;
-		if (m->args.size() >= 2)
-			modifyOriginal = eval(m->args[1]).asBool();
+		if (m->args.size() >= 2) {
+			Value mv = eval(m->args[1]);
+			if (mv.type != ValueType::BOOL)
+				error("sort() needs a bool for 'modify_original', got " + nativeTypeName(mv), "TypeError");
+			modifyOriginal = mv.asBool();
+		}
 		Value customLambda = Value::None();
 		if (m->args.size() == 3) {
 			customLambda = eval(m->args[2]);
