@@ -2397,6 +2397,12 @@ std::string CppTranspiler::emitVMImport(ImportStmt *imp, bool local) {
 void CppTranspiler::transpileStmt(Stmt *s) {
 	if (!s)
 		return;
+	struct TopGuard {
+		int &n;
+		bool on;
+		TopGuard(int &c, bool o) : n(c), on(o) { if (on) n++; }
+		~TopGuard() { if (on) n--; }
+	} topGuard(topCode, funcDepth == 0 && s->type != StmtType::FUNC && s->type != StmtType::CLASS);
 	if (s->type == StmtType::RETURN && !tryStack.empty() && !wrappingReturn) {
 		size_t start = output.size();
 		wrappingReturn = true;
@@ -3440,7 +3446,8 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			}
 			std::string invoke = info.returnTypeStr == "void" ? "{ " + info.cppName + "(" + call + "); return Value::None(); }" : "{ return __y_val(" + info.cppName + "(" + call + ")); }";
 			std::string wrapper = "    __y_define_function(" + cppStr(func->name) + ", __y_func(" + cppStr(func->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)func->returnType) + "), " + (func->returnsConst ? "true" : "false") + ", " + (func->returnsRef ? "true" : "false") + ", " + (func->isCached ? "true" : "false") + ", " + cppStr(func->returnSpec ? func->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value " + invoke + "));\n";
-			userFunctionRegistrations += wrapper;
+			output += wrapper; // registered where the definition stands, as the VM defines it
+			topDefined.insert(func->name);
 		}
 
 		break;

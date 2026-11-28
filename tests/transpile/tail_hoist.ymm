@@ -1,0 +1,17 @@
+let A = 2
+let B = A * 10
+let C = twice(B)
+define function twice(n): { return n * 2 }
+define function main(): {
+   println(A, B, C)
+   let a = 1
+   let a = "again"
+   println(a)
+   define function inner(): { println(A) }
+   inner()
+   let secret = 1
+   define function peek(): { println(secret) }
+   try: { peek() } catch NameError as e do: { println("NameError:", e.message) }
+   let f = define lambda function(): { return A + 1 }
+   println(f())
+}
