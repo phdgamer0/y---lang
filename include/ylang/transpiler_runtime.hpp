@@ -1567,7 +1567,7 @@ struct __YOp {
         for (uint8_t b : tail) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
-        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", op == OpCode::OP_INC_INDEX ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
         f->owner = owner ? *owner : nullptr;

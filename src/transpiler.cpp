@@ -2097,9 +2097,12 @@ std::string CppTranspiler::transpileExpr(Expr *e) {
 		case TokenType::IS_NOT_IN:
 			return "Value::Bool(__y_is_not_in(__y_val(" + left + "), __y_val(" + right + ")))";
 		case TokenType::IS:
-			return "Value::Bool(__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
-		case TokenType::IS_NOT:
-			return "Value::Bool(!__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
+		case TokenType::IS_NOT: {
+			bool neg = bin->op == TokenType::IS_NOT;
+			if (bin->left && bin->right && bin->left->type == ExprType::STRING && bin->right->type == ExprType::STRING && static_cast<StringExpr *>(bin->left)->val == static_cast<StringExpr *>(bin->right)->val)
+				return std::string("Value::Bool(") + (neg ? "false" : "true") + ")"; // equal literals are one constant in the VM's chunk
+			return std::string("Value::Bool(") + (neg ? "!" : "") + "__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
+		}
 		case TokenType::XOR: // no short circuit: both sides are evaluated, left first (a braced list is evaluated in order)
 			return "__y_logic(0, std::array<Value, 2>{__y_val(" + left + "), __y_val(" + right + ")})";
 		case TokenType::NXOR:
@@ -2285,9 +2288,12 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		case TokenType::IS_NOT_IN:
 			return "__y_is_not_in(__y_val(" + left + "), __y_val(" + right + "))";
 		case TokenType::IS:
-			return "__y_is(__y_val(" + left + "), __y_val(" + right + "))";
-		case TokenType::IS_NOT:
-			return "!__y_is(__y_val(" + left + "), __y_val(" + right + "))";
+		case TokenType::IS_NOT: {
+			bool neg = bin->op == TokenType::IS_NOT;
+			if (bin->left && bin->right && bin->left->type == ExprType::STRING && bin->right->type == ExprType::STRING && static_cast<StringExpr *>(bin->left)->val == static_cast<StringExpr *>(bin->right)->val)
+				return neg ? "false" : "true";
+			return std::string(neg ? "!" : "") + "__y_is(__y_val(" + left + "), __y_val(" + right + "))";
+		}
 		default:
 			break;
 		}
