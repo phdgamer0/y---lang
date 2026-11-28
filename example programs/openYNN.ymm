@@ -1,5 +1,14 @@
+`
+  ========================================================================
+                       y-- Example: OpenNN XOR network
+  ========================================================================
+  Trains a tiny neural network on the XOR truth table with the OpenNN
+  library (needs it installed: yenv install OpenNN). Run it from this folder
+  so that src/xor_data.csv is found.
+`
+~ needs: OpenNN
+
 import * from OpenNN
-import Vector
 
 define function main(): {
    println("=== OpenNN XOR Gate Training ===")
@@ -10,12 +19,12 @@ define function main(): {
 	
    ~ 2. Load the Dataset
    println("Loading XOR dataset...")
-   let data = Dataset("example programs/src/xor_data.csv", true)
+   let data = Dataset("src/xor_data.csv", true)
 	
    ~ 3. Configure the columns (2 inputs, 1 target)
    data.set_columns(2, 1)
 	
-   ~ 4. Set up the Optimizer
+   ~ 4. The Optimizer ties the network and the data together. Set up the Optimizer
    let opt = Optimizer(brain, data)
    
    ~ 5. Apply the optimal algorithm

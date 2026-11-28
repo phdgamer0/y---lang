@@ -10,6 +10,7 @@
   string, pass your y-- variables into it via a dictionary, and execute 
   it dynamically at native speed!
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 import * from Raylib
 import * from Math

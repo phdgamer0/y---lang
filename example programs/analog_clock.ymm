@@ -11,6 +11,7 @@
   implicitly. You wouldn't need to pass 'self' as an argument; you can 
   just write 'let self.x = 10' or 'let obj.count = 5' for static variables!
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 ~ Using 'import * from Module' dumps all functions into the global scope.
 ~ If we just used 'import Raylib', we would have to explicitly call Raylib.DrawCircle()
@@ -142,9 +143,9 @@ define function main(): {
 	~ If we ever tried to do `center = 10` later, the compiler would throw a ConstError!
 	let center := vector(400, 300) 
 	
-	let gray = Color(230, 230, 230, 255)
-	let black = Color(0, 0, 0, 255)
-	let white = Color(255, 255, 255, 255)
+	let _gray = Color(230, 230, 230, 255)
+	let _black = Color(0, 0, 0, 255)
+	let _white = Color(255, 255, 255, 255)
 	
 	SetTargetFPS(60)
 	

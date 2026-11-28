@@ -6,6 +6,7 @@
   modifiers (#public, #private, #protected), Tuple immutability,
   recursive grid generation, and fast rendering algorithms using Raylib.
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 import * from Raylib
 import Vector
@@ -188,8 +189,8 @@ define class Grid:{
       }
       
       define function draw_win_screen():{
-         let txt1 = f'{"YOU WON!"}'
-         let txt2 = f'{"PRESS ENTER TO PLAY AGAIN"}'
+         let txt1 = "YOU WON!"
+         let txt2 = "PRESS ENTER TO PLAY AGAIN"
          let txt1M = MeasureTextEx(self.font, txt1, 25, 1)
          let txt2M = MeasureTextEx(self.font, txt2, 25, 1)
          
@@ -208,8 +209,8 @@ define class Grid:{
       }
       
       define function draw_lose_screen():{
-         let txt1 = f'{"YOU LOST!"}'
-         let txt2 = f'{"PRESS ENTER TO PLAY AGAIN"}'
+         let txt1 = "YOU LOST!"
+         let txt2 = "PRESS ENTER TO PLAY AGAIN"
          let txt1M = MeasureTextEx(self.font, txt1, 25, 1)
          let txt2M = MeasureTextEx(self.font, txt2, 25, 1)
          
@@ -237,7 +238,7 @@ define class Grid:{
                if target_x < 0 or target_x >= GRID_W: continue
                
                for let y = -1 if y <= 1 then y++ do:{
-                  if x == 0 and y == 0: continue
+                  if x === 0 and y === 0: continue
                   let target_y = mine_positions[1] + y
                   if target_y < 0 or target_y >= GRID_H: continue
                   
@@ -302,7 +303,7 @@ define class Grid:{
          if block.num > 0: {return} 
          for let i = -1 if i <= 1 then i++ do:{
             for let j = -1 if j <= 1 then j++ do:{
-               if i == 0 and j == 0: continue ~ SKIP OURSELVES!
+               if i === 0 and j === 0: continue ~ SKIP OURSELVES!
                self.chained_reveal(coord + <i, j>)
             }
          }
@@ -355,9 +356,9 @@ define function main():{
    InitWindow(W, H, NAME)
    SetTargetFPS(FPS)
    
-   let mine_texture = LoadTexture('example programs/src/minesweeper_mine.png')
-   let flag_texture = LoadTexture('example programs/src/minesweeper_flag.png')
-   let font  = LoadFont('example programs/src/ARIAL.TTF')
+   let mine_texture = LoadTexture('src/minesweeper_mine.png')
+   let flag_texture = LoadTexture('src/minesweeper_flag.png')
+   let font  = LoadFont('src/ARIAL.TTF')
    let base
    
    let grid = Grid(<(W - (BLOCK_SIZE) * (GRID_W)), (H - (BLOCK_SIZE) * (GRID_H))> // 2, mine_texture, flag_texture, font)

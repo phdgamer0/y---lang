@@ -1,8 +1,21 @@
+`
+  ========================================================================
+                         y-- Example: Block Blast
+  ========================================================================
+  A drag-and-drop block puzzle (needs the Raylib library: yenv install Raylib).
+  It shows classes with access sections, class-level constant data (obj.models),
+  vectors written as <x, y> and operator arithmetic on them, mouse input, and
+  a helper that expands a flat 25-number description into a 5x5 shape grid.
+`
+~ needs: Raylib
+
 import * from Raylib
 import * from Math
 import RandChoice from Random
 import Vector
 
+~ Window and grid geometry (pixels). A grid cell is GRID_LEN wide; a block in the
+~ tray is drawn smaller (BLOCK_LEN) and grows to GRID_LEN while it is dragged.
 let const W = 800
 let const H = 800
 let const FPS = 60
@@ -14,6 +27,8 @@ let const DEFAULT_POS = <W // 2, H * 0.75>
 let GAME_OVER = false
 let score = 0
 
+~ Turns 25 numbers (a 5x5 mask, row-major) into a list of 5 rows. The last row's last
+~ two values hold the shape's width and height. Missing cells become false.
 define function __model__helper__(iterable) -> list():{
    let block_grid = [[]] * 5
    let i = 0
@@ -27,6 +42,7 @@ define function __model__helper__(iterable) -> list():{
    }
    return block_grid
 }
+~ A draggable piece: picks a random colour and shape, follows the mouse while held.
 define class Block: {
    #public:
       define function __construct__(pos:vector(DEFAULT_POS)):{
@@ -74,6 +90,7 @@ define class Block: {
    
    let self.drag_offset := vector()
    #protected:
+      ~ Class-level (obj.) constant: every Block shares this tuple of shapes.
       let const obj.models = (
          __model__helper__([
             1,0,0,0,0,

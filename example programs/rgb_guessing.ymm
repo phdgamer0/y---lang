@@ -6,13 +6,13 @@
   Static Lambdas bound to Class objects (obj), and implicit object reference 
   passing in y--.
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 ~ IMPORTS: Mixing Namespace imports and Partial imports.
 ~ 'import Raylib' requires prefixing (Raylib.InitWindow). 
 ~ 'import RandChoice from Random' allows calling RandChoice() directly.
 import Raylib 
 import Math 
-import Vector  
 import RandChoice from Random 
 
 ~ CONSTANTS:
@@ -34,7 +34,7 @@ let BackgroundColor = Raylib.Color(0, 0, 0, 255)
 define function main():{
    Raylib.InitWindow(W, H, NAME)
    Raylib.SetTargetFPS(FPS)
-   let ARIAL = Raylib.LoadFont('example programs/src/ARIAL.TTF')
+   let ARIAL = Raylib.LoadFont('src/ARIAL.TTF')
    let GeneratorObject = ColorGen(ARIAL)
    
    ~ PASS BY REFERENCE (Implicit):
@@ -141,7 +141,7 @@ define class Slider: {
          let private self.font = font
          let private self.font_size = font_size
          let private self.font_spacing = font_spacing
-         let private self.channel_name = channel_name.upper()
+         let private self.channel_name = ($channel_name).upper()
          let private self.color = color
          
          ~ IMMUTABLE PROPERTIES: 'let private const' ensures these rectangles 

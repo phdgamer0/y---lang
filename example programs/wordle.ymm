@@ -11,8 +11,7 @@
 ~ only the specific functions/classes we need to keep the global scope clean.
 import SafeOpen from FileStream
 import RandChoice from Random
-import Console from Os
-import Color, Platform from System
+import Color from System
 
 ~ TYPE-LOCKING (:=): 'all_guesses' is strictly locked to the list() type.
 let all_guesses := list()
@@ -21,8 +20,8 @@ let all_guesses := list()
 ~ The .chars() method cleanly splits the string into individual characters.
 let const all_words = set("abcdefghijklmnopqrstuvwxyz".chars())
 
-~ Choose the correct command based on the Operating system.
-let const CLEAR_COMMAND = "clear" if Platform() === "linux" else "cls"
+~ ANSI escape: move the cursor home and clear the screen (works without calling the OS).
+let const CLEAR_SCREEN = "\033[H\033[2J"
 
 ~ PARAMETER DEFAULTS & LOCKS: 
 ~ place_holder:string(' ') locks the parameter to a string and sets its default to ' '
@@ -62,6 +61,14 @@ define function Draw_chances(max_chances:int(), Word:string(), place_holder:stri
 	println(bot_edge)
 }
 
+~ Reads one guess. When stdin is closed (an unattended run) input() gives None;
+~ we treat that as "q" so the program quits instead of crashing.
+define function ask(chances:int()):{
+	let answer = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string())
+	if answer is None: return "q"
+	return answer.lower()
+}
+
 define function main():{
     ~ FILE I/O: SafeOpen wraps file streams securely.
 	let File = SafeOpen('src/valid-wordle-words.txt')
@@ -81,8 +88,8 @@ define function main():{
 			all_guesses.clear()
 		}
 		
-		~ NATIVE OS CALLS: Clearing the terminal screen.
-		Console(CLEAR_COMMAND)
+		~ Clearing the terminal screen.
+		print(CLEAR_SCREEN)
 		Draw_chances(6, word)
 		
 		`
@@ -94,15 +101,15 @@ define function main():{
 		println(f"unused letters: {all_words.difference(set($all_guesses))}")
 		
 		~ INPUT CASTING: The second argument of input() forces the user's input to be cast to a string.
-		inp = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string()).lower()
+		inp = ask(chances)
 		
 		~ Complex logical chains use explicit english operators (and, or, not)
 		while inp !== "q" and (length(inp) !== 5 or not inp.isalpha() or inp is not in words) do:{
-			Console(CLEAR_COMMAND)
+			print(CLEAR_SCREEN)
 			Draw_chances(6, word)
 			println(f"unused letters: {all_words.difference(set($all_guesses))}")
 			println("Wrong input try again")
-			inp = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string()).lower()
+			inp = ask(chances)
 			
 			~ CONTROL FLOW: 'continue' skips to the next iteration of the while loop.
 			continue
@@ -112,7 +119,7 @@ define function main():{
 		all_guesses.extend(inp.chars())
 		chances--
 		
-		Console(CLEAR_COMMAND)
+		print(CLEAR_SCREEN)
 		Draw_chances(6, word)
 		
 		if inp === word:{

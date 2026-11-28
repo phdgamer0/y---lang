@@ -6,6 +6,7 @@
   generation, standard C-style loops alongside iterators, reference passing, 
   and the Randomized Depth-First Search (DFS) algorithm to carve a maze.
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 import * from Raylib
 import * from Math
@@ -149,7 +150,7 @@ define function Generate_Grid(width:int(), height:int()) -> list():{
 let res_list = Generate_Grid(W_GRID, H_GRID)
 
 ~ TYPE-LOCKED DEFAULTS: path_color:object(BLACK) defaults to Raylib's BLACK object if omitted.
-define function display_grid(lis:list(), path_color:object(BLACK), wall_color:object(WHITE)):{
+define function display_grid(lis:list(), _path_color:object(BLACK), wall_color:object(WHITE)):{
    
    ~ ITERATOR LOOPS: Traverse containers directly
    for i in lis do:{
@@ -205,7 +206,7 @@ define function Randomized_DFS(@lis:list()):{
    start.set_as_visited()
    
    let stack = [start]
-   let directions = GridBox.walls
+   let _directions = GridBox.walls
    
    ~ TRUTHINESS: Containers like lists evaluate to 'true' natively as long as they aren't empty.
    while stack do:{

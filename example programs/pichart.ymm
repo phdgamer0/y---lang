@@ -6,11 +6,11 @@
   Tuple and List Comprehensions, advanced parameter modifiers (const and @),
   static class properties (obj), and native mathematical operators.
 `
+~ needs: Raylib (a graphical window; install with: yenv install Raylib)
 
 import Raylib
 import Math
 import RandChoice from Random
-import Vector
 
 let const W = 800
 let const H = 800
@@ -42,7 +42,7 @@ define class PiChart: {
          let x, y = Raylib.GetMouseX(), Raylib.GetMouseY()
          
          ~ NATIVE POWER OPERATOR (**): Calculates exponents directly for clean math!
-         let is_inside_circle = (x - self.pos[0]) ** 2 + (y - self.pos[1]) ** 2 <= self.radius ** 2 
+         let _is_inside_circle = (x - self.pos[0]) ** 2 + (y - self.pos[1]) ** 2 <= self.radius ** 2 
          
          let ang = 0
          for v in self.weighted_data do:{

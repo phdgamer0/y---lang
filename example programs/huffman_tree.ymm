@@ -100,7 +100,7 @@ define class HuffmanTree: {
          ~ LEAF NODE CHECK
          if node.left is None and node.right is None:{
             res[node.data[1]] = path
-            return
+            return res
          }
          
          ~ String concatenation (path + "0") creates a new string for each branch,
