@@ -3363,8 +3363,38 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			bool chunk = run == 200;
 			if (chunk)
 				output += "    [&]() {\n";
-			for (size_t k = 0; k < (chunk ? run : 1); k++)
+			// identical statements in a row (the same C++ text: nothing in it depends on its place in the source) become a counted loop:
+			// a table-driven form that GCC compiles in time linear in the number of DISTINCT statements
+			std::string lastText;
+			size_t lastStart = 0, repeat = 0;
+			auto flushRepeat = [&]() {
+				if (repeat >= 4) {
+					output.resize(lastStart);
+					output += "    for (int _rep = 0; _rep < " + std::to_string(repeat) + "; _rep++) {\n" + lastText + "    }\n";
+				} else if (repeat > 1) {
+					output.resize(lastStart);
+					for (size_t r = 0; r < repeat; r++) output += lastText;
+				}
+				repeat = 0;
+			};
+			for (size_t k = 0; k < (chunk ? run : 1); k++) {
+				size_t mark = output.size();
 				transpileStmt(func->body[i + k]);
+				if (!chunk) continue;
+				std::string text = output.substr(mark);
+				if (repeat > 0 && text == lastText) {
+					output.resize(mark);
+					repeat++;
+				} else {
+					output.resize(mark); // flush the run before this statement, then put the statement back
+					flushRepeat();
+					lastText = text;
+					lastStart = output.size();
+					output += text;
+					repeat = 1;
+				}
+			}
+			if (chunk) flushRepeat();
 			if (chunk)
 				output += "    }();\n";
 			i += chunk ? run : 1;
