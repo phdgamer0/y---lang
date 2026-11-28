@@ -238,6 +238,13 @@ static bool intLiteral(NumberExpr *n) {
 	}
 }
 
+// two top-level functions with one name are overloads: each has its own key and C++ name, calls go through the global
+static std::unordered_map<Stmt *, std::string> g_funcKey;
+static std::string funcKeyOf(FuncStmt *f) {
+	auto it = g_funcKey.find(f);
+	return it == g_funcKey.end() ? f->name : it->second;
+}
+
 // can evaluating the expression change anything (a call, ++/--)? Used to keep the VM's left-to-right argument order.
 static bool mayHaveEffects(Expr *e) {
 	if (!e)
@@ -490,7 +497,7 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			decls[id].escapes = true;
 	};
 
-	const auto &info = userFunctions[func->name];
+	const auto &info = userFunctions[funcKeyOf(func)];
 	for (size_t i = 0; i < func->params.size(); i++) {
 		const auto &p = func->params[i];
 		LocalDecl d;
@@ -1131,6 +1138,16 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		UserFunctionInfo info;
 		info.name = func->name;
 		info.cppName = (func->name == "main") ? "y_user_main" : func->name;
+		std::string fkey = func->name;
+		if (userFunctions.count(fkey) && func->name != "main") { // an overload
+			int n = 2;
+			while (userFunctions.count(func->name + "#" + std::to_string(n)))
+				n++;
+			fkey = func->name + "#" + std::to_string(n);
+			info.cppName = func->name + "__ov" + std::to_string(n);
+			reassignedFuncs.insert(func->name);
+		}
+		g_funcKey[s] = fkey;
 		info.returnType = func->returnType;
 		info.returnsRef = func->returnsRef;
 		info.returnsConst = func->returnsConst;
@@ -1176,7 +1193,7 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 				paramsStr += ", ";
 		}
 
-		userFunctions[func->name] = info;
+		userFunctions[fkey] = info;
 
 		userFunctionDecls += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + ";\n";
 	}
@@ -2783,7 +2800,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 			shadowWithEnv(func->name);
 			break;
 		}
-		auto it = userFunctions.find(func->name);
+		auto it = userFunctions.find(funcKeyOf(func));
 		if (it == userFunctions.end())
 			break;
 		const auto &info = it->second;
@@ -3003,7 +3020,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 				call += (i ? ", " : "") + conv;
 			}
 			std::string invoke = info.returnTypeStr == "void" ? "{ " + info.cppName + "(" + call + "); return Value::None(); }" : "{ return __y_val(" + info.cppName + "(" + call + ")); }";
-			std::string wrapper = "    y_transpile_globals->set(" + cppStr(func->name) + ", __y_func(" + cppStr(func->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)func->returnType) + "), " + (func->returnsConst ? "true" : "false") + ", " + (func->returnsRef ? "true" : "false") + ", " + (func->isCached ? "true" : "false") + ", " + cppStr(func->returnSpec ? func->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value " + invoke + "), false, false);\n";
+			std::string wrapper = "    __y_define_function(" + cppStr(func->name) + ", __y_func(" + cppStr(func->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)func->returnType) + "), " + (func->returnsConst ? "true" : "false") + ", " + (func->returnsRef ? "true" : "false") + ", " + (func->isCached ? "true" : "false") + ", " + cppStr(func->returnSpec ? func->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value " + invoke + "));\n";
 			userFunctionRegistrations += wrapper;
 		}
 

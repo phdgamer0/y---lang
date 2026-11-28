@@ -1845,6 +1845,35 @@ inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& nam
 [[noreturn]] inline void __y_too_many(const char *name, int takes, int given, int line, int col) {
     throw TooManyArgumentsError("Too many arguments: '" + std::string(name) + "' takes " + std::to_string(takes) + " but " + std::to_string(given) + " were given", line, col);
 }
+// `define function f` at the top level, as the VM does it: a second definition with other parameters makes an overload
+// (the VM chooses among them at each call), with the same parameters it is an error
+inline void __y_define_function(const char *name, const Value &val) {
+    auto &g = y_transpile_globals;
+    if (!g->exists(name)) { g->set(name, val, false, false); return; }
+    Value existing = g->get(name);
+    if (existing.type != ValueType::FUNCTION && existing.type != ValueType::NATIVE_FUNCTION && existing.type != ValueType::OVERLOAD) { g->set(name, val, false, false); return; }
+    auto sameSig = [&](const Value &o) {
+        if (o.type != ValueType::FUNCTION) return false;
+        auto &a = static_cast<FunctionObject *>(o.ref.get())->params;
+        auto &b = static_cast<FunctionObject *>(val.ref.get())->params;
+        if (a.size() != b.size()) return false;
+        for (size_t k = 0; k < a.size(); k++)
+            if (a[k].type != b[k].type || a[k].isVariadic != b[k].isVariadic || a[k].isKwargs != b[k].isKwargs ||
+                (a[k].spec ? a[k].spec->str() : "") != (b[k].spec ? b[k].spec->str() : "")) return false;
+        return true;
+    };
+    bool dup = sameSig(existing);
+    if (existing.type == ValueType::OVERLOAD)
+        for (auto &o : static_cast<OverloadObject *>(existing.ref.get())->overloads) dup = dup || sameSig(o);
+    if (dup) throw NameError("Function '" + std::string(name) + "' is already defined with the same parameters", 0, 0);
+    if (existing.type == ValueType::OVERLOAD) { static_cast<OverloadObject *>(existing.ref.get())->overloads.push_back(val); return; }
+    auto ov = std::make_shared<OverloadObject>(existing);
+    ov->overloads.push_back(val);
+    Value ovVal;
+    ovVal.type = ValueType::OVERLOAD;
+    ovVal.ref = ov;
+    g->set(name, ovVal, false, false);
+}
 [[noreturn]] inline void __y_bad_kw(const char *fn, const char *kw, bool twice, int line, int col) {
     if (twice) throw TooManyArgumentsError("Argument '" + std::string(kw) + "' given twice (by position and by keyword)", line, col);
     throw UnknownArgumentError("Unknown keyword argument '" + std::string(kw) + "' for '" + fn + "'", line, col);
