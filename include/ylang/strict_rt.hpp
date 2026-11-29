@@ -1,0 +1,283 @@
+#pragma once
+#ifndef YLANG_STRICT_RT_HPP
+#define YLANG_STRICT_RT_HPP
+// Run-time header of the native backend for `#mode=strict` files (docs/strict-mode-log-s3.md).
+// It includes NO VM header: plain C++ types, inline fast paths, and declarations of out-of-line slow paths that
+// libylang_core.so implements (src/strict_rt.cpp). Generated code includes only this file.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ys {
+typedef long long i64;
+typedef unsigned char B8; // list[bool] element
+
+// ---------------------------------------------------------------------------------------------------- errors
+// An error raised by the program or by the library. The payload is the VM's LangError (opaque here).
+struct Error {
+	std::shared_ptr<void> p;
+	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
+	std::string message() const;
+	std::string type() const;
+	long long code() const;
+	int line() const;
+	int col() const;
+};
+[[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
+[[noreturn]] void rethrow(const Error &e);
+[[noreturn]] void raise_recursion();
+[[noreturn]] void raise_index(int line, int col);			// "List index out of range"
+[[noreturn]] void raise_zero_div(int line, int col);			// "Division by zero"
+[[noreturn]] void raise_zero_mod(int line, int col);			// "Modulo by zero"
+[[noreturn]] void raise_str_index(const char *msg, int line, int col);
+[[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
+int run_main(const char *script, void (*body)()); // runs on a big stack; prints an uncaught error like the VM; returns the exit status
+void flush();
+
+// ---------------------------------------------------------------------------------------------------- frames
+extern long depth;
+struct Frame {
+	Frame() {
+		if (__builtin_expect(depth >= 20000, 0)) raise_recursion();
+		++depth;
+	}
+	~Frame() { --depth; }
+};
+inline void leaf_check() { if (__builtin_expect(depth >= 20000, 0)) raise_recursion(); }
+
+// ---------------------------------------------------------------------------------------------------- ints with growth
+// Every int expression that can leave 64 bits is evaluated as an I: v is the value, b (non-null) a boxed BigInt that
+// does not fit 64 bits. A store into a typed int calls to_int, which raises the VM's TypeError for a boxed value.
+struct Big;
+struct I {
+	i64 v;
+	Big *b;
+};
+inline I mk(i64 v) { return I{v, nullptr}; }
+enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR };
+I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
+I slow_neg(I a);
+I slow_abs(I a);
+I slow_bnot(I a);
+bool slow_cmp(int op /*0 < 1 <= 2 > 3 >= 4 == 5 !=*/, I a, I b);
+double slow_tof(I a);
+std::string slow_str(I a);
+bool slow_truthy(I a);
+void big_free(Big *b);
+// where an int is stored: decides the TypeError text
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE };
+[[noreturn]] void raise_big(int sink, const char *name, int line, int col);
+inline i64 to_int(I x, int sink, const char *name, int line, int col) {
+	if (__builtin_expect(x.b != nullptr, 0)) raise_big(sink, name, line, col);
+	return x.v;
+}
+inline I add(I a, I b) {
+	i64 r;
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_add_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	return slow_bin(ADD, a, b, 0, 0);
+}
+inline I sub(I a, I b) {
+	i64 r;
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_sub_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	return slow_bin(SUB, a, b, 0, 0);
+}
+inline I mul(I a, I b) {
+	i64 r;
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && !__builtin_mul_overflow(a.v, b.v, &r), 1)) return I{r, nullptr};
+	return slow_bin(MUL, a, b, 0, 0);
+}
+inline I neg(I a) {
+	if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{-a.v, nullptr};
+	return slow_neg(a);
+}
+inline I fdiv(I a, I b, int line, int col) { // `//` floors
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+		i64 q = a.v / b.v, r = a.v - q * b.v;
+		return I{(r != 0 && ((r ^ b.v) < 0)) ? q - 1 : q, nullptr};
+	}
+	return slow_bin(FDIV, a, b, line, col);
+}
+inline I mod(I a, I b, int line, int col) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v != 0 && b.v != -1, 1)) {
+		i64 r = a.v % b.v;
+		return I{(r != 0 && ((r ^ b.v) < 0)) ? r + b.v : r, nullptr};
+	}
+	return slow_bin(MOD, a, b, line, col);
+}
+inline I shl(I a, I b, int line, int col) {
+	i64 r;
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0 && b.v < 63 && !__builtin_mul_overflow(a.v, (i64)1 << b.v, &r), 1)) return I{r, nullptr};
+	return slow_bin(SHL, a, b, line, col);
+}
+inline I shr(I a, I b, int line, int col) {
+	if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0 && b.v >= 0, 1)) return I{b.v >= 63 ? (a.v < 0 ? -1 : 0) : a.v >> b.v, nullptr};
+	return slow_bin(SHR, a, b, line, col);
+}
+inline I bit_and(I a, I b) { if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1)) return I{a.v & b.v, nullptr}; return slow_bin(BAND, a, b, 0, 0); }
+inline I bit_or(I a, I b) { if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1)) return I{a.v | b.v, nullptr}; return slow_bin(BOR, a, b, 0, 0); }
+inline I bit_xor(I a, I b) { if (__builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1)) return I{a.v ^ b.v, nullptr}; return slow_bin(BXOR, a, b, 0, 0); }
+inline I bit_not(I a) { if (__builtin_expect(a.b == nullptr, 1)) return I{~a.v, nullptr}; return slow_bnot(a); }
+inline I iabs(I a) { if (__builtin_expect(a.b == nullptr && a.v != INT64_MIN, 1)) return I{a.v < 0 ? -a.v : a.v, nullptr}; return slow_abs(a); }
+I ipow(I a, i64 e, int line, int col); // `a ** e`, e a literal >= 0
+inline bool lt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v < b.v : slow_cmp(0, a, b); }
+inline bool le(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v <= b.v : slow_cmp(1, a, b); }
+inline bool gt(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v > b.v : slow_cmp(2, a, b); }
+inline bool ge(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v >= b.v : slow_cmp(3, a, b); }
+inline bool ieq(I a, I b) { return __builtin_expect(((uintptr_t)a.b | (uintptr_t)b.b) == 0, 1) ? a.v == b.v : slow_cmp(4, a, b); }
+inline bool ine(I a, I b) { return !ieq(a, b); }
+inline bool itruthy(I a) { return a.b ? slow_truthy(a) : a.v != 0; }
+inline double tof(I a) { return __builtin_expect(a.b == nullptr, 1) ? (double)a.v : slow_tof(a); }
+// int against float: beyond 2**53 the VM compares exactly
+bool cmp_if_slow(int op, I a, double b);
+inline bool cmp_if(int op, I a, double b) {
+	if (__builtin_expect(a.b == nullptr && a.v <= ((i64)1 << 53) && a.v >= -((i64)1 << 53), 1)) {
+		double x = (double)a.v;
+		switch (op) { case 0: return x < b; case 1: return x <= b; case 2: return x > b; case 3: return x >= b; case 4: return x == b; default: return x != b; }
+	}
+	return cmp_if_slow(op, a, b);
+}
+inline bool cmp_fi(int op, double a, I b) {
+	static const int flip[6] = {2, 3, 0, 1, 4, 5};
+	return cmp_if(flip[op], b, a);
+}
+// `/`
+double divf(double a, double b, int line, int col);
+double divi(I a, I b, int line, int col);
+double fmodf_(double a, double b, int line, int col);
+I ffloor(double a, double b, int line, int col);	// float `//`
+I from_double(double d, int line, int col);			// int(float)
+inline I d2i(double d, int line, int col) {
+	if (d > -9.0e18 && d < 9.0e18) return I{(i64)d, nullptr};
+	return from_double(d, line, col);
+}
+inline double fadd_i(double a, I b) { return a + tof(b); }
+double powf_(double a, double b, int line, int col);
+double pow_if(I a, double b, int line, int col);
+
+// ---------------------------------------------------------------------------------------------------- output
+std::string fmt_f(double d);
+std::string fmt_i(I x);
+inline std::string fmt_i(i64 v) { return std::to_string(v); }
+inline std::string fmt_b(bool b) { return b ? "true" : "false"; }
+std::string fmt_li(const std::vector<i64> &v);
+std::string fmt_lf(const std::vector<double> &v);
+std::string fmt_lb(const std::vector<B8> &v);
+void out(const std::string &s);
+void out(const char *s, size_t n);
+inline void out_nl() { out("\n", 1); }
+inline void out_sp() { out(" ", 1); }
+
+// ---------------------------------------------------------------------------------------------------- strings
+std::string str_mul(const std::string &s, I n);
+inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
+std::string str_at(const std::string &s, I i, int line, int col);
+std::string str_slice(const std::string &s, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col);
+int str_cmp(const std::string &a, const std::string &b);
+bool str_has(const std::string &needle, const std::string &s);
+inline bool truthy(const std::string &s) { return !s.empty(); }
+inline bool truthy(i64 v) { return v != 0; }
+inline bool truthy(double v) { return v != 0.0; }
+inline bool truthy(bool v) { return v; }
+template <class T> inline bool truthy(const std::vector<T> &v) { return !v.empty(); }
+inline bool truthy(I a) { return itruthy(a); }
+
+// ---------------------------------------------------------------------------------------------------- lists
+inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negative counts from the end)
+	if (__builtin_expect(i < 0, 0)) i += (i64)n;
+	if (__builtin_expect((uint64_t)i >= (uint64_t)n, 0)) raise_index(line, col);
+	return (size_t)i;
+}
+size_t at_idx_big(I i, size_t n, int line, int col);
+template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
+template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
+template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
+	extern void check_rep(size_t, I);
+	check_rep(v.size(), n);
+	std::vector<T> r;
+	i64 k = n.v;
+	if (k > 0) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
+	return r;
+}
+template <class T> inline std::vector<T> list_cat(const std::vector<T> &a, const std::vector<T> &b) { std::vector<T> r(a); r.insert(r.end(), b.begin(), b.end()); return r; }
+template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
+template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col);
+void slice_bounds(size_t n, bool hasA, I a, bool hasB, I b, bool hasC, I c, std::vector<size_t> &idx, int line, int col);
+template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col) {
+	std::vector<size_t> idx;
+	slice_bounds(v.size(), hasA, a, hasB, b, hasC, c, idx, line, col);
+	std::vector<T> r;
+	r.reserve(idx.size());
+	for (size_t k : idx) r.push_back(v[k]);
+	return r;
+}
+// `range(a, b, step)` bounds as the VM checks them
+void range_check(i64 a, i64 b, i64 s, int line, int col);
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
+
+// ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)
+class V {
+public:
+	void *p = nullptr;
+	V();
+	V(const V &o);
+	V(V &&o) noexcept : p(o.p) { o.p = nullptr; }
+	V &operator=(const V &o);
+	~V();
+	static V i(i64 x);
+	static V I_(I x);
+	static V f(double x);
+	static V b(bool x);
+	static V s(const std::string &x);
+	static V li(const std::vector<i64> &x);
+	static V lf(const std::vector<double> &x);
+	static V lb(const std::vector<B8> &x);
+	static V none();
+	static V of(i64 x) { return i(x); }
+	static V of(I x) { return I_(x); }
+	static V of(double x) { return f(x); }
+	static V of(bool x) { return b(x); }
+	static V of(const std::string &x) { return s(x); }
+	static V of(const char *x) { return s(x); }
+	static V of(const std::vector<i64> &x) { return li(x); }
+	static V of(const std::vector<double> &x) { return lf(x); }
+	static V of(const std::vector<B8> &x) { return lb(x); }
+};
+I as_I(const V &v);
+inline i64 as_int(const V &v, int sink, const char *name, int line, int col) { return to_int(as_I(v), sink, name, line, col); }
+double as_f(const V &v);
+bool as_b(const V &v);
+std::string as_s(const V &v);
+std::vector<i64> as_li(const V &v);
+std::vector<double> as_lf(const V &v);
+std::vector<B8> as_lb(const V &v);
+// the VM's methods and functions, by name
+V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col);
+V call_func(const char *name, std::initializer_list<V> args, int line, int col);
+V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col);
+V get_mod(const char *mod, const char *name);
+V binop(int tok, const V &a, const V &b, int line, int col);
+void read_back(const V &v, std::string &dst);
+void read_back(const V &v, std::vector<i64> &dst);
+void read_back(const V &v, std::vector<double> &dst);
+void read_back(const V &v, std::vector<B8> &dst);
+template <class T> inline V mcall(T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
+	V r = V::of(recv);
+	V res = call_method(r, name, args, line, col);
+	read_back(r, recv);
+	return res;
+}
+template <class T> inline V mcall(const T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
+	V r = V::of(recv);
+	return call_method(r, name, args, line, col);
+}
+} // namespace ys
+#endif

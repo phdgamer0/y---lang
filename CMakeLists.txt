@@ -98,6 +98,8 @@ set(CORE_SOURCES
     src/strict_types.cpp
     src/strict_expr.cpp
     src/strict_calls.cpp
+    src/strict_rt.cpp
+    src/transpiler/strict_emit.cpp
     src/explain.cpp
     src/explain_text.cpp
     src/lexer.cpp
