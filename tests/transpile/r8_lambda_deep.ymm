@@ -1,0 +1,29 @@
+~ round 8: a lambda that calls itself through a variable, 9,000 levels (the lookup chain used to grow with every level)
+let fact = define lambda function(n): {
+   if n === 0: { return 0 }
+   return 1 + fact(n - 1)
+}
+let acc = define lambda function(n: int, total = 0): {
+   if n === 0: { return total }
+   return acc(n - 1, total + n)
+}
+let probe = define lambda function(n): {
+   if n === 0: { return 0 }
+   let local = n
+   return probe(n - 1) + local
+}
+define function main(): {
+   println(fact(9000))
+   println(acc(9000))
+   ~ inner calls do not see the locals of the outer call
+   println(probe(100))
+   define function evens(n): {
+      if n === 0: { return true }
+      return odds(n - 1)
+   }
+   define function odds(n): {
+      if n === 0: { return false }
+      return evens(n - 1)
+   }
+   println(evens(1000))
+}
