@@ -702,3 +702,30 @@ strict S3, enum types); their work is saved in their worktrees and they are resu
 Decision D52: resume them with a bounded finish (hunters: write up what they have and finish the item in hand;
 no new exploration) to stay inside the limit; fewer agents at once from now on. Why: five agents at once drove
 the load average to 97 and exhausted the limit in under two hours.
+
+## Enum names as types, switch jump table for enum members: merged (2026-11-29, `feature-transpiler`)
+Owner's request: every class its own type, `let c: Color = Color.RED` must work, and a `switch` over enum members
+must use the jump table. Checked first: class types were already distinct (`let c: Cat` rejects a `Dog`; only
+`object` accepts any instance). Enums were not usable as types, and `case Color.RED` took the compare chain.
+Merged `lang/enum-types`. `tests/run.sh`: 222 passed, 0 failed. Native check of `tests` by me: 410 pass; the two
+differing are open repros in `tests/transpile_todo/` (B8, and a function-local enum used as a type natively).
+Tried by hand: typed enum variable and parameter, `c = 7` raises `expected Color, got int() (7)`, the `.yb` of a
+switch over members contains `SWITCH_TABLE`.
+Rules: an enum name is a type wherever a class name is; a value fits when it is a member value of that enum or of
+its parent enums (hash lookup, rebuilt only when a class changes). Members stay untagged ints or strings, so the
+int `0` fits `Color` when `RED` is 0 (owner informed; no tag was added, since that would change `typeof`, equality
+and printing). In strict files `Color.RED` has the static type `Color`: an int or another enum's member is a
+compile-time error; an enum value converts implicitly to its int or str.
+Switch: table-eligible are int literals, folded constant expressions, `let const` ints and members of an enum
+defined earlier at the top level of the same file; everything else keeps the compare chain. `switch` compares
+with `===`. VM instructions for 2M iterations of a switch over members: 4 cases 6.54G -> 1.06G, 16 cases 23.2G ->
+1.12G, 64 cases 74.9G -> 1.15G (now equal to literals).
+VM bugs found and fixed on the way: an object target with `__identical__` went to `default` on the table path; a
+key range of exactly 255 or 256 crashed the VM (segfault); signed overflow in the range computation; a parameter
+or local named like a global `let const` was folded to the global's value (silent wrong result).
+Decision D53 (mine, owner may overrule): a derived enum's type accepts the parent's members, the parent type does
+not accept the child's new members (a child enum has more values, the reverse of classes); old `.ymc`/`.yb` files
+keep the old switch code until recompiled, no format bump.
+Open: natively a switch over enum members is still a compare chain with an attribute fetch per case, about 58
+times slower than literals; folding enum cases and a C++ `switch` go into the next transpiler round. `docs/book/`
+is not rebuilt for the new BOOK.md section 10.13.5. The enum and switch VM changes are not yet on `unified`.
