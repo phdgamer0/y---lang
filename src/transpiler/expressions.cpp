@@ -866,7 +866,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	case ExprType::GET: {
 		auto g = static_cast<GetExpr *>(e);
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
-		return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
+		return "__y_get_prop(" + op + ", __y_cv(" + transpileExpr(g->object) + "))"; // a local is read in place: the read is done before the call returns
 	}
 	case ExprType::OMIT_MARKER_EXPR:
 		return "Value::Omit()"; // an argument left out: the callee's default applies

@@ -1,0 +1,117 @@
+~ round 8: per-site caches for field reads / writes and method calls must see every change of the class or the object
+define class Base: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function who(): { return "base" }
+      define function twice(): { return self.who() + self.who() }
+      define function add(k): { self.n += k }
+      define function get(): { return self.n }
+      define function opt(a, b = 10): { return a + b }
+      define function typed(x: int): { return x * 2 }
+   #protected:
+      define function prot(): { return "prot" }
+   #private:
+      define function priv(): { return "priv" }
+}
+define class Kid: inherits Base: {
+   #public:
+      define function who(): { return "kid" }
+      define function callprot(): { return self.prot() }
+   #protected:
+   #private:
+}
+define class Typed: {
+   #public:
+      define function __construct__(): {
+         let self.t: int = 3
+         let const self.c = 5
+         let self.u: int | string = 1
+      }
+      define function put(v): { self.t = v }
+      define function setu(v): { self.u = v }
+      define function setc(v): { self.c = v }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+      define function bump(): { self.v += 1 }
+      define function read(): { return self.v }
+      define function readw(): { return self.w }
+   #protected:
+   #private:
+}
+
+define function call_who(o): { return o.who() }
+define function call_add(o, k): { o.add(k) }
+
+define function main(): {
+   ~ one site, objects of two classes in turn (subclass override)
+   let objs = [Base(), Kid(), Base(), Kid()]
+   for o in objs do: { println(call_who(o), o.twice()) }
+   for o in objs do: { call_add(o, 2) }
+   for o in objs do: { println(o.get()) }
+
+   ~ default / keyword / typed parameters through the same site
+   let b = Base()
+   for i in 0..3 do: { println(b.opt(i), b.opt(i, 1), b.opt(i, b = 5)) }
+   for i in 0..3 do: { try: { println(b.typed(i)) } catch TypeError as _e do: { println("type error") } }
+   try: { b.typed("s") } catch TypeError as _e do: { println("type error 2") }
+   try: { b.typed(1.5) } catch TypeError as _e do: { println("type error 3") }
+
+   ~ access checks from outside
+   let k = Kid()
+   println(k.callprot())
+   for i in 0..2 do: {
+      try: { println(k.priv()) } catch AccessError as _e do: { println("access priv") }
+      try: { println(k.prot()) } catch AccessError as _e do: { println("access prot") }
+   }
+
+   ~ a field with the name of a method hides it
+   let c = Base()
+   for i in 0..3 do: {
+      try: { println(c.who()) } catch TypeError as _e do: { println("not callable") }
+      if i === 0: { c.who = 5 }
+   }
+   println(c.who)
+
+   ~ field deleted, then read and written
+   let p = Plain()
+   for i in 0..4 do: {
+      try: {
+ p.bump()
+ println(p.read())
+ } catch Error as e do: { println("err", e.message) }
+      if i === 1: { delete p.v }
+      if i === 2: { p.v = 100 }
+   }
+   ~ field added at run time, read through a site that first failed
+   for i in 0..3 do: {
+      try: { println(p.readw()) } catch Error as _e do: { println("no w") }
+      if i === 0: { p.w = 7 }
+   }
+
+   ~ typed, const and locked fields through writes of one site
+   let t = Typed()
+   for v in [4, 5] do: { t.put(v) }
+   try: { t.put("x") } catch TypeError as _e do: { println("type error t") }
+   try: { t.put(2.5) } catch TypeError as _e do: { println("type error t2") }
+   println(t.t)
+   t.setu("a")
+   t.setu(3)
+   try: { t.setu(1.5) } catch TypeError as _e do: { println("type error u") }
+   println(t.u)
+   try: { t.setc(1) } catch ConstError as _e do: { println("const error") }
+   println(t.c)
+   try: { t.t = "no" } catch TypeError as _e do: { println("outside type error") }
+   println(t.t)
+   for i in 0..2 do: {
+      try: { t.c = i } catch ConstError as _e do: { println("const error outside") }
+   }
+
+   ~ a private field from outside, repeated
+   for i in 0..2 do: {
+      try: { println(b.n) } catch AccessError as _e do: { println("no access n") }
+   }
+}

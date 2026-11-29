@@ -444,7 +444,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
 				val = compoundCall(assign->op, "__y_get_prop(" + getOp + ", " + tmp + ")", val);
 			}
-			output += "    { Value " + tmp + " = __y_val(" + transpileExpr(g->object) + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
+			std::string objText = transpileExpr(g->object);
+			bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
+			output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
 		}
 		break;
 	}
