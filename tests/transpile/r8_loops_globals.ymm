@@ -1,0 +1,61 @@
+~ round 8: range loops over `a..b` and global lookups from functions that keep no locals in an Env
+define function uses_abs(x): { return abs(x) }
+define function uses_helper(x): { return helper(x) }
+define function helper(x): { return x + 1 }
+define function sum_to(n): {
+   let s = 0
+   for i in 0..n do: { s += i }
+   return s
+}
+define function sum_incl(a, b): {
+   let s = 0
+   for i in a...b do: { s += i }
+   return s
+}
+define function call_g(x): { return g(x) }
+let g = define lambda function(v): { return v + 1 }
+define function main(): {
+   for i in 0..3 do: {
+      println(call_g(i))
+      if i === 0: { g = define lambda function(v): { return v * 10 } }
+   }
+
+   for x in 0..5 do: { print(x, "") }
+   println("")
+   for x in 0...5 do: { print(x, "") }
+   println("")
+   for x in 10..0..-2 do: { print(x, "") }
+   println("")
+   for x in 0..1..0.25 do: { print(x, "") }
+   println("")
+   for x in 3..3 do: { print(x, "") }
+   println("empty")
+   for x in 3...3 do: { print(x, "") }
+   println("one")
+   for x in 4..0 do: { print(x, "") }
+   println("empty 2")
+   println(sum_to(10), sum_to(0), sum_incl(1, 10), sum_incl(3, 3))
+   for x in 0..6 do: {
+      if x === 2: { skip 2 }
+      print(x, "")
+   }
+   println("")
+   let n = 3
+   for x in 0..n do: {
+      for y in x..n do: { print(x * 10 + y, "") }
+   }
+   println("")
+   try: { for x in 0..4.5 do: { print(x, "") } } catch Error as e do: { println("err", e.message) }
+   println("")
+   for x in 0..2 do: {
+      let c = [x]
+      c.append(x)
+      println(c)
+   }
+
+   println(uses_abs(-3), uses_helper(1))
+   let abs = define lambda function(v): { return 100 }
+   println(uses_abs(-3))
+   delete abs
+   println(uses_abs(-3))
+}
