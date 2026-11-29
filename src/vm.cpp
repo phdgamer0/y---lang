@@ -1,4 +1,5 @@
 #include "ylang/vm.hpp"
+#include "ylang/strict_check.hpp"
 #include "ylang/diagnostics.hpp"
 #include "objects.hpp"
 #include "types.hpp"
@@ -1692,7 +1693,8 @@ void VM::run(Chunk &chunk) {
 									currentLoadingModule = info; // functions compiled now remember this module
 									try {
 										lexErrors.clear();
-										auto tokens = tokenize(info->source);
+										PragmaInfo pragma = scanPragma(info->source); // each file has its own mode
+										auto tokens = tokenize(pragma.cleaned);
 										Parser parser(tokens);
 										ByteCodeCompiler moduleCompiler(moduleChunk);
 										// the same strict parse as the main file: any lexer or syntax error stops the import
@@ -1700,6 +1702,8 @@ void VM::run(Chunk &chunk) {
 										while (!parser.isAtEnd())
 											if (Stmt *stmt = parser.parseStmtRecovering())
 												moduleStmts.push_back(stmt);
+										if (!pragma.errors.empty())
+											throw pragma.errors.front();
 										if (!lexErrors.empty()) {
 											LangError first = lexErrors.front();
 											lexErrors.clear();
@@ -1707,6 +1711,11 @@ void VM::run(Chunk &chunk) {
 										}
 										if (!parser.errors.empty())
 											throw parser.errors.front();
+										if (pragma.strict) { // the same checker as for the main file; a strict module that fails it is not loaded
+											auto strictErrors = strictCheck(moduleStmts);
+											if (!strictErrors.empty())
+												throw strictToError(strictErrors);
+										}
 										for (Stmt *stmt : moduleStmts)
 											moduleCompiler.compileStmt(stmt);
 										moduleCompiler.emitByte(OpCode::OP_NONE, 0, 0);

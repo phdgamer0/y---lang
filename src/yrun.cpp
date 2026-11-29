@@ -8,6 +8,7 @@
 #include "ylang/explain.hpp"
 #include "ylang/pystring.h"
 #include "ylang/serialization.hpp"
+#include "ylang/strict_check.hpp"
 #include "ylang/transpiler.hpp"
 #include "ylang/vm.hpp"
 #include <cerrno>
@@ -216,14 +217,15 @@ static int fixCommand(const std::string &path, bool dryRun) {
 	int applied = 0, syntaxErrors = 0;
 	for (int round = 0; round < 20; round++) {
 		lexErrors.clear();
-		auto tokens = tokenize(code);
+		PragmaInfo pragma = scanPragma(code);
+		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
 		while (!parser.isAtEnd())
 			if (Stmt *st = parser.parseStmtRecovering())
 				program.push_back(st);
-		std::vector<Diagnostic> diags;
+		std::vector<Diagnostic> diags = pragmaDiagnostics(pragma.errors);
 		for (const auto &e : lexErrors)
 			diags.push_back(toDiagnostic(e, false));
 		for (const auto &e : parser.errors)
@@ -235,6 +237,9 @@ static int fixCommand(const std::string &path, bool dryRun) {
 			for (auto &kv : interp.env->vars)
 				known.push_back(kv.first);
 			diags = lintProgram(program, known);
+			if (pragma.strict)
+				for (auto &d : strictCheck(program))
+					diags.push_back(std::move(d)); // their fixes (`=` to `:=`) are applied like the lints'
 		}
 		std::vector<std::string> lines;
 		for (size_t start = 0; start <= code.size();) {
@@ -451,7 +456,8 @@ int main(int argc, char *argv[]) {
 		code = ss.str();
 		diagSourceText = code;
 		lexErrors.clear();
-		auto tokens = tokenize(code);
+		PragmaInfo pragma = scanPragma(code); // `#mode=strict` at the head of the file; the line is blanked for the lexer
+		auto tokens = tokenize(pragma.cleaned);
 		Parser parser(tokens);
 		vector<Stmt *> program;
 		ASTCleaner cleanup_guard{program};
@@ -460,7 +466,7 @@ int main(int argc, char *argv[]) {
 				program.push_back(st);
 		}
 		// every problem in the file at once: lexer and syntax errors, then (if it parsed) lints
-		std::vector<Diagnostic> diags;
+		std::vector<Diagnostic> diags = pragmaDiagnostics(pragma.errors);
 		for (const auto &e : lexErrors)
 			diags.push_back(toDiagnostic(e, false));
 		for (const auto &e : parser.errors)
@@ -496,6 +502,16 @@ int main(int argc, char *argv[]) {
 		if (!parsed) {
 			report(true);
 			return 1;
+		}
+		// the one strict-mode checker, before anything is compiled, so ymm, -c, -c -h, --emit-cpp and -t refuse the same files the same way
+		if (pragma.strict) {
+			auto strictErrors = strictCheck(program);
+			if (!strictErrors.empty()) {
+				for (auto &d : strictErrors)
+					diags.push_back(std::move(d));
+				report(true);
+				return 1;
+			}
 		}
 		int useVM;
 #ifdef VM_DEBUG_MODE
@@ -676,6 +692,7 @@ int main(int argc, char *argv[]) {
 			from.path = std::filesystem::absolute(p).string();
 			from.size = code.size();
 			from.hash = hashSource(code);
+			from.strict = pragma.strict; // checked now; running the compiled file does not check again
 			if (humanReadable)
 				saveAssembly(&chunk, buf, &from);
 			else

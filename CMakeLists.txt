@@ -93,6 +93,7 @@ set(CORE_SOURCES
     src/diagnostics.cpp
     src/reflection.cpp
     src/linter.cpp
+    src/strict_check.cpp
     src/explain.cpp
     src/explain_text.cpp
     src/lexer.cpp

@@ -4,6 +4,221 @@
 // Long texts for `ymm explain <code|name>`: one entry per error type and per lint.
 const char *explainText(const std::string &kind) {
 	static const std::unordered_map<std::string, const char *> texts = {
+		{"untyped-declaration", R"TXT(In a file that starts with #mode=strict every variable has one type, known before the
+program runs. A plain `let x = value` leaves the type open (the variable may later hold
+anything), so strict mode refuses it. Write the type, or ask for the type of the value
+with `:=`. The loop variable of a `for`, comprehension variables, `catch ... as e` and
+`let a, b = pair` (unpacking) have no place for a type and are not checked.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let n = 5
+        println(n)
+    }
+
+ymm says: variable 'n' has no type
+
+How to fix:
+`ymm fix file.ymm` rewrites `=` to `:=`. You can also write the type yourself:
+    let n := 5
+    let n: int = 5
+    let items: list[int] = []
+`:=` fixes the type to the type of the value, so `n = "five"` later is a TypeError. A
+variable with no value needs a written type: `let r: int | None = None`.
+)TXT"},
+		{"untyped-field", R"TXT(A strict file declares every field of a class with a type: `let self.x: int = 0` or
+`let self.x := 0`. A field written `let self.x = 0` has no fixed type.
+
+Example:
+    #mode=strict
+    define class P: {
+        #public:
+            let self.x = 0
+        #private:
+        #protected:
+    }
+
+ymm says: field 'self.x' has no type
+
+How to fix:
+`ymm fix file.ymm` rewrites `=` to `:=`, or write `let self.x: int = 0`.
+)TXT"},
+		{"untyped-global", R"TXT(A top-level `let` of a strict file needs a type, like any other variable: write
+`let limit := 10` or `let limit: int = 10`. `let const limit := 10` and
+`let const limit: int = 10` are the constant forms.
+
+Example:
+    #mode=strict
+    let limit = 10
+
+ymm says: global 'limit' has no type
+
+How to fix:
+`ymm fix file.ymm` rewrites `=` to `:=`.
+)TXT"},
+		{"untyped-parameter", R"TXT(Every parameter of a function, method or lambda in a strict file has a written type,
+`*rest` and `**opts` included. The type is what lets the compiler know every call target
+and every value without running the program.
+
+Example:
+    #mode=strict
+    define function add(a, b: int) -> int: { return a + b }
+
+ymm says: parameter 'a' of 'add' has no type
+
+How to fix:
+Write the type after the name: `a: int`. A default value goes after the type:
+`step: int = 1`. A lambda is written `define lambda function(a: int) -> int: { ... }`.
+`function` and `lambda` are accepted as types (a function type with a signature does not
+exist yet).
+)TXT"},
+		{"missing-return-type", R"TXT(Every function, method and lambda of a strict file says what it returns. A function that
+returns nothing is written `-> None`. A constructor is written `-> object` (or
+`-> ClassName`): the VM refuses `-> None` on `__construct__`, because a constructor gives
+back the new object.
+
+Example:
+    #mode=strict
+    define function hello(): { println("hi") }
+
+ymm says: 'hello' has no return type
+
+How to fix:
+    define function hello() -> None: { println("hi") }
+    define function double(n: int) -> int: { return n * 2 }
+)TXT"},
+		{"notype-written", R"TXT(`NoType` is the type of "any value". A strict file has no `any`: every variable,
+parameter and result has a real type. `NoType` written as a type (`x: NoType`,
+`-> NoType`, `list[NoType]`) is refused.
+
+Example:
+    #mode=strict
+    define function show(x: NoType) -> None: { println(x) }
+
+ymm says: the type of parameter 'x' of 'show' is written as NoType
+
+How to fix:
+Write the real type (`int`, `str`, a class name, a union such as `int | str`).
+)TXT"},
+		{"bare-collection-type", R"TXT(A strict file gives the element types of every collection type. `list`, `set`, `dict`,
+`tuple` and `vector` without `[...]` do not say what they hold. The typed forms already
+exist: `list[int]`, `set[str]`, `dict[str, int]`, `tuple[int, str]`, `vector[float]`
+(`list()[int()]` is the same thing written the long way).
+
+Example:
+    #mode=strict
+    define function total(xs: list) -> int: { return 0 }
+
+ymm says: the type of parameter 'xs' of 'total' is a bare 'list'
+
+How to fix:
+    define function total(xs: list[int]) -> int: { return 0 }
+)TXT"},
+		{"field-outside-constructor", R"TXT(`let self.x` adds a field to the object that runs it. In a strict file the fields of a
+class are fixed: they are declared in the class body or in `__construct__`. A `let self.x`
+in any other method would add a field while the program runs.
+
+Example:
+    #mode=strict
+    define class C: {
+        #public:
+            define function grow() -> None: { let self.size: int = 1 }
+        #private:
+        #protected:
+    }
+
+ymm says: 'let self.size' adds a field outside the class body and the constructor
+
+How to fix:
+Declare it in the class body (`let self.size: int = 0`) and assign it in the method
+(`self.size = 1`).
+)TXT"},
+		{"undeclared-field-assignment", R"TXT(`obj.name = value` on an object that has no field `name` adds one (it works in y--).
+A strict class has a fixed set of fields. The check is syntactic: it fires on `self.name`
+inside the class, and on a variable declared in the same function as `let p := C(...)`
+or `let p: C`, when `C`, its parents (all defined in the same file) and its subclasses
+declare no such field. When that cannot be decided without types, the check is silent.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let p := Point(1, 2)
+        p.z = 3
+    }
+
+ymm says: class 'Point' does not declare a field 'z': this assignment would add one
+
+How to fix:
+Declare the field in the class: `let self.z: int = 0`.
+)TXT"},
+		{"method-assignment", R"TXT(`obj.method = value` replaces a method on that one object (it works in y--, the other
+instances keep the old method). A strict class has fixed methods. The check is syntactic,
+like undeclared-field-assignment.
+
+How to fix:
+Do not assign to a method name. Keep a function in a field of its own if you need a
+changeable behaviour.
+)TXT"},
+		{"delete-variable", R"TXT(`delete x` on a plain variable leaves the name alive with no value. A strict variable
+always has its type. `delete xs[i]` and `delete d[k]` (removing an element) stay allowed.
+A variable declared with a union that includes None (`let x: int | None = 1`) may be
+deleted: that is how a value is dropped.
+
+Example:
+    #mode=strict
+    define function main() -> None: {
+        let x := 1
+        delete x
+    }
+
+ymm says: 'delete x' leaves the name with no value
+
+How to fix:
+Declare `let x: int | None = 1` and write `x = None`, or leave the variable alone.
+)TXT"},
+		{"delete-field", R"TXT(`delete obj.field` removes a field from one object. The fields of a strict class are
+fixed.
+
+How to fix:
+Assign a neutral value, or declare the field `T | None` and assign None.
+)TXT"},
+		{"cpp-compile", R"TXT(`cppCompile` builds C++ code while the program runs and returns a value whose type depends
+on its arguments. A strict file knows the type of everything beforehand, so it cannot use it.
+
+How to fix:
+Put the call in a file without `#mode=strict` and import that file. (A typed foreign
+function is planned as a later stage of strict mode.)
+)TXT"},
+		{"unknown-mode", R"TXT(The first line of a file may be `#mode=strict` or `#mode=dynamic` (the default). Anything
+else after `mode=` is an error, as is a `#mode` line with no `=`.
+
+Example:
+    #mode=fast
+
+ymm says: unknown mode 'fast'
+
+How to fix:
+Write `#mode=strict` or remove the line.
+)TXT"},
+		{"duplicate-mode-pragma", R"TXT(A file has one mode. A second `#mode=...` line (even after comments) is an error.
+
+How to fix:
+Remove one of the lines.
+)TXT"},
+		{"misplaced-mode-pragma", R"TXT(`#mode=strict` must come before any code. Only a shebang line (`#!...`), blank lines and
+comments (`~ ...` and backtick blocks) may come before it. It is not accepted in the middle
+of a file, inside a class, or in the interactive shell.
+
+Example:
+    define function main() -> None: { }
+    #mode=strict
+
+ymm says: '#mode' must come before any code
+
+How to fix:
+Move the line to the top of the file.
+)TXT"},
 		{"Error", R"TXT(Error is the root of every error type. A program or the interpreter raises an error,
 execution leaves the current function, and if nothing catches it the program ends with
 'Program crashed' and exit status 1. Your own error types are classes that inherit
