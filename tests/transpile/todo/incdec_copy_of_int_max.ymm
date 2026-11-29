@@ -1,0 +1,7 @@
+~ VM prints 9223372036854775808 (a++ grows into a BigInt); native dies with TypeError 'Cannot change type of locked variable': a is inferred as long long because its init is a variable, not a literal >= 4e18
+define function main(): {
+   let M = 9223372036854775807
+   let a = M
+   a++
+   println(a)
+}

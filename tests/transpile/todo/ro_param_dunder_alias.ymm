@@ -1,0 +1,22 @@
+~ VM prints '5 99 / 5 98 / 5 97'; native prints '99 99 / 98 98 / 97 97': read-only param is not copied, but an element's __plus__/__to_bool__/__count__ writes the caller's list
+let G = []
+define class Ev: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+      define function __plus__(o): { G[1] = 99 return 0 }
+      define function __to_bool__(): { G[1] = 98 return true }
+      define function __count__(): { G[1] = 97 return 0 }
+   #private:
+   #protected:
+}
+define function viaPlus(p): { let a = p[0] + 1 return p[1] }
+define function viaBool(p): { if p[0]: { return p[1] } return 0 }
+define function viaCount(p): { let n = length(p[0]) return p[1] }
+define function main(): {
+   G = [Ev(), 5]
+   println(viaPlus(G), G[1])
+   G = [Ev(), 5]
+   println(viaBool(G), G[1])
+   G = [Ev(), 5]
+   println(viaCount(G), G[1])
+}

@@ -1,0 +1,19 @@
+~ VM prints "true 199858", native prints "true 149610": the cycle collector runs on a different schedule, so how many destructors of unreachable cycles have run at a given point differs (__y_gc_threshold)
+let freed = [0]
+define class N: {
+   #public:
+      define function __construct__(): { let self.other = None }
+      define function __destruct__(): { freed[0] += 1 }
+   #private:
+   #protected:
+}
+define function mk(): { let a = N() let b = N() a.other = b b.other = a return 1 }
+define function main(): {
+   for i in 0..120000 do: { mk() }
+   println(freed[0] > 0, freed[0])
+   let keep = []
+   for i in 0..60000 do: { let x = N() x.other = x keep.append(x) }
+   println(freed[0])
+   keep = []
+   println(freed[0] > 100000)
+}
