@@ -765,3 +765,37 @@ Decision D54: round 13 (`tp13/hunt-fixes`) fixes the 17 differences, evaluation 
 leaves code without later side effects unchanged. The speed items of the hunt follow in their own round after
 strict stage S3 is merged, because S3 changes which programs take the old backend. The VM `throw` prototype and
 the open VM items (stack size, nested function scope) wait for the owner.
+
+## Strict mode stage S3: native backend, merged (2026-11-29, `feature-transpiler`)
+Merged `strict/s3`. `tests/run.sh`: 227 passed, 0 failed; `tests/strict/run.sh`: 123 passed (63 native tests, each
+asserted to go through the new backend and to match the VM). Old transpiler files untouched; `ymm --emit-cpp` of 389
+non-strict programs is byte-identical to before.
+What exists: `src/transpiler/strict_emit.cpp` (new emitter), `include/ylang/strict_rt.hpp` (runtime header without
+any VM include), `src/strict_rt.cpp` (slow paths in the library). A strict file whose every construct is in the
+subset takes the new backend; any other strict file takes the old backend unchanged (`--strict-report` names the
+first unsupported construct). Subset: typed functions with direct calls, defaults, named arguments, overloads;
+`int`, `float`, `bool`, `str`, `list[int|float|bool]`; `if`/`while`/`for` over ranges, lists, strings;
+`try`/`catch`/`finally`/`throw` with built-in errors; f-strings; `Math`; string and list methods through a bridge
+into the VM's own methods. Int overflow: an expression that can overflow carries a small struct (64-bit value or
+BigInt box); the overflow path runs the VM's own operator, so results are the VM's, including `(a * b) // c`.
+Speed (agent's table, best of 5, instructions in millions; machine loaded, so instructions are the reliable
+column): VM / old backend / new backend / hand-written C++: nested_loops 4,776 / 1,156 / 73 / 67; prime_sieve
+2,621 / 3,029 / 47 / 15; list_build_sum 4,157 / 5,003 / 35 / 16; float_kernel 71,675 / 68,435 / 454 / 192;
+string_build 777 / 997 / 57 / 18; fib(35) 17,212 / 1,513 / 691 / 221; collatz 35,591 / 397 / 437 / 164; loop_sum
+12,072 / 515 / 574 / 424; while_loop 12,326 / 159 / 164 / 184; float_loop 2,982 / 25 / 24 / 24. In wall time the
+new backend is within 2 times of hand-written C++ on all but `fib` (2.27 times). Confirmed by my own run for the
+rows I captured (prime_sieve 47 Mi, string_build 57 Mi, while_loop 164 Mi).
+Compile time per program, measured by me on a quieter machine: old backend 4.4 to 5.8 s at -O0 and 6.6 to 9.2 s at
+-O3; new backend 0.44 to 0.57 s and 0.45 to 0.61 s. About 10 times less.
+Proof run by the agent: about 2,000 fuzzed programs (10 differences found and fixed), -O0 against -O3 on 73
+programs equal, AddressSanitizer and UBSan on 254 runs clean. One known difference left: `BigInt * float` whose
+product leaves the double range (VM gives an exact BigInt, native `-inf`).
+Coverage: 2 of the 29 existing strict programs go native; the others fall back on classes (7), `list[str]` or
+unions (4), `bigint` (3), lambdas (2), user imports (2), comprehensions (2), lists of lists, `int | None`, slices.
+Facts learned that correct the design document: lists and strings are VALUES in the VM (`let b = a` copies; only
+`@` shares), and string methods mutate in place by default. Gaps in S2's types: int products typed `int` although
+the VM may hold a BigInt; string methods not marked as mutating; an int stored into a `:=` float variable
+accepted.
+Decision D55: stage S4 takes, in this order, `list[str]` and lists of lists, classes with typed fields and
+methods, comprehensions and list slices, `T | None`, and corrects the three S2 gaps first. Why this order: it is
+the order of fallback causes weighted by how common the construct is in the ported programs.
