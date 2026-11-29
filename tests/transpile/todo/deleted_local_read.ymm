@@ -1,0 +1,7 @@
+~ VM prints 'None'; native prints 'NoType': reading a deleted local gives a NoType value that the VM turns into None on return and the native function returns as is
+define function f(): { let loc = 1 delete loc return loc }
+define function main(): {
+   println(f())
+   let v = f()
+   println(v, string(v))
+}
