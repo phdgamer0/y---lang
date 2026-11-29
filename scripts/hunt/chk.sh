@@ -14,5 +14,5 @@ if [ -f "$src" ] && [[ "$src" == *.bundle ]]; then
     src="$dir"
 fi
 json="$HUNT/json/$(basename "$src").json"
-python3 scripts/transpile_check.py --ymm build/release/ymm -j 3 --json "$json" "$@" "$src" | tail -3
+python3 scripts/transpile_check.py --ymm build/release/ymm -j ${J:-3} --json "$json" "$@" "$src" | tail -3
 python3 "$(dirname "$0")/show.py" "$json"
