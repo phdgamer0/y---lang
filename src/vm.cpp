@@ -615,7 +615,9 @@ void VM::run(Chunk &chunk) {
 				.help("define " + string(op) + " (or __r_" + string(op.substr(2)) + " for the right-hand side) in class '" + static_cast<InstanceObject *>(obj.ref.get())->klass->name + "'");
 		}
 	};
-	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, int line, int col) -> bool {
+	// (line/col are passed as they are, LazyPos or int: turning a LazyPos into a number reads the chunk's line table, which
+	// every generic operator did before it even knew whether an object was involved)
+	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, const auto &line, const auto &col) -> bool {
 		if (a.type != ValueType::INSTANCE && b.type != ValueType::INSTANCE)
 			return false;
 		if (binaryDunderSlow(a, b, leftOp, rightOp, line, col))
@@ -691,7 +693,7 @@ void VM::run(Chunk &chunk) {
 		}
 		return false;
 	};
-	auto invokeUnaryDunder = [&](const Value &a, const auto &opName, int line, int col) -> bool {
+	auto invokeUnaryDunder = [&](const Value &a, const auto &opName, const auto &line, const auto &col) -> bool {
 		if (a.type != ValueType::INSTANCE)
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
