@@ -1,0 +1,59 @@
+` Round 12: return types that are classes or parametrized types, on methods and on function values (the VM's binding run must not reject them). `
+
+define class L: {
+   #public:
+      define function __construct__(): {
+         let self.n: int = 0
+      }
+      define function me() -> L: { return self }
+      define function mk() -> L: { return L() }
+      define function bump(v: int) -> L: {
+         self.n += v
+         return self
+      }
+      define function bad() -> L: { return 5 }
+      define function none() -> L: { }
+      define function maybe(flag: bool) -> L | None: {
+         if flag: { return self }
+         return None
+      }
+      define function nums() -> list[int]: { return [1, 2, 3] }
+      define function badnums() -> list[int]: { return ["a"] }
+   #protected:
+   #private:
+}
+
+define function make() -> L: { return L() }
+define function lst() -> list[int]: { return [4, 5] }
+define function badlst() -> list[int]: { return [1.5, "x"] }
+define function opt(n: int) -> int | None: {
+   if n > 0: { return n }
+   return None
+}
+define function down(n: int) -> list[int]: {
+   if n === 0: { return [] }
+   let f = down
+   let rest = f(n - 1)
+   rest.append(n)
+   return rest
+}
+
+define function main(): {
+   let x: L = L()
+   println(x.me().n, x.mk().n, x.bump(2).bump(3).n)
+   let y = x.me()
+   println(y.n)
+   println(x.maybe(true).n, x.maybe(false))
+   println(x.nums())
+   try: { x.bad() } catch TypeError as e do: { println(e.message) }
+   try: { x.none() } catch TypeError as e do: { println(e.message) }
+   try: { x.badnums() } catch TypeError as e do: { println(e.message) }
+
+   let f = make
+   let g = lst
+   let h = opt
+   println(f().n, g(), h(3), h(0))
+   let b = badlst
+   try: { b() } catch TypeError as e do: { println(e.message) }
+   println(down(4))
+}

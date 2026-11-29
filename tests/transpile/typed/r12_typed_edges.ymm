@@ -1,0 +1,84 @@
+` Typed edge cases: numeric mixing, type errors, defaults, keywords, nested functions, lambdas, blocks, typed collections. `
+
+define function avg(xs: list[float]) -> float: {
+   let total: float = 0.0
+   for x in xs do: { total += x }
+   return total / length(xs)
+}
+
+define function scale(x: float, by: float = 2.0) -> float: { return x * by }
+define function half(n: int) -> float: { return n / 2 }
+define function idiv(n: int, d: int = 3) -> int: { return n // d }
+define function tag(s: str, times: int = 2, sep: str = "-") -> str: { return [s for i in range(times)].join(sep) }
+define function flip(b: bool) -> bool: { return not b }
+define function total(*nums: int) -> int: {
+   let t: int = 0
+   for n in nums do: { t += n }
+   return t
+}
+
+define function outer(n: int) -> int: {
+   define function twice(k: int) -> int: { return k * 2 }
+   define function plus(k: int) -> int: { return twice(k) + 1 }
+   let f = define lambda function(z: int) -> int: { return plus(z) * 10 }
+   return f(n)
+}
+
+define function main() -> None: {
+   println(avg([1.0, 2.0, 4.5]))
+   println(scale(3.0), scale(3.0, 0.5), scale(by = 4.0, x = 1.5))
+   println(half(7), idiv(10), idiv(10, 4), tag("ab"), tag("ab", 3, "+"), flip(true))
+   println(total(), total(1, 2, 3))
+   println(outer(4))
+
+   let f: float = 1
+   let g: float = 2 + 3
+   println(f, g, f + g, typeof(f))
+   let i: int = 7
+   let r: float = i / 2
+   println(r, i // 2, i % 3, -i, i ** 2)
+
+   let s: str = "abc"
+   let n: int = 1
+   println(s[n], s[-1], s + string(n), s * 2, length(s))
+   let b: bool = true
+   println(b and not false, b or false, !b)
+
+   let big: int = 9223372036854775807
+   try: { big += 1 } catch TypeError as e do: { println("bigint:", e.message) }
+   try: { i = "text" } catch TypeError as _e do: { println("type error") }
+   try: { s = 5 } catch TypeError as _e do: { println("type error 2") }
+   println(i, s)
+
+   let xs: list[int] = [3, 1, 2]
+   let ys: list[int] = $xs
+   ys.append(9)
+   xs.sort()
+   println(xs, ys, xs[0] + ys[3])
+   let m: dict[str, list[int]] = {"a": [1], "b": [2, 3]}
+   let key: str = "b"
+   m[key].append(4)
+   println(m[key], length(m[key]), key is in m)
+   let t: tuple = (1, "two", 3.0)
+   let idx: int = 1
+   println(t[idx], t[0] + t[2])
+   let ss: set[int] = {1, 2, 3}
+   ss.add(3)
+   println(length(ss), 2 is in ss)
+
+   for k in 0..3 do: {
+      let sq: int = k * k
+      let label: str = f"{k}^2={sq}"
+      if sq > 0: { let extra: float = sq / 2 println(label, extra) } else: { println(label) }
+   }
+   let counter: int = 0
+   while counter < 3 do: {
+      let step: int = counter + 1
+      counter = step
+   }
+   println(counter)
+   let maybe: int | None = None
+   println(maybe is None)
+   maybe = 5
+   println(maybe + 1)
+}

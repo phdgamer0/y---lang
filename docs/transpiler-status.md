@@ -192,3 +192,6 @@ header in `include/ylang` or the flags change.
 `cpp_error`, `runtime_diff`, `native_crash`, `timeout`, `vm_skip` or `by_nature`. `tests/transpile/*.ymm` has no
 expected files: it compares with the live VM. `tests/transpile/rev_*.ymm` are the regression programs of the review
 round (declared types per scope, named-argument order, hostile names and text, exceptions through native frames).
+
+Round 12 (`transpiler-log-round12.md`): a typed `str` variable or parameter as an index (`d[k]`, `d[k] += 1`, `d[k1][k2]`) compiles; lambdas and nested functions (also inside methods) see
+sibling nested functions by name; class and collection return types (`-> L`, `-> list[int]`) work on methods and function values; 11 typed programs in `tests/transpile/typed/`.

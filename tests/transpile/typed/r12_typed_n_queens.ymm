@@ -1,0 +1,44 @@
+` Typed copy of example programs/n_queens.ymm (reference parameters with types). `
+
+define function is_safe(queens: list[int], row: int, col: int) -> bool: {
+   for r in 0..row do: {
+      let c: int = queens[r]
+      if c === col or abs(c - col) === row - r: { return false }
+   }
+   return true
+}
+
+define function solve(n: int, @queens: list[int], @first: list[int]) -> int: {
+   let row: int = length(queens)
+   if row === n: {
+      if length(first) === 0: { first.extend(queens) }
+      return 1
+   }
+   let count: int = 0
+   for col in 0..n do: {
+      if is_safe(queens, row, col): {
+         queens.append(col)
+         count += solve(n, queens, first)
+         queens.pop()
+      }
+   }
+   return count
+}
+
+define function draw(n: int, queens: list[int]): {
+   for r in 0..n do: {
+      let line: str = ""
+      for c in 0..n do: { line += "Q " if queens[r] === c else ". " }
+      println(line)
+   }
+}
+
+define function main(): {
+   for n in 1...8 do: {
+      let first: list[int] = []
+      let placed: list[int] = []
+      let total: int = solve(n, @placed, @first)
+      println(f"{n} queens: {total} solutions")
+      if n === 6: { draw(n, first) }
+   }
+}

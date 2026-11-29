@@ -99,6 +99,10 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	funcDepth++;
 	methodDepth = funcDepth;
 	classOwner = "&__cls_" + className;
+	const bool oldInTop = inTopFunc, oldNestedUsed = nestedEnvUsed, oldSharedLam = inSharedLam;
+	inTopFunc = true; // nested functions of a method share one Env, like those of a function
+	nestedEnvUsed = false;
+	inSharedLam = false;
 	nativeScopes.push_back({});
 	constScopes.push_back({});
 
@@ -152,6 +156,16 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	} else {
 		output += "    return Value::NoType();\n";
 	}
+	for (auto [mark, shared] : {std::pair<char, const char *>{'\x02', "_nenv"}, {'\x03', "__lam_env"}}) {
+		const std::string repl = nestedEnvUsed ? shared : "__y_fresh_env()";
+		for (size_t at = output.find(mark); at != std::string::npos; at = output.find(mark, at + repl.size()))
+			output.replace(at, 1, repl);
+	}
+	if (nestedEnvUsed)
+		output = "    auto _nenv = __y_fresh_env();\n    auto _topenv = current_env;\n" + output;
+	nestedEnvUsed = oldNestedUsed;
+	inTopFunc = oldInTop;
+	inSharedLam = oldSharedLam;
 	std::string bodyText;
 	for (size_t pos = 0; pos < output.size();) {
 		size_t end = output.find('\n', pos);

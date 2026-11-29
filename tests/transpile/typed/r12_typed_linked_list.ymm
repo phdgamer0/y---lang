@@ -1,0 +1,101 @@
+` Typed copy of example programs/linked_list.ymm: fields, parameters, returns and locals typed (Node | None for links). `
+
+define class Node: {
+   #public:
+      define function __construct__(value: int): {
+         let self.value: int = value
+         let self.next: Node | None = None
+      }
+   #protected:
+   #private:
+}
+
+define class LinkedList: {
+   #public:
+      define function __construct__(): {
+         let self.head: Node | None = None
+         let self.size: int = 0
+      }
+
+      define function prepend(value: int) -> LinkedList: {
+         let node: Node = Node(value)
+         node.next = self.head
+         self.head = node
+         self.size += 1
+         return self
+      }
+
+      define function append(value: int) -> LinkedList: {
+         let node: Node = Node(value)
+         if self.head is None: { self.head = node }
+         else: {
+            let cur: Node = self.head
+            while cur.next is not None do: { cur = cur.next }
+            cur.next = node
+         }
+         self.size += 1
+         return self
+      }
+
+      define function remove(value: int) -> bool: {
+         if self.head is None: { return false }
+         if self.head.value === value: {
+            self.head = self.head.next
+            self.size -= 1
+            return true
+         }
+         let cur: Node = self.head
+         while cur.next is not None do: {
+            if cur.next.value === value: {
+               cur.next = cur.next.next
+               self.size -= 1
+               return true
+            }
+            cur = cur.next
+         }
+         return false
+      }
+
+      define function reverse() -> LinkedList: {
+         let prev: Node | None = None
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            let following: Node | None = cur.next
+            cur.next = prev
+            prev = cur
+            cur = following
+         }
+         self.head = prev
+         return self
+      }
+
+      define function __traverse__() -> list[int]: {
+         let out: list[int] = []
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            out.append(cur.value)
+            cur = cur.next
+         }
+         return out
+      }
+
+      define function __display__() -> str: { return self.__traverse__().join(" -> ") }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let xs: LinkedList = LinkedList()
+   xs.append(2).append(3).append(4).prepend(1)
+   println(xs, "| size", xs.size)
+
+   println("remove 3:", xs.remove(3), "| remove 9:", xs.remove(9))
+   println(xs, "| size", xs.size)
+
+   xs.reverse()
+   println(list(xs))
+
+   let total: int = 0
+   for v in xs do: { total += v }
+   println("sum:", total, "| contains 4:", 4 is in list(xs))
+}

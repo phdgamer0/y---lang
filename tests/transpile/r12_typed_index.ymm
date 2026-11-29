@@ -1,0 +1,104 @@
+` Round 12: indexing with typed variables (dict, list, string, tuple keys) must match the VM. `
+
+define function bump(d, k: str): {
+   d[k] += 1
+   return d[k]
+}
+
+define function ops(d, k: str, k2: str): {
+   d[k] = 1
+   d[k] += 4
+   println(d[k], k is in d, k2 is in d)
+   d[k2] = {}
+   d[k2][k] = 7
+   d[k2][k] += 1
+   println(d[k2][k], d[k2])
+   delete d[k2][k]
+   delete d[k]
+   println(d)
+}
+
+define function pick(xs, i: int): {
+   return xs[i]
+}
+
+define function main(): {
+   let d = {"a": 1, "b": 2}
+   let key: str = "a"
+   println(d[key])
+   d[key] = 5
+   d[key] += 1
+   println(d[key])
+   println(bump(d, "b"))
+   println(key is in d)
+   ops({}, "p", "q")
+   let missing: str = "zz"
+   println(missing is in d)
+   delete d[key]
+   println(key is in d)
+   println(length(d))
+
+   let nest = {"x": {"p": 1, "q": 2}}
+   let k1: str = "x"
+   let k2: str = "q"
+   println(nest[k1][k2])
+   nest[k1][k2] = 9
+   nest[k1][k2] += 1
+   println(nest[k1][k2])
+
+   let di = {1: "one", 2: "two"}
+   let n: int = 2
+   println(di[n])
+   di[n] = "TWO"
+   println(di[n])
+   println(n is in di)
+   let df = {1.5: "x", 2.5: "y"}
+   let f: float = 2.5
+   println(df[f])
+   let db = {true: "yes", false: "no"}
+   let b: bool = false
+   println(db[b])
+   db[b] = "NO"
+   println(db[b])
+
+   let words: list[str] = ["a", "b", "a", "c"]
+   let counts = {}
+   for w in words do: {
+      if w is in counts: { counts[w] += 1 } else: { counts[w] = 1 }
+   }
+   println(counts["a"])
+   println(counts["c"])
+
+   let groups = {1: [10, 20], 2: [30]}
+   let gi: int = 1
+   println(groups[gi][1])
+   groups[gi][0] = 11
+   println(groups[gi])
+   groups[2].append(31)
+   println(groups[n])
+
+   let xs = [5, 6, 7]
+   let i: int = 1
+   println(xs[i])
+   xs[i] = 60
+   xs[i] += 1
+   println(xs)
+   println(pick(xs, 2))
+   println(xs[-1])
+   let neg: int = -1
+   println(xs[neg])
+
+   let s = "hello"
+   println(s[i])
+   let j: int = 4
+   println(s[j])
+
+   let t: tuple = (1, 2)
+   let td = {(1, 2): "pair"}
+   println(td[t])
+   td[t] = "PAIR"
+   println(td[t])
+   println(t is in td)
+   let ik: int = 0
+   println(t[ik])
+}

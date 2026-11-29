@@ -1,0 +1,45 @@
+` Typed copy of example programs/base_conversion.ymm. `
+
+import Math
+
+let const DIGITS: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+define function to_base(n: int, base: int) -> str: {
+   if n === 0: { return "0" }
+   let negative: bool = n < 0
+   let rest: int = abs(n)
+   let out: str = ""
+   while rest > 0 do: {
+      out = DIGITS[rest % base] + out
+      rest = rest // base
+   }
+   return "-" + out if negative else out
+}
+
+define function from_base(text: str, base: int) -> int: {
+   let result: int = 0
+   for ch in ($text).upper() do: {
+      let d: int = DIGITS.index(ch)
+      if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
+      result = result * base + d
+   }
+   return result
+}
+
+define function main(): {
+   let n: int = 2024
+   for base in [2, 8, 10, 16, 36] do: { println(f"{n} in base {base:>2} = {to_base(n, base)}") }
+   println(from_base("7E8", 16), from_base("11111101000", 2), from_base("1K8", 36))
+
+   println(n.to_binary(), n.to_octal(), n.to_hex(), n.to_base(36), "ff".to_int(16), Math.ConvertToBase("2024", 10, 2))
+
+   let ok: bool = true
+   for k in 0...300 do: {
+      let value: int = k * 7919
+      if from_base(to_base(value, 7), 7) !== value: { ok = false }
+      if to_base(value, 16) !== value.to_hex(): { ok = false }
+   }
+   println("300 round trips ok:", ok)
+
+   try: { from_base("12", 2) } catch ValueError as e do: { println("error:", e.message) }
+}
