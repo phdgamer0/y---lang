@@ -8,11 +8,12 @@ REPO="${REPO:-$PWD}"; HUNT="${HUNT:-/run/media/phd/New Volume1/ymm-work/hunt-tp}
 pat=""; [ "$1" = "-g" ] && { pat="$2"; shift 2; }
 f="$(realpath "$1")"; d="$(dirname "$f")"; b="$(basename "$f" .ymm)"
 cd "$d" || exit 1
-vm="$(timeout 20 "$REPO/build/release/ymm" "$b.ymm" 2>"$d/$b.vmerr" | grep -v '^Program finished'; echo "rc=${PIPESTATUS[0]}")"
+vm="$(timeout ${VMT:-6} "$REPO/build/release/ymm" "$b.ymm" 2>"$d/$b.vmerr" | grep -v '^Program finished'; echo "rc=${PIPESTATUS[0]}")"
 if [ -n "$pat" ]; then grep -q -- "$pat" "$d/$b.vmerr"; exit $?; fi
 grep -q "could not compile\|SyntaxError" "$d/$b.vmerr" && exit 1
 [ "${vm##*rc=}" = "124" ] && exit 1
 [ -n "${VMPAT:-}" ] && { printf '%s\n' "$vm" | grep -q -- "$VMPAT" || exit 1; }
+[ -n "${VMONLY:-}" ] && exit 0   # VMONLY=1: reduce on the VM's symptom alone (fast), check the native side afterwards
 S="$HUNT/one"; F="-w -O0 -std=c++17 -fPIE -DYLANG_NO_HEAVY_INCLUDES -I$REPO/include/ylang -I$REPO/include -I$REPO/src"
 export TMPDIR="$REPO/build/tmp"
 timeout 60 "$REPO/build/release/ymm" --emit-cpp "$b.ymm" -o "$d/$b.cpp" 2>/dev/null || exit 1
