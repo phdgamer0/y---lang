@@ -676,6 +676,10 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 			pushToken(TokenType::MOD, "%");
 			break;
 		case '#':
+			if (expandingMacros.empty() && code.compare(i, 5, "#mode") == 0 && !isalnum((unsigned char)(i + 5 < code.size() ? code[i + 5] : ' ')) &&
+				 (i + 5 >= code.size() || code[i + 5] != '_')) // the pragma line itself is blanked by scanPragma, so this one is out of place
+				lexErrors.push_back(LangError("misplaced-mode-pragma", "'#mode' must come before any code", 0, line, tokCol)
+											  .help("put `#mode=strict` at the very top of the file: only a shebang line, blank lines and comments may come before it"));
 			pushToken(TokenType::HASHTAG, "#");
 			break;
 		case ':':
@@ -723,4 +727,80 @@ vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::
 vector<Token> tokenize(const string &code) {
    std::unordered_map<std::string, std::string> macros;
    return tokenize(code, macros);
+}
+
+// `#mode=strict` / `#mode=dynamic`: only a shebang line, blank lines and comments (`~...`, backtick blocks) may come before it
+PragmaInfo scanPragma(const string &code) {
+	PragmaInfo info;
+	info.cleaned = code;
+	size_t i = 0;
+	int line = 1, col = 1;
+	auto adv = [&]() {
+		if (code[i] == '\n') {
+			line++;
+			col = 1;
+		} else
+			col++;
+		i++;
+	};
+	if (code.compare(0, 2, "#!") == 0) // shebang
+		while (i < code.size() && code[i] != '\n')
+			adv();
+	while (i < code.size()) {
+		char c = code[i];
+		if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+			adv();
+		} else if (c == '~') {
+			while (i < code.size() && code[i] != '\n')
+				adv();
+		} else if (c == '`') {
+			adv();
+			while (i < code.size() && code[i] != '`')
+				adv();
+			if (i < code.size())
+				adv();
+		} else if (c == '#' && code.compare(i, 5, "#mode") == 0 && (i + 5 >= code.size() || !(isalnum((unsigned char)code[i + 5]) || code[i + 5] == '_'))) {
+			int pline = line, pcol = col;
+			size_t start = i;
+			while (i < code.size() && code[i] != '\n')
+				adv();
+			string text = code.substr(start, i - start);
+			size_t k = 5;
+			auto skipWs = [&]() {
+				while (k < text.size() && (text[k] == ' ' || text[k] == '\t' || text[k] == '\r'))
+					k++;
+			};
+			skipWs();
+			string word;
+			bool ok = k < text.size() && text[k] == '=';
+			if (ok) {
+				k++;
+				skipWs();
+				while (k < text.size() && (isalnum((unsigned char)text[k]) || text[k] == '_'))
+					word += text[k++];
+				skipWs();
+				if (k < text.size() && text[k] != '~')
+					ok = false; // junk after the mode name
+			}
+			if (info.found) {
+				info.errors.push_back(LangError("duplicate-mode-pragma", "the mode is already set by the '#mode' on line " + std::to_string(info.line), 0, pline, pcol)
+												  .help("a file has one mode: remove this line"));
+			} else if (!ok || (word != "strict" && word != "dynamic")) {
+				string shown = ok ? word : text.substr(5);
+				while (!shown.empty() && (shown.back() == '\r' || shown.back() == ' '))
+					shown.pop_back();
+				info.errors.push_back(LangError("unknown-mode", ok ? "unknown mode '" + shown + "'" : "malformed '#mode' line", 0, pline, pcol)
+												  .help("known modes: strict, dynamic (write `#mode=strict` or `#mode=dynamic`)"));
+			} else {
+				info.found = true;
+				info.strict = word == "strict";
+				info.line = pline;
+			}
+			for (size_t q = start; q < start + text.size(); q++)
+				if (info.cleaned[q] != '\r')
+					info.cleaned[q] = ' ';
+		} else
+			break; // the first real token: no pragma may follow
+	}
+	return info;
 }
