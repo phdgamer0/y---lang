@@ -57,6 +57,10 @@ class Env:
         self.hdr_hash = hh.hexdigest()[:16]
         self.pch_dir = os.path.join(self.scratch, "pch", self.hdr_hash)
         self.tmp = os.path.join(self.scratch, "tmp")  # c++ temp files: /tmp may be a small tmpfs
+        # run folders hold a few small files each and are made three times per program: on the system temp dir (a RAM
+        # disk here) they cost no disk I/O; $YMM_CHECK_RUN overrides
+        self.run_dir = os.environ.get("YMM_CHECK_RUN") or os.path.join(tempfile.gettempdir(), "ymm_check_run_%d" % os.getuid())
+        os.makedirs(self.run_dir, exist_ok=True)
         for d in ("cpp", "cache", "run", "tmp"):
             os.makedirs(os.path.join(self.scratch, d), exist_ok=True)
 
@@ -76,7 +80,7 @@ class Env:
 
 def sandbox(env, src_dir):
     """Fresh cwd for one run: files of the program's folder copied, sub-folders and big files linked."""
-    d = tempfile.mkdtemp(dir=os.path.join(env.scratch, "run"))
+    d = tempfile.mkdtemp(dir=env.run_dir)
     for name in os.listdir(src_dir):
         s = os.path.join(src_dir, name)
         try:
@@ -148,7 +152,6 @@ def first_diff(a, b):
 # Processes that may run at once (-j). With --batch there are more worker threads than that: most of them wait for a batch.
 SLOTS = threading.BoundedSemaphore(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
-STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
 MAIN_HEAD = "int main(int argc, char* argv[])"
 
 
@@ -162,7 +165,7 @@ class Batcher:
         self.env, self.size, self.lock, self.pending = env, size, threading.Lock(), []
 
     def compile(self, key, cpp_path, text):
-        if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
+        if text.count(INCLUDE_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
             return compile_single(self.env, cpp_path, text)
         req = (key, cpp_path, text, threading.Event())
         with self.lock:
@@ -190,10 +193,10 @@ class Batcher:
 
     def build_together(self, batch):
         env = self.env
-        parts = [INCLUDE_LINE, STRICT_LINE, "#include <cstring>"]
+        parts = [INCLUDE_LINE, "#include <cstring>"]
         pick = []
         for i, (key, _, text, _) in enumerate(batch):
-            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
+            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
         parts.append("int main(int argc, char* argv[]) { const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];\n%s\nreturn 97; }" % "\n".join(pick))
         name = "batch_" + sha1(*[r[0] for r in batch])[:16]
@@ -229,7 +232,7 @@ def cached(env, key):
 
 def run_compiler(env, cpp_path, out, timeout):
     """-> (exit status or None on timeout, stderr)."""
-    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", out,
+    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
             "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
