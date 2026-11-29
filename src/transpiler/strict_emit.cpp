@@ -281,7 +281,7 @@ public:
 		}
 		case ExprType::BINARY: {
 			auto *b = static_cast<BinExpr *>(e);
-			if (!b->left) return INFINITY;
+			if (!b->left || kindOf(b->sty) != K::I || kindOf(b->left->sty) == K::F || kindOf(b->right->sty) == K::F) return INFINITY; // `//` of floats is an int of any size
 			double l = mag(b->left), r = mag(b->right);
 			switch (b->op) {
 			case TokenType::PLUS: case TokenType::MINUS: return l + r;
@@ -1201,12 +1201,17 @@ Em Emitter::binExpr(BinExpr *b) {
 
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
-	bool order = lEff && rEff;
+	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
+	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
+	auto readsVars = [&](Expr *x) { if (!x) return true; bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) r = true; }); return r; };
+	bool order = (lEff && rEff) || (hasCallIn(lexpr) && (rEff || readsVars(rexpr))) || (hasCallIn(rexpr) && (lEff || readsVars(lexpr)));
 	// wrap an operation so both operands are evaluated left to right when both have effects
 	auto seq = [&](const std::string &lc, const std::string &lty, const std::string &rc, const std::string &rty, const std::function<std::string(std::string, std::string)> &mk) {
 		if (!order) return mk(lc, rc);
-		std::string a = tmp(), b2 = tmp();
-		return "({ " + lty + " " + a + " = " + lc + "; " + rty + " " + b2 + " = " + rc + "; " + mk(a, b2) + "; })";
+		// a string or list variable is an object the VM reads when the operator runs, after the other operand's effects (a method may change it in place)
+		bool lLate = lexpr && lexpr->type == ExprType::VAR && (L.k == K::S || isList(L.k)), rLate = rexpr && rexpr->type == ExprType::VAR && (R.k == K::S || isList(R.k));
+		std::string a = lLate ? lc : tmp(), b2 = rLate ? rc : tmp();
+		return "({ " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
 	auto tyOf = [&](const Em &v) -> std::string { return v.big ? "ys::I" : v.k == K::B ? "bool" : v.k == K::I ? "long long" : v.k == K::F ? "double" : cppOf(v.k); };
 	bool lnum = L.k == K::I || L.k == K::F || L.k == K::B, rnum = R.k == K::I || R.k == K::F || R.k == K::B;

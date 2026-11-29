@@ -1,0 +1,10 @@
+#mode=strict
+~ native backend test (minimised from the fuzzer)
+define function main() -> None: {
+   let m11: float = 5e-324
+   let m12: int = 9007199254740993
+   let f: float = 1e15 * m11
+   println(f, (m12 * m12) * f, f * (m12 * m12), ((1e15 * m11) * (m12 * m12)) / m11, (f * (m12 * m12)) / m11)
+   let g: float = f * (m12 * m12)
+   println(g, g / m11)
+}
