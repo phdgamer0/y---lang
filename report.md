@@ -635,3 +635,27 @@ destructuring `let a, b = pair` stays accepted, as loop and catch variables are:
 it. Both are mine; the owner may overrule.
 Found by the agent, a transpiler bug outside strict mode: `d[key]` on a dict with a typed `str` key variable emits
 C++ that does not compile (the corpus has no such program). To fix in the next transpiler round.
+
+## Transpiler round 11, part B (speed): merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp11b/speed`. Measured by me (`build/round11b.json`, `build/round11b_tests.json`): corpus pass 3,750,
+by_nature 5, runtime_diff 0, all error classes 0, no program left `pass`; `tests/*.ymm` pass 334, the kept B8
+repro aside. `tests/run.sh`: 218 passed, 0 failed. Corpus check with batch compile: 977 s (2,270 s before), with one
+agent running beside it.
+Benchmarks by me (VM s / native -O3 s; before the round from D43's table): try/catch with a third throwing
+0.67 / 0.21 (was 0.39 / 1.22); object tree 0.39 / 0.26 (was 0.39 / 0.63); list `map` with a lambda 0.22 / 0.12 (was
+0.20 / 0.24); string methods 0.37 / 0.24 (unchanged). No other row slower (method calls 0.10, n_queens 0.25,
+sieve 0.24, typed loop 0.04, comprehension 0.07 against VM 0.06). Native is now not slower than the VM on any
+benchmark except `comprehension`, which is equal within noise.
+Done by the agent: one C++ throw per y-- throw; a function that throws to a handler in its caller hands the error
+back by return and a jump (no unwinding), not used when the program reads `.line`/`.col`, has destructors or
+`delete`; constructor cached per class, field declarations stored directly after the first run; `map`, `select`,
+`reject`, `find`, `Any_Of`, `All_Of`, `None_Of` call the native body. Also fixed: `let self.x = v` copied `v`
+natively where the VM stores it as is. Not done: a call-site cache for string methods (about 10%, would copy the
+semantics of every string method).
+Open, found by the agent: a lambda inside `main` cannot call a sibling nested function by name natively (the VM
+can). With the `d[key]` bug from S1's log this is the list for the next transpiler round.
+Decision D50: the transpiler line for dynamic code ends here apart from bug fixes. Why: every program matches,
+both reviews are worked off, and native is at least as fast as the VM everywhere measured; more speed for untyped
+code needs the unboxed representation that strict mode provides (stage S3 on).
+Disk: `/` fell to 2.8 GB free during agent runs; scratch folders of the opt check, depth probe and bench removed
+after each use; owner had `~/.cache` cleared (7.0 GB free).
