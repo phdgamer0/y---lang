@@ -1570,6 +1570,21 @@ inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
 // A by-value list or dict argument of a callee that only reads it (see RoWalk in prepass.cpp): passed as it is, while the built-ins
 // the callee calls still are the built-ins (anything else could run code that writes the caller's list). Everything else is copied.
 inline std::unordered_map<std::string, std::shared_ptr<HeapObject>> __y_pure_builtins; // `abs`, `length`: taken when the program starts
+inline bool __y_scalar(const Value &e) {
+    switch (e.type) {
+    case ValueType::NOTYPE: case ValueType::NONE: case ValueType::INT: case ValueType::FLOAT:
+    case ValueType::STRING: case ValueType::BOOL: case ValueType::BIGINT: return true;
+    default: return false;
+    }
+}
+inline bool __y_only_scalars(const Value &v) {
+    if (v.type == ValueType::LIST) {
+        for (const Value &e : static_cast<ListObject *>(v.ref.get())->elements) if (!__y_scalar(e)) return false;
+    } else {
+        for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items) if (!__y_scalar(kv.first) || !__y_scalar(kv.second)) return false;
+    }
+    return true;
+}
 inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) {
     if (v.type == ValueType::LIST || v.type == ValueType::DICT) {
         bool intact = true;
@@ -1578,7 +1593,7 @@ inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) 
             auto it = y_transpile_globals->vars.find(n);
             if (want == __y_pure_builtins.end() || it == y_transpile_globals->vars.end() || it->second.alias || it->second.value.ref != want->second) { intact = false; break; }
         }
-        if (intact) return v;
+        if (intact && __y_only_scalars(v)) return v; // an element object could run an operator method that writes this list
     }
     return __y_shallow(std::move(v));
 }

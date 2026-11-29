@@ -259,13 +259,16 @@ void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::string> &
 
 // Is the by-value parameter `p` of a function only READ, as `p[i]`? Then a call may hand the callee the caller's list without the copy
 // a by-value call makes: the callee cannot write it, keep it, return it or pass it on, and (checked at the call site) cannot run
-// user code that writes it. The walk knows a small set of statements and expressions; anything else (a lambda, a nested function,
+// user code that writes it. Since the elements of the list may be objects with operator methods, the call also checks at run time that
+// the list holds only scalars (__y_shallow_ro), and the walk reads no variable but `p` and its own locals (a global or another parameter may
+// hold an object whose `__plus__` writes the list), and writes only its own locals (dropping a global's object may run a destructor). The walk knows a small set of statements and expressions; anything else (a lambda, a nested function,
 // a try, a method call, `p` anywhere but as the base of an index, an `@` argument, an assignment to an index or a field, ...) makes the
 // answer false, and the caller copies as before. `calls` collects the names the body calls: only the built-ins `abs` and `length`
 // are accepted (a call of anything else could run code that writes the caller's list).
 struct RoWalk {
 	const std::string &p;
 	std::set<std::string> calls;
+	std::set<std::string> locals; // names this body declared so far (block scoped): they only ever hold values computed from scalars
 	bool ok = true;
 	explicit RoWalk(const std::string &name) : p(name) {}
 	void expr(Expr *e, bool indexBase = false) {
@@ -277,7 +280,7 @@ struct RoWalk {
 		case ExprType::BOOL:
 			return;
 		case ExprType::VAR:
-			if (static_cast<VarExpr *>(e)->name == p && !indexBase)
+			if (static_cast<VarExpr *>(e)->name == p ? !indexBase : !locals.count(static_cast<VarExpr *>(e)->name))
 				ok = false;
 			return;
 		case ExprType::BINARY: {
@@ -326,8 +329,10 @@ struct RoWalk {
 		}
 	}
 	void stmts(const std::vector<Stmt *> &body) {
+		std::set<std::string> saved = locals;
 		for (Stmt *st : body)
 			stmt(st);
+		locals = saved;
 	}
 	void stmt(Stmt *st) {
 		if (!st || !ok)
@@ -338,11 +343,12 @@ struct RoWalk {
 			if (l->name == p || l->spec)
 				ok = false;
 			expr(l->value);
+			locals.insert(l->name);
 			return;
 		}
 		case StmtType::ASSIGN: {
 			auto a = static_cast<AssignStmt *>(st);
-			if (!a->target || a->target->type != ExprType::VAR || static_cast<VarExpr *>(a->target)->name == p) {
+			if (!a->target || a->target->type != ExprType::VAR || static_cast<VarExpr *>(a->target)->name == p || !locals.count(static_cast<VarExpr *>(a->target)->name)) {
 				ok = false;
 				return;
 			}
@@ -382,7 +388,13 @@ struct RoWalk {
 					ok = false;
 			for (auto c : f->collections)
 				expr(c);
-			stmts(f->body);
+			{
+				std::set<std::string> saved = locals;
+				for (auto &v : f->loopVars)
+					locals.insert(v);
+				stmts(f->body);
+				locals = saved;
+			}
 			return;
 		}
 		case StmtType::BREAK:

@@ -1,0 +1,92 @@
+warning[W0001 unused-variable]: 'a' is never read
+  --> r11_ro_param.Y:22:35
+   |
+22 | define function viaPlus(p): { let a = p[0] + 1 return p[1] }
+   |                                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+22 ~ define function viaPlus(p): { let _a = p[0] + 1 return p[1] }
+
+warning[W0001 unused-variable]: 'n' is never read
+  --> r11_ro_param.Y:24:36
+   |
+24 | define function viaCount(p): { let n = length(p[0]) return p[1] }
+   |                                    ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_n`
+24 ~ define function viaCount(p): { let _n = length(p[0]) return p[1] }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r11_ro_param.Y:25:35
+   |
+25 | define function viaLess(p): { let a = p[0] < 3 return p[1] }
+   |                                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+25 ~ define function viaLess(p): { let _a = p[0] < 3 return p[1] }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r11_ro_param.Y:26:33
+   |
+26 | define function viaAt(p): { let a = p[0][0] return p[1] }
+   |                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+26 ~ define function viaAt(p): { let _a = p[0][0] return p[1] }
+
+warning[W0001 unused-variable]: 's' is never read
+  --> r11_ro_param.Y:27:34
+   |
+27 | define function viaStr(p): { let s = f"{p[0]}" return p[1] }
+   |                                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_s`
+27 ~ define function viaStr(p): { let _s = f"{p[0]}" return p[1] }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r11_ro_param.Y:30:37
+   |
+30 | define function viaNested(p): { let a = p[0][1] + 1 return p[1] }
+   |                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+30 ~ define function viaNested(p): { let _a = p[0][1] + 1 return p[1] }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r11_ro_param.Y:31:40
+   |
+31 | define function viaGlobalObj(p): { let a = H + 1 return p[1] }
+   |                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+31 ~ define function viaGlobalObj(p): { let _a = H + 1 return p[1] }
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> r11_ro_param.Y:35:38
+   |
+35 | define function viaDictObj(d): { let x = d["a"] + 1 return d["b"] }
+   |                                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+35 ~ define function viaDictObj(d): { let _x = d["a"] + 1 return d["b"] }
+
+warning: r11_ro_param.Y (8 warnings)
+5 99
+5 98
+5 97
+5 96
+5 95
+5 94
+ev
+5 94
+5 5
+5 99
+5 5
+5 99
+5 93
+6 [1, 2, 3]
+6
+3 {"a" : 1, "b" : 2}
+2 99
+Program finished successfully in X seconds with code 0
+rc=0
