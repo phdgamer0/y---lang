@@ -31,8 +31,8 @@ std::string CppTranspiler::exprType(Expr *e, bool checked) {
 		if (lenBuiltin(this, static_cast<CallExpr *>(e)))
 			return "long long";
 		auto it = findUserFn(static_cast<CallExpr *>(e)->name);
-		if (it == userFunctions.end() || it->second.returnsRef)
-			return "";
+if (it == userFunctions.end() || it->second.returnsRef || genericUserCall(this, static_cast<CallExpr *>(e)))
+return "";
 		return isNativeType(it->second.returnTypeStr) ? it->second.returnTypeStr : "";
 	}
 	case ExprType::INC_DEC: {
@@ -126,6 +126,8 @@ std::string ckCall(const char *op, const std::string &L, const std::string &R) {
 
 // C++ for an expression whose exprType is native
 std::string CppTranspiler::emitNativeRaw(Expr *e, bool checked) {
+	const bool inner = ckInner; // set by a +, -, * of a checked store for its operands only
+	ckInner = false;
 	switch (e->type) {
 	case ExprType::NUMBER: {
 		auto n = static_cast<NumberExpr *>(e);
@@ -146,8 +148,21 @@ std::string CppTranspiler::emitNativeRaw(Expr *e, bool checked) {
 			return conv + "(" + transpileExpr(e) + ")";
 		}
 		std::string lt = exprType(b->left, checked), rt = exprType(b->right, checked);
-		std::string L = emitNative(b->left, checked), R = emitNative(b->right, checked);
-		bool ints = lt == "long long" && rt == "long long";
+bool ints = lt == "long long" && rt == "long long";
+			// a checked store into an int lets the operands of + - * grow past 64 bits (the VM computes them as BigInts and checks the final value only)
+			const bool pm = checked && ints && (b->op == TokenType::PLUS || b->op == TokenType::MINUS || b->op == TokenType::STAR);
+			ckInner = pm;
+			std::string L = emitNative(b->left, checked);
+			ckInner = pm;
+			std::string R = emitNative(b->right, checked);
+			ckInner = false;
+			const bool wideOp = L.rfind("__y_w_", 0) == 0 || R.rfind("__y_w_", 0) == 0;
+			if (pm && (inner || wideOp)) {
+				const char *nm = b->op == TokenType::PLUS ? "add" : b->op == TokenType::MINUS ? "sub" : "mul";
+				if (inner)
+					return std::string("__y_w_") + nm + "(" + L + ", " + R + ")";
+				return std::string("__y_wf_") + nm + "(" + L + ", " + R + ", " + (g_ckName.empty() ? std::string("nullptr") : cppStr(g_ckName)) + ")";
+			}
 		bool mixed = (lt == "long long" && rt == "double") || (lt == "double" && rt == "long long"); // compared exactly beyond 2**53
 		switch (b->op) {
 		case TokenType::PLUS:

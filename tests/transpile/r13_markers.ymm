@@ -1,0 +1,41 @@
+~ The two text mechanisms of the emitter meet in one function: lambdas and nested functions (their shared Env is patched in when the function ends) and no-unwind calls (patched in per statement).
+define function thrower(i): {
+   if i > 0: { throw ValueError, f"bad {i}" }
+   return i
+}
+define function outer(n): {
+   define function helper(x): { return x * 2 }
+   define function deeper(x): {
+      let lam = define lambda function(y): { return helper(y) + 1 }
+      return lam(x)
+   }
+   let sq = define lambda function(x): { return helper(x) + deeper(x) }
+   let results = []
+   for i in range(n) do: {
+      try: {
+         thrower(i)
+         results.append(sq(i))
+      } catch ValueError as e do: {
+         let again = define lambda function(m, w): { return m + helper(w) }
+         results.append(again(e.message, i))
+      }
+   }
+   try: {
+      let v = thrower(n)
+      results.append(v)
+   } catch ValueError as e do: {
+      results.append(deeper(n))
+   } finally do: {
+      results.append(sq(n))
+   }
+   return results
+}
+define function with_lambdas(n): {
+   let add3 = define lambda function(z): { return z + 3 }
+   try: { thrower(n) } catch ValueError as e do: { return add3(10) }
+   return add3(20)
+}
+define function main(): {
+   println(outer(3))
+   println(with_lambdas(0), with_lambdas(2))
+}

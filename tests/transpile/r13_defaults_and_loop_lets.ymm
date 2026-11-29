@@ -1,0 +1,54 @@
+~ A typed function whose omitted default is `-1` or an expression compiles and runs; `let x := v` and `let const k = v` in a loop body are scoped to the iteration (every loop kind).
+define function f(a = -1) -> int: { return a + 1 }
+define function g(a = 1 + 1) -> int: { return a + 1 }
+define function fl(a = -1.5, b = -2) -> float: { return a * b }
+define function mixed(a, b = -3, c = 2 * 2, d = "s") -> int: { return a + b + c + length(d) }
+define function chain(a, b = a + 1) -> int: { return a * b }
+define function typed_neg(n: int = -5) -> int: { return n * 2 }
+define function main(): {
+   let x = f()
+   let y = g()
+   println(x, y, f() + g(), f(5), g(5), fl(), fl(1.0), fl(b = 3))
+   let z: int = f() + 10
+   println(z, mixed(1), mixed(1, 2), mixed(1, d = "abcd"), chain(3), chain(3, 5), typed_neg(), typed_neg(4))
+   let total = 0
+   for i in range(3) do: { total += f(i) + g() }
+   println(total)
+   for e in ("a", 7, 1.5) do: {
+      let v := e
+      println(v)
+   }
+   for e in ("a", 7, 1.5) do: {
+      let const k = e
+      println(k)
+   }
+   let items = ["a", 7, 1.5]
+   let n = 0
+   while n < 3 do: {
+      let v := items[n]
+      println(v)
+      n += 1
+   }
+   n = 0
+   do: {
+      let v := items[n]
+      println(v)
+      n += 1
+   } while n < 3
+   for let j = 0 if j < 3 then j++ do: {
+      let v := items[j]
+      println(v)
+   }
+   for i in 0..3 do: {
+      let v := items[i]
+      println(v)
+   }
+   for i in range(2) do: {
+      for j in range(2) do: {
+         let w := [i, j]
+         let m, q := i, j
+         println(w, m, q)
+      }
+   }
+   println("end")
+}

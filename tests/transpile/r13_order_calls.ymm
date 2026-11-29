@@ -1,0 +1,78 @@
+~ Order of evaluation, calls: arguments left to right, receiver before arguments, callee before arguments, in every call shape. Each p() prints its name and moves the shared counter `t`.
+let t = 1
+let s = "a"
+let g = [10, 20, 30]
+define function p(name, v): { print(name, " ") t = t + 100 return v }
+define function reset(): { t = 1 s = "a" g = [10, 20, 30] }
+define function h(a, b, c = 0): { return f"{a},{b},{c}" }
+define function kw(a, b = 5, *rest, **opts): { return f"{a},{b},{rest},{opts}" }
+define function typed(a: int, b: int): { return a * 1000 + b }
+define function swap_g(): { g = [7, 8, 9] return 1 }
+define function mk(n): { print("mk", n, " ") return n }
+define function q(name): { print(name, " ") s = s + name return name }
+define class B: {
+   #public:
+      define function __construct__(n, m = 0): { let self.n = n let self.m = m }
+      define function who(x, y = 0): { return f"B{self.n}:{x}:{y}" }
+   #private:
+   #protected:
+}
+let cur = B(1)
+define function swo(): { cur = B(2) return "arg" }
+let fns = [define lambda function(a, b): { return f"L{a}{b}" }, define lambda function(a, b): { return f"M{a}{b}" }]
+define function pick(i): { print("pick", i, " ") return fns[i] }
+define function main(): {
+   println(h(t, p("a", 1)))
+   reset()
+   println(h(p("a", 1), t))
+   reset()
+   println(h(t, p("a", 1), t))
+   reset()
+   println(h(t, c = p("c", 7), b = t))
+   reset()
+   println(kw(t, p("a", 1), t, p("b", 2), x = t, y = p("c", 3)))
+   reset()
+   println(typed(t, p("a", 1)), typed(p("b", 2), t))
+   reset()
+   println(max(t, p("a", 1)), min(p("b", 500), t))
+   reset()
+   let r = [t, p("a", 1), t]
+   println(r)
+   reset()
+   println((t, p("a", 1), t), {t, p("b", 2)}, {"k": t, "m": p("c", 3), "z": t})
+   reset()
+   println(f"{t}-{p("a", 1)}-{t}-{p("b", 2)}-{t}")
+   reset()
+   println(cur.who(swo()))
+   cur = B(1)
+   println(cur.who(t, p("a", 1)))
+   reset()
+   println(cur.who(p("a", 1), t))
+   reset()
+   println(g.count(swap_g()), g)
+   reset()
+   println(g[swap_g()], g)
+   reset()
+   println(pick(1)(t, p("a", 1)))
+   reset()
+   let lam = define lambda function(a, b, c): { return f"{a}{b}{c}" }
+   println(lam(t, p("a", 1), t))
+   reset()
+   println(B(t, p("a", 1)).who(t, p("b", 2)))
+   reset()
+   println(h(h(t, p("a", 1)), h(p("b", 2), t), p("c", 3)))
+   reset()
+   println(g[p("i", 1)], g[mk(0):mk(2)], g[swap_g():], g)
+   reset()
+   println([1, 2, 3, 4][mk(1):mk(3)], [1, 2, 3, 4][:mk(2)], [1, 2, 3, 4][mk(1):mk(4):mk(2)])
+   reset()
+   println(t..p("a", 103), [x for x in (t..p("b", 102))])
+   reset()
+   println([t + p("a", x) for x in range(3)])
+   reset()
+   println({x: t + p("b", x) for x in range(2)})
+   reset()
+   println([x + t for x in range(2) if p("c", true)])
+   reset()
+   println(s.replace(q("x"), q("y")), s)
+}

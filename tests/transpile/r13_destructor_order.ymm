@@ -1,0 +1,55 @@
+~ Destructor order: locals of a block die newest first (a function's own locals oldest first), per loop iteration; a temporary dies before the statement's output, the operands of one operator in creation order.
+define class C: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(o): { return C(self.n + o.n) }
+      define function get(): { return self.n }
+      define function __destruct__(): { print(f" ~{self.n}") }
+   #private:
+   #protected:
+}
+define function mk(n): { return C(n) }
+define function fn(): { let a = C(1) let b = C(2) print("fn") }
+define function main(): {
+   fn()
+   println()
+   print("if")
+   if true: { let a = C(10) let b = C(11) }
+   println()
+   print("else")
+   if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   println()
+   print("for")
+   for i in range(2) do: { let a = C(20 + i * 10) let b = C(21 + i * 10) }
+   println()
+   print("while")
+   let n = 0
+   while n < 2 do: { let a = C(40 + n) let b = C(50 + n) n += 1 }
+   println()
+   print("try")
+   try: { let a = C(30) let b = C(31) } catch Error as e do: { println("no") }
+   println()
+   print("catch")
+   try: { throw ValueError, "x" } catch Error as e do: { let a = C(60) let b = C(61) }
+   println()
+   print("finally")
+   try: { print("t") } finally do: { let a = C(62) let b = C(63) }
+   println()
+   print("switch")
+   switch 1: {
+      case 1 then do: { let a = C(70) let b = C(71) break }
+      default do: { break }
+   }
+   println()
+   print("temp field")
+   println(C(1).n)
+   print("temp call")
+   println(mk(2).n, mk(3).get())
+   print("temp op")
+   let s = (C(5) + C(6)).n
+   println(" s", s)
+   print("temp args")
+   println(mk(7).get() + mk(8).get())
+   print("end")
+   println()
+}

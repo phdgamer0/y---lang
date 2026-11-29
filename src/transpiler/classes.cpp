@@ -122,9 +122,10 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		} else if (p.isKwargs) {
 			funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", false, " + (p.isConst ? "true" : "false") + ");\n";
 		} else if (isNativeType(baseCppType(pType)) || baseCppType(pType) == "std::string") {
-			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p)};
+			nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
 		} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 			nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)};
+			nativeScopes.back()[p.name].isParam = true;
 		} else {
 			bool isLocked = (p.type != ValueType::NOTYPE);
 			if (p.mode == CopyMode::REF) {
@@ -134,7 +135,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 				funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				funcDef += "    }\n";
 			} else {
-				funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 			}
 		}
 	}
@@ -175,7 +176,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			bodyText += line;
 		pos = end;
 	}
-	if (funcDef.find("current_env->set") == std::string::npos && bodyText.find("current_env") == std::string::npos) {
+	if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos) && bodyText.find("current_env") == std::string::npos) {
 		funcDef.erase(funcDef.find("    auto current_env"));
 		funcDef += bodyText;
 	} else {

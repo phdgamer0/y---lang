@@ -366,6 +366,14 @@ inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name,
         env->setAlias(name, ref.get_ptr_safe(), locked, isConst);
     }
 }
+// a parameter's value arrived with the const / lock flags of the argument (the VM's binder keeps them): a store honours them
+inline void __y_assign_param(Value &var, Value v) {
+    if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
+    __y_store_val(var, var.isConst, var.isLocked, v);
+}
+// binds a parameter in the Env: the flags of the argument join those of the parameter
+inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || v.isConst); }
+inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
     __y_store_val(var, var.type == ValueType::REFERENCE && var.isConst, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
@@ -377,10 +385,22 @@ inline long long __y_to_int(bool v) { return v ? 1LL : 0LL; }
 inline long long __y_to_int(const Value& v0) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::INT) return v.iVal;
+    if (v.type == ValueType::BIGINT) __y_int_overflow(); // an int() stays an int(): no growing into a BigInt
     // a native int variable only ever holds an int: anything else is the locked-type error of the VM
     throw TypeError("Cannot change type of locked variable: it holds int(), got " + typeSpecName(v.type), 0, 0);
 }
 
+// a store into a native float / bool that is type-locked (typed parameter, `:=`): only a value of that type fits
+inline double __y_lock_float(const Value &v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    throw TypeError("Cannot change type of locked variable: it holds float(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_lock_bool(const Value &v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BOOL) return v.bVal;
+    throw TypeError("Cannot change type of locked variable: it holds bool(), got " + typeSpecName(v.type), 0, 0);
+}
 // a write through an `@x: int` parameter
 inline long long __y_to_int_ref(const Value& v0) {
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
@@ -584,10 +604,19 @@ inline Value __y_sc(Value &&v) {
     default: return std::move(v);
     }
 }
+// the VM's freshConstant: a container loaded as a chunk constant is a fresh deep copy each time
+inline Value __y_fresh_const(const Value &c) {
+    switch (c.type) {
+    case ValueType::LIST: case ValueType::DICT: case ValueType::SET: case ValueType::TUPLE: case ValueType::VECTOR: return deepCopy(c);
+    default: return c;
+    }
+}
+// what the VM's binder does with a by-value argument: a shallow copy of whatever has storage (list, set, tuple, dict, vector, string; objects stay shared)
+inline void __y_bind_copy(Value &a) { if (a.ref) a = (shallowCopy)(a); }
 inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None() : std::move(v); }
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
-    if (!v.ref) { v.isConst = v.isLocked = false; return v; }
+    if (!v.ref) return v; // a scalar keeps the const / lock flags of its variable, as the VM's binder leaves it
     Value r = shallowCopy(v);
     r.isConst = r.isLocked = false;
     return r;
@@ -702,6 +731,7 @@ struct __YLoop {
     std::vector<Value> streams;
     std::vector<Value> v;
     unsigned refMask = 0, constMask = 0;
+    bool noCopy = false; // a comprehension binds its variable to the element itself (the VM copies only for a `for` statement)
     const RangeObject *rng = nullptr; // `for x in a..b`: one plain range, stepped here without the generic stream code
     __YLoop(const std::vector<Value> &cols, unsigned refs, unsigned consts = 0) : refMask(refs), constMask(consts) {
         for (size_t i = 0; i < cols.size(); i++) {
@@ -817,7 +847,7 @@ struct __YLoop {
             }
         }
         for (size_t k = 0; k < v.size(); k++) { // `for v in l` binds a copy; `@v` aliases
-            if (!(refMask & (1u << k)) && v[k].type != ValueType::REFERENCE) {
+            if (!noCopy && !(refMask & (1u << k)) && v[k].type != ValueType::REFERENCE) {
                 v[k] = (shallowCopy)(v[k]);
                 v[k].isLocked = false;
                 v[k].isConst = false;
@@ -1600,9 +1630,9 @@ struct EnvRestorer {
     ~EnvRestorer() {
         bool unwinding = std::uncaught_exceptions() > uncaught;
         if (unwinding && __y_try_depth == 0 && __y_has_destructors) __y_zombie_envs.push_back(current_env);
-        else __y_release_env(current_env.get(), unwinding && __y_try_depth > 0);
-        __y_live_envs.pop_back();
-        current_env = previous_env;
+		else __y_release_env(current_env.get(), true); // a block's slots are popped top down: the newest local dies first (a call's own Env goes oldest first: __YEnvReg)
+		__y_live_envs.pop_back();
+		current_env = previous_env;
     }
 };
 
@@ -2060,7 +2090,7 @@ inline bool __y_list_functional(const std::string &method, const Value &list, co
                 if (plain && e.type != ValueType::PAIRED && e.type != ValueType::OMIT_MARKER) {
                     __y_stack_check();
                     std::vector<Value> full(1, e);
-                    if (e.ref && (e.type == ValueType::LIST || e.type == ValueType::SET || e.type == ValueType::TUPLE || e.type == ValueType::DICT)) full[0] = (shallowCopy)(e);
+                    __y_bind_copy(full[0]);
                     if (nm->params[0].isConst) full[0].isConst = true;
                     ret = nm->body(full, 0, 0);
                     if (ret.type == ValueType::NOTYPE) ret = Value::None();
@@ -2075,7 +2105,7 @@ inline bool __y_list_functional(const std::string &method, const Value &list, co
             ch.write((uint8_t)0, 0, 0);
             ch.write(OpCode::OP_RETURN, 0, 0);
             for (const Value &elem : elements) {
-                one[0] = elem;
+                one[0] = __y_fresh_const(elem); // the VM passes the element as a chunk constant: a container is deep-copied (freshConstant), the binder then shallow-copies
                 { __YLease lease; lease.vm->run(ch); }
                 if (kind == 1) { out.push_back(ret); continue; }
                 bool matches = ret.isTruthy();
@@ -2287,7 +2317,7 @@ inline bool __y_invoke_fast(__YOp &op, Value &obj, const Value *args, size_t n, 
                     full.push_back(std::move(klassVal));
                     for (size_t i = 0; i < n; i++) {
                         Value a = args[i];
-                        if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                        __y_bind_copy(a);
                         const ParamSpec &p = nm->params[i + 2];
                         if (p.isConst) a.isConst = true;
                         if (p.type != ValueType::NOTYPE) a.isLocked = true; // a typed parameter is locked to its type
@@ -2451,7 +2481,7 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
                 full.push_back(callee);
                 for (size_t i = 0; i < args.size(); i++) {
                     Value a = args[i];
-                    if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                    __y_bind_copy(a);
                     const ParamSpec &p = nm->params[i + 2];
                     if (p.isConst) a.isConst = true;
                     if (p.type != ValueType::NOTYPE) a.isLocked = true;
@@ -3063,6 +3093,14 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 inline long long __y_ckn_add(long long a, long long b, const char *n) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
+// operands of + - * inside a checked int store: exact in 128 bits (the VM's BigInt), narrowed and checked by the outermost operator
+inline __int128 __y_w_add(__int128 a, __int128 b) { __int128 r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline __int128 __y_w_sub(__int128 a, __int128 b) { __int128 r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline __int128 __y_w_mul(__int128 a, __int128 b) { __int128 r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow(); return r; }
+inline long long __y_wf_fit(__int128 r, const char *n) { if (r > (__int128)LLONG_MAX || r < (__int128)LLONG_MIN) { if (n) __y_int_overflow_n(n); __y_int_overflow(); } return (long long)r; }
+inline long long __y_wf_add(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_add(a, b), n); }
+inline long long __y_wf_sub(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_sub(a, b), n); }
+inline long long __y_wf_mul(__int128 a, __int128 b, const char *n) { return __y_wf_fit(__y_w_mul(a, b), n); }
 // `for i in range(a, b, c)` on native ints: the builtin's argument checks, then step i of the loop (start + step * i, as the VM's range stream computes it)
 inline void __y_range_check(long long a, long long b, long long c) {
     checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);

@@ -1,6 +1,7 @@
 #include "internal.hpp"
 
 std::string CppTranspiler::transpileExprRaw(Expr *e) {
+	g_curTranspiler = this;
 	if (!e)
 		return "Value::None()";
 
@@ -61,15 +62,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		}
 		auto it = (call->callee || hasSpread) ? userFunctions.end() : findUserFn(call->name);
 		if (it != userFunctions.end()) { // a default that is not a literal runs in the callee's scope (it may use earlier parameters): the VM's binder does it
-			size_t nNormal = 0;
-			bool complexDefault = false;
-			for (const auto &p : it->second.params) {
-				if (p.isVariadic || p.isKwargs) continue;
-				nNormal++;
-				if (p.defaultValue && p.defaultValue->type != ExprType::NUMBER && p.defaultValue->type != ExprType::STRING && p.defaultValue->type != ExprType::BOOL)
-					complexDefault = true;
-			}
-			if (complexDefault && call->args.size() < nNormal) it = userFunctions.end();
+				if (genericUserCall(this, call)) it = userFunctions.end();
 		}
 		if (it != userFunctions.end()) {
 			const auto &info = it->second;
@@ -117,9 +110,13 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					normalParamCount++;
 			}
 
+			std::vector<Expr *> seqExprs(posArgs);
+			for (auto &kw : kwArgs)
+				seqExprs.push_back(kw.second);
+			const bool seqCall = seqNeeded(seqExprs); // the arguments are evaluated in source order, by value
 			std::string curParamName;
 			CopyMode curParamMode = CopyMode::SHALLOW;
-			auto formatArg = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
+			auto formatArg0 = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
 				// the callee declared the parameter `@x`: a variable / element argument binds a reference even without `@` at the call site
 				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
 					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
@@ -185,6 +182,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 								return transpileExpr(argExpr);
 							return "__y_val(" + transpileExpr(argExpr) + ")";
 						} else {
+							if (mode != CopyMode::REF && seqCall)
+								return "__y_val(__y_env_val_ref(current_env, \"" + v->name + "\"))"; // a later argument may change the variable: the callee gets the value read now
 							return std::string(mode == CopyMode::REF ? "__y_hooked_ref" : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")"; // `@x` runs __ref__ of an object
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
@@ -238,6 +237,13 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				}
 			};
 
+			// a const or type-locked variable passed by value keeps its flags in the callee (the VM's binder does not clear them)
+			auto formatArg = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
+				std::string code = formatArg0(paramType, mode, argExpr);
+				if (mode == CopyMode::REF || (paramType != "Value" && paramType != "const Value&"))
+					return code;
+				return flagArg(argExpr, code);
+			};
 			std::string argsStr = "";
 			std::vector<bool> kwConsumed(kwArgs.size(), false);
 			const ParamSpec *curParam = nullptr;
@@ -345,11 +351,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				return "(" + ev + over + ", " + targetFunc + "(" + argsStr + "))";
 			}
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
-				int effectful = 0;
-				for (Expr *a : call->args)
-					if (mayHaveEffects(a))
-						effectful++;
-				if (effectful >= 2) {
+				if (seqCall) {
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
@@ -377,7 +379,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				ntCand = nullptr;
 				ntNtText = targetFunc + "<true>(" + argsStr + ")";
 				ntPlainText = targetFunc + "(" + argsStr + ")";
-				return "\x02NTCALL\x02";
+				return "\x04NTCALL\x05";
 			}
 			return targetFunc + "(" + argsStr + ")";
 		}
@@ -395,8 +397,9 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		if (!call->callee && lenBuiltin(this, call))
 			return "__y_length_ll(__y_val(" + transpileExpr(call->args[0]) + "))";
 		string calleeStr = call->callee ? "__y_val(" + transpileExpr(call->callee) + ")" : "__y_get_site(__y_site<__COUNTER__>(), current_env, \"" + call->name + "\")";
-		string argsStr = "";
+		std::vector<std::string> argCodes;
 		for (size_t i = 0; i < call->args.size(); i++) {
+			string argsStr;
 			CopyMode mode = (i < call->modes.size()) ? call->modes[i] : CopyMode::SHALLOW;
 			if (mode == CopyMode::REF) {
 				if (auto v = dynamic_cast<VarExpr *>(call->args[i])) {
@@ -414,21 +417,37 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				auto sp = static_cast<SpreadExpr *>(call->args[i]); // `*xs` / `**d`: the elements join the argument list
 				argsStr += "__y_spread_marker(" + std::string(sp->isDict ? "2" : "1") + ", __y_val(" + transpileExpr(sp->expr) + "))";
 			} else {
-				argsStr += "__y_val(" + transpileExpr(call->args[i]) + ")";
+				argsStr += flagArg(call->args[i], "__y_val(" + transpileExpr(call->args[i]) + ")");
 			}
-			if (i < call->args.size() - 1)
-				argsStr += ", ";
+			argCodes.push_back(argsStr);
 		}
+		// the VM evaluates the arguments (left to right), then the callee expression. The arguments sit in one braced list (ordered); when the
+		// callee is not trivial and an argument can run code, the list is built first, so the callee is read after it
+		string argsStr;
+		for (size_t i = 0; i < argCodes.size(); i++)
+			argsStr += (i ? ", " : "") + argCodes[i];
+		std::string seqPre, argList = "{" + argsStr + "}";
+		if (call->callee && !trivialOperand(call->callee, false)) {
+			bool argCall = false;
+			for (Expr *a : call->args)
+				argCall |= hasCall(a);
+			if (argCall) {
+				std::string tmp = getUniqueVar("_qa");
+				seqPre = "std::vector<Value> " + tmp + "{" + argsStr + "}; ";
+				argList = tmp;
+			}
+		}
+		auto wrapSeq = [&](const std::string &code) { return seqPre.empty() ? code : "[&]() -> Value { " + seqPre + "return " + code + "; }()"; };
 		if (hasSpread) { // the VM builds one list of the arguments, then expands it
-			std::string spreadOp = inMethod() ? "__y_call_in(" + newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col) + ", " + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_call(" + calleeStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))";
-			return spreadOp;
+			std::string spreadOp = inMethod() ? "__y_call_in(" + newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col) + ", " + calleeStr + ", __y_spread_args(" + argList + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_call(" + calleeStr + ", __y_spread_args(" + argList + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))";
+			return wrapSeq(spreadOp);
 		}
 		// For standard function calls (inside a method a constructor call must see the method's class: private constructors)
 		if (inMethod()) {
 			std::string op = newOp("OP_CALL", (int)call->args.size() + 1, "", std::to_string(call->args.size()), e->line, e->col);
-			return "__y_call_in(" + op + ", " + calleeStr + ", {" + argsStr + "})";
+			return wrapSeq("__y_call_in(" + op + ", " + calleeStr + ", " + argList + ")");
 		}
-		return "__y_call(" + calleeStr + ", {" + argsStr + "})";
+		return wrapSeq("__y_call(" + calleeStr + ", " + argList + ")");
 	}
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
@@ -495,7 +514,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				lambdaStr += "            current_env->set(\"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				lambdaStr += "        }\n";
 			} else {
-				lambdaStr += "        current_env->set(\"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+				lambdaStr += "        __y_bind(current_env, \"" + p.name + "\", " + a + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 			}
 		}
 
@@ -556,22 +575,39 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			if ((rv ? rv->isConst : lookupConst(rn) != nullptr))
 				objStr = "__y_const(" + objStr + ")";
 		}
-		string argsStr = "";
+		std::vector<std::string> argCodes;
 		bool hasSpread = false;
 		for (size_t i = 0; i < mc->args.size(); i++) {
 			if (mc->args[i] && mc->args[i]->type == ExprType::SPREAD) { // `o.f(*xs, **d)`: the elements join the argument list
 				auto sp = static_cast<SpreadExpr *>(mc->args[i]);
-				argsStr += "__y_spread_marker(" + std::string(sp->isDict ? "2" : "1") + ", __y_val(" + transpileExpr(sp->expr) + "))";
+				argCodes.push_back("__y_spread_marker(" + std::string(sp->isDict ? "2" : "1") + ", __y_val(" + transpileExpr(sp->expr) + "))");
 				hasSpread = true;
 			} else
-				argsStr += "__y_val(" + transpileExpr(mc->args[i]) + ")";
-			if (i < mc->args.size() - 1)
-				argsStr += ", ";
+				argCodes.push_back(flagArg(mc->args[i], "__y_val(" + transpileExpr(mc->args[i]) + ")"));
 		}
+		// the arguments sit in one braced list (evaluated left to right); the receiver is taken into a temporary before them when an
+		// argument can run code and the receiver is not trivial
+		std::string seqPre;
+		if (!trivialOperand(mc->object, false)) {
+			bool argCall = false;
+			for (Expr *a : mc->args)
+				argCall |= hasCall(a);
+			if (argCall) {
+				std::string tmp = getUniqueVar("_q");
+				seqPre = "Value " + tmp + " = " + objStr + "; ";
+				objStr = tmp;
+			}
+		}
+		string argsStr;
+		for (size_t i = 0; i < argCodes.size(); i++)
+			argsStr += (i ? ", " : "") + argCodes[i];
 		std::string op = newOp("OP_INVOKE", 1 + (int)mc->args.size(), mc->method, std::to_string(mc->args.size()), e->line, e->col);
-		if (hasSpread)
-			return "__y_invoke(" + op + ", " + objStr + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))";
-		return "__y_invoke(" + op + ", " + objStr + ", {" + argsStr + "})";
+		const bool tmpRecv = programHasDelete && tempObject(mc->object); // the VM drops a temporary receiver when the call returns
+		const std::string recv = tmpRecv ? "_rcv" : objStr;
+		std::string inv = hasSpread ? "__y_invoke(" + op + ", " + recv + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_invoke(" + op + ", " + recv + ", {" + argsStr + "})";
+		if (tmpRecv)
+			return "[&]() -> Value { " + seqPre + "Value _rcv = " + objStr + "; Value _r = " + inv + "; _rcv = Value::None(); return _r; }()";
+		return seqPre.empty() ? inv : "[&]() -> Value { " + seqPre + "return " + inv + "; }()";
 	}
 	case ExprType::INDEX: {
 		auto idx = static_cast<IndexExpr *>(e);
@@ -579,13 +615,16 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		if (idx->base->type == ExprType::VAR && !mayHaveEffects(idx->index) && baseStr.rfind("__y_val(__y_rd(", 0) == 0)
 			baseStr = baseStr.substr(8, baseStr.size() - 9); // a boxed local read in place: nothing can change it before the lookup, so no copy
 		string idxStr = operand(idx->index);
-		return "__y_get_index(" + baseStr + ", " + idxStr + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		std::vector<std::string> codes{baseStr, idxStr};
+		const std::string pre = hoistValues({idx->base, idx->index}, codes); // base, then index
+		const std::string get = "__y_get_index(" + codes[0] + ", " + codes[1] + ", " + std::to_string(e->line) + ", " + std::to_string(e->col) + ")";
+		return pre.empty() ? get : "[&]() -> Value { " + pre + "return " + get + "; }()";
 	}
 	case ExprType::LIST: {
 		auto lst = static_cast<ListExpr *>(e);
 		string s = "Value::List(std::vector<Value>{";
 		for (size_t i = 0; i < lst->elements.size(); i++) {
-			s += "__y_val(" + transpileExpr(lst->elements[i]) + ")";
+			s += flagArg(lst->elements[i], "__y_val(" + transpileExpr(lst->elements[i]) + ")"); // a const element stays const (the VM keeps the flag in the list)
 			if (i < lst->elements.size() - 1)
 				s += ", ";
 		}
@@ -601,9 +640,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				std::string op = incDec->isIncrement ? "++" : "--";
 				if (nv->cppType == "Value") {
 					std::string helper = incDec->isIncrement ? (stmtIncDec ? "__y_inc_stmt" : "__y_inc") : "__y_dec";
+					const std::string asg = nv->isParam ? "__y_assign_param" : "__y_assign_local"; // a parameter keeps the flags of its argument
 					if (incDec->isPrefix || stmtIncDec)
-						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); __y_assign_local(" + cpp + ", tmp); return tmp; }()";
-					return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_rd(") + cpp + "), " + (incDec->isIncrement ? "true" : "false") + ", old); __y_assign_local(" + cpp + ", tmp); return old; }()";
+						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); " + asg + "(" + cpp + ", tmp); return tmp; }()";
+					return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_rd(") + cpp + "), " + (incDec->isIncrement ? "true" : "false") + ", old); " + asg + "(" + cpp + ", tmp); return old; }()";
 				}
 				if (baseCppType(nv->cppType) == "long long") { // a native int never wraps: the VM's overflow error (it would grow into a BigInt)
 					const bool named = nv->cppType == "long long" && nv->si.spec == "int()"; // `let y: int`: the error names y; a reference does not
@@ -685,6 +725,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				return "[&]() -> Value { " + lt + " _sl = " + transpileExpr(bin->left) + "; " + rt + " _sr = " + transpileExpr(bin->right) + "; return __y_val(" + nbody + "); }()";
 			}
 			std::string body = transpileExpr(&tmp);
+			if (programHasDelete) // the operands die left first, right after the operator ran
+				return "[&]() -> Value { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); Value _r = __y_val(" + body + "); _sl = Value::None(); _sr = Value::None(); return _r; }()";
 			return "[&]() -> Value { Value _sl = __y_val(" + transpileExpr(bin->left) + "); Value _sr = __y_val(" + transpileExpr(bin->right) + "); return __y_val(" + body + "); }()";
 		}
 		if (isNativeType(exprType(e, false)))
@@ -799,14 +841,18 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::RANGE: {
 		auto r = static_cast<RangeExpr *>(e);
-		std::string step = r->step ? "__y_val(" + transpileExpr(r->step) + ")" : "Value::Int(1LL)";
-		return "__y_range(__y_val(" + transpileExpr(r->start) + "), __y_val(" + transpileExpr(r->end) + "), " + step + ", " +
-				 (r->startInclusive ? "true" : "false") + ", " + (r->endInclusive ? "true" : "false") + ")";
+		std::vector<std::string> codes{"__y_val(" + transpileExpr(r->start) + ")", "__y_val(" + transpileExpr(r->end) + ")", r->step ? "__y_val(" + transpileExpr(r->step) + ")" : "Value::Int(1LL)"};
+		const std::string pre = hoistValues({r->start, r->end, r->step}, codes);
+		const std::string rg = "__y_range(" + codes[0] + ", " + codes[1] + ", " + codes[2] + ", " + (r->startInclusive ? "true" : "false") + ", " + (r->endInclusive ? "true" : "false") + ")";
+		return pre.empty() ? rg : "[&]() -> Value { " + pre + "return " + rg + "; }()";
 	}
 	case ExprType::SLICE: {
 		auto sl = static_cast<SliceExpr *>(e);
 		auto part = [&](Expr *x) { return x ? "__y_val(" + transpileExpr(x) + ")" : std::string("Value::None()"); };
-		return "__y_slice(" + part(sl->start) + ", " + part(sl->end) + ", " + part(sl->step) + ")";
+		std::vector<std::string> codes{part(sl->start), part(sl->end), part(sl->step)};
+		const std::string pre = hoistValues({sl->start, sl->end, sl->step}, codes);
+		const std::string sc = "__y_slice(" + codes[0] + ", " + codes[1] + ", " + codes[2] + ")";
+		return pre.empty() ? sc : "[&]() -> Value { " + pre + "return " + sc + "; }()";
 	}
 	case ExprType::COMPREHENSION: {
 		// same as the VM: the clauses (`for` / `if`, in source order) nest; each `for` iterates the stream and binds its
@@ -852,13 +898,15 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			if (!cl.var.empty()) {
 				std::string it = "_it" + std::to_string(level++);
 				size_t comma = cl.var.find(',');
-				if (simpleComp) {
-					code += "        for (const Value &" + it + " : __y_iter_vector(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
-					code += "        Value " + compVar + " = " + it + ";\n";
-				} else if (comma == std::string::npos) {
-					code += "        for (const Value &" + it + " : __y_iter_vector(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
-					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
-					code += "        current_env->set(" + cppStr(cl.var) + ", " + it + ", false, false);\n";
+					// the list is walked live, like the VM's loop (an element appended or removed by the body is seen), not over a snapshot
+					const std::string lpv = "_lp" + it, ixv = "_ix" + it;
+					if (simpleComp) {
+						code += "        __YLoop " + lpv + "(std::vector<Value>{__y_val(" + transpileExpr(cl.iterable) + ")}, 0u, 0u); " + lpv + ".noCopy = true; long long " + ixv + " = 0;\n        for (; " + lpv + ".next(" + ixv + "); " + ixv + "++) {\n";
+						code += "        Value " + compVar + " = " + lpv + ".v[0];\n";
+					} else if (comma == std::string::npos) {
+						code += "        __YLoop " + lpv + "(std::vector<Value>{__y_val(" + transpileExpr(cl.iterable) + ")}, 0u, 0u); " + lpv + ".noCopy = true; long long " + ixv + " = 0;\n        for (; " + lpv + ".next(" + ixv + "); " + ixv + "++) {\n";
+						code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
+						code += "        current_env->set(" + cppStr(cl.var) + ", " + lpv + ".v[0], false, false);\n";
 				} else {
 					code += "        for (const auto &" + it + " : __y_pair_items(__y_val(" + transpileExpr(cl.iterable) + "))) {\n";
 					code += "        EnvRestorer _comp_env" + it + "(current_env);\n";
@@ -872,7 +920,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 		}
 		if (isDict)
-			code += "        _out[__y_val(" + transpileExpr(c->expression) + ")] = __y_val(" + transpileExpr(c->valueExpr) + ");\n";
+			code += "        { Value _ck = __y_val(" + transpileExpr(c->expression) + "); _out[std::move(_ck)] = __y_val(" + transpileExpr(c->valueExpr) + "); }\n"; // key first, as in the VM (C++17 runs the right side of `=` first)
 		else if (isSet)
 			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else
@@ -894,6 +942,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	case ExprType::GET: {
 		auto g = static_cast<GetExpr *>(e);
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
+		if (programHasDelete && tempObject(g->object)) // the VM drops a temporary receiver as soon as the field is read
+			return "[&]() -> Value { Value _t = __y_val(" + transpileExpr(g->object) + "); Value _r = __y_get_prop(" + op + ", _t); _t = Value::None(); return _r; }()";
 		return "__y_get_prop(" + op + ", __y_cv(" + transpileExpr(g->object) + "))"; // a local is read in place: the read is done before the call returns
 	}
 	case ExprType::OMIT_MARKER_EXPR:
@@ -910,7 +960,7 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 
 	if (exprType(e, false) == "bool")
 		return emitNative(e, false);
-	if (e->type == ExprType::BINARY) {
+	if (e->type == ExprType::BINARY && !needsOrder(static_cast<BinExpr *>(e))) { // an ordered operator goes through transpileExpr below
 		auto bin = static_cast<BinExpr *>(e);
 		string left = operand(bin->left);
 		string right = operand(bin->right);
