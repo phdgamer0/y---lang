@@ -419,6 +419,12 @@ inline bool __y_to_bool(const Value& v) { return v.isTruthy(); }
 inline std::string __y_to_str(const std::string& v) { return v; }
 inline std::string __y_to_str(const char* v) { return std::string(v); }
 inline std::string __y_to_str(const Value& v) { return v.asString(); }
+// a store into a native string that is type-locked (typed parameter): only a string fits
+inline std::string __y_lock_str(const Value &v0) {
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::STRING) return v.asString();
+    throw TypeError("Cannot change type of locked variable: it holds string(), got " + typeSpecName(v.type), 0, 0);
+}
 
 // arguments for typed parameters: the VM's fit rules (coerceToType) and its error text
 [[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {

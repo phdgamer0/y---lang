@@ -453,6 +453,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						valStr = "__y_lock_float(__y_val(" + valStr + "))";
 					} else if (strictLock && nv->cppType == "bool") {
 						valStr = "__y_lock_bool(__y_val(" + valStr + "))";
+					} else if (strictLock && nv->cppType == "std::string") {
+						valStr = "__y_lock_str(__y_val(" + valStr + "))";
 					} else if (nv->cppType == "long long" || nv->cppType == "long long&") {
 						valStr = std::string(nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + valStr + ")";
 					} else if (nv->cppType == "double" || nv->cppType == "double&") {
