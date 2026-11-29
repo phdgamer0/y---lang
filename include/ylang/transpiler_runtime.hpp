@@ -24,11 +24,6 @@ inline VM transpiled_vm;
 // --- Value Constructor / Identity Helpers ---
 inline Value __y_val(const Value& v) { return v; }
 inline Value __y_val(Value&& v) { return std::move(v); }
-// like __y_val, but an lvalue Value is passed on as it is (for a callee that takes `const Value &` and finishes before the next operand is evaluated)
-template <class T> inline decltype(auto) __y_cv(T &&v) {
-    if constexpr (std::is_same_v<std::remove_cv_t<std::remove_reference_t<T>>, Value> && std::is_lvalue_reference_v<T>) return static_cast<const Value &>(v);
-    else return __y_val(std::forward<T>(v));
-}
 inline Value __y_val(long long v) { return Value::Int(v); }
 inline Value __y_val(unsigned long long v) { return Value::Int((long long)v); }
 inline Value __y_val(int v) { return Value::Int((long long)v); }
@@ -36,6 +31,11 @@ inline Value __y_val(double v) { return Value::Float(v); }
 inline Value __y_val(bool v) { return Value::Bool(v); }
 inline Value __y_val(const std::string& v) { return Value::String(v); }
 inline Value __y_val(const char* v) { return Value::String(std::string(v)); }
+// like __y_val, but an lvalue Value is passed on as it is (for a callee that takes `const Value &` and finishes before the next operand is evaluated)
+template <class T> inline decltype(auto) __y_cv(T &&v) {
+    if constexpr (std::is_same_v<std::remove_cv_t<std::remove_reference_t<T>>, Value> && std::is_lvalue_reference_v<T>) return static_cast<const Value &>(v);
+    else return __y_val(std::forward<T>(v));
+}
 
 // --- Objects in operators ---
 // An object takes part in an operator through its dunder (__plus__, __less__, ...): the VM runs those, so every

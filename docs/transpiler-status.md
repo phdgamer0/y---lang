@@ -114,6 +114,13 @@ with the same checks. When a program has a `__destruct__` or a `delete`, every l
 (`__y_release_env`, `__y_try_depth`), as the VM pops its slots; an error no try block can take is not unwound by the
 VM, and the survivors die at the end oldest first. A try that has a typed catch is approximated: any open try counts. Details: `docs/transpiler-log-classes.md`.
 
+## Object speed (round 8)
+
+`__YOp` keeps a per-site cache (class, calling class, `g_classEpoch`) used by `__y_get_prop`, `__y_set_prop` and `__y_invoke_fast`: the
+access, const / type-flag and method lookups happen once per class, the instance's own field is still looked up per call. Method bodies
+take `self` / `obj` as `const Value &`. A function whose only Env use is name lookup gets no Env and looks names up from the globals. A lambda
+call opens its Env on the lambda's base Env (linear recursion through a variable). Numbers and what was not done: `transpiler-log-round8.md`.
+
 ## What is supported
 
 Functions (typed and untyped parameters, defaults, named arguments, `*args` / `**kwargs`, `@` parameters, return types,
