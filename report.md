@@ -462,3 +462,25 @@ time, n_queens 0.88): direct method dispatch and field slots for classes whose l
 and the quadratic cost of a lambda that recurses through a variable (20,000 levels take about 19 s). Why: the
 corpus is done (every stable program matches), so the remaining value is in speed; typed scalar code is already
 10 to 40 times faster than the VM, object code is not.
+
+## Transpiler round 8: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp8/objects`. Measured by me (`build/round8.json`, `build/round8_tests.json`): corpus pass 3,750,
+runtime_diff 0, by_nature 5, vm_skip 91, all error classes 0; no program left `pass` against round 7.
+`tests/*.ymm`: pass 285, vm_skip 1. `tests/run.sh`: 217 passed, 0 failed.
+Native -O3 times re-timed by me (round 7 -> round 8): method calls 0.18 -> 0.09 s (VM 0.21); n_queens 0.30 ->
+0.23 s (VM 0.32); nested loops 0.17 -> 0.14 s; all others unchanged within noise (untyped loop 0.08, sieve 0.22,
+dict 0.18, `fib` untyped 0.11, typed loop 0.03). All outputs equal the VM's.
+Done by the agent: a per-site cache of class pointer and class epoch for field reads, field writes and method
+calls; no argument vector per method call; `self` passed by const reference; functions that only look names up
+get no Env; inline `===` on ints; single plain ranges stepped by the loop itself; a lambda call opens its Env on
+the lambda's base Env, so self-recursion is linear in depth (9,000 levels: 0.76 s -> 0.03 s).
+Not done: compile-time dispatch (the cache gives the effect and keeps overriding and access rules); field slots
+(the fields are the VM's `unordered_map`; a slot layout is a VM change); eliding the copy of a by-value list
+parameter (about 8% of n_queens, needs a proof that the callee does not change it).
+Decision D40: target "half the native time" was met for method calls, not for n_queens (0.23 s, target 0.15 s).
+I accept that for now. Why: the rest of n_queens is the by-value list copy, which the language semantics require
+unless escape analysis proves it unneeded, and that is a larger piece of work than its 8%.
+Decision D41: round 9 closes the remaining depth gaps before more speed: a lambda called through a variable
+counts two native frames per level (native stops at 10,000 levels, the VM at 20,000); functions with an `@`
+parameter, `cached` functions and constructors still re-enter the VM and stop at 500 nested calls. Why: these
+are behaviour differences; speed is not.
