@@ -1,0 +1,32 @@
+~ VM: 2 / 3 / [3, 2] / {"k" : 2} / 3   native: 102 / 203 / [203, 2] / {"k" : 102} / 203   (`x += f()`: the target is read after f ran; variable, field, list and dict element, reference)
+let t = 1
+define function f(): { t = t + 100 return 1 }
+define function bump(@l): { l[0] = l[0] + 100 return 1 }
+define function dbump(@d): { d["k"] = d["k"] + 100 return 1 }
+define function inc(@x): { x = x + 100 return 1 }
+define class C: {
+   #public:
+      define function __construct__(): { let self.n = 1 }
+      define function bump(): { self.n = self.n + 100 return 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   t += f()
+   println(t)
+   let c = C()
+   c.n += c.bump()
+   c.n += c.bump()
+   println(c.n)
+   let l = [1, 2]
+   l[0] += bump(@l)
+   l[0] += bump(@l)
+   println(l)
+   let d = {"k": 1}
+   d["k"] += dbump(@d)
+   println(d)
+   let a = 1
+   a += inc(@a)
+   a += inc(@a)
+   println(a)
+}
