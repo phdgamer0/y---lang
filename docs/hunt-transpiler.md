@@ -1,10 +1,14 @@
 # Transpiler hunt: bugs and speed (branch hunt/transpiler, from 61355a4)
 
-No transpiler source was changed. Output: 16 minimal programs in `tests/hunt/transpiler/` (first line: VM output against native
+No transpiler source was changed. Output: 17 minimal programs in `tests/hunt/transpiler/` (first line: VM output against native
 output), 8 benchmark programs in `tests/hunt/bench/`, the tools in `scripts/hunt/`, this report. Scratch (probes, generated
 programs, experiment files): `/run/media/phd/New Volume1/ymm-work/hunt-tp/`. All numbers: GCC 16.2.1, x86-64, `-std=c++17`.
 The machine was shared (load 4 to 130): wall times are best of 5 and noisy, instruction counts (`perf stat -e instructions:u`)
 are exact.
+
+Note: a recursive checker run over `tests/` now also meets `tests/hunt/transpiler/*.ymm`: 16 of them are `runtime_diff` /
+`cpp_error` by design (as `tests/transpile_todo/`), `vm_comprehension_filter_else.ymm` is a compile error on both sides.
+`tests/run.sh` (top-level files only) is not affected.
 
 Line numbers are those of 61355a4. T = `src/transpiler/`, R = `include/ylang/transpiler_runtime.hpp`.
 
@@ -31,9 +35,10 @@ side), O = cosmetic (output order).
 | 14 | E | `typed_store_intermediate_overflow.ymm` | `x = (MAX + c) - c` into a typed int raises natively |
 | 15 | O/W | `destructor_order_block.ymm` | objects of a block die oldest first (VM: newest first) |
 | 16 | O | `destructor_temporaries.ymm` | temporaries die after the statement's output, and in reverse |
+| 17 | C | `inferred_let_in_loop_keeps_lock.ymm` | `let x := v` in a loop body: the second iteration dies with `variable 'x' is type-locked` |
 | V1 | VM | `vm_comprehension_filter_else.ymm` | VM parser: `[x for x in r if c]` is a syntax error when a later line has `else` |
 
-Counts: 11 W, 1 C, 2 E, 2 O, 1 VM finding. Six programs of the generator differ for reasons not minimised (end of section 2).
+Counts: 11 W, 2 C, 2 E, 2 O, 1 VM finding. Five programs of the generator differ for reasons not minimised (end of section 2).
 
 ### 1. Typed int parameter: compound assignment wraps (W)
 `define function f(b: int): { b -= big() b -= big() return b }` with `f(-5)`: VM raises `Cannot change type of locked
@@ -129,6 +134,13 @@ T `statements.cpp:432-437`: the whole right side is emitted with overflow-checke
   of the full expression); `(C(5) + C(6)).n` destroys 5 then 6 in the VM, 6 then 5 natively (`_sl`, `_sr` of the ordered
   binary, T `expressions.cpp:661`).
 
+### 17. `let x := v` in a loop body (C: a correct program dies)
+`for e in ("a", 7, 1.5) do: { let x := e println(x) }`: VM prints the three values; native prints `a` and stops with
+`RuntimeError: Type mismatch: variable 'x' is type-locked.` The body's `let` is emitted as
+`__y_let(current_env, "x", ..., true, false)` into the function's Env and nothing removes `x` between iterations, so the
+second declaration meets the lock of the first (the VM's block scope ends with each iteration). Found by the generator
+(`g2_00085`).
+
 ### V1. VM parser
 `let l = [q for q in range(3) if q > 0]` followed on the next line by a statement that contains `else` is a
 `SyntaxError: Expected 'else' in ternary operator`. The comprehension alone compiles. Native has the same front end.
@@ -167,13 +179,15 @@ Rerun: `python3 scripts/hunt/gen.py --seed 1 --count 200 --out D && scripts/hunt
 
 Not minimised (reduction needs a native compile per step, 5 to 15 s on the loaded machine): `g1_00098` (VM: `Return type
 mismatch in 'pf13': expected int(), got bigint()`, native goes on), `g1_00175` (VM `E 4611686018427387880`, native a
-BigInt), `g1_00139` (a global ends as -1 / -2), `g2_00174` (`cp80 4` / `cp80 34`), `g2_00085` (native raises `variable is
-type-locked`), `g2_00115` (error text). Programs: `<scratch>/gen/s1`, `<scratch>/gen/q2`; partial reductions in
+BigInt), `g1_00139` (a global ends as -1 / -2), `g2_00115` (error text). Read by hand instead: `g2_00174` is bug 6
+(`i += ef(i, @i, 5)`), `g2_00085` became bug 17, `g2_00033` / `g2_00192` / `g1_00069` are bug 13, `g2_00197` / `g2_00252` and
+most of the first run are bug 10. Programs: `<scratch>/gen/s1`, `<scratch>/gen/q2`; partial reductions in
 `<scratch>/red/`.
 
 ## 3. Sanitizers and -O0 against -O3
 
-(OPTCHECK)
+`scripts/transpile_opt_check.sh` over the repro programs and the probe folders: started twice, stopped both times (the machine
+was at 90% I/O wait with the other agents' compiles; nothing finished). Not run.
 ASan / UBSan over generated programs: not run (dropped for time). Bug 1 is undefined behaviour (signed overflow in
 `a_b -= ...`) that UBSan would report; the -O0 and -O3 builds of its repro print the same wrapped values here.
 Read in the header for lifetime errors: the per-site variable cache (`__YSite`, R `:474-492`) holds a raw `Var *` and
@@ -429,7 +443,7 @@ MSVC 19.37, and Apple's toolchain lags on the library parts: too new to require.
 
 ## 10. What I did not check
 
-- ASan / UBSan over generated programs; the -O0 / -O3 script only over the files listed in section 3.
+- ASan / UBSan over generated programs, and the -O0 / -O3 script (section 3): not run.
 - The six generator programs listed at the end of section 2 are not minimised.
 - Generated code under Clang (order of evaluation differs there, so the set of wrong programs of bugs 4 to 8 differs).
 - The run-time cost at -O3 of moving helpers out of line (the prototype did not link); header units / modules on GCC 16.
@@ -438,5 +452,12 @@ MSVC 19.37, and Apple's toolchain lags on the library parts: too new to require.
   them switch the no-unwind path off); the no-unwind path with destructors (switched off there too: only read in the code).
 - Classes of the same name from two modules; imports inside functions combined with the new mechanisms.
 - `--order` mode of the generator beyond the first hand probes (it reports bugs 4 to 8 in most programs).
-- Whether the findings still reproduce on `feature-transpiler` after 2cfad78: (RECHECK).
+- Whether the findings still reproduce on `feature-transpiler` after 2cfad78: not run (a build of that commit did not
+  finish on the stalled machine; `scripts/hunt/recheck.sh <built tree>` does it in one go). By reading
+  `git diff 61355a4 2cfad78 -- src/transpiler include/ylang/transpiler_runtime.hpp` (76 lines added: `std::string` index
+  overloads, the strict return spec of `__YCell`, the shared Env of nested functions and lambdas): none of the lines named
+  as a cause in section 1 is touched, so all 17 are expected to reproduce there. One thing seen in that diff: the new
+  markers `\x02` / `\x03` in the output text share the byte `\x02` with `NT_MARK` (`"\x02NTCALL\x02"`,
+  `statements.cpp:76`); `transpileStmt` replaces its mark before the function ends, so no clash was constructed, but the
+  two passes now depend on that order.
 - Memory use; Windows and macOS.
