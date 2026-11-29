@@ -530,3 +530,24 @@ slower than the VM by more than 1.5 times (constructors, try/catch). B8 is left:
 cycles is not specified by the language. Why this order: silent wrong results and a command injection come before
 speed. I moved the repro folder from `tests/transpile/todo` to `tests/transpile_todo`, because
 `tests/transpile/run.sh` reads its folder recursively and failed on them.
+
+## Snapshot before a restart (2026-11-29) — resume from here
+State of branches: remote `main` (untouched), `unified` `8d1c0a2`, `feature-transpiler` (this commit). Local only:
+`tp11/review2-fixes` at `4f8f4d4`, based on `5642142`, NOT merged and NOT verified.
+Round 11 on that branch, Part A committed (one commit per finding): B6 and B5 and the driver items (`ymm -t`
+spawns from an argument vector, lock around the shared build target, `-o` honoured), B1 (list passed uncopied only
+when it holds scalars and the body touches only its own locals), B3 (type lock on compound assignment; multiple
+assignment stores the last target first like the VM), B2 (`++`/`--` native only from a small literal), B4 (a
+default reads an earlier `@` parameter by reference), B7 (deleted variable reads None). No VM source changed.
+Part B (object creation and try/catch speed) is not started in code; plan and bench programs are in
+`docs/transpiler-log-round11.md` and `tests/transpile/bench/b_*.ymm`.
+To do on resume, in order: (1) merge `tp11/review2-fixes` into `feature-transpiler`, build with
+`TMPDIR=$PWD/build/tmp`, `bash tests/run.sh build/release/ymm`; (2) full corpus check and `tests` folder check,
+compare with `build/round9.json` (the build folder is not in git; if it is gone, the reference is pass 3,750,
+by_nature 5, everything else 0, and `tests` pass 298); (3) `scripts/transpile_bench.sh` (B1's run-time scan and
+B2's demotion may cost speed), `scripts/transpile_opt_check.sh`, `scripts/depth_probe.py`; (4) update
+`docs/transpiler-status.md`; (5) push; (6) Part B of round 11; (7) delete the local branch.
+Asked by the owner, not started: a `#mode=strict` file mode (every variable, parameter and return typed) so the
+transpiler can emit unboxed C++. Stages proposed: the mode and its checks in the compiler; scalars and functions
+native; typed collections; classes as structs. Open owner decisions: int overflow in strict mode (proposal: error,
+as typed ints do today), whether `[t]` shares for strict lists of scalars, strict files importing non-strict ones.
