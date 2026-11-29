@@ -1471,8 +1471,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				for (int i = 0; i < count; i++)
 					elems.push_back(deepCopy(val));
 			} else
-				for (auto &el : elems)
-					el = deepCopy(val);
+				for (size_t i = 0; i < elems.size(); i++) { // by index: a __clone__ or __destruct__ met here is user code and may change the list
+					Value fresh = deepCopy(val);
+					if (i < elems.size())
+						elems[i] = std::move(fresh);
+				}
 			return target;
 		}
 		if (m->method == "MaxHeapify") {

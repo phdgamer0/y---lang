@@ -1,0 +1,61 @@
+~ __to_string__ and __clone__ that change the container being printed or copied (was: use after free in println/string()/$ of a dict, set or nested list)
+let G = []
+let D = {}
+let S = set()
+define function wipe(): {
+   G.clear()
+   D.clear()
+   S.clear()
+   for i in 0..200 do: {
+      G.append([i])
+      D[i + 1000] = i
+      S.add(i + 1000)
+   }
+}
+define class E: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __to_string__(): {
+         wipe()
+         return "E" + string(self.v)
+      }
+      define function __clone__(): {
+         wipe()
+         return E(self.v + 100)
+      }
+   #private:
+   #protected:
+}
+define function fill(): {
+   G = [[E(1), E(2)], [E(3)]]
+   D = {1: E(4), 2: [E(5)]}
+   S = {(1, 2)}
+   S.add(E(6))
+}
+define function main(): {
+   fill()
+   println(G)
+   println(length(G))
+   fill()
+   println(length(string(D)) > 0, length(D))
+   fill()
+   println(length(string(S)) > 0, length(S))
+   fill()
+   println(length(f"{G} {D} {S}") > 0)
+   fill()
+   println(D)
+   fill()
+   println(S)
+   fill()
+   let c = $G
+   println(c[0][0].v, c[0][1].v, length(c) > 0, length(G))
+   fill()
+   let d = $D
+   println(d[1].v, d[2][0].v, length(D))
+   fill()
+   let s = $S
+   println(length(s), length(S))
+   println(f"{1:>3}|")
+   try: { println(f"{1:>99999999999}") } catch FormatError as e do: { println(e.message) }
+   try: { println(f"{1.5:.99999999999f}") } catch FormatError as e do: { println(e.message) }
+}
