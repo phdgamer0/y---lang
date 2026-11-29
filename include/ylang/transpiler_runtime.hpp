@@ -2803,12 +2803,12 @@ inline void __y_class_method(const Value &cls, const Value &fn, int access, int 
     if (static_cast<FunctionObject *>(fn.ref.get())->name == "__destruct__") __y_has_destructors = true;
     __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
 }
-inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0) {
+inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0, unsigned refMask = 0) {
     ParamSpec p{name, mode, type, nullptr, nullptr, isConst, isVariadic, isKwargs};
     if (*spec) p.spec = parseTypeSpecText(spec);
     if (dflt) { // the default is evaluated by the VM at each call that omits it: a chunk that calls the C++ expression
         auto *ch = new Chunk();
-        for (int k = 0; k < prior; k++) { ch->write(OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
+        for (int k = 0; k < prior; k++) { ch->write((refMask >> k) & 1 ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
         ch->write(OpCode::OP_CONSTANT, 0, 0);
         ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &a, int, int) { return dflt(a); })), 0, 0);
         ch->write(OpCode::OP_CALL, 0, 0);
