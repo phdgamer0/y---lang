@@ -698,7 +698,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 				if (&decls[sn.first] == &d && t != "?" && t != sn.second)
 					t = "Value";
 			// ... unless it starts next to the limit (a literal): then ++ must grow into a BigInt
-			if (d.incDec && t == "long long" && d.init && d.init->type == ExprType::NUMBER && std::fabs(static_cast<NumberExpr *>(d.init)->val) >= 4e18)
+			// any other init (a variable, a parameter, a field, a call) may hold a value at the limit as well: only a small literal (or a typed int, whose overflow is an error) stays native
+			if (d.incDec && t == "long long" && !d.locked && d.init && !(d.init->type == ExprType::NUMBER && std::fabs(static_cast<NumberExpr *>(d.init)->val) < 4e18))
 				t = "Value";
 			if (t != d.type) {
 				d.type = t;

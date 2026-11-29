@@ -1,0 +1,50 @@
+let MAXV = 9223372036854775807
+let MINV = -9223372036854775807 - 1
+define class Holder: {
+   #public:
+      define function __construct__(): { let self.hi = 9223372036854775807 let self.lo = -9223372036854775807 - 1 }
+   #private:
+   #protected:
+}
+define function mk(): { return 9223372036854775807 }
+define function mkLow(): { return -9223372036854775807 - 1 }
+define function fromVar(): { let M = 9223372036854775807 let a = M a++ return a }
+define function fromVarPost(): { let M = 9223372036854775807 let a = M let b = a++ return [a, b] }
+define function fromVarDec(): { let M = -9223372036854775807 - 1 let a = M a-- return a }
+define function fromVarAdd(): { let M = 9223372036854775807 let a = M a += 1 return a }
+define function fromVarSub(): { let M = -9223372036854775807 - 1 let a = M a -= 1 return a }
+define function fromVarMul(): { let M = 9223372036854775807 let a = M a *= 2 return a }
+define function fromVarNeg(): { let M = -9223372036854775807 - 1 let a = M return -a }
+define function fromVarNegInc(): { let M = -9223372036854775807 - 1 let a = M a++ return -a }
+define function fromParam(p): { let a = p a++ return a }
+define function fromParamDec(p): { let a = p a-- return a }
+define function fromParamAdd(p): { let a = p a += 1 return a }
+define function fromParamMul(p): { let a = p a *= 3 return a }
+define function fromField(h): { let a = h.hi a++ return a }
+define function fromFieldDec(h): { let a = h.lo a-- return a }
+define function fromList(l): { let a = l[0] a++ return a }
+define function fromListDec(l): { let a = l[1] a-- return a }
+define function fromCall(): { let a = mk() a++ return a }
+define function fromCallDec(): { let a = mkLow() a-- return a }
+define function fromGlobal(): { let a = MAXV a++ return a }
+define function fromGlobalDec(): { let a = MINV a-- return a }
+define function fromExpr(): { let a = MAXV - 1 a++ a++ return a }
+define function viaCopyChain(): { let M = 9223372036854775807 let a = M let b = a let c = b c++ return [a, b, c] }
+define function loopInc(): { let a = MAXV - 3 for i in range(0, 6) do: { a++ } return a }
+define function loopIncCopy(): { let m = MAXV - 3 let a = m let n = 0 while n < 6 do: { a++ n++ } return a }
+define function literalInc(): { let a = 9223372036854775806 a++ a++ return a }
+define function smallInc(): { let a = 0 let n = 0 while n < 5 do: { a++ n++ } return a }
+define function negLiteral(): { let a = -5 a-- a++ a++ return a }
+define function negate(): { let a = MINV return -a }
+define function absMin(): { let a = MINV return abs(a) }
+define function main(): {
+   let h = Holder()
+   let l = [MAXV, MINV]
+   let r = [fromVar(), fromVarPost(), fromVarDec(), fromVarAdd(), fromVarSub(), fromVarMul(), fromVarNeg(), fromVarNegInc()]
+   println(r)
+   println(fromParam(MAXV), fromParamDec(MINV), fromParamAdd(MAXV), fromParamMul(MAXV))
+   println(fromField(h), fromFieldDec(h), fromList(l), fromListDec(l))
+   println(fromCall(), fromCallDec(), fromGlobal(), fromGlobalDec(), fromExpr())
+   println(viaCopyChain(), loopInc(), loopIncCopy(), literalInc(), smallInc(), negLiteral())
+   println(negate(), absMin())
+}
