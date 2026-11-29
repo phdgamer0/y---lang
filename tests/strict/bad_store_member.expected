@@ -1,0 +1,51 @@
+error[S0009 undeclared-field-assignment]: class 'Item' does not declare a field 'extra': this assignment would add one
+  --> bad_store_member.Y:23:13
+   |
+23 |    items[0].extra = 1
+   |             ^^^^^
+   = help: declare it in the class body (`let self.extra: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Item' does not declare a field 'extra': this assignment would add one
+  --> bad_store_member.Y:24:13
+   |
+24 |    box.item.extra = 2
+   |             ^^^^^
+   = help: declare it in the class body (`let self.extra: T = value`) or in the constructor
+
+error[S0010 method-assignment]: 'go' is a method of 'Item': assigning it replaces the method on this object
+  --> bad_store_member.Y:25:13
+   |
+25 |    box.item.go = 3
+   |             ^^
+   = help: methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type
+
+error[S0009 undeclared-field-assignment]: class 'Item' does not declare a field 'extra': this assignment would add one
+  --> bad_store_member.Y:26:11
+   |
+26 |    make().extra = 4
+   |           ^^^^^
+   = help: declare it in the class body (`let self.extra: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Item' does not declare a field 'extra': this assignment would add one
+  --> bad_store_member.Y:27:11
+   |
+27 |    shared.extra = 5
+   |           ^^^^^
+   = help: declare it in the class body (`let self.extra: T = value`) or in the constructor
+
+error[S0010 method-assignment]: 'go' is a method of 'Item': assigning it replaces the method on this object
+  --> bad_store_member.Y:28:11
+   |
+28 |    shared.go = 6
+   |           ^^
+   = help: methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type
+
+error[S0017 type-mismatch]: cannot assign to field 'n': found str, expected int
+  --> bad_store_member.Y:30:17
+   |
+30 |    items[0].n = "text"
+   |                 ^^^^^^ str
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_store_member.Y (7 errors)
+rc=1

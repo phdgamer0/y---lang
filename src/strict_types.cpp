@@ -968,9 +968,9 @@ bool StrictTc::isConstTarget(Expr *t, std::string *what) {
 bool StrictTc::lvalue(Expr *e) { return e && (e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF)); }
 
 void StrictTc::checkAssign(AssignStmt *a) {
-	inAssignTarget = a->target && a->target->type == ExprType::GET;
+	assignTargetNode = a->target && a->target->type == ExprType::GET ? static_cast<GetExpr *>(a->target) : nullptr;
 	TypeP target = a->target ? expr(a->target) : tInvalid();
-	inAssignTarget = false;
+	assignTargetNode = nullptr;
 	if (a->target && a->target->type == ExprType::VAR)
 		if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
 			if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
@@ -1036,8 +1036,11 @@ void StrictTc::checkAssign(AssignStmt *a) {
 
 void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 	std::vector<TypeP> tts;
-	for (auto *t : m->targets)
+	for (auto *t : m->targets) {
+		assignTargetNode = t && t->type == ExprType::GET ? static_cast<GetExpr *>(t) : nullptr;
 		tts.push_back(t ? expr(t) : tInvalid());
+		assignTargetNode = nullptr;
+	}
 	for (size_t k = 0; k < m->targets.size(); k++) {
 		std::string cw;
 		if (m->targets[k] && isConstTarget(m->targets[k], &cw))
@@ -1503,7 +1506,7 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 				for (size_t k = 0; k < a.params.size(); k++)
 					same = same && a.params[k].type == b.params[k].type;
 				if (same)
-					err("overload-resolution", "'" + kv.first + "' is defined twice with the same parameter types", b.decl->nameLine ? b.decl->nameLine : b.decl->line, b.decl->nameLine ? b.decl->nameCol : b.decl->col, kv.first, "duplicate")
+					err("duplicate-overload", "'" + kv.first + "' is defined twice with the same parameter types", b.decl->nameLine ? b.decl->nameLine : b.decl->line, b.decl->nameLine ? b.decl->nameCol : b.decl->col, kv.first, "duplicate")
 						.helps.push_back("the second definition can never be chosen");
 			}
 }

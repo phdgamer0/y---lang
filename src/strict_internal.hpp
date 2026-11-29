@@ -88,7 +88,7 @@ struct StrictTc {
 	std::vector<std::map<std::string, VarInfo>> scopes;
 	std::vector<Narrow> narrows;
 	FnCtx fn;
-	bool inAssignTarget = false; // S1 already reports a store to an undeclared field or a method (S0009, S0010)
+	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	bool dumping = false;
 	std::string curFn;

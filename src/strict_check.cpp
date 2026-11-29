@@ -739,8 +739,14 @@ std::vector<Diagnostic> strictCheck(const std::vector<Stmt *> &program) {
 
 std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const StrictOptions &opts) {
 	std::vector<Diagnostic> all = strictCheck(program);
-	for (auto &d : strictTypeCheck(program, opts))
-		all.push_back(std::move(d));
+	size_t n1 = all.size();
+	for (auto &d : strictTypeCheck(program, opts)) {
+		bool dup = false; // S1 and S2 both see a store to an undeclared field or a method on some receivers: report it once
+		for (size_t i = 0; i < n1; i++)
+			dup = dup || (all[i].kind == d.kind && all[i].line == d.line && all[i].col == d.col);
+		if (!dup)
+			all.push_back(std::move(d));
+	}
 	std::stable_sort(all.begin(), all.end(), [](const Diagnostic &a, const Diagnostic &b) {
 		return a.line != b.line ? a.line < b.line : a.col < b.col;
 	});

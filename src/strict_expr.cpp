@@ -627,8 +627,15 @@ TypeP StrictTc::get(GetExpr *g) {
 			}
 			return f->type ? f->type : tInvalid();
 		}
-		if (inAssignTarget && ot->k == TK::Class)
-			return tInvalid(); // S0009 / S0010 report a store to a field the class does not declare / a method
+		if (g == assignTargetNode) { // a store: adding a field (S0009) or replacing a method (S0010) is refused for every receiver of a known class
+			if (findMethods(ot->name, g->name))
+				err("method-assignment", "'" + g->name + "' is a method of '" + ot->name + "': assigning it replaces the method on this object", g->line, g->col, g->name)
+					.helps.push_back("methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type");
+			else
+				err("undeclared-field-assignment", "class '" + ot->name + "' does not declare a field '" + g->name + "': this assignment would add one", g->line, g->col, g->name)
+					.helps.push_back("declare it in the class body (`let self." + g->name + ": T = value`) or in the constructor");
+			return tInvalid();
+		}
 		if (findMethods(ot->name, g->name)) {
 			err("unsupported-in-strict", "'" + g->name + "' is a method: it cannot be used as a value, call it with `()`", g->line, g->col, g->name, "method");
 			return tInvalid();

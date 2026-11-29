@@ -26,7 +26,7 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
   |                      ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-error[S0028 overload-resolution]: 'show' is defined twice with the same parameter types
+error[S0034 duplicate-overload]: 'show' is defined twice with the same parameter types
  --> bad_overloads.Y:4:17
   |
 4 | define function show(b: int) -> str: { return "dup" }

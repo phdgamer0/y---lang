@@ -1,0 +1,31 @@
+#mode=strict
+~ adding a field or replacing a method through receivers S1 cannot see: a list element, a field, a call result, a global
+define class Item: {
+   #public:
+      let self.n: int = 0
+      define function __construct__() -> object: { }
+      define function go() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let self.item: Item = Item()
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+let shared: Item = Item()
+define function make() -> Item: { return Item() }
+define function main() -> None: {
+   let items: list[Item] = [Item()]
+   let box := Box()
+   items[0].extra = 1
+   box.item.extra = 2
+   box.item.go = 3
+   make().extra = 4
+   shared.extra = 5
+   shared.go = 6
+   box.item.n = 7
+   items[0].n = "text"
+}
