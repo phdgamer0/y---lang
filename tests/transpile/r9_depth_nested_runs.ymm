@@ -1,0 +1,49 @@
+~ round 9: shapes where the VM itself re-enters run() (limit 500 nested runs): native stops at the same depth with the same error
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define class W_method_bound: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define function walk(n): { if n === 0: { return 0 }
+ let m = self.walk
+ return 1 + m(n - 1) }
+   #private:
+   #protected:
+}
+define function go_method_bound(n): { return W_method_bound().walk(n) }
+let tot_builtin_map_lambda = define lambda function(n): { if n === 0: { return 0 }
+ return 1 + [n - 1].map(tot_builtin_map_lambda)[0] }
+define function go_builtin_map_lambda(n): { return tot_builtin_map_lambda(n) }
+define function f_builtin_map_fn(n): { if n === 0: { return 0 }
+ return 1 + [n - 1].map(f_builtin_map_fn)[0] }
+define function go_builtin_map_fn(n): { return f_builtin_map_fn(n) }
+define class N_magic_str: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __to_string__(): { if self.n === 0: { return "x" }
+ return string(N_magic_str(self.n - 1)) }
+   #private:
+   #protected:
+}
+define function go_magic_str(n): { return string(N_magic_str(n)) }
+define class N_magic_display_print: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __display__(): { if self.n === 0: { return "x" }
+ return string(N_magic_display_print(self.n - 1)) }
+   #private:
+   #protected:
+}
+define function go_magic_display_print(n): { return length(string(N_magic_display_print(n))) }
+define function main(): {
+   println("method_bound", 499, attempt(go_method_bound, 499), attempt(go_method_bound, 500))
+   println("builtin_map_lambda", 499, attempt(go_builtin_map_lambda, 499), attempt(go_builtin_map_lambda, 500))
+   println("builtin_map_fn", 499, attempt(go_builtin_map_fn, 499), attempt(go_builtin_map_fn, 500))
+   println("magic_str", 498, attempt(go_magic_str, 498), attempt(go_magic_str, 499))
+   println("magic_display_print", 498, attempt(go_magic_display_print, 498), attempt(go_magic_display_print, 499))
+}

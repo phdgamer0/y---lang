@@ -26,7 +26,8 @@ std::string CppTranspiler::finalize(const std::string &scriptName) {
 	ss << "    transpiled_vm.methodResolver = [&](MethodCallExpr *m) { return transpiled_interp.Resolve_methods(m); };\n";
 	ss << "    transpiled_vm.importResolver = [&](std::string l, std::vector<std::string> sy, std::shared_ptr<Env> te) { transpiled_interp.resolveImport(l, sy, te); };\n";
 	ss << "    std::shared_ptr<Env> current_env = y_transpile_globals;\n";
-	ss << "    { auto _r = y_transpile_globals->vars.find(\"range\"); if (_r != y_transpile_globals->vars.end()) __y_range_builtin = _r->second.value.ref; }\n\n";
+	ss << "    { auto _r = y_transpile_globals->vars.find(\"range\"); if (_r != y_transpile_globals->vars.end()) __y_range_builtin = _r->second.value.ref; }\n";
+	ss << "    for (const char *_n : {\"abs\", \"length\"}) { auto _r = y_transpile_globals->vars.find(_n); if (_r != y_transpile_globals->vars.end()) __y_pure_builtins[_n] = _r->second.value.ref; }\n\n";
 
 	ss << userFunctionRegistrations << "\n";
 	ss << output;

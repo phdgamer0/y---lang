@@ -1,0 +1,64 @@
+~ round 9: object creation inside a recursion: a constructor that creates the next object
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define class W_ctor: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ if n > 0: { let self.c = W_ctor(n - 1) } else: { let self.c = None } }
+   #private:
+   #protected:
+}
+define function go_ctor(n): { W_ctor(n)
+ return 0 }
+define class W_ctor_kw: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ if n > 0: { let self.c = W_ctor_kw(n = n - 1) } else: { let self.c = None } }
+   #private:
+   #protected:
+}
+define function go_ctor_kw(n): { W_ctor_kw(n)
+ return 0 }
+define class W_ctor_via_method: {
+   #public:
+      define function __construct__(n): { let self.v = 0
+ if n > 0: { self.v = self.make(n - 1) } }
+      define function make(n): { return W_ctor_via_method(n).v }
+   #private:
+   #protected:
+}
+define function go_ctor_via_method(n): { W_ctor_via_method(n)
+ return 0 }
+define class W_method_default: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define function walk(n, e = 0, k = 1): { if n === 0: { return 0 }
+ return 1 + self.walk(n - 1, k = 2) }
+   #private:
+   #protected:
+}
+define function go_method_default(n): { return W_method_default().walk(n) }
+define class W_mutual_fn_method: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define function m(n): { if n === 0: { return 0 }
+ return 1 + f_mutual_fn_method(n - 1) }
+   #private:
+   #protected:
+}
+define function f_mutual_fn_method(n): { if n === 0: { return 0 }
+ return 1 + W_mutual_fn_method().m(n - 1) }
+define function go_mutual_fn_method(n): { return f_mutual_fn_method(n) }
+define function main(): {
+   println("ctor", 19995, attempt(go_ctor, 19995), attempt(go_ctor, 19996))
+   println("ctor_kw", 19995, attempt(go_ctor_kw, 19995), attempt(go_ctor_kw, 19996))
+   println("ctor_via_method", 9997, attempt(go_ctor_via_method, 9997), attempt(go_ctor_via_method, 9998))
+   println("method_default", 19995, attempt(go_method_default, 19995), attempt(go_method_default, 19996))
+   println("mutual_fn_method", 19995, attempt(go_mutual_fn_method, 19995), attempt(go_mutual_fn_method, 19996))
+}

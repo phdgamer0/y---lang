@@ -1,0 +1,32 @@
+~ round 9: a search for the recursion limit that calls the recursive function by name from a function called by main (the VM gets 19,997; ch14/depth3)
+define function fat(n): {
+    let a = 1
+    let b = 2
+    let c = 3
+    let d = 4
+    let e = 5
+    let f = 6
+    let g = 7
+    let h = 8
+    if n === 0: return a + b + c + d + e + f + g + h
+    return fat(n - 1) + a
+}
+
+define function find_limit(): {
+    let lo = 1
+    let hi = 30000
+    while lo < hi do: {
+        let mid = (lo + hi + 1) // 2
+        try: {
+            fat(mid)
+            lo = mid
+        } catch RecursionError do: {
+            hi = mid - 1
+        }
+    }
+    return lo
+}
+
+define function main(): {
+    println("deepest working call with 8 locals:", find_limit())
+}

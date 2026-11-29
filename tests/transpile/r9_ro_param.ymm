@@ -1,0 +1,119 @@
+~ round 9: a by-value list parameter that the callee only reads (`l[i]`) is passed without the copy; every other use keeps the copy.
+~ Each function below is one escape route (write, store, return, pass on, capture, method call, rebinding of a built-in it calls).
+let G = [1, 2, 3]
+let D = {"a": 1, "b": 2}
+
+define function ro_ok(l, i, k): {
+   let s = 0
+   for r in 0..i do: { s += l[r] + abs(k - r) }
+   return s
+}
+define function ro_dict(d, k): { return d[k] + abs(0 - 1) }
+define function ro_ternary(l, i): { return l[i] if length(G) > 0 else 0 }
+define function ro_while(l, n): {
+   let i = 0
+   let t = 0
+   while i < n do: {
+      t += l[i]
+      i += 1
+      if t > 100: { break }
+   }
+   return t
+}
+define function ro_two(a, b): { return a[0] + b[0] }
+
+define function w_write(l): {
+   l[0] = 99
+   return l[0]
+}
+define function w_nested_write(l): {
+   l[0][0] = 5
+   return l[0][0]
+}
+define function w_append(l): {
+   l.append(7)
+   return length(l)
+}
+define function w_alias(l): {
+   let q = l
+   q[1] = 42
+   return q[1]
+}
+define function w_return(l): { return l }
+define function w_pass_on(l): { return w_write(l) }
+define function w_store(l): {
+   let box = [l]
+   box[0][2] = 77
+   return box[0][2]
+}
+define function w_lambda(l): {
+   let f = define lambda function(): { return l[0] }
+   return f()
+}
+define function w_inner(l): {
+   define function peek(): { return l[0] }
+   return peek()
+}
+define function w_loop_ref(l): {
+   for x in l do: { x = 0 }
+   return l[0]
+}
+define function w_incr(l): {
+   l[0]++
+   return l[0]
+}
+define function w_compound(l): {
+   l[1] += 10
+   return l[1]
+}
+define function w_slice(l): { return l[0:2] }
+define function w_through_abs(l, k): {
+   let a = abs(k)
+   return l[0] + a
+}
+define function w_default(l, k = abs(2)): { return l[0] + k }
+define function mut(): {
+   G[0] = 50
+   return 1
+}
+define function typed(l: list(), n): { return l[n] }
+
+define function main(): {
+   println(ro_ok(G, 3, 10), G)
+   println(ro_dict(D, "b"), D)
+   println(ro_ternary(G, 1), ro_while(G, 3), ro_two(G, G))
+   ~ writes through the parameter must not reach the caller's list
+   let a = [1, 2, 3]
+   println(w_write(a), a)
+   let nest = [[1, 2], [3, 4]]
+   println(w_nested_write(nest), nest)
+   println(w_append(a), a)
+   println(w_alias(a), a)
+   let r = w_return(a)
+   r[0] = -1
+   println(a, r)
+   println(w_pass_on(a), a)
+   println(w_store(a), a)
+   try: { println(w_lambda(a)) } catch Error as e do: { println(e.message) }
+   try: { println(w_inner(a)) } catch Error as e do: { println(e.message) }
+   println(w_loop_ref(a), a)
+   println(w_incr(a), a)
+   println(w_compound(a), a)
+   println(w_slice(a), a)
+   println(w_default(a), typed(a, 1))
+   ~ another argument that runs code which writes the list
+   G = [1, 2, 3]
+   println(ro_ok(G, 2, mut()), G)
+   G = [1, 2, 3]
+   println(w_through_abs(G, mut()), G)
+   ~ the list handed to a function that calls a built-in, once the built-in is rebound to code that writes the list
+   G = [1, 2, 3]
+   println(w_through_abs(G, 1), G)
+   abs = define lambda function(x): {
+      G[0] = 100
+      return x
+   }
+   println(w_through_abs(G, 1), G)
+   G = [1, 2, 3]
+   println(ro_ok(G, 2, 5), G)
+}

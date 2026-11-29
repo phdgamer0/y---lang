@@ -1,0 +1,55 @@
+~ round 9: recursion through [] , unary minus, __call__ and += that falls back to __plus__ (all in the instruction own run: 20,000 frames)
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define class V_magic_at: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __at__(i): { if i === 0: { return 0 }
+ return 1 + self[i - 1] }
+   #private:
+   #protected:
+}
+define function go_magic_at(n): { return V_magic_at(0)[n] }
+define class V_magic_neg: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __negative__(): { if self.n === 0: { return 0 }
+ let q = -V_magic_neg(self.n - 1)
+ return 1 + q }
+   #private:
+   #protected:
+}
+define function go_magic_neg(n): { return -V_magic_neg(n) }
+define class S_magic_call: {
+   #public:
+      define function __construct__(): { let self.z = 0 }
+      define function __call__(n): { if n === 0: { return 0 }
+ return 1 + self(n - 1) }
+   #private:
+   #protected:
+}
+define function go_magic_call(n): { let s = S_magic_call()
+ return s(n) }
+define class V_magic_iadd_via_plus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(o): { if o.n === 0: { return 0 }
+ let t = V_magic_iadd_via_plus(0)
+ t += V_magic_iadd_via_plus(o.n - 1)
+ return 1 + t }
+   #private:
+   #protected:
+}
+define function go_magic_iadd_via_plus(n): { let a = V_magic_iadd_via_plus(0)
+ a += V_magic_iadd_via_plus(n)
+ return 0 }
+define function main(): {
+   println("magic_at", 19995, attempt(go_magic_at, 19995), attempt(go_magic_at, 19996))
+   println("magic_neg", 19995, attempt(go_magic_neg, 19995), attempt(go_magic_neg, 19996))
+   println("magic_call", 19995, attempt(go_magic_call, 19995), attempt(go_magic_call, 19996))
+   println("magic_iadd_via_plus", 19995, attempt(go_magic_iadd_via_plus, 19995), attempt(go_magic_iadd_via_plus, 19996))
+}

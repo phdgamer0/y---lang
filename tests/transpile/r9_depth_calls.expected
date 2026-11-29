@@ -1,0 +1,30 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+  --> r9_depth_calls.Y:14:35
+   |
+14 | define function f_default_args(n, a = 1, b = 2): { if n === 0: { return 0 }
+   |                                   ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+  --> r9_depth_calls.Y:14:42
+   |
+14 | define function f_default_args(n, a = 1, b = 2): { if n === 0: { return 0 }
+   |                                          ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 's' is never read
+  --> r9_depth_calls.Y:22:28
+   |
+22 | define function f_overload(s: string): { return 0 }
+   |                            ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r9_depth_calls.Y (3 warnings)
+nested_fn 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+typed_fn 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+default_args 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+varargs 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+overload 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+method_self 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

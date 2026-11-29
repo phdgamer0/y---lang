@@ -1,0 +1,41 @@
+~ round 9: functions with a reference parameter called by name, through a variable, as a lambda and as a method
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define function f_ref_param(@a): { if a === 0: { return 0 }
+ let b = a - 1
+ return 1 + f_ref_param(@b) }
+define function go_ref_param(n): { let x = n
+ return f_ref_param(@x) }
+define function f_ref_via_value(@a): { if a === 0: { return 0 }
+ let g = f_ref_via_value
+ let b = a - 1
+ return 1 + g(@b) }
+define function go_ref_via_value(n): { let x = n
+ return f_ref_via_value(@x) }
+let L_ref_lambda = define lambda function(@a): { if a === 0: { return 0 }
+ let b = a - 1
+ return 1 + L_ref_lambda(@b) }
+define function go_ref_lambda(n): { let x = n
+ return L_ref_lambda(@x) }
+define class W_ref_method: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define function walk(@a): { if a === 0: { return 0 }
+ let b = a - 1
+ return 1 + self.walk(@b) }
+   #private:
+   #protected:
+}
+define function go_ref_method(n): { let x = n
+ return W_ref_method().walk(@x) }
+define function main(): {
+   println("ref_param", 19995, attempt(go_ref_param, 19995), attempt(go_ref_param, 19996))
+   println("ref_via_value", 19995, attempt(go_ref_via_value, 19995), attempt(go_ref_via_value, 19996))
+   println("ref_lambda", 19995, attempt(go_ref_lambda, 19995), attempt(go_ref_lambda, 19996))
+   println("ref_method", 19995, attempt(go_ref_method, 19995), attempt(go_ref_method, 19996))
+}

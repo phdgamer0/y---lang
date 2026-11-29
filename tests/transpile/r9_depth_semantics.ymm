@@ -1,0 +1,191 @@
+~ round 9: what a call through a value, a constructor call and an operator on an object still do (results, errors, caches, references) now that the body runs outside the VM's run
+define cached function sq(n): {
+   println("compute", n)
+   return n * n
+}
+define cached function bad(n): {
+   if n < 0: { throw ValueError, "negative" }
+   return n
+}
+define function bump(@a): { a += 1 }
+define function twice(@a, @b): {
+   a = a * 2
+   b = b + a
+}
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function add(@x): { x += self.v }
+      define cached function sq(n): {
+         println("box compute", n)
+         return n * self.v
+      }
+   #private:
+   #protected:
+}
+define class P: {
+   #public:
+      define function __construct__(a, b = 5): {
+         let self.a = a
+         let self.b = b
+      }
+   #private:
+   #protected:
+}
+define class Typed: {
+   #public:
+      define function __construct__(n: int): { let self.n = n }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __construct__(n): {
+         if n < 0: { throw ValueError, "no negative" }
+         let self.n = n
+      }
+   #private:
+   #protected:
+}
+define class Child: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+define class Hidden: {
+   #public:
+   #private:
+      define function __construct__(): { let self.q = 1 }
+   #protected:
+}
+define class V: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(o: V): { return V(self.n + o.n) }
+      define function __r_plus__(o): { return V(o + self.n) }
+      define function __minus__(o): { return V(self.n - o.n) }
+      define function __r_minus__(o): { return V(o - self.n) }
+      define function __equals__(o): { return self.n == o.n }
+      define function __less__(o): { return self.n < o.n }
+      define function __at__(i): { return self.n * i }
+      define function __call__(k, extra = 1): { return self.n * k + extra }
+      define function __display__(): { return f"V({self.n})" }
+   #private:
+   #protected:
+}
+define class Acc: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus_eq__(o): { self.n += o }
+      define function __minus_eq__(o): { return Acc(self.n - o) }
+      define function __display__(): { return f"Acc({self.n})" }
+   #private:
+   #protected:
+}
+define class OnlyPlus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(o): { return OnlyPlus(self.n + o) }
+      define function __display__(): { return f"OnlyPlus({self.n})" }
+   #private:
+   #protected:
+}
+define class Coll: {
+   #public:
+      define function __construct__(): { let self.items = [1, 2, 3]  let self.log = [] }
+      define function __has__(x): { return x is in self.items }
+      define function __lacks__(x): { return not (x is in self.items) }
+      define function __to_bool__(): { return length(self.items) > 2 }
+      define function __put__(i, v): { self.log.append(f"{i}={v}") }
+   #private:
+   #protected:
+}
+define class OnlyHas: {
+   #public:
+      define function __construct__(): { let self.k = 4 }
+      define function __has__(x): { return x === self.k }
+   #private:
+   #protected:
+}
+define function main(): {
+   ~ cached through a value: computed once per argument list, errors are not kept
+   let f = sq
+   println(f(3), f(3), sq(3), f(4))
+   let g = bad
+   try: { g(-1) } catch ValueError as e do: { println("first:", e.message) }
+   try: { g(-1) } catch ValueError as e do: { println("second:", e.message) }
+   println(g(5), g(5))
+   let lam = define cached lambda function(x): {
+      println("lambda", x)
+      return x + 1
+   }
+   println(lam(1), lam(1), lam(2))
+   let bx = Box(3)
+   println(bx.sq(2), bx.sq(2), bx.sq(3))
+   let ms = bx.sq
+   println(ms(2), ms(4))
+   ~ reference parameters through a value
+   let x = 1
+   let h = bump
+   h(@x)
+   h(@x)
+   println(x)
+   let y = 10
+   let z = 1
+   let t = twice
+   t(@y, @z)
+   println(y, z)
+   let xs = [1, 2]
+   h(@xs[0])
+   println(xs)
+   let q = 1
+   let m = bx.add
+   m(@q)
+   println(q)
+   let lr = define lambda function(@a): { a = a + 100 }
+   let w = 1
+   lr(@w)
+   println(w)
+   ~ constructors: defaults, keywords, typed, failing, private
+   let p1 = P(1)
+   let p2 = P(1, 2)
+   let p3 = P(b = 7, a = 3)
+   println(p1.a, p1.b, p2.a, p2.b, p3.a, p3.b)
+   try: { P() } catch Error as e do: { println(e.message) }
+   try: { P(1, 2, 3) } catch Error as e do: { println(e.message) }
+   try: { Typed("s") } catch Error as e do: { println(e.message) }
+   println(Typed(4).n)
+   try: { Bad(-1) } catch ValueError as e do: { println(e.message) }
+   println(Bad(2).n)
+   try: { Hidden() } catch Error as e do: { println(e.message) }
+   println(Child(7).n)
+   ~ operators on objects
+   let a = V(1)
+   let b = V(2)
+   println(a + b, 5 + a, a - b, 5 - a)
+   println(a == b, a == V(1), a != b, a < b, a > b, a <= b, a >= b)
+   println(a[10], a(3), a(3, 4))
+   try: { println(a + 1) } catch Error as e do: { println(e.message) }
+   try: { println(a * b) } catch Error as e do: { println(e.message) }
+   try: { println(-a) } catch Error as e do: { println(e.message) }
+   let ac = Acc(10)
+   ac += 5
+   println(ac)
+   ac -= 3
+   println(ac)
+   try: { ac *= 2 } catch Error as e do: { println(e.message) }
+   let op = OnlyPlus(1)
+   op += 4
+   println(op)
+   ~ __has__ / __lacks__ / __to_bool__ / __put__
+   let co = Coll()
+   println(2 is in co, 9 is in co, 2 is not in co, 9 is not in co)
+   println(1 is in OnlyHas(), 4 is in OnlyHas(), 4 is not in OnlyHas(), 1 is not in OnlyHas())
+   println("yes" if co else "no")
+   co[1] = 10
+   co["k"] = 20
+   println(co.log)
+   let const cc = Coll()
+   try: { cc[1] = 2 } catch Error as e do: { println(e.message) }
+}

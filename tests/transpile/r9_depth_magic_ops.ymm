@@ -1,0 +1,51 @@
+~ round 9: recursion through operators of objects (the VM runs these dunders in the instruction own run: 20,000 frames)
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define class V_magic_plus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __plus__(o): { if o.n === 0: { return 0 }
+ return 1 + (self + V_magic_plus(o.n - 1)) }
+   #private:
+   #protected:
+}
+define function go_magic_plus(n): { return V_magic_plus(0) + V_magic_plus(n) }
+define class V_magic_r_plus: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __r_plus__(o): { if self.n === 0: { return 0 }
+ return 1 + (1 + V_magic_r_plus(self.n - 1)) }
+   #private:
+   #protected:
+}
+define function go_magic_r_plus(n): { return 1 + V_magic_r_plus(n) }
+define class V_magic_less: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __less__(o): { if self.n === 0: { return true }
+ return V_magic_less(self.n - 1) < o }
+   #private:
+   #protected:
+}
+define function go_magic_less(n): { V_magic_less(n) < V_magic_less(n)
+ return 0 }
+define class V_magic_equals: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __equals__(o): { if self.n === 0: { return true }
+ return V_magic_equals(self.n - 1) == o }
+   #private:
+   #protected:
+}
+define function go_magic_equals(n): { V_magic_equals(n) == V_magic_equals(n)
+ return 0 }
+define function main(): {
+   println("magic_plus", 19995, attempt(go_magic_plus, 19995), attempt(go_magic_plus, 19996))
+   println("magic_r_plus", 19995, attempt(go_magic_r_plus, 19995), attempt(go_magic_r_plus, 19996))
+   println("magic_less", 19995, attempt(go_magic_less, 19995), attempt(go_magic_less, 19996))
+   println("magic_equals", 19995, attempt(go_magic_equals, 19995), attempt(go_magic_equals, 19996))
+}

@@ -1,0 +1,45 @@
+compute 3
+compute 4
+9 9 9 16
+first: negative
+second: negative
+5 5
+lambda 1
+lambda 2
+2 2 3
+box compute 2
+box compute 3
+6 6 9
+box compute 4
+6 12
+3
+20 21
+[2, 2]
+4
+101
+1 5 1 2 3 7
+Missing required argument 'a'
+Too many arguments: '__construct__' takes 2 but 3 were given
+Type mismatch for 'n': expected int(), got string()
+4
+no negative
+2
+Cannot create 'Hidden': its constructor is private
+7
+V(3) V(6) V(-1) V(4)
+true true false true false true false
+10 4 7
+Type mismatch for 'o': expected V, got int()
+Unsupported operand types for *: V and V
+V(-1)
+Acc(15)
+Acc(12)
+Unsupported operand types for *: Acc and int()
+OnlyPlus(5)
+true false false true
+false true false true
+yes
+["1=10", "k=20"]
+Cannot modify a const value
+Program finished successfully in X seconds with code 0
+rc=0
