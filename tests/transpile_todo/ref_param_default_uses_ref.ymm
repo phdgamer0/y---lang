@@ -1,8 +1,0 @@
-~ VM prints '0 12' (the default g(@x) adds 10 to the caller's a through the reference parameter, then the body adds 1); native prints '0 2': the default's write through @x is lost
-define function g(@x): { x = x + 10 return 0 }
-define function f(@x, y = g(@x)): { x = x + 1 return y }
-define function main(): {
-   let a = 1
-   let fv = f
-   println(fv(@a), a)
-}

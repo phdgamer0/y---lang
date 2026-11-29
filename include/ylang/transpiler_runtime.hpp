@@ -551,6 +551,7 @@ inline Value __y_sc(Value &&v) {
     default: return std::move(v);
     }
 }
+inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None() : std::move(v); }
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) { v.isConst = v.isLocked = false; return v; }
@@ -1570,6 +1571,21 @@ inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
 // A by-value list or dict argument of a callee that only reads it (see RoWalk in prepass.cpp): passed as it is, while the built-ins
 // the callee calls still are the built-ins (anything else could run code that writes the caller's list). Everything else is copied.
 inline std::unordered_map<std::string, std::shared_ptr<HeapObject>> __y_pure_builtins; // `abs`, `length`: taken when the program starts
+inline bool __y_scalar(const Value &e) {
+    switch (e.type) {
+    case ValueType::NOTYPE: case ValueType::NONE: case ValueType::INT: case ValueType::FLOAT:
+    case ValueType::STRING: case ValueType::BOOL: case ValueType::BIGINT: return true;
+    default: return false;
+    }
+}
+inline bool __y_only_scalars(const Value &v) {
+    if (v.type == ValueType::LIST) {
+        for (const Value &e : static_cast<ListObject *>(v.ref.get())->elements) if (!__y_scalar(e)) return false;
+    } else {
+        for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items) if (!__y_scalar(kv.first) || !__y_scalar(kv.second)) return false;
+    }
+    return true;
+}
 inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) {
     if (v.type == ValueType::LIST || v.type == ValueType::DICT) {
         bool intact = true;
@@ -1578,7 +1594,7 @@ inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) 
             auto it = y_transpile_globals->vars.find(n);
             if (want == __y_pure_builtins.end() || it == y_transpile_globals->vars.end() || it->second.alias || it->second.value.ref != want->second) { intact = false; break; }
         }
-        if (intact) return v;
+        if (intact && __y_only_scalars(v)) return v; // an element object could run an operator method that writes this list
     }
     return __y_shallow(std::move(v));
 }
@@ -2788,12 +2804,12 @@ inline void __y_class_method(const Value &cls, const Value &fn, int access, int 
     if (static_cast<FunctionObject *>(fn.ref.get())->name == "__destruct__") __y_has_destructors = true;
     __y_run_once({cls, fn}, OpCode::OP_METHOD, [&](Chunk &c) { c.write((uint8_t)access, line, col); }, line, col);
 }
-inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0) {
+inline ParamSpec __y_param(const char *name, CopyMode mode, ValueType type, bool isConst, bool isVariadic, bool isKwargs, std::function<Value(const std::vector<Value> &)> dflt = nullptr, const char *spec = "", int prior = 0, unsigned refMask = 0) {
     ParamSpec p{name, mode, type, nullptr, nullptr, isConst, isVariadic, isKwargs};
     if (*spec) p.spec = parseTypeSpecText(spec);
     if (dflt) { // the default is evaluated by the VM at each call that omits it: a chunk that calls the C++ expression
         auto *ch = new Chunk();
-        for (int k = 0; k < prior; k++) { ch->write(OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
+        for (int k = 0; k < prior; k++) { ch->write((refMask >> k) & 1 ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, 0, 0); ch->write((uint8_t)k, 0, 0); } // the earlier parameters
         ch->write(OpCode::OP_CONSTANT, 0, 0);
         ch->write((uint8_t)ch->addConstant(Value::Native([dflt](const std::vector<Value> &a, int, int) { return dflt(a); })), 0, 0);
         ch->write(OpCode::OP_CALL, 0, 0);

@@ -24,6 +24,13 @@ struct ConstSymbol {
 	bool isConstexpr;
 };
 
+// bit k set: the default of a later parameter receives the earlier parameter in slot k (`off` slots come first: self, obj) by reference
+inline std::string refMaskStr(const std::vector<ParamSpec> &ps, int off) {
+	unsigned m = 0;
+	for (size_t j = 0; j < ps.size() && j + off < 32; j++)
+		if (ps[j].mode == CopyMode::REF) m |= 1u << (j + off);
+	return std::to_string(m);
+}
 struct UserFunctionInfo {
 	std::string name;
 	std::string cppName;

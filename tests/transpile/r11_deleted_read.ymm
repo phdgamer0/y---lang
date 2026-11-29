@@ -1,0 +1,29 @@
+let GG = 5
+define class K: {
+   #public:
+      define function __construct__(): { let self.v = 1 }
+      define function m(): { let loc = 1 delete loc return loc }
+   #private:
+   #protected:
+}
+define function f(): { let loc = 1 delete loc return loc }
+define function viaTernary(c): { let loc = 1 delete loc return loc if c else 7 }
+define function viaGlobal(): { delete GG return GG }
+define function viaList(): { let loc = 1 delete loc return [loc] }
+define function typedNone() -> int: { return 1 }
+define function noReturn(): { let x = 1 }
+define function main(): {
+   println(f())
+   let v = f()
+   println(v, string(v))
+   println(viaTernary(true), viaTernary(false))
+   println(viaGlobal())
+   println(viaList())
+   let k = K()
+   println(k.m())
+   let fv = f
+   println(fv())
+   let lam = define lambda function(): { let q = 1 delete q return q }
+   println(lam())
+   println(noReturn(), typedNone())
+}

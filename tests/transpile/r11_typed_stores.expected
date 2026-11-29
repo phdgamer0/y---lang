@@ -1,0 +1,66 @@
+warning[W0002 undefined-name]: 'n' is not defined
+   --> r11_typed_stores.Y:124:30
+    |
+124 |    define function bump(): { n += 100 }
+    |                              ^ not found in this scope
+    = help: define it with `let n = ...` before this line
+
+warning: r11_typed_stores.Y (1 warning)
+env0 ERR Type mismatch for 'c': expected int(), got bigint()
+native0 ERR Type mismatch for 'c': expected int(), got bigint()
+env1 ERR Type mismatch for 'c': expected int(), got bigint()
+native1 ERR Type mismatch for 'c': expected int(), got bigint()
+env2 ERR Type mismatch for 'c': expected int(), got bigint()
+native2 ERR Type mismatch for 'c': expected int(), got bigint()
+env3 ERR Type mismatch for 'c': expected int(), got float()
+native3 ERR Type mismatch for 'c': expected int(), got float()
+env4 ERR Type mismatch for 'c': expected int(), got bigint()
+native4 ERR Type mismatch for 'c': expected int(), got bigint()
+env5 ERR Type mismatch for 'c': expected int(), got bigint()
+native5 ERR Type mismatch for 'c': expected int(), got bigint()
+untyped0 9223372036854775811
+untyped1 18446744073709551612
+untyped2 9223372036854775808
+strLocal a1
+strOk ab1
+global0 ERR Type mismatch for 'gi': expected int(), got bigint()
+global1 ERR Type mismatch for 'gi': expected int(), got bigint()
+global2 ERR Type mismatch for 'gi': expected int(), got bigint()
+global3 ERR Type mismatch for 'gi': expected int(), got bigint()
+gstr a1
+glist [1, 2]
+ref 9223372036854775811
+refMul 18446744073709551622
+refTyped 9223372036854775811
+refTypedMul 18446744073709551622
+refTypedSet 18446744073709551627
+fieldAdd ERR Cannot change type of locked field 'n': it holds int(), got bigint()
+fieldMul ERR Cannot change type of locked field 'n': it holds int(), got bigint()
+fieldInc None
+fieldStr None
+fieldDirect ERR Cannot change type of locked field 'n': it holds int(), got bigint()
+swap Type mismatch for 'b': expected string(), got int()
+swap [1, "s"]
+multi ERR Type mismatch for 'b': expected int(), got string()
+loopvar 0
+loopsum ERR Type mismatch for 't': expected int(), got bigint()
+misc0 ERR Type mismatch for 'n': expected int(), got float()
+misc1 ERR Type mismatch for 'n': expected int(), got float()
+misc2 [5, 2.5, "ab", [1], true]
+misc3 [5, 2.0, "ab", [1], true]
+misc4 [5, 1.5, "abab", [1], true]
+misc5 [5, 1.5, "ab5", [1], true]
+misc6 [5, 1.5, "ab", [1, 2, 1, 2], true]
+misc7 ERR Unsupported operand types for +: list() and int()
+misc8 ERR Type mismatch for 'b': expected bool(), got int()
+misc9 [4, 1.5, "ab", [1], true]
+misc10 [6, 1.5, "ab", [1], true]
+miscEnv0 ERR Type mismatch for 'n': expected int(), got float()
+miscEnv1 ERR Type mismatch for 'n': expected int(), got float()
+miscEnv2 [6, 3.5, "ab!"]
+miscEnv3 [6, 2.5, "ab!ab!"]
+miscEnv4 [6, 2.5, "ab!5"]
+miscEnv5 [2, 2.5, "ab!"]
+closure ERR Undefined variable 'n'
+Program finished successfully in X seconds with code 0
+rc=0

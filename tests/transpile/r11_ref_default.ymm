@@ -1,0 +1,46 @@
+define function g(@x): { x = x + 10 return 0 }
+define function f(@x, y = g(@x)): { x = x + 1 return y }
+define function h(@x, y = x + 5): { x = x + 1 return y }
+define function k(@x, y = f(@x)): { return y }
+define function rec(@x, y = (rec(@x, 0) if x > 0 else 5)): { x = x - 1 return y }
+define function two(p, @x, y = g(@x), z = h(@x)): { x = x + 1 return [p, y, z] }
+define function mid(@x, q = 7, y = g(@x)): { return [q, y] }
+define class C: {
+   #public:
+      define function m(@x, y = g(@x)): { x = x + 1 return y }
+      define function n(p, @x, y = h(@x)): { return y }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = 1
+   println(f(@a), a)
+   let fv = f
+   a = 1
+   println(fv(@a), a)
+   a = 1
+   println(h(@a), a)
+   a = 1
+   println(k(@a), a)
+   a = 3
+   println(rec(@a), a)
+   a = 1
+   println(two(0, @a), a)
+   a = 1
+   println(mid(@a), a)
+   a = 1
+   let o = C()
+   println(o.m(@a), a)
+   a = 1
+   println(o.n(1, @a), a)
+   a = 1
+   let mm = o.m
+   println(mm(@a), a)
+   a = 1
+   let lam = define lambda function(@x, y = g(@x)): { x = x * 2 return y }
+   println(lam(@a), a)
+   a = 1
+   println(f(@a, 5), a)
+   let l = [1, 2]
+   println(f(@l[0]), l)
+}

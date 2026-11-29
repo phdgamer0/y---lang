@@ -1,6 +1,0 @@
-~ VM prints "Type mismatch for 'c': expected int(), got bigint()"; native prints 9223372036854775812: `c += 5` on a `let c: int` that also has `c++` (so it lives in the Env) skips the type lock, `c = c + 5` does not
-define function main(): {
-   let c: int = 9223372036854775806
-   c++
-   try: { c += 5 println(c) } catch Error as e do: { println(e.message) }
-}
