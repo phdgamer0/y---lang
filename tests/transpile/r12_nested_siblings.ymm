@@ -1,0 +1,98 @@
+` Round 12: nested functions call each other, themselves, and are called from lambdas (dynamic scope in the VM). `
+
+define function case_lambda(): {
+   define function deep(x): { return x * 2 }
+   let viaLam = define lambda function(y): { return deep(y) + 1 }
+   return viaLam(5)
+}
+
+define function case_siblings(): {
+   define function a(x): { return x + 1 }
+   define function b(x): { return a(x) * 10 }
+   return b(2)
+}
+
+define function case_self(): {
+   define function fact(n): {
+      if n <= 1: { return 1 }
+      return n * fact(n - 1)
+   }
+   return fact(5)
+}
+
+define function case_lambda_in_nested(): {
+   define function inner(x): { return x - 1 }
+   define function outer(x): {
+      let l = define lambda function(z): { return inner(z) * 3 }
+      return l(x)
+   }
+   return outer(10)
+}
+
+define function case_lambda_calls_outer_nested(): {
+   define function outer(x): {
+      let l = define lambda function(z): { return z + 100 }
+      return l(x)
+   }
+   define function second(x): {
+      let m = define lambda function(z): { return outer(z) + 1 }
+      return m(x)
+   }
+   return second(1)
+}
+
+define function case_mutual(): {
+   define function is_even(n): {
+      if n === 0: { return true }
+      return is_odd(n - 1)
+   }
+   define function is_odd(n): {
+      if n === 0: { return false }
+      return is_even(n - 1)
+   }
+   return [is_even(10), is_odd(7), is_even(3)]
+}
+
+define function case_lambda_recursive_nested(): {
+   define function count(n): {
+      let again = define lambda function(k): { return count(k - 1) + 1 }
+      if n === 0: { return 0 }
+      return again(n)
+   }
+   return count(4)
+}
+
+define class Box: {
+   #public:
+   define function __construct__(v): { let self.v = v }
+   define function run(): {
+      let base = self.v
+      define function helper(x, b): { return x + b }
+      let viaLam = define lambda function(y): { return helper(y, 10) * 2 }
+      define function chain(x, b): { return helper(x, b) + helper(x, b) }
+      return [helper(1, base), viaLam(2), chain(3, base)]
+   }
+   define function rec(n): {
+      define function down(k): {
+         if k === 0: { return 0 }
+         return k + down(k - 1)
+      }
+      define function twice(k): { return down(k) + down(k) }
+      return twice(n)
+   }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   println(case_lambda())
+   println(case_siblings())
+   println(case_self())
+   println(case_lambda_in_nested())
+   println(case_lambda_calls_outer_nested())
+   println(case_mutual())
+   println(case_lambda_recursive_nested())
+   let b = Box(10)
+   println(b.run())
+   println(b.rec(4))
+}

@@ -433,7 +433,15 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	case ExprType::LAMBDA: {
 		auto lambda = static_cast<LambdaExpr *>(e);
 		// taken now: a lambda inside a default value or the body must not pick up this definition's name / Env
-		const std::string lamName = std::move(pendingLambdaName), lamEnv = pendingLambdaEnv.empty() ? "__y_fresh_env()" : pendingLambdaEnv;
+		const std::string lamName = std::move(pendingLambdaName);
+		// a lambda in a top-level function starts in the Env its nested functions share, so it can call them by name (the VM's dynamic scope);
+		// \x02 / \x03 are replaced when the function ends: by _nenv / the enclosing lambda's base Env if the function has nested functions, else a fresh Env
+		std::string lamEnv = pendingLambdaEnv;
+		if (lamEnv.empty())
+			lamEnv = !inTopFunc ? "__y_fresh_env()" : funcDepth == 1 ? "\x02" : inSharedLam ? "\x03" : "__y_fresh_env()";
+		const bool lamShared = lamEnv == "_nenv" || lamEnv == "\x02" || lamEnv == "\x03";
+		const bool oldSharedLam = inSharedLam;
+		inSharedLam = lamShared;
 		pendingLambdaName.clear();
 		pendingLambdaEnv.clear();
 		// a FunctionObject (typeof, printing, keyword calls, argument errors as the VM): its binder does defaults, keywords,
@@ -531,6 +539,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		envScopeStack = oldEnvScopes;
 		tryStack = std::move(oldTries);
 		funcDepth--;
+		inSharedLam = oldSharedLam;
 
 		lambdaStr += bodyOutput;
 		if (memoLambda)

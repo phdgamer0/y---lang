@@ -1234,6 +1234,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    return \"\";\n";
 		}
 
+		for (auto [mark, shared] : {std::pair<char, const char *>{'\x02', "_nenv"}, {'\x03', "__lam_env"}}) {
+			const std::string repl = nestedEnvUsed ? shared : "__y_fresh_env()";
+			for (size_t at = output.find(mark); at != std::string::npos; at = output.find(mark, at + repl.size()))
+				output.replace(at, 1, repl);
+		}
 		if (nestedEnvUsed)
 			output = "    auto _nenv = __y_fresh_env();\n    auto _topenv = current_env;\n" + output;
 		nestedEnvUsed = oldNestedUsed;
