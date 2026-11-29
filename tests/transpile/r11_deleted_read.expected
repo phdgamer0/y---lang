@@ -1,0 +1,21 @@
+warning[W0001 unused-variable]: 'x' is never read
+  --> r11_deleted_read.Y:14:35
+   |
+14 | define function noReturn(): { let x = 1 }
+   |                                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+14 ~ define function noReturn(): { let _x = 1 }
+
+warning: r11_deleted_read.Y (1 warning)
+None
+None None
+None 7
+None
+[NoType]
+None
+None
+None
+None 1
+Program finished successfully in X seconds with code 0
+rc=0

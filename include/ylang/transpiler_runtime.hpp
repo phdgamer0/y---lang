@@ -551,6 +551,7 @@ inline Value __y_sc(Value &&v) {
     default: return std::move(v);
     }
 }
+inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None() : std::move(v); }
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) { v.isConst = v.isLocked = false; return v; }

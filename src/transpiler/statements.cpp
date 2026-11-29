@@ -799,6 +799,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    return " + valStr + ";\n";
 		} else {
 			std::string retVal = "__y_val(" + valStr + ")";
+			if (programHasDelete) // a read of a deleted variable is NoType; the VM's OP_RETURN hands the caller None
+				retVal = "__y_nt(" + retVal + ")";
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
 				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			if (currentFuncReturnsConst) {
