@@ -684,3 +684,21 @@ Decision D51: two more agents (model Fable 5.2, owner's request) hunt bugs and s
 the transpiler (`hunt/transpiler`, findings only, since round 12 edits those files); both also answer the owner's
 question whether C++20/23 features make sense. Stage S3 (native backend for strict files) starts after round 12
 and the transpiler hunt report, so it builds on fixed typed-code paths.
+
+## Transpiler round 12: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp12/bugs`. Measured by me (`build/round12.json`, `build/round12_tests.json`), under heavy load from four
+other agents (corpus 3,397 s): corpus pass 3,750, by_nature 5, no program left `pass`; two runtime_diff,
+`ch14/perf3` and `ch14/proj/stage7`, are programs that print elapsed milliseconds and were filed as "VM output not
+deterministic" in earlier runs (not regressions). `tests/*.ymm` and subfolders: pass 402, only the kept B8 repro
+differs; the five strict tests that failed natively after S2 now pass. `tests/run.sh`: 218 passed, 0 failed.
+Fixed by the agent: an index with a typed `str` parameter as key did not compile (missing overloads in the runtime
+header); a lambda or nested function could not call a sibling nested function natively (lambdas now start in the
+scope nested functions share, also in methods); a method or function value declared with a class or collection
+return type (`-> Vec`, `-> list[int]`, `-> Node | None`) failed with `got None()` (the declared type is now checked
+on the real result, not on the binding run's placeholder). 11 hand-typed programs added under
+`tests/transpile/typed/`. Not run by the agent: benchmarks and the -O0/-O3 check (machine too loaded).
+Usage limit: at 16:40 the account's 5-hour limit stopped four agents mid-work (VM hunter, transpiler hunter,
+strict S3, enum types); their work is saved in their worktrees and they are resumed after the reset.
+Decision D52: resume them with a bounded finish (hunters: write up what they have and finish the item in hand;
+no new exploration) to stay inside the limit; fewer agents at once from now on. Why: five agents at once drove
+the load average to 97 and exhausted the limit in under two hours.
