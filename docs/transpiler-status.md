@@ -14,13 +14,13 @@ share (helper prototypes, the `g_*` per-program state) is in `internal.hpp`. Rou
 | file | lines | holds |
 |---|---:|---|
 | `helpers.cpp` | 287 | C++ literal escaping, constant serialisation, small AST predicates, compound-operator tables |
-| `analysis.cpp` | 765 | type inference: `exprType`, `emitNativeRaw`, `analyzeFunction`, scopes |
-| `prepass.cpp` | 361 | `getCppType`, `prePass` (function registration, signatures), AST scans |
-| `expressions.cpp` | 964 | `transpileExprRaw`, `transpileCond`, `emitNative`, `transpileExpr`, position wrappers |
-| `statements.cpp` | 1,307 | `transpileStmtRaw` (every statement), try / finally unwinding, `wrapReturn` |
+| `analysis.cpp` | 766 | type inference: `exprType`, `emitNativeRaw`, `analyzeFunction`, scopes |
+| `prepass.cpp` | 568 | `getCppType`, `prePass` (function registration, signatures), AST scans |
+| `expressions.cpp` | 983 | `transpileExprRaw`, `transpileCond`, `emitNative`, `transpileExpr`, position wrappers |
+| `statements.cpp` | 1,414 | `transpileStmtRaw` (every statement), try / finally unwinding, `wrapReturn` |
 | `imports.cpp` | 39 | `emitVMImport` |
 | `classes.cpp` | 327 | `transpileClass`, `transpileMethod`, `newOp` |
-| `finalize.cpp` | 75 | `finalize`: the generated file's text |
+| `finalize.cpp` | 76 | `finalize`: the generated file's text |
 
 ## Architecture
 
@@ -81,7 +81,7 @@ other pass searches generated text for markers.
 
 ## Runtime header
 
-`transpiler_runtime.hpp` (about 2,400 lines) is header-only, on top of the real VM types (`Value`, `Env`, `VM`,
+`transpiler_runtime.hpp` (about 3,100 lines) is header-only, on top of the real VM types (`Value`, `Env`, `VM`,
 `Interpreter`), so strings, lists, dicts, BigInt, errors and modules are the VM's own. Sections: value conversions
 (`__y_val`, `__y_to_*`), checked native arithmetic, errors and the uncaught-error report, boxed locals, Env access,
 truthiness, comparisons and arithmetic with `long long` / `double` / `Value` overloads, indexing and slices,
@@ -125,6 +125,21 @@ access, const / type-flag and method lookups happen once per class, the instance
 take `self` / `obj` as `const Value &`. A function whose only Env use is name lookup gets no Env and looks names up from the globals. A lambda
 call opens its Env on the lambda's base Env (linear recursion through a variable). Numbers and what was not done: `transpiler-log-round8.md`.
 A by-value list or dict argument of a function that only reads the parameter (`p[i]`, calls of `abs` / `length`) is passed without the copy (round 9: `RoWalk` in `prepass.cpp`, `__y_shallow_ro`; proof and tests in `transpiler-log-round9.md`).
+
+## Rounds 10 and 11
+
+Round 10 was the second independent review (`transpiler-review-2.md`: 8 reproduced bugs, B1 to B8, and the speed table). Round 11 (`transpiler-log-round11.md`)
+fixed B1 to B7 (B8 stays in `tests/transpile_todo/`), made the driver run the compiler without a shell, and (Part B) made native code at least as fast as the VM on the four
+programs the review found slower:
+
+- A y-- `throw Type, msg` costs one C++ throw (no local throw and catch, no rethrow to find the type: `__y_current_error` reads the exception object directly on libstdc++ and libc++).
+- A function with a `throw Type, msg` outside any try (`ntThrow` in `UserFunctionInfo`) is a template on `NT`. A call that is a whole statement inside a try body (`f(x);`, `let v = f(x)`,
+  `v = f(x)`, `v += f(x)`, `return f(x)`) runs `f<true>`, which puts the error in `__y_nt_slot` and returns; the caller jumps to the handler of the try (it sits after the C++ try, outside the
+  catch clause, and rethrows with `__y_rethrow`). No unwinding at all. Not used when the program reads error positions (`g_usesPos`) or has destructors (`programHasDelete`), and only in `-t` output of functions; methods are not templated.
+- `let self.f = v` (a field declaration) is stored without a VM run after the first one per class and caller; `obj !== None` / `===` without `__identical__` / `__distinct__` and `let a = obj` without `__copy__` do not run the VM.
+  `let self.f = v` no longer copies `v` (it did: a shared list stayed shared in the VM, copied natively; `__copy__` ran natively only).
+- `Class(args)` finds its constructor once per class and class epoch.
+- `list.map / select / reject / find / Any_Of / All_Of / None_Of(function)` loops natively (one VM run per element, as the resolver does, so the 500-run limit is unchanged); a transpiled function with one plain parameter is bound directly.
 
 ## What is supported
 
