@@ -1341,6 +1341,7 @@ inline Value __y_get_index(const Value& base0, const Value& index, int line = 0,
     return r;
 }
 inline Value __y_get_index(const Value& base, long long idx, int line = 0, int col = 0) { return __y_get_index(base, Value::Int(idx), line, col); }
+inline Value __y_get_index(const Value& base, const std::string& key, int line = 0, int col = 0) { return __y_get_index(base, Value::String(key), line, col); } // a typed str variable or parameter
 inline Value __y_slice(const Value& start, const Value& end, const Value& step) {
     for (const Value *part : {&start, &end, &step})
         if (part->type == ValueType::FLOAT || part->type == ValueType::STRING)
@@ -1505,6 +1506,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
     }
 }
 inline void __y_set_index(const Value& base, long long idx, const Value& val) { __y_set_index(base, Value::Int(idx), val); }
+inline void __y_set_index(const Value& base, const std::string& key, const Value& val) { __y_set_index(base, Value::String(key), val); }
 
 // --- Dynamic Function Invocation ---
 inline Value __y_call(const Value &callee0, const std::vector<Value>& args) {
