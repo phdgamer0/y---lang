@@ -84,7 +84,7 @@ Deepest `n` that succeeds. VM / native before (f4da40c) / native after. "20000" 
 | `__destruct__` that makes the next object, `delete` of the first | 498 (500) | 497 | 497 |
 
 The direct harness (the search loop is in `main` and calls `go(mid)` by name): the VM gives 19,997 for the plain function; native gives 19,998, before and after (one level too deep, shapes that
-start a plain call by name from a loop in `main`: direct, method on self, constructor, operators). Every other row is equal in both harnesses. A model that counts the script frame (native start 1) makes this row
+enter the recursion by a plain call by name from a loop in `main`: every row whose entry is a plain call, e.g. direct, methods, constructors, operators, `try`, typed / default / variadic). The rows entered through a value, a bound method or a built-in are equal in both. A model that counts the script frame (native start 1) makes this row
 equal and breaks `ch14/depth3` (19,996 against the VM's 19,997): see the VM findings. The by-name rows are therefore not in the tests.
 
 Crashes: none. Every probe also calls `go(60000)`, which ends in the RecursionError in all shapes, and a program with large frames (a dozen locals, `try` /
