@@ -41,8 +41,10 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 		zero = true;
 		i++;
 	}
-	while (i < n && isdigit((unsigned char)spec[i]))
-		width = width * 10 + (spec[i++] - '0');
+	while (i < n && isdigit((unsigned char)spec[i])) { // saturate: more digits must not overflow the int (the size check below rejects it)
+		int digit = spec[i++] - '0';
+		width = width > 100000000 ? width : width * 10 + digit;
+	}
 	if (i < n && spec[i] == ',') {
 		group = true;
 		i++;
@@ -52,8 +54,10 @@ static string applyFormatSpec(const Value &v, const string &spec, int l, int c) 
 		if (i >= n || !isdigit((unsigned char)spec[i]))
 			bad("a precision needs digits after '.'");
 		prec = 0;
-		while (i < n && isdigit((unsigned char)spec[i]))
-			prec = prec * 10 + (spec[i++] - '0');
+		while (i < n && isdigit((unsigned char)spec[i])) {
+			int digit = spec[i++] - '0';
+			prec = prec > 100000000 ? prec : prec * 10 + digit;
+		}
 	}
 	if (i < n)
 		type = spec[i++];
