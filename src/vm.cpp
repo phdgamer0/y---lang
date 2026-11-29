@@ -97,7 +97,13 @@ struct QRes {
 		bool b;
 	};
 };
-static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
+// forced: it sits on the path of every fused arithmetic/compare instruction, and the compiler left it as a call
+#if defined(__GNUC__) || defined(__clang__)
+#define YLANG_FORCE_INLINE __attribute__((always_inline))
+#else
+#define YLANG_FORCE_INLINE
+#endif
+YLANG_FORCE_INLINE static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
 		const long long x = a.iVal, y = b.iVal;
 		long long res;
@@ -350,7 +356,7 @@ void VM::run(Chunk &chunk) {
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
 	};
 	// positional call of a plain function: bind the arguments where they lie on the stack and enter it (false: nothing done, take the general path)
-	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) -> bool {
+	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) YLANG_FORCE_INLINE -> bool {
 		if (fn->plainCall < 0) {
 			fn->plainCall = 1;
 			for (const ParamSpec &p : fn->params)
