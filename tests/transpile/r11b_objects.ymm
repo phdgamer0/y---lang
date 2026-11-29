@@ -1,0 +1,149 @@
+~ round 11b: object creation fast paths (field declarations, object vs None, copy hooks)
+define class Plain: {
+   #public:
+      define function __construct__(a, b): { let self.a = a let self.b = b }
+   #private:
+   #protected:
+}
+define class Flags: {
+   #public:
+      define function __construct__(v): {
+         let const self.k = 5
+         let self.t := v
+         let self.p = v
+      }
+      define function bump(): { self.p = self.p + 1 return self.p }
+   #private:
+   #protected:
+}
+define class Priv: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function get(): { return self.v }
+   #private:
+      let self.hidden = 1
+   #protected:
+}
+define class Ident: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __identical__(o): { return o === None }
+   #private:
+   #protected:
+}
+define class Dist: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __distinct__(o): { return false }
+   #private:
+   #protected:
+}
+define class Cp: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __copy__(): { return Cp(self.n + 1000) }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(x): { let self.x = x }
+   #private:
+   #protected:
+}
+define class Sub: inherits Plain: {
+   #public:
+      define function __construct__(a): { super().__construct__(a, a * 2) let self.c = 3 }
+   #private:
+   #protected:
+}
+let g_list = [1]
+define class Shares: {
+   #public:
+      define function __construct__(): { let self.items = g_list let self.none }
+   #private:
+   #protected:
+}
+define class Typed: {
+   #public:
+      define function __construct__(a: int, b = 5): { let self.a = a let self.b = b }
+   #private:
+   #protected:
+}
+define class Kid: inherits Plain: {
+   #public:
+   #private:
+   #protected:
+}
+define class NoCtor: {
+   #public:
+      let self.z = 1
+   #private:
+   #protected:
+}
+define function main(): {
+   ~ constructors: the same call site with different classes, defaults, types, arity errors, inherited constructors
+   let makers = [Plain, Typed, Kid, NoCtor]
+   for r in range(2) do: {
+      for cls in makers do: {
+         try: {
+            let o = cls(1, 2)
+            println(typeof(o), o.a)
+         } catch Error as e do: { println("error", e.message) }
+      }
+   }
+   for i in range(3) do: {
+      try: { println(Typed(i).b, Typed(i, 7).b) } catch Error as e do: { println("error", e.message) }
+      try: { println(Typed("x").a) } catch Error as e do: { println("typed", e.message) }
+      try: { println(Plain(1).a) } catch Error as e do: { println("arity", e.message) }
+      try: { println(Kid(1, 2).b, Kid(b = 3, a = 4).a) } catch Error as e do: { println("kw", e.message) }
+   }
+   for i in range(2) do: {
+      let sh = Shares()
+      g_list.append(i + 10)
+      println(sh.items, g_list)
+   }
+   ~ declarations: repeated construction through one site keeps flags and values
+   for i in range(3) do: {
+      let p = Plain(i, i + 1)
+      println(p.a, p.b)
+   }
+   for i in range(3) do: {
+      let f = Flags(i)
+      println(f.k, f.t, f.p, f.bump())
+      try: { f.k = 9 } catch Error as e do: { println("const:", e.message) }
+      try: { f.t = "x" } catch Error as e do: { println("lock:", e.message) }
+   }
+   let pv = Priv(7)
+   println(pv.get())
+   try: { println(pv.v) } catch Error as e do: { println("private:", e.message) }
+   ~ object against None
+   let p1 = Plain(1, 2)
+   println(p1 === None, p1 !== None, None === p1, None !== p1)
+   println(p1 === p1, p1 !== p1)
+   let i1 = Ident(1)
+   println(i1 === None, i1 !== None, None === i1)
+   let d1 = Dist(1)
+   println(d1 === None, d1 !== None, None !== d1)
+   println(p1 === 1, p1 !== "s", [1] === p1)
+   ~ copy hooks
+   let c1 = Cp(1)
+   let h = Holder(c1)
+   println(h.x.n)
+   let c2 = c1
+   println(c2.n)
+   let h2 = Holder(Plain(5, 6))
+   println(h2.x.a)
+   let shared = Plain(8, 9)
+   let h3 = Holder(shared)
+   shared.a = 100
+   println(h3.x.a)
+   let s = Sub(4)
+   println(s.a, s.b, s.c)
+   ~ many objects, a list of them
+   let items = []
+   for i in range(5) do: { items.append(Holder(Plain(i, i))) }
+   let total = 0
+   for it in items do: { total += it.x.a + it.x.b }
+   println(total)
+}

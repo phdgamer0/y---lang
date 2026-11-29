@@ -1,5 +1,10 @@
 #pragma once
 
+#include <exception>
+#include <typeinfo>
+#if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
+#include <cxxabi.h>
+#endif
 #include <optional>
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
@@ -92,6 +97,7 @@ inline Value __y_call_nested(const Value &self, const Value &func, const std::ve
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
+template <int ID> inline bool __y_no_dunder(const Value &inst, const char *name); // true: the object's class has no such method (cached per class for the current g_classEpoch)
 
 // --- Generic Template Cast Utility ---
 template <typename Target, typename Source>
@@ -159,6 +165,14 @@ inline long long __y_shr(long long a, long long b) { if (b < 0) throw ValueError
 // --- Errors: same types and report as the VM ---
 // the error being handled, as a LangError (vm_ops throws plain runtime_errors; the VM converts them per opcode)
 inline LangError __y_current_error() {
+#if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
+    // the common case (a y-- throw) without rethrowing to find the type: both libraries keep the object pointer as the only member of exception_ptr
+    if (abi::__cxa_current_exception_type() == &typeid(LangError)) {
+        std::exception_ptr p = std::current_exception();
+        static_assert(sizeof(p) == sizeof(void *), "exception_ptr layout");
+        return *static_cast<const LangError *>(*reinterpret_cast<void **>(&p));
+    }
+#endif
     try {
         throw;
     } catch (const LangError &e) {
@@ -175,19 +189,38 @@ inline LangError __y_current_error() {
 // A Warning that no try catches is shown on stderr and the program goes on after the throw (as in the VM's run loop).
 // While a transpiled try runs a stand-in frame holds its catch types (__YTryReg), which is what warningCaught reads.
 inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
-inline void __y_throw_or_warn(LangError &e) {
+[[gnu::always_inline]] inline void __y_throw_or_warn(LangError &e) {
     if (isWarningError(e) && !warningCaught(e)) {
         std::cout.flush();
         renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
         return;
     }
+    throw std::move(e);
+}
+// `throw Type, msg` in a function the caller runs as f<true> (see NtTry in the transpiler): the error waits in the slot, the function returns, the caller
+// takes it and jumps to its handler. false: nothing to unwind (a Warning that no try catches is shown and the function goes on, as __y_throw_or_warn does).
+inline std::optional<LangError> __y_nt_slot;
+inline bool __y_throw_nt(const char *type, const Value &v, int line, int col) {
+    LangError e = makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+    if (isWarningError(e) && !warningCaught(e)) {
+        std::cout.flush();
+        renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+        return false;
+    }
+    __y_nt_slot.emplace(std::move(e));
+    return true;
+}
+// the error a handler found no catch for, thrown again: the object the C++ throw carried, else (an error that arrived by a jump) the LangError
+[[noreturn]] inline void __y_rethrow(std::exception_ptr &ep, const LangError &e) {
+    if (ep) std::rethrow_exception(ep);
     throw e;
 }
 inline void __y_throw_value(const Value &v, int line, int col) {
     try { throwErrorValue(v, line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
 }
-inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
-    try { throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
+[[gnu::always_inline]] inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
+    LangError e = makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+    __y_throw_or_warn(e);
 }
 // one VM kept for running single instructions whose rules are too many to copy (OP_GET_PROPERTY)
 inline Value __y_vm_prop(const Value &obj, const char *name) {
@@ -935,7 +968,12 @@ template <typename A, typename B> inline bool __y_neq(const A& a, const B& b) { 
 // --- Strict Equality Helpers ---
 inline bool __y_strict_eq(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal == b.iVal;
-    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
+        // an object against a non-object (`n !== None`) without an __identical__ is the plain comparison (false: the types differ); the VM instruction is not needed
+        if (a.type == ValueType::INSTANCE && b.type != ValueType::INSTANCE && b.type != ValueType::REFERENCE && __y_no_dunder<0>(a, "__identical__")) return false;
+        if (b.type == ValueType::INSTANCE && a.type != ValueType::INSTANCE && a.type != ValueType::REFERENCE && __y_no_dunder<0>(b, "__identical__")) return false;
+        return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
+    }
     return a.strictEquals(b);
 }
 inline bool __y_strict_eq(long long a, long long b) { return a == b; }
@@ -1627,6 +1665,31 @@ inline void __y_import_scratch(const char *lib, std::initializer_list<const char
         }
 }
 
+inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result);
+struct __YLease {
+    static inline std::vector<std::unique_ptr<VM>> pool;
+    static inline size_t depth = 0;
+    VM *vm;
+    __YLease() {
+        if (depth == pool.size()) {
+            auto v = std::make_unique<VM>();
+            v->globals = transpiled_vm.globals;
+            v->methodResolver = transpiled_vm.methodResolver;
+            v->importResolver = transpiled_vm.importResolver;
+            pool.push_back(std::move(v));
+        }
+        vm = pool[depth++].get();
+    }
+    ~__YLease() {
+        vm->frames.clear();
+        vm->stack.clear();
+        vm->stackLife->kill(0);
+        vm->globalsStack.clear();
+        vm->globals = transpiled_vm.globals;
+        depth--;
+    }
+};
+
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
     if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
@@ -1634,6 +1697,10 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
         auto it = cls->staticFields.find(method);
         if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
             return static_cast<NativeFunctionObject *>(it->second.ref.get())->func(args, 0, 0);
+    }
+    if (obj.type == ValueType::LIST && args.size() == 1 && args[0].type == ValueType::FUNCTION) {
+        Value r;
+        if (__y_list_functional(method, obj, args[0], r)) return r;
     }
     // the resolver takes AST nodes: wrap the values in stack nodes (nothing to free when the method throws)
     std::optional<ValueExpr> small[4];
@@ -1694,30 +1761,6 @@ inline void __y_const_imports(std::initializer_list<const char *> names) {
 // whose method contains it: private/protected checks look at that class, as they do for bytecode.
 
 // one VM from the pool; given back (and wiped) when the lease ends, also by an exception
-struct __YLease {
-    static inline std::vector<std::unique_ptr<VM>> pool;
-    static inline size_t depth = 0;
-    VM *vm;
-    __YLease() {
-        if (depth == pool.size()) {
-            auto v = std::make_unique<VM>();
-            v->globals = transpiled_vm.globals;
-            v->methodResolver = transpiled_vm.methodResolver;
-            v->importResolver = transpiled_vm.importResolver;
-            pool.push_back(std::move(v));
-        }
-        vm = pool[depth++].get();
-    }
-    ~__YLease() {
-        vm->frames.clear();
-        vm->stack.clear();
-        vm->stackLife->kill(0);
-        vm->globalsStack.clear();
-        vm->globals = transpiled_vm.globals;
-        depth--;
-    }
-};
-
 inline Value __y_class_value(ClassObject *c) {
     Value v;
     v.type = ValueType::CLASS;
@@ -1986,6 +2029,64 @@ inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args
     return __y_enter_direct(std::move(targets), [&] { return __y_call_vm(callee, args, site); });
 }
 
+// list.map / select / reject / find / Any_Of / All_Of / None_Of with a function: the resolver runs a VM (and builds a chunk) per element; the same
+// loop over a snapshot of the elements, calling the function the way a call through a value does (false: not one of these methods)
+inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result) {
+        int kind = method == "map" ? 1 : method == "select" ? 2 : method == "reject" ? 3 : method == "find" ? 4 : method == "Any_Of" ? 5 : method == "All_Of" ? 6 : method == "None_Of" ? 7 : 0;
+        if (kind) {
+            const Value fn = fn0;
+            std::vector<Value> elements = static_cast<ListObject *>(list.ref.get())->elements, out;
+            if (kind <= 3) out.reserve(elements.size());
+            std::vector<Value> one(1);
+            // every call runs inside a VM run of its own, as in the resolver: the VM counts those (500 nested), a recursion through map stops at the same depth
+            Value ret;
+            // a transpiled function (lambda) with one plain parameter and no return conversion: bind the argument as the VM's binder would and run the body (no second run)
+            auto *nm = dynamic_cast<__YNative *>(fn.ref.get());
+            const bool plain = nm && nm->cell && nm->cell->direct && !nm->isCached && nm->params.size() == 1 && nm->returnType == ValueType::NOTYPE && !nm->returnSpec && !nm->returnsConst && !nm->returnsRef &&
+                               nm->defaultRetChunks.empty() && !nm->params[0].isVariadic && !nm->params[0].isKwargs && !nm->params[0].spec && nm->params[0].mode == CopyMode::SHALLOW && nm->params[0].type == ValueType::NOTYPE;
+            Value step = Value::Native([&](const std::vector<Value> &, int, int) -> Value {
+                const Value &e = one[0];
+                if (plain && e.type != ValueType::PAIRED && e.type != ValueType::OMIT_MARKER) {
+                    __y_stack_check();
+                    std::vector<Value> full(1, e);
+                    if (e.ref && (e.type == ValueType::LIST || e.type == ValueType::SET || e.type == ValueType::TUPLE || e.type == ValueType::DICT)) full[0] = (shallowCopy)(e);
+                    if (nm->params[0].isConst) full[0].isConst = true;
+                    ret = nm->body(full, 0, 0);
+                    if (ret.type == ValueType::NOTYPE) ret = Value::None();
+                } else
+                    ret = __y_call(fn, one);
+                return Value::None();
+            });
+            Chunk ch;
+            ch.write(OpCode::OP_CONSTANT, 0, 0);
+            ch.write((uint8_t)ch.addConstant(step), 0, 0);
+            ch.write(OpCode::OP_CALL, 0, 0);
+            ch.write((uint8_t)0, 0, 0);
+            ch.write(OpCode::OP_RETURN, 0, 0);
+            for (const Value &elem : elements) {
+                one[0] = elem;
+                { __YLease lease; lease.vm->run(ch); }
+                if (kind == 1) { out.push_back(ret); continue; }
+                bool matches = ret.isTruthy();
+                switch (kind) {
+                case 2: if (matches) out.push_back(elem); break;
+                case 3: if (!matches) out.push_back(elem); break;
+                case 4: if (matches) { result = elem; return true; } break;
+                case 5: if (matches) { result = Value::Bool(true); return true; } break;
+                case 6: if (!matches) { result = Value::Bool(false); return true; } break;
+                case 7: if (matches) { result = Value::Bool(false); return true; } break;
+                }
+            }
+            switch (kind) {
+            case 4: result = Value::None(); return true;
+            case 5: result = Value::Bool(false); return true;
+            case 6: case 7: result = Value::Bool(true); return true;
+            }
+            result = Value::List(out);
+            return true;
+        }
+    return false;
+}
 // An operator on an object runs a dunder in the VM instruction's own run (the VM counts it as one frame, not as a nested run): the VM
 // binds the arguments, the body then runs here (as for a call through a function value), so a recursion through `+`, `<`, `[]`, unary `-`,
 // ... is limited by the 20,000 frames and not by the 500 nested runs. Only the dunder the instruction would call is a target.
@@ -2033,6 +2134,17 @@ inline bool __y_find_dunder(const Value &v0, const char *name, const __YCell *&c
         return true;
     }
     return false;
+}
+template <int ID> inline bool __y_no_dunder(const Value &inst, const char *name) {
+    static ClassObject *k = nullptr; // the last class seen without it (valid for this g_classEpoch)
+    static uint64_t e = 0;
+    ClassObject *c = static_cast<InstanceObject *>(inst.ref.get())->klass;
+    if (k == c && e == g_classEpoch) return true;
+    const __YCell *cell = nullptr;
+    if (__y_find_dunder(inst, name, cell)) return false;
+    k = c;
+    e = g_classEpoch;
+    return true;
 }
 inline bool __y_via_dunder(__YOp &op, const Value &a, const Value *b, Value &out) {
     if (a.type != ValueType::INSTANCE && !(b && b->type == ValueType::INSTANCE)) return false;
@@ -2105,6 +2217,27 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
                 return val;
             }
         }
+    }
+    // `let self.f = v` (a declaration): once the VM has run it for this class and caller, a repeat only stores the value with the declared const / lock flags
+    // (the class tables it writes are the same, and g_classEpoch is part of the key)
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && (op.imm[0] & 16) && op.spec.empty() &&
+        val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (op.acHit(inst->klass, caller) && op.acOk) {
+            Value v = val;
+            v.isConst = op.imm[0] & 4;
+            v.isLocked = op.imm[0] & 8;
+            inst->fields[op.name] = v;
+            return v;
+        }
+        op(obj, val);
+        op.acSet(inst->klass, caller, true);
+        Value v = val; // the op's parameter binder copied a container argument; the VM instruction stores the value itself (a list stays shared)
+        v.isConst = op.imm[0] & 4;
+        v.isLocked = op.imm[0] & 8;
+        inst->fields[op.name] = v;
+        return v;
     }
     return op(obj, val);
 }
@@ -2271,40 +2404,53 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
     const __YCell *c = nullptr;
     if (callee.type == ValueType::CLASS) {
         auto *cls = static_cast<ClassObject *>(callee.ref.get());
-        for (auto *anc : cls->mro) {
-            auto mi = anc->methods.find("__construct__");
-            if (mi == anc->methods.end()) continue;
-            if (mi->second.access == AccessLevel::PUBLIC && !cls->isErrorClass && !cls->hasFieldInit && !cls->inheritsFieldInit && mi->second.func.type == ValueType::FUNCTION) {
-                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
-                if (nm && nm->cell && nm->cell->direct && !nm->isCached && nm->params.size() == args.size() + 2) { // as the VM's OP_CALL on a class: the instance, then the constructor
-                    bool fits = true;
-                    for (size_t i = 0; i < args.size() && fits; i++) {
-                        const ParamSpec &p = nm->params[i + 2];
-                        const Value &a = args[i];
-                        fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
-                    }
-                    if (fits) {
-                        Value instance = Value::Instance(callee);
-                        std::vector<Value> full;
-                        full.reserve(args.size() + 2);
-                        full.push_back(instance);
-                        full.push_back(callee);
-                        for (size_t i = 0; i < args.size(); i++) {
-                            Value a = args[i];
-                            if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
-                            const ParamSpec &p = nm->params[i + 2];
-                            if (p.isConst) a.isConst = true;
-                            if (p.type != ValueType::NOTYPE) a.isLocked = true;
-                            full.push_back(std::move(a));
-                        }
-                        nm->cell->body(full, 0, 0);
-                        return instance;
-                    }
+        // the constructor of the class, found once per class and g_classEpoch (as the site caches of __YOp): kNm when the plain path below may bind it, kCell for the VM's way
+        static ClassObject *kCls = nullptr;
+        static uint64_t kEpoch = 0;
+        static __YNative *kNm = nullptr;
+        static const __YCell *kCell = nullptr;
+        if (kCls != cls || kEpoch != g_classEpoch) {
+            kNm = nullptr;
+            kCell = nullptr;
+            for (auto *anc : cls->mro) {
+                auto mi = anc->methods.find("__construct__");
+                if (mi == anc->methods.end()) continue;
+                if (mi->second.access == AccessLevel::PUBLIC && !cls->isErrorClass && !cls->hasFieldInit && !cls->inheritsFieldInit && mi->second.func.type == ValueType::FUNCTION) {
+                    auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
+                    if (nm && nm->cell && nm->cell->direct && !nm->isCached) kNm = nm;
                 }
+                kCell = __y_direct_cell(mi->second.func);
+                break;
             }
-            c = __y_direct_cell(mi->second.func);
-            break;
+            kCls = cls;
+            kEpoch = g_classEpoch;
         }
+        if (__YNative *nm = kNm; nm && nm->params.size() == args.size() + 2) { // as the VM's OP_CALL on a class: the instance, then the constructor
+            bool fits = true;
+            for (size_t i = 0; i < args.size() && fits; i++) {
+                const ParamSpec &p = nm->params[i + 2];
+                const Value &a = args[i];
+                fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
+            }
+            if (fits) {
+                Value instance = Value::Instance(callee);
+                std::vector<Value> full;
+                full.reserve(args.size() + 2);
+                full.push_back(instance);
+                full.push_back(callee);
+                for (size_t i = 0; i < args.size(); i++) {
+                    Value a = args[i];
+                    if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                    const ParamSpec &p = nm->params[i + 2];
+                    if (p.isConst) a.isConst = true;
+                    if (p.type != ValueType::NOTYPE) a.isLocked = true;
+                    full.push_back(std::move(a));
+                }
+                nm->cell->body(full, 0, 0);
+                return instance;
+            }
+        }
+        c = kCell;
     } else if (callee.type == ValueType::INSTANCE) {
         __y_find_dunder(callee, "__call__", c);
     }
@@ -2400,6 +2546,7 @@ inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::O
 inline Value __y_shallow_copy(const Value &v) {
     if (v.type == ValueType::INSTANCE) {
         if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
+        if (__y_no_dunder<2>(v, "__copy__")) return v; // no __copy__: the instruction hands the same object back
         static __YOp op(OpCode::OP_SHALLOW_COPY, 1);
         return op(v);
     }
@@ -2424,7 +2571,11 @@ inline Value __y_deep_copy(const Value &v) {
     template <class B> inline Value NAME(const Value &a, const B &b) { return NAME(a, __y_val(b)); }                     \
     template <class A> inline Value NAME(const A &a, const Value &b) { return NAME(__y_val(a), b); }
 inline bool __y_strict_neq(const Value &a, const Value &b) {
-    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
+        if (a.type == ValueType::INSTANCE && b.type != ValueType::INSTANCE && b.type != ValueType::REFERENCE && __y_no_dunder<1>(a, "__distinct__")) return true; // see __y_strict_eq
+        if (b.type == ValueType::INSTANCE && a.type != ValueType::INSTANCE && a.type != ValueType::REFERENCE && __y_no_dunder<1>(b, "__distinct__")) return true;
+        return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
+    }
     return !a.strictEquals(b);
 }
 Y_VCMP(__y_veq, __y_eq, EQ)

@@ -1,0 +1,104 @@
+~ round 11b: an error from a called function reaches the handler of the calling try without unwinding (statement forms, nesting, finally, loops, recursion)
+let log = []
+define function fail(i): {
+   log.append(f"fail {i}")
+   if i % 2 === 0: { throw ValueError, f"even {i}" }
+   if i === 7: { throw KeyError, "seven" }
+   return i * 10
+}
+define function twice(i): {
+   let a = fail(i)
+   return a + fail(i + 2)
+}
+define function own_try(i): {
+   try: { return fail(i) } catch KeyError as e do: { return -7 }
+}
+define function rec(n): {
+   if n === 0: { throw IndexError, "bottom" }
+   return rec(n - 1)
+}
+define function rec_catch(n): {
+   try: { return rec(n) } catch IndexError as e do: { return n }
+}
+define function side(x): {
+   log.append(f"side {x}")
+   return x
+}
+define function w(i): {
+   if i === 1: { throw DeprecationWarning, "dep" }
+   return i
+}
+define function main(): {
+   ~ the statement forms
+   try: { fail(2) } catch ValueError as e do: { println("expr", e.message) }
+   try: { let v = fail(4) println("no", v) } catch ValueError as e do: { println("let", e.message) }
+   let t = 0
+   try: { t = fail(6) } catch ValueError as e do: { println("assign", e.message) }
+   try: { t += fail(8) } catch ValueError as e do: { println("compound", e.message) }
+   println(t)
+   try: { t += fail(3) } catch ValueError as e do: { println("no") }
+   println(t)
+   ~ not the whole statement: a plain call
+   try: { t = fail(3) + fail(2) } catch ValueError as e do: { println("sum", e.message) }
+   try: { println(fail(10)) } catch ValueError as e do: { println("arg", e.message) }
+   ~ arguments with effects are evaluated first
+   try: { t = fail(side(12)) } catch ValueError as e do: { println("effects", e.message) }
+   ~ a catch that does not match: the error goes on to the outer try, through the finally blocks
+   try: {
+      try: { fail(2) } catch KeyError as e do: { println("wrong") } finally do: { println("inner finally") }
+   } catch ValueError as e do: { println("outer", e.message) } finally do: { println("outer finally") }
+   try: {
+      try: { fail(7) } finally do: { println("only finally") }
+   } catch KeyError as e do: { println("key", e.message) }
+   ~ return inside try with finally
+   define function ret(i): {
+      try: { return fail(i) } catch ValueError as e do: { return -1 } finally do: { println("ret finally", i) }
+   }
+   println(ret(2), ret(3))
+   ~ loops, continue, break
+   let sum = 0
+   for i in range(10) do: {
+      try: {
+         if i === 5: { continue }
+         if i === 9: { break }
+         sum += fail(i)
+      } catch ValueError as e then do: { sum += 1000 } catch KeyError as e do: { sum += 5000 }
+   }
+   println(sum)
+   let k = 0
+   while k < 4 do: {
+      try: { k += 1 let q = fail(k) println("q", q) } catch Error as e do: { println("loop", e.message) }
+   }
+   ~ the called function has its own try; errors from deeper calls
+   println(own_try(7), own_try(3))
+   try: { own_try(2) } catch ValueError as e do: { println("passes", e.message) }
+   println(rec_catch(5))
+   try: { println(twice(2)) } catch ValueError as e do: { println("twice", e.message) }
+   println(twice(1))
+   try: { println(twice(6)) } catch ValueError as e do: { println("twice2", e.message) }
+   ~ errors inside catch and finally blocks
+   try: {
+      try: { fail(2) } catch ValueError as e do: { fail(4) }
+   } catch ValueError as e do: { println("from catch", e.message) }
+   try: {
+      try: { println("body") } finally do: { fail(6) }
+   } catch ValueError as e do: { println("from finally", e.message) }
+   ~ else block
+   let flag = ""
+   try: { fail(3) } catch ValueError as e do: { flag = "caught" } else do: { flag = "else" }
+   println(flag)
+   try: { fail(2) } catch ValueError as e do: { flag = "caught" } else do: { flag = "else" }
+   println(flag)
+   ~ warnings: shown and the function goes on unless a catch takes them
+   try: { println(w(1)) } catch ValueError as e do: { println("no") }
+   try: { println(w(1)) } catch DeprecationWarning as e do: { println("warning caught", e.message) }
+   ~ a function value
+   let f = fail
+   try: { f(2) } catch ValueError as e do: { println("value call", e.message) }
+   ~ at top level of the function, no try
+   println(fail(1))
+   println(length(log))
+   println(log[0], log[length(log) - 1])
+   ~ an error that nothing catches
+   fail(2)
+}

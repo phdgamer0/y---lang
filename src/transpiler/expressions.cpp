@@ -373,6 +373,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 			if (programHasDelete) // a local's destructor that failed as the function returned is raised at the call (as OP_RETURN does)
 				return "__y_pend([&]() -> decltype(auto) { return " + targetFunc + "(" + argsStr + "); })";
+			if (info.ntThrow && e == ntCand) { // the statement is this call, inside a try body: transpileStmt runs it as f<true> and jumps on an error (or puts the plain call back)
+				ntCand = nullptr;
+				ntNtText = targetFunc + "<true>(" + argsStr + ")";
+				ntPlainText = targetFunc + "(" + argsStr + ")";
+				return "\x02NTCALL\x02";
+			}
 			return targetFunc + "(" + argsStr + ")";
 		}
 

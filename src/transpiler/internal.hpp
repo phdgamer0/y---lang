@@ -45,6 +45,7 @@ std::string asDouble(const std::string &code, const std::string &type);
 std::string ckCall(const char *op, const std::string &L, const std::string &R);
 bool rangeLoopShape(const ForEachStmt *f);
 bool containsReturn(const std::vector<Stmt *> &stmts);
+bool hasPlainThrow(const std::vector<Stmt *> &stmts);
 bool containsDelete(const std::vector<Stmt *> &stmts);
 void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::string> &out);
 bool wantsPosExpr(Expr *e);

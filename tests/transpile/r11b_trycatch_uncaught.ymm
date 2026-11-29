@@ -1,0 +1,13 @@
+~ round 11b: an error nobody catches ends the program with the VM's report (finally blocks run first)
+define function lvl3(i): {
+   if i > 1: { throw ValueError, f"too big: {i}" }
+   return i
+}
+define function lvl2(i): {
+   try: { return lvl3(i) } finally do: { println("lvl2 finally", i) }
+}
+define function main(): {
+   for i in range(4) do: {
+      println(lvl2(i))
+   }
+}
