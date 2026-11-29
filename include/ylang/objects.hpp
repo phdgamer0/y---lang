@@ -53,7 +53,7 @@ struct Value {
 	// Assignment frees the old object only after this value is completely overwritten. Freeing an instance runs its
 	// __destruct__, which is user code and may read or write this very slot (a global, a field, a list element):
 	// the default member-wise assignment released the old object while `ref` still pointed at it.
-	Value &operator=(const Value &o) {
+	Value &operator=(const Value &o) noexcept { // (noexcept like the implicit one: otherwise every store in VM::run becomes a call that may throw, and its unwind table grows so much that raising an error takes three times as long)
 		std::shared_ptr<HeapObject> incoming = o.ref; // (o may be this value, or live inside the object that dies)
 		std::shared_ptr<HeapObject> dying = std::move(ref);
 		type = o.type;
