@@ -152,6 +152,7 @@ def first_diff(a, b):
 # Processes that may run at once (-j). With --batch there are more worker threads than that: most of them wait for a batch.
 SLOTS = threading.BoundedSemaphore(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
+STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
 MAIN_HEAD = "int main(int argc, char* argv[])"
 
 
@@ -165,7 +166,7 @@ class Batcher:
         self.env, self.size, self.lock, self.pending = env, size, threading.Lock(), []
 
     def compile(self, key, cpp_path, text):
-        if text.count(INCLUDE_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
+        if text.count(INCLUDE_LINE) + text.count(STRICT_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
             return compile_single(self.env, cpp_path, text)
         req = (key, cpp_path, text, threading.Event())
         with self.lock:
@@ -193,10 +194,10 @@ class Batcher:
 
     def build_together(self, batch):
         env = self.env
-        parts = [INCLUDE_LINE, "#include <cstring>"]
+        parts = [INCLUDE_LINE, STRICT_LINE, "#include <cstring>"]
         pick = []
         for i, (key, _, text, _) in enumerate(batch):
-            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
+            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(STRICT_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
             pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
         parts.append("int main(int argc, char* argv[]) { const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];\n%s\nreturn 97; }" % "\n".join(pick))
         name = "batch_" + sha1(*[r[0] for r in batch])[:16]
