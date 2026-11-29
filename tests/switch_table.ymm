@@ -1,0 +1,392 @@
+~ switch: the jump table (OP_SWITCH_TABLE) and the compare chain must agree on everything.
+~ Every switch below that has only int-known cases is written twice: tab_*() as is (a jump table),
+~ and chn_*() with one more case, `case never`, whose value is a variable (so it is a compare chain,
+~ and it never matches). main() runs both on the same targets and prints "DIFFERENT" when they disagree.
+
+let const BASE = 100
+let const STEP = 3
+let trace = []
+
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+      let CYAN
+   #private:
+      let SECRET = 7
+   #protected:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+      let PINK = 50
+   #private:
+   #protected:
+}
+define class Flag: inherits Enum: {
+   #public:
+      let LOW = -5
+      let ZERO = 0
+      let TOP = 300
+   #private:
+   #protected:
+}
+define class Word: inherits Enum: {
+   #public:
+      let YES = "yes"
+      let NO = "no"
+   #private:
+   #protected:
+}
+define class Magic: {
+   #public:
+      define function __identical__(other): {
+         trace.append(other)
+         return other === 3
+      }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+   #private:
+   #protected:
+}
+
+define function tab_lit(x): {
+   switch x: {
+      case 1 then do: { return "one" }
+      case 2 then do: { return "two" }
+      case 3 then do: { return "three" }
+      case 20 then do: { return "twenty" }
+      case -4 then do: { return "minus four" }
+      default do: { return "default" }
+   }
+}
+define function chn_lit(x, never): {
+   switch x: {
+      case 1 then do: { return "one" }
+      case 2 then do: { return "two" }
+      case 3 then do: { return "three" }
+      case 20 then do: { return "twenty" }
+      case -4 then do: { return "minus four" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_enum(x): {
+   switch x: {
+      case Color.RED then do: { return "RED" }
+      case Color.GREEN then do: { return "GREEN" }
+      case Color.BLUE then do: { return "BLUE" }
+      case Color.CYAN then do: { return "CYAN" }
+      case Warm.ORANGE then do: { return "ORANGE" }
+      case Warm.PINK then do: { return "PINK" }
+      case Warm.RED then do: { return "never reached: same value as Color.RED" }
+      default do: { return "default" }
+   }
+}
+define function chn_enum(x, never): {
+   switch x: {
+      case Color.RED then do: { return "RED" }
+      case Color.GREEN then do: { return "GREEN" }
+      case Color.BLUE then do: { return "BLUE" }
+      case Color.CYAN then do: { return "CYAN" }
+      case Warm.ORANGE then do: { return "ORANGE" }
+      case Warm.PINK then do: { return "PINK" }
+      case Warm.RED then do: { return "never reached: same value as Color.RED" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_const(x): {
+   switch x: {
+      case BASE then do: { return "base" }
+      case BASE + STEP then do: { return "base+step" }
+      case BASE - 2 * STEP then do: { return "base-2step" }
+      case Flag.LOW then do: { return "low" }
+      case Flag.ZERO then do: { return "zero" }
+      default do: { return "default" }
+   }
+}
+define function chn_const(x, never): {
+   switch x: {
+      case BASE then do: { return "base" }
+      case BASE + STEP then do: { return "base+step" }
+      case BASE - 2 * STEP then do: { return "base-2step" }
+      case Flag.LOW then do: { return "low" }
+      case Flag.ZERO then do: { return "zero" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_edge(x): {
+   switch x: {
+      case 0 then do: { return "zero" }
+      case 254 then do: { return "254" }
+      default do: { return "default" }
+   }
+}
+define function chn_edge(x, never): {
+   switch x: {
+      case 0 then do: { return "zero" }
+      case 254 then do: { return "254" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_r255(x): {
+   switch x: {
+      case 10 then do: { return "ten" }
+      case 265 then do: { return "far" }
+      default do: { return "default" }
+   }
+}
+define function chn_r255(x, never): {
+   switch x: {
+      case 10 then do: { return "ten" }
+      case 265 then do: { return "far" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_r256(x): {
+   switch x: {
+      case 10 then do: { return "ten" }
+      case 266 then do: { return "far" }
+      default do: { return "default" }
+   }
+}
+define function chn_r256(x, never): {
+   switch x: {
+      case 10 then do: { return "ten" }
+      case 266 then do: { return "far" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_wide(x): {
+   switch x: {
+      case 0 then do: { return "zero" }
+      case 255 then do: { return "255" }
+      case 256 then do: { return "256" }
+      case 257 then do: { return "257" }
+      default do: { return "default" }
+   }
+}
+define function chn_wide(x, never): {
+   switch x: {
+      case 0 then do: { return "zero" }
+      case 255 then do: { return "255" }
+      case 256 then do: { return "256" }
+      case 257 then do: { return "257" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_huge(x): {
+   switch x: {
+      case 9223372036854775807 then do: { return "max" }
+      case -9223372036854775807 then do: { return "min+1" }
+      default do: { return "default" }
+   }
+}
+define function chn_huge(x, never): {
+   switch x: {
+      case 9223372036854775807 then do: { return "max" }
+      case -9223372036854775807 then do: { return "min+1" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+define function tab_dup(x): {
+   switch x: {
+      case 1 then do: { return "first 1" }
+      case 2 then do: { return "two" }
+      case 1 then do: { return "second 1" }
+      default do: { return "default" }
+   }
+}
+define function chn_dup(x, never): {
+   switch x: {
+      case 1 then do: { return "first 1" }
+      case 2 then do: { return "two" }
+      case 1 then do: { return "second 1" }
+      case never then do: { return "never" }
+      default do: { return "default" }
+   }
+}
+
+define function compare(label, targets, tab, chn): {
+   let bad = 0
+   let n = 0
+   for t in targets do: {
+      let a = tab(t)
+      let b = chn(t, "~never~")
+      n += 1
+      if a !== b: {
+         bad += 1
+         println("DIFFERENT", label, typeof(t), t, a, b)
+      }
+   }
+   println(label, n, "targets,", bad, "different")
+}
+
+~ break, fallthrough rules, default placement, nesting, loops
+define function steps(x): {
+   let out = []
+   switch x: {
+      case 1 then do: { out.append("a")
+         break }
+      case 2 then do: { out.append("b")
+         break }
+      default do: { out.append("d")
+         break }
+   }
+   out.append("end")
+   return out
+}
+define function nested(x, y): {
+   switch x: {
+      case 1 then do: {
+         switch y: {
+            case 1 then do: { return "1-1" }
+            case 2 then do: { return "1-2" }
+            default do: { return "1-?" }
+         }
+      }
+      case 2 then do: {
+         switch y: {
+            case Color.RED then do: { return "2-RED" }
+            default do: { return "2-?" }
+         }
+      }
+      default do: { return "?" }
+   }
+}
+define function in_loop(limit): {
+   let out = []
+   for i in range(limit) do: {
+      switch i % 5: {
+         case 0 then do: { continue }
+         case 1 then do: { out.append("one")
+            break }
+         case 2 then do: { out.append("two")
+            break }
+         case Color.CYAN - 8 then do: { out.append("three")
+            break }
+         default do: { out.append("d" + string(i))
+            break }
+      }
+      out.append("|")
+   }
+   return out
+}
+~ (`default` must be the last arm: the parser refuses it earlier)
+define function default_last(x): {
+   switch x: {
+      case 1 then do: { return "one" }
+      case Color.GREEN then do: { return "green" }
+      default do: { return "default" }
+   }
+}
+define function shadow(Color, x): {
+   switch x: {
+      case Color.RED then do: { return "param RED" }
+      default do: { return "default" }
+   }
+}
+define function shadow_const(BASE, x): {
+   switch x: {
+      case BASE then do: { return "param BASE" }
+      default do: { return "default" }
+   }
+}
+define function local_enum(x): {
+   let Color = Flag
+   switch x: {
+      case Color.TOP then do: { return "local TOP" }
+      default do: { return "default" }
+   }
+}
+define function later(x): {
+   switch x: {
+      case Late.A then do: { return "late A" }
+      case Late.B then do: { return "late B" }
+      default do: { return "default" }
+   }
+}
+define class Late: inherits Enum: {
+   #public:
+      let A = 3
+      let B
+   #private:
+   #protected:
+}
+define function private_member(x): {
+   switch x: {
+      case Color.SECRET then do: { return "secret" }
+      default do: { return "default" }
+   }
+}
+define function unknown_member(x): {
+   switch x: {
+      case 1 then do: { return "one" }
+      case Color.PURPLE then do: { return "purple" }
+      default do: { return "default" }
+   }
+}
+define function words(x): {
+   switch x: {
+      case Word.YES then do: { return "yes!" }
+      case Word.NO then do: { return "no!" }
+      default do: { return "default" }
+   }
+}
+
+define function main(): {
+   let ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255, 256, 257, 258, -9223372036854775807, 9223372036854775807]
+   let others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Plain(), Color, Color.RED]
+   let every = ints + others
+   compare("literals", every, tab_lit, chn_lit)
+   compare("enum members", every, tab_enum, chn_enum)
+   compare("constants", every, tab_const, chn_const)
+   compare("edge 254", every, tab_edge, chn_edge)
+   compare("range 255", every, tab_r255, chn_r255)
+   compare("range 256", every, tab_r256, chn_r256)
+   compare("wide 257", every, tab_wide, chn_wide)
+   compare("huge", every, tab_huge, chn_huge)
+   compare("duplicates", every, tab_dup, chn_dup)
+   println(tab_lit(-4), tab_enum(Warm.PINK), tab_enum(Warm.RED), tab_const(103), tab_const(94), tab_wide(257), tab_huge(9223372036854775807), tab_dup(1))
+
+   ~ an object target: the table hands it to the compare chain, so `===` calls its __identical__ in case order
+   let m = Magic()
+   println(tab_lit(m), trace)
+   trace = []
+   println(chn_lit(m, "~never~"), trace)
+   trace = []
+   println(tab_enum(m), trace)
+   trace = []
+   println(tab_dup(m), trace)
+
+   ~ a reference as the target
+   let n = 2
+   let r = @n
+   println(tab_lit(r), chn_lit(r, "~never~"), tab_lit(@n), chn_lit(@n, "~never~"))
+
+   println(steps(1), steps(2), steps(9))
+   println(nested(1, 1), nested(1, 2), nested(1, 5), nested(2, 0), nested(2, 1), nested(3, 0))
+   println(in_loop(12))
+   println(default_last(1), default_last(9), default_last(Color.GREEN))
+
+   println(shadow(Color, 0))
+   try: { println(shadow(5, 0)) } catch Error as e do: { println("shadow(5):", e.message) }
+   println(shadow_const(7, 7), shadow_const(7, 100), shadow_const(100, 100))
+   println(local_enum(300), local_enum(0))
+   println(later(3), later(4), later(0))
+   try: { println(private_member(7)) } catch Error as e do: { println("private:", e.message) }
+   println(unknown_member(1))
+   try: { println(unknown_member(2)) } catch Error as e do: { println("unknown:", e.message) }
+   println(words("yes"), words("no"), words("maybe"), words(0))
+}

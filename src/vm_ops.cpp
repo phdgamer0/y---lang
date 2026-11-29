@@ -2018,10 +2018,14 @@ static bool baseFits(ValueType have, ValueType want) {
 
 static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element);
 static ClassObject *classNamed(const string &name);
+__attribute__((noinline)) static const TypeSpec *fitEnumValue(const Value &x, const TypeSpec &a); // out of line: fitAlt stays small
+__attribute__((noinline)) static const TypeSpec *fitEnumValue(const Value &x, const TypeSpec &a) {
+	return enumFitsValue(classNamed(a.className), x) ? &a : nullptr;
+}
 bool isEnumTypeName(const string &name) { return classIsA(classNamed(name), "Enum"); }
 
 // the class a type name stands for (looked up in the running program's globals), or nullptr
-static ClassObject *classNamed(const string &name) {
+__attribute__((noinline)) static ClassObject *classNamed(const string &name) {
 	if (activeVMs.empty())
 		return nullptr;
 	Var &var = activeVMs.back()->globals->lookup(name);
@@ -2059,7 +2063,7 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 			return nullptr; // a reference where a plain value is declared
 	}
 	if (a.base == ValueType::INSTANCE && !a.className.empty() && x.type != ValueType::INSTANCE) // `Color`: a member's (untagged) value
-		return enumFitsValue(classNamed(a.className), x) ? &a : nullptr;
+		return fitEnumValue(x, a);
 	if (!baseFits(x.type, a.base))
 		return nullptr;
 	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors
@@ -2236,14 +2240,18 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 	}
 }
 
+[[noreturn]] __attribute__((noinline)) static void throwTypeMismatch(const string &what, const std::shared_ptr<TypeSpec> &spec, const Value &v, int line, int col) {
+	const Value &shown = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v; // the value, not the `@` it came through
+	string got = describeValue(shown);
+	if (spec->alts.empty() && spec->base == ValueType::INSTANCE && !spec->className.empty() && (shown.type == ValueType::INT || shown.type == ValueType::STRING) && classIsA(classNamed(spec->className), "Enum"))
+		got += " (" + (shown.type == ValueType::STRING ? "\"" + shown.asString() + "\"" : std::to_string(shown.iVal)) + ")"; // an enum slot: say which value is not a member
+	throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + got, line, col);
+}
+
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	const TypeSpec *alt = fitSpec(v, *spec, false);
 	if (!alt) {
-		const Value &shown = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v; // the value, not the `@` it came through
-		string got = describeValue(shown);
-		if (spec->alts.empty() && spec->base == ValueType::INSTANCE && !spec->className.empty() && (shown.type == ValueType::INT || shown.type == ValueType::STRING) && classIsA(classNamed(spec->className), "Enum"))
-			got += " (" + (shown.type == ValueType::STRING ? "\"" + shown.asString() + "\"" : std::to_string(shown.iVal)) + ")"; // an enum slot: say which value is not a member
-		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + got, line, col);
+		throwTypeMismatch(what, spec, v, line, col);
 	}
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param

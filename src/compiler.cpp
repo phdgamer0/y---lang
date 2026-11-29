@@ -128,6 +128,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 			if (isCompileOnly && interp) {
 				interp->env->set(c->name, Value::NoType(), false);
 			}
+			if (!inFunction)
+				noteEnum(c);
 		}
 		break;
 	}
@@ -737,37 +739,28 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		LoopContext switchLoop = {startAddr, -1, {}, {}, false, (int)locals.size(), -1};
 		switchLoop.isSwitch = true;
 		loopStack.push_back(switchLoop);
-		bool useTable = true;
+		// every case value must be an int the compiler is certain of: a literal, an enum member, a `let const` with a
+		// literal value, a folded constant expression. Anything else (a variable, a call, a float, a string) takes the compare chain.
+		bool useTable = !sw->cases.empty();
 		vector<long long> tableKeys;
 		for (const auto &c : sw->cases) {
-			if (c.value->type == ExprType::NUMBER) {
-				auto num = static_cast<NumberExpr *>(c.value);
-				if (!num->isFloat)
-					tableKeys.push_back((long long)num->val);
-				else {
-					useTable = false;
-					break;
-				}
-			} else {
+			long long k;
+			if (!switchKey(c.value, k)) {
 				useTable = false;
 				break;
 			}
+			tableKeys.push_back(k);
 		}
-		if (useTable && !tableKeys.empty()) {
-			auto minVal =
-				*std::min_element(tableKeys.begin(), tableKeys.end());
-			auto maxVal =
-				*std::max_element(tableKeys.begin(), tableKeys.end());
-			if ((maxVal - minVal) > 256)
+		long long minVal = 0, maxVal = 0;
+		if (useTable) {
+			minVal = *std::min_element(tableKeys.begin(), tableKeys.end());
+			maxVal = *std::max_element(tableKeys.begin(), tableKeys.end());
+			// the entry count is one byte (<= 255), the minimum is a constant index (one byte)
+			if ((unsigned long long)maxVal - (unsigned long long)minVal > 254 || chunk->constants.size() >= 255)
 				useTable = false;
-		} else
-			useTable = false;
+		}
 		// JUMP TABLE (Fast)
-		if (useTable && !tableKeys.empty()) {
-			long long minVal =
-				*std::min_element(tableKeys.begin(), tableKeys.end());
-			long long maxVal =
-				*std::max_element(tableKeys.begin(), tableKeys.end());
+		if (useTable) {
 			long long count = maxVal - minVal + 1;
 			emitByte(OpCode::OP_SWITCH_TABLE, sw->line, sw->col);
 			int minIdx = chunk->addConstant(Value::Int(minVal));
@@ -778,6 +771,9 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				chunk->write(0xff, sw->line, sw->col);
 				chunk->write(0xff, sw->line, sw->col);
 			}
+			// The table only answers for an int target (a miss, or a target of another type, lands here). An object
+			// target goes through the compare chain below: `===` may call its __identical__, as in the linear scan.
+			int notObject = emitJump(OpCode::OP_JUMP_IF_NOT_OBJECT, sw->line, sw->col);
 			auto compileBodyWithLoop = [&](const vector<Stmt *> &stmts) {
 				beginScope();
 				for (auto stmt : stmts)
@@ -786,21 +782,45 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				emitByte(OpCode::OP_POP, sw->line, sw->col);
 				emitLoop(startAddr, sw->line, sw->col);
 			};
-			int defaultAddr = (int)chunk->code.size();
+			// object target: the compare chain, then the default body
+			vector<int> bodyJumps;
+			for (const auto &c : sw->cases) {
+				emitByte(OpCode::OP_GET_LOCAL, sw->line, sw->col);
+				chunk->write((uint8_t)(locals.size() - 1), sw->line, sw->col);
+				pushTemp();
+				compile(c.value);
+				popTemps(1);
+				emitByte(OpCode::OP_STRICT_EQ, sw->line, sw->col);
+				int nextJump = emitJump(OpCode::OP_JUMP_IF_FALSE, sw->line, sw->col);
+				emitByte(OpCode::OP_POP, sw->line, sw->col);
+				bodyJumps.push_back(emitJump(OpCode::OP_JUMP, sw->line, sw->col));
+				patchJump(nextJump);
+				emitByte(OpCode::OP_POP, sw->line, sw->col);
+			}
+			patchJump(notObject); // a target that is not an object, and the end of the chain: the default body
 			compileBodyWithLoop(sw->defaultBody);
+			auto patchTo = [&](int at, int target) {
+				int jump = target - at - 2;
+				if (jump < 0 || jump > 65535)
+					throw RangeError("Too much code to jump over!", sw->line, sw->col);
+				chunk->code[at] = (jump >> 8) & 0xff;
+				chunk->code[at + 1] = jump & 0xff;
+			};
 			std::map<long long, int> caseAddresses;
 			for (size_t i = 0; i < sw->cases.size(); i++) {
-				caseAddresses.emplace((long long)((NumberExpr *)sw->cases[i].value)
-												->val,
-					(int)chunk->code.size()); // first duplicate wins, as in the linear scan
+				int addr = (int)chunk->code.size();
+				caseAddresses.emplace(tableKeys[i], addr); // first duplicate wins, as in the linear scan
+				patchTo(bodyJumps[i], addr);
 				compileBodyWithLoop(sw->cases[i].body);
 			}
 			int currentPos = tableStart;
 			for (long long i = 0; i < count; i++) {
 				long long val = minVal + i;
-				int target = caseAddresses.count(val) ? caseAddresses[val]
-																  : defaultAddr;
+				// a gap in the table: the guard right after it sends an int on to the default body
+				int target = caseAddresses.count(val) ? caseAddresses[val] : tableStart + (int)count * 2;
 				int offset = target - currentPos - 2;
+				if (offset > 65535)
+					throw RangeError("Too much code to jump over!", sw->line, sw->col);
 				chunk->code[currentPos] = (offset >> 8) & 0xff;
 				chunk->code[currentPos + 1] = offset & 0xff;
 				currentPos += 2;
@@ -1755,6 +1775,8 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 				int arg = resolveLocal(v->name);
 				if (arg != -1 && locals[arg].hasKnownValue) {
 					return locals[arg].knownValue; // INJECT THE VALUE!
+				} else if (arg != -1) {
+					throw std::runtime_error("Not a constant"); // a parameter or variable of this name hides the global const
 				} else if (knownGlobals.count(v->name) && knownGlobals[v->name].type != ValueType::NOTYPE)
 					return knownGlobals[v->name]; // a NoType entry is only a placeholder for a not-yet-built function/class
 			}
@@ -1804,6 +1826,109 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 	} catch (...) {
 		return false;
 	}
+}
+
+// An enum class just compiled at the top level: remember the values of its public int members (see EnumInfo).
+void ByteCodeCompiler::noteEnum(ClassStmt *c) {
+	EnumInfo info;
+	bool isEnum = false, ok = true;
+	for (const auto &p : c->parents) {
+		auto it = knownEnums ? knownEnums->find(p) : std::map<string, EnumInfo>::iterator();
+		const bool known = knownEnums && it != knownEnums->end();
+		if (p == "Enum" || known) {
+			isEnum = true;
+			if (c->parents.size() == 1 && known && it->second.foldable)
+				info = it->second; // the parent's members, and where its numbering stopped
+			else if (c->parents.size() != 1 || known)
+				ok = false;
+		}
+	}
+	if (!isEnum)
+		return;
+	std::set<string> names, methods;
+	struct Sect {
+		const vector<Stmt *> *body;
+		AccessLevel acc;
+	} sects[] = {{&c->publicBody, AccessLevel::PUBLIC}, {&c->privateBody, AccessLevel::PRIVATE}, {&c->protectedBody, AccessLevel::PROTECTED}};
+	for (auto &sec : sects)
+		for (Stmt *st : *sec.body) {
+			if (!ok)
+				break;
+			if (st->type == StmtType::FUNC)
+				methods.insert(static_cast<FuncStmt *>(st)->name);
+			else if (st->type == StmtType::MULTI_LET)
+				ok = false;
+			else if (st->type == StmtType::LET) {
+				auto let = static_cast<LetStmt *>(st);
+				string n = let->name;
+				if (n.rfind("self.", 0) == 0)
+					continue; // an instance field, not a member
+				if (n.rfind("obj.", 0) == 0)
+					n = n.substr(4);
+				if (!names.insert(n).second) {
+					ok = false; // declared twice: the VM refuses it
+					break;
+				}
+				AccessLevel acc = let->accessExplicit ? let->access : sec.acc;
+				long long v = 0;
+				bool isInt = false;
+				if (!let->value) { // no value: the last int member + 1, from 0
+					v = info.hasLast ? wrapAdd(info.last, 1) : 0;
+					isInt = true;
+				} else {
+					Value cv;
+					if (!tryExtractConstant(let->value, cv)) {
+						ok = false;
+						break;
+					}
+					if (cv.type == ValueType::INT) {
+						v = cv.iVal;
+						isInt = true;
+					}
+				}
+				if (isInt) {
+					info.last = v;
+					info.hasLast = true;
+					if (acc == AccessLevel::PUBLIC)
+						info.members[n] = v;
+					else
+						info.members.erase(n);
+				} else
+					info.members.erase(n); // a string / float member: the table has no key for it
+			}
+		}
+	for (const auto &m : methods)
+		if (names.count(m))
+			ok = false;
+	info.foldable = ok;
+	knownEnums = knownEnums ? std::make_shared<std::map<string, EnumInfo>>(*knownEnums) : std::make_shared<std::map<string, EnumInfo>>();
+	(*knownEnums)[c->name] = info;
+}
+
+// the int a `case` value is, when the compiler is certain: an int literal, a folded constant (a `let const` global whose value
+// is known, a constant expression), or `Enum.MEMBER` of an enum class defined earlier in this file. A local, parameter or
+// import of the same name hides the class and then the compiler is not certain.
+bool ByteCodeCompiler::switchKey(Expr *e, long long &out) {
+	if (auto g = dynamic_cast<GetExpr *>(e)) {
+		auto v = dynamic_cast<VarExpr *>(g->object);
+		if (!v || resolveLocal(v->name) != -1)
+			return false;
+		if (!knownEnums)
+			return false;
+		auto en = knownEnums->find(v->name);
+		if (en == knownEnums->end() || !en->second.foldable)
+			return false;
+		auto m = en->second.members.find(g->name);
+		if (m == en->second.members.end())
+			return false;
+		out = m->second;
+		return true;
+	}
+	Value cv;
+	if (!tryExtractConstant(e, cv) || cv.type != ValueType::INT)
+		return false;
+	out = cv.iVal;
+	return true;
 }
 
 Value ByteCodeCompiler::numberLiteralValue(NumberExpr *n) {
@@ -2706,6 +2831,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.knownGlobals = this->knownGlobals;
 		subCompiler.noFold = this->noFold;
 		subCompiler.knownGlobals[f->name] = Value::NoType();
+		subCompiler.knownEnums = this->knownEnums;
+		subCompiler.inFunction = true;
 		subCompiler.globalSpecs = this->globalSpecs;
 		subCompiler.sectionAccess = sectionAccess;
 		std::set<string> paramNames;
