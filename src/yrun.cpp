@@ -238,6 +238,27 @@ static int fixCommand(const std::string &path, bool dryRun) {
 	return 0;
 }
 
+// `ymm -t` without the source tree: the headers and the core library are looked for next to the executable first
+// (`<exe dir>/../include` or `<exe dir>/include`; `<exe dir>` or `<exe dir>/../lib`, as `cmake --install` lays them out).
+// YMM_TEST_NO_SOURCE_TREE=1 makes the compiled-in build paths unusable (a test hook).
+static bool installedLayout(const char *argv0, std::filesystem::path &inc, std::filesystem::path &lib) {
+	namespace fs = std::filesystem;
+	std::error_code ec;
+	fs::path exe = fs::read_symlink("/proc/self/exe", ec);
+	if (ec || exe.empty()) exe = fs::weakly_canonical(argv0, ec);
+	fs::path dir = exe.parent_path();
+	for (const fs::path &i : {dir / ".." / "include", dir / "include"})
+		if (fs::exists(i / "ylang" / "transpiler_runtime.hpp", ec)) { inc = fs::weakly_canonical(i, ec); break; }
+	for (const fs::path &l : {dir, dir / ".." / "lib"})
+		if (fs::exists(l / "libylang_core.so", ec)) { lib = fs::weakly_canonical(l, ec); break; }
+	return !inc.empty() && !lib.empty();
+}
+static bool sourceTreeUsable() {
+	std::error_code ec;
+	if (getenv("YMM_TEST_NO_SOURCE_TREE")) return false;
+	return std::filesystem::exists(std::filesystem::path(YLANG_SOURCE_DIR) / "include" / "ylang" / "transpiler_runtime.hpp", ec) && std::filesystem::exists(std::filesystem::path(YLANG_BUILD_DIR) / "CMakeCache.txt", ec);
+}
+
 int main(int argc, char *argv[]) {
 	if (argc == 1) {
 		runREPL();
@@ -549,8 +570,27 @@ int main(int argc, char *argv[]) {
 			}
 			std::cout << "Writing " << outCpp.string() << " and executable " << outBinPath.string() << " (files with these names are replaced)\n";
 			std::ofstream(outCpp) << cppOut; // kept for the user to read
+			std::filesystem::path instInc, instLib;
+			if (installedLayout(argv[0], instInc, instLib)) {
+				// no source tree needed: the installed headers and library, the compiler found by CXX or `c++`
+				const char *cxx = getenv("CXX");
+				std::filesystem::path outBin = p.parent_path() / p.stem();
+				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
+				std::string cmd = std::string("\"") + (cxx ? cxx : "c++") + "\" -std=c++17 -O3 -w -fPIE -DYLANG_NO_HEAVY_INCLUDES -I\"" + (instInc / "ylang").string() + "\" -I\"" + instInc.string() + "\" \"" +
+					outCpp.string() + "\" -o \"" + outBin.string() + "\" -no-pie -rdynamic -pthread -Wl,-rpath,\"" + instLib.string() + "\" \"" + (instLib / "libylang_core.so").string() + "\" -lm -ldl -lrt > /dev/null 2>&1";
+				if (system(cmd.c_str()) != 0) {
+					std::cerr << "C++ compilation of the transpiled code failed (run this to see the errors: " << cmd.substr(0, cmd.size() - std::string(" > /dev/null 2>&1").size()) << ")\n";
+					return 1;
+				}
+				std::cout << "Successfully built native executable: " << outBin.string() << "\n";
+				return 0;
+			}
+			if (!sourceTreeUsable()) {
+				std::cerr << "error: `ymm -t` needs the y-- headers and libylang_core.so next to the executable (<exe dir>/../include/ylang and <exe dir> or <exe dir>/../lib; `cmake --install` puts them there) or the source tree ymm was built from\n";
+				return 1;
+			}
 			// the cached transpiled_bin target always builds this one file
-			// shortcut: paths are baked in at build time, so -t needs ymm's source/build tree to still exist
+			// shortcut: paths are baked in at build time, so this mode needs ymm's source/build tree to still exist
 			const std::filesystem::path runDir = YLANG_RUNTIME_DIR, buildDir = YLANG_BUILD_DIR; // where CMake puts ymm and transpiled_bin
 			std::filesystem::create_directories(runDir);
 			std::ofstream(runDir / "transpiled.cpp") << cppOut;

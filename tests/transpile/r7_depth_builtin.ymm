@@ -1,0 +1,10 @@
+~ a callback given to a built-in that recurses
+let tot = define lambda function(n): {
+   if n === 0: { return 0 }
+   return 1 + [n - 1].map(tot)[0]
+}
+define function main(): {
+   println(tot(100))
+   println(tot(300))
+   try: { println(tot(2000)) } catch RecursionError as e do: { println(e.message) }
+}
