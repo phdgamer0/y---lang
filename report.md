@@ -729,3 +729,39 @@ keep the old switch code until recompiled, no format bump.
 Open: natively a switch over enum members is still a compare chain with an attribute fetch per case, about 58
 times slower than literals; folding enum cases and a C++ `switch` go into the next transpiler round. `docs/book/`
 is not rebuilt for the new BOOK.md section 10.13.5. The enum and switch VM changes are not yet on `unified`.
+
+## VM hunt and transpiler hunt (two Fable 5.2 agents, owner's request): merged (2026-11-29)
+Measured by me after merging `hunt/vm` and `lang/enum-types` (`build/round13.json`, `build/round13_tests.json`):
+corpus pass 3,750, by_nature 5, runtime_diff 0, all error classes 0, no program left `pass`; `tests/run.sh`
+227 passed, 0 failed. In `tests/` the native check now lists the 17 hunt repros (`tests/hunt/transpiler/`), one VM
+repro (`tests/hunt/vm/nested_function_scope`) and the two older open repros as differing: these are the findings,
+kept as failing files on purpose until fixed. Benchmark wall times of this run are unusable (load average 60 to
+110); instruction counts of the two odd rows are normal (`float_loop` 25 M, `loop_sum_untyped` 1,005 M).
+VM hunt (`docs/hunt-vm.md`): 15 bugs found, 7 fixed with tests: a `__destruct__` that reads or changes the slot
+its object is leaving (endless loop, double free); `__to_string__`/`__clone__` changing the collection being
+printed or copied (use after free); undefined behaviour on a damaged `.ymc`; signed overflow in a format width;
+the `Class | None` lock (blocked typed linked lists); `ymm fix` breaking a program. Open: recursion limits assume
+an 8 MB stack (segfault at 2 MB, the Windows default; untested there); nested functions are global definitions
+and source and `.ymc` disagree (the book says local); a call folded at compile time is observable; lost call list
+through a `try`; `std::bad_alloc` not catchable. Speed commits (instructions against the base): `xs.append(v)` in
+the VM -70% on list sums; float to text via `to_chars` digit count -81%; collector threshold max(50000, live
+objects) -51% on allocation-heavy code; `xs[i] = v` in place -17% on the sieve; inlined hot helpers -5 to -7% on
+loops and calls. Cost: +1.3 to 2% on method-call code from the destructor fix. Exception-heavy code moved +32%
+with code layout (unverified explanation). Prototype kept as tag `archive/vm-throw-proto-2026-11-29`: `throw`
+without the C++ unwinder, 6 to 8 times faster on exception code, fails one test.
+Transpiler hunt (`docs/hunt-transpiler.md`, no source changed): 17 differences, 11 of them silent wrong results:
+evaluation order (`x + f()`, `h(x, f())`, `x += f()`, receiver/index/slice), compound target evaluated twice,
+typed int parameter compound assignment wrapping, by-value arguments not copied for callbacks, methods and
+constructors, const/lock flag of an argument dropped, the no-unwind jump skipping a `finally`, a comprehension
+iterating a snapshot; plus two compile errors or crashes, destructor order, and a parser bug. Speed experiments by
+hand-editing emitted C++: native arithmetic with overflow fallback 16x on nested loops; direct method call and
+in-place field update 6x; in-place helpers 3x on sieve and list sums; typed scalars kept native beside typed
+lists 2.2x. Compile time: 62% code generation, 36% template instantiation; 5,032 functions for a 52-line program.
+Newer C++ standards (owner's question), both hunters: stay on C++17. Measured: transparent hashing no gain,
+`flat_map` for fields slower, tail-call dispatch equal to computed goto, generated code compiles 15% slower as
+C++20 and 29% slower as C++23; C++20 would be housekeeping (`std::span`, `consteval` tables), C++23 too early for
+the macOS and MinGW builds.
+Decision D54: round 13 (`tp13/hunt-fixes`) fixes the 17 differences, evaluation order first under one rule that
+leaves code without later side effects unchanged. The speed items of the hunt follow in their own round after
+strict stage S3 is merged, because S3 changes which programs take the old backend. The VM `throw` prototype and
+the open VM items (stack size, nested function scope) wait for the owner.
