@@ -38970,7 +38970,7 @@ true false
 
 Read the class first. `Color` inherits `Enum`. Its public section contains three class fields with no values: `let RED`, `let GREEN`, `let BLUE`. Chapter 9 introduced class fields (written `let NAME = value` in the class body). In a normal class a `let` with no value does nothing useful; in an enum class, a field without a value takes the next number, **starting from 0**. The members are read with the class name: `Color.RED` is `0`, `Color.GREEN` is `1`.
 
-The members are plain integers. `Color.RED + 10` is `10`, and `Color.GREEN === 1` is `true`. There is no separate enum type to convert from. This is a design choice: an enum member is a named constant, so it works anywhere an integer works, in `switch`, dictionary keys, arithmetic and comparisons. The price is that the language cannot tell a `Color` from any other integer, so it does not stop you passing `7` where a `Color` is wanted. Section 10.13.4 shows how to check.
+The members are plain integers. `Color.RED + 10` is `10`, and `Color.GREEN === 1` is `true`. There is no separate enum type to convert from. This is a design choice: an enum member is a named constant, so it works anywhere an integer works, in `switch`, dictionary keys, arithmetic and comparisons. The price is that the language cannot tell a `Color` from any other integer, so a plain parameter does not stop you passing `7` where a `Color` is wanted. Section 10.13.4 shows how to check by hand, and Section 10.13.5 shows how to declare the type `Color` so that the check is made for you.
 
 (The line `println(Color.GREEN === 1, Color.GREEN !== 1)` printed `true false`. Use `===` and `!==` for enum comparisons: `==` compares truthiness only, as Section 10.6.2 showed, and the compiler warns about it.)
 
@@ -39428,7 +39428,64 @@ not a Color: 7
 
 `paint(Color.GREEN)` and `paint(Color.value("RED"))` pass; `paint(7)` is rejected by the explicit `has()` check, because an enum member is a plain integer and the language itself will not complain about 7. The dictionary shows a reverse table from value to lowercased name; the last line shows that members are ordinary integers (`typeof` gives `integer`), and the MRO and parents of the enum.
 
-### 10.13.5 Design notes
+### 10.13.5 Enum names as types
+
+An enum name can be written as a type, in every place a type goes: `let c: Color = Color.RED`, a parameter `c: Color`, a return type `-> Color`, a field, an element type `list[Color]`, a dict key or value, or a union such as `Color | None`. A value fits `Color` when it is the value of one of the members of `Color`; anything else is a `TypeError` that names the enum and shows the rejected value:
+
+```ymm
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE
+   #private:
+   #protected:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #private:
+   #protected:
+}
+define function paint(c: Color) -> str: {
+   switch c: {
+      case Color.RED then do: { return "red paint" }
+      case Color.GREEN then do: { return "green paint" }
+      default do: { return "other paint" }
+   }
+}
+define function main(): {
+   let c: Color = Color.GREEN
+   println(c, paint(c), paint(Color.BLUE))
+   try: { c = 7 } catch TypeError as e do: { println(e.message) }
+   try: { println(paint(7)) } catch TypeError as e do: { println(e.message) }
+   c = 2
+   println(c, Color.name(c))
+   let w: Warm = Color.RED
+   println(w, Warm.name(w))
+   try: { c = Warm.ORANGE } catch TypeError as e do: { println(e.message) }
+   let colors: list[Color] = [Color.RED, Color.BLUE]
+   try: { colors.append(9) } catch TypeError as e do: { println(e.message) }
+}
+```
+
+```text
+1 green paint other paint
+Type mismatch for 'c': expected Color, got int() (7)
+Type mismatch for 'c': expected Color, got int() (7)
+2 BLUE
+0 RED
+Type mismatch for 'c': expected Color, got int() (3)
+Cannot put int() into list()[Color]
+```
+
+`c = 7` and `paint(7)` are refused because 7 is not the value of any member. `c = 2` is accepted: 2 is the value of `BLUE`. The members are still plain integers with no tag, so the VM cannot tell `Color.BLUE` from a 2 that was written by hand, and it accepts both. The check protects you from numbers that are not members, not from members of another enum that happen to have the same number. (A file that starts with `#mode=strict` does tell them apart at compile time: there `Color.RED` has the type `Color`, and `let c: Color = 5` or `let c: Color = Shape.CIRCLE` is a compile error.)
+
+An enum that inherits another one has the parent's members as well as its own, so `Warm` accepts the members of `Color` and `ORANGE`, while `Color` does not accept `ORANGE`. This is the opposite direction from classes, where an object of the child class fits the parent: a child enum has more values, not fewer, so it is the parent's values that fit the child.
+
+A `switch` whose cases are all members of enums defined earlier in the same file, or integer literals and constants, is compiled to a jump table: the value picks its branch in one step however many cases there are. Without it, a switch over 64 members compared the value with each member in turn. The members of an enum that was imported from another file are not known to the compiler, so such a switch compares in order; the result is the same, only slower.
+
+### 10.13.6 Design notes
 
 - Name members in capitals and make the enum class name singular (`Color`, not `Colors`).
 - Keep members in the `#public:` section. Anything else is hidden from `names()` and `items()`.
@@ -39436,7 +39493,7 @@ not a Color: 7
 - You cannot add a member after the class is written; an assignment such as `Color.PURPLE = 5` is a `ConstError`. Declare every member in the body.
 - If you want a member to have behaviour (a `label()` method for each), put an ordinary function next to the enum that does a `switch`, as `label(d)` did above. Members are integers, so they cannot carry methods.
 
-### 10.13.6 Exercises
+### 10.13.7 Exercises
 
 Exercise 10-47. Write an enum `Http` with `OK = 200`, `NOT_FOUND = 404` and `SERVER_ERROR = 500`, and a function that turns a numeric status into its name, or `"unknown"` if `has()` says there is no such member.
 

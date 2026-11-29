@@ -238,6 +238,41 @@ bool classIsA(ClassObject *cls, const string &ancestor) {
 	return false;
 }
 
+// `x: Color` (an enum name used as a type): is v the value of one of Color's public members (inherited ones included)?
+// O(1): members are indexed per class and the index is rebuilt only when some class has changed (g_classEpoch).
+bool enumFitsValue(ClassObject *cls, const Value &v) {
+	if (!cls || cls->mro.size() < 2 || !classIsA(cls, "Enum"))
+		return false;
+	struct Index {
+		uint64_t epoch = 0;
+		std::unordered_set<long long> ints;
+		std::unordered_set<string> strs;
+		std::vector<Value> others; // floats, bools, None, lists...: compared with ===
+	};
+	static std::unordered_map<const ClassObject *, Index> indexes;
+	Index &ix = indexes[cls];
+	if (ix.epoch != g_classEpoch) {
+		ix = Index();
+		ix.epoch = g_classEpoch;
+		for (auto &m : enumMembers(cls)) {
+			if (m.second.type == ValueType::INT)
+				ix.ints.insert(m.second.iVal);
+			else if (m.second.type == ValueType::STRING)
+				ix.strs.insert(m.second.asString());
+			else
+				ix.others.push_back(m.second);
+		}
+	}
+	if (v.type == ValueType::INT)
+		return ix.ints.count(v.iVal) != 0;
+	if (v.type == ValueType::STRING)
+		return ix.strs.count(v.asString()) != 0;
+	for (auto &o : ix.others)
+		if (o.strictEquals(v))
+			return true;
+	return false;
+}
+
 Value errorInstance(const LangError &e) {
 	if (e.payload && e.payload->type == ValueType::INSTANCE)
 		return Value::FromExisting(e.payload, ValueType::INSTANCE);

@@ -14,7 +14,8 @@ enum class TK { Invalid, // an error was reported; compatible with everything, s
 	Func,   // args: parameter types, ret: result type
 	Any,    // only in built-in signatures: "any value"
 	Module, // name: a built-in or imported module used as `Math.Sqrt`
-	ClassObj // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
+	ClassObj, // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
+	Enum    // name: a member of that enum (`Color.RED`, `let c: Color`); converts to its int/str, nothing converts to it
 };
 
 struct SType {

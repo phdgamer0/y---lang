@@ -42,6 +42,12 @@ void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at
 		d.helps.push_back("write `int(x)`: it raises OverflowError when the value does not fit");
 	else if (got->k == TK::Bool && want->isNum())
 		d.helps.push_back("bool is not a number here: write `int(x)` or `1 if x else 0`");
+	else if (want->k == TK::Enum && got->k != TK::Enum)
+		d.helps.push_back("only a member of " + want->str() + " fits; get one from its name with `" + want->str() + ".value(\"NAME\")`, or from a number with `" + want->str() + ".value(" + want->str() + ".name(n))` (raises KeyError when n is not a member)");
+	else if (want->k == TK::Enum)
+		d.helps.push_back("members of different enums are different types; " + want->str() + " takes only its own members (and those of its parent enums)");
+	else if (got->k == TK::Enum)
+		d.helps.push_back("a " + got->str() + " member converts to " + strictEnumUnder(got)->str() + ", not to " + want->str());
 	else if (!extra.empty())
 		d.helps.push_back(extra);
 	else
@@ -124,11 +130,8 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
 			return tInvalid();
 		}
-		if (cd->isEnum) {
-			err("unsupported-in-strict", "the enum '" + s->className + "' cannot be used as a type: its members are plain " + (cd->enumMembers.empty() || cd->enumMembers[0].second->k == TK::Int ? "ints" : "strings"), line, col, s->className, "enum type")
-				.helps.push_back(std::string("write `") + (cd->enumMembers.empty() || cd->enumMembers[0].second->k == TK::Int ? "int" : "str") + "`; the VM refuses a variable declared with an enum name (`Color` as a type holds nothing)");
-			return tInvalid();
-		}
+		if (cd->isEnum)
+			return tEnum(s->className);
 		return tClass(s->className);
 	}
 	case ValueType::NOTYPE:
@@ -303,6 +306,7 @@ void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
 						t = tStr();
 					fi.type = t;
 					fi.isConst = true;
+					fi.type = tEnum(c->name);
 					cd->enumMembers.push_back({n, t});
 				} else if (l->spec)
 					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
@@ -1508,9 +1512,21 @@ void StrictTc::collect(const std::vector<Stmt *> &prog) {
 			}
 }
 
+// the int / str the members of an enum are at run time: the kind of the first member in the enum or its nearest parent that has any
+static TypeP enumUnderlying(const std::string &n) {
+	if (!gCurrent)
+		return nullptr;
+	for (auto &c : gCurrent->mro(n))
+		if (ClassData *x = gCurrent->findClass(c))
+			if (!x->enumMembers.empty())
+				return x->enumMembers[0].second;
+	return nullptr;
+}
+
 void StrictTc::program(const std::vector<Stmt *> &prog) {
 	StrictTc *prev = gCurrent;
 	gCurrent = this;
+	gStrictEnumUnder = enumUnderlying;
 	gStrictDescends = [](const std::string &a, const std::string &b) { return gCurrent && gCurrent->descends(a, b); };
 	gStrictClassIter = [](const std::string &n) -> TypeP {
 		if (!gCurrent)

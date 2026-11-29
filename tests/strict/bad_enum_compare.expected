@@ -1,0 +1,37 @@
+error[S0022 operator-type]: '===' does not work on Color and Shape
+  --> bad_enum_compare.Y:26:14
+   |
+26 |    println(c === s, c !== s, c < s, c === 0, c === Warm.ORANGE, c === Color.GREEN)
+   |              ^^^ unsupported operands
+   = help: these are members of different enums; compare Color with Color (or convert one side to an int / str on purpose)
+
+error[S0022 operator-type]: '!==' does not work on Color and Shape
+  --> bad_enum_compare.Y:26:23
+   |
+26 |    println(c === s, c !== s, c < s, c === 0, c === Warm.ORANGE, c === Color.GREEN)
+   |                       ^^^ unsupported operands
+   = help: these are members of different enums; compare Color with Color (or convert one side to an int / str on purpose)
+
+error[S0022 operator-type]: '<' does not work on Color and Shape
+  --> bad_enum_compare.Y:26:32
+   |
+26 |    println(c === s, c !== s, c < s, c === 0, c === Warm.ORANGE, c === Color.GREEN)
+   |                                ^ unsupported operands
+   = help: these are members of different enums; compare Color with Color (or convert one side to an int / str on purpose)
+
+error[S0017 type-mismatch]: cannot initialise 'w': found Warm, expected Color
+  --> bad_enum_compare.Y:27:23
+   |
+27 |    let w: Color = Warm.ORANGE
+   |                       ^ Warm
+   = help: members of different enums are different types; Color takes only its own members (and those of its parent enums)
+
+error[S0017 type-mismatch]: this case is a Shape but the switch value is a Color
+  --> bad_enum_compare.Y:30:17
+   |
+30 |       case Shape.CIRCLE then do: { println("circle")
+   |                 ^ Shape
+   = help: a case that can never match: the VM compares by value and type
+
+error: could not compile bad_enum_compare.Y (5 errors)
+rc=1

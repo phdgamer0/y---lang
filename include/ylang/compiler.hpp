@@ -35,6 +35,18 @@ struct ByteCodeCompiler {
 	bool returnsRef = false;
 	bool returnsConst = false;
 	std::map<string, Value> knownGlobals;
+	// An enum class defined earlier at the top level of this file: the values of its public int members, so
+	// `case Color.RED:` can be a jump-table key. foldable=false: some member is not a plain constant, so no member is trusted.
+	struct EnumInfo {
+		bool foldable = false;
+		std::map<string, long long> members;
+		bool hasLast = false; // `last`: the newest int member (an unnumbered member is last + 1)
+		long long last = 0;
+	};
+	std::shared_ptr<std::map<string, EnumInfo>> knownEnums; // copy-on-write: a function's compiler keeps the table as it was when the function began (null: none)
+	bool inFunction = false; // compiling a function body: a class defined here is not a top-level name
+	void noteEnum(ClassStmt *c);
+	bool switchKey(Expr *e, long long &out); // a case value the compiler knows as an int, for OP_SWITCH_TABLE
 	// names the program assigns to (`greet = shout`): calls to a function of such a name are never folded at compile time
 	std::set<string> noFold;
 	void scanAssignments(const vector<Stmt *> &stmts);

@@ -1,0 +1,5 @@
+101 high low HIGH
+Type mismatch for 'l': expected Level, got int() (3)
+Type mismatch for 'l': expected Level, got int() (0)
+Program finished successfully in X seconds with code 0
+rc=0

@@ -225,7 +225,7 @@ TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
 		auto *r = static_cast<RangeExpr *>(e);
 		for (Expr *x : {r->start, r->end, r->step})
 			if (x) {
-				TypeP t = expr(x);
+				TypeP t = strictEnumUnder(expr(x));
 				if (t->k != TK::Invalid && !t->isNum() && t->k != TK::Bool)
 					err("type-mismatch", "range bounds must be numbers, found " + t->str(), x->line, x->col, "", t->str());
 			}
@@ -494,7 +494,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 		auto *s = static_cast<SliceExpr *>(e->index);
 		for (Expr *x : {s->start, s->end, s->step})
 			if (x) {
-				TypeP t = expr(x);
+				TypeP t = strictEnumUnder(expr(x));
 				if (t->k != TK::Invalid && t->k != TK::Int)
 					err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
 			}
@@ -527,7 +527,7 @@ TypeP StrictTc::index(IndexExpr *e) {
 	case TK::Range:
 	case TK::Str:
 	case TK::Tuple: {
-		if (idx->k != TK::Invalid && idx->k != TK::Int && idx->k != TK::Bool)
+		if (idx->k != TK::Invalid && strictEnumUnder(idx)->k != TK::Int && idx->k != TK::Bool)
 			err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
 		if (base->k == TK::Str)
 			return tStr();
@@ -849,6 +849,15 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	};
 	if (L->k == TK::Invalid || R->k == TK::Invalid)
 		return tInvalid();
+	// two enum values are compared only within one enum: across enums they would compare the underlying numbers / strings (a bug)
+	if (L->k == TK::Enum && R->k == TK::Enum && !strictAssignable(L, R) && !strictAssignable(R, L))
+		switch (op) {
+		case TokenType::EQ: case TokenType::NEQ: case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ:
+		case TokenType::LT: case TokenType::GT: case TokenType::LTE: case TokenType::GTE:
+			return bad("these are members of different enums; compare " + L->str() + " with " + L->str() + " (or convert one side to an int / str on purpose)");
+		default:
+			break;
+		}
 	// the logical operators keep either operand
 	switch (op) {
 	case TokenType::AND:
@@ -898,6 +907,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	default:
 		break;
 	}
+	L = strictEnumUnder(L); // arithmetic, ordering and `+` work on the underlying int / str
+	R = strictEnumUnder(R);
 	if (L->k == TK::None || R->k == TK::None)
 		return bad("None has no operators; test `x is not None` first");
 	// unions: apply to every combination
@@ -1071,7 +1082,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		return tBool();
 	}
 	if (b->op == TokenType::BITWISE_NOT) {
-		TypeP t = expr(b->right);
+		TypeP t = strictEnumUnder(expr(b->right));
 		if (t->k == TK::Invalid)
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
@@ -1089,7 +1100,7 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 	}
 	if (b->unary && b->op == TokenType::MINUS) {
 		b->left->sty = tInt();
-		TypeP t = expr(b->right);
+		TypeP t = strictEnumUnder(expr(b->right));
 		if (t->k == TK::Invalid)
 			return t;
 		if (t->k == TK::Int || t->k == TK::Bool)
