@@ -1,0 +1,101 @@
+~ a type lock belongs to the variable, not to the object: a value read from a typed parameter can go into a `Class | None` variable or field that is later set to None
+define class Node: {
+   #public:
+      define function __construct__(v: int()): {
+         let self.v: int = v
+         let self.next: Node | None = None
+      }
+      define function setNext(o: Node | None): { self.next = o }
+      define function link(o: Node): { self.next = o }
+   #private:
+   #protected:
+}
+define class Sub: inherits Node: {
+   #public:
+      define function twice(): { return self.v * 2 }
+   #private:
+   #protected:
+}
+define class Other: {
+   #public:
+      define function __construct__(): { let self.o = 1 }
+   #private:
+   #protected:
+}
+define function mk(v: int()) -> Node: { return Node(v) }
+define function viaParam(n: Node): {
+   let cur: Node | None = n
+   cur = None
+   return cur
+}
+define function plainCopy(n: Node): {
+   let c = n
+   c = 5
+   return c
+}
+define function unionParam(n: Node | None): {
+   n = None
+   return n
+}
+define function ret(x) -> Node | None: {
+   if x: { return Node(9) }
+   return None
+}
+define function walk(head: Node | None) -> int: {
+   let cur: Node | None = head
+   let c: int = 0
+   while cur !== None do: {
+      c += 1
+      cur = cur.next
+   }
+   return c
+}
+define function main(): {
+   println("param into union:", viaParam(Node(1)), plainCopy(Node(1)), unionParam(Node(1)))
+   let n: Node | None = mk(1)
+   n = None
+   n = Node(2)
+   n = None
+   println("local:", n)
+   let a = Node(1)
+   let b = Node(2)
+   a.setNext(b)
+   a.setNext(None)
+   a.link(b)
+   a.next = None
+   println("field:", a.next)
+   a.link(b)
+   b.link(Sub(3))
+   println("list length:", walk(a), walk(None))
+   let k := Node(1)
+   let m = k
+   m = 3
+   println("copy of a := variable is not locked:", m)
+   let u: Node | Other = Node(1)
+   u = Other()
+   u = Node(5)
+   let p: Node = Node(1)
+   p = Sub(7)
+   println("two classes, subclass:", u.v, p.v, ret(true).v, ret(false))
+   let l: list[Node | None] = [Node(1), None]
+   l[0] = None
+   l[1] = Node(4)
+   l.append(None)
+   println("list elements:", l[0], l[1].v, length(l))
+   ~ real violations are still rejected, with the declared type in the message
+   try: { n = 5 } catch TypeError as e do: { println(e.message) }
+   try: { a.next = 5 } catch TypeError as e do: { println(e.message) }
+   try: { a.next = Other() } catch TypeError as e do: { println(e.message) }
+   try: { u = None } catch TypeError as e do: { println(e.message) }
+   try: { l[0] = 3 } catch TypeError as e do: { println(e.message) }
+   try: { viaParam(Other()) } catch TypeError as e do: { println(e.message) }
+   try: { p = Other() } catch TypeError as e do: { println(e.message) }
+   ~ `:=` is the explicit type lock: it still pins the type, union or not
+   let _w: Node | None := Node(1)
+   try: { _w = None } catch TypeError as e do: { println(e.message) }
+   try: { k = 3 } catch TypeError as e do: { println(e.message) }
+   ~ a const object stays const through a plain assignment (documented), its fields cannot change
+   let const c = Node(1)
+   let free = c
+   try: { free.v = 2 } catch ConstError as e do: { println(e.message) }
+}

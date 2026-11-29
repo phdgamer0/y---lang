@@ -1346,8 +1346,9 @@ void VM::run(Chunk &chunk) {
 								// the Error constructor insists on an int code; keep code/line/col ints afterwards too
 								if (old != instance->fields.end() && old->second.type == ValueType::INT && val.type != ValueType::INT && (name == "code" || name == "line" || name == "col") && classIsA(instance->klass, "Error"))
 									throw TypeError("an error's " + name + " must be an int, got " + valueToString(val), line, col);
-								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
-									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
+								// `a.x := v` locks this field's type; a plain store keeps the field's lock (never the lock of the variable the value came from)
+								if (val.type != ValueType::REFERENCE || (accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
+									val.isLocked = (accessByte & 8) || (old != instance->fields.end() && old->second.isLocked);
 							}
 							if (val.type == ValueType::REFERENCE)
 								checkRefLoop(val, &instance->fields[name], line, col);
@@ -3957,11 +3958,15 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
+							v.isLocked = false;
 							stack.push_back(std::move(v)); // (no DISPATCH() here: a computed goto out of this block would skip v's destructor and leak the object)
 						} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
 							if (v.type == ValueType::INSTANCE ||
 								 v.type == ValueType::CLASS ||
 								 v.type == ValueType::REFERENCE) {
+								// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
+								if (v.type != ValueType::REFERENCE)
+									v.isLocked = false;
 								stack.push_back(v);
 							} else {
 								Value res = shallowCopy(v);
