@@ -1,0 +1,33 @@
+define class Node: {
+   #public:
+      define function __construct__(v, next = false): {
+         let self.v = v
+         let self.next = next
+      }
+      define function __plus__(o): { return Node(self.v + o.v, Node(0)) }
+      define function total(): {
+         if self.next === false: { return self.v }
+         return self.v + self.next.total()
+      }
+   #private:
+   #protected:
+}
+define function mk(n): {
+   if n === 0: { return Node(0) }
+   return Node(n, mk(n - 1))
+}
+define function dflt(a = Node(5), b = Node(6, Node(7))): { return a.total() + b.total() }
+define cached function c(n, x = Node(1)): {
+   if n === 0: { return x.v }
+   return n + c(n - 1, Node(n))
+}
+define function main(): {
+   println(Node(1, Node(2, Node(3))).total())
+   println(mk(50).total())
+   let s = Node(4) + Node(5, Node(9))
+   println(s.v, s.next.v)
+   println(dflt(), dflt(Node(1)), dflt(b = Node(2)))
+   println(c(10), c(10), c(3, Node(100)))
+   let l = [Node(i, Node(i * 2)) for i in 0..4]
+   println([x.total() for x in l])
+}
