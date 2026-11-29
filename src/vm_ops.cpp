@@ -2028,9 +2028,18 @@ bool isEnumTypeName(const string &name) { return classIsA(classNamed(name), "Enu
 __attribute__((noinline)) static ClassObject *classNamed(const string &name) {
 	if (activeVMs.empty())
 		return nullptr;
-	Var &var = activeVMs.back()->globals->lookup(name);
+	VM &vm = *activeVMs.back();
+	Var &var = vm.globals->lookup(name);
 	const Value &c = var.alias ? *var.alias : var.value;
-	return c.type == ValueType::CLASS ? static_cast<ClassObject *>(c.ref.get()) : nullptr;
+	if (c.type == ValueType::CLASS)
+		return static_cast<ClassObject *>(c.ref.get());
+	// a class defined inside a function is a local on the stack
+	for (size_t i = vm.stack.size(), seen = 0; i-- > 0 && seen < 256; seen++) {
+		const Value &v = vm.stack[i];
+		if (v.type == ValueType::CLASS && static_cast<ClassObject *>(v.ref.get())->name == name)
+			return static_cast<ClassObject *>(v.ref.get());
+	}
+	return nullptr;
 }
 
 // the alternative of s that v fits, or nullptr

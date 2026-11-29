@@ -1,0 +1,18 @@
+~ An enum imported from another file is a type too. A switch over its members is not folded at
+~ compile time (the compiler has not seen the module), so it takes the compare chain and still works.
+import Level from "enum_types_mod.ymm"
+
+define function name_of(l: Level) -> str: {
+   switch l: {
+      case Level.LOW then do: { return "low" }
+      case Level.HIGH then do: { return "high" }
+      default do: { return "?" }
+   }
+}
+
+define function main(): {
+   let l: Level = Level.HIGH
+   println(l, name_of(l), name_of(Level.LOW), Level.name(l))
+   try: { l = 3 } catch TypeError as e do: { println(e.message) }
+   try: { println(name_of(0)) } catch TypeError as e do: { println(e.message) }
+}

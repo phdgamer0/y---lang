@@ -1,0 +1,17 @@
+~ open repro: an enum defined inside a function used as a type there. The VM finds the class among the locals
+~ on its stack; the native runtime keeps locals in C++ variables, so the type check cannot find the enum
+~ ("native raised TypeError: Type mismatch for 'x': expected Local, got int()"). Expected output:
+~   1
+~   Type mismatch for 'x': expected Local, got int() (5)
+define function main(): {
+   define class Local: inherits Enum: {
+      #public:
+         let A
+         let B
+      #private:
+      #protected:
+   }
+   let x: Local = Local.B
+   println(x)
+   try: { x = 5 } catch TypeError as e do: { println(e.message) }
+}

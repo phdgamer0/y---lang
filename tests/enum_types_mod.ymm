@@ -1,0 +1,9 @@
+~ helper module for enum_types_import.ymm: an enum that lives in another file
+define class Level: inherits Enum: {
+   #public:
+      let LOW = 100
+      let HIGH
+   #private:
+   #protected:
+}
+define function main(): { println("enum_types_mod: nothing to run") }
