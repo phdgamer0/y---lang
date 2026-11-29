@@ -60,5 +60,30 @@ The no-unwind marker is now `\x04NTCALL\x05`; `\x02` / `\x03` stay the lambda En
 `g1_00175` and `g1_00139` pass now. `g1_00098` (a `-> int` function that returns a BigInt: VM raises the return mismatch, native goes on) and
 `g2_00115` (error text of an `i97` / `i9` store) still differ and are not minimised.
 
-## Results
-See the report of the agent for the corpus counts. Depth probe: unchanged from 3b51fd1 (`magic_incr` 248 of 500 is the same at 3b51fd1).
+## State at the snapshot (head: see `git log`)
+| finding | state |
+|---|---|
+| A order | fixed and tested (`r13_order_*`, native = VM) |
+| B copies, comprehension | fixed and tested (`r13_args_copy`, `r13_comprehension_live`) |
+| C typed int params | fixed and tested (`r13_typed_params`) |
+| D const/lock flags | fixed and tested (`r13_const_lock_args`); limit: const arg into a typed native parameter |
+| E finally | fixed and tested (`r13_nt_finally`) |
+| F `-1` default, `:=` in loops | fixed and tested (`r13_defaults_and_loop_lets`) |
+| G destructors | fixed and tested (`r13_destructor_order`) |
+| H markers | fixed and tested (`r13_markers`) |
+| I parser | fixed and tested (`tests/parser_comprehension_filter_else.ymm`) |
+| J generator programs | `g1_00175`, `g1_00139` pass; `g1_00098`, `g2_00115` not minimised (BigInt return in `-> int` function / error text of an `i97` store) |
+
+## Checks run, and after which code state
+- `tests/transpile` (checker with .expected): passed except two programs, both fixed afterwards (`r9_ro_param`, `r13_typed_params` swap); the 12 programs touched were rechecked after the fix: pass. `tests/transpile` as a whole was NOT rerun after the last fixes.
+- Corpus (`example programs` + book `ch*`, `build/r13.json`, taken before the last fix): pass 3742, vm_skip 91, by_nature 5, module 30, runtime_diff 2 (`huffman_tree`, `ch08/defaultsentinel`: a `None` argument carried the flags of the global None). Fixed in the last commit; both pass in a recheck (with `ch08`). The full corpus was NOT rerun after it. No baseline corpus json exists (the baseline run died); expected counts: pass about 3,744.
+- `tests/run.sh`: 224 passed, 0 failed after the parser fix; NOT rerun after the last native-only changes (they do not touch the VM).
+- Benchmarks: C++ of the 18 programs identical to 3b51fd1 except `b_listops`, `comprehension`, `prime_sieve` (comprehension now a live `__YLoop`); native times unchanged (comprehension 0.07 s). Instruction counts (`perf stat`) NOT taken.
+- `transpile_opt_check.sh` on `r13_*`: 11 same. Depth probe: same as 3b51fd1 (`magic_incr` 248/500 is pre-existing).
+- Not run: generator batches (3,000 programs), `tests` folder with the checker, `tests/hunt` generator reruns.
+
+## Next steps
+1. Rerun `tests/transpile` and `tests` with the checker, then the full corpus once; compare with the numbers above.
+2. Minimise `g1_00098` and `g2_00115` (`scripts/hunt/reduce.py`).
+3. Run `scripts/hunt/gen.py` for 3,000 programs in batches.
+4. `perf stat -e instructions:u` for the three changed benchmarks.
