@@ -1946,7 +1946,9 @@ template <typename A> inline bool __y_neq(const A &a, const Value &b) { return _
 // What a call through a function value needs to enter a native body without a nested VM::run (see __y_call): the VM binds the
 // arguments in a run that ends at the body's first instruction (the trampoline below records them), the body then runs here.
 inline bool __y_has_ref_param(const std::vector<ParamSpec> &ps) { for (auto &p : ps) if (p.mode == CopyMode::REF) return true; return false; }
-struct __YCell { NativeFunc body; FunctionObject *fn = nullptr; bool direct = false, ctor = false; };
+// strictRet: the declared return spec. The FunctionObject itself carries `spec | None`: the VM's binding run (see __y_enter_direct) returns the trampoline's
+// None through OP_RETURN, which must not fail; the real check is made on the body's result (full run: in the trampoline, direct run: __y_finish_return).
+struct __YCell { NativeFunc body; FunctionObject *fn = nullptr; bool direct = false, ctor = false; std::shared_ptr<TypeSpec> strictRet; };
 struct __YCapture { std::vector<const __YCell *> targets; const __YCell *hit = nullptr; std::vector<Value> args; };
 inline __YCapture *__y_capture = nullptr;
 inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
@@ -1962,7 +1964,12 @@ inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
                     cap->args[i] = *cap->args[i].get_ptr_safe();
             return Value::None();
         }
-        return cell->body(a, l, c);
+        Value res = cell->body(a, l, c);
+        if (cell->strictRet && !cell->ctor) {
+            if (res.type == ValueType::NOTYPE) res = Value::None();
+            enforceType(res, cell->strictRet, "the return value of '" + cell->fn->name + "'", l, c);
+        }
+        return res;
     });
 }
 struct __YNative : FunctionObject {
@@ -1979,12 +1986,14 @@ inline Value __y_finish_return(FunctionObject *fn, Value res) {
     if (!fn->returnSpec && fn->defaultRetChunks.empty() && !fn->returnsConst && !fn->returnsRef &&
         (fn->returnType == ValueType::NOTYPE || res.type == fn->returnType))
         return res;
+    std::shared_ptr<TypeSpec> strict = fn->returnSpec;
+    if (auto *nn = dynamic_cast<__YNative *>(fn); nn && nn->cell && nn->cell->strictRet) strict = nn->cell->strictRet;
     auto *ch = new Chunk();
     ch->write(OpCode::OP_CONSTANT, 0, 0);
     ch->write((uint8_t)ch->addConstant(res), 0, 0);
     ch->write(OpCode::OP_RETURN, 0, 0);
     auto done = std::make_shared<FunctionObject>(std::vector<ParamSpec>{}, fn->returnType, std::vector<Expr *>{}, fn->returnsConst, std::vector<Stmt *>{}, nullptr, false, ch, fn->returnsRef);
-    done->returnSpec = fn->returnSpec;
+    done->returnSpec = strict;
     done->name = fn->name;
     done->module = fn->module;
     Value fv;
@@ -3001,7 +3010,10 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
     f->body = body;
     f->cell = cell;
     cell->fn = f;
-    if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
+    if (*retSpec) {
+        cell->strictRet = parseTypeSpecText(retSpec);
+        f->returnSpec = parseTypeSpecText((std::string(retSpec) + " | None").c_str());
+    }
     f->name = name;
     Value v;
     v.type = ValueType::FUNCTION;
@@ -3032,7 +3044,10 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     f->body = body;
     f->cell = cell;
     cell->fn = f;
-    if (*retSpec) f->returnSpec = parseTypeSpecText(retSpec);
+    if (*retSpec) {
+        cell->strictRet = parseTypeSpecText(retSpec);
+        f->returnSpec = parseTypeSpecText((std::string(retSpec) + " | None").c_str());
+    }
     f->name = name;
     Value v;
     v.type = ValueType::FUNCTION;

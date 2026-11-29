@@ -1,0 +1,12 @@
+0 0 5
+5
+5 None
+[1, 2, 3]
+Type mismatch for the return value of 'bad': expected L, got int()
+Type mismatch for the return value of 'none': expected L, got None()
+Type mismatch for the return value of 'badnums': expected list()[int()], got list()[string()]
+0 [4, 5] 3 None
+Type mismatch for the return value of 'badlst': expected list()[int()], got list()[float(), string()]
+[1, 2, 3, 4]
+Program finished successfully in X seconds with code 0
+rc=0
