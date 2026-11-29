@@ -266,6 +266,43 @@ template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { r
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
 
+
+// ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)
+// A list element that is a string or a list is a shared cell: `[t]`, `append(t)`, `l[i] = t`, a slice, `sorted()` and `copy()` share the object
+// (an in-place method through one name shows through the other); `let b := a`, a parameter and a loop variable copy the container (shallow).
+template <class T> inline std::shared_ptr<T> mkc(T v) { return std::make_shared<T>(std::move(v)); }
+template <class T> inline T &dr(const std::shared_ptr<T> &p) { return *p; }
+template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
+// `$x`: a deep copy
+template <class T> inline const T &cv(const T &x) { return x; }
+template <class T> inline T deep(const T &x) { return x; }
+template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
+template <class S> inline std::vector<S> deep(const std::vector<S> &v) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e)); return r; }
+// the VM's `*` and `extend` copy the elements; `+` and slices share them
+template <class T> inline T cellcopy(const T &x) { return x; }
+template <class T> inline std::shared_ptr<T> cellcopy(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
+template <class S> inline std::vector<S> list_rep_c(const std::vector<S> &v, I n) {
+	extern void check_rep(size_t, I);
+	check_rep(v.size(), n);
+	std::vector<S> r;
+	if (n.v > 0) { r.reserve(v.size() * (size_t)n.v); for (i64 j = 0; j < n.v; j++) for (const S &e : v) r.push_back(cellcopy(e)); }
+	return r;
+}
+template <class S> inline void list_extend_c(std::vector<S> &v, const std::vector<S> &o) { std::vector<S> t; t.reserve(o.size()); for (const S &e : o) t.push_back(cellcopy(e)); v.insert(v.end(), t.begin(), t.end()); }
+template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
+template <class T> inline bool deq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return deq(*a, *b); }
+template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
+template <class T> inline bool dhas(const T &x, const std::vector<std::shared_ptr<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
+template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x) { // list.insert(i, x): the VM clamps the index like a Python insert
+	i64 n = (i64)v.size();
+	if (i < 0) { i += n; if (i < 0) i = 0; }
+	if (i > n) i = n;
+	v.insert(v.begin() + i, std::move(x));
+}
+template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
+template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
+template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }
+
 // ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)
 class V {
 public:
@@ -293,6 +330,11 @@ public:
 	static V of(const std::vector<i64> &x) { return li(x); }
 	static V of(const std::vector<double> &x) { return lf(x); }
 	static V of(const std::vector<B8> &x) { return lb(x); }
+	static V newlist();
+	static void push(V &list, const V &e);
+	static size_t len(const V &list);
+	static V at(const V &list, size_t i);
+	static std::string str(const V &v); // the VM's own printing of a value
 };
 I as_I(const V &v);
 inline i64 as_int(const V &v, int sink, const char *name, int line, int col) { return to_int(as_I(v), sink, name, line, col); }
@@ -312,9 +354,22 @@ void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);
 void read_back(const V &v, std::vector<B8> &dst);
+// lists of cells (strings and lists as elements) cross the boundary element by element
+template <class T> inline V vof(const T &x) { return V::of(x); }
+template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
+template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr<S>> &dst) {
+	size_t n = V::len(v);
+	std::vector<std::shared_ptr<S>> r;
+	r.reserve(n);
+	for (size_t i = 0; i < n; i++) { auto e = std::make_shared<S>(); read_back(V::at(v, i), *e); r.push_back(std::move(e)); }
+	dst = std::move(r);
+}
+template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
+template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
-		V r = V::of(v);
+		V r = vof(v);
 		call_method(r, "pop", {}, line, col); // raises the VM's error for an empty list
 	}
 	T x = v.back();
@@ -322,13 +377,13 @@ template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	return x;
 }
 template <class T> inline V mcall(T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
-	V r = V::of(recv);
+	V r = vof(recv);
 	V res = call_method(r, name, args, line, col);
 	read_back(r, recv);
 	return res;
 }
 template <class T> inline V mcall(const T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
-	V r = V::of(recv);
+	V r = vof(recv);
 	return call_method(r, name, args, line, col);
 }
 } // namespace ys

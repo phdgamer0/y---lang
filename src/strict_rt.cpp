@@ -401,6 +401,11 @@ V V::lb(const std::vector<B8> &x) {
 	for (auto q : x) e.push_back(Value::Bool(q != 0));
 	return mk(Value::List(e));
 }
+V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+void V::push(V &list, const V &e) { static_cast<ListObject *>(vp(list)->ref.get())->elements.push_back(*vp(e)); }
+size_t V::len(const V &list) { return static_cast<ListObject *>(vp(list)->ref.get())->elements.size(); }
+V V::at(const V &list, size_t i) { return mk(static_cast<ListObject *>(vp(list)->ref.get())->elements[i]); }
+std::string V::str(const V &v) { return valueToString(*vp(v)); }
 static const Value &deref(const V &v) {
 	const Value *x = vp(v);
 	if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();
