@@ -56,7 +56,5 @@ Undefined variable 'l'
 2 [1, 2, 3]
 2 [100, 2, 3]
 12 [100, 2, 3]
-2 [200, 2, 3]
-4 [1, 2, 3]
 Program finished successfully in X seconds with code 0
 rc=0

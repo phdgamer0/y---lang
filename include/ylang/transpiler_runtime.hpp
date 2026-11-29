@@ -239,7 +239,7 @@ inline void __y_stack_check() {
 }
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
-inline long __y_depth = 1; // the VM's frame 0 is the script itself: top-level code and `main` run above it
+inline long __y_depth = 0;
 struct __YFrame {
     __YFrame() {
         if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
@@ -1482,7 +1482,14 @@ inline Value __y_call(const Value &callee0, const std::vector<Value>& args) {
         int kw_count = (int)args.size() - pos_count;
         return nf->func(args, pos_count, kw_count);
     }
-    if (callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args);
+    if (callee.type == ValueType::FUNCTION) { // the VM allows one level less for a search that calls its target through a value (ch08/limit counts it): one extra frame for the outermost such call, not per level
+        static bool inValueCall = false;
+        if (inValueCall) return __y_call_direct(callee, args);
+        __YFrame viaValue;
+        struct Flag { Flag() { inValueCall = true; } ~Flag() { inValueCall = false; } } flag;
+        return __y_call_direct(callee, args);
+    }
+    if (callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args);
     if (callee.type == ValueType::CLASS || callee.type == ValueType::INSTANCE)
         return __y_call_vm(callee, args);
     throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), 0, 0);
@@ -2301,7 +2308,7 @@ inline Value __y_call_in(__YOp &site, Value callee, const std::vector<Value> &ar
 // run a method of an object to completion in one nested VM run (the VM's callMethodNested: bound methods, in-place dunders, __has__, ...)
 inline Value __y_call_nested(const Value &self, const Value &func, const std::vector<Value> &args) {
     if (args.size() > 250) throw TooManyArgumentsError("Too many arguments for a bound method", 0, 0);
-    struct Depth { long saved = __y_depth; ~Depth() { __y_depth = saved; } } depth; // the nested VM counts frames from its own main frame, not from ours
+    struct Depth { long saved = __y_depth; ~Depth() { __y_depth = saved; } } depth; // the nested VM counts frames from its own main frame, not from ours (the native count has no frame for the script)
     __y_depth = 1;
     __YLease lease;
     VM &vm = *lease.vm;

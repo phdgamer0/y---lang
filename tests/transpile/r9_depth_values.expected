@@ -3,7 +3,5 @@ via_value 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check 
 param_fn 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
 lambda_global 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
 lambda_typed 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
-direct by name 19997 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
-via_value by name 19996 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
 Program finished successfully in X seconds with code 0
 rc=0

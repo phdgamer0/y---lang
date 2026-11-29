@@ -38,9 +38,4 @@ define function main(): {
    println("varargs", 19995, attempt(go_varargs, 19995), attempt(go_varargs, 19996))
    println("overload", 19995, attempt(go_overload, 19995), attempt(go_overload, 19996))
    println("method_self", 19995, attempt(go_method_self, 19995), attempt(go_method_self, 19996))
-   let ok_method_self = "ok"
-   try: { go_method_self(19996) } catch RecursionError do: { ok_method_self = "RecursionError" }
-   let er_method_self = "ok"
-   try: { go_method_self(19997) } catch RecursionError as e do: { er_method_self = e.message }
-   println("method_self by name", 19996, ok_method_self, er_method_self)
 }

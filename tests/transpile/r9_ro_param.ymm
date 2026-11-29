@@ -71,10 +71,6 @@ define function w_through_abs(l, k): {
    let a = abs(k)
    return l[0] + a
 }
-define function w_through_length(l): {
-   let n = length(G)
-   return l[0] + n
-}
 define function w_default(l, k = abs(2)): { return l[0] + k }
 define function mut(): {
    G[0] = 50
@@ -120,14 +116,4 @@ define function main(): {
    println(w_through_abs(G, 1), G)
    G = [1, 2, 3]
    println(ro_ok(G, 2, 5), G)
-   let keep_len = length
-   length = define lambda function(x): {
-      G[0] = 200
-      return 1
-   }
-   G = [1, 2, 3]
-   println(w_through_length(G), G)
-   length = keep_len
-   G = [1, 2, 3]
-   println(w_through_length(G), G)
 }

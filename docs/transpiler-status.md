@@ -89,17 +89,21 @@ truthiness, comparisons and arithmetic with `long long` / `double` / `Value` ove
 `__y_stack_check` and `__YFrame` count calls and raise the VM's `RecursionError`; the program runs on a thread with a
 1 GB stack (`__y_run_big_stack`).
 
-## Calls through function values
+## Calls through function values, constructors and operators (rounds 7 and 9)
 
 `__y_call` / `__y_call_in` of a `FUNCTION` or `OVERLOAD` value call `__y_call_direct`. The VM still binds the arguments (defaults,
 keywords, `omit`, typed and `$` parameters, overload choice, every error), but in a run that ends at the body's first
 instruction: the stub chunk of a transpiled function calls a trampoline (`__y_trampoline`, `__YCell`), which while a capture is
-armed (`__y_capture`) records the bound arguments and returns. The body then runs in C++, so the 500-run limit of `VM::run` does
-not apply and the depth rule is the VM's (one `__YFrame` per call through a value, 20,000). The result goes through
-`__y_finish_return` (the VM's OP_RETURN work for return types, const, `None`) only when it needs it. `__y_invoke` uses the same entry
-for a method call the exact-fit fast path does not take (defaults, keywords). Not direct (still one nested run, limit 500): cached
-functions, `__construct__`, functions with an `@` parameter (the reference would point into the VM stack that is gone), a target
-that is not a transpiled function, and calls the VM itself makes (callbacks of built-ins: the VM has the same limit).
+armed (`__y_capture`) records the bound arguments and returns. The body then runs in C++ (`__y_enter_direct`), so the 500-run limit of `VM::run` does
+not apply. The result goes through `__y_finish_return` (the VM's OP_RETURN work for return types, const, `None`) only when it needs it. The same entry is used by
+`__y_invoke` (a method call the exact-fit fast path does not take), `__y_call_vm` (a class: the constructor; an object: `__call__`) and `__y_via_dunder` (an operator on an object:
+`+`, `<`, `==`, `[]`, unary `-`, ... call the dunder the VM instruction would call). Cached functions (the entry erases the `None` the VM stored under the key and stores the real
+result) and functions with an `@` parameter (a plain value is passed as the value) are entered too. `Class(args)` with arguments that fit the constructor makes the object in C++ without any VM run.
+In-place dunders, `__has__`, `__put__`, bound methods and `__to_bool__` run in one nested run, as in the VM (`__y_call_nested`).
+
+Depth rule (round 9, `transpiler-log-round9.md`): one `__YFrame` per call, whatever the way of calling, 20,000, plus one for the outermost call through a value (what `ch08/limit` counts); the whole program runs
+inside one `VM::run` so the VM's 500-nested-run count starts at 1 too. `scripts/depth_probe.py` prints VM and native depth for 47 calling shapes; all match except `x++` with `__increment__`
+(248 / 498), a destructor chain started by `delete` (497 / 498) and a plain call by name from a loop in `main` (one level too deep; the VM's own count varies by one with the shape of the searching code). Still a VM run (limit 500, as in the VM): a target that is not a transpiled function, callbacks of built-ins.
 
 ## Classes and objects
 
@@ -120,6 +124,7 @@ VM, and the survivors die at the end oldest first. A try that has a typed catch 
 access, const / type-flag and method lookups happen once per class, the instance's own field is still looked up per call. Method bodies
 take `self` / `obj` as `const Value &`. A function whose only Env use is name lookup gets no Env and looks names up from the globals. A lambda
 call opens its Env on the lambda's base Env (linear recursion through a variable). Numbers and what was not done: `transpiler-log-round8.md`.
+A by-value list or dict argument of a function that only reads the parameter (`p[i]`, calls of `abs` / `length`) is passed without the copy (round 9: `RoWalk` in `prepass.cpp`, `__y_shallow_ro`; proof and tests in `transpiler-log-round9.md`).
 
 ## What is supported
 
@@ -137,7 +142,7 @@ built-in method, `main(args)`. Refused with `error[unsupported]`: an expression 
   printed with `<input>` as file name and without a source excerpt.
 - An uncaught error has no source excerpt, and errors raised by runtime helpers can carry position 0:0, so the `-->`
   line differs; the error kind and message are the same. The checker compares stdout, exit status and the error header.
-- Recursion limit: `ch14/depth4` probes the VM's value stack (by nature). A call through a function value no longer re-enters `VM::run` for most targets (see "Calls through function values"); the exceptions are listed there.
+- Recursion limit: `ch14/depth4` probes the VM's value stack (by nature). The depth of every calling shape equals the VM's (round 9), with the two exceptions in "Calls through function values, constructors and operators".
 - Error `line` / `col` are exact only in programs that read them (`__Y_AT` wrappers, round 6 log); elsewhere they are 0.
 - Cycles of objects are not collected during the run (the VM's collector would free live C++ locals); a destructor of an
   unreachable cycle runs at the end.

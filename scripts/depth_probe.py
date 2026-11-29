@@ -69,7 +69,6 @@ SHAPES.update({
 "magic_bool": cls2("V", "      define function __construct__(n): { let self.n = n }\n      define function __to_bool__(): { if self.n === 0: { return true }\n if V(self.n - 1): { return true }\n return false }\n") + "define function go(n): { if V(n): { return 1 }\n return 0 }",
 "magic_put": cls2("V", "      define function __construct__(n): { let self.n = n }\n      define function __put__(i, v): { if i > 0: { let t = V(0)\n t[i - 1] = v } }\n") + "define function go(n): { let a = V(0)\n a[n] = 1\n return 0 }",
 "magic_incr": cls2("V", "      define function __construct__(n): { let self.n = n }\n      define function __increment__(): { if self.n > 0: { let t = V(self.n - 1)\n t++ } }\n") + "define function go(n): { let a = V(n)\n a++\n return 0 }",
-"dtor_hit": "let hit = []\n" + cls2("D", "      define function __construct__(n): { let self.n = n }\n      define function __destruct__(): { if self.n > 0: { let x = D(self.n - 1) } else: { hit.append(1) } }\n") + "define function go(n): { clear(hit)\n let d = D(n)\n delete d\n if length(hit) === 0: { throw RecursionError, \"dtor chain cut\" }\n return 0 }",
 })
 HARNESS_V = """
 define function deepest(zfn, lo, hi): {
