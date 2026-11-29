@@ -1,0 +1,7 @@
+define function main(): {
+   let xs = [i * 7 % 1000 for i in range(200000)]
+   let ys = [x * 2 for x in xs if x % 2 === 0]
+   let s = sorted(xs)
+   let m = xs.map(define lambda function(x): { return x + 1 })
+   println(sum(ys), max(xs), s[0], s[-1], sum(m), length(ys))
+}

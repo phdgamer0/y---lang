@@ -1,0 +1,14 @@
+define function main(): {
+   let words = []
+   for i in range(20000) do: { words.append("word" + string(i % 500)) }
+   let counts = {}
+   let acc = ""
+   for rep in range(20) do: {
+      for w in words do: {
+         let u = w.upper()
+         if u is in counts: { counts[u] += 1 } else: { counts[u] = 1 }
+         if length(acc) < 1000: { acc += w.lower() }
+      }
+   }
+   println(length(counts), counts["WORD7"], length(acc))
+}
