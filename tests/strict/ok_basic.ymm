@@ -25,7 +25,7 @@ define function repeat(word: str, times: int = 2) -> str: {
 }
 
 define function lookup(d: dict[str, int], key: str) -> int | None: {
-   if key is in d: { return d[key] }
+   if key is in d: { return d.get(key, 0) }
    return None
 }
 

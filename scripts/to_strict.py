@@ -8,7 +8,7 @@ usage: scripts/to_strict.py [--ymm build/release/ymm] --check DIR_OR_FILE...    
 """
 import argparse, collections, os, re, subprocess, sys, tempfile
 
-LET = re.compile(r"^(\s*let\s+(?:const\s+)?[A-Za-z_]\w*)\s*=(?![=>])", re.M)
+LET = re.compile(r"^(\s*let\s+(?:const\s+)?[A-Za-z_][\w.]*)\s*=(?![=>])", re.M)
 
 def convert(text):
     text = LET.sub(r"\1 :=", text)
