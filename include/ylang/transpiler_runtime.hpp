@@ -2404,40 +2404,53 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
     const __YCell *c = nullptr;
     if (callee.type == ValueType::CLASS) {
         auto *cls = static_cast<ClassObject *>(callee.ref.get());
-        for (auto *anc : cls->mro) {
-            auto mi = anc->methods.find("__construct__");
-            if (mi == anc->methods.end()) continue;
-            if (mi->second.access == AccessLevel::PUBLIC && !cls->isErrorClass && !cls->hasFieldInit && !cls->inheritsFieldInit && mi->second.func.type == ValueType::FUNCTION) {
-                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
-                if (nm && nm->cell && nm->cell->direct && !nm->isCached && nm->params.size() == args.size() + 2) { // as the VM's OP_CALL on a class: the instance, then the constructor
-                    bool fits = true;
-                    for (size_t i = 0; i < args.size() && fits; i++) {
-                        const ParamSpec &p = nm->params[i + 2];
-                        const Value &a = args[i];
-                        fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
-                    }
-                    if (fits) {
-                        Value instance = Value::Instance(callee);
-                        std::vector<Value> full;
-                        full.reserve(args.size() + 2);
-                        full.push_back(instance);
-                        full.push_back(callee);
-                        for (size_t i = 0; i < args.size(); i++) {
-                            Value a = args[i];
-                            if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
-                            const ParamSpec &p = nm->params[i + 2];
-                            if (p.isConst) a.isConst = true;
-                            if (p.type != ValueType::NOTYPE) a.isLocked = true;
-                            full.push_back(std::move(a));
-                        }
-                        nm->cell->body(full, 0, 0);
-                        return instance;
-                    }
+        // the constructor of the class, found once per class and g_classEpoch (as the site caches of __YOp): kNm when the plain path below may bind it, kCell for the VM's way
+        static ClassObject *kCls = nullptr;
+        static uint64_t kEpoch = 0;
+        static __YNative *kNm = nullptr;
+        static const __YCell *kCell = nullptr;
+        if (kCls != cls || kEpoch != g_classEpoch) {
+            kNm = nullptr;
+            kCell = nullptr;
+            for (auto *anc : cls->mro) {
+                auto mi = anc->methods.find("__construct__");
+                if (mi == anc->methods.end()) continue;
+                if (mi->second.access == AccessLevel::PUBLIC && !cls->isErrorClass && !cls->hasFieldInit && !cls->inheritsFieldInit && mi->second.func.type == ValueType::FUNCTION) {
+                    auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
+                    if (nm && nm->cell && nm->cell->direct && !nm->isCached) kNm = nm;
                 }
+                kCell = __y_direct_cell(mi->second.func);
+                break;
             }
-            c = __y_direct_cell(mi->second.func);
-            break;
+            kCls = cls;
+            kEpoch = g_classEpoch;
         }
+        if (__YNative *nm = kNm; nm && nm->params.size() == args.size() + 2) { // as the VM's OP_CALL on a class: the instance, then the constructor
+            bool fits = true;
+            for (size_t i = 0; i < args.size() && fits; i++) {
+                const ParamSpec &p = nm->params[i + 2];
+                const Value &a = args[i];
+                fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
+            }
+            if (fits) {
+                Value instance = Value::Instance(callee);
+                std::vector<Value> full;
+                full.reserve(args.size() + 2);
+                full.push_back(instance);
+                full.push_back(callee);
+                for (size_t i = 0; i < args.size(); i++) {
+                    Value a = args[i];
+                    if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                    const ParamSpec &p = nm->params[i + 2];
+                    if (p.isConst) a.isConst = true;
+                    if (p.type != ValueType::NOTYPE) a.isLocked = true;
+                    full.push_back(std::move(a));
+                }
+                nm->cell->body(full, 0, 0);
+                return instance;
+            }
+        }
+        c = kCell;
     } else if (callee.type == ValueType::INSTANCE) {
         __y_find_dunder(callee, "__call__", c);
     }

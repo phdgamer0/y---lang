@@ -1,18 +1,38 @@
 warning[W0005 self-comparison]: 'p1' is compared with itself
-  --> r11b_objects.Y:90:15
-   |
-90 |    println(p1 === p1, p1 !== p1)
-   |               ^^^
-   = help: the result never depends on the value; compare it with something else
+   --> r11b_objects.Y:123:15
+    |
+123 |    println(p1 === p1, p1 !== p1)
+    |               ^^^
+    = help: the result never depends on the value; compare it with something else
 
 warning[W0005 self-comparison]: 'p1' is compared with itself
-  --> r11b_objects.Y:90:26
-   |
-90 |    println(p1 === p1, p1 !== p1)
-   |                          ^^^
-   = help: the result never depends on the value; compare it with something else
+   --> r11b_objects.Y:123:26
+    |
+123 |    println(p1 === p1, p1 !== p1)
+    |                          ^^^
+    = help: the result never depends on the value; compare it with something else
 
 warning: r11b_objects.Y (2 warnings)
+instance 1
+instance 1
+instance 1
+error 'NoCtor' has no __construct__, so it takes no arguments (got 2)
+instance 1
+instance 1
+instance 1
+error 'NoCtor' has no __construct__, so it takes no arguments (got 2)
+5 7
+typed Type mismatch for 'a': expected int(), got string()
+arity Missing required argument 'b'
+2 4
+5 7
+typed Type mismatch for 'a': expected int(), got string()
+arity Missing required argument 'b'
+2 4
+5 7
+typed Type mismatch for 'a': expected int(), got string()
+arity Missing required argument 'b'
+2 4
 [1, 10] [1, 10]
 [1, 10, 11] [1, 10, 11]
 0 1

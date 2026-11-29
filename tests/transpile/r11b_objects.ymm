@@ -64,7 +64,40 @@ define class Shares: {
    #private:
    #protected:
 }
+define class Typed: {
+   #public:
+      define function __construct__(a: int, b = 5): { let self.a = a let self.b = b }
+   #private:
+   #protected:
+}
+define class Kid: inherits Plain: {
+   #public:
+   #private:
+   #protected:
+}
+define class NoCtor: {
+   #public:
+      let self.z = 1
+   #private:
+   #protected:
+}
 define function main(): {
+   ~ constructors: the same call site with different classes, defaults, types, arity errors, inherited constructors
+   let makers = [Plain, Typed, Kid, NoCtor]
+   for r in range(2) do: {
+      for cls in makers do: {
+         try: {
+            let o = cls(1, 2)
+            println(typeof(o), o.a)
+         } catch Error as e do: { println("error", e.message) }
+      }
+   }
+   for i in range(3) do: {
+      try: { println(Typed(i).b, Typed(i, 7).b) } catch Error as e do: { println("error", e.message) }
+      try: { println(Typed("x").a) } catch Error as e do: { println("typed", e.message) }
+      try: { println(Plain(1).a) } catch Error as e do: { println("arity", e.message) }
+      try: { println(Kid(1, 2).b, Kid(b = 3, a = 4).a) } catch Error as e do: { println("kw", e.message) }
+   }
    for i in range(2) do: {
       let sh = Shares()
       g_list.append(i + 10)
