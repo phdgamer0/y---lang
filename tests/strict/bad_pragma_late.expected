@@ -1,0 +1,15 @@
+error[S0016 misplaced-mode-pragma]: '#mode' must come before any code
+ --> bad_pragma_late.Y:2:1
+  |
+2 | #mode=strict
+  | ^
+  = help: put `#mode=strict` at the very top of the file: only a shebang line, blank lines and comments may come before it
+
+error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+ --> bad_pragma_late.Y:2:1
+  |
+2 | #mode=strict
+  | ^ found '#'
+
+error: could not compile bad_pragma_late.Y (2 errors)
+rc=1

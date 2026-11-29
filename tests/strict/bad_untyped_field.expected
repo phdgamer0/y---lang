@@ -1,0 +1,29 @@
+error[S0002 untyped-field]: field 'self.width' has no type
+ --> bad_untyped_field.Y:4:11
+  |
+4 |       let self.width = 1
+  |           ^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let self.width := value` (the type of the value) or `let self.width: T = value`
+  = suggestion: fix the type from the value: `let self.width := ...`
+4 ~       let self.width := 1
+
+error[S0002 untyped-field]: field 'self.weight' has no type
+ --> bad_untyped_field.Y:8:14
+  |
+8 |          let self.weight = 4
+  |              ^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let self.weight := value` (the type of the value) or `let self.weight: T = value`
+  = suggestion: fix the type from the value: `let self.weight := ...`
+8 ~          let self.weight := 4
+
+error[S0002 untyped-field]: field 'self.secret' has no type
+  --> bad_untyped_field.Y:11:11
+   |
+11 |       let self.secret = 0
+   |           ^^^^ no type
+   = help: a strict file fixes the type of every variable: write `let self.secret := value` (the type of the value) or `let self.secret: T = value`
+   = suggestion: fix the type from the value: `let self.secret := ...`
+11 ~       let self.secret := 0
+
+error: could not compile bad_untyped_field.Y (3 errors)
+rc=1

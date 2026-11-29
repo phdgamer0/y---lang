@@ -1,0 +1,30 @@
+error[S0004 untyped-parameter]: parameter 'a' of 'add' has no type
+ --> bad_untyped_parameter.Y:2:21
+  |
+2 | define function add(a, b: int) -> int: {
+  |                     ^ no type
+  = help: write the type after the name: `a: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0004 untyped-parameter]: parameter 'rest' of 'many' has no type
+ --> bad_untyped_parameter.Y:5:23
+  |
+5 | define function many(*rest, **opts) -> None: {
+  |                       ^^^^ no type
+  = help: write the type after the name: `rest: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0004 untyped-parameter]: parameter 'opts' of 'many' has no type
+ --> bad_untyped_parameter.Y:5:31
+  |
+5 | define function many(*rest, **opts) -> None: {
+  |                               ^^^^ no type
+  = help: write the type after the name: `opts: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0004 untyped-parameter]: parameter 'x' of 'lambda' has no type
+ --> bad_untyped_parameter.Y:9:36
+  |
+9 |    let f := define lambda function(x, y: int) -> int: { return x + y }
+  |                                    ^ no type
+  = help: write the type after the name: `x: int`; `*rest: int` and `**opts: str` also take one
+
+error: could not compile bad_untyped_parameter.Y (4 errors)
+rc=1

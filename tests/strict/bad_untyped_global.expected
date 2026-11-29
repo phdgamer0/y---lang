@@ -1,0 +1,20 @@
+error[S0003 untyped-global]: global 'limit' has no type
+ --> bad_untyped_global.Y:2:5
+  |
+2 | let limit = 10
+  |     ^^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let limit := value` (the type of the value) or `let limit: T = value`
+  = suggestion: fix the type from the value: `let limit := ...`
+2 ~ let limit := 10
+
+error[S0003 untyped-global]: global 'name' has no type
+ --> bad_untyped_global.Y:3:11
+  |
+3 | let const name = "x"
+  |           ^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let name := value` (the type of the value) or `let name: T = value`
+  = suggestion: fix the type from the value: `let name := ...`
+3 ~ let const name := "x"
+
+error: could not compile bad_untyped_global.Y (2 errors)
+rc=1

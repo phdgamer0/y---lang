@@ -1,0 +1,9 @@
+error[S0008 field-outside-constructor]: 'let self.extra' adds a field outside the class body and the constructor
+ --> bad_field_outside_ctor.Y:9:19
+  |
+9 |          let self.extra: int = 1
+  |                   ^^^^^
+  = help: declare the field in the class body (`let self.extra: T = value` under #public:, #private: or #protected:) or in `__construct__`; assign it here with `self.extra = value`
+
+error: could not compile bad_field_outside_ctor.Y (1 error)
+rc=1

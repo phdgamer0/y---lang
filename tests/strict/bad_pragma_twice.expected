@@ -1,0 +1,9 @@
+error[S0015 duplicate-mode-pragma]: the mode is already set by the '#mode' on line 1
+ --> bad_pragma_twice.Y:3:1
+  |
+3 | #mode=dynamic
+  | ^
+  = help: a file has one mode: remove this line
+
+error: could not compile bad_pragma_twice.Y (1 error)
+rc=1

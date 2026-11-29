@@ -1,0 +1,37 @@
+error[S0009 undeclared-field-assignment]: class 'Point' does not declare a field 'y': this assignment would add one
+ --> bad_field_assign.Y:7:15
+  |
+7 |          self.y = 5
+  |               ^
+  = help: declare it in the class body (`let self.y: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Point' does not declare a field 'label': this assignment would add one
+  --> bad_field_assign.Y:10:15
+   |
+10 |          self.label = "p"
+   |               ^^^^^
+   = help: declare it in the class body (`let self.label: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Point3' does not declare a field 'w': this assignment would add one
+  --> bad_field_assign.Y:21:15
+   |
+21 |          self.w = 3
+   |               ^
+   = help: declare it in the class body (`let self.w: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Point' does not declare a field 'extra': this assignment would add one
+  --> bad_field_assign.Y:29:6
+   |
+29 |    p.extra = 3
+   |      ^^^^^
+   = help: declare it in the class body (`let self.extra: T = value`) or in the constructor
+
+error[S0009 undeclared-field-assignment]: class 'Point3' does not declare a field 'nope': this assignment would add one
+  --> bad_field_assign.Y:32:6
+   |
+32 |    q.nope = 5
+   |      ^^^^
+   = help: declare it in the class body (`let self.nope: T = value`) or in the constructor
+
+error: could not compile bad_field_assign.Y (5 errors)
+rc=1

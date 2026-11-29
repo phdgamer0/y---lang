@@ -1,0 +1,9 @@
+error[S0013 cpp-compile]: 'cppCompile' is not available in strict files
+ --> bad_cpp_compile.Y:4:13
+  |
+4 |    let r := cppCompile("int f(int a) { return a; }", 0, args)
+  |             ^^^^^^^^^^
+  = help: its result has no static type; move the call to a file without `#mode=strict` and import it, once typed foreign functions exist they will replace it
+
+error: could not compile bad_cpp_compile.Y (1 error)
+rc=1

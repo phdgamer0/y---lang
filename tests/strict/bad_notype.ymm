@@ -1,0 +1,13 @@
+#mode=strict
+define function show(x: NoType) -> None: {
+   println(x)
+}
+define function give() -> NoType: {
+   return 1
+}
+define function main() -> None: {
+   let v: NoType = 1
+   let xs: list[NoType] = [1]
+   show(v)
+   println(give(), xs)
+}

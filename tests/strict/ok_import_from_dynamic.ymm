@@ -1,0 +1,7 @@
+~ a non-strict program imports a strict module
+import bump from "mod_strict.ymm"
+
+define function main(): {
+   let r = bump(5)
+   println(r)
+}

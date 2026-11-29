@@ -1,0 +1,6 @@
+#mode=strict
+~ a second pragma, even after a comment, is an error
+#mode=dynamic
+define function main() -> None: {
+   println("never runs")
+}

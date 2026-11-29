@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Tests of `#mode=strict` (stage S1 of docs/strict-mode-design.md).
+#  ok_*.ymm   accepted: output equals <name>.expected; the same output with the pragma line stripped; the
+#             compiled .ymc and .yb give it too, and a strict file's .yb remembers the mode
+#  bad_*.ymm  refused: `ymm f`, `ymm -c f`, `ymm --emit-cpp f` and `ymm -t f` print the same diagnostics and
+#             exit with the same status, equal to <name>.expected. A first line with "~ vm-only" marks a
+#             program whose error is only found when it runs (an import of a bad module): -c and --emit-cpp must accept it.
+#  mod_*.ymm  helper modules
+# Native build of the ok_ programs: scripts/transpile_check.py on this folder (tests/run.sh does not repeat it).
+#
+# usage: tests/strict/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files)
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+ymm="${1:-$here/../../build/release/ymm}"
+[ -x "$ymm" ] || { echo "ymm binary not found: $ymm"; exit 1; }
+ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
+update=0
+[ "${2:-}" = "--update" ] && update=1
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/src" "$work/nopragma"
+cp "$here"/*.ymm "$work/src"/
+# the same programs with the pragma line blanked (line numbers stay)
+for f in "$here"/*.ymm; do sed -E 's/^#mode *=.*$//' "$f" > "$work/nopragma/$(basename "$f")"; done
+
+# same normalisation as tests/run.sh: no timings, colors, CR; extensions hidden
+esc="$(printf '\033')" cr="$(printf '\r')"
+norm() { sed -E "s/in [0-9.e+-]+ seconds/in X seconds/; s/${esc}\[[0-9;]*m//g; s/${cr}\$//; s/\.(ymm|ymc|yb)([^A-Za-z0-9_]|\$)/.Y\2/g"; }
+to=""; command -v timeout >/dev/null && to="timeout 60"
+run() { $to "$ymm" "$@" </dev/null 2>&1; echo "rc=$?"; }
+
+pass=0 fail=0
+bad() { echo "FAIL $1"; fail=$((fail + 1)); }
+cd "$work/src"
+for f in ok_*.ymm bad_*.ymm; do
+	name="${f%.ymm}"
+	out="$(run "$f" | norm)"
+	if [ $update = 1 ]; then
+		printf '%s\n' "$out" > "$here/$name.expected"; continue
+	fi
+	if [ "$out" != "$(norm < "$here/$name.expected")" ]; then
+		echo "FAIL $name: output differs from $name.expected"
+		diff <(printf '%s\n' "$out") <(norm < "$here/$name.expected") | head -10
+		fail=$((fail + 1)); continue
+	fi
+	case "$name" in
+	ok_*)
+		# the pragma changes nothing about what an accepted program does
+		plain="$(cd "$work/nopragma" && run "$f" | norm)"
+		if [ "$plain" != "$out" ]; then
+			echo "FAIL $name: output differs without the pragma line"
+			diff <(printf '%s\n' "$out") <(printf '%s\n' "$plain") | head -10
+			fail=$((fail + 1)); continue
+		fi
+		ok=1
+		for mode in ymc yb; do
+			flags="-c"; [ $mode = yb ] && flags="-c -h"
+			if ! "$ymm" $flags "$f" >/dev/null 2>&1; then echo "FAIL $name: ymm $flags failed"; ok=0; break; fi
+			compiled="$(run "$name.$mode" | norm)"
+			if [ "$compiled" != "$out" ]; then
+				echo "FAIL $name: .$mode output differs from the source run"
+				diff <(printf '%s\n' "$compiled") <(printf '%s\n' "$out") | head -10
+				ok=0; break
+			fi
+		done
+		if [ $ok = 1 ] && head -20 "$f" | grep -q '^#mode *= *strict'; then
+			grep -q '^\.mode strict' "$name.yb" || { echo "FAIL $name: .yb does not remember the strict mode"; ok=0; }
+			[ "$(head -c 8 "$name.ymc" | od -An -tu4 | awk '{print $2}')" = 2 ] || { echo "FAIL $name: .ymc header has no flags version"; ok=0; }
+		elif [ $ok = 1 ]; then
+			grep -q '^\.mode' "$name.yb" && { echo "FAIL $name: a non-strict .yb has a .mode line"; ok=0; }
+		fi
+		if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+		;;
+	bad_*)
+		ok=1
+		if head -1 "$f" | grep -q '~ vm-only'; then
+			for flags in "-c" "--emit-cpp"; do
+				"$ymm" $flags "$f" >/dev/null 2>&1 || { echo "FAIL $name: ymm $flags should accept it (the error is found when the import runs)"; ok=0; }
+			done
+		else
+			for flags in "-c" "-c -h" "--emit-cpp" "-t"; do
+				other="$(run $flags "$f" | norm)"
+				if [ "$other" != "$out" ]; then
+					echo "FAIL $name: ymm $flags prints other diagnostics than ymm $f"
+					diff <(printf '%s\n' "$out") <(printf '%s\n' "$other") | head -10
+					ok=0; break
+				fi
+			done
+			if [ -e "$name.ymc" ] || [ -e "$name.yb" ] || [ -e "$name.cpp" ] || [ -e "$name" ]; then echo "FAIL $name: a refused file left output behind"; ok=0; fi
+		fi
+		if [ $ok = 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); fi
+		;;
+	esac
+done
+[ $update = 1 ] && { echo "updated the expected output of tests/strict"; exit 0; }
+
+# ymm explain: every code
+for code in S0001 S0002 S0003 S0004 S0005 S0006 S0007 S0008 S0009 S0010 S0011 S0012 S0013 S0014 S0015 S0016; do
+	if ! $to "$ymm" explain $code </dev/null 2>&1 | grep -q "^$code: " || [ "$($to "$ymm" explain $code | wc -l)" -lt 6 ]; then bad "explain $code"; else pass=$((pass + 1)); fi
+done
+$to "$ymm" explain untyped-declaration 2>&1 | grep -q '^S0001: untyped-declaration' && pass=$((pass + 1)) || bad "explain by name"
+
+# ymm fix: `let x = v` becomes `let x := v`; the result is accepted and runs the same
+printf '#mode=strict\nlet g = 1\ndefine function main() -> None: {\n   let a = 5\n   let b, c = 1, 2\n   println(a, b, c, g)\n}\n' > fixme.ymm
+$to "$ymm" fix --dry-run fixme.ymm >/dev/null 2>&1
+cp fixme.ymm fixme_dry.ymm
+$to "$ymm" fix fixme.ymm >/dev/null 2>&1
+if grep -q 'let a := 5' fixme.ymm && grep -q 'let g := 1' fixme.ymm && grep -q 'let b, c := 1, 2' fixme.ymm && grep -q 'let a = 5' fixme_dry.ymm &&
+	[ "$($to "$ymm" fixme.ymm 2>&1 </dev/null | head -1)" = "5 1 2 1" ]; then pass=$((pass + 1)); else bad "fix: unexpected result:"; cat fixme.ymm; fi
+
+# the REPL refuses the pragma
+repl="$(printf '#mode=strict\nexit\n' | $to "$ymm" 2>&1)"
+echo "$repl" | grep -q "must come before any code" && pass=$((pass + 1)) || bad "repl accepts #mode"
+
+# a corrupt strict header is refused cleanly; an old (version 1) .ymc is still read
+"$ymm" -c ok_basic.ymm >/dev/null 2>&1
+printf '\143' | dd of=ok_basic.ymc bs=1 seek=4 conv=notrunc 2>/dev/null
+"$ymm" ok_basic.ymc 2>&1 </dev/null | grep -q "version 99" && pass=$((pass + 1)) || bad "wrong version in a strict .ymc"
+printf '~ plain\ndefine function main(): { println("v1") }\n' > plain.ymm
+"$ymm" -c plain.ymm >/dev/null 2>&1
+[ "$(head -c 8 plain.ymc | od -An -tu4 | awk '{print $2}')" = 1 ] && [ "$($to "$ymm" plain.ymc 2>&1 </dev/null | head -1)" = "v1" ] && pass=$((pass + 1)) || bad "non-strict .ymc is not version 1"
+
+echo "$pass passed, $fail failed"
+[ $fail = 0 ]

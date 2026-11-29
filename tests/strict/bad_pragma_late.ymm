@@ -1,0 +1,5 @@
+let const A := 1
+#mode=strict
+define function main() -> None: {
+   println("never runs")
+}

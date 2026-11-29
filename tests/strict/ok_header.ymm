@@ -1,0 +1,11 @@
+#!/usr/bin/env ymm
+
+~ a line comment before the pragma
+`a block
+comment`
+
+#mode = strict
+~ the pragma may have spaces around the = sign
+define function main() -> None: {
+   println("shebang, comments and a pragma")
+}

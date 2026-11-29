@@ -1,0 +1,16 @@
+error[S0016 misplaced-mode-pragma]: '#mode' must come before any code
+ --> bad_pragma_in_class.Y:3:4
+  |
+3 |    #mode=strict
+  |    ^
+  = help: put `#mode=strict` at the very top of the file: only a shebang line, blank lines and comments may come before it
+
+error[E0008 SyntaxError]: Expected 'public', 'private', or 'protected' after '#'
+ --> bad_pragma_in_class.Y:3:5
+  |
+3 |    #mode=strict
+  |     ^^^^ found 'mode'
+  = help: add 'public' before 'mode'
+
+error: could not compile bad_pragma_in_class.Y (2 errors)
+rc=1

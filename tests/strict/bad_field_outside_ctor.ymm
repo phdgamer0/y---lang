@@ -1,0 +1,19 @@
+#mode=strict
+define class Grower: {
+   #public:
+      let self.size: int = 0
+      define function __construct__() -> object: {
+         let self.born: int = 1
+      }
+      define function grow() -> None: {
+         let self.extra: int = 1
+         self.size += 1
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let g := Grower()
+   g.grow()
+   println(g.size)
+}

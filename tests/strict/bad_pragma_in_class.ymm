@@ -1,0 +1,11 @@
+~ the section tags #public: #private: #protected: still work; #mode inside a class is an error
+define class C: {
+   #mode=strict
+   #public:
+      let self.x = 1
+   #private:
+   #protected:
+}
+define function main(): {
+   println("never runs")
+}

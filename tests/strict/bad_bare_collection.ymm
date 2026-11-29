@@ -1,0 +1,14 @@
+#mode=strict
+define function total(xs: list) -> int: {
+   return length(xs)
+}
+define function names() -> dict: {
+   return {"a": 1}
+}
+define function main() -> None: {
+   let s: set = {1}
+   let nested: list[list] = [[1]]
+   let ok: list[list[int]] = [[1]]
+   let t: tuple = (1, 2)
+   println(total([1]), names(), s, nested, ok, t)
+}

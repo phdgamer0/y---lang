@@ -1,0 +1,5 @@
+~ a module with no pragma: untyped code
+let shared = 5
+define function triple(x): {
+   return x * 3
+}
