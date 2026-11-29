@@ -1,0 +1,9 @@
+error[S0014 unknown-mode]: malformed '#mode' line
+ --> bad_pragma_malformed.Y:1:1
+  |
+1 | #mode strict
+  | ^
+  = help: known modes: strict, dynamic (write `#mode=strict` or `#mode=dynamic`)
+
+error: could not compile bad_pragma_malformed.Y (1 error)
+rc=1

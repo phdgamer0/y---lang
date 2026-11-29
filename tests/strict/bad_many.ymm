@@ -1,0 +1,29 @@
+#mode=strict
+~ every error of the file is reported in one run
+let total = 0
+
+define class Item: {
+   #public:
+      let self.price = 0
+      define function __construct__(price) -> object: {
+         self.price = price
+      }
+      define function cost(qty): { return self.price * qty }
+   #private:
+   #protected:
+}
+
+define function add_up(items: list, n) -> int: {
+   let acc = 0
+   for it in items do: {
+      acc += it.cost(n)
+   }
+   return acc
+}
+
+define function main() -> None: {
+   let items: list[Item] = [Item(2), Item(3)]
+   println(add_up(items, 2))
+   let junk = 1
+   delete junk
+}

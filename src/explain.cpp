@@ -1,5 +1,6 @@
 #include "ylang/explain.hpp"
 #include "ylang/diagnostics.hpp"
+#include "ylang/strict_check.hpp"
 #include <cstdio>
 
 const std::vector<LintInfo> &lintTable() {
@@ -67,6 +68,10 @@ std::string diagnosticCode(const std::string &kind) {
 	for (size_t i = 0; i < lints.size(); i++)
 		if (kind == lints[i].name)
 			return numbered('W', i + 1);
+	const auto &strict = strictTable();
+	for (size_t i = 0; i < strict.size(); i++)
+		if (kind == strict[i].name)
+			return numbered('S', i + 1);
 	return "";
 }
 
@@ -79,10 +84,17 @@ std::string kindOfCode(const std::string &what) {
 	for (const auto &l : lintTable())
 		if (what == l.name || diagnosticCode(l.name) == what)
 			return l.name;
-	// e12, E12, w7: the short spellings
-	if (what.size() > 1 && std::string("EeWw").find(what[0]) != std::string::npos && what.find_first_not_of("0123456789", 1) == std::string::npos) {
+	for (const auto &l : strictTable())
+		if (what == l.name || diagnosticCode(l.name) == what)
+			return l.name;
+	// e12, E12, w7, s3: the short spellings
+	if (what.size() > 1 && std::string("EeWwSs").find(what[0]) != std::string::npos && what.find_first_not_of("0123456789", 1) == std::string::npos) {
 		size_t n = std::stoul(what.substr(1).substr(0, 9));
 		bool isError = what[0] == 'E' || what[0] == 'e';
+		if ((what[0] == 'S' || what[0] == 's') && n >= 1 && n <= strictTable().size())
+			return strictTable()[n - 1].name;
+		if (what[0] == 'S' || what[0] == 's')
+			return "";
 		if (isError && n >= 1 && n <= builtinErrorTypes().size())
 			return builtinErrorTypes()[n - 1].name;
 		if (!isError && n >= 1 && n <= lintTable().size())
@@ -99,6 +111,9 @@ int explainCommand(const std::string &what, std::ostream &out, std::ostream &err
 		out << "\nWarnings (lints):\n";
 		for (const auto &l : lintTable())
 			out << "  " << diagnosticCode(l.name) << "  " << l.name << ": " << l.summary << "\n";
+		out << "\nStrict-mode errors (`#mode=strict`):\n";
+		for (const auto &l : strictTable())
+			out << "  " << diagnosticCode(l.name) << "  " << l.name << ": " << l.summary << "\n";
 		out << "\nRun `ymm explain <code or name>` for the full explanation of one of them.\n";
 		return 0;
 	}
@@ -108,6 +123,8 @@ int explainCommand(const std::string &what, std::ostream &out, std::ostream &err
 		for (const auto &e : builtinErrorTypes())
 			names.push_back(e.name);
 		for (const auto &l : lintTable())
+			names.push_back(l.name);
+		for (const auto &l : strictTable())
 			names.push_back(l.name);
 		std::string guess = closestMatch(what, names);
 		err << "ymm explain: '" << what << "' is not an error code, an error type or a lint";
@@ -130,6 +147,9 @@ int explainCommand(const std::string &what, std::ostream &out, std::ostream &err
 		for (const auto &l : lintTable())
 			if (kind == l.name)
 				out << "Warning (lint)\nIn short: " << l.summary << ".\n";
+		for (const auto &l : strictTable())
+			if (kind == l.name)
+				out << "Strict-mode error (the file starts with #mode=strict)\nIn short: " << l.summary << ".\n";
 	}
 	if (const char *text = explainText(kind))
 		out << "\n" << text << (std::string(text).empty() || std::string(text).back() == '\n' ? "" : "\n");

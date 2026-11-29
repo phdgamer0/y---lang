@@ -1,0 +1,13 @@
+error[S0003 untyped-global]: global 'base' has no type
+ --> mod_strict_bad.Y:3:1
+  |
+3 | let base = 1
+  | ^^^ no type
+  = note: untyped-global (code 0)
+  = note: this module has 2 more strict-mode errors (run it as the main file to see them all)
+  = help: a strict file fixes the type of every variable: write `let base := value` (the type of the value) or `let base: T = value`
+  = suggestion: fix the type from the value: `let base := ...`
+3 ~ let base := 1
+
+Program crashed: error code 0, process exit status 1
+rc=1

@@ -1,0 +1,17 @@
+#mode=strict
+define class Greeter: {
+   #public:
+      define function hello() -> str: {
+         return "hello"
+      }
+      define function swap() -> None: {
+         self.hello = 7
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let g := Greeter()
+   g.hello = 3
+   println(g.hello)
+}

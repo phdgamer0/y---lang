@@ -1,0 +1,9 @@
+error[S0014 unknown-mode]: unknown mode 'fast'
+ --> bad_pragma_unknown.Y:1:1
+  |
+1 | #mode=fast
+  | ^
+  = help: known modes: strict, dynamic (write `#mode=strict` or `#mode=dynamic`)
+
+error: could not compile bad_pragma_unknown.Y (1 error)
+rc=1

@@ -1,0 +1,6 @@
+#mode=strict
+~ a strict module that breaks the rules
+let base = 1
+define function bump(n): {
+   return n + base
+}

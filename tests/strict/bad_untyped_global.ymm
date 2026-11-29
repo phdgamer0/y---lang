@@ -1,0 +1,8 @@
+#mode=strict
+let limit = 10
+let const name = "x"
+let ok := 1
+let ok2: int = 2
+define function main() -> None: {
+   println(limit, name, ok, ok2)
+}

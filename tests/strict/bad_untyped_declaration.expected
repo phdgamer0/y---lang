@@ -1,0 +1,52 @@
+error[S0001 untyped-declaration]: variable 'a' has no type
+ --> bad_untyped_declaration.Y:3:8
+  |
+3 |    let a = 5
+  |        ^ no type
+  = help: a strict file fixes the type of every variable: write `let a := value` (the type of the value) or `let a: T = value`
+  = suggestion: fix the type from the value: `let a := ...`
+3 ~    let a := 5
+
+error[S0001 untyped-declaration]: variable 'b' has no type
+ --> bad_untyped_declaration.Y:4:14
+  |
+4 |    let const b = "text"
+  |              ^ no type
+  = help: a strict file fixes the type of every variable: write `let b := value` (the type of the value) or `let b: T = value`
+  = suggestion: fix the type from the value: `let b := ...`
+4 ~    let const b := "text"
+
+error[S0001 untyped-declaration]: variable 'c' has no type
+ --> bad_untyped_declaration.Y:5:8
+  |
+5 |    let c
+  |        ^ no type
+  = help: a variable with no value needs a written type: `let c: int = 0`, or `let c: int | None = None`
+
+error[S0001 untyped-declaration]: variable 'd' has no type
+ --> bad_untyped_declaration.Y:6:8
+  |
+6 |    let d, e = 1, 2
+  |        ^ no type
+  = help: a strict file fixes the type of every variable: write `let d := value` (the type of the value) or `let d: T = value`
+  = suggestion: fix the type from the value: `let d := ...`
+6 ~    let d, e := 1, 2
+
+error[S0001 untyped-declaration]: variable 'e' has no type
+ --> bad_untyped_declaration.Y:6:11
+  |
+6 |    let d, e = 1, 2
+  |           ^ no type
+  = help: a strict file fixes the type of every variable: write `let e := value` (the type of the value) or `let e: T = value`
+
+error[S0001 untyped-declaration]: variable 'inner' has no type
+  --> bad_untyped_declaration.Y:11:11
+   |
+11 |       let inner = 3
+   |           ^^^^^ no type
+   = help: a strict file fixes the type of every variable: write `let inner := value` (the type of the value) or `let inner: T = value`
+   = suggestion: fix the type from the value: `let inner := ...`
+11 ~       let inner := 3
+
+error: could not compile bad_untyped_declaration.Y (6 errors)
+rc=1

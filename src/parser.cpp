@@ -689,12 +689,15 @@ Expr *Parser::parsePrimary() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					int pnameLine = tokens[pos - 1].line, pnameCol = tokens[pos - 1].col;
+					bool pwritten = false;
 					if (!paramNames.insert(pname).second)
 						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
+						pwritten = true;
 						pspec = parseTypeSpec();
 						TypeSpec *first = pspec->alts.empty() ? pspec.get() : nullptr;
 						for (auto &alt : pspec->alts) // a union takes its default from the first alt that has one
@@ -721,7 +724,7 @@ Expr *Parser::parsePrimary() {
 								"' cannot follow default parameters.");
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
-						isVariadic, isKwargs, pspec});
+						isVariadic, isKwargs, pspec, pnameLine, pnameCol, pwritten});
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after parameters");
@@ -730,7 +733,9 @@ Expr *Parser::parsePrimary() {
 			bool retConst = false;
 			bool retRef = false;
 			vector<Expr *> retArgs;
+			bool retWritten = false;
 			if (match(TokenType::ARROW)) {
+				retWritten = true;
 				while (true) {
 					if (match(TokenType::CONST))
 						retConst = true;
@@ -758,6 +763,7 @@ Expr *Parser::parsePrimary() {
 			vector<Stmt *> body = parseBlock();
 			auto *lam = new LambdaExpr(params, retType, retArgs, retConst, body, isCached, retRef);
 			lam->returnSpec = returnSpec;
+			lam->retWritten = retWritten;
 			return setPos(lam, startTok);
 		}
 		if (match(TokenType::OMIT)) {
@@ -1367,6 +1373,7 @@ Stmt *Parser::parseStmt() {
 				if (!specs[k] && k + 1 < specs.size() && specs[k + 1])
 					specs[k] = specs[k + 1];
 			bool hasAssign = false;
+			int eqLine = 0, eqCol = 0; // where the `=` of `let x = v` is (strict mode offers `:=`)
 				if (peek().type == TokenType::MINUS && peek().line == tokens[pos - 1].line && pos + 1 < tokens.size() &&
 					 tokens[pos + 1].type == TokenType::IDENTIFIER)
 					error("Variable names cannot contain '-': write 'my_var' instead of 'my-var'");
@@ -1374,6 +1381,8 @@ Stmt *Parser::parseStmt() {
 				isLocked = true;
 				hasAssign = true;
 			} else if (match(TokenType::ASSIGN)) {
+				eqLine = tokens[pos - 1].line;
+				eqCol = tokens[pos - 1].col;
 				isLocked = false;
 				hasAssign = true;
 			}
@@ -1404,6 +1413,8 @@ Stmt *Parser::parseStmt() {
 				auto *let = new LetStmt(names[0], values[0], consts[0], isLocked, accesses[0]);
 				let->spec = specs[0];
 				let->accessExplicit = tagged;
+				let->eqLine = eqLine;
+				let->eqCol = eqCol;
 				return setPos(let, t);
 			}
 			bool unpackOne = names.size() != values.size();
@@ -1412,6 +1423,8 @@ Stmt *Parser::parseStmt() {
 			auto *ml = new MultiLetStmt(names, values, consts, isLocked, accesses);
 			ml->unpack = unpackOne;
 			ml->specs = specs;
+			ml->eqLine = eqLine;
+			ml->eqCol = eqCol;
 			return setPos(ml, t);
 		}
 		if (match(TokenType::RETURN)) {
@@ -1529,6 +1542,7 @@ Stmt *Parser::parseStmt() {
 			consume(TokenType::FUNCTION, "Expected 'function' keyword");
 			consume(TokenType::IDENTIFIER, "Expected function name");
 			string fname = tokens[pos - 1].value;
+			int fnameLine = tokens[pos - 1].line, fnameCol = tokens[pos - 1].col;
 			ValueType retType = ValueType::NOTYPE;
 			std::shared_ptr<TypeSpec> returnSpec = nullptr;
 			match(TokenType::LPAREN);
@@ -1576,12 +1590,15 @@ Stmt *Parser::parseStmt() {
 					}
 					consume(TokenType::IDENTIFIER, "Expected parameter name");
 					string pname = tokens[pos - 1].value;
+					int pnameLine = tokens[pos - 1].line, pnameCol = tokens[pos - 1].col;
+					bool pwritten = false;
 					if (!paramNames.insert(pname).second)
 						throw SyntaxError("Duplicate parameter name '" + pname + "'", tokens[pos - 1].line, tokens[pos - 1].col);
 					std::shared_ptr<TypeSpec> pspec = nullptr;
 					ValueType ptype = ValueType::NOTYPE;
 					Expr *defaultExpr = nullptr;
 					if (match(TokenType::COLON)) {
+						pwritten = true;
 						pspec = parseTypeSpec();
 						TypeSpec *first = pspec->alts.empty() ? pspec.get() : nullptr;
 						for (auto &alt : pspec->alts) // a union takes its default from the first alt that has one
@@ -1608,14 +1625,16 @@ Stmt *Parser::parseStmt() {
 								"' cannot follow default parameters.");
 					}
 					params.push_back({pname, mode, ptype, defaultExpr, nullptr, isConst,
-						isVariadic, isKwargs, pspec});
+						isVariadic, isKwargs, pspec, pnameLine, pnameCol, pwritten});
 				} while (match(TokenType::COMMA));
 			}
 			consume(TokenType::RPAREN, "Expected ')' after function parameters");
 			bool retConst = false;
 			bool retRef = false;
 			vector<Expr *> retArgs;
+			bool retWritten = false;
 			if (match(TokenType::ARROW)) {
+				retWritten = true;
 				while (true) {
 					if (match(TokenType::CONST))
 						retConst = true;
@@ -1651,6 +1670,9 @@ Stmt *Parser::parseStmt() {
 			vector<Stmt *> body = parseBlock();
 			auto *fn = new FuncStmt(fname, params, retArgs, body, retType, retConst, isCached, retRef);
 			fn->returnSpec = returnSpec;
+			fn->retWritten = retWritten;
+			fn->nameLine = fnameLine;
+			fn->nameCol = fnameCol;
 			return setPos(fn, defTok);
 		}
 		if (match(TokenType::WHILE)) {

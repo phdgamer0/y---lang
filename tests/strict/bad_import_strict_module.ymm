@@ -1,0 +1,7 @@
+~ vm-only: a non-strict program imports a strict module that fails the strict checks (found when the import runs)
+import bump from "mod_strict_bad.ymm"
+
+define function main(): {
+   println("before")
+   println(bump(1))
+}

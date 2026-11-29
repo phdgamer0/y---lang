@@ -178,6 +178,15 @@ if [ $update = 0 ] && [ -z "${YMM_NO_TRANSPILE:-}" ] && command -v python3 >/dev
 	fi
 fi
 
+# strict mode (#mode=strict): pragma, checks, same diagnostics from ymm / -c / --emit-cpp / -t, same output without the pragma (tests/strict/run.sh)
+if [ $update = 0 ]; then
+	if strict_out="$(bash "$here/strict/run.sh" "$ymm" 2>&1)"; then
+		pass=$((pass + 1))
+	else
+		echo "FAIL strict mode:"; echo "$strict_out" | tail -15; fail=$((fail + 1))
+	fi
+fi
+
 # the example programs: each one exits 0, prints no warnings and matches its .expected file
 if [ $update = 0 ]; then
 	if examples_out="$(bash "$here/../example programs/run_examples.sh" "$ymm" 2>&1)"; then

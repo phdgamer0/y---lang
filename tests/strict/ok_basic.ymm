@@ -1,0 +1,66 @@
+#mode=strict
+~ typed functions, `:=` and typed locals, typed collections, a loop variable with no type written
+let const LIMIT := 10
+let greeting: str = "hello"
+let counter := 0
+
+define function add(a: int, b: int) -> int: {
+   return a + b
+}
+
+define function total(xs: list[int]) -> int: {
+   let acc := 0
+   for x in xs do: {
+      acc += x
+   }
+   return acc
+}
+
+define function repeat(word: str, times: int = 2) -> str: {
+   let out: str = ""
+   for let i = 0 if i < times then i++ do: {
+      out += word
+   }
+   return out
+}
+
+define function lookup(d: dict[str, int], key: str) -> int | None: {
+   if key is in d: { return d.get(key, 0) }
+   return None
+}
+
+define function mk_pair(a: int, b: str) -> tuple[int, str]: {
+   return (a, b)
+}
+
+define function show(label: str, value: float) -> None: {
+   println(label, value)
+}
+
+define function main() -> None: {
+   println(add(2, 3), LIMIT, greeting, counter)
+   println(total([1, 2, 3, 4]))
+   println(repeat("ab"), repeat("x", 3))
+   let ages: dict[str, int] = {"ann": 31}
+   println(lookup(ages, "ann"), lookup(ages, "bob"))
+   let squares: list[int] = [n * n for n in [1, 2, 3]]
+   println(squares)
+   let tags: set[str] = {"a", "b"}
+   println(length(tags))
+   let p := mk_pair(1, "one")
+   println(p)
+   let lo, hi = mk_pair(7, "seven")
+   println(lo, hi)
+   let ratio: float = 0.5
+   show("ratio", ratio)
+   let maybe: int | None = None
+   println(maybe)
+   maybe = 4
+   println(maybe)
+   let a, b := 1, 2
+   println(a + b)
+   let x: int, y: int = 3, 4
+   println(x * y)
+   let const k: int = 9
+   println(k)
+}

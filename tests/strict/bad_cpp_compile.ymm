@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let args: dict[str, int] = {"a": 1}
+   let r := cppCompile("int f(int a) { return a; }", 0, args)
+   println(r)
+}

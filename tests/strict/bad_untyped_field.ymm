@@ -1,0 +1,17 @@
+#mode=strict
+define class Box: {
+   #public:
+      let self.width = 1
+      let self.height: int = 2
+      let self.depth := 3
+      define function __construct__() -> object: {
+         let self.weight = 4
+      }
+   #private:
+      let self.secret = 0
+   #protected:
+}
+define function main() -> None: {
+   let b := Box()
+   println(b.width)
+}

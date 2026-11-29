@@ -1,0 +1,16 @@
+error[S0011 delete-variable]: 'delete x' leaves the name with no value: a strict variable always has its type
+  --> bad_delete.Y:15:11
+   |
+15 |    delete x
+   |           ^
+   = help: declare it `x: T | None` and assign None to drop its value; `delete xs[i]` and `delete d[k]` stay allowed
+
+error[S0012 delete-field]: 'delete .v' removes a field: the fields of a strict class are fixed
+  --> bad_delete.Y:16:13
+   |
+16 |    delete h.v
+   |             ^
+   = help: assign a neutral value instead, or declare the field `T | None` and assign None
+
+error: could not compile bad_delete.Y (2 errors)
+rc=1

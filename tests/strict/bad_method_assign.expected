@@ -1,0 +1,23 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+ --> bad_method_assign.Y:7:23
+  |
+7 |       define function swap() -> None: {
+  |                       ^^^^
+  = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+error[S0010 method-assignment]: 'hello' is a method of 'Greeter': assigning it replaces the method on this object
+ --> bad_method_assign.Y:8:15
+  |
+8 |          self.hello = 7
+  |               ^^^^^
+  = help: methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type
+
+error[S0010 method-assignment]: 'hello' is a method of 'Greeter': assigning it replaces the method on this object
+  --> bad_method_assign.Y:15:6
+   |
+15 |    g.hello = 3
+   |      ^^^^^
+   = help: methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type
+
+error: could not compile bad_method_assign.Y (2 errors, 1 warning)
+rc=1

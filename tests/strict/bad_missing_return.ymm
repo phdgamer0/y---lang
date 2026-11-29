@@ -1,0 +1,22 @@
+#mode=strict
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(start: int): {
+         self.n = start
+      }
+      define function bump(): { self.n += 1 }
+   #private:
+   #protected:
+}
+define function hello(): {
+   println("hi")
+}
+define function double(n: int) -> int: {
+   return n * 2
+}
+define function main() -> None: {
+   let f := define lambda function(x: int): { return x }
+   hello()
+   println(double(2), f(1))
+}

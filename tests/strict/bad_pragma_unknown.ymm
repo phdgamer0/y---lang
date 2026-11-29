@@ -1,0 +1,4 @@
+#mode=fast
+define function main() -> None: {
+   println("never runs")
+}

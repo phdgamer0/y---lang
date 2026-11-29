@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let a = 5
+   let const b = "text"
+   let c
+   let d, e = 1, 2
+   let f := 1
+   let g: int = 2
+   let h, i = [1, 2]
+   if a > 1: {
+      let inner = 3
+      println(inner)
+   }
+   println(a, b, c, d, e, f, g, h, i)
+}

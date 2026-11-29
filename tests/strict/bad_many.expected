@@ -1,0 +1,80 @@
+error[S0003 untyped-global]: global 'total' has no type
+ --> bad_many.Y:3:5
+  |
+3 | let total = 0
+  |     ^^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let total := value` (the type of the value) or `let total: T = value`
+  = suggestion: fix the type from the value: `let total := ...`
+3 ~ let total := 0
+
+error[S0002 untyped-field]: field 'self.price' has no type
+ --> bad_many.Y:7:11
+  |
+7 |       let self.price = 0
+  |           ^^^^ no type
+  = help: a strict file fixes the type of every variable: write `let self.price := value` (the type of the value) or `let self.price: T = value`
+  = suggestion: fix the type from the value: `let self.price := ...`
+7 ~       let self.price := 0
+
+error[S0004 untyped-parameter]: parameter 'price' of '__construct__' has no type
+ --> bad_many.Y:8:37
+  |
+8 |       define function __construct__(price) -> object: {
+  |                                     ^^^^^ no type
+  = help: write the type after the name: `price: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0005 missing-return-type]: 'cost' has no return type
+  --> bad_many.Y:11:23
+   |
+11 |       define function cost(qty): { return self.price * qty }
+   |                       ^^^^ no return type
+   = help: write `-> T` after the parameters; a function that returns nothing is written `-> None`
+
+error[S0004 untyped-parameter]: parameter 'qty' of 'cost' has no type
+  --> bad_many.Y:11:28
+   |
+11 |       define function cost(qty): { return self.price * qty }
+   |                            ^^^ no type
+   = help: write the type after the name: `qty: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0007 bare-collection-type]: the type of parameter 'items' of 'add_up' is a bare 'list': it has no element types
+  --> bad_many.Y:16:24
+   |
+16 | define function add_up(items: list, n) -> int: {
+   |                        ^^^^^ list
+   = help: write the element types, for example `list[int]`
+
+error[S0004 untyped-parameter]: parameter 'n' of 'add_up' has no type
+  --> bad_many.Y:16:37
+   |
+16 | define function add_up(items: list, n) -> int: {
+   |                                     ^ no type
+   = help: write the type after the name: `n: int`; `*rest: int` and `**opts: str` also take one
+
+error[S0001 untyped-declaration]: variable 'acc' has no type
+  --> bad_many.Y:17:8
+   |
+17 |    let acc = 0
+   |        ^^^ no type
+   = help: a strict file fixes the type of every variable: write `let acc := value` (the type of the value) or `let acc: T = value`
+   = suggestion: fix the type from the value: `let acc := ...`
+17 ~    let acc := 0
+
+error[S0001 untyped-declaration]: variable 'junk' has no type
+  --> bad_many.Y:27:8
+   |
+27 |    let junk = 1
+   |        ^^^^ no type
+   = help: a strict file fixes the type of every variable: write `let junk := value` (the type of the value) or `let junk: T = value`
+   = suggestion: fix the type from the value: `let junk := ...`
+27 ~    let junk := 1
+
+error[S0011 delete-variable]: 'delete junk' leaves the name with no value: a strict variable always has its type
+  --> bad_many.Y:28:11
+   |
+28 |    delete junk
+   |           ^^^^
+   = help: declare it `junk: T | None` and assign None to drop its value; `delete xs[i]` and `delete d[k]` stay allowed
+
+error: could not compile bad_many.Y (10 errors)
+rc=1

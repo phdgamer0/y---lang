@@ -129,6 +129,15 @@ inline std::vector<LangError> lexErrors;
 TokenType keywordType(const string &w);
 vector<Token> tokenize(const string &code, std::unordered_map<std::string, std::string>& macros);
 vector<Token> tokenize(const string &code);
+// the `#mode=...` line at the head of a file. cleaned: the text with that line blanked (same line and column numbers);
+// errors: unknown mode, mode set twice. A `#mode` anywhere else is a lexer error (misplaced-mode-pragma).
+struct PragmaInfo {
+	bool found = false, strict = false;
+	int line = 0;
+	vector<LangError> errors;
+	string cleaned;
+};
+PragmaInfo scanPragma(const string &code);
 // -------------------- ERROR SYSTEM --------------------
 
 #endif // YLANG_LEXER_HPP
