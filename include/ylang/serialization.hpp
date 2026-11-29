@@ -34,11 +34,15 @@ void saveValues(const std::vector<Value> &vals, std::ostream &os);
 std::vector<Value> loadValues(std::istream &is);
 
 // .ymc file = magic + format version + where the source was + the chunk. Bump the version when the layout changes.
+// Version 1: no flags. Version 2 (written only for a `#mode=strict` file, so other files stay byte-identical) adds a flags byte
+// after the source hash (bit 0: strict). Both are read.
 constexpr uint32_t YMC_FORMAT_VERSION = 1;
+constexpr uint32_t YMC_FORMAT_VERSION_FLAGS = 2;
 // the .ymm a compiled file came from: lets errors quote the source line while the file is unchanged
 struct CompiledSource {
 	std::string path;
 	uint64_t size = 0, hash = 0;
+	bool strict = false; // made from a `#mode=strict` file that passed the strict checks
 };
 uint64_t hashSource(const std::string &text);
 void saveCompiled(Chunk *chunk, std::ostream &os, const CompiledSource &src);
