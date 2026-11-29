@@ -351,7 +351,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				std::string cpp = nv->cppName.empty() ? v->name : nv->cppName;
 				if (nv->cppType == "Value") {
 					std::string val = "__y_val(" + (assign->op == TokenType::ASSIGN ? letValue(assign->value, transpileExpr(assign->value)) : transpileExpr(assign->value)) + ")"; // `b = a` copies like `let b = a`
-					if (assign->op == TokenType::PLUS_EQ) { // `s += x` appends in place when nothing else holds the string
+					if (assign->op == TokenType::PLUS_EQ && nv->si.spec.empty()) { // `s += x` appends in place when nothing else holds the string
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
@@ -362,6 +362,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						val = std::string(helper) + "(__y_rd(" + cpp + "), " + val + ")";
 					else if (!compoundCall(assign->op, "x", "y").empty())
 						val = compoundCall(assign->op, "__y_rd(" + cpp + ")", val);
+					if (assign->op != TokenType::ASSIGN && nv->si.spec.size()) // a compound result must fit the declared type too
+						val = "__y_typed(" + val + ", " + specRef(nv->si.spec) + ", " + cppStr(nv->si.owner.empty() ? v->name : nv->si.owner) + ")";
 					output += "    __y_assign_local(" + cpp + ", " + val + ");\n";
 					break;
 				}
@@ -410,18 +412,18 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    __y_assign(current_env, " + varName + ", __y_typed(__y_val(" + letValue(assign->value, valStr) + "), " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + "));\n";
 			} else if (assign->op == TokenType::ASSIGN) {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + letValue(assign->value, valStr) + "));\n";
-			} else if (assign->op == TokenType::PLUS_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_iadd(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
-			} else if (assign->op == TokenType::MINUS_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_isub(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
-			} else if (assign->op == TokenType::STAR_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_imul(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
-			} else if (assign->op == TokenType::DIV_EQ) {
-				output += "    __y_assign(current_env, " + varName + ", __y_idiv(__y_get(current_env, " + varName + "), __y_val(" + valStr + ")));\n";
-			} else if (!compoundCall(assign->op, "x", "y").empty()) {
-				output += "    __y_assign(current_env, " + varName + ", " + compoundCall(assign->op, "__y_get(current_env, " + varName + ")", "__y_val(" + valStr + ")") + ");\n";
 			} else {
-				output += "    __y_assign(current_env, " + varName + ", __y_val(" + valStr + "));\n";
+				// a compound assignment on a typed variable keeps the type lock, like `=` and `++`
+				std::string cur = "__y_get(current_env, " + varName + ")", nval;
+				if (assign->op == TokenType::PLUS_EQ) nval = "__y_iadd(" + cur + ", __y_val(" + valStr + "))";
+				else if (assign->op == TokenType::MINUS_EQ) nval = "__y_isub(" + cur + ", __y_val(" + valStr + "))";
+				else if (assign->op == TokenType::STAR_EQ) nval = "__y_imul(" + cur + ", __y_val(" + valStr + "))";
+				else if (assign->op == TokenType::DIV_EQ) nval = "__y_idiv(" + cur + ", __y_val(" + valStr + "))";
+				else if (!compoundCall(assign->op, "x", "y").empty()) nval = compoundCall(assign->op, cur, "__y_val(" + valStr + ")");
+				else nval = "__y_val(" + valStr + ")";
+				if (const SpecInfo *si = findSpec(v->name))
+					nval = "__y_typed(" + nval + ", " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + ")";
+				output += "    __y_assign(current_env, " + varName + ", " + nval + ");\n";
 			}
 		} else if (assign->target->type == ExprType::INDEX) {
 			auto idx = static_cast<IndexExpr *>(assign->target);
@@ -470,7 +472,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    Value " + tmp + " = __y_val(" + transpileExpr(ma->values[i]) + ");\n";
 			temps.push_back(tmp);
 		}
-		for (size_t i = 0; i < ma->targets.size() && i < temps.size(); i++) {
+		for (size_t k = std::min(ma->targets.size(), temps.size()); k-- > 0;) { // last target first, as the VM pops its values (matters for the type-lock error and destructors)
+			size_t i = k;
 			std::string name = "__ma_value_" + std::to_string(i);
 			nativeScopes.back()[name] = {"Value", false, false, temps[i]};
 			VarExpr tmpVar(name);

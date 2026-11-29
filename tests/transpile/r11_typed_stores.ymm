@@ -1,0 +1,191 @@
+let BIG = 9223372036854775806
+let gi: int = 9223372036854775806
+let gs: string = "a"
+let gl: list = [1]
+define class Box: {
+   #public:
+      define function __construct__(): { let self.n: int = 9223372036854775806 let self.s: string = "x" }
+      define function bump(): { self.n += 5 }
+      define function bumpMul(): { self.n *= 3 }
+      define function inc(): { self.n++ }
+      define function setStr(): { self.s += 1 }
+   #private:
+   #protected:
+}
+define function envLocal(op): {
+   let c: int = 9223372036854775806
+   c++
+   if op === 0: { c += 5 }
+   if op === 1: { c -= -5 }
+   if op === 2: { c *= 2 }
+   if op === 3: { c /= 2 }
+   if op === 4: { c = c + 5 }
+   if op === 5: { c++ }
+   return c
+}
+define function nativeLocal(op): {
+   let c: int = 9223372036854775806
+   if op === 0: { c += 5 }
+   if op === 1: { c -= -5 }
+   if op === 2: { c *= 2 }
+   if op === 3: { c /= 2 }
+   if op === 4: { c = c + 5 }
+   if op === 5: { c++ c++ }
+   return c
+}
+define function untypedNearMax(op): {
+   let c = 9223372036854775806
+   if op === 0: { c += 5 }
+   if op === 1: { c *= 2 }
+   if op === 2: { c++ c++ }
+   return c
+}
+define function strLocal(): {
+   let s: string = "a"
+   s += 1
+   return s
+}
+define function strLocalOk(): {
+   let s: string = "a"
+   s += "b"
+   s++
+   return s
+}
+define function globalOp(op): {
+   if op === 0: { gi += 5 }
+   if op === 1: { gi *= 2 }
+   if op === 2: { gi = gi + 5 }
+   if op === 3: { gi++ gi++ }
+   return gi
+}
+define function globalStr(): { gs += 1 return gs }
+define function globalList(): { gl += [2] return gl }
+define function viaRef(@r): { r += 5 return r }
+define function viaRefMul(@r): { r *= 2 return r }
+define function viaRefSet(@r): { r = r + 5 return r }
+define function swapTyped(): {
+   let a: int = 1
+   let b: string = "s"
+   try: { a, b = b, a } catch Error as e do: { println("swap", e.message) }
+   return [a, b]
+}
+define function multiTyped(): {
+   let a: int = 1
+   let b: int = 2
+   a, b = 5, "x"
+   return [a, b]
+}
+define function loopVarTyped(): {
+   let t: int = 0
+   for t in [1, 2, "z"] do: { let _u = t }
+   return t
+}
+define function loopSum(): {
+   let t: int = 9223372036854775800
+   for i in range(0, 10) do: { t += 1 }
+   return t
+}
+define function misc(k): {
+   let n: int = 5
+   let f: float = 1.5
+   let s: string = "ab"
+   let l: list = [1]
+   let b: bool = true
+   if k === 0: { n /= 2 }
+   if k === 1: { n += 1.5 }
+   if k === 2: { f += 1 }
+   if k === 3: { f *= 2 f -= 1 }
+   if k === 4: { s *= 2 }
+   if k === 5: { s += 5 }
+   if k === 6: { l += [2] l *= 2 }
+   if k === 7: { l += 3 }
+   if k === 8: { b += 1 }
+   if k === 9: { n %= 3 n **= 2 }
+   if k === 10: { n += 1 n++ n -= 1 }
+   return [n, f, s, l, b]
+}
+define function miscEnv(k): {
+   let n: int = 5
+   let f: float = 1.5
+   let s: string = "ab"
+   n++
+   f++
+   s += "!"
+   if k === 0: { n /= 2 }
+   if k === 1: { n += 1.5 }
+   if k === 2: { f += 1 }
+   if k === 3: { s *= 2 }
+   if k === 4: { s += 5 }
+   if k === 5: { n %= 4 }
+   return [n, f, s]
+}
+define function closureTyped(): {
+   let n: int = 9223372036854775800
+   define function bump(): { n += 100 }
+   bump()
+   return n
+}
+define function main(): {
+   try: { println("env0", envLocal(0)) } catch Error as e do: { println("env0", "ERR", e.message) }
+   try: { println("native0", nativeLocal(0)) } catch Error as e do: { println("native0", "ERR", e.message) }
+   try: { println("env1", envLocal(1)) } catch Error as e do: { println("env1", "ERR", e.message) }
+   try: { println("native1", nativeLocal(1)) } catch Error as e do: { println("native1", "ERR", e.message) }
+   try: { println("env2", envLocal(2)) } catch Error as e do: { println("env2", "ERR", e.message) }
+   try: { println("native2", nativeLocal(2)) } catch Error as e do: { println("native2", "ERR", e.message) }
+   try: { println("env3", envLocal(3)) } catch Error as e do: { println("env3", "ERR", e.message) }
+   try: { println("native3", nativeLocal(3)) } catch Error as e do: { println("native3", "ERR", e.message) }
+   try: { println("env4", envLocal(4)) } catch Error as e do: { println("env4", "ERR", e.message) }
+   try: { println("native4", nativeLocal(4)) } catch Error as e do: { println("native4", "ERR", e.message) }
+   try: { println("env5", envLocal(5)) } catch Error as e do: { println("env5", "ERR", e.message) }
+   try: { println("native5", nativeLocal(5)) } catch Error as e do: { println("native5", "ERR", e.message) }
+   try: { println("untyped0", untypedNearMax(0)) } catch Error as e do: { println("untyped0", "ERR", e.message) }
+   try: { println("untyped1", untypedNearMax(1)) } catch Error as e do: { println("untyped1", "ERR", e.message) }
+   try: { println("untyped2", untypedNearMax(2)) } catch Error as e do: { println("untyped2", "ERR", e.message) }
+   try: { println("strLocal", strLocal()) } catch Error as e do: { println("strLocal", "ERR", e.message) }
+   try: { println("strOk", strLocalOk()) } catch Error as e do: { println("strOk", "ERR", e.message) }
+   gi = 9223372036854775806
+   try: { println("global0", globalOp(0)) } catch Error as e do: { println("global0", "ERR", e.message) }
+   gi = 9223372036854775806
+   try: { println("global1", globalOp(1)) } catch Error as e do: { println("global1", "ERR", e.message) }
+   gi = 9223372036854775806
+   try: { println("global2", globalOp(2)) } catch Error as e do: { println("global2", "ERR", e.message) }
+   gi = 9223372036854775806
+   try: { println("global3", globalOp(3)) } catch Error as e do: { println("global3", "ERR", e.message) }
+   try: { println("gstr", globalStr()) } catch Error as e do: { println("gstr", "ERR", e.message) }
+   try: { println("glist", globalList()) } catch Error as e do: { println("glist", "ERR", e.message) }
+   let r = 9223372036854775806
+   try: { println("ref", viaRef(@r)) } catch Error as e do: { println("ref", "ERR", e.message) }
+   try: { println("refMul", viaRefMul(@r)) } catch Error as e do: { println("refMul", "ERR", e.message) }
+   let q: int = 9223372036854775806
+   try: { println("refTyped", viaRef(@q)) } catch Error as e do: { println("refTyped", "ERR", e.message) }
+   try: { println("refTypedMul", viaRefMul(@q)) } catch Error as e do: { println("refTypedMul", "ERR", e.message) }
+   try: { println("refTypedSet", viaRefSet(@q)) } catch Error as e do: { println("refTypedSet", "ERR", e.message) }
+   let b = Box()
+   try: { println("fieldAdd", b.bump()) } catch Error as e do: { println("fieldAdd", "ERR", e.message) }
+   try: { println("fieldMul", b.bumpMul()) } catch Error as e do: { println("fieldMul", "ERR", e.message) }
+   try: { println("fieldInc", b.inc()) } catch Error as e do: { println("fieldInc", "ERR", e.message) }
+   try: { println("fieldStr", b.setStr()) } catch Error as e do: { println("fieldStr", "ERR", e.message) }
+   try: { b.n += 5 println("fieldDirect", b.n) } catch Error as e do: { println("fieldDirect ERR", e.message) }
+   try: { println("swap", swapTyped()) } catch Error as e do: { println("swap", "ERR", e.message) }
+   try: { println("multi", multiTyped()) } catch Error as e do: { println("multi", "ERR", e.message) }
+   try: { println("loopvar", loopVarTyped()) } catch Error as e do: { println("loopvar", "ERR", e.message) }
+   try: { println("loopsum", loopSum()) } catch Error as e do: { println("loopsum", "ERR", e.message) }
+   try: { println("misc0", misc(0)) } catch Error as e do: { println("misc0", "ERR", e.message) }
+   try: { println("misc1", misc(1)) } catch Error as e do: { println("misc1", "ERR", e.message) }
+   try: { println("misc2", misc(2)) } catch Error as e do: { println("misc2", "ERR", e.message) }
+   try: { println("misc3", misc(3)) } catch Error as e do: { println("misc3", "ERR", e.message) }
+   try: { println("misc4", misc(4)) } catch Error as e do: { println("misc4", "ERR", e.message) }
+   try: { println("misc5", misc(5)) } catch Error as e do: { println("misc5", "ERR", e.message) }
+   try: { println("misc6", misc(6)) } catch Error as e do: { println("misc6", "ERR", e.message) }
+   try: { println("misc7", misc(7)) } catch Error as e do: { println("misc7", "ERR", e.message) }
+   try: { println("misc8", misc(8)) } catch Error as e do: { println("misc8", "ERR", e.message) }
+   try: { println("misc9", misc(9)) } catch Error as e do: { println("misc9", "ERR", e.message) }
+   try: { println("misc10", misc(10)) } catch Error as e do: { println("misc10", "ERR", e.message) }
+   try: { println("miscEnv0", miscEnv(0)) } catch Error as e do: { println("miscEnv0", "ERR", e.message) }
+   try: { println("miscEnv1", miscEnv(1)) } catch Error as e do: { println("miscEnv1", "ERR", e.message) }
+   try: { println("miscEnv2", miscEnv(2)) } catch Error as e do: { println("miscEnv2", "ERR", e.message) }
+   try: { println("miscEnv3", miscEnv(3)) } catch Error as e do: { println("miscEnv3", "ERR", e.message) }
+   try: { println("miscEnv4", miscEnv(4)) } catch Error as e do: { println("miscEnv4", "ERR", e.message) }
+   try: { println("miscEnv5", miscEnv(5)) } catch Error as e do: { println("miscEnv5", "ERR", e.message) }
+   try: { println("closure", closureTyped()) } catch Error as e do: { println("closure", "ERR", e.message) }
+}
