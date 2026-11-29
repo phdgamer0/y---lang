@@ -770,7 +770,6 @@ void VM::run(Chunk &chunk) {
 		loop_start:
 			if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
-				gc_alloc_count = 0;
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
 			RUN_DEBUGGER();
@@ -1541,7 +1540,6 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CALL) : {
 					if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 						gc_collect();
-						gc_alloc_count = 0;
 					}
 					{
 						if (frames.size() >= 20000) // call depth, not slot count; the check below only guards the fixed value stack
@@ -3256,7 +3254,6 @@ void VM::run(Chunk &chunk) {
 						ip -= offset;
 						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
-							gc_alloc_count = 0;
 						}
 					}
 					DISPATCH();
@@ -5113,7 +5110,6 @@ void VM::run(Chunk &chunk) {
 						ip -= offset;
 						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
-							gc_alloc_count = 0;
 						}
 					}
 					DISPATCH();
