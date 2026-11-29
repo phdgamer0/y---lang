@@ -1560,6 +1560,21 @@ struct EnvRestorer {
 
 // --- Globals & Method Dispatch ---
 inline std::shared_ptr<Env> y_transpile_globals = std::make_shared<Env>();
+// A by-value list or dict argument of a callee that only reads it (see RoWalk in prepass.cpp): passed as it is, while the built-ins
+// the callee calls still are the built-ins (anything else could run code that writes the caller's list). Everything else is copied.
+inline std::unordered_map<std::string, std::shared_ptr<HeapObject>> __y_pure_builtins; // `abs`, `length`: taken when the program starts
+inline Value __y_shallow_ro(Value v, std::initializer_list<const char *> calls) {
+    if (v.type == ValueType::LIST || v.type == ValueType::DICT) {
+        bool intact = true;
+        for (const char *n : calls) {
+            auto want = __y_pure_builtins.find(n);
+            auto it = y_transpile_globals->vars.find(n);
+            if (want == __y_pure_builtins.end() || it == y_transpile_globals->vars.end() || it->second.alias || it->second.value.ref != want->second) { intact = false; break; }
+        }
+        if (intact) return v;
+    }
+    return __y_shallow(std::move(v));
+}
 inline void __y_check_imports(const char *lib, std::initializer_list<const char *> syms, int line, int col) {
     for (const char *sym : syms)
         if (!y_transpile_globals->exists(sym)) {

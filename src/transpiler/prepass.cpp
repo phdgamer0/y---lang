@@ -257,6 +257,144 @@ void collectBoundNames(const std::vector<Stmt *> &stmts, std::set<std::string> &
 	}
 }
 
+// Is the by-value parameter `p` of a function only READ, as `p[i]`? Then a call may hand the callee the caller's list without the copy
+// a by-value call makes: the callee cannot write it, keep it, return it or pass it on, and (checked at the call site) cannot run
+// user code that writes it. The walk knows a small set of statements and expressions; anything else (a lambda, a nested function,
+// a try, a method call, `p` anywhere but as the base of an index, an `@` argument, an assignment to an index or a field, ...) makes the
+// answer false, and the caller copies as before. `calls` collects the names the body calls: only the built-ins `abs` and `length`
+// are accepted (a call of anything else could run code that writes the caller's list).
+struct RoWalk {
+	const std::string &p;
+	std::set<std::string> calls;
+	bool ok = true;
+	explicit RoWalk(const std::string &name) : p(name) {}
+	void expr(Expr *e, bool indexBase = false) {
+		if (!e || !ok)
+			return;
+		switch (e->type) {
+		case ExprType::NUMBER:
+		case ExprType::STRING:
+		case ExprType::BOOL:
+			return;
+		case ExprType::VAR:
+			if (static_cast<VarExpr *>(e)->name == p && !indexBase)
+				ok = false;
+			return;
+		case ExprType::BINARY: {
+			auto b = static_cast<BinExpr *>(e);
+			expr(b->left);
+			expr(b->right);
+			return;
+		}
+		case ExprType::TERNARY: {
+			auto t = static_cast<TernaryExpr *>(e);
+			expr(t->condition);
+			expr(t->trueBranch);
+			expr(t->falseBranch);
+			return;
+		}
+		case ExprType::RANGE: {
+			auto r = static_cast<RangeExpr *>(e);
+			expr(r->start);
+			expr(r->end);
+			expr(r->step);
+			return;
+		}
+		case ExprType::INDEX: { // p[i], p[i][j]: a read (writes are assignments, and those are refused below)
+			auto i = static_cast<IndexExpr *>(e);
+			expr(i->base, true);
+			expr(i->index);
+			return;
+		}
+		case ExprType::CALL: {
+			auto c = static_cast<CallExpr *>(e);
+			if (c->callee || (c->name != "abs" && c->name != "length")) {
+				ok = false;
+				return;
+			}
+			for (auto m : c->modes)
+				if (m != CopyMode::SHALLOW)
+					ok = false;
+			calls.insert(c->name);
+			for (auto a : c->args)
+				expr(a);
+			return;
+		}
+		default:
+			ok = false;
+			return;
+		}
+	}
+	void stmts(const std::vector<Stmt *> &body) {
+		for (Stmt *st : body)
+			stmt(st);
+	}
+	void stmt(Stmt *st) {
+		if (!st || !ok)
+			return;
+		switch (st->type) {
+		case StmtType::LET: {
+			auto l = static_cast<LetStmt *>(st);
+			if (l->name == p || l->spec)
+				ok = false;
+			expr(l->value);
+			return;
+		}
+		case StmtType::ASSIGN: {
+			auto a = static_cast<AssignStmt *>(st);
+			if (!a->target || a->target->type != ExprType::VAR || static_cast<VarExpr *>(a->target)->name == p) {
+				ok = false;
+				return;
+			}
+			expr(a->value);
+			return;
+		}
+		case StmtType::RETURN:
+			expr(static_cast<ReturnStmt *>(st)->value);
+			return;
+		case StmtType::EXPR:
+			expr(static_cast<ExprStmt *>(st)->expr);
+			return;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(st);
+			expr(i->condition);
+			stmts(i->body);
+			for (auto &el : i->elifs) {
+				expr(el.first);
+				stmts(el.second);
+			}
+			stmts(i->elseBody);
+			return;
+		}
+		case StmtType::WHILE: {
+			auto w = static_cast<WhileStmt *>(st);
+			expr(w->condition);
+			stmts(w->body);
+			return;
+		}
+		case StmtType::FOR_EACH: {
+			auto f = static_cast<ForEachStmt *>(st);
+			for (auto &v : f->loopVars)
+				if (v == p)
+					ok = false;
+			for (bool r : f->isRef)
+				if (r)
+					ok = false;
+			for (auto c : f->collections)
+				expr(c);
+			stmts(f->body);
+			return;
+		}
+		case StmtType::BREAK:
+		case StmtType::CONTINUE:
+			return;
+		default:
+			ok = false;
+			return;
+		}
+	}
+};
+
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
 	// every per-program static starts empty: `-t` may transpile twice in one process (g_funcKey is keyed by AST pointers a new program can reuse)
@@ -352,6 +490,19 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			}
 			if (i < func->params.size() - 1)
 				paramsStr += ", ";
+		}
+
+		for (size_t i = 0; i < func->params.size(); i++) { // read-only by-value parameters (see RoWalk)
+			const auto &p = func->params[i];
+			bool ro = !func->isCached && p.mode == CopyMode::SHALLOW && !p.isVariadic && !p.isKwargs && !p.spec && !p.isConst && info.paramTypeStrs[i] == "Value";
+			if (ro) {
+				RoWalk w(p.name);
+				w.stmts(func->body);
+				ro = w.ok;
+				if (ro)
+					info.roCalls.insert(w.calls.begin(), w.calls.end());
+			}
+			info.roParam.push_back(ro);
 		}
 
 		userFunctions[fkey] = info;

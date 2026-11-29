@@ -35,6 +35,8 @@ struct UserFunctionInfo {
 	std::vector<std::string> paramTypeStrs;
 	int variadicIdx = -1;
 	int kwargsIdx = -1;
+	std::vector<bool> roParam;   // per parameter: the body only reads it as `p[i]` (see roParamWalk): a call may pass the caller's list without the copy
+	std::set<std::string> roCalls; // the built-ins such a body calls (the call site checks they are still the built-ins)
 };
 
 // `let x: T` bookkeeping of one binding: the declared type text, the variable whose type a `let r = @x` inherited, `:=` lock

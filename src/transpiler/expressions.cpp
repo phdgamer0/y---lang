@@ -218,6 +218,19 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					} else if (curParamMode == CopyMode::SHALLOW && argExpr && argExpr->type != ExprType::LIST && argExpr->type != ExprType::DICT &&
 								  argExpr->type != ExprType::SET && argExpr->type != ExprType::VECTOR && argExpr->type != ExprType::LAMBDA &&
 								  argExpr->type != ExprType::NUMBER && argExpr->type != ExprType::BOOL) {
+						size_t pidx = 0;
+						for (size_t k = 0; k < info.params.size(); k++)
+							if (info.params[k].name == curParamName)
+								pidx = k;
+						bool allSimple = call->args.size() == info.params.size(); // every argument given, each a literal or a variable: evaluating the others cannot run code that writes the list
+						for (auto a : call->args)
+							allSimple = allSimple && a && (a->type == ExprType::NUMBER || a->type == ExprType::STRING || a->type == ExprType::BOOL || a->type == ExprType::VAR);
+						if (allSimple && pidx < info.roParam.size() && info.roParam[pidx]) { // the callee only reads this list: no copy while the built-ins it calls are intact
+							std::string names;
+							for (auto &n : info.roCalls)
+								names += (names.empty() ? "" : ", ") + cppStr(n);
+							return "__y_shallow_ro(__y_val(" + transpileExpr(argExpr) + "), {" + names + "})";
+						}
 						return "__y_shallow(__y_val(" + transpileExpr(argExpr) + "))"; // a plain parameter binds a copy
 					} else {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
