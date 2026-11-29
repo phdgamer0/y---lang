@@ -152,7 +152,8 @@ def compile_cpp(env, cpp_path, text):
         return bin_, ""
     if os.path.exists(errf):
         return None, open(errf).read()
-    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", bin_ + ".tmp",
+    tmp_bin = "%s.%d.tmp" % (bin_, os.getpid())  # the scratch dir may be shared by several runs
+    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", tmp_bin,
             "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
     try:
@@ -163,7 +164,7 @@ def compile_cpp(env, cpp_path, text):
         return None, "compiler timeout"
     r = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
     if r.returncode == 0:
-        os.replace(bin_ + ".tmp", bin_)
+        os.replace(tmp_bin, bin_)
         return bin_, ""
     lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
     first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
@@ -482,14 +483,14 @@ def main():
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--ymm", required=True)
     ap.add_argument("-j", type=int, default=os.cpu_count() or 4)
-    ap.add_argument("--scratch", default=None, help="default: <repo>/build/transpile_check")
+    ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else <repo>/build/transpile_check")
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
     ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
     ap.add_argument("--write-expected", action="store_true", help="write <name>.expected from the VM (tests/run.sh format) for every program")
     a = ap.parse_args()
-    env = Env(a.ymm, a.scratch or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
+    env = Env(a.ymm, a.scratch or os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
     env.expected = "write" if a.write_expected else "check" if a.expected else None
     t0 = time.time()
     env.ensure_pch()
