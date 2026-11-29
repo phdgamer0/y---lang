@@ -4421,6 +4421,16 @@ void VM::run(Chunk &chunk) {
 							}
 						}
 
+						// `xs.append(v)` on a list that is not const: exactly what Resolve_methods does for it (element type check,
+						// push, the list is the result), without the mock AST node. Anything else (const list, string, reference)
+						// takes the general path below, so its errors and messages are unchanged.
+						if (!shouldDispatch && argCount == 1 && receiver.type == ValueType::LIST && !receiver.isConst && methodName == "append") {
+							checkElementWrite(receiver, stack.back(), line, col);
+							static_cast<ListObject *>(receiver.ref.get())->elements.push_back(stack.back());
+							stack.pop_back(); // the receiver stays on the stack: append() gives the list back
+							shouldDispatch = true;
+						}
+
 						if (!shouldDispatch) {
 							// Fallback: Dummy AST execution
 							vector<ValueExpr *> dummyArgs(argCount);
