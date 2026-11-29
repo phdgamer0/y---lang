@@ -96,6 +96,8 @@ void Interpreter::registerFfi() {
 			if (headerPath.empty()) {
 				std::vector<std::filesystem::path> roots;
 				std::error_code ec;
+				if (const char *yh = getenv("YLANG_HOME")) // a native program stored away from the y-- tree (and its headers)
+					roots.push_back(yh);
 #ifndef _WIN32
 				auto exe = std::filesystem::read_symlink("/proc/self/exe", ec);
 				if (!ec)

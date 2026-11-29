@@ -589,3 +589,25 @@ Owner's idea under research (`strict/native-types`): a library importable only i
 `float32`, `stack_array`, `ordered_map`, `bitset`, and `@` emitted as a span or string view.
 Owner's instruction: after the running round, every compile-speed measure goes into the checker (many programs per
 compiler process, runtime functions out of the header for `-O0`, 12 jobs, kept cache).
+
+## Checker speed: batch compile (2026-11-29)
+Owner's instruction: apply every compile-speed measure. Where the 40 minutes went: about 3,750 programs, each
+compiled alone at `-O0` (2.7 to 4.0 s of CPU each, nearly all of it code generation for the runtime header's
+inline functions), 8 at a time.
+Decision D47: `scripts/transpile_check.py --batch N` (default 16, `YMM_CHECK_BATCH`): N generated programs go into
+one compiler process, each in its own namespace; every cache entry is a hard link to the batch binary, which picks
+the program by the name it was started under, so call sites and program arguments are unchanged. A batch that
+fails or times out is compiled again one program at a time, so a result never depends on batching.
+Measured: chapter 9 (99 programs, same load) 77 s one by one, 23 s in batches, all 99 results equal. Full corpus
+under load from two agents: 2,270 s one by one, 1,220 s in batches. Results per program compared with the
+one-by-one run (`build/round11.json` against `build/round11_batch.json`): `tests` 0 differences; corpus 5, all in
+`ch13` and none from batching: four `cppCompile` programs could not find the y-- headers because the scratch
+folder now lives on another partition, and one VM timeout under load.
+Fix for those four: `cppCompile` also looks in `$YLANG_HOME` (`src/stdlib/ffi.cpp`, 2 lines); the checker sets it.
+A first hand experiment had shown 4 of 6 outputs differing in a batch; that did not reproduce in three repeats
+(8 and 24 programs per batch, each program also against itself); its files were deleted before I looked, so its
+cause is unknown and I treat it as an error of that throwaway test.
+Not yet done: runtime functions out of the header for `-O0`, 12 jobs.
+Owner decisions (same day): all open strict-mode and `Native` library recommendations accepted (overflow is an
+error, no `any` in version 1, no implicit conversions between sized ints, `stack_array` by value, `span[T]` as a
+parameter-only view, `ordered_map` sorted by key). Strict stage S1 runs as `strict/s1`.
