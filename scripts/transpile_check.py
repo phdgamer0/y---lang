@@ -15,7 +15,7 @@ A timeout (VM, compiler or native) is retried once, alone, after the parallel ph
 (module = helper file that another program imports; listed but not counted.)
 Exit status: 0, or with --strict 1 if any counted program is not `pass`.
 """
-import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 TIMEOUT = 10
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
@@ -45,6 +45,7 @@ class Env:
         self.libdir = os.path.dirname(self.ymm)
         self.repo = os.path.dirname(os.path.dirname(self.libdir))  # <repo>/build/release/ymm
         self.scratch = os.path.abspath(scratch)
+        self.batcher = None  # set by main() for --batch
         inc = os.path.join(self.repo, "include")
         self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES",
                       "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
@@ -90,7 +91,7 @@ def sandbox(env, src_dir):
 
 def run(cmd, cwd, timeout=TIMEOUT):
     """-> (rc or None on timeout, stdout, stderr). Output goes through files so endless printers cannot eat memory."""
-    with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e:
+    with tempfile.TemporaryFile() as o, tempfile.TemporaryFile() as e, SLOTS:
         p = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=o, stderr=e, start_new_session=True)
         try:
             rc = p.wait(timeout=timeout)
@@ -144,26 +145,123 @@ def first_diff(a, b):
     return "?"
 
 
-def compile_cpp(env, cpp_path, text):
-    """-> (binary path or None, first error line). Cached by content hash."""
-    key = sha1(text, env.hdr_hash)
+# Processes that may run at once (-j). With --batch there are more worker threads than that: most of them wait for a batch.
+SLOTS = threading.BoundedSemaphore(1 << 20)
+INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
+MAIN_HEAD = "int main(int argc, char* argv[])"
+
+
+class Batcher:
+    """Compiles many generated programs in one compiler process: each one in a namespace of its own, and a `main`
+    that picks the program by the name the binary was started under (every cache entry is a link to the batch binary).
+    The cost of one compile is mostly the runtime header's inline functions, so a batch costs little more than one program.
+    A batch that fails or times out is compiled again one program at a time, so results never depend on batching."""
+
+    def __init__(self, env, size):
+        self.env, self.size, self.lock, self.pending = env, size, threading.Lock(), []
+
+    def compile(self, key, cpp_path, text):
+        if text.count(INCLUDE_LINE) != 1 or text.count(MAIN_HEAD) != 1 or len(text) > 400000:
+            return compile_single(self.env, cpp_path, text)
+        req = (key, cpp_path, text, threading.Event())
+        with self.lock:
+            self.pending.append(req)
+            batch, self.pending = (self.pending, []) if len(self.pending) >= self.size else (None, self.pending)
+        while batch is None and not req[3].wait(1.5):  # nobody filled the batch: build what is waiting
+            with self.lock:
+                if req in self.pending:
+                    batch, self.pending = self.pending, []
+        if batch:
+            self.build(batch)
+        return cached(self.env, key)
+
+    def build(self, batch):
+        env = self.env
+        try:
+            if len(batch) > 1 and self.build_together(batch):
+                return
+            for key, cpp_path, text, _ in batch:
+                if cached(env, key) is None:
+                    compile_single(env, cpp_path, text)
+        finally:
+            for r in batch:
+                r[3].set()
+
+    def build_together(self, batch):
+        env = self.env
+        parts = [INCLUDE_LINE, "#include <cstring>"]
+        pick = []
+        for i, (key, _, text, _) in enumerate(batch):
+            parts.append("namespace __p%d {\n%s\n}" % (i, text.replace(INCLUDE_LINE, "").replace(MAIN_HEAD, "int __main(int argc, char* argv[])")))
+            pick.append('if (!strncmp(b, "%s", %d)) return __p%d::__main(argc, argv);' % (key, len(key), i))
+        parts.append("int main(int argc, char* argv[]) { const char *b = strrchr(argv[0], '/'); b = b ? b + 1 : argv[0];\n%s\nreturn 97; }" % "\n".join(pick))
+        name = "batch_" + sha1(*[r[0] for r in batch])[:16]
+        src = os.path.join(env.scratch, "cpp", name + ".cpp")
+        out = os.path.join(env.scratch, "cache", "%s.%d.tmp" % (name, os.getpid()))
+        with open(src, "w", encoding="utf-8", errors="replace") as f:
+            f.write("\n".join(parts))
+        ok = run_compiler(env, src, out, 60 + 20 * len(batch))[0] == 0
+        if ok:
+            for key, _, _, _ in batch:
+                bin_ = os.path.join(env.scratch, "cache", key + ".bin")
+                tmp = "%s.%d.lnk" % (bin_, os.getpid())
+                try:
+                    os.link(out, tmp)
+                except OSError:
+                    shutil.copyfile(out, tmp); os.chmod(tmp, 0o755)
+                os.replace(tmp, bin_)
+        for f in (out, src):
+            if os.path.exists(f):
+                os.remove(f)
+        return ok
+
+
+def cached(env, key):
+    """-> (binary, "") / (None, error) from the cache, or None when the program was not compiled yet."""
     bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
     if os.path.exists(bin_):
         return bin_, ""
     if os.path.exists(errf):
         return None, open(errf).read()
-    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", bin_ + ".tmp",
+    return None
+
+
+def run_compiler(env, cpp_path, out, timeout):
+    """-> (exit status or None on timeout, stderr)."""
+    cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", cpp_path, "-o", out,
             "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
-    try:
-        out, err = proc.communicate(timeout=120)
-    except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)  # c++ runs cc1plus and ld as children: kill the whole group
-        proc.communicate()
+    with SLOTS:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
+        try:
+            _, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)  # c++ runs cc1plus and ld as children: kill the whole group
+            proc.communicate()
+            return None, ""
+    return proc.returncode, err
+
+
+def compile_cpp(env, cpp_path, text):
+    """-> (binary path or None, first error line). Cached by content hash."""
+    key = sha1(text, env.hdr_hash)
+    hit = cached(env, key)
+    if hit is not None:
+        return hit
+    if env.batcher:
+        return env.batcher.compile(key, cpp_path, text)
+    return compile_single(env, cpp_path, text)
+
+
+def compile_single(env, cpp_path, text):
+    key = sha1(text, env.hdr_hash)
+    bin_, errf = os.path.join(env.scratch, "cache", key + ".bin"), os.path.join(env.scratch, "cache", key + ".err")
+    tmp_bin = "%s.%d.tmp" % (bin_, os.getpid())  # the scratch dir may be shared by several runs
+    rc, err = run_compiler(env, cpp_path, tmp_bin, 120)
+    if rc is None:
         return None, "compiler timeout"
-    r = subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+    r = subprocess.CompletedProcess([], rc, "", err)
     if r.returncode == 0:
-        os.replace(bin_ + ".tmp", bin_)
+        os.replace(tmp_bin, bin_)
         return bin_, ""
     lines = [l for l in r.stderr.split("\n") if re.search(r"error:|undefined reference|ld returned", l)]
     first = lines[0] if lines else (r.stderr.strip().split("\n") or ["?"])[0]
@@ -235,7 +333,7 @@ def expected_view(s):
 
 def vm_text(env, name, sdir, cleanup):
     sb = sandbox(env, sdir); cleanup.append(sb)
-    with tempfile.TemporaryFile() as o:
+    with tempfile.TemporaryFile() as o, SLOTS:
         p = subprocess.Popen([env.ymm, name], cwd=sb, stdin=subprocess.DEVNULL, stdout=o, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             rc = p.wait(timeout=TIMEOUT)
@@ -482,20 +580,25 @@ def main():
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--ymm", required=True)
     ap.add_argument("-j", type=int, default=os.cpu_count() or 4)
-    ap.add_argument("--scratch", default=None, help="default: <repo>/build/transpile_check")
+    ap.add_argument("--scratch", default=None, help="default: $YMM_CHECK_SCRATCH, else <repo>/build/transpile_check")
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--batch", type=int, default=int(os.environ.get("YMM_CHECK_BATCH", "16")), help="programs per compiler process (1 = one each; default $YMM_CHECK_BATCH or 16)")
     ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
     ap.add_argument("--write-expected", action="store_true", help="write <name>.expected from the VM (tests/run.sh format) for every program")
     a = ap.parse_args()
-    env = Env(a.ymm, a.scratch or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
+    env = Env(a.ymm, a.scratch or os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
     env.expected = "write" if a.write_expected else "check" if a.expected else None
+    global SLOTS
+    os.environ.setdefault("YLANG_HOME", env.repo)  # cppCompile() in a native program finds the headers although the scratch dir is elsewhere
+    SLOTS = threading.BoundedSemaphore(a.j)
+    env.batcher = Batcher(env, a.batch) if a.batch > 1 else None
     t0 = time.time()
     env.ensure_pch()
     progs = find_programs(a.paths)
     mods = find_modules(progs)
-    with cf.ThreadPoolExecutor(a.j) as ex:
+    with cf.ThreadPoolExecutor(min(a.j * max(a.batch, 1), 256)) as ex:  # threads waiting for a batch hold no process slot
         recs = list(ex.map(lambda p: check(env, p, p in mods), progs))
     # a timeout under load is not a result: run those programs again, one at a time
     for i, r in enumerate(recs):
