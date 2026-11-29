@@ -155,6 +155,8 @@ struct ParamSpec {
 	bool isVariadic = false;
 	bool isKwargs = false;
 	std::shared_ptr<TypeSpec> spec = nullptr; // only for annotations a single ValueType can't express
+	int line = 0, col = 0; // where the name is written (strict mode points here)
+	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
 };
 struct LambdaExpr : Expr {
 	vector<ParamSpec> params;
@@ -165,6 +167,7 @@ struct LambdaExpr : Expr {
 	vector<Stmt *> body;
 	bool isCached;
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
+	bool retWritten = false; // `-> T` was written
 	LambdaExpr(const vector<ParamSpec> &p, ValueType rt, vector<Expr *> dra,
 		bool rc, const vector<Stmt *> &b, bool cached, bool rr = false)
 		 : Expr(ExprType::LAMBDA),
@@ -272,6 +275,7 @@ struct LetStmt : Stmt {
 	AccessLevel access;
 	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
+	int eqLine = 0, eqCol = 0; // position of the `=` of `let x = v` (0: none)
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}
 };
@@ -297,6 +301,8 @@ struct FuncStmt : Stmt {
 	bool returnsRef = false;
 	bool isCached;
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
+	bool retWritten = false; // `-> T` was written
+	int nameLine = 0, nameCol = 0;
 	FuncStmt(const string &n, const vector<ParamSpec> &p, vector<Expr *> dra,
 		const vector<Stmt *> &b, ValueType rt, bool rc, bool cached, bool rr = false)
 		 : Stmt(StmtType::FUNC),
@@ -383,6 +389,7 @@ struct MultiLetStmt : Stmt {
 	vector<AccessLevel> accesses;
 	vector<std::shared_ptr<TypeSpec>> specs; // per name; nullptr = untyped
 	bool unpack = false; // `let a, b = f()`: one value unpacked at run time (values is padded with nullptr)
+	int eqLine = 0, eqCol = 0; // position of the `=` (0: none)
 	MultiLetStmt(const vector<string> &n, const vector<Expr *> &v,
 		const vector<bool> &c, bool l, vector<AccessLevel> a)
 		 : Stmt(StmtType::MULTI_LET),
