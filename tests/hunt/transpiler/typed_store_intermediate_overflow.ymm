@@ -1,6 +1,0 @@
-~ VM: 9223372036854775807   native: x: Type mismatch for 'x': expected int(), got bigint()   (a store into a typed int checks every intermediate result for overflow; the VM computes the expression untyped (the intermediate is a BigInt) and checks only the final value, which fits)
-define function main(): {
-   let c = 2
-   let x: int = 1
-   try: { x = (9223372036854775807 + c) - c println(x) } catch Error as e do: { println("x:", e.message) }
-}

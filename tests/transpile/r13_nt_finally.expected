@@ -1,0 +1,187 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:16:41
+   |
+16 |       try: { f(1) } catch ValueError as e do: { g(2) } finally do: { println("fin catch") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+16 ~       try: { f(1) } catch ValueError as _e do: { g(2) } finally do: { println("fin catch") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:19:41
+   |
+19 |       try: { f(0) } catch ValueError as e do: { println("no") } else do: { g(3) } finally do: { println("fin else") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+19 ~       try: { f(0) } catch ValueError as _e do: { println("no") } else do: { g(3) } finally do: { println("fin else") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:22:41
+   |
+22 |       try: { f(0) } catch ValueError as e do: { println("no") } finally do: { g(4) }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+22 ~       try: { f(0) } catch ValueError as _e do: { println("no") } finally do: { g(4) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:25:41
+   |
+25 |       try: { f(1) } catch ValueError as e do: { println("c") } finally do: { println("fin1") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+25 ~       try: { f(1) } catch ValueError as _e do: { println("c") } finally do: { println("fin1") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:26:21
+   |
+26 |    } catch Error as e do: { println("no") } finally do: { println("fin2") }
+   |                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+26 ~    } catch Error as _e do: { println("no") } finally do: { println("fin2") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:28:48
+   |
+28 |       try: { try: { f(1) } catch ValueError as e do: { g(5) } finally do: { println("a") } } catch KeyError as e do: { h(6) } finally do: { println("b") }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+28 ~       try: { try: { f(1) } catch ValueError as _e do: { g(5) } finally do: { println("a") } } catch KeyError as e do: { h(6) } finally do: { println("b") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:28:112
+   |
+28 |       try: { try: { f(1) } catch ValueError as e do: { g(5) } finally do: { println("a") } } catch KeyError as e do: { h(6) } finally do: { println("b") }
+   |                                                                                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+28 ~       try: { try: { f(1) } catch ValueError as e do: { g(5) } finally do: { println("a") } } catch KeyError as _e do: { h(6) } finally do: { println("b") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:31:41
+   |
+31 |       try: { f(0) } catch ValueError as e do: { println("no") } else do: { try: { g(7) } catch KeyError as e do: { h(8) } finally do: { println("in else fin") } } finally do: { println("fin else 2") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+31 ~       try: { f(0) } catch ValueError as _e do: { println("no") } else do: { try: { g(7) } catch KeyError as e do: { h(8) } finally do: { println("in else fin") } } finally do: { println("fin else 2") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:31:108
+   |
+31 |       try: { f(0) } catch ValueError as e do: { println("no") } else do: { try: { g(7) } catch KeyError as e do: { h(8) } finally do: { println("in else fin") } } finally do: { println("fin else 2") }
+   |                                                                                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+31 ~       try: { f(0) } catch ValueError as e do: { println("no") } else do: { try: { g(7) } catch KeyError as _e do: { h(8) } finally do: { println("in else fin") } } finally do: { println("fin else 2") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:37:44
+   |
+37 |          try: { f(i) } catch ValueError as e do: { if i === 1: { continue } g(i) } finally do: { println("fin loop", i) }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+37 ~          try: { f(i) } catch ValueError as _e do: { if i === 1: { continue } g(i) } finally do: { println("fin loop", i) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:42:44
+   |
+42 |          try: { f(0) } catch ValueError as e do: { println("no") } else do: { if i === 2: { break } g(i) } finally do: { println("fin loop2", i) }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+42 ~          try: { f(0) } catch ValueError as _e do: { println("no") } else do: { if i === 2: { break } g(i) } finally do: { println("fin loop2", i) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:48:41
+   |
+48 |       try: { f(i) } catch ValueError as e do: { return h(i) } finally do: { println("fin ret", i) }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+48 ~       try: { f(i) } catch ValueError as _e do: { return h(i) } finally do: { println("fin ret", i) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:54:41
+   |
+54 |       try: { f(1) } catch ValueError as e do: { return "from catch" } finally do: { g(9) }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+54 ~       try: { f(1) } catch ValueError as _e do: { return "from catch" } finally do: { g(9) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:60:41
+   |
+60 |       try: { f(1) } catch ValueError as e do: { g(2) }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+60 ~       try: { f(1) } catch ValueError as _e do: { g(2) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:63:41
+   |
+63 |       try: { f(1) } catch ValueError as e do: { println("handled") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+63 ~       try: { f(1) } catch ValueError as _e do: { println("handled") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:64:21
+   |
+64 |    } catch Error as e do: { println("no") }
+   |                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+64 ~    } catch Error as _e do: { println("no") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_nt_finally.Y:65:63
+   |
+65 |    try: { let a = f(1) println("no", a) } catch ValueError as e do: { let b = g(1) println("no", b) } finally do: { println("fin direct") }
+   |                                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+65 ~    try: { let a = f(1) println("no", a) } catch ValueError as _e do: { let b = g(1) println("no", b) } finally do: { println("fin direct") }
+
+warning: r13_nt_finally.Y (17 warnings)
+fin catch
+outer k2
+fin else
+outer k3
+outer fin k4
+c
+fin1
+fin2
+a
+b
+deep t6
+c
+in else fin
+fin else 2
+else nested t8
+fin loop 0
+fin loop 1
+fin loop 2
+outer loop 2 k2
+fin loop2 0
+fin loop2 1
+outer loop2 1 k1
+fin loop2 2
+fin ret 0
+fin ret 1
+end outer t1
+outer k9
+plain outer k2
+handled
+fin direct
+plain escaped: k1
+Program finished successfully in X seconds with code 0
+rc=0

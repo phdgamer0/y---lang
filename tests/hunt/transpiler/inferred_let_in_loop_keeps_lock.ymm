@@ -1,8 +1,0 @@
-~ VM: a / 7 / 1.5 / end   native: a, then RuntimeError "Type mismatch: variable 'x' is type-locked."   (`let x := v` in a loop body: the second iteration declares x again with another type; natively the lock of the first iteration is still there)
-define function main(): {
-   for e in ("a", 7, 1.5) do: {
-      let x := e
-      println(x)
-   }
-   println("end")
-}

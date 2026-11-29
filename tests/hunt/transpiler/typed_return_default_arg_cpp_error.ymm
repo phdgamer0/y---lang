@@ -1,8 +1,0 @@
-~ VM: 0 3   native: the generated C++ does not compile (error: cannot convert 'Value' to 'long long int' in initialization)   (`let x = f()` where f is declared `-> int` and the call leaves out a parameter whose default is not a plain literal, here `-1` and `1 + 1`)
-define function f(a = -1) -> int: { return a + 1 }
-define function g(a = 1 + 1) -> int: { return a + 1 }
-define function main(): {
-   let x = f()
-   let y = g()
-   println(x, y)
-}
