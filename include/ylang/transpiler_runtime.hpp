@@ -369,10 +369,11 @@ inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name,
 // a parameter's value arrived with the const / lock flags of the argument (the VM's binder keeps them): a store honours them
 inline void __y_assign_param(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
-    __y_store_val(var, var.isConst, var.isLocked, v);
+    const bool none = var.type == ValueType::NONE; // `None` read from the global carries that constant's flags; the VM's None literal has none
+    __y_store_val(var, var.isConst && !none, var.isLocked && !none, v);
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
-inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || v.isConst); }
+inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { const bool none = v.type == ValueType::NONE; env->set(name, v, locked || (v.isLocked && !none), isConst || (v.isConst && !none)); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
