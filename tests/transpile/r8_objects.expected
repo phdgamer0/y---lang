@@ -1,0 +1,47 @@
+base basebase
+kid kidkid
+base basebase
+kid kidkid
+2
+2
+2
+2
+10 1 5
+11 2 6
+12 3 7
+0
+2
+4
+type error 2
+type error 3
+prot
+access priv
+access prot
+access priv
+access prot
+base
+not callable
+not callable
+5
+2
+3
+err Unsupported operand types for +: NoType and int()
+101
+no w
+7
+7
+type error t
+type error t2
+5
+type error u
+3
+const error
+5
+outside type error
+5
+const error outside
+const error outside
+0
+0
+Program finished successfully in X seconds with code 0
+rc=0

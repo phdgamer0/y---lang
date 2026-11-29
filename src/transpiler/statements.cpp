@@ -444,7 +444,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
 				val = compoundCall(assign->op, "__y_get_prop(" + getOp + ", " + tmp + ")", val);
 			}
-			output += "    { Value " + tmp + " = __y_val(" + transpileExpr(g->object) + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
+			std::string objText = transpileExpr(g->object);
+			bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
+			output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
 		}
 		break;
 	}
@@ -1150,6 +1152,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (line.empty() || line[0] != '\x01')
 				body += line;
 			pos = end;
+		}
+		if (funcDef.find("current_env->set") == std::string::npos) {
+			// the only use of the Env is to start name lookups (built-in callees, globals) in an Env that stays empty: start them in the globals
+			static const std::string siteStart = "__y_get_site(__y_site<__COUNTER__>(), current_env, ";
+			for (size_t at = body.find(siteStart); at != std::string::npos; at = body.find(siteStart, at))
+				body.replace(at, siteStart.size(), "__y_get_site(__y_site<__COUNTER__>(), y_transpile_globals, "), at += 1;
 		}
 		if (funcDef.find("current_env->set") == std::string::npos && body.find("current_env") == std::string::npos) {
 			funcDef.erase(funcDef.find("    auto current_env"));

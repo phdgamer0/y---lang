@@ -64,7 +64,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	auto cp = [](const ParamSpec &p) { return cppParam(p); };
 	std::string paramsStr;
 	for (size_t i = 0; i < params.size(); i++)
-		paramsStr += (i ? ", " : "") + info.paramTypeStrs[i] + " " + cp(params[i]);
+		paramsStr += (i ? ", " : "") + (i < 2 ? std::string("const Value &") : info.paramTypeStrs[i]) + " " + cp(params[i]); // self and obj are only read: no copy per call
 	userFunctionDecls += "inline auto " + cppName + "(" + paramsStr + ") -> Value;\n";
 
 	// the enclosing code (a class defined inside a function) keeps its analysis and scopes

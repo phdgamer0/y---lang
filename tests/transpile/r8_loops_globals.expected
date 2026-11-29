@@ -1,0 +1,43 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> r8_loops_globals.Y:31:13
+   |
+31 |    for x in 3..3 do: { print(x, "") }
+   |             ^
+   = help: an exclusive range with equal bounds is always empty; use 3...3 to include the value
+
+warning[W0042 negative-step-range]: this range is empty
+  --> r8_loops_globals.Y:35:13
+   |
+35 |    for x in 4..0 do: { print(x, "") }
+   |             ^
+   = help: a range counts upwards: 4 to 0 holds nothing; swap the bounds, or count down with range(4, 0, -1)
+
+warning[W0003 shadowed-builtin]: 'abs' hides the built-in of the same name
+  --> r8_loops_globals.Y:57:8
+   |
+57 |    let abs = define lambda function(v): { return 100 }
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'abs' reach this variable instead
+
+warning: r8_loops_globals.Y (3 warnings)
+1
+10
+20
+0 1 2 3 4 
+0 1 2 3 4 5 
+10 8 6 4 2 
+0.0 0.25 0.5 0.75 
+empty
+3 one
+empty 2
+45 0 55 3
+0 1 2 5 
+0 1 2 11 12 22 
+0.0 1.0 2.0 3.0 4.0 
+[0, 0]
+[1, 1]
+3 2
+3
+3
+Program finished successfully in X seconds with code 0
+rc=0

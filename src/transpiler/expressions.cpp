@@ -437,7 +437,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				}
 				specs += (i ? ", " : "") + std::string("__y_param(") + cppStr(p.name) + ", static_cast<CopyMode>(" + std::to_string((int)p.mode) + "), static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + (p.isConst ? "true" : "false") + ", " + (p.isVariadic ? "true" : "false") + ", " + (p.isKwargs ? "true" : "false") + ", " + dflt + ", " + cppStr(p.spec ? p.spec->str() : "") + ", " + std::to_string(i) + ")";
 			}
-			lambdaStr = "__y_func(" + cppStr(lamName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [current_env = " + lamEnv + "](const std::vector<Value>& _a, int, int) mutable -> Value {\n"; // y-- has no closures: a lambda sees its own parameters and the globals
+			lambdaStr = "__y_func(" + cppStr(lamName) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)lambda->returnType) + "), " + (lambda->returnsConst ? "true" : "false") + ", " + (lambda->returnsRef ? "true" : "false") + ", " + "false" /* a cached lambda memoizes below, in its body: the VM's table belongs to the lambda expression, every value made by it shares it */ + std::string(", ") + cppStr(lambda->returnSpec ? lambda->returnSpec->str() : "") + ", [__lam_env = " + lamEnv + "](const std::vector<Value>& _a, int, int) mutable -> Value {\n        std::shared_ptr<Env> current_env = __lam_env; // each call opens its Env on the lambda's base Env, not on the Env of the call that is running (a recursion would grow the chain)\n"; // y-- has no closures: a lambda sees its own parameters and the globals
 		}
 		// a `cached` lambda keeps its results per bound argument list (errors are not kept, a None result is)
 		const bool memoLambda = lambda->isCached && !lambda->returnsRef;
@@ -866,7 +866,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	case ExprType::GET: {
 		auto g = static_cast<GetExpr *>(e);
 		std::string op = newOp("OP_GET_PROPERTY", 1, g->name, "", e->line, e->col);
-		return "__y_get_prop(" + op + ", __y_val(" + transpileExpr(g->object) + "))";
+		return "__y_get_prop(" + op + ", __y_cv(" + transpileExpr(g->object) + "))"; // a local is read in place: the read is done before the call returns
 	}
 	case ExprType::OMIT_MARKER_EXPR:
 		return "Value::Omit()"; // an argument left out: the callee's default applies

@@ -31,6 +31,11 @@ inline Value __y_val(double v) { return Value::Float(v); }
 inline Value __y_val(bool v) { return Value::Bool(v); }
 inline Value __y_val(const std::string& v) { return Value::String(v); }
 inline Value __y_val(const char* v) { return Value::String(std::string(v)); }
+// like __y_val, but an lvalue Value is passed on as it is (for a callee that takes `const Value &` and finishes before the next operand is evaluated)
+template <class T> inline decltype(auto) __y_cv(T &&v) {
+    if constexpr (std::is_same_v<std::remove_cv_t<std::remove_reference_t<T>>, Value> && std::is_lvalue_reference_v<T>) return static_cast<const Value &>(v);
+    else return __y_val(std::forward<T>(v));
+}
 
 // --- Objects in operators ---
 // An object takes part in an operator through its dunder (__plus__, __less__, ...): the VM runs those, so every
@@ -268,6 +273,11 @@ inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) { re
 
 // --- Untyped locals kept as a C++ Value instead of in current_env (mirror Env::get / Env::assign) ---
 inline Value &__y_rd(Value &v) {
+    if (v.type == ValueType::REFERENCE)
+        if (Value *t = v.get_ptr_safe()) return *t;
+    return v;
+}
+inline const Value &__y_rd(const Value &v) {
     if (v.type == ValueType::REFERENCE)
         if (Value *t = v.get_ptr_safe()) return *t;
     return v;
@@ -518,6 +528,13 @@ inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char 
     return v;
 }
 // a plain parameter binds a shallow copy, a `$` parameter a deep one (a reference argument is read through first for `$`)
+// shallowCopy(v) of the core, without the call and the copy for a value that has no storage to copy
+inline Value __y_sc(Value &&v) {
+    switch (v.type) {
+    case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: case ValueType::STRING: case ValueType::INSTANCE: return shallowCopy(v); // (an object may define __copy__)
+    default: return std::move(v);
+    }
+}
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) { v.isConst = v.isLocked = false; return v; }
@@ -635,6 +652,7 @@ struct __YLoop {
     std::vector<Value> streams;
     std::vector<Value> v;
     unsigned refMask = 0, constMask = 0;
+    const RangeObject *rng = nullptr; // `for x in a..b`: one plain range, stepped here without the generic stream code
     __YLoop(const std::vector<Value> &cols, unsigned refs, unsigned consts = 0) : refMask(refs), constMask(consts) {
         for (size_t i = 0; i < cols.size(); i++) {
             if ((refs & (1u << i))) { // `for @v in d` is refused for a dict
@@ -644,6 +662,7 @@ struct __YLoop {
             }
             streams.push_back(toStream(cols[i]));
         }
+        if (streams.size() == 1 && streams[0].type == ValueType::RANGE && !refs && !consts) rng = static_cast<RangeObject *>(streams[0].ref.get());
     }
     // `for k, v in x`: a dict (keys, values; values as references with `@v`) or a sequence of pairs
     __YLoop(const Value &x0, unsigned refs, bool dictUnpack, unsigned consts = 0) : refMask(refs & 1u), constMask(consts) {
@@ -697,6 +716,13 @@ struct __YLoop {
     bool next(long long &i) {
         if (i < 0) i = 0; // `skip -n` past the start begins again at the first element
         v.clear();
+        if (rng) { // same arithmetic as the RANGE branch below; its items are scalars, which the copy at the end leaves as they are
+            double cur = rng->start + (rng->step * i);
+            bool in = rng->step > 0 ? (rng->endInclusive ? cur <= rng->end : cur < rng->end) : (rng->endInclusive ? cur >= rng->end : cur > rng->end);
+            if (!in) return false;
+            v.push_back(rng->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
+            return true;
+        }
         for (size_t k = 0; k < streams.size(); k++) {
             Value &s = streams[k];
             bool ref = refMask & (1u << k);
@@ -891,6 +917,7 @@ template <typename A, typename B> inline bool __y_neq(const A& a, const B& b) { 
 
 // --- Strict Equality Helpers ---
 inline bool __y_strict_eq(const Value& a, const Value& b) {
+    if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal == b.iVal;
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
     return a.strictEquals(b);
 }
@@ -1425,8 +1452,11 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
 inline void __y_set_index(const Value& base, long long idx, const Value& val) { __y_set_index(base, Value::Int(idx), val); }
 
 // --- Dynamic Function Invocation ---
-inline Value __y_call(Value callee, const std::vector<Value>& args) {
-    if (callee.type == ValueType::REFERENCE && callee.get_ptr_safe()) callee = *callee.get_ptr_safe();
+inline Value __y_call(const Value &callee0, const std::vector<Value>& args) {
+    Value deref;
+    const Value *cp = &callee0;
+    if (callee0.type == ValueType::REFERENCE && callee0.get_ptr_safe()) { deref = *callee0.get_ptr_safe(); cp = &deref; }
+    const Value &callee = *cp;
     if (callee.type == ValueType::NATIVE_FUNCTION) {
         auto* nf = static_cast<NativeFunctionObject*>(callee.ref.get());
         int pos_count = 0;
@@ -1658,6 +1688,13 @@ struct __YOp {
     int line, col;
     ClassObject **owner;        // class of the method the site is in; null outside a class
     bool built = false;
+    // per-site answer for the last class seen (like the VM's Chunk::attrCache): valid while cls, the calling class and g_classEpoch are the same
+    ClassObject *acCls = nullptr, *acCaller = nullptr;
+    uint64_t acEpoch = 0;
+    bool acOk = false;     // property read: access allowed; property write: plain field (no const / lock / type rule); invoke: acNm is usable
+    void *acNm = nullptr;  // invoke: the __YNative of the method
+    bool acHit(ClassObject *k, ClassObject *caller) const { return acCls == k && acCaller == caller && acEpoch == g_classEpoch; }
+    void acSet(ClassObject *k, ClassObject *caller, bool ok, void *nm = nullptr) { acCls = k; acCaller = caller; acEpoch = g_classEpoch; acOk = ok; acNm = nm; }
     Value fn;
     Chunk caller;
     __YOp(OpCode o, int n, const char *nm = nullptr, std::vector<uint8_t> im = {}, int l = 0, int c = 0, ClassObject **ow = nullptr, const char *sp = "")
@@ -1887,8 +1924,10 @@ inline Value __y_get_prop(__YOp &op, const Value &obj) {
     }
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_GET_PROPERTY && !(op.name[0] == '_' && op.name[1] == '_')) {
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
-        auto it = inst->fields.find(op.name);
-        if (it != inst->fields.end() && __y_field_ok(inst->klass, op.name, op.owner ? *op.owner : nullptr)) {
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (!op.acHit(inst->klass, caller)) op.acSet(inst->klass, caller, __y_field_ok(inst->klass, op.name, caller));
+        auto it = op.acOk ? inst->fields.find(op.name) : inst->fields.end();
+        if (it != inst->fields.end()) {
             Value r = it->second;
             if (obj.isConst) r.isConst = true; // a property of a const object is const
             return r;
@@ -1904,22 +1943,73 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
     if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && !(op.imm[0] & 28) && op.spec.empty() &&
         val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) { // a plain assignment `o.f = v`
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
-        auto it = inst->fields.find(op.name);
-        if (it != inst->fields.end() && !it->second.isLocked && !(inst->klass->isErrorClass && (op.name == "code" || op.name == "line" || op.name == "col")) &&
-            __y_field_ok(inst->klass, op.name, op.owner ? *op.owner : nullptr)) {
-            bool plain = true;
-            for (auto *c : inst->klass->mro)
-            {
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (!op.acHit(inst->klass, caller)) {
+            bool plain = !(inst->klass->isErrorClass && (op.name == "code" || op.name == "line" || op.name == "col")) && __y_field_ok(inst->klass, op.name, caller);
+            for (auto *c : inst->klass->mro) {
                 auto ff = c->fieldFlags.find(op.name);
                 if ((ff != c->fieldFlags.end() && ff->second) || c->fieldSpecs.count(op.name)) { plain = false; break; } // const / typed / declared-type fields: the VM checks
             }
-            if (plain) {
+            op.acSet(inst->klass, caller, plain);
+        }
+        if (op.acOk) {
+            auto it = inst->fields.find(op.name);
+            if (it != inst->fields.end() && !it->second.isLocked) {
                 it->second = val;
                 return val;
             }
         }
     }
     return op(obj, val);
+}
+// the exact-fit method call of a plain instance (see __y_invoke); false: take the general path (nothing was changed)
+inline bool __y_invoke_fast(__YOp &op, Value &obj, const Value *args, size_t n, Value &out) {
+    if (obj.type != ValueType::INSTANCE || op.op != OpCode::OP_INVOKE || n > 255) return false;
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (!op.acHit(inst->klass, caller)) { // which method this class gives the site, and whether a call may skip the VM's binder
+            __YNative *hit = nullptr;
+            for (auto *anc : inst->klass->mro) {
+                auto mi = anc->methods.find(op.name);
+                if (mi == anc->methods.end()) continue;
+                if (!__y_member_ok(mi->second.access, anc, caller) || mi->second.func.type != ValueType::FUNCTION) break;
+                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
+                if (!nm || nm->isCached || nm->returnType != ValueType::NOTYPE || nm->returnSpec || nm->returnsConst) break;
+                hit = nm;
+                break;
+            }
+            op.acSet(inst->klass, caller, hit != nullptr, hit);
+        }
+        if (op.acOk && !inst->fields.count(op.name)) { // (a field of that name hides the method)
+            auto *nm = static_cast<__YNative *>(op.acNm);
+            if (nm->params.size() == n + 2) {
+                bool fits = true;
+                for (size_t i = 0; i < n && fits; i++) {
+                    const ParamSpec &p = nm->params[i + 2];
+                    const Value &a = args[i];
+                    fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
+                }
+                if (fits) {
+                    std::vector<Value> full; // self, obj, then the arguments (the binder's work for a parameter that fits as it is)
+                    full.reserve(n + 2);
+                    Value klassVal = __y_class_value(inst->klass);
+                    full.push_back(std::move(obj)); // (obj is the call's own copy of the receiver; `inst` stays alive in full[0])
+                    full.push_back(std::move(klassVal));
+                    for (size_t i = 0; i < n; i++) {
+                        Value a = args[i];
+                        if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                        const ParamSpec &p = nm->params[i + 2];
+                        if (p.isConst) a.isConst = true;
+                        if (p.type != ValueType::NOTYPE) a.isLocked = true; // a typed parameter is locked to its type
+                        full.push_back(std::move(a));
+                    }
+                    out = nm->body(full, 0, 0);
+                    if (out.type == ValueType::NOTYPE) out = Value::None();
+                    return true;
+                }
+            }
+        }
+    return false;
 }
 // obj.name(args): objects, classes and super() go to the VM's OP_INVOKE; everything else keeps the built-in method path
 inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
@@ -1943,36 +2033,7 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
         return __y_method_call(op.name, obj, std::move(args));
     }
     if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
-    if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // an ordinary call of a method that takes exactly these arguments
-        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
-        ClassObject *caller = op.owner ? *op.owner : nullptr;
-        if (!inst->fields.count(op.name))
-            for (auto *anc : inst->klass->mro) {
-                auto mi = anc->methods.find(op.name);
-                if (mi == anc->methods.end()) continue;
-                if (!__y_member_ok(mi->second.access, anc, caller) || mi->second.func.type != ValueType::FUNCTION) break;
-                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
-                if (!nm || nm->isCached || nm->returnType != ValueType::NOTYPE || nm->returnSpec || nm->returnsConst || nm->params.size() != args.size() + 2) break;
-                bool fits = true;
-                for (size_t i = 0; i < args.size() && fits; i++) {
-                    const ParamSpec &p = nm->params[i + 2];
-                    const Value &a = args[i];
-                    fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
-                }
-                if (!fits) break;
-                for (size_t i = 0; i < args.size(); i++) { // the binder's work for a parameter that fits as it is
-                    Value &a = args[i];
-                    if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
-                    const ParamSpec &p = nm->params[i + 2];
-                    if (p.isConst) a.isConst = true;
-                    if (p.type != ValueType::NOTYPE) a.isLocked = true; // a typed parameter is locked to its type
-                }
-                args.insert(args.begin(), {obj, __y_class_value(inst->klass)}); // self, obj, then the arguments
-                Value r = nm->body(args, 0, 0);
-                if (r.type == ValueType::NOTYPE) r = Value::None();
-                return r;
-            }
-    }
+    { Value out; if (__y_invoke_fast(op, obj, args.data(), args.size(), out)) return out; }
     if (obj.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) { // a method with defaults, keywords, typed parameters...: the VM binds, the body runs here
         auto *inst = static_cast<InstanceObject *>(obj.ref.get());
         if (!inst->fields.count(op.name))
@@ -1985,6 +2046,12 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
             }
     }
     return op(obj, Value::List(std::move(args)));
+}
+// the emitted form `obj.m(a, b)`: no argument vector unless the general path needs one
+inline Value __y_invoke(__YOp &op, Value obj, std::initializer_list<Value> il) {
+    Value out;
+    if (__y_invoke_fast(op, obj, il.begin(), il.size(), out)) return out;
+    return __y_invoke(op, std::move(obj), std::vector<Value>(il));
 }
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
