@@ -130,7 +130,7 @@ program had at start (a program that rebinds `abs` to code that writes the list 
 lambda, nested function, `for x in l`, `++`, `+=`, slice, default argument, another argument that runs code, `abs` rebound to code that writes the list); with the check
 in `__y_shallow_ro` removed, that test fails.
 
-Result (best of 3 runs of `scripts/transpile_bench.sh`, and 15 runs of the binary): n_queens native 0.227 s -> 0.219 s (3.5%). The expected 8% was not there: a copy of a list of up to nine
+Result (best of 3 runs of `scripts/transpile_bench.sh`, and 15 runs of the binary, measured before the last depth change, which does not touch this path): n_queens native 0.227 s -> 0.219 s (3.5%). The expected 8% was not there: a copy of a list of up to nine
 elements is cheaper than estimated. Kept, since it is measurable and consistent and the corpus is unchanged.
 
 ## Benchmarks (native -O3 s, best of 3 runs of `scripts/transpile_bench.sh`; before = f4da40c)
@@ -138,17 +138,17 @@ elements is cheaper than estimated. Kept, since it is measurable and consistent 
 | program | VM s | native before | native after |
 |---|---:|---:|---:|
 | comprehension | 0.06 | 0.06 | 0.07 (25 runs of the binary: 0.0595 / 0.0616 min, 0.0632 / 0.0634 median: noise) |
-| dict_insert_lookup | 0.38 | 0.19 | 0.18 |
-| fib_typed | 1.27 | 0.11 | 0.09 |
+| dict_insert_lookup | 0.37 | 0.19 | 0.18 |
+| fib_typed | 1.29 | 0.11 | 0.11 |
 | fib_untyped | 0.30 | 0.11 | 0.11 |
 | float_loop | 0.21 | 0.01 | 0.01 |
 | list_build_sum | 0.32 | 0.10 | 0.10 |
 | loop_sum_untyped | 0.27 | 0.08 | 0.07 |
-| loop_sum | 0.86 | 0.03 | 0.03 |
-| method_calls | 0.21 | 0.10 | 0.09 |
-| nested_loops | 0.42 | 0.14 | 0.14 |
+| loop_sum | 0.88 | 0.03 | 0.03 |
+| method_calls | 0.21 | 0.10 | 0.10 |
+| nested_loops | 0.41 | 0.14 | 0.14 |
 | n_queens | 0.32 | 0.23 | 0.22 |
-| prime_sieve | 0.45 | 0.23 | 0.22 |
+| prime_sieve | 0.45 | 0.23 | 0.23 |
 | string_build | 0.06 | 0.04 | 0.03 |
 | while_loop | 0.92 | 0.02 | 0.02 |
 
@@ -166,3 +166,8 @@ RecursionError message of a call at `L+1` (`.expected` from the VM; the native b
 - Only Linux, GCC. Timings with other load on the machine (two foreign processes were running at 100%).
 - The capture mechanism assumes the first call of the target cell inside the instruction's run is the intended one (a field initialiser that constructs the same class would be captured wrongly; not met).
 - Windows build of `__y_call_main` and the 1 GB thread.
+
+## Final runs
+
+`tests/run.sh`: 217 passed, 0 failed. Corpus (`example programs` and the book `ch*`, -O0): pass 3,745, runtime_diff 0, by_nature 5 (`ch13/h1`, `ch13/system_args`, `ch13/random_range`, `ch13/u1`, `ch14/depth4`),
+all error classes 0, vm_skip 90. `tests`: pass 297 (285 and the 12 round 9 tests), vm_skip 1. `ch08/limit` 19,996 / 19,996, `ch14/depth3` 19,997 / 19,997, `r6_depth_via_value`, `r7_depth_*`, `r8_lambda_deep` pass.
