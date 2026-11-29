@@ -1,0 +1,20 @@
+warning[W0001 unused-variable]: 'r' is never read
+ --> hunt_vm_lint_unused_stored.Y:4:8
+  |
+4 |    let r = x
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'plain' is never read
+ --> hunt_vm_lint_unused_stored.Y:6:8
+  |
+6 |    let plain = x
+  |        ^^^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_plain`
+6 ~    let _plain = x
+
+warning: hunt_vm_lint_unused_stored.Y (2 warnings)
+1
+Program finished successfully in X seconds with code 0
+rc=0

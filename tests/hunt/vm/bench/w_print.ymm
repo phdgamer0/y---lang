@@ -1,0 +1,4 @@
+~ output: 300k println
+define function main(): {
+   for i in 0..300000 do: { println(i, "line", 1.5) }
+}

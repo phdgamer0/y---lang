@@ -1,0 +1,6 @@
+~ expected: a syntax error at line 4 that says `const` cannot start a statement (write `let const k = 3`); actual: "Expected expression after ')'" pointing at the end of line 3, which is correct code
+define function main(): {
+   println(1)
+   const let k = 3
+   println(k)
+}

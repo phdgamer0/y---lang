@@ -1,0 +1,10 @@
+~ expected: the same output from source and from .ymc/.yb; actual: source prints "NoType", compiled prints "Reference". The call leak() has constant arguments: from source it is run at compile time and its result becomes a constant; `-c` does not do that. (The same cause makes a recursion probe reach 19,997 frames from source and 19,996 compiled: the folded call runs in a VM with one frame fewer.)
+define function leak() -> list(): {
+   let a = 1
+   let refs = [@a]
+   return refs
+}
+define function main(): {
+   let r = leak()
+   println(typeof(r[0]))
+}

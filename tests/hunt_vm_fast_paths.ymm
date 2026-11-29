@@ -1,0 +1,98 @@
+~ the VM's own append and list-store paths against the cases that must take the general path (const, typed, references, strings, bad indexes)
+define class Probe: {
+   #public:
+      define function __construct__(): { let self.items = [] }
+      define function append(v): {
+         self.items.append(v * 2)
+         return "own append"
+      }
+   #private:
+   #protected:
+}
+let xs = [1]
+let const cs = [1]
+let ts: list[int] = [1]
+let ys = [1, 2, 3]
+let tup = (1, [2])
+define function tryit(name, f): {
+   try: { println(name, f()) } catch Error as e do: { println(name, "->", e.message) }
+}
+define function main(): {
+   println(xs.append(2), xs.append("s").append(None), length(xs))
+   xs.append(xs)
+   println(length(xs), xs[4] === xs)
+   tryit("const list", define lambda function(): { return cs.append(2) })
+   tryit("typed ok", define lambda function(): { return ts.append(2) })
+   tryit("typed bad", define lambda function(): { return ts.append("s") })
+   let s = "ab"
+   println(s.append("c"), s)
+   let r = @xs
+   r.append(7)
+   println(length(xs))
+   tryit("no arg", define lambda function(): { return xs.append() })
+   tryit("two args", define lambda function(): { return xs.append(1, 2) })
+   tryit("on int", define lambda function(): { return (5).append(1) })
+   tryit("on tuple", define lambda function(): { return (1, 2).append(1) })
+   let p = Probe()
+   println(p.append(4), p.items)
+   let t = [3]
+   let held = [t]
+   held.append(t)
+   t.append(4)
+   println(held)
+   let n = 5
+   let rn = @n
+   let refs = []
+   refs.append(@n)
+   refs.append(rn)
+   n = 6
+   println(refs)
+
+   ys[0] = 10
+   ys[-1] = 30
+   ys[1] = 20
+   println(ys)
+   tryit("index 3", define lambda function(): { ys[3] = 1 })
+   tryit("index -4", define lambda function(): { ys[-4] = 1 })
+   tryit("float index", define lambda function(): { ys[1.0] = 1 })
+   tryit("string index", define lambda function(): { ys["a"] = 1 })
+   tryit("bool index", define lambda function(): { ys[true] = 1 })
+   tryit("big index", define lambda function(): { ys[2 ** 70] = 1 })
+   tryit("const store", define lambda function(): { cs[0] = 5 })
+   tryit("typed store ok", define lambda function(): {
+      ts[0] = 9
+      return ts
+   })
+   tryit("typed store bad", define lambda function(): { ts[0] = "s" })
+   let fl: list[float] = [1.5]
+   fl[0] = 2
+   fl.append(3)
+   println(fl)
+   let m = 1
+   ys[0] = @m
+   m = 2
+   println(ys[0])
+   ys[1] = ys
+   println(ys[1] === ys)
+   let nested = [[1, 2], [3]]
+   nested[0][1] = "x"
+   nested[1] = nested[0]
+   nested[1][0] = "y"
+   println(nested)
+   tryit("tuple store", define lambda function(): { tup[0] = 5 })
+   println(tup)
+   let str = "abc"
+   str[1] = "X"
+   println(str)
+   let d = {1: [0]}
+   d[1][0] = 5
+   println(d)
+   let e0 = @ys[2]
+   ys[2] = 77
+   println(e0)
+   let big = 9223372036854775807
+   let nums = [0]
+   nums[0] = big
+   nums[0] = nums[0] + 1
+   println(nums)
+}

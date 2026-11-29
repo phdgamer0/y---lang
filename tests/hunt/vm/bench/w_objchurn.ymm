@@ -1,0 +1,19 @@
+~ objects created and dropped in a loop
+define class P: {
+   #public:
+      define function __construct__(x, y): {
+         let self.x = x
+         let self.y = y
+      }
+      define function sum(): { return self.x + self.y }
+   #private:
+   #protected:
+}
+define function main(): {
+   let t = 0
+   for i in 0..600000 do: {
+      let p = P(i, 1)
+      t += p.sum()
+   }
+   println(t)
+}

@@ -97,7 +97,13 @@ struct QRes {
 		bool b;
 	};
 };
-static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
+// forced: it sits on the path of every fused arithmetic/compare instruction, and the compiler left it as a call
+#if defined(__GNUC__) || defined(__clang__)
+#define YLANG_FORCE_INLINE __attribute__((always_inline))
+#else
+#define YLANG_FORCE_INLINE
+#endif
+YLANG_FORCE_INLINE static inline bool quickBin(uint8_t op, const Value &a, const Value &b, QRes &r) {
 	if (a.type == ValueType::INT && b.type == ValueType::INT) {
 		const long long x = a.iVal, y = b.iVal;
 		long long res;
@@ -350,7 +356,7 @@ void VM::run(Chunk &chunk) {
 		currentChunk = frame->function ? frame->function->chunk : &chunk;
 	};
 	// positional call of a plain function: bind the arguments where they lie on the stack and enter it (false: nothing done, take the general path)
-	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) -> bool {
+	auto inlineCall = [&](FunctionObject *fn, int argCount, uint8_t *retIp) YLANG_FORCE_INLINE -> bool {
 		if (fn->plainCall < 0) {
 			fn->plainCall = 1;
 			for (const ParamSpec &p : fn->params)
@@ -609,7 +615,9 @@ void VM::run(Chunk &chunk) {
 				.help("define " + string(op) + " (or __r_" + string(op.substr(2)) + " for the right-hand side) in class '" + static_cast<InstanceObject *>(obj.ref.get())->klass->name + "'");
 		}
 	};
-	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, int line, int col) -> bool {
+	// (line/col are passed as they are, LazyPos or int: turning a LazyPos into a number reads the chunk's line table, which
+	// every generic operator did before it even knew whether an object was involved)
+	auto invokeBinaryDunder = [&](const Value &a, const Value &b, const auto &leftOp, const auto &rightOp, const auto &line, const auto &col) -> bool {
 		if (a.type != ValueType::INSTANCE && b.type != ValueType::INSTANCE)
 			return false;
 		if (binaryDunderSlow(a, b, leftOp, rightOp, line, col))
@@ -685,7 +693,7 @@ void VM::run(Chunk &chunk) {
 		}
 		return false;
 	};
-	auto invokeUnaryDunder = [&](const Value &a, const auto &opName, int line, int col) -> bool {
+	auto invokeUnaryDunder = [&](const Value &a, const auto &opName, const auto &line, const auto &col) -> bool {
 		if (a.type != ValueType::INSTANCE)
 			return false;
 		return unaryDunderSlow(a, opName, line, col);
@@ -731,11 +739,9 @@ void VM::run(Chunk &chunk) {
 			}
 			if (slotVal.ref && slotVal.ref->type == ValueType::REFERENCE)
 				static_cast<RefObject *>(slotVal.ref.get())->checkStore(newVal, line, col);
-			bool wasConst = target->isConst;
-			bool wasLocked = target->isLocked;
+			newVal.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+			newVal.isLocked = target->isLocked;
 			*target = newVal;
-			target->isConst = wasConst;
-			target->isLocked = wasLocked;
 		} else {
 			if (slotVal.isConst)
 				throw ConstError("Cannot assign to const variable",
@@ -764,7 +770,6 @@ void VM::run(Chunk &chunk) {
 		loop_start:
 			if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {  // GC only in the outermost VM: nested VMs (native callbacks) hold unrooted temporaries
 				gc_collect();
-				gc_alloc_count = 0;
 			}
 			currentChunk = frame->function ? frame->function->chunk : &chunk;
 			RUN_DEBUGGER();
@@ -1346,8 +1351,9 @@ void VM::run(Chunk &chunk) {
 								// the Error constructor insists on an int code; keep code/line/col ints afterwards too
 								if (old != instance->fields.end() && old->second.type == ValueType::INT && val.type != ValueType::INT && (name == "code" || name == "line" || name == "col") && classIsA(instance->klass, "Error"))
 									throw TypeError("an error's " + name + " must be an int, got " + valueToString(val), line, col);
-								if ((accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
-									val.isLocked = true; // `a.x := v` locks this field's type; a plain store keeps the lock
+								// `a.x := v` locks this field's type; a plain store keeps the field's lock (never the lock of the variable the value came from)
+								if (val.type != ValueType::REFERENCE || (accessByte & 8) || (old != instance->fields.end() && old->second.isLocked))
+									val.isLocked = (accessByte & 8) || (old != instance->fields.end() && old->second.isLocked);
 							}
 							if (val.type == ValueType::REFERENCE)
 								checkRefLoop(val, &instance->fields[name], line, col);
@@ -1534,7 +1540,6 @@ void VM::run(Chunk &chunk) {
 				OP(OP_CALL) : {
 					if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 						gc_collect();
-						gc_alloc_count = 0;
 					}
 					{
 						if (frames.size() >= 20000) // call depth, not slot count; the check below only guards the fixed value stack
@@ -2114,10 +2119,9 @@ void VM::run(Chunk &chunk) {
 								target = target->get_ptr_safe();
 							if (target->isLocked && r.type != target->type)
 								throw TypeError("Cannot change type of locked variable", line, col);
-							bool c = target->isConst, l = target->isLocked;
+							r.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							r.isLocked = target->isLocked;
 							*target = r;
-							target->isConst = c;
-							target->isLocked = l;
 							ip += 2;
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
@@ -2130,10 +2134,9 @@ void VM::run(Chunk &chunk) {
 								throw TypeError(r.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(target->type) + ", got " + typeSpecName(r.type), line, col);
 							if (r.type != target->type && stack[idx].type == ValueType::REFERENCE && stack[idx].ref) // `for @v in typed_list`, `let r = @xs[0]`: the element type applies
 								static_cast<RefObject *>(stack[idx].ref.get())->checkStore(r, line, col);
-							bool c = target->isConst, l = target->isLocked;
+							r.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							r.isLocked = target->isLocked;
 							*target = r;
-							target->isConst = c;
-							target->isLocked = l;
 							ip += 2;
 						}
 					}
@@ -3255,7 +3258,6 @@ void VM::run(Chunk &chunk) {
 						ip -= offset;
 						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
-							gc_alloc_count = 0;
 						}
 					}
 					DISPATCH();
@@ -3503,11 +3505,9 @@ void VM::run(Chunk &chunk) {
 										"' via reference",
 									line, col);
 							}
-							bool wasConst = target->isConst;
-							bool wasLocked = target->isLocked;
+							val.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							val.isLocked = target->isLocked;
 							*target = val;
-							target->isConst = wasConst;
-							target->isLocked = wasLocked;
 						} else {
 							if (v.isConst)
 								throw ConstError(
@@ -3961,11 +3961,15 @@ void VM::run(Chunk &chunk) {
 						Value v = pop();
 						// nothing else holds a brand-new object (`let a = Box(1)`): there is nothing to copy
 						if (v.type == ValueType::INSTANCE && v.ref.use_count() == 1) {
+							v.isLocked = false;
 							stack.push_back(std::move(v)); // (no DISPATCH() here: a computed goto out of this block would skip v's destructor and leak the object)
 						} else if (!invokeUnaryDunder(v, "__copy__", line, col)) {
 							if (v.type == ValueType::INSTANCE ||
 								 v.type == ValueType::CLASS ||
 								 v.type == ValueType::REFERENCE) {
+								// the type lock belongs to the variable the object was read from, not to the object (const does: a const object stays const)
+								if (v.type != ValueType::REFERENCE)
+									v.isLocked = false;
 								stack.push_back(v);
 							} else {
 								Value res = shallowCopy(v);
@@ -4028,6 +4032,25 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_SET_INDEX) : {
+					{ // list[int] = value, index in range: store in place. Only when nothing the general path checks can fire:
+					  // the list is not const and has no declared element type, the value is not a reference.
+						const size_t n = stack.size();
+						if (n >= 3) {
+							Value &fb = stack[n - 3];
+							const Value &fi = stack[n - 2];
+							const Value &fv = stack[n - 1];
+							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE) {
+								auto *fl = static_cast<ListObject *>(fb.ref.get());
+								long long k = fi.iVal < 0 ? fi.iVal + (long long)fl->elements.size() : fi.iVal;
+								if (!fl->elemSpec && k >= 0 && k < (long long)fl->elements.size()) {
+									fl->elements[k] = fv;
+									stack[n - 3] = std::move(stack[n - 1]); // the stored value is the result
+									stack.resize(n - 2);
+									DISPATCH();
+								}
+							}
+						}
+					}
 					{
 						Value val = pop();
 						Value index = pop();
@@ -4421,6 +4444,16 @@ void VM::run(Chunk &chunk) {
 							}
 						}
 
+						// `xs.append(v)` on a list that is not const: exactly what Resolve_methods does for it (element type check,
+						// push, the list is the result), without the mock AST node. Anything else (const list, string, reference)
+						// takes the general path below, so its errors and messages are unchanged.
+						if (!shouldDispatch && argCount == 1 && receiver.type == ValueType::LIST && !receiver.isConst && methodName == "append") {
+							checkElementWrite(receiver, stack.back(), line, col);
+							static_cast<ListObject *>(receiver.ref.get())->elements.push_back(stack.back());
+							stack.pop_back(); // the receiver stays on the stack: append() gives the list back
+							shouldDispatch = true;
+						}
+
 						if (!shouldDispatch) {
 							// Fallback: Dummy AST execution
 							vector<ValueExpr *> dummyArgs(argCount);
@@ -4586,10 +4619,9 @@ void VM::run(Chunk &chunk) {
 							}
 							if (t->isLocked && v.type != t->type)
 								throw TypeError(v.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(t->type) + ", got " + typeSpecName(v.type), line, col);
-							bool c = t->isConst, l = t->isLocked;
+							v.isConst = t->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							v.isLocked = t->isLocked;
 							*t = v;
-							t->isConst = c;
-							t->isLocked = l;
 						}
 						stackLife->kill(stack.size() - 1);
 						stack.pop_back();
@@ -5112,7 +5144,6 @@ void VM::run(Chunk &chunk) {
 						ip -= offset;
 						if (gc_alloc_count > 50000 && activeVMs.size() == 1 && !isCTLE) {
 							gc_collect();
-							gc_alloc_count = 0;
 						}
 					}
 					DISPATCH();

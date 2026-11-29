@@ -1,0 +1,10 @@
+~ float to text: string() of 200,000 floats with many digits
+define function main(): {
+   let n = 0
+   let x = 0.1
+   for i in 0..200000 do: {
+      x = x * 1.0000001 + 0.3333333
+      n += length(string(x))
+   }
+   println(n)
+}

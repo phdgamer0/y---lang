@@ -1,0 +1,11 @@
+~ comprehension pipelines
+define function main(): {
+   let t = 0
+   for r in 0..20 do: {
+      let xs = [i * 3 for i in 0..50000]
+      let ys = [x + 1 for x in xs if x % 2 === 0]
+      let zs = [y * y for y in ys]
+      t += length(zs) + zs[-1] % 7
+   }
+   println(t)
+}

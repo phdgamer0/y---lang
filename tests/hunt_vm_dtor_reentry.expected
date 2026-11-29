@@ -1,0 +1,17 @@
+global reassigned: ["global holds 5"]
+element reassigned: ["slot holds 7, length 1"]
+field reassigned: ["field holds 5"]
+clear, destructors append: 300
+pop: 101
+delete element: 102
+element store: 103 0
+list replaced: 101
+dict clear: 100
+dict store: 101
+dict delete: 101
+clear inside clear: []
+clear inside pop: []
+dict clear inside clear: {:}
+clear inside element store: []
+Program finished successfully in X seconds with code 0
+rc=0

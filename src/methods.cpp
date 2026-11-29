@@ -1474,8 +1474,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				for (int i = 0; i < count; i++)
 					elems.push_back(deepCopy(val));
 			} else
-				for (auto &el : elems)
-					el = deepCopy(val);
+				for (size_t i = 0; i < elems.size(); i++) { // by index: a __clone__ or __destruct__ met here is user code and may change the list
+					Value fresh = deepCopy(val);
+					if (i < elems.size())
+						elems[i] = std::move(fresh);
+				}
 			return target;
 		}
 		if (m->method == "MaxHeapify") {
@@ -1606,7 +1609,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (!m->args.empty())
 				error("clear() takes no arguments", "ArgumentError");
-			setObj->elements.clear();
+			{ // emptied first, freed after: a __destruct__ of an element is user code and may use this set
+				auto dying = std::move(setObj->elements);
+				setObj->elements.clear();
+			}
 			return target;
 		}
 		//--- OPERATIONS ---
@@ -1889,8 +1895,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "clear") {
 			checkConst();
-			d->items.clear();
-			++d->gen;
+			{ // emptied first, freed after: a __destruct__ of a value is user code and may use this dict
+				auto dying = std::move(d->items);
+				d->items.clear();
+				++d->gen;
+			}
 			return target;
 		}
 		if (m->method == "update") {

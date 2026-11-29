@@ -1,0 +1,5 @@
+~ cosmetic. expected: 7.120236347223045e-307 (16 digits are enough to read the value back); actual: 7.1202363472230444e-307. About 15 of a million random doubles print one digit more than needed: the digit search tries what printf rounds to at each length, and at 16 digits printf can round to a neighbour that does not read back while another 16-digit text does.
+define function main(): {
+   let x = 7.120236347223045e-307
+   println(x)
+}

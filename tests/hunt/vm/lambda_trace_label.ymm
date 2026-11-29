@@ -1,0 +1,14 @@
+~ expected: the frame of the lambda is called "<lambda>" in the call list; actual: "<top level> at ...:11:14" (and an error raised inside a lambda has no "in <lambda>" after its position)
+define function g(x): {
+   return x.missing
+}
+define function h(x): {
+   return g(x)
+}
+define function main(): {
+   let l = [1, 2, 3]
+   let r = l.map(define lambda function(v): {
+      return h(v)
+   })
+   println(r)
+}

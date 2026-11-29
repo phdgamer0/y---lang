@@ -1,0 +1,13 @@
+~ BigInt arithmetic
+define function main(): {
+   let a = 1
+   let b = 1
+   for i in 0..60000 do: {
+      let c = a + b
+      a = b
+      b = c
+   }
+   let f = 1
+   for i in 1..4000 do: { f = f * i }
+   println(length(string(b)), length(string(f)), f % 1000003)
+}

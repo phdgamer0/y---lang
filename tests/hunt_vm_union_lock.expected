@@ -1,0 +1,19 @@
+param into union: None 5 None
+local: None
+field: None
+list length: 3 0
+copy of a := variable is not locked: 3
+two classes, subclass: 5 7 9 None
+list elements: None 4 3
+Type mismatch for 'n': expected Node|None(), got int()
+Type mismatch for field 'next': expected Node|None(), got int()
+Type mismatch for field 'next': expected Node|None(), got Other
+Type mismatch for 'u': expected Node|Other, got None()
+Cannot put int() into list()[Node|None()]
+Type mismatch for 'n': expected Node, got Other
+Type mismatch for 'p': expected Node, got Other
+Cannot change type of locked variable: it holds object(), got None
+Cannot change type of locked variable: it holds object(), got int()
+Cannot change property 'v' of a const object
+Program finished successfully in X seconds with code 0
+rc=0

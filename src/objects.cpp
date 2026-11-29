@@ -87,8 +87,11 @@ Value deepCopy(const Value &v) {
 	std::unordered_map<const HeapObject *, Value> memo;
 	return deepCopyImpl(v, memo);
 }
-static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *, Value> &memo) {
+static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject *, Value> &memo) {
 	NestGuard nestGuard;
+	// a __clone__ met on the way is user code: it may change or empty the containers being copied. So this copy keeps
+	// the object alive, lists are walked by index and sets, dicts and fields from a snapshot (never by a live iterator)
+	const Value v = src;
 	auto deepCopy = [&](const Value &x) { return deepCopyImpl(x, memo); };
 	// a `$` copy is fully mutable: what it holds in a tuple/list/dict is not const just because the original was
 	auto element = [&](const Value &x) {
@@ -136,7 +139,8 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		out = v;
 		out.ref = fresh;
 		memo[old] = out;
-		for (const auto &kv : old->fields)
+		std::vector<std::pair<string, Value>> snap(old->fields.begin(), old->fields.end());
+		for (const auto &kv : snap)
 			fresh->fields[kv.first] = deepCopy(kv.second);
 		break;
 	}
@@ -151,8 +155,10 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		out = Value::List(std::vector<Value>{});
 		memo[oldList] = out; // registered before the elements are copied: `l.append(l)` copies to a cycle
 		auto *fresh = static_cast<ListObject *>(out.ref.get());
-		for (const auto &el : oldList->elements)
+		for (size_t i = 0; i < oldList->elements.size(); i++) {
+			Value el = oldList->elements[i];
 			fresh->elements.push_back(element(el));
+		}
 		break;
 	}
 	case ValueType::BIGINT: {
@@ -163,7 +169,8 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 	case ValueType::SET: {
 		auto *oldSet = static_cast<SetObject *>(v.ref.get());
 		std::unordered_set<Value, ValueHash, ValueEqual> copied;
-		for (const auto &el : oldSet->elements)
+		std::vector<Value> snap(oldSet->elements.begin(), oldSet->elements.end());
+		for (const auto &el : snap)
 			copied.insert(deepCopy(el));
 		out = Value::Set(copied);
 		break;
@@ -176,7 +183,8 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		out = Value::Dict({}, v.ref->typeLocked);
 		memo[oldDict] = out; // a dict holding itself copies to a cycle
 		auto *fresh = static_cast<DictObject *>(out.ref.get());
-		for (const auto &[key, val] : oldDict->items)
+		std::vector<std::pair<Value, Value>> snap(oldDict->items.begin(), oldDict->items.end());
+		for (const auto &[key, val] : snap)
 			fresh->items[deepCopy(key)] = element(val);
 		break;
 	}
@@ -184,8 +192,10 @@ static Value deepCopyImpl(const Value &v, std::unordered_map<const HeapObject *,
 		auto *vec = static_cast<VectorObject *>(v.ref.get());
 		std::vector<Value> copied;
 		copied.reserve(vec->elements.size());
-		for (const auto &el : vec->elements)
+		for (size_t i = 0; i < vec->elements.size(); i++) {
+			Value el = vec->elements[i];
 			copied.push_back(deepCopy(el));
+		}
 		out = Value::Vector(copied);
 		break;
 	}
@@ -210,8 +220,9 @@ Value applyCopy(const Value &v, CopyMode mode) {
 }
 
 
-void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect) {
+void printValue(const Value &shown, std::unordered_set<const HeapObject *> &seen, bool quoteStrings, Inspector *inspect) {
 	NestGuard nestGuard;
+	const Value v = shown; // a copy keeps the object alive: an element's __to_string__ is user code and may empty the container that holds `shown`
 	bool isContainer =
 		(v.type == ValueType::LIST || v.type == ValueType::SET ||
 			v.type == ValueType::VECTOR || v.type == ValueType::DICT);
@@ -275,12 +286,12 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 			break;
 		}
 		std::cout << "{";
-		size_t i = 0;
-		for (const auto &key : s->elements) {
-			printValue(key, seen, true, inspect);
-			if (i + 1 < s->elements.size())
+		// a copy: an element's __to_string__ is user code and may change the set, which would invalidate the iteration
+		std::vector<Value> snap(s->elements.begin(), s->elements.end());
+		for (size_t i = 0; i < snap.size(); i++) {
+			printValue(snap[i], seen, true, inspect);
+			if (i + 1 < snap.size())
 				std::cout << ", ";
-			i++;
 		}
 		std::cout << "}";
 		break;
@@ -310,14 +321,14 @@ void printValue(const Value &v, std::unordered_set<const HeapObject *> &seen, bo
 			break;
 		}
 		std::cout << "{";
-		size_t i = 0;
-		for (const auto &[key, val] : dict->items) {
-			printValue(key, seen, true, inspect);
+		// a copy: __to_string__ of a key or value is user code and may change the dict, which would invalidate the iteration
+		std::vector<std::pair<Value, Value>> snap(dict->items.begin(), dict->items.end());
+		for (size_t i = 0; i < snap.size(); i++) {
+			printValue(snap[i].first, seen, true, inspect);
 			std::cout << " : ";
-			printValue(val, seen, true, inspect);
-			if (i + 1 < dict->items.size())
+			printValue(snap[i].second, seen, true, inspect);
+			if (i + 1 < snap.size())
 				std::cout << ", ";
-			i++;
 		}
 		std::cout << "}";
 		break;
@@ -1345,8 +1356,9 @@ static std::string nestedToString(const Value &v, int line, int col) {
 	return valueToString(v, line, col);
 }
 
-std::string valueToString(const Value &v, int line, int col) {
+std::string valueToString(const Value &shown, int line, int col) {
 	NestGuard nestGuard;
+	const Value v = shown; // a copy keeps the object alive while user __to_string__ code runs (it may empty the container that holds `shown`)
 	// a container that contains itself prints "<self>" (as println does) instead of recursing forever
 	static thread_local std::unordered_set<const HeapObject *> active;
 	const HeapObject *activeKey = nullptr;
@@ -1398,12 +1410,11 @@ std::string valueToString(const Value &v, int line, int col) {
 		if (s->elements.empty())
 			return "{,}";
 		string str = "{";
-		size_t i = 0;
-		for (const auto &key : s->elements) {
-			str += nestedToString(key, line, col);
-			if (i + 1 < s->elements.size())
+		std::vector<Value> snap(s->elements.begin(), s->elements.end()); // user __to_string__ may change the set
+		for (size_t i = 0; i < snap.size(); i++) {
+			str += nestedToString(snap[i], line, col);
+			if (i + 1 < snap.size())
 				str += ", ";
-			i++;
 		}
 		str += "}";
 		return str;
@@ -1452,11 +1463,11 @@ std::string valueToString(const Value &v, int line, int col) {
 		if (d->items.empty())
 			return "{:}";
 		string s = "{";
-		size_t count = 0;
-		for (const auto &[key, val] : d->items) {
-			s += nestedToString(key, line, col) + " : " +
-				  nestedToString(val, line, col);
-			if (count++ < d->items.size() - 1)
+		std::vector<std::pair<Value, Value>> snap(d->items.begin(), d->items.end()); // user __to_string__ may change the dict
+		for (size_t count = 0; count < snap.size(); count++) {
+			s += nestedToString(snap[count].first, line, col) + " : " +
+				  nestedToString(snap[count].second, line, col);
+			if (count + 1 < snap.size())
 				s += ", ";
 		}
 		s += "}";

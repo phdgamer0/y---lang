@@ -1,0 +1,36 @@
+[1, 2, "s", None] [1, 2, "s", None] 4
+5 true
+const list -> Cannot call mutating method 'append' on const object
+typed ok [1, 2]
+typed bad -> Cannot put string() into list()[int()]
+abc abc
+6
+no arg -> append() takes exactly one argument
+two args -> append() takes exactly one argument
+on int -> append() not supported on this type
+on tuple -> append() not supported on this type
+own append [8]
+[[3, 4], [3, 4]]
+[6, 5]
+[10, 20, 30]
+index 3 -> List assignment index out of range
+index -4 -> List assignment index out of range
+float index -> List index must be a number
+string index -> List index must be a number
+bool index -> List index must be a number
+big index -> List assignment index out of range
+const store -> Cannot modify a const value
+typed store ok [9, 2]
+typed store bad -> Cannot put string() into list()[int()]
+[2.0, 3.0]
+2
+true
+[["y", "x"], ["y", "x"]]
+tuple store -> Tuple object does not support item assignment
+(1, [2])
+aXc
+{1 : [5]}
+77
+[9223372036854775808]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,22 @@
+~ known item, confirmed: expected both loops to take time in proportion to n; actual: `s = s + "ab"` takes 4 times longer when n doubles (160,000 steps: about 3.8 s) while `s += "ab"` stays linear (about 0.01 s)
+import Time
+define function plus(n): {
+   let s = ""
+   for i in range(n) do: { s = s + "ab" }
+   return length(s)
+}
+define function pluseq(n): {
+   let s = ""
+   for i in range(n) do: { s += "ab" }
+   return length(s)
+}
+define function main(): {
+   for n in [20000, 40000, 80000] do: {
+      let t0 = Time.Clock()
+      plus(n)
+      let t1 = Time.Clock()
+      pluseq(n)
+      let t2 = Time.Clock()
+      println(n, "s = s + x:", t1 - t0, "  s += x:", t2 - t1)
+   }
+}

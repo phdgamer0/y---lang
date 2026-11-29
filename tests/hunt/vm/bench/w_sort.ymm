@@ -1,0 +1,6 @@
+~ sort of 1M ints
+define function main(): {
+   let xs = [i * 7919 % 1000003 for i in 0..1000000]
+   xs.sort()
+   println(xs[0], xs[500000], xs[-1])
+}

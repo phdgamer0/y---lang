@@ -1,0 +1,13 @@
+~ deep recursion with several locals
+define function walk(n, a, b): {
+   if n === 0: { return a + b }
+   let x = a + 1
+   let y = b + 2
+   let z = x + y
+   return walk(n - 1, y, x) + z % 3
+}
+define function main(): {
+   let t = 0
+   for i in 0..300 do: { t += walk(5000, i, 1) }
+   println(t)
+}
