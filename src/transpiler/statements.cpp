@@ -1,3 +1,4 @@
+#include <cstring>
 #include "internal.hpp"
 
 // the code of a finally block, in its own scope
@@ -53,7 +54,66 @@ void CppTranspiler::wrapReturn(size_t start) {
 	}
 }
 
+// the call of an `ntThrow` function that a statement is nothing but (see NtTry), or null
+static Expr *ntCandidate(Stmt *s) {
+	Expr *v = nullptr;
+	switch (s->type) {
+	case StmtType::EXPR: v = static_cast<ExprStmt *>(s)->expr; break;
+	case StmtType::RETURN: v = static_cast<ReturnStmt *>(s)->value; break;
+	case StmtType::LET: {
+		auto *l = static_cast<LetStmt *>(s);
+		if (l->name.find('.') == std::string::npos) v = l->value;
+		break;
+	}
+	case StmtType::ASSIGN: {
+		auto *a = static_cast<AssignStmt *>(s);
+		if (a->target && a->target->type == ExprType::VAR) v = a->value;
+		break;
+	}
+	default: break;
+	}
+	return v && v->type == ExprType::CALL ? v : nullptr;
+}
+static const char *const NT_MARK = "\x02NTCALL\x02";
+
 void CppTranspiler::transpileStmt(Stmt *s) {
+	if (!s || ntBusy || ntTryStack.empty() || ntTryStack.back().blocked || ntTryStack.back().funcDepth != funcDepth || noNt > 0) {
+		transpileStmtAt(s);
+		return;
+	}
+	Expr *cand = ntCandidate(s);
+	if (!cand) {
+		transpileStmtAt(s);
+		return;
+	}
+	ntCand = cand;
+	ntNtText.clear();
+	ntPlainText.clear();
+	ntBusy = true;
+	size_t mark = output.size();
+	transpileStmtAt(s);
+	ntBusy = false;
+	ntCand = nullptr;
+	if (ntNtText.empty())
+		return;
+	std::string text = output.substr(mark);
+	size_t count = 0;
+	for (size_t at = text.find(NT_MARK); at != std::string::npos; at = text.find(NT_MARK, at + 1))
+		count++;
+	std::string tmp = getUniqueVar("_ntv"), hoist;
+	std::string repl = count == 1 ? "std::move(" + tmp + ")" : ntPlainText;
+	for (size_t at = text.find(NT_MARK); at != std::string::npos; at = text.find(NT_MARK, at + repl.size()))
+		text.replace(at, std::strlen(NT_MARK), repl);
+	if (count == 1) {
+		NtTry &t = ntTryStack.back();
+		t.sites++;
+		hoist = "    Value " + tmp + " = " + ntNtText + ";\n    if (__builtin_expect(__y_nt_slot.has_value(), 0)) { " + t.pe + " = std::move(__y_nt_slot); __y_nt_slot.reset(); goto " + t.label + "; }\n";
+	}
+	output.resize(mark);
+	output += hoist + text;
+}
+
+void CppTranspiler::transpileStmtAt(Stmt *s) {
 	if (!g_usesPos || !s || s->type != StmtType::ASSIGN) {
 		transpileStmtRaw(s);
 		return;
@@ -559,8 +619,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "        for (; " + transpileCond(fStmt->condition) + "; ";
 		if (!fStmt->steps.empty()) {
 			output += "[&]() {\n";
+			noNt++;
 			for (auto stmt : fStmt->steps)
 				transpileStmt(stmt);
+			noNt--;
 			output += "        }()";
 		}
 		output += ") {\n";
@@ -872,7 +934,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		std::string pos = std::to_string(tstmt->line) + ", " + std::to_string(tstmt->col);
 		if (tstmt->errorType.empty())
 			output += "    __y_throw_value(__y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
-		else
+		else if (curFuncNt && tryNest == 0 && funcDepth == 1) { // no try of this function catches it: the NT instance hands it to the caller's handler without unwinding
+			std::string args = cppStr(tstmt->errorType) + ", __y_val(" + transpileExpr(tstmt->message) + "), " + pos;
+			output += "    if constexpr (NT) { if (__y_throw_nt(" + args + ")) return Value::None(); } else __y_throw_typed(" + args + ");\n";
+		} else
 			output += "    __y_throw_typed(" + cppStr(tstmt->errorType) + ", __y_val(" + transpileExpr(tstmt->message) + "), " + pos + ");\n";
 		break;
 	}
@@ -882,12 +947,15 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		std::string okVar = getUniqueVar("_try_ok");
 		// finally also runs when an error escapes the try, a catch or the else block: wrap everything, run it, rethrow
 		std::string finFlag = getUniqueVar("_fin_done");
+		tryNest++;
+		NtTry nt{getUniqueVar("_nth"), getUniqueVar("_pe"), getUniqueVar("_ep"), funcDepth, tstmt->catches.empty() || programHasDelete || g_usesPos, 0};
 		if (hasFinally) {
 			output += "    bool " + finFlag + " = false;\n    try {\n";
 			tryStack.push_back({&tstmt->finallyBlock, finFlag, loopStack.size(), switchLoops.size()});
 		}
 		if (hasElse)
 			output += "    bool " + okVar + " = true;\n";
+		const size_t tryAt = output.size();
 		output += "    try {\n";
 		if (programHasDelete)
 			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n    {\n"; // the block's locals die before the pending destructor failure is raised
@@ -902,17 +970,31 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			}
 		}
 		output += beginScope("env_restorer");
+		ntTryStack.push_back(nt);
 		for (auto stmt : tstmt->tryBlock)
 			transpileStmt(stmt);
+		nt = ntTryStack.back();
+		ntTryStack.pop_back();
 		endScope(true);
 		if (programHasDelete)
 			output += "    }\n    __y_pending();\n"; // a destructor that failed inside this try is raised while its catch is still active
 		output += "    }\n";
+		const bool viaJump = nt.sites > 0; // a call in the body hands its error over by a jump: the handler then follows the try, outside the C++ catch clause
+		if (viaJump)
+			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
 		if (!tstmt->catches.empty()) {
-			output += "    catch (...) {\n";
-			if (hasElse)
-				output += "        " + okVar + " = false;\n";
-			output += "        LangError _err = __y_current_error();\n";
+			if (viaJump) {
+				output += "    catch (...) {\n        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
+				output += "    " + nt.label + ": ;\n    if (" + nt.pe + ") {\n";
+				if (hasElse)
+					output += "        " + okVar + " = false;\n";
+				output += "        LangError _err = *" + nt.pe + ";\n";
+			} else {
+				output += "    catch (...) {\n";
+				if (hasElse)
+					output += "        " + okVar + " = false;\n";
+				output += "        LangError _err = __y_current_error();\n";
+			}
 			output += "        Value _errv = errorInstance(_err);\n";
 			bool first = true;
 			for (const auto &catchBlock : tstmt->catches) {
@@ -931,7 +1013,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				endScope(true);
 				output += "        }\n";
 			}
-			output += "        else throw;\n";
+			output += viaJump ? "        else __y_rethrow(" + nt.ep + ", _err);\n" : "        else throw;\n";
 			output += "    }\n";
 		} else {
 			output += "    catch (...) { throw; }\n"; // C++ needs a handler; finally-only try
@@ -951,6 +1033,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    }\n    throw;\n    }\n";
 			emitFinallyBlock(tstmt->finallyBlock);
 		}
+		tryNest--;
 		break;
 	}
 	case StmtType::EXPR: {
@@ -997,7 +1080,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 
 		// a `cached` function: the definition becomes <name>__impl, <name> is a memo wrapper (results are kept per argument list, errors are not)
 		const bool memoized = func->isCached && info.returnTypeStr != "void" && info.returnTypeStr.find('&') == std::string::npos;
-		funcDef += "inline auto " + info.cppName + (memoized ? "__impl" : "") + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
+		funcDef += std::string(info.ntThrow ? "template <bool NT> " : "") + "inline auto " + info.cppName + (memoized ? "__impl" : "") + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __YFrame __y_frame;\n";
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // object(), list(), string(), ...: a type the C++ signature does not carry
 			const auto &p = info.params[pi];
@@ -1070,6 +1153,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		g_curFuncName = func->name;
 		auto oldTries = std::move(tryStack);
 		tryStack.clear();
+		const bool oldCurNt = curFuncNt;
+		const int oldTryNest = tryNest, oldNoNt = noNt;
+		auto oldNtTries = std::move(ntTryStack);
+		ntTryStack.clear();
+		curFuncNt = info.ntThrow;
+		tryNest = 0;
+		noNt = 0;
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
 		std::string oldRetSpec = currentFuncRetSpec, oldRetName = currentFuncNameForSpec;
 		int oldRetDepth = retSpecDepth;
@@ -1199,6 +1289,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
 		tryStack = std::move(oldTries);
+		curFuncNt = oldCurNt;
+		tryNest = oldTryNest;
+		noNt = oldNoNt;
+		ntTryStack = std::move(oldNtTries);
 		currentFuncNativeReturnType = oldNativeReturnType;
 		currentFuncDefaultRet = oldDefaultRet;
 

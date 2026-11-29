@@ -197,6 +197,24 @@ inline std::string __y_script_name = "program.ymm"; // set by the generated main
     }
     throw std::move(e);
 }
+// `throw Type, msg` in a function the caller runs as f<true> (see NtTry in the transpiler): the error waits in the slot, the function returns, the caller
+// takes it and jumps to its handler. false: nothing to unwind (a Warning that no try catches is shown and the function goes on, as __y_throw_or_warn does).
+inline std::optional<LangError> __y_nt_slot;
+inline bool __y_throw_nt(const char *type, const Value &v, int line, int col) {
+    LangError e = makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+    if (isWarningError(e) && !warningCaught(e)) {
+        std::cout.flush();
+        renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+        return false;
+    }
+    __y_nt_slot.emplace(std::move(e));
+    return true;
+}
+// the error a handler found no catch for, thrown again: the object the C++ throw carried, else (an error that arrived by a jump) the LangError
+[[noreturn]] inline void __y_rethrow(std::exception_ptr &ep, const LangError &e) {
+    if (ep) std::rethrow_exception(ep);
+    throw e;
+}
 inline void __y_throw_value(const Value &v, int line, int col) {
     try { throwErrorValue(v, line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
 }

@@ -44,6 +44,7 @@ struct UserFunctionInfo {
 	int kwargsIdx = -1;
 	std::vector<bool> roParam;   // per parameter: the body only reads it as `p[i]` (see roParamWalk): a call may pass the caller's list without the copy
 	std::set<std::string> roCalls; // the built-ins such a body calls (the call site checks they are still the built-ins)
+	bool ntThrow = false; // a `throw Type, msg` outside any try: the function is a template on NT; yf_f<true> returns with the error in __y_nt_slot instead of throwing (see NtTry)
 };
 
 // `let x: T` bookkeeping of one binding: the declared type text, the variable whose type a `let r = @x` inherited, `:=` lock
@@ -84,6 +85,16 @@ struct CppTranspiler {
 		size_t loopDepth, switchDepth;
 	};
 	std::vector<TryCtx> tryStack;
+	// Throws that a try in the same function catches without a C++ throw: inside a try body a statement that is just a call of an `ntThrow` function
+	// (`f(x);`, `let v = f(x)`, `v += f(x)`, `return f(x)`) runs f<true>; a pending error jumps to the handler of the innermost try
+	// (the handler code then sits after the try / catch, outside the C++ catch clause).
+	struct NtTry { std::string label, pe, ep; int funcDepth; bool blocked; int sites; };
+	std::vector<NtTry> ntTryStack;
+	bool curFuncNt = false;   // the function being emitted is an ntThrow template
+	int tryNest = 0;          // try statements (their blocks, catches, else, finally) open around the code being emitted in this function
+	int noNt = 0;             // > 0 where statements are emitted inside a lambda (a goto cannot leave it)
+	Expr *ntCand = nullptr;   // the call expression of the statement being emitted that may run as f<true>
+	std::string ntNtText, ntPlainText; // that call as f<true>(args) / f(args), when transpileCall met it
 	std::vector<size_t> switchLoops; // per open switch: how many loops were open around it (a `break` there leaves the switch)
 	bool wrappingReturn = false;
 	char lastRetKind = 'P'; // the return statement emitted last: 'T' throws, 'V' returns nothing, 'C' returns a const Value, 'P' `return EXPR;`
@@ -204,6 +215,8 @@ struct CppTranspiler {
 	std::string transpileExprRaw(Expr *e);
 	std::string transpileCond(Expr *e);
 	void transpileStmt(Stmt *s);
+	void transpileStmtAt(Stmt *s);
+	bool ntBusy = false;
 	void transpileStmtRaw(Stmt *s);
 
 	// constructs the C++ backend cannot express: "<what>" at line:col, reported by `ymm -t` before anything is built

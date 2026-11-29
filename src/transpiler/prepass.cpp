@@ -99,6 +99,48 @@ bool containsReturn(const std::vector<Stmt *> &stmts) {
 	return false;
 }
 
+// a `throw Type, msg` that no try of the function surrounds (reached through blocks, branches, loops and switches only)
+bool hasPlainThrow(const std::vector<Stmt *> &stmts) {
+	for (Stmt *st : stmts) {
+		if (!st)
+			continue;
+		switch (st->type) {
+		case StmtType::THROW:
+			if (!static_cast<ThrowStmt *>(st)->errorType.empty())
+				return true;
+			break;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(st);
+			if (hasPlainThrow(i->body) || hasPlainThrow(i->elseBody))
+				return true;
+			for (auto &el : i->elifs)
+				if (hasPlainThrow(el.second))
+					return true;
+			break;
+		}
+		case StmtType::WHILE:
+			if (hasPlainThrow(static_cast<WhileStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::DO_WHILE:
+			if (hasPlainThrow(static_cast<DoWhileStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::FOR:
+			if (hasPlainThrow(static_cast<ForStmt *>(st)->body))
+				return true;
+			break;
+		case StmtType::FOR_EACH:
+			if (hasPlainThrow(static_cast<ForEachStmt *>(st)->body))
+				return true;
+			break;
+		default:
+			break;
+		}
+	}
+	return false;
+}
+
 // does the program contain a `delete` statement or a `__destruct__` anywhere (function, class method, nested block)?
 bool containsDelete(const std::vector<Stmt *> &stmts) {
 	for (Stmt *st : stmts) {
@@ -517,8 +559,10 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 			info.roParam.push_back(ro);
 		}
 
+		info.ntThrow = !programHasDelete && func->name != "main" && info.returnTypeStr == "Value" && !func->isCached && !func->returnSpec && !func->returnsConst && !func->returnsRef &&
+						   func->defaultRetArgs.empty() && hasPlainThrow(func->body);
 		userFunctions[fkey] = info;
 
-		userFunctionDecls += "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + ";\n";
+		userFunctionDecls += std::string(info.ntThrow ? "template <bool NT = false> " : "") + "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + ";\n";
 	}
 }
