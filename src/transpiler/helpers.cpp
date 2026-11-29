@@ -118,7 +118,7 @@ std::string letValue(Expr *value, const std::string &code) {
 	case ExprType::BOOL:
 		return code;
 	default:
-		return "shallowCopy(__y_val(" + code + "))";
+		return "__y_sc(__y_val(" + code + "))";
 	}
 }
 

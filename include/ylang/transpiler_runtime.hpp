@@ -528,6 +528,13 @@ inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char 
     return v;
 }
 // a plain parameter binds a shallow copy, a `$` parameter a deep one (a reference argument is read through first for `$`)
+// shallowCopy(v) of the core, without the call and the copy for a value that has no storage to copy
+inline Value __y_sc(Value &&v) {
+    switch (v.type) {
+    case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: case ValueType::STRING: case ValueType::INSTANCE: return shallowCopy(v); // (an object may define __copy__)
+    default: return std::move(v);
+    }
+}
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) { v.isConst = v.isLocked = false; return v; }
@@ -645,6 +652,7 @@ struct __YLoop {
     std::vector<Value> streams;
     std::vector<Value> v;
     unsigned refMask = 0, constMask = 0;
+    const RangeObject *rng = nullptr; // `for x in a..b`: one plain range, stepped here without the generic stream code
     __YLoop(const std::vector<Value> &cols, unsigned refs, unsigned consts = 0) : refMask(refs), constMask(consts) {
         for (size_t i = 0; i < cols.size(); i++) {
             if ((refs & (1u << i))) { // `for @v in d` is refused for a dict
@@ -654,6 +662,7 @@ struct __YLoop {
             }
             streams.push_back(toStream(cols[i]));
         }
+        if (streams.size() == 1 && streams[0].type == ValueType::RANGE && !refs && !consts) rng = static_cast<RangeObject *>(streams[0].ref.get());
     }
     // `for k, v in x`: a dict (keys, values; values as references with `@v`) or a sequence of pairs
     __YLoop(const Value &x0, unsigned refs, bool dictUnpack, unsigned consts = 0) : refMask(refs & 1u), constMask(consts) {
@@ -707,6 +716,13 @@ struct __YLoop {
     bool next(long long &i) {
         if (i < 0) i = 0; // `skip -n` past the start begins again at the first element
         v.clear();
+        if (rng) { // same arithmetic as the RANGE branch below; its items are scalars, which the copy at the end leaves as they are
+            double cur = rng->start + (rng->step * i);
+            bool in = rng->step > 0 ? (rng->endInclusive ? cur <= rng->end : cur < rng->end) : (rng->endInclusive ? cur >= rng->end : cur > rng->end);
+            if (!in) return false;
+            v.push_back(rng->isFloat ? Value::Float(cur) : Value::Int((long long)cur));
+            return true;
+        }
         for (size_t k = 0; k < streams.size(); k++) {
             Value &s = streams[k];
             bool ref = refMask & (1u << k);
@@ -901,6 +917,7 @@ template <typename A, typename B> inline bool __y_neq(const A& a, const B& b) { 
 
 // --- Strict Equality Helpers ---
 inline bool __y_strict_eq(const Value& a, const Value& b) {
+    if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal == b.iVal;
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
     return a.strictEquals(b);
 }
@@ -1435,8 +1452,11 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
 inline void __y_set_index(const Value& base, long long idx, const Value& val) { __y_set_index(base, Value::Int(idx), val); }
 
 // --- Dynamic Function Invocation ---
-inline Value __y_call(Value callee, const std::vector<Value>& args) {
-    if (callee.type == ValueType::REFERENCE && callee.get_ptr_safe()) callee = *callee.get_ptr_safe();
+inline Value __y_call(const Value &callee0, const std::vector<Value>& args) {
+    Value deref;
+    const Value *cp = &callee0;
+    if (callee0.type == ValueType::REFERENCE && callee0.get_ptr_safe()) { deref = *callee0.get_ptr_safe(); cp = &deref; }
+    const Value &callee = *cp;
     if (callee.type == ValueType::NATIVE_FUNCTION) {
         auto* nf = static_cast<NativeFunctionObject*>(callee.ref.get());
         int pos_count = 0;

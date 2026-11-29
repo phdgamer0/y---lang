@@ -1153,6 +1153,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				body += line;
 			pos = end;
 		}
+		if (funcDef.find("current_env->set") == std::string::npos) {
+			// the only use of the Env is to start name lookups (built-in callees, globals) in an Env that stays empty: start them in the globals
+			static const std::string siteStart = "__y_get_site(__y_site<__COUNTER__>(), current_env, ";
+			for (size_t at = body.find(siteStart); at != std::string::npos; at = body.find(siteStart, at))
+				body.replace(at, siteStart.size(), "__y_get_site(__y_site<__COUNTER__>(), y_transpile_globals, "), at += 1;
+		}
 		if (funcDef.find("current_env->set") == std::string::npos && body.find("current_env") == std::string::npos) {
 			funcDef.erase(funcDef.find("    auto current_env"));
 			funcDef += body;
