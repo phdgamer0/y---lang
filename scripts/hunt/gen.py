@@ -15,6 +15,9 @@ normally hoisted into a statement of their own (`let v = f(x)`), so the order of
 cannot matter. --order drops that rule: effectful calls appear next to reads of the state they change. That mode
 finds evaluation-order differences (docs/hunt-transpiler.md, bugs 1 to 4) in most programs, so it hides anything else.
 --dtor P: share of programs with a class that has `__destruct__` (default 0.25; such programs use the Env backend).
+--quiet-known: leave out the constructs behind the differences already reported (const locals and parameters, typed int
+parameters, defaults that are not plain non-negative literals), so that a run shows what is left. Use with --dtor 0:
+destructor order in blocks is a known difference too.
 """
 import argparse, os, random
 
@@ -30,9 +33,9 @@ class Fn:
 
 
 class Gen:
-    def __init__(self, seed, order=False, dtor=0.25, size=1.0):
+    def __init__(self, seed, order=False, dtor=0.25, size=1.0, quiet=False):
         self.r = random.Random(seed)
-        self.order, self.size = order, size
+        self.order, self.size, self.quiet = order, size, quiet
         self.use_dtor = self.r.random() < dtor
         self.n = 0
         self.scopes = [[]]          # list of blocks, each a list of (name, kind, flags)
@@ -290,6 +293,7 @@ class Gen:
         if kind == "int":
             name = self.uid("i")
             form = self.ch(["", "", "", "typed", "const", "infer"])
+            if self.quiet and form == "const": form = ""
             e = self.e_int()
             if form == "typed": self.emit(f"let {name}: int = {e}"); self.declare(name, "int", ["typed"])
             elif form == "const": self.emit(f"let const {name} = {e}"); self.declare(name, "int", ["const"])
@@ -576,9 +580,10 @@ class Gen:
             if kind == "listp" and i == 0: pk, mode = "list", self.ch(["", "", "copy", "ref"])
             if kind in ("rec", "cached") and i == 0: mode = ""
             if mode == "ref" and (pure or kind == "cached"): mode = ""
+            if self.quiet and mode in ("const", "typed"): mode = ""
             if seen_default and mode not in ("default",): mode = "default"
             if mode == "typed": sig.append(f"{pn}: int"); min_args += 1
-            elif mode == "default": sig.append(f"{pn} = {self.lit_int()}"); seen_default = True
+            elif mode == "default": sig.append(f"{pn} = {self.ch(['0', '1', '7', '100']) if self.quiet else self.lit_int()}"); seen_default = True
             elif mode == "ref": sig.append(f"@{pn}"); min_args += 1
             elif mode == "const": sig.append(f"const {pn}"); min_args += 1
             elif mode == "copy": sig.append(f"${pn}"); min_args += 1
@@ -631,9 +636,9 @@ class Gen:
         if parent and self.p(0.7):
             L.append(f"      define function __construct__(n): {{ super().__construct__(n + {self.small()}) let self.extra = n }}")
         elif not parent or True:
-            f = self.ch(["let self.n = n", "let self.n: int = n", "let self.n := n"])
+            f = self.ch(["let self.n = n", "let self.n: int = n", "let self.n := n"]) if not self.quiet else "let self.n = n"
             cond = self.ch(["", "", "\n         if n > 3: { let self.big = true }\n        "])
-            L.append(f"      define function __construct__(n{self.ch(['', ' = 4', ': int'])}): {{ {f} let self.items = [n]{cond} {self.ch(['', 'let const self.k = 7'])} }}")
+            L.append(f"      define function __construct__(n{self.ch(['', ' = 4', ': int']) if not self.quiet else ''}): {{ {f} let self.items = [n]{cond} {self.ch(['', 'let const self.k = 7'])} }}")
         saved_scopes, saved_fns = self.scopes, self.fns
         self.fns = [f for f in self.fns if f.pure]
         self.scopes = [[("x", "int", ())]]
@@ -707,10 +712,11 @@ def main():
     ap.add_argument("--order", action="store_true")
     ap.add_argument("--dtor", type=float, default=0.25)
     ap.add_argument("--size", type=float, default=1.0)
+    ap.add_argument("--quiet-known", action="store_true")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for i in range(a.count):
-        g = Gen(a.seed * 100003 + i, a.order, a.dtor, a.size)
+        g = Gen(a.seed * 100003 + i, a.order, a.dtor, a.size, a.quiet_known)
         text = g.program()
         with open(os.path.join(a.out, f"g{a.seed}_{i:05d}.ymm"), "w", encoding="utf-8") as f:
             f.write(f"~ gen.py --seed {a.seed} program {i}{' --order' if a.order else ''}\n" + text)
