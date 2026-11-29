@@ -173,9 +173,23 @@ Tools: `chk.sh DIR` (checker + list of non-passes; a `pass` that is a compile er
 `one.sh prog.ymm` (VM against native diff), `vmrc.sh DIR` (probes that die early), `reduce.py` + `differs.sh` + `red.sh`
 (line-based delta reduction; `VMPAT` / `NATPAT` keep one symptom, `VMONLY=1` reduces on the VM alone).
 
-Runs (GENRUNS):
+Runs (through `scripts/transpile_check.py`, VM against native -O0):
 
-Rerun: `python3 scripts/hunt/gen.py --seed 1 --count 200 --out D && scripts/hunt/chk.sh D`.
+| run | programs | pass | runtime_diff | cpp_error | vm_skip (VM timeout) |
+|---|---:|---:|---:|---:|---:|
+| `--seed 1` (default mode) | 200 | 163 | 29 | 5 | 3 |
+| `--seed 2 --quiet-known --dtor 0` | 300 | 291 | 7 | 0 | 2 |
+| `--seed 3 --quiet-known --dtor 0` (1,500 generated) | 0 finished | | | | |
+
+500 programs ran, not the few thousand asked for: one batch of 300 took 25 to 65 minutes with the other agents' compiles
+(up to 90% I/O wait), and the third run was stopped twice without a result (the checker writes its result at the end).
+The 1,500 programs are in `<scratch>/gen/q3`; with a free machine the run is about 4 s per program divided by the jobs.
+The first run gave bugs 1, 10, 12, 13, 14 and 15 / 16 (29 + 5 differing programs, most of them bug 10), the second
+bug 17 and more cases of 6 and 13. Hand-written probes (about 110 programs in 12 bundles, `<scratch>/probes/*.bundle`)
+gave bugs 2 to 9 and 11.
+
+Rerun: `python3 scripts/hunt/gen.py --seed 1 --count 200 --out D && scripts/hunt/chk.sh D` (from the repository root;
+`J=4` sets the jobs).
 
 Not minimised (reduction needs a native compile per step, 5 to 15 s on the loaded machine): `g1_00098` (VM: `Return type
 mismatch in 'pf13': expected int(), got bigint()`, native goes on), `g1_00175` (VM `E 4611686018427387880`, native a
