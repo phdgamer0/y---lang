@@ -1,0 +1,11 @@
+~ float arithmetic in a loop
+define function main(): {
+   let x = 0.0
+   let dx = 0.001
+   let s = 0.0
+   for i in 0..5000000 do: {
+      s = s + x * x * dx
+      x = x + dx
+   }
+   println(s)
+}

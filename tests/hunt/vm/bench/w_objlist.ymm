@@ -1,0 +1,20 @@
+~ a list of objects updated in place
+define class Body: {
+   #public:
+      define function __construct__(x): {
+         let self.x = x
+         let self.v = 1.5
+      }
+      define function step(dt): { self.x = self.x + self.v * dt }
+   #private:
+   #protected:
+}
+define function main(): {
+   let bodies = [Body(i) for i in 0..1000]
+   for round in 0..300 do: {
+      for b in bodies do: { b.step(0.5) }
+   }
+   let s = 0.0
+   for b in bodies do: { s += b.x }
+   println(s)
+}

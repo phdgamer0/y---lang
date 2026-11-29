@@ -1,0 +1,15 @@
+~ string methods and building: split, join, upper, replace, find, f-strings
+define function main(): {
+   let words = "the quick brown fox jumps over the lazy dog".split(" ")
+   let n = 0
+   let out = ""
+   for i in 0..120000 do: {
+      let w = words[i % 9]
+      let u = w.upper(false)
+      n += length(u) + w.find("o")
+      let t = f"{w}-{i}"
+      n += length(t.replace("-", "+"))
+      if i % 1000 === 0: { out += words.join(" ") }
+   }
+   println(n, length(out))
+}

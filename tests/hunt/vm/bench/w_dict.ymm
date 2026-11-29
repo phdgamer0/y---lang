@@ -1,0 +1,20 @@
+~ dict-heavy: int keys, string keys, membership, iteration, update in place
+define function main(): {
+   let d = {}
+   for i in 0..300000 do: { d[i] = i * 2 }
+   let s = 0
+   for i in 0..300000 do: { s += d[i] }
+   let names = {}
+   for i in 0..100000 do: { names["k" + string(i % 5000)] = i }
+   let hits = 0
+   for i in 0..300000 do: {
+      if i is in d: { hits += 1 }
+   }
+   for k, v in names do: { s += v }
+   let cnt = {}
+   for i in 0..300000 do: {
+      let k = i % 1000
+      if k is in cnt: { cnt[k] += 1 } else: { cnt[k] = 1 }
+   }
+   println(s, hits, length(names), length(cnt))
+}

@@ -1,0 +1,19 @@
+~ expected: "RecursionError ... (500 nested native-to-VM calls)" on every platform; actual: with a C stack below about 3.5 MB (`ulimit -s 3000`, or the 1 MB main-thread stack of a Windows .exe) the process dies with a segmentation fault before the limit of 500 is reached (each nested VM::run needs about 7 KB of C stack)
+let count = 0
+define class Z: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+      define function __destruct__(): {
+         count += 1
+         if self.n < 5000: {
+            let _tmp = Z(self.n + 1)
+         }
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let a = Z(0)
+   a = None
+   println(count)
+}

@@ -1,0 +1,11 @@
+~ a large live structure while more is allocated: every collection has to mark all of it
+define function main(): {
+   let keep = []
+   for i in 0..400000 do: { keep.append([i, i + 1]) }
+   let t = 0
+   for i in 0..400000 do: {
+      let tmp = [i]
+      t += tmp[0] % 3
+   }
+   println(length(keep), t)
+}

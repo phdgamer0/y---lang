@@ -1,0 +1,8 @@
+~ expected: a MemoryError that `catch` can take (as "ab" * (2 ** 40) gives); actual: "Internal C++ Error: std::bad_alloc", the try is skipped and the program ends with status 1. Run it with a memory limit (ulimit -v 6000000): without one it asks the system for 10 GB.
+define function main(): {
+   try: {
+      let s = ([("x" * 100000)] * 100000).join("")
+      println(length(s))
+   } catch Error as e do: { println("caught:", e.message) }
+   println("still running")
+}

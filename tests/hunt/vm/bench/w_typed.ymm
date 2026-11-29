@@ -1,0 +1,11 @@
+~ typed code (compare with w_untyped)
+define function step(a: int(), b: int()) -> int(): { return a * 3 + b % 5 }
+define function main(): {
+   let total: int = 0
+   let i: int = 0
+   while i < 3000000 do: {
+      total = total + step(i, total) % 11
+      i = i + 1
+   }
+   println(total)
+}

@@ -1,0 +1,13 @@
+~ exceptions thrown and caught in a loop
+define function risky(i): {
+   if i % 2 === 0: { throw ValueError, "bad" }
+   return i
+}
+define function main(): {
+   let total = 0
+   let caught = 0
+   for i in 0..200000 do: {
+      try: { total += risky(i) } catch ValueError do: { caught += 1 }
+   }
+   println(total, caught)
+}

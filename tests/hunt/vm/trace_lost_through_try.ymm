@@ -1,0 +1,12 @@
+~ expected: the report says "in deep()" and lists "called from: deep() (x3), main()"; actual: "in main()" and no call list, because main has a try (with `finally`, or a `catch` of another type) that the error passes through
+define function deep(n): {
+   if n === 0: { throw ValueError, "bottom" }
+   return deep(n - 1)
+}
+define function main(): {
+   try: {
+      deep(3)
+   } finally do: {
+      println("fin")
+   }
+}

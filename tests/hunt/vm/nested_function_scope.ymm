@@ -1,0 +1,24 @@
+~ expected (BOOK 2.5.5: "a nested function stays inside the function that defined it"): NameError twice and no clash, in every mode; actual from source: "NameError, visible, no clash"; from .ymc or .yb: "visible, visible, clash". A nested `define function` is a global definition made when the outer function runs. The book example only gets its NameError because a call with constant arguments (`outer()`) is folded at compile time, which loses the definition; `-c` does not fold calls.
+define function outer(): {
+   define function inner(): { return "inner of outer" }
+   return 1
+}
+define function outerArg(n): {
+   define function inner2(): { return "inner of outerArg" }
+   return n
+}
+define function other(): {
+   define function inner2(): { return "inner of other" }
+   return 2
+}
+define function main(): {
+   let z = [7]
+   outer()
+   try: { println("after a folded call:", inner()) } catch NameError do: { println("after a folded call: NameError") }
+   outerArg(z[0])
+   try: { println("after a run-time call: visible,", inner2()) } catch NameError do: { println("after a run-time call: NameError") }
+   try: {
+      other()
+      println("second definer: no clash")
+   } catch NameError as e do: { println("second definer: clash,", e.message) }
+}
