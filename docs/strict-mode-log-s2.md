@@ -239,9 +239,18 @@ variables, parameters, fields, expressions other than lets (the signature check 
 
 ## Tests
 
-`tests/strict/run.sh`: 115 checks (was 47): 14 ok programs (each also without the pragma, as `.ymc` and `.yb`), 47 bad programs (each through `ymm`, `-c`, `-c -h`, `--emit-cpp`, `-t` with identical
+`tests/strict/run.sh`: 115 checks (was 47): 13 ok programs (each also without the pragma, as `.ymc` and `.yb`), 47 bad programs (each through `ymm`, `-c`, `-c -h`, `--emit-cpp`, `-t` with identical
 diagnostics), 2 type-dump tests (`types_*.ymm` / `.types`), 16 ported programs, the soundness check, 35 explain pages. `scripts/strict_sigcheck.py` (about 90 seconds, not part of the run) checks the signature table against the VM.
-The corpus counts, native check and non-strict byte-identity are in the final report of the stage.
+## Verification at the end of the stage
+
+- `bash tests/run.sh build/release/ymm`: 218 passed, 0 failed (the strict suite is one counted item, as in S1).
+- Native check (`scripts/transpile_check.py -j 4`) of `tests` and `example programs`, against a run made first with the 8cbaa90 binary and the same script (json kept in `build/base_*.json`, not committed):
+  no existing program changed class (`tests`: 347 programs before, 397 after: the 50 new ones are strict tests; `example programs`: 67 and 67, 54 pass / 12 vm_skip / 1 module before and after).
+  Of the new programs 45 pass natively. **5 are `runtime_diff`** (`ok_classes_typed`, `ok_operators`, `types_classes`, `ported/magic_methods_operators`, `ported/stack_and_queue`) because of a transpiler bug that is
+  already in 8cbaa90 and independent of strict mode: a method declared `-> ClassName` fails natively with `Type mismatch for the return value of 'X': expected Vec, got None()` (reproduced without the pragma with
+  the baseline binary; the repro is `tests/transpile_todo/class_typed_result.ymm`). The VM runs all five. S3 has to fix it (the stage rule was: the transpiler stays untouched here).
+- Non-strict behaviour: `ymm -c` over the 268 files of `example programs` and `tests/*.ymm` writes byte-identical `.ymc` before and after (sha1 of each compared).
+- `git ls-tree -r --name-only HEAD | grep -c '^build/'` is 0.
 
 ## Not checked yet
 

@@ -1,0 +1,51 @@
+warning[W0025 unused-import]: 'missing' is imported but never used
+ --> bad_import_types.Y:3:31
+  |
+3 | import Rect, scale, describe, missing from "mod_geometry.Y"
+  |                               ^^^^^^^
+  = help: remove the import, or use the name
+
+error[S0018 unknown-name]: the module "mod_geometry.Y" has no name 'missing'
+ --> bad_import_types.Y:3:31
+  |
+3 | import Rect, scale, describe, missing from "mod_geometry.Y"
+  |                               ^^^^^^^ not in the module
+
+error[S0017 type-mismatch]: cannot call the constructor of 'Rect': argument 1 ('w') is str but the parameter is float
+ --> bad_import_types.Y:6:13
+  |
+6 |    let r := Rect("a", 3.0)
+  |             ^^^^
+  = help: the definition is __construct__(w: float, h: float)
+
+error[S0017 type-mismatch]: cannot call 'scale': argument 2 ('k') is str but the parameter is float
+ --> bad_import_types.Y:7:13
+  |
+7 |    let s := scale(r, "x")
+  |             ^^^^^
+  = help: the definition is scale(r: Rect, k: float) -> Rect
+
+error[S0017 type-mismatch]: cannot initialise 'n': found float, expected int
+ --> bad_import_types.Y:8:18
+  |
+8 |    let n: int = r.area()
+  |                  ^ float
+  = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0028 overload-resolution]: no overload of 'describe' takes (float)
+ --> bad_import_types.Y:9:12
+  |
+9 |    println(describe(1.5), s, n, r.depth)
+  |            ^^^^^^^^ no matching overload
+  = help: the overloads are:
+  describe(n: int) -> str
+  describe(s: str) -> str
+
+error[S0020 no-such-member]: class 'Rect' has no field 'depth'
+ --> bad_import_types.Y:9:35
+  |
+9 |    println(describe(1.5), s, n, r.depth)
+  |                                   ^^^^^ no such field
+
+error: could not compile bad_import_types.Y (6 errors, 1 warning)
+rc=1

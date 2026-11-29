@@ -510,10 +510,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		kv.second->module = mod;
 		mod->classes[kv.first] = kv.second;
 	}
-	if (!sub.scopes.empty())
-		for (auto &kv : sub.scopes[0])
-			if (kv.second.kind == VarInfo::Global)
-				mod->globals[kv.first] = kv.second.type;
+	mod->globals = sub.globalTypes;
 	return mod;
 }
 
@@ -1610,6 +1607,10 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 				}
 		}
 	}
+	if (!scopes.empty())
+		for (auto &kv : scopes[0])
+			if (kv.second.kind == VarInfo::Global)
+				globalTypes[kv.first] = kv.second.type;
 	scopes.clear();
 	narrows.clear();
 	gCurrent = prev;

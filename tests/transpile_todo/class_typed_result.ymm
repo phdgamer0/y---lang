@@ -1,0 +1,13 @@
+~ transpiler bug (also without strict mode): a method declared `-> ClassName` fails natively: "Type mismatch for the return value of X: expected Vec, got None()". The VM runs it.
+define class Vec: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x = x }
+      define function twice() -> Vec: { return Vec(self.x * 2) }
+      define function me() -> Vec: { return self }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let v = Vec(2)
+   println(v.twice().x, v.me().x)
+}

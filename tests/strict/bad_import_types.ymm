@@ -1,0 +1,10 @@
+#mode=strict
+~ the importer is checked against the module's declarations
+import Rect, scale, describe, missing from "mod_geometry.ymm"
+
+define function main() -> None: {
+   let r := Rect("a", 3.0)
+   let s := scale(r, "x")
+   let n: int = r.area()
+   println(describe(1.5), s, n, r.depth)
+}

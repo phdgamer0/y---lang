@@ -92,6 +92,7 @@ struct StrictTc {
 	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
 	bool dumping = false;
 	std::string curFn;
+	std::map<std::string, TypeP> globalTypes; // top-level variables, kept after the scopes are gone (a module's exports)
 	std::vector<std::string> knownBuiltins;
 	std::map<std::string, std::string> dumpHeaders;
 	std::vector<std::string> dumpOrder;
