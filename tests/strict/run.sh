@@ -11,6 +11,7 @@
 #             also without the pragma and as .ymc
 #  scripts/strict_soundness.py runs over all ok_ and ported programs (the static type of every one-line `let` equals typeof at run time)
 # Native build of the ok_ programs: scripts/transpile_check.py on this folder (tests/run.sh does not repeat it).
+#  native/*.ymm  programs inside the subset of the native backend (stage S3): tests/strict/native/run.sh (STRICT_NATIVE=0 skips it)
 #
 # usage: tests/strict/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files)
 set -u
@@ -160,6 +161,11 @@ printf '\143' | dd of=ok_basic.ymc bs=1 seek=4 conv=notrunc 2>/dev/null
 printf '~ plain\ndefine function main(): { println("v1") }\n' > plain.ymm
 "$ymm" -c plain.ymm >/dev/null 2>&1
 [ "$(head -c 8 plain.ymc | od -An -tu4 | awk '{print $2}')" = 1 ] && [ "$($to "$ymm" plain.ymc 2>&1 </dev/null | head -1)" = "v1" ] && pass=$((pass + 1)) || bad "non-strict .ymc is not version 1"
+
+# the native backend tests (tests/strict/native/run.sh): each program takes the native backend and prints what the VM prints
+if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
+	nat="$(bash "$here/native/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "native backend tests (tests/strict/native/run.sh)"; printf '%s\n' "$nat" | tail -20; }
+fi
 
 echo "$pass passed, $fail failed"
 [ $fail = 0 ]

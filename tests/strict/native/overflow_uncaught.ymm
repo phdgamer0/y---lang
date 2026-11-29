@@ -1,0 +1,11 @@
+#mode=strict
+~ native backend test: overflow_uncaught
+
+define function grow(x: int) -> int: { return x * 3 }
+define function main() -> None: {
+   let v: int = 1
+   for i in range(0, 50) do: {
+      v = grow(v)
+   }
+   println("unreachable", v)
+}

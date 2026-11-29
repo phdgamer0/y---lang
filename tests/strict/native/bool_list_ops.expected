@@ -1,0 +1,6 @@
+3
+[false, true, false, false] 1
+[false, true, false, false] [true, true, false, false] true false
+[false, true, false, false, true, true, false, false] 12
+Program finished successfully in X seconds with code 0
+rc=0

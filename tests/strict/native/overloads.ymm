@@ -1,0 +1,14 @@
+#mode=strict
+~ native backend test: overloads
+
+define function describe(x: int) -> str: { return "int " + string(x) }
+define function describe(x: str) -> str: { return "str " + x }
+define function describe(x: float) -> str: { return "float " + string(x) }
+define function describe(x: list[int]) -> str: { return "list of " + string(length(x)) }
+define function describe(x: int, y: int) -> str: { return "two ints " + string(x + y) }
+define function area(w: int, h: int) -> int: { return w * h }
+define function area(r: float) -> float: { return 3.0 * r * r }
+define function main() -> None: {
+   println(describe(1), describe("a"), describe(2.5), describe([1, 2, 3]), describe(1, 2))
+   println(area(3, 4), area(2.0))
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Native backend for `#mode=strict` (docs/strict-mode-log-s3.md): every program of this folder must
+#   1. take the native backend (`ymm --emit-cpp --strict-report` says "strict-native: yes"): a program that silently falls back to
+#      the old backend proves nothing about the new one, and
+#   2. print, built natively, what the VM printed (<name>.expected: output 2>&1 and rc=N, as tests/run.sh keeps it; an uncaught
+#      error compares by its header line and exit status), through scripts/transpile_check.py.
+#
+# usage: tests/strict/native/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files from the VM)
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"
+ymm="${1:-$here/../../../build/release/ymm}"
+[ -x "$ymm" ] || { echo "ymm binary not found: $ymm"; exit 1; }
+ymm="$(cd "$(dirname "$ymm")" && pwd)/$(basename "$ymm")"
+flag="--expected --strict"
+[ "${2:-}" = "--update" ] && flag="--write-expected"
+fail=0
+log="$(mktemp)"
+cd "$here"
+for f in *.ymm; do
+	rep="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native')"
+	if [ "$rep" != "strict-native: yes" ]; then echo "FAIL native/${f%.ymm}: not on the native backend ($rep)"; fail=$((fail + 1)); fi
+done
+[ $fail = 0 ] || exit 1
+python3 "$here/../../../scripts/transpile_check.py" --ymm "$ymm" $flag "$here" > "$log" 2>&1
+status=$?
+grep -E "^NOT PASSING" "$log" | head -20
+[ $status = 0 ] && echo "native backend tests: all programs pass" || tail -15 "$log"
+rm -f "$log"
+exit $status

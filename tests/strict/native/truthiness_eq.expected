@@ -1,0 +1,179 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:14
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |              ^^
+  = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 === 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:22
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                      ^^
+  = help: `x == 0.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 == 4, 0 === 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:32
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 == 4, 0 == 0.0, 0 === 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+ --> truthiness_eq.Y:5:40
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                        ^^
+  = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+ --> truthiness_eq.Y:5:51
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                   ^^
+  = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+ --> truthiness_eq.Y:5:62
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                              ^^
+  = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:76
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                                            ^^
+  = help: `x == "b"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" === "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:87
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                                                       ^^
+  = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" === "", "" == "x", 5 != 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:5:97
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                                                                 ^^
+  = help: `x == "x"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+5 ~    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" === "x", 5 != 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+ --> truthiness_eq.Y:5:107
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                                                                           ^^
+  = help: `x != 6` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+  = suggestion: compare the values with `!==`
+5 ~    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 !== 6, 0 != 0)
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+ --> truthiness_eq.Y:5:115
+  |
+5 |    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+  |                                                                                                                   ^^
+  = help: `x != 0` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+  = suggestion: compare the values with `!==`
+5 ~    println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 !== 0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:6:16
+  |
+6 |    println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+  |                ^^
+  = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+6 ~    println(0.0 === 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:6:26
+  |
+6 |    println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+  |                          ^^
+  = help: `x == 7` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+6 ~    println(0.0 == 0, 0.5 === 7, 0.5 == 0.0, 1 != 2.5)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> truthiness_eq.Y:6:36
+  |
+6 |    println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+  |                                    ^^
+  = help: `x == 0.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+6 ~    println(0.0 == 0, 0.5 == 7, 0.5 === 0.0, 1 != 2.5)
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+ --> truthiness_eq.Y:6:46
+  |
+6 |    println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+  |                                              ^^
+  = help: `x != 2.5` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+  = suggestion: compare the values with `!==`
+6 ~    println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 !== 2.5)
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> truthiness_eq.Y:14:7
+   |
+14 |    if 5: { println("5 true") }
+   |       ^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0009 constant-condition]: this if condition is always false
+  --> truthiness_eq.Y:15:7
+   |
+15 |    if 0: { println("0 true") } else: { println("0 false") }
+   |       ^
+   = help: the body never runs; remove it or fix the condition
+
+warning[W0009 constant-condition]: this if condition is always false
+  --> truthiness_eq.Y:16:7
+   |
+16 |    if "": { println("empty true") } else: { println("empty false") }
+   |       ^^
+   = help: the body never runs; remove it or fix the condition
+
+warning[W0009 constant-condition]: this if condition is always false
+  --> truthiness_eq.Y:17:7
+   |
+17 |    if 0.0: { println("0.0 true") } else: { println("0.0 false") }
+   |       ^
+   = help: the body never runs; remove it or fix the condition
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> truthiness_eq.Y:18:7
+   |
+18 |    if [0]: { println("[0] true") }
+   |       ^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: truthiness_eq.Y (20 warnings)
+true true false true true true true true false false false
+true true false false
+true true
+false true true false true
+true false true true false true false true false
+true false true false true false
+5 true
+0 false
+empty false
+0.0 false
+[0] true
+e2 false
+Program finished successfully in X seconds with code 0
+rc=0

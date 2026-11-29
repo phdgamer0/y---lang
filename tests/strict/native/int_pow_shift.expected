@@ -1,0 +1,32 @@
+warning[W0001 unused-variable]: 'y' is never read
+ --> int_pow_shift.Y:7:15
+  |
+7 |    try: { let y: int = x ** 40 } catch TypeError as e do: { println("pow", e.message) }
+  |               ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_y`
+7 ~    try: { let _y: int = x ** 40 } catch TypeError as e do: { println("pow", e.message) }
+
+warning[W0001 unused-variable]: 'y' is never read
+  --> int_pow_shift.Y:10:15
+   |
+10 |    try: { let y: int = 1 << 63 } catch TypeError as e do: { println("shl", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+10 ~    try: { let _y: int = 1 << 63 } catch TypeError as e do: { println("shl", e.message) }
+
+warning: int_pow_shift.Y (2 warnings)
+9 27 4052555153018976267 4611686018427387904 -9223372036854775808
+pow Type mismatch for 'y': expected int(), got bigint()
+9 403
+4611686018427387904 1 16
+shl Type mismatch for 'y': expected int(), got bigint()
+shl- Negative shift count
+shr- Negative shift count
+shl-big Integer result too large for <<
+0 0 -1 5
+0.5 0.25 0.001
+64 -4
+Program finished successfully in X seconds with code 0
+rc=0

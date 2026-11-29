@@ -1,0 +1,13 @@
+go
+error[E0035 RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+ --> recursion_uncaught.Y:4:50  in forever()
+  |
+4 | define function forever(n: int) -> int: { return forever(n + 1) + 1 }
+  |                                                  ^^^^^^^
+  = note: RecursionError (code -3120000): the call stack grew too deep
+  = called from:
+      forever() at recursion_uncaught.Y:4:50  (x19997)
+      main() at recursion_uncaught.Y:7:12
+
+Program crashed: error code -3120000, process exit status 1
+rc=1

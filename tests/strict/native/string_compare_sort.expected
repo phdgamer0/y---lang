@@ -1,0 +1,20 @@
+warning[W0005 self-comparison]: 'a' is compared with itself
+ --> string_compare_sort.Y:9:28
+  |
+9 |    println(a < b, a > b, a <= a, a >= b, a === a, a !== b, a == b)
+  |                            ^^
+  = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'a' is compared with itself
+ --> string_compare_sort.Y:9:44
+  |
+9 |    println(a < b, a > b, a <= a, a >= b, a === a, a !== b, a == b)
+  |                                            ^^^
+  = help: the result never depends on the value; compare it with something else
+
+warning: string_compare_sort.Y (2 warnings)
+true false false true false true true true true false
+true false true false true true true
+[32, 32, 32, 98, 99, 101, 102, 104, 105, 107, 110, 111, 111, 113, 114, 116, 117, 119, 120] 120 32
+Program finished successfully in X seconds with code 0
+rc=0

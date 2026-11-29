@@ -1,0 +1,36 @@
+#mode=strict
+~ native backend test: stmt_return_forms
+
+define function early(n: int) -> int: {
+   if n < 0: { return -1 }
+   for i in range(0, 10) do: {
+      if i === n: { return i * 100 }
+   }
+   while true do: {
+      return 7
+   }
+   return 0
+}
+define function noret(n: int) -> None: {
+   if n > 5: { return }
+   println("small", n)
+}
+define function fl(x: int) -> float: {
+   if x > 0: { return x }
+   return 0.5
+}
+define function nested_loops(n: int) -> int: {
+   for i in range(0, n) do: {
+      for j in range(0, n) do: {
+         if i * j === 12: { return i * 10 + j }
+      }
+   }
+   return -1
+}
+define function main() -> None: {
+   println(early(-5), early(3), early(50))
+   noret(3)
+   noret(10)
+   println(fl(3), fl(-1), fl(0))
+   println(nested_loops(10), nested_loops(3))
+}

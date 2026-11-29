@@ -1,0 +1,30 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> unicode_bytes.Y:10:51
+   |
+10 |    println(length(e), e, e[0..4], e === "😀", e == "")
+   |                                                   ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+10 ~    println(length(e), e, e[0..4], e === "😀", e === "")
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> unicode_bytes.Y:12:56
+   |
+12 |    println("é" < "z", "z" < "é", "é" === "é", "é" == "e")
+   |                                                        ^^
+   = help: `x == "e"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+12 ~    println("é" < "z", "z" < "é", "é" === "é", "é" === "e")
+
+warning: unicode_bytes.Y (2 warnings)
+13 h false hé é HéLLO WöRLD 7 3
+9 日 日本 日本語! 日本語日本語
+4 😀 😀 true false
+1
+1
+1
+false true true true
+héllo wörld|   日本語|😀  |
+233 é € 8364 😀
+Program finished successfully in X seconds with code 0
+rc=0

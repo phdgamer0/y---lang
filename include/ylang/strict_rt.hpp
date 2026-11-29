@@ -63,7 +63,7 @@ struct I {
 inline I mk(i64 v) { return I{v, nullptr}; }
 I slow_clone(I a);
 inline I clone(I a) { return a.b ? slow_clone(a) : a; }
-enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR };
+enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
 I slow_neg(I a);
 I slow_abs(I a);
@@ -169,6 +169,27 @@ inline I d2i(double d, int line, int col) {
 }
 inline double fadd_i(double a, I b) { return a + tof(b); }
 double powf_(double a, double b, int line, int col);
+// an int expression that may hold a BigInt, combined with a float: the VM's own operator when it does (its BigInt-float rules are not a plain
+// double conversion), plain double arithmetic otherwise
+double mix_slow(int op, I a, double b, bool flip, int line, int col);
+I mix_floordiv_slow(I a, double b, bool flip, int line, int col);
+inline double mixd(int op, I a, double b, bool flip, int line, int col) {
+	if (__builtin_expect(a.b != nullptr, 0)) return mix_slow(op, a, b, flip, line, col);
+	double x = (double)a.v, l = flip ? b : x, r = flip ? x : b;
+	switch (op) {
+	case ADD: return l + r;
+	case SUB: return l - r;
+	case MUL: return l * r;
+	case DIV: return divf(l, r, line, col);
+	case MOD: return fmodf_(l, r, line, col);
+	default: return powf_(l, r, line, col);
+	}
+}
+inline I mixfloor(I a, double b, bool flip, int line, int col) {
+	if (__builtin_expect(a.b != nullptr, 0)) return mix_floordiv_slow(a, b, flip, line, col);
+	double x = (double)a.v;
+	return flip ? ffloor(b, x, line, col) : ffloor(x, b, line, col);
+}
 double pow_if(I a, double b, int line, int col);
 
 // ---------------------------------------------------------------------------------------------------- output
@@ -216,6 +237,9 @@ template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
 }
 template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+// an element of a temporary list is read by value: a reference would dangle
+template <class T> inline T at(std::vector<T> &&v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
+template <class T> inline T at(std::vector<T> &&v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
 	extern void check_rep(size_t, I);
 	check_rep(v.size(), n);
@@ -224,6 +248,7 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 	if (k > 0) { r.reserve(v.size() * (size_t)k); for (i64 j = 0; j < k; j++) r.insert(r.end(), v.begin(), v.end()); }
 	return r;
 }
+inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
 template <class T> inline std::vector<T> list_cat(const std::vector<T> &a, const std::vector<T> &b) { std::vector<T> r(a); r.insert(r.end(), b.begin(), b.end()); return r; }
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
 // `range(a, b, step)` bounds as the VM checks them
@@ -276,6 +301,15 @@ void read_back(const V &v, std::string &dst);
 void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);
 void read_back(const V &v, std::vector<B8> &dst);
+template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
+	if (__builtin_expect(v.empty(), 0)) {
+		V r = V::of(v);
+		call_method(r, "pop", {}, line, col); // raises the VM's error for an empty list
+	}
+	T x = v.back();
+	v.pop_back();
+	return x;
+}
 template <class T> inline V mcall(T &recv, const char *name, std::initializer_list<V> args, int line, int col) {
 	V r = V::of(recv);
 	V res = call_method(r, name, args, line, col);

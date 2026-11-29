@@ -1,0 +1,27 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> recursion_basic.Y:15:9
+   |
+15 |    if n == 0: { return true }
+   |         ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+15 ~    if n === 0: { return true }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> recursion_basic.Y:19:9
+   |
+19 |    if n == 0: { return false }
+   |         ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+19 ~    if n === 0: { return false }
+
+warning: recursion_basic.Y (2 warnings)
+610 1973
+3628800 2432902008176640000
+fact21 Return type mismatch in 'fact': expected int(), got bigint()
+true true false
+6 1 5
+9
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,13 @@
+#mode=strict
+~ native backend test: float_print_edges
+
+define function main() -> None: {
+   let vals: list[float] = [0.1, 0.2, 0.3, 1.0 / 3.0, 2.0 / 3.0, 1e15, 1e16, 1e17, 123456789012345.0, 0.000001, 0.0000001, 1.5e-10, 12345.6789, 5e-324, 1.7976931348623157e308]
+   for v in vals do: { println(v, v * 10, v / 7, -v) }
+   let x: float = 0.1
+   let acc: float = 0.0
+   for i in range(0, 10) do: { acc += x }
+   println(acc, acc === 1.0, acc - 1.0)
+   println(1e22, 1e23, 1.0e-5, 4.35, 0.5 + 0.25, 100.0 / 3.0, 2.0 ** 70, 2.0 ** -70, 7.0 / 2.0)
+   println(round(1e15 + 0.5), 1e300 * 1e300, -1e300 * 1e300)
+}

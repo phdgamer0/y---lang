@@ -1,0 +1,26 @@
+warning[W0024 unused-parameter]: parameter 'xs' is never read
+ --> list_aliasing.Y:7:23
+  |
+7 | define function repl2(xs: list[int]) -> None: { xs = [8, 8] }
+  |                       ^^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: list_aliasing.Y (1 warning)
+[1, 2, 3] [1, 2, 3, 4]
+[1, 2, 3] [1, 2, 3, 5]
+[1, 2, 3]
+[1, 2, 3, 11]
+[7, 7]
+[1, 2, 3]
+3 [1, 2, 3]
+[1, 2, 3]
+[42, 2, 3]
+[5, 6] [42, 2, 3]
+[1, 6] [42, 2, 3]
+[1, 6] [1, 6, 5]
+[42, 2, 3, 100] [42, 2, 3]
+[1, 2, 3, 4]
+[1, 2, 3, 4] [1, 2, 3, 4, 1]
+[-1, 2, 3] [42, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,33 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> int_locked_vars.Y:12:35
+   |
+12 |    println(w + 1, w * 2, w > 5, w == 0, !w, -w, w // 3, w % 7)
+   |                                   ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+12 ~    println(w + 1, w * 2, w > 5, w === 0, !w, -w, w // 3, w % 7)
+
+warning: int_locked_vars.Y (1 warning)
+18446744073709551614 integer
+5
+IB Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+18446744073709551615 36893488147419103228 true false false -18446744073709551614 6148914691236517204 0
+27670116110564327421
+4
+q Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+q+= Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+q++2 Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+18446744073709551614
+18446744073709551615
+18446744073709551616
+0 2 1
+4611686018427387903 integer
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+  --> int_locked_vars.Y:30:6  in main()
+   |
+30 |    m = x * 2
+   |      ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

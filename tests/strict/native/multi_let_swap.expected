@@ -1,0 +1,17 @@
+warning[W0001 unused-variable]: 'xs' is never read
+  --> multi_let_swap.Y:15:8
+   |
+15 |    let xs: list[int] = [1, 2, 3]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_xs`
+15 ~    let _xs: list[int] = [1, 2, 3]
+
+warning: multi_let_swap.Y (1 warning)
+1 2
+2 1
+7 12
+1 2.5 s
+12
+Program finished successfully in X seconds with code 0
+rc=0

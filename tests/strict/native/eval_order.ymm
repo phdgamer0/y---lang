@@ -1,0 +1,43 @@
+#mode=strict
+~ native backend test: eval_order
+
+let trace: str = ""
+define function t(tag: str, v: int) -> int: {
+   trace += tag
+   return v
+}
+define function tf(tag: str, v: float) -> float: {
+   trace += tag
+   return v
+}
+define function sum3(a: int, b: int, c: int) -> int: { return a * 100 + b * 10 + c }
+define function main() -> None: {
+   let r: int = t("a", 1) + t("b", 2) * t("c", 3)
+   println(r, trace)
+   trace = ""
+   println(sum3(t("x", 1), t("y", 2), t("z", 3)), trace)
+   trace = ""
+   println(sum3(c: t("c", 3), a: t("a", 1), b: t("b", 2)), trace)
+   trace = ""
+   let xs: list[int] = [t("p", 1), t("q", 2), t("r", 3)]
+   println(xs, trace)
+   trace = ""
+   println(t("l", 1) < t("m", 2), t("n", 5) == t("o", 5), trace)
+   trace = ""
+   println(tf("f", 1.5) + tf("g", 2.5), t("h", 1) + tf("i", 0.5), trace)
+   trace = ""
+   let s: str = "v" + string(t("e", 1)) + string(t("f", 2))
+   println(s, trace)
+   trace = ""
+   if t("A", 0) > 0 and t("B", 1) > 0: { println("no") }
+   if t("C", 1) > 0 or t("D", 1) > 0: { println("yes") }
+   println(trace)
+   trace = ""
+   println(t("a", 1) // t("b", 0 + 1), t("c", 7) % t("d", 4), t("e", 2) ** 3, t("f", 1) << t("g", 4), trace)
+   trace = ""
+   try: { println(t("a", 1) // t("b", 0) + t("c", 5)) } catch Error as e do: { println("err", e.message, trace) }
+   trace = ""
+   try: { println(t("a", 9223372036854775807) + t("b", 1)) } catch Error as e do: { println("err", e.message, trace) }
+   trace = ""
+   try: { sum3(t("a", 9223372036854775807) + t("a2", 1), t("b", 1), t("c", 1)) } catch Error as e do: { println("err", e.message, trace) }
+}

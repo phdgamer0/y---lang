@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s: str = ""
+   for i in range(200000) do: { s += "ab" }
+   let n: int = 0
+   for i in range(length(s)) do: { if s[i] === "a": { n += 1 } }
+   println(length(s), n)
+}

@@ -1,0 +1,10 @@
+start
+error[E0050 DivisionByZeroError]: Division by zero
+ --> errors_uncaught_div.Y:8:14  in main()
+  |
+8 |    println(a // b)
+  |              ^^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

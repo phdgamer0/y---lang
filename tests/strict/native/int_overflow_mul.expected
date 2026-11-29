@@ -1,0 +1,48 @@
+warning[W0001 unused-variable]: 'd' is never read
+  --> int_overflow_mul.Y:11:15
+   |
+11 |    try: { let d: int = c * 2 } catch TypeError as e do: { println("c*2", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d`
+11 ~    try: { let _d: int = c * 2 } catch TypeError as e do: { println("c*2", e.message) }
+
+warning[W0001 unused-variable]: 'd' is never read
+  --> int_overflow_mul.Y:12:15
+   |
+12 |    try: { let d: int = c * -2 } catch TypeError as e do: { println("c*-2", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_d`
+12 ~    try: { let _d: int = c * -2 } catch TypeError as e do: { println("c*-2", e.message) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> int_overflow_mul.Y:15:15
+   |
+15 |    try: { let e: int = d * -1 } catch TypeError as e do: { println("d*-1", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+15 ~    try: { let _e: int = d * -1 } catch TypeError as e do: { println("d*-1", e.message) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> int_overflow_mul.Y:16:85
+   |
+16 |    println((c * 4) // 8, (c * 4) // -8, (c * 4) % 7, -(c * 4), (c * 4) > c, (c * 4) == 0, !(c * 4))
+   |                                                                                     ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+16 ~    println((c * 4) // 8, (c * 4) // -8, (c * 4) % 7, -(c * 4), (c * 4) > c, (c * 4) === 0, !(c * 4))
+
+warning: int_overflow_mul.Y (4 warnings)
+9223372033963249500 3037000500 3037000500 0
+mul Return type mismatch in 'mul': expected int(), got bigint()
+c*2 Type mismatch for 'd': expected int(), got bigint()
+-9223372036854775808 -9223372036854775808
+d*-1 Type mismatch for 'e': expected int(), got bigint()
+2305843009213693952 -2305843009213693952 2 -18446744073709551616 true false false
+1.8446744073709552e+19 9.223372036854776e+18 2.0
+18446744073709551616 and 0
+loop 62 4611686018427387904 Type mismatch for 's': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

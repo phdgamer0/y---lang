@@ -155,6 +155,7 @@ public:
 	struct LoopCtx { std::string skipStep; }; // C++ statement a `skip n` performs: advance by n steps, then continue
 	std::vector<LoopCtx> loops;
 	int tryDepth = 0;
+	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
 	std::string floatLit(double d) {
@@ -352,7 +353,7 @@ public:
 		o << globals << "\n" << protos << "\n" << defs << "\n";
 		o << "static void y_top() {\n" << top;
 		if (hasMain) o << "    f_main_0();\n";
-		o << "}\nint main() { return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
+		o << "}\nint main(int argc, char* argv[]) { (void)argc; (void)argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
 	}
@@ -606,6 +607,7 @@ public:
 		case StmtType::EXPR: {
 			auto *x = static_cast<ExprStmt *>(s)->expr;
 			if (x->type == ExprType::INC_DEC) { assign(incToAssign(static_cast<IncDecExpr *>(x)), out, d); return; }
+			discardExpr = x;
 			Em e = ex(x, true);
 			out += I + "(void)(" + e.c + ");\n";
 			return;
@@ -1098,6 +1100,8 @@ Em Emitter::ex(Expr *e, bool discard) {
 		std::string s = std::string(cppOf(k)) + "{";
 		for (size_t i = 0; i < l->elements.size(); i++) {
 			if (i) s += ", ";
+			if (ek == K::I && ex(l->elements[i]).big && !safeInt(l->elements[i]))
+				unsup("list literal with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", l->elements[i]->line, l->elements[i]->col);
 			std::string v = convE(l->elements[i], ek, sk);
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
@@ -1170,6 +1174,13 @@ Em Emitter::binExpr(BinExpr *b) {
 		unsup("unary operator", b->line, b->col);
 	}
 	if (b->op == TokenType::COLON) unsup("named argument outside a call", b->line, b->col);
+	{
+		Value folded;
+		if (foldConst(b, folded) && (folded.type == ValueType::FLOAT || folded.type == ValueType::INT)) {
+			if (folded.type == ValueType::INT) return Em{intLit(folded.iVal), K::I};
+			return Em{floatLit(folded.fVal), K::F};
+		}
+	}
 	if (b->unary && b->op == TokenType::MINUS) {
 		Em v = ex(b->right);
 		if (v.k == K::I || v.k == K::B) return Em{"ys::neg(" + asIntLike(v) + ")", K::I, true};
@@ -1179,13 +1190,6 @@ Em Emitter::binExpr(BinExpr *b) {
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
 		if (kindOf(b->sty) != K::B) unsup("`and`/`or` that yields an operand", b->line, b->col);
 		return Em{condOf(b), K::B};
-	}
-	{
-		Value folded;
-		if (foldConst(b, folded) && (folded.type == ValueType::FLOAT || folded.type == ValueType::INT)) {
-			if (folded.type == ValueType::INT) return Em{intLit(folded.iVal), K::I};
-			return Em{floatLit(folded.fVal), K::F};
-		}
 	}
 	Em L = ex(b->left), R = ex(b->right);
 	return binary(b->op, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
@@ -1205,6 +1209,31 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	bool lint = L.k == K::I || L.k == K::B, rint = R.k == K::I || R.k == K::B;
 	bool anyF = L.k == K::F || R.k == K::F;
 	auto cmpIdx = [&](TokenType t) { return t == TokenType::LT ? 0 : t == TokenType::LTE ? 1 : t == TokenType::GT ? 2 : t == TokenType::GTE ? 3 : t == TokenType::STRICT_EQ ? 4 : 5; };
+	// an int expression that may be a BigInt against a float: the VM's own operator decides (see ys::mixd)
+	if (anyF && (L.big || R.big) && lnum && rnum && (L.big != R.big) && (L.k == K::F || R.k == K::F)) {
+		const char *code = nullptr;
+		switch (op) {
+		case TokenType::PLUS: code = "ys::ADD"; break;
+		case TokenType::MINUS: code = "ys::SUB"; break;
+		case TokenType::STAR: code = "ys::MUL"; break;
+		case TokenType::SLASH: code = "ys::DIV"; break;
+		case TokenType::MOD: code = "ys::MOD"; break;
+		case TokenType::POW: code = "ys::POW"; break;
+		case TokenType::FLOOR_DIV: code = "ys::FDIV"; break;
+		default: break;
+		}
+		if (code) {
+			bool flip = R.big; // the int side is the right operand
+			std::string call = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
+				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
+				const Em &i2 = flip ? ra : la;
+				const Em &f2 = flip ? la : ra;
+				if (op == TokenType::FLOOR_DIV) return "ys::mixfloor(" + i2.c + ", " + f2.c + ", " + (flip ? "true" : "false") + ", " + where + ")";
+				return "ys::mixd(" + std::string(code) + ", " + i2.c + ", " + f2.c + ", " + (flip ? "true" : "false") + ", " + where + ")";
+			});
+			return Em{call, op == TokenType::FLOOR_DIV ? K::I : K::F, op == TokenType::FLOOR_DIV};
+		}
+	}
 	switch (op) {
 	case TokenType::PLUS:
 		if (L.k == K::S || R.k == K::S) {
@@ -1331,8 +1360,8 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 			switch (op) {
 			case TokenType::XOR: return "(" + x + " != " + y + ")";
 			case TokenType::NXOR: return "(" + x + " == " + y + ")";
-			case TokenType::NAND: return "(!(" + x + " && " + y + "))";
-			default: return "(!(" + x + " || " + y + "))";
+			case TokenType::NAND: return "(!(" + x + " & " + y + "))"; // both operands are evaluated: no short circuit
+			default: return "(!(" + x + " | " + y + "))";
 			}
 		}), K::B};
 	}
@@ -1341,6 +1370,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		std::string r;
 		if (R.k == K::S && L.k == K::S) r = "ys::str_has(" + L.c + ", " + R.c + ")";
 		else if (R.k == K::LI && L.k == K::I && !L.big) r = "ys::list_has<long long>(" + L.c + ", " + R.c + ")";
+		else if (R.k == K::LI && L.k == K::I) r = "ys::list_has_big(" + L.c + ", " + R.c + ")";
 		else if (R.k == K::LF && L.k == K::F) r = "ys::list_has<double>(" + L.c + ", " + R.c + ")";
 		else unsup("`is in` on these types", line, col);
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};
@@ -1476,6 +1506,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		FuncStmt *fd = fi.f;
 		size_t np = fd->params.size();
 		std::vector<Expr *> bound(np, nullptr);
+		std::vector<size_t> evalOrder; // parameters in the order their arguments are written
 		size_t pos = 0;
 		for (Expr *a : c->args) {
 			if (named(a)) {
@@ -1485,9 +1516,12 @@ Em Emitter::callExpr(CallExpr *c) {
 				size_t k = 0;
 				for (; k < np; k++) if (fd->params[k].name == pn) break;
 				if (k == np) unsup("unknown parameter name", c->line, c->col);
+				if (bound[k]) unsup("argument given twice", c->line, c->col);
 				bound[k] = bn->right;
+				evalOrder.push_back(k);
 			} else {
 				if (pos >= np) unsup("too many arguments", c->line, c->col);
+				evalOrder.push_back(pos);
 				bound[pos++] = a;
 			}
 		}
@@ -1527,7 +1561,10 @@ Em Emitter::callExpr(CallExpr *c) {
 		bool temps = eff >= 2 || anyBig;
 		std::string pre, call = fi.cpp + "(";
 		if (temps) {
-			for (size_t i = 0; i < np; i++) {
+			std::vector<bool> seen(np, false);
+			for (size_t k : evalOrder) seen[k] = true;
+			for (size_t i = 0; i < np; i++) if (!seen[i]) evalOrder.push_back(i);
+			for (size_t i : evalOrder) {
 				if (args[i].ref) continue;
 				Em &e = args[i].e;
 				std::string t = tmp();
@@ -1622,11 +1659,18 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	Em recv = ex(m->object);
 	if (!(recv.k == K::S || isList(recv.k))) unsup("method on this type", m->line, m->col);
 	bool lvalue = m->object->type == ExprType::VAR;
-	if (isList(recv.k) && m->method == "append" && m->args.size() == 1 && lvalue) {
+	bool disc = m == discardExpr;
+	if (isList(recv.k) && lvalue && disc && m->method == "append" && m->args.size() == 1) {
 		K ek = elemOf(recv.k);
 		Sink sk{"ys::S_ELEM", "", m->line, m->col};
 		std::string v = convE(m->args[0], ek, sk);
 		return Em{"(" + recv.c + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + "), 0)", K::N};
+	}
+	if (isList(recv.k) && lvalue && disc && m->method == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+	if (isList(recv.k) && lvalue && m->method == "pop" && m->args.empty() && kindOf(m->sty) == elemOf(recv.k)) {
+		K ek = elemOf(recv.k);
+		std::string c = "ys::list_pop(" + recv.c + ", " + where + ")";
+		return Em{ek == K::B ? "(bool)" + c : c, ek};
 	}
 	std::string list;
 	for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);

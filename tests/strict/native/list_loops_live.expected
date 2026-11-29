@@ -1,0 +1,30 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> list_loops_live.Y:14:12
+   |
+14 |       if v == 2: { continue }
+   |            ^^
+   = help: `x == 2` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+14 ~       if v === 2: { continue }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> list_loops_live.Y:29:41
+   |
+29 |    for x in [1, 2, 3, 4] do: { if x % 2 == 0: { ev.append(x) } }
+   |                                         ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+29 ~    for x in [1, 2, 3, 4] do: { if x % 2 === 0: { ev.append(x) } }
+
+warning: list_loops_live.Y (2 warnings)
+[1, 2, 3, 1, 2, 3, 1, 2, 3]
+[]
+11
+21
+31
+[10, 20, 30]
+[0, 1, 4, 9, 16, 25]
+[2, 4]
+[1, 4, 7]
+Program finished successfully in X seconds with code 0
+rc=0

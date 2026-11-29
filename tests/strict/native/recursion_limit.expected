@@ -1,0 +1,18 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> recursion_limit.Y:23:48
+   |
+23 |    try: { viaLeaf(0) } catch RecursionError as e do: { println("leaf", depth) }
+   |                                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+23 ~    try: { viaLeaf(0) } catch RecursionError as _e do: { println("leaf", depth) }
+
+warning: recursion_limit.Y (1 warning)
+rec Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function. 19997
+10000
+19000
+deep Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+leaf 19997
+100
+Program finished successfully in X seconds with code 0
+rc=0

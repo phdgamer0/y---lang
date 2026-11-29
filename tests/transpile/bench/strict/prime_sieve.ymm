@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+   let n: int = 2000000
+   let sieve: list[bool] = [true] * (n + 1)
+   let i: int = 2
+   while i * i <= n do: {
+      if sieve[i]: {
+         let j: int = i * i
+         while j <= n do: {
+            sieve[j] = false
+            j += i
+         }
+      }
+      i += 1
+   }
+   let c: int = 0
+   for k in range(2, n + 1) do: { if sieve[k]: { c += 1 } }
+   println(c)
+}

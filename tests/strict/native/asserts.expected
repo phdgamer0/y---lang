@@ -1,0 +1,31 @@
+warning[W0032 constant-assert]: this assert can never fail
+ --> asserts.Y:6:4
+  |
+6 |    assert true, "never shown"
+  |    ^^^^^^
+  = help: the condition is a literal that is always true; assert something the program computes
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> asserts.Y:12:13
+   |
+12 |    assert n == 6
+   |             ^^
+   = help: `x == 6` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+12 ~    assert n === 6
+
+warning: asserts.Y (2 warnings)
+a1 Assertion failed on line 7
+a2 custom message
+a3 zero is falsy
+a4 n was 5
+done
+error[E0034 AssertionError]: final failure
+  --> asserts.Y:14:4  in main()
+   |
+14 |    assert n === 7, "final failure"
+   |    ^^^^^^
+   = note: AssertionError (code -3110000): an assert failed
+
+Program crashed: error code -3110000, process exit status 1
+rc=1

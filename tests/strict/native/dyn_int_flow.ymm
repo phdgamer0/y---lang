@@ -1,0 +1,23 @@
+#mode=strict
+~ native backend test: dyn_int_flow
+
+define function main() -> None: {
+   let big: int = 9223372036854775807
+   let a := big + big
+   let b := a - big - big
+   println(a, b, a + b, a * 2, a // 2, a % 1000, a > b, a === b, a == 0, -a)
+   a = 3
+   println(a)
+   let c := a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a * a
+   println(c)
+   println(c // c, c - c, c % 7)
+   let d: int = 0
+   try: { d = c // c } catch Error as e do: { println("d", e.message) }
+   println(d)
+   let n := 1
+   try: { for i in range(0, 5) do: { n = n * 1000000007 } } catch Error as e do: { println("n", e.message) }
+   println(n)
+   let m := 1
+   for i in range(0, 5) do: { m = m * 100 }
+   println(m)
+}

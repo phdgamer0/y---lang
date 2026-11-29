@@ -1,0 +1,22 @@
+#mode=strict
+define function collatz_len(n0: int) -> int: {
+   let n: int = n0
+   let steps: int = 0
+   while n !== 1 do: {
+      if n % 2 === 0: { n = n // 2 } else: { n = 3 * n + 1 }
+      steps += 1
+   }
+   return steps
+}
+define function main() -> None: {
+   let best: int = 0
+   let best_n: int = 0
+   for n in range(1, 300000) do: {
+      let l: int = collatz_len(n)
+      if l > best: {
+         best = l
+         best_n = n
+      }
+   }
+   println(best_n, best)
+}
