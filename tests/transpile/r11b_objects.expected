@@ -1,0 +1,44 @@
+warning[W0005 self-comparison]: 'p1' is compared with itself
+  --> r11b_objects.Y:90:15
+   |
+90 |    println(p1 === p1, p1 !== p1)
+   |               ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'p1' is compared with itself
+  --> r11b_objects.Y:90:26
+   |
+90 |    println(p1 === p1, p1 !== p1)
+   |                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: r11b_objects.Y (2 warnings)
+[1, 10] [1, 10]
+[1, 10, 11] [1, 10, 11]
+0 1
+1 2
+2 3
+5 0 0 1
+const: Cannot assign to const field 'k'
+lock: Cannot change type of locked field 't': it holds int(), got string()
+5 1 1 2
+const: Cannot assign to const field 'k'
+lock: Cannot change type of locked field 't': it holds int(), got string()
+5 2 2 3
+const: Cannot assign to const field 'k'
+lock: Cannot change type of locked field 't': it holds int(), got string()
+7
+7
+false true false true
+true false
+true true true
+false false false
+false true false
+1
+1001
+5
+100
+4 8 3
+20
+Program finished successfully in X seconds with code 0
+rc=0

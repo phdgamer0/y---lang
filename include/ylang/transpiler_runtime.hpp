@@ -97,6 +97,7 @@ inline Value __y_call_nested(const Value &self, const Value &func, const std::ve
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
+template <int ID> inline bool __y_no_dunder(const Value &inst, const char *name); // true: the object's class has no such method (cached per class for the current g_classEpoch)
 
 // --- Generic Template Cast Utility ---
 template <typename Target, typename Source>
@@ -949,7 +950,12 @@ template <typename A, typename B> inline bool __y_neq(const A& a, const B& b) { 
 // --- Strict Equality Helpers ---
 inline bool __y_strict_eq(const Value& a, const Value& b) {
     if (a.type == ValueType::INT && b.type == ValueType::INT) return a.iVal == b.iVal;
-    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
+        // an object against a non-object (`n !== None`) without an __identical__ is the plain comparison (false: the types differ); the VM instruction is not needed
+        if (a.type == ValueType::INSTANCE && b.type != ValueType::INSTANCE && b.type != ValueType::REFERENCE && __y_no_dunder<0>(a, "__identical__")) return false;
+        if (b.type == ValueType::INSTANCE && a.type != ValueType::INSTANCE && a.type != ValueType::REFERENCE && __y_no_dunder<0>(b, "__identical__")) return false;
+        return __y_binop(TokenType::STRICT_EQ, a, b).isTruthy(); // __identical__
+    }
     return a.strictEquals(b);
 }
 inline bool __y_strict_eq(long long a, long long b) { return a == b; }
@@ -2048,6 +2054,17 @@ inline bool __y_find_dunder(const Value &v0, const char *name, const __YCell *&c
     }
     return false;
 }
+template <int ID> inline bool __y_no_dunder(const Value &inst, const char *name) {
+    static ClassObject *k = nullptr; // the last class seen without it (valid for this g_classEpoch)
+    static uint64_t e = 0;
+    ClassObject *c = static_cast<InstanceObject *>(inst.ref.get())->klass;
+    if (k == c && e == g_classEpoch) return true;
+    const __YCell *cell = nullptr;
+    if (__y_find_dunder(inst, name, cell)) return false;
+    k = c;
+    e = g_classEpoch;
+    return true;
+}
 inline bool __y_via_dunder(__YOp &op, const Value &a, const Value *b, Value &out) {
     if (a.type != ValueType::INSTANCE && !(b && b->type == ValueType::INSTANCE)) return false;
     const char *l = nullptr, *r = nullptr;
@@ -2119,6 +2136,27 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
                 return val;
             }
         }
+    }
+    // `let self.f = v` (a declaration): once the VM has run it for this class and caller, a repeat only stores the value with the declared const / lock flags
+    // (the class tables it writes are the same, and g_classEpoch is part of the key)
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && op.op == OpCode::OP_SET_PROPERTY && op.imm.size() == 1 && (op.imm[0] & 16) && op.spec.empty() &&
+        val.type != ValueType::REFERENCE && !(op.name[0] == '_' && op.name[1] == '_')) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (op.acHit(inst->klass, caller) && op.acOk) {
+            Value v = val;
+            v.isConst = op.imm[0] & 4;
+            v.isLocked = op.imm[0] & 8;
+            inst->fields[op.name] = v;
+            return v;
+        }
+        op(obj, val);
+        op.acSet(inst->klass, caller, true);
+        Value v = val; // the op's parameter binder copied a container argument; the VM instruction stores the value itself (a list stays shared)
+        v.isConst = op.imm[0] & 4;
+        v.isLocked = op.imm[0] & 8;
+        inst->fields[op.name] = v;
+        return v;
     }
     return op(obj, val);
 }
@@ -2414,6 +2452,7 @@ inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::O
 inline Value __y_shallow_copy(const Value &v) {
     if (v.type == ValueType::INSTANCE) {
         if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
+        if (__y_no_dunder<2>(v, "__copy__")) return v; // no __copy__: the instruction hands the same object back
         static __YOp op(OpCode::OP_SHALLOW_COPY, 1);
         return op(v);
     }
@@ -2438,7 +2477,11 @@ inline Value __y_deep_copy(const Value &v) {
     template <class B> inline Value NAME(const Value &a, const B &b) { return NAME(a, __y_val(b)); }                     \
     template <class A> inline Value NAME(const A &a, const Value &b) { return NAME(__y_val(a), b); }
 inline bool __y_strict_neq(const Value &a, const Value &b) {
-    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
+    if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) {
+        if (a.type == ValueType::INSTANCE && b.type != ValueType::INSTANCE && b.type != ValueType::REFERENCE && __y_no_dunder<1>(a, "__distinct__")) return true; // see __y_strict_eq
+        if (b.type == ValueType::INSTANCE && a.type != ValueType::INSTANCE && a.type != ValueType::REFERENCE && __y_no_dunder<1>(b, "__distinct__")) return true;
+        return __y_binop(TokenType::STRICT_NEQ, a, b).isTruthy();
+    }
     return !a.strictEquals(b);
 }
 Y_VCMP(__y_veq, __y_eq, EQ)

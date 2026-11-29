@@ -21,7 +21,7 @@ void CppTranspiler::transpileFieldLet(LetStmt *let) {
 	int flags = declAccess | (let->isConst ? 4 : 0) | ((let->isLocked || (let->spec && let->spec->alts.empty())) ? 8 : 0) | 16;
 	std::string op = newOp("OP_SET_PROPERTY", 2, prop, std::to_string(flags), let->line, let->col, let->spec ? let->spec->str() : "");
 	VarExpr holder(isSelf ? "self" : "obj");
-	std::string val = let->value ? letValue(let->value, transpileExpr(let->value)) : "Value::NoType()";
+	std::string val = let->value ? transpileExpr(let->value) : "Value::NoType()"; // the VM stores the value as it is: no OP_SHALLOW_COPY for `let self.x = v` (a shared list stays shared, __copy__ does not run)
 	output += "    __y_set_prop(" + op + ", __y_val(" + transpileExpr(&holder) + "), __y_val(" + val + "));\n";
 }
 
