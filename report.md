@@ -551,3 +551,41 @@ Asked by the owner, not started: a `#mode=strict` file mode (every variable, par
 transpiler can emit unboxed C++. Stages proposed: the mode and its checks in the compiler; scalars and functions
 native; typed collections; classes as structs. Open owner decisions: int overflow in strict mode (proposal: error,
 as typed ints do today), whether `[t]` shares for strict lists of scalars, strict files importing non-strict ones.
+
+## Transpiler round 11, part A: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp11/review2-fixes` after the restart. Measured by me (`build/round11.json`, `build/round11_tests.json`):
+corpus pass 3,750, by_nature 5, runtime_diff 0, vm_skip 91, all error classes 0; no program left `pass` (the two
+random programs are now always by_nature, D42). `tests/*.ymm`: pass 303; the one runtime_diff is the kept B8 repro
+in `tests/transpile_todo/` (destructor timing of unreachable cycles, not to be fixed). `tests/run.sh`: 217 passed,
+0 failed. `-O0` against `-O3`: 115 programs equal (the one "not" is a compile-error test without C++). Depth
+probe: not worse than round 9 (`x++` with `__increment__` still 248 against 498; the direct-harness rows still one
+level deeper natively, as logged in round 9).
+Benchmarks: the fixes cost no speed (method calls 0.09 s, n_queens 0.23 s, untyped loop 0.07 s, sieve 0.23 s).
+New rows from the review: `b_recobj` VM 0.39 / native 0.63 s, `b_trycatch` 0.39 / 1.22 s, `b_listops` 0.20 / 0.24 s,
+`b_strings` 0.37 / 0.25 s. The bench script marks `b_strings` and `b_trycatch` as DIFF only because the VM prints
+lint warnings for them; their program output is equal.
+Fixed (agent, one commit per finding): B6 and B5 (`ymm -t` starts the compiler from an argument vector, lock
+around the shared build target, `-o` honoured, clear error for an unwritable output), B1 (a list is passed uncopied
+only when it holds scalars and the callee touches only its own locals), B3 (type lock on compound assignment;
+multiple assignment stores the last target first, as the VM does), B2 (`++`/`--` stay native only from a small
+literal), B4 (a default reads an earlier `@` parameter by reference), B7 (deleted variable reads None).
+Part B (object creation, try/catch, `map` callbacks, string method lookup) runs as `tp11b/speed`.
+Decision D44: checker scratch moves to `/run/media/phd/New Volume1/ymm-work/transpile_check` (owner offered the
+partition; 147 GB free) through `YMM_CHECK_SCRATCH`, and the compile cache is kept between runs. Why: `/` has
+about 10 GB free and I deleted 8 to 14 GB of cache after every run. The repository stays in the home directory
+(NTFS loses file modes; the partition is on the same disk, so it adds space, not speed).
+
+## Strict mode: design and owner decisions (2026-11-29)
+`docs/strict-mode-design.md` (research agent, no source change): 32 rules for a `#mode=strict` file, the C++
+representation per type, three sample programs written as the C++ to emit, expected speed, 9 stages.
+Owner decisions: strict mode only forces types (`let x := v` or `let a: int = 3`; functions, parameters, returns
+typed) and must not change what code means; so `==` keeps its truthiness comparison (the design's rule R13 to
+restrict `==` to bools is dropped). Reference-counted handles for `str` and objects in strict collections are
+accepted, which keeps "`[t]` shares `t`". No multiple inheritance and no user generics in version 1.
+Decision D45 (mine, follows from the owner's principle): int overflow in strict mode is the existing behaviour of a
+typed `int` (an error, no growth to BigInt); no new rule. Decision D46 (mine, open to the owner): no `any` type in
+version 1; dynamic code stays in non-strict files.
+Owner's idea under research (`strict/native-types`): a library importable only in strict files with sized ints,
+`float32`, `stack_array`, `ordered_map`, `bitset`, and `@` emitted as a span or string view.
+Owner's instruction: after the running round, every compile-speed measure goes into the checker (many programs per
+compiler process, runtime functions out of the header for `-O0`, 12 jobs, kept cache).
