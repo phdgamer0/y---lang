@@ -440,3 +440,25 @@ value stops at about 500 levels because each such call re-enters `VM::run` (the 
 generated code (checked byte for byte on the corpus); (4) `ymm -t` usable without the source tree. Why: (1) is the
 only known behaviour gap; (3) and (4) are the open items of the review. VM findings left for the owner: nested
 functions have dynamic scope in the VM; `int == float` above 2^53 is inexact while `<` and `>` are exact.
+
+## Transpiler round 7: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp7/depth-split`. Measured by me (`build/round7.json`, `build/round7_tests.json`): corpus pass 3,750,
+runtime_diff 0, by_nature 5, vm_skip 91, all error classes 0. The one program that left `pass` is `ch13/u1`
+(random output). `tests/*.ymm`: pass 282, vm_skip 1. `tests/run.sh`: 217 passed, 0 failed.
+Done by the agent: (1) a call through a function value enters the native body directly after the VM has bound the
+arguments, so recursion through function values, self-calling lambdas and stored methods is no longer cut at 500
+levels; still at 500: functions with an `@` parameter, `cached` functions, constructors, callbacks the VM calls
+itself (same limit in the VM). (2) `tests/transpile/run.sh` runs inside `tests/run.sh` (42 s here,
+`YMM_NO_TRANSPILE=1` skips). (3) `src/transpiler.cpp` is now `src/transpiler/{helpers,analysis,prepass,expressions,
+statements,imports,classes,finalize}.cpp` plus `internal.hpp`; `ymm --emit-cpp` output compared byte for byte on
+8,608 files, 0 differences. (4) `ymm -t` works from an installed copy (`cmake --install`): headers and library are
+looked up next to the executable, then in the source tree. Linux only so far, no precompiled header in that mode.
+Benchmarks re-timed by me (`scripts/transpile_bench.sh`, VM s / native -O3 s): typed loop 0.87 / 0.03; `while`
+0.95 / 0.02; float loop 0.21 / 0.01; `fib` typed 1.32 / 0.11; `fib` untyped 0.31 / 0.12; untyped loop 0.60 / 0.08;
+list build and sum 0.33 / 0.09; nested loops 0.43 / 0.17; dict 0.40 / 0.18; sieve 0.45 / 0.22; string build
+0.06 / 0.04; comprehension 0.08 / 0.06; method calls 0.21 / 0.18; n_queens 0.34 / 0.30. All outputs equal.
+Decision D39: round 8 is speed on object code, where native is still close to the VM (method calls 0.82 of the VM
+time, n_queens 0.88): direct method dispatch and field slots for classes whose layout is known at compile time,
+and the quadratic cost of a lambda that recurses through a variable (20,000 levels take about 19 s). Why: the
+corpus is done (every stable program matches), so the remaining value is in speed; typed scalar code is already
+10 to 40 times faster than the VM, object code is not.
