@@ -1,0 +1,107 @@
+~ a __destruct__ that reads or changes the variable, field, list or dict its object is leaving (was: endless destructor loop, double free, crash)
+let V = None
+let G = []
+let D = {}
+let S = set()
+let log = []
+define class Holder: {
+   #public:
+      define function __construct__(): { let self.a = None }
+   #private:
+   #protected:
+}
+let O = Holder()
+define class ReadsGlobal: {
+   #public:
+      define function __destruct__(): { log.append("global holds " + string(V)) }
+   #private:
+   #protected:
+}
+define class ReadsSlot: {
+   #public:
+      define function __destruct__(): { log.append("slot holds " + string(G[0]) + ", length " + string(length(G))) }
+   #private:
+   #protected:
+}
+define class ReadsField: {
+   #public:
+      define function __destruct__(): {
+         log.append("field holds " + string(O.a))
+         for i in 0..50 do: { O.extra = [i] }
+      }
+   #private:
+   #protected:
+}
+define class Grows: {
+   #public:
+      define function __destruct__(): {
+         for i in 0..100 do: {
+            G.append(i)
+            D[i + 1000] = i
+            S.add(i + 1000)
+         }
+      }
+   #private:
+   #protected:
+}
+define class Clears: {
+   #public:
+      define function __destruct__(): {
+         G.clear()
+         D.clear()
+         S.clear()
+      }
+   #private:
+   #protected:
+}
+define function show(what): {
+   println(what, log)
+   log.clear()
+}
+define function main(): {
+   V = ReadsGlobal()
+   V = 5
+   show("global reassigned:")
+   G.append(ReadsSlot())
+   G[0] = 7
+   show("element reassigned:")
+   O.a = ReadsField()
+   O.a = 5
+   show("field reassigned:")
+   G = [Grows(), Grows(), Grows()]
+   G.clear()
+   println("clear, destructors append:", length(G))
+   G = [1, Grows()]
+   G.pop()
+   println("pop:", length(G))
+   G = [Grows(), 2, 3]
+   delete G[0]
+   println("delete element:", length(G))
+   G = [Grows(), 2, 3]
+   G[0] = 0
+   println("element store:", length(G), G[0])
+   G = [Grows()]
+   G = [1]
+   println("list replaced:", length(G))
+   D = {1: Grows(), 2: Grows()}
+   D.clear()
+   println("dict clear:", length(D))
+   D = {1: Grows()}
+   D[1] = 0
+   println("dict store:", length(D))
+   D = {1: Grows(), 2: 2}
+   delete D[1]
+   println("dict delete:", length(D))
+   G = [Clears(), Clears(), Clears()]
+   G.clear()
+   println("clear inside clear:", G)
+   G = [1, 2, Clears()]
+   G.pop()
+   println("clear inside pop:", G)
+   D = {1: Clears(), 2: Clears()}
+   D.clear()
+   println("dict clear inside clear:", D)
+   G = [Clears(), 5, 6]
+   G[0] = 1
+   println("clear inside element store:", G)
+}

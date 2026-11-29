@@ -1606,7 +1606,10 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			checkConst();
 			if (!m->args.empty())
 				error("clear() takes no arguments", "ArgumentError");
-			setObj->elements.clear();
+			{ // emptied first, freed after: a __destruct__ of an element is user code and may use this set
+				auto dying = std::move(setObj->elements);
+				setObj->elements.clear();
+			}
 			return target;
 		}
 		//--- OPERATIONS ---
@@ -1889,8 +1892,11 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		}
 		if (m->method == "clear") {
 			checkConst();
-			d->items.clear();
-			++d->gen;
+			{ // emptied first, freed after: a __destruct__ of a value is user code and may use this dict
+				auto dying = std::move(d->items);
+				d->items.clear();
+				++d->gen;
+			}
 			return target;
 		}
 		if (m->method == "update") {

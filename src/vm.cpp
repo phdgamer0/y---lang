@@ -731,11 +731,9 @@ void VM::run(Chunk &chunk) {
 			}
 			if (slotVal.ref && slotVal.ref->type == ValueType::REFERENCE)
 				static_cast<RefObject *>(slotVal.ref.get())->checkStore(newVal, line, col);
-			bool wasConst = target->isConst;
-			bool wasLocked = target->isLocked;
+			newVal.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+			newVal.isLocked = target->isLocked;
 			*target = newVal;
-			target->isConst = wasConst;
-			target->isLocked = wasLocked;
 		} else {
 			if (slotVal.isConst)
 				throw ConstError("Cannot assign to const variable",
@@ -2111,10 +2109,9 @@ void VM::run(Chunk &chunk) {
 								target = target->get_ptr_safe();
 							if (target->isLocked && r.type != target->type)
 								throw TypeError("Cannot change type of locked variable", line, col);
-							bool c = target->isConst, l = target->isLocked;
+							r.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							r.isLocked = target->isLocked;
 							*target = r;
-							target->isConst = c;
-							target->isLocked = l;
 							ip += 2;
 						} else { // same as `x += 1`: BigInt on overflow, string concatenation, errors for the rest
 							Value r;
@@ -2127,10 +2124,9 @@ void VM::run(Chunk &chunk) {
 								throw TypeError(r.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(target->type) + ", got " + typeSpecName(r.type), line, col);
 							if (r.type != target->type && stack[idx].type == ValueType::REFERENCE && stack[idx].ref) // `for @v in typed_list`, `let r = @xs[0]`: the element type applies
 								static_cast<RefObject *>(stack[idx].ref.get())->checkStore(r, line, col);
-							bool c = target->isConst, l = target->isLocked;
+							r.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							r.isLocked = target->isLocked;
 							*target = r;
-							target->isConst = c;
-							target->isLocked = l;
 							ip += 2;
 						}
 					}
@@ -3500,11 +3496,9 @@ void VM::run(Chunk &chunk) {
 										"' via reference",
 									line, col);
 							}
-							bool wasConst = target->isConst;
-							bool wasLocked = target->isLocked;
+							val.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							val.isLocked = target->isLocked;
 							*target = val;
-							target->isConst = wasConst;
-							target->isLocked = wasLocked;
 						} else {
 							if (v.isConst)
 								throw ConstError(
@@ -4587,10 +4581,9 @@ void VM::run(Chunk &chunk) {
 							}
 							if (t->isLocked && v.type != t->type)
 								throw TypeError(v.type == ValueType::BIGINT ? string("Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)") : "Cannot change type of locked variable: it holds " + typeSpecName(t->type) + ", got " + typeSpecName(v.type), line, col);
-							bool c = t->isConst, l = t->isLocked;
+							v.isConst = t->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
+							v.isLocked = t->isLocked;
 							*t = v;
-							t->isConst = c;
-							t->isLocked = l;
 						}
 						stackLife->kill(stack.size() - 1);
 						stack.pop_back();

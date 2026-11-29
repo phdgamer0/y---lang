@@ -1,6 +1,7 @@
 #pragma once
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include <cstring>
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -46,6 +47,40 @@ struct Value {
 		void *adress;
 	};
 	std::shared_ptr<HeapObject> ref;
+	Value() = default;
+	Value(const Value &) = default;
+	Value(Value &&) noexcept = default;
+	// Assignment frees the old object only after this value is completely overwritten. Freeing an instance runs its
+	// __destruct__, which is user code and may read or write this very slot (a global, a field, a list element):
+	// the default member-wise assignment released the old object while `ref` still pointed at it.
+	Value &operator=(const Value &o) {
+		std::shared_ptr<HeapObject> incoming = o.ref; // (o may be this value, or live inside the object that dies)
+		std::shared_ptr<HeapObject> dying = std::move(ref);
+		type = o.type;
+		isConst = o.isConst;
+		isLocked = o.isLocked;
+#ifdef VM_DEBUG_MODE
+		__DEBUGGING__NAME__ = o.__DEBUGGING__NAME__;
+#endif
+		isAddress = o.isAddress;
+		std::memcpy(&iVal, &o.iVal, sizeof(iVal)); // the whole union
+		ref = std::move(incoming);
+		return *this;
+	}
+	Value &operator=(Value &&o) noexcept {
+		std::shared_ptr<HeapObject> incoming = std::move(o.ref);
+		std::shared_ptr<HeapObject> dying = std::move(ref);
+		type = o.type;
+		isConst = o.isConst;
+		isLocked = o.isLocked;
+#ifdef VM_DEBUG_MODE
+		__DEBUGGING__NAME__ = std::move(o.__DEBUGGING__NAME__);
+#endif
+		isAddress = o.isAddress;
+		std::memcpy(&iVal, &o.iVal, sizeof(iVal));
+		ref = std::move(incoming);
+		return *this;
+	}
 	static Value Reference(Value *p, std::shared_ptr<HeapObject> owner);
 	static Value Int(long long v, bool locked = false, bool isConst = false);
 	static Value pInt(void *v, bool locked = false, bool isConst = false);
@@ -197,17 +232,51 @@ struct ElemVec : std::vector<Value> {
 	ElemVec(const ElemVec &o) : Base(o) {}
 	// moving must really empty the source: the GC breaks cycles by moving a list's elements out of it
 	ElemVec(ElemVec &&o) noexcept : Base(std::move(static_cast<Base &>(o))) { o.gen++; }
-	ElemVec &operator=(ElemVec &&o) noexcept { Base::operator=(std::move(static_cast<Base &>(o))); gen++; o.gen++; return *this; }
-	ElemVec &operator=(const ElemVec &o) { Base::operator=(o); gen++; return *this; }
-	ElemVec &operator=(const Base &v) { Base::operator=(v); gen++; return *this; }
-	ElemVec &operator=(Base &&v) { Base::operator=(std::move(v)); gen++; return *this; }
-	void pop_back() { Base::pop_back(); gen++; }
-	void clear() { Base::clear(); gen++; }
-	void resize(size_t n) { Base::resize(n); gen++; }
-	void resize(size_t n, const Value &v) { Base::resize(n, v); gen++; }
-	template <class... A> iterator erase(A &&...a) { gen++; return Base::erase(std::forward<A>(a)...); }
+	// (assignment swaps the new contents in, so the old elements are freed after the list is consistent: see pop_back)
+	ElemVec &operator=(ElemVec &&o) noexcept { Base dying(std::move(static_cast<Base &>(o))); Base::swap(dying); gen++; o.gen++; return *this; }
+	ElemVec &operator=(const ElemVec &o) { Base dying(o); Base::swap(dying); gen++; return *this; }
+	ElemVec &operator=(const Base &v) { Base dying(v); Base::swap(dying); gen++; return *this; }
+	ElemVec &operator=(Base &&v) { Base dying(std::move(v)); Base::swap(dying); gen++; return *this; }
+	// Elements that leave the list are moved out first and freed only when the list is consistent again:
+	// freeing an instance runs its __destruct__, which is user code and may read or change this very list.
+	void pop_back() {
+		Value dying = std::move(Base::back());
+		Base::pop_back();
+		gen++;
+	}
+	void clear() {
+		Base dying;
+		Base::swap(dying);
+		gen++;
+	}
+	void resize(size_t n) {
+		Base dying;
+		if (n < size())
+			dying.assign(std::make_move_iterator(begin() + n), std::make_move_iterator(end()));
+		Base::resize(n);
+		gen++;
+	}
+	void resize(size_t n, const Value &v) {
+		Base dying;
+		if (n < size())
+			dying.assign(std::make_move_iterator(begin() + n), std::make_move_iterator(end()));
+		Base::resize(n, v);
+		gen++;
+	}
+	iterator erase(const_iterator pos) { return erase(pos, pos + 1); }
+	iterator erase(const_iterator first, const_iterator last) {
+		gen++;
+		iterator f = begin() + (first - cbegin()), l = begin() + (last - cbegin());
+		Base dying(std::make_move_iterator(f), std::make_move_iterator(l));
+		return Base::erase(f, l);
+	}
 	template <class... A> iterator insert(A &&...a) { gen++; return Base::insert(std::forward<A>(a)...); }
-	template <class... A> void assign(A &&...a) { gen++; Base::assign(std::forward<A>(a)...); }
+	template <class... A> void assign(A &&...a) {
+		gen++;
+		Base fresh;
+		fresh.assign(std::forward<A>(a)...);
+		Base::swap(fresh);
+	}
 	void swap(Base &o) { gen++; Base::swap(o); }
 };
 struct ListObject : HeapObject {
