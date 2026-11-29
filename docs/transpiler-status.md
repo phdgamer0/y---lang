@@ -2,8 +2,25 @@
 
 `ymm -t file.ymm` turns a program into C++ that runs on the same value model as the VM and links against
 `libylang_core.so`. THE VM IS THE REFERENCE: a transpiled program must print what the VM prints. Names, not line
-numbers, are used below so the text does not go stale. Files: `src/transpiler.cpp` (T),
+numbers, are used below so the text does not go stale. Files: `src/transpiler/*.cpp` (T, see below),
 `include/ylang/transpiler.hpp` (H), `include/ylang/transpiler_runtime.hpp` (R), the driver in `src/yrun.cpp` (Y).
+
+## Source files of the transpiler (`src/transpiler/`)
+
+One class (`CppTranspiler`, `include/ylang/transpiler.hpp`), its members spread over files by responsibility; what the files
+share (helper prototypes, the `g_*` per-program state) is in `internal.hpp`. Round 7 moved the code without changing it:
+`ymm --emit-cpp` output of 4,198 programs is byte-identical before and after.
+
+| file | lines | holds |
+|---|---:|---|
+| `helpers.cpp` | 287 | C++ literal escaping, constant serialisation, small AST predicates, compound-operator tables |
+| `analysis.cpp` | 765 | type inference: `exprType`, `emitNativeRaw`, `analyzeFunction`, scopes |
+| `prepass.cpp` | 361 | `getCppType`, `prePass` (function registration, signatures), AST scans |
+| `expressions.cpp` | 964 | `transpileExprRaw`, `transpileCond`, `emitNative`, `transpileExpr`, position wrappers |
+| `statements.cpp` | 1,307 | `transpileStmtRaw` (every statement), try / finally unwinding, `wrapReturn` |
+| `imports.cpp` | 39 | `emitVMImport` |
+| `classes.cpp` | 327 | `transpileClass`, `transpileMethod`, `newOp` |
+| `finalize.cpp` | 75 | `finalize`: the generated file's text |
 
 ## Architecture
 
@@ -72,6 +89,18 @@ truthiness, comparisons and arithmetic with `long long` / `double` / `Value` ove
 `__y_stack_check` and `__YFrame` count calls and raise the VM's `RecursionError`; the program runs on a thread with a
 1 GB stack (`__y_run_big_stack`).
 
+## Calls through function values
+
+`__y_call` / `__y_call_in` of a `FUNCTION` or `OVERLOAD` value call `__y_call_direct`. The VM still binds the arguments (defaults,
+keywords, `omit`, typed and `$` parameters, overload choice, every error), but in a run that ends at the body's first
+instruction: the stub chunk of a transpiled function calls a trampoline (`__y_trampoline`, `__YCell`), which while a capture is
+armed (`__y_capture`) records the bound arguments and returns. The body then runs in C++, so the 500-run limit of `VM::run` does
+not apply and the depth rule is the VM's (one `__YFrame` per call through a value, 20,000). The result goes through
+`__y_finish_return` (the VM's OP_RETURN work for return types, const, `None`) only when it needs it. `__y_invoke` uses the same entry
+for a method call the exact-fit fast path does not take (defaults, keywords). Not direct (still one nested run, limit 500): cached
+functions, `__construct__`, functions with an `@` parameter (the reference would point into the VM stack that is gone), a target
+that is not a transpiled function, and calls the VM itself makes (callbacks of built-ins: the VM has the same limit).
+
 ## Classes and objects
 
 The program uses the VM's own object model: a class is a `ClassObject` built at run time by the VM's instructions,
@@ -101,14 +130,14 @@ built-in method, `main(args)`. Refused with `error[unsupported]`: an expression 
   printed with `<input>` as file name and without a source excerpt.
 - An uncaught error has no source excerpt, and errors raised by runtime helpers can carry position 0:0, so the `-->`
   line differs; the error kind and message are the same. The checker compares stdout, exit status and the error header.
-- Recursion limit: `ch14/depth4` probes the VM's value stack (by nature). Recursion through function values deeper than about 500 levels fails natively (every such call re-enters `VM::run`, limit 500); the VM allows 20,000 (round 6 log).
+- Recursion limit: `ch14/depth4` probes the VM's value stack (by nature). A call through a function value no longer re-enters `VM::run` for most targets (see "Calls through function values"); the exceptions are listed there.
 - Error `line` / `col` are exact only in programs that read them (`__Y_AT` wrappers, round 6 log); elsewhere they are 0.
 - Cycles of objects are not collected during the run (the VM's collector would free live C++ locals); a destructor of an
   unreachable cycle runs at the end.
 - Other references to a deleted object are scrubbed only in globals, Envs and VM stacks.
 - A class defined inside a function sees only globals from its methods.
 - Programs that print their script path or `Os.args`, or random numbers, cannot match (`BY_NATURE` in the checker).
-- `-t` always overwrites one shared `transpiled.cpp` and needs the ymm build tree.
+- In a source tree `-t` always overwrites one shared `transpiled.cpp` and needs the ymm build tree. With the headers and `libylang_core.so` next to the executable (`cmake --install`: `<prefix>/bin`, `lib`, `include/ylang`) it compiles the file next to the source with `$CXX` / `c++` and needs no source tree (round 7 log).
 
 ## Compiling an emitted file by hand
 
