@@ -19,7 +19,54 @@
 #ifndef _WIN32
 #include <exception>
 #include <pthread.h>
+#include <sys/file.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#else
+#include <process.h>
 #endif
+
+// Runs a program from an argument vector (no shell, so a path with `$(...)`, quotes, `;` or newlines is just an argument).
+// Returns the exit status, or -1 when it could not be started. quiet: stdout and stderr go to /dev/null.
+static int runArgv(const std::vector<std::string> &args, bool quiet) {
+	std::vector<char *> av;
+	for (const std::string &a : args)
+		av.push_back(const_cast<char *>(a.c_str()));
+	av.push_back(nullptr);
+#ifdef _WIN32
+	std::vector<std::string> quoted; // _spawnvp does not quote: wrap every argument, escaping `"`
+	for (const std::string &a : args) {
+		std::string q = "\"";
+		for (char c : a) q += (c == '"' ? std::string("\\\"") : std::string(1, c));
+		quoted.push_back(q + "\"");
+	}
+	std::vector<const char *> qv;
+	for (const std::string &a : quoted) qv.push_back(a.c_str());
+	qv.push_back(nullptr);
+	(void)quiet;
+	return (int)_spawnvp(_P_WAIT, args[0].c_str(), qv.data());
+#else
+	std::cout.flush();
+	pid_t pid = fork();
+	if (pid < 0) return -1;
+	if (pid == 0) {
+		if (quiet) {
+			int dn = open("/dev/null", O_WRONLY);
+			if (dn >= 0) { dup2(dn, 1); dup2(dn, 2); }
+		}
+		execvp(av[0], av.data());
+		_exit(127);
+	}
+	int st = 0;
+	if (waitpid(pid, &st, 0) < 0) return -1;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+#endif
+}
+static std::string joinArgs(const std::vector<std::string> &args) {
+	std::string r;
+	for (const std::string &a : args) r += (r.empty() ? "'" : " '") + a + "'";
+	return r;
+}
 
 // The transpiler recurses once per nesting level of an expression (a 4,000-term sum is 4,000 levels deep): run it on a thread with a big stack.
 static void onBigStack(const std::function<void()> &f) {
@@ -308,7 +355,7 @@ int main(int argc, char *argv[]) {
 			transpileToCpp = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
 			transpileToCpp = emitOnly = true;
-		} else if (emitOnly && arg == "-o" && i + 1 < argc) { // may follow the file name
+		} else if (transpileToCpp && arg == "-o" && i + 1 < argc) { // may follow the file name
 			emitPath = argv[++i];
 		} else if (scriptArgs.empty() && arg.size() > 1 && arg[0] == '-') {
 			std::cerr << "FATAL ERROR: unknown option '" << arg << "' (ymm --help lists the options)\n";
@@ -562,48 +609,63 @@ int main(int argc, char *argv[]) {
 				}
 				return 0;
 			}
-			std::filesystem::path outCpp = p.parent_path() / (p.stem().string() + ".cpp");
-			std::filesystem::path outBinPath = p.parent_path() / p.stem();
+			std::filesystem::path outBinPath = emitPath.empty() ? p.parent_path() / p.stem() : std::filesystem::path(emitPath);
+			std::filesystem::path outCpp = emitPath.empty() ? p.parent_path() / (p.stem().string() + ".cpp") : std::filesystem::path(emitPath + ".cpp");
 			if (std::filesystem::is_directory(outBinPath)) {
 				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": a directory has that name\n";
 				return 1;
 			}
 			std::cout << "Writing " << outCpp.string() << " and executable " << outBinPath.string() << " (files with these names are replaced)\n";
-			std::ofstream(outCpp) << cppOut; // kept for the user to read
+			{
+				std::ofstream cppFile(outCpp, std::ios::binary); // kept for the user to read
+				cppFile << cppOut;
+				cppFile.flush();
+				if (!cppFile) {
+					std::cerr << "FATAL ERROR: cannot write " << outCpp.string() << " (is the directory read-only? use -o <path> to write elsewhere)\n";
+					return 1;
+				}
+			}
 			std::filesystem::path instInc, instLib;
 			if (installedLayout(argv[0], instInc, instLib)) {
 				// no source tree needed: the installed headers and library, the compiler found by CXX or `c++`
 				const char *cxx = getenv("CXX");
-				std::filesystem::path outBin = p.parent_path() / p.stem();
 				std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\nCompiling with " << (cxx ? cxx : "c++") << " (linking y-- core from " << instLib.string() << ")...\n";
-				std::string cmd = std::string("\"") + (cxx ? cxx : "c++") + "\" -std=c++17 -O3 -w -fPIE -DYLANG_NO_HEAVY_INCLUDES -I\"" + (instInc / "ylang").string() + "\" -I\"" + instInc.string() + "\" \"" +
-					outCpp.string() + "\" -o \"" + outBin.string() + "\" -no-pie -rdynamic -pthread -Wl,-rpath,\"" + instLib.string() + "\" \"" + (instLib / "libylang_core.so").string() + "\" -lm -ldl -lrt > /dev/null 2>&1";
-				if (system(cmd.c_str()) != 0) {
-					std::cerr << "C++ compilation of the transpiled code failed (run this to see the errors: " << cmd.substr(0, cmd.size() - std::string(" > /dev/null 2>&1").size()) << ")\n";
+				std::vector<std::string> cmd = {cxx ? cxx : "c++", "-std=c++17", "-O3", "-w", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES", "-I" + (instInc / "ylang").string(), "-I" + instInc.string(),
+					outCpp.string(), "-o", outBinPath.string(), "-no-pie", "-rdynamic", "-pthread", "-Wl,-rpath," + instLib.string(), (instLib / "libylang_core.so").string(), "-lm", "-ldl", "-lrt"};
+				if (runArgv(cmd, true) != 0) {
+					std::cerr << "C++ compilation of the transpiled code failed (run this to see the errors: " << joinArgs(cmd) << ")\n";
 					return 1;
 				}
-				std::cout << "Successfully built native executable: " << outBin.string() << "\n";
+				std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
 				return 0;
 			}
 			if (!sourceTreeUsable()) {
 				std::cerr << "error: `ymm -t` needs the y-- headers and libylang_core.so next to the executable (<exe dir>/../include/ylang and <exe dir> or <exe dir>/../lib; `cmake --install` puts them there) or the source tree ymm was built from\n";
 				return 1;
 			}
-			// the cached transpiled_bin target always builds this one file
+			// the cached transpiled_bin target always builds this one file, so runs take a lock: write, build and copy happen under it
 			// shortcut: paths are baked in at build time, so this mode needs ymm's source/build tree to still exist
 			const std::filesystem::path runDir = YLANG_RUNTIME_DIR, buildDir = YLANG_BUILD_DIR; // where CMake puts ymm and transpiled_bin
 			std::filesystem::create_directories(runDir);
-			std::ofstream(runDir / "transpiled.cpp") << cppOut;
+#ifndef _WIN32
+			int lockFd = open((runDir / "transpiled.lock").c_str(), O_CREAT | O_RDWR, 0644);
+			if (lockFd >= 0) flock(lockFd, LOCK_EX); // released when the process exits
+#endif
+			std::ofstream(runDir / "transpiled.cpp", std::ios::binary) << cppOut;
 			std::cout << "Successfully transpiled C++ code to " << outCpp.string() << "\n";
 			std::cout << "Compiling with CMake (linking y-- core)...\n";
-			std::string cmd = "cmake --build \"" + buildDir.string() + "\" --target transpiled_bin > /dev/null 2>&1";
-			if (system(cmd.c_str()) != 0) {
-				std::cerr << "C++ compilation of the transpiled code failed (run `cmake --build " << buildDir.string() << " --target transpiled_bin` to see errors)\n";
-				return 1; // system() returns a wait status; 256 would wrap to exit code 0
+			std::vector<std::string> cmd = {"cmake", "--build", buildDir.string(), "--target", "transpiled_bin"};
+			if (runArgv(cmd, true) != 0) {
+				std::cerr << "C++ compilation of the transpiled code failed (run `" << joinArgs(cmd) << "` to see errors)\n";
+				return 1;
 			}
-			std::filesystem::path outBin = p.parent_path() / p.stem();
-			std::filesystem::copy_file(runDir / "transpiled_bin", outBin, std::filesystem::copy_options::overwrite_existing);
-			std::cout << "Successfully built native executable: " << outBin.string() << "\n";
+			std::error_code copyEc;
+			std::filesystem::copy_file(runDir / "transpiled_bin", outBinPath, std::filesystem::copy_options::overwrite_existing, copyEc);
+			if (copyEc) {
+				std::cerr << "FATAL ERROR: cannot write the executable " << outBinPath.string() << ": " << copyEc.message() << "\n";
+				return 1;
+			}
+			std::cout << "Successfully built native executable: " << outBinPath.string() << "\n";
 			return 0;
 		}
 		if (compileOnly) {

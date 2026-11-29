@@ -1,2 +1,0 @@
-~ driver bug: run `ymm -t` on copies of this file named p1.ymm, p2.ymm, p3.ymm at the same time (see driver_concurrent_t.sh): every executable prints the same text (the last program transpiled) because all runs share <build>/release/transpiled.cpp and transpiled_bin; expected: each prints its own file name
-define function main(): { println("this is program one") }
