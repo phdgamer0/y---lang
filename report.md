@@ -611,3 +611,27 @@ Not yet done: runtime functions out of the header for `-O0`, 12 jobs.
 Owner decisions (same day): all open strict-mode and `Native` library recommendations accepted (overflow is an
 error, no `any` in version 1, no implicit conversions between sized ints, `stack_array` by value, `span[T]` as a
 parameter-only view, `ordered_map` sorted by key). Strict stage S1 runs as `strict/s1`.
+
+## Strict mode stage S1: merged (2026-11-29, `feature-transpiler`)
+Merged `strict/s1`. `tests/run.sh`: 218 passed, 0 failed (one new counted item: `tests/strict/run.sh`, 47 checks).
+Native check of `tests` by me: 329 pass, the known B8 repro and one stdin program aside; 126 s with batch compile.
+Tried by hand: an accepted strict file runs as before; a rejected one lists every error with code, position, help.
+What exists now: the pragma `#mode=strict` (only a shebang, blank lines and comments may precede it; errors S0014
+to S0016 for unknown, duplicate, misplaced); one checker (`src/strict_check.cpp`) called before compiling on every
+path (`ymm file`, `-c`, `-c -h`, `--emit-cpp`, `-t`, and when a strict module is imported), so VM and transpiler
+accept and reject the same files; syntactic checks S0001 to S0013 (untyped local, field, global, parameter; missing
+return type; `NoType` written as a type; collection type without element types; field declared outside the
+constructor; assignment that adds a field or replaces a method when the class is certain; `delete` of a variable or
+field; `cppCompile`); `ymm fix` rewrites `let x = v` to `let x := v`; `ymm explain S0001`..; a strict `.ymc`/`.yb`
+carries the mode (format version 2, old files still load). Non-strict files are byte-identical; an accepted strict
+file prints the same with the pragma removed (tested for every `ok_` program).
+Not in S1 (needs expression types): wrong-type assignments, undeclared names, operator and overload typing,
+`None` narrowing, interop checks. The mode flag is stored but changes nothing at run time or in generated code.
+Corpus after the mechanical rewrite (`scripts/to_strict.py`): 0 of 67 example programs pass; the missing part is
+parameter and return types written by hand (S0005 358 times, S0004 287).
+Decision D48: `__construct__` and `__destruct__` need no written return type in strict mode. Why: a constructor
+cannot be `-> None` (the VM raises a return type mismatch) and `-> object` says nothing. Decision D49:
+destructuring `let a, b = pair` stays accepted, as loop and catch variables are: the parser has no typed form for
+it. Both are mine; the owner may overrule.
+Found by the agent, a transpiler bug outside strict mode: `d[key]` on a dict with a typed `str` key variable emits
+C++ that does not compile (the corpus has no such program). To fix in the next transpiler round.
