@@ -1,0 +1,59 @@
+~ round 11b: list.map / select / reject / find / Any_Of / All_Of / None_Of with a function (native loop)
+let k = 10
+let levels = 30
+let grow = [1, 2, 3]
+define function twice(x): { return x * 2 }
+define function odd(x): { return x % 2 === 1 }
+define function boom(x): {
+   if x === 3: { throw ValueError, "three" }
+   return x
+}
+define function two_params(a, b): { return a + b }
+define function typed(x: int): { return x + 1 }
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+      define function __to_bool__(): { return self.v > 1 }
+   #private:
+   #protected:
+}
+define function deep(): {
+   if levels === 0: { return [0] }
+   levels -= 1
+   return [1].map(define lambda function(x): { return deep() })
+}
+define function main(): {
+   let xs = [1, 2, 3, 4, 5]
+   println(xs.map(define lambda function(x): { return x + 1 }))
+   println(xs.map(twice), xs.select(odd), xs.reject(odd))
+   println(xs.find(define lambda function(x): { return x > 3 }), xs.find(define lambda function(x): { return x > 30 }))
+   println(xs.Any_Of(odd), xs.All_Of(odd), xs.None_Of(define lambda function(x): { return x > 9 }), xs.One_Of(odd))
+   println([].map(twice), [].Any_Of(odd), [].All_Of(odd), [].None_Of(odd), [].find(odd))
+   println(xs)
+   println(xs.map(define lambda function(x): { return x * k }))
+   println(xs.partition(odd))
+   ~ results that are containers and objects
+   println(xs.map(define lambda function(x): { return [x, x] }))
+   let boxes = xs.map(define lambda function(x): { return Box(x) })
+   println(boxes.select(define lambda function(b): { return b }).map(define lambda function(b): { return b.v }))
+   println([[1, 2], [3]].map(define lambda function(l): { l.append(0) return l }))
+   let nested = [[1, 2], [3, 4]]
+   println(nested.map(define lambda function(r): { return r.map(twice) }))
+   ~ the function changes the list while it runs: the loop goes over the elements it began with
+   println(grow.map(define lambda function(x): { grow.append(x * 100) return x }), grow)
+   ~ errors raised inside
+   try: { println(xs.map(boom)) } catch ValueError as e do: { println("caught", e.message) }
+   try: { println(xs.select(define lambda function(x): { return 1 // (x - 3) })) } catch DivisionByZeroError as e do: { println("div", e.message) }
+   try: { println(xs.map(two_params)) } catch Error as e do: { println("args", e.message) }
+   try: { println(xs.map(typed)) } catch Error as e do: { println("typed ok") }
+   try: { println(["a"].map(typed)) } catch Error as e do: { println("typed", e.message) }
+   try: { println(xs.map(5)) } catch Error as e do: { println("notfn", e.message) }
+   try: { println(xs.map()) } catch Error as e do: { println("noarg", e.message) }
+   try: { println(xs.map(twice, twice)) } catch Error as e do: { println("twoargs", e.message) }
+   ~ other receivers keep the old path
+   println(length({1, 2, 3}.map(twice)), "abc".map(define lambda function(c): { return c + c }))
+   println((1, 2, 3).map(twice), length({"a": 1, "b": 2}.map(define lambda function(k): { return k + "!" })))
+   ~ nested runs
+   println(deep())
+   println(xs.map(boom))
+}

@@ -1665,6 +1665,31 @@ inline void __y_import_scratch(const char *lib, std::initializer_list<const char
         }
 }
 
+inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result);
+struct __YLease {
+    static inline std::vector<std::unique_ptr<VM>> pool;
+    static inline size_t depth = 0;
+    VM *vm;
+    __YLease() {
+        if (depth == pool.size()) {
+            auto v = std::make_unique<VM>();
+            v->globals = transpiled_vm.globals;
+            v->methodResolver = transpiled_vm.methodResolver;
+            v->importResolver = transpiled_vm.importResolver;
+            pool.push_back(std::move(v));
+        }
+        vm = pool[depth++].get();
+    }
+    ~__YLease() {
+        vm->frames.clear();
+        vm->stack.clear();
+        vm->stackLife->kill(0);
+        vm->globalsStack.clear();
+        vm->globals = transpiled_vm.globals;
+        depth--;
+    }
+};
+
 inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
     if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
@@ -1672,6 +1697,10 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
         auto it = cls->staticFields.find(method);
         if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
             return static_cast<NativeFunctionObject *>(it->second.ref.get())->func(args, 0, 0);
+    }
+    if (obj.type == ValueType::LIST && args.size() == 1 && args[0].type == ValueType::FUNCTION) {
+        Value r;
+        if (__y_list_functional(method, obj, args[0], r)) return r;
     }
     // the resolver takes AST nodes: wrap the values in stack nodes (nothing to free when the method throws)
     std::optional<ValueExpr> small[4];
@@ -1732,30 +1761,6 @@ inline void __y_const_imports(std::initializer_list<const char *> names) {
 // whose method contains it: private/protected checks look at that class, as they do for bytecode.
 
 // one VM from the pool; given back (and wiped) when the lease ends, also by an exception
-struct __YLease {
-    static inline std::vector<std::unique_ptr<VM>> pool;
-    static inline size_t depth = 0;
-    VM *vm;
-    __YLease() {
-        if (depth == pool.size()) {
-            auto v = std::make_unique<VM>();
-            v->globals = transpiled_vm.globals;
-            v->methodResolver = transpiled_vm.methodResolver;
-            v->importResolver = transpiled_vm.importResolver;
-            pool.push_back(std::move(v));
-        }
-        vm = pool[depth++].get();
-    }
-    ~__YLease() {
-        vm->frames.clear();
-        vm->stack.clear();
-        vm->stackLife->kill(0);
-        vm->globalsStack.clear();
-        vm->globals = transpiled_vm.globals;
-        depth--;
-    }
-};
-
 inline Value __y_class_value(ClassObject *c) {
     Value v;
     v.type = ValueType::CLASS;
@@ -2024,6 +2029,64 @@ inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args
     return __y_enter_direct(std::move(targets), [&] { return __y_call_vm(callee, args, site); });
 }
 
+// list.map / select / reject / find / Any_Of / All_Of / None_Of with a function: the resolver runs a VM (and builds a chunk) per element; the same
+// loop over a snapshot of the elements, calling the function the way a call through a value does (false: not one of these methods)
+inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result) {
+        int kind = method == "map" ? 1 : method == "select" ? 2 : method == "reject" ? 3 : method == "find" ? 4 : method == "Any_Of" ? 5 : method == "All_Of" ? 6 : method == "None_Of" ? 7 : 0;
+        if (kind) {
+            const Value fn = fn0;
+            std::vector<Value> elements = static_cast<ListObject *>(list.ref.get())->elements, out;
+            if (kind <= 3) out.reserve(elements.size());
+            std::vector<Value> one(1);
+            // every call runs inside a VM run of its own, as in the resolver: the VM counts those (500 nested), a recursion through map stops at the same depth
+            Value ret;
+            // a transpiled function (lambda) with one plain parameter and no return conversion: bind the argument as the VM's binder would and run the body (no second run)
+            auto *nm = dynamic_cast<__YNative *>(fn.ref.get());
+            const bool plain = nm && nm->cell && nm->cell->direct && !nm->isCached && nm->params.size() == 1 && nm->returnType == ValueType::NOTYPE && !nm->returnSpec && !nm->returnsConst && !nm->returnsRef &&
+                               nm->defaultRetChunks.empty() && !nm->params[0].isVariadic && !nm->params[0].isKwargs && !nm->params[0].spec && nm->params[0].mode == CopyMode::SHALLOW && nm->params[0].type == ValueType::NOTYPE;
+            Value step = Value::Native([&](const std::vector<Value> &, int, int) -> Value {
+                const Value &e = one[0];
+                if (plain && e.type != ValueType::PAIRED && e.type != ValueType::OMIT_MARKER) {
+                    __y_stack_check();
+                    std::vector<Value> full(1, e);
+                    if (e.ref && (e.type == ValueType::LIST || e.type == ValueType::SET || e.type == ValueType::TUPLE || e.type == ValueType::DICT)) full[0] = (shallowCopy)(e);
+                    if (nm->params[0].isConst) full[0].isConst = true;
+                    ret = nm->body(full, 0, 0);
+                    if (ret.type == ValueType::NOTYPE) ret = Value::None();
+                } else
+                    ret = __y_call(fn, one);
+                return Value::None();
+            });
+            Chunk ch;
+            ch.write(OpCode::OP_CONSTANT, 0, 0);
+            ch.write((uint8_t)ch.addConstant(step), 0, 0);
+            ch.write(OpCode::OP_CALL, 0, 0);
+            ch.write((uint8_t)0, 0, 0);
+            ch.write(OpCode::OP_RETURN, 0, 0);
+            for (const Value &elem : elements) {
+                one[0] = elem;
+                { __YLease lease; lease.vm->run(ch); }
+                if (kind == 1) { out.push_back(ret); continue; }
+                bool matches = ret.isTruthy();
+                switch (kind) {
+                case 2: if (matches) out.push_back(elem); break;
+                case 3: if (!matches) out.push_back(elem); break;
+                case 4: if (matches) { result = elem; return true; } break;
+                case 5: if (matches) { result = Value::Bool(true); return true; } break;
+                case 6: if (!matches) { result = Value::Bool(false); return true; } break;
+                case 7: if (matches) { result = Value::Bool(false); return true; } break;
+                }
+            }
+            switch (kind) {
+            case 4: result = Value::None(); return true;
+            case 5: result = Value::Bool(false); return true;
+            case 6: case 7: result = Value::Bool(true); return true;
+            }
+            result = Value::List(out);
+            return true;
+        }
+    return false;
+}
 // An operator on an object runs a dunder in the VM instruction's own run (the VM counts it as one frame, not as a nested run): the VM
 // binds the arguments, the body then runs here (as for a call through a function value), so a recursion through `+`, `<`, `[]`, unary `-`,
 // ... is limited by the 20,000 frames and not by the 500 nested runs. Only the dunder the instruction would call is a target.
