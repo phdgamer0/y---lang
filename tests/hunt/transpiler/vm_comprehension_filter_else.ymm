@@ -1,0 +1,6 @@
+~ VM finding (parser, not the transpiler): SyntaxError "Expected 'else' in ternary operator" at the `]` of line 3; without line 4 the program compiles and prints [1, 2]. Native: same error (same front end).
+define function main(): {
+   let l = [q for q in range(3) if q > 0]
+   let i = (1 if true else 2)
+   println(l, i)
+}

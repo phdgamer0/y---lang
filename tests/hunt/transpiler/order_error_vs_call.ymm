@@ -1,0 +1,15 @@
+~ VM: 1: Division by zero / 2: List index out of range / 3: Key not found: zz / 4: from call / 5: Undefined variable 'nope' / calls 1   native: 1: from call / 2: from call / 3: from call / 4: List index out of range / 5: from call / calls 4   (an operand that raises is evaluated after the call in the other operand: the call's side effects happen and its error wins)
+let calls = 0
+define function boom(): { calls += 1 throw ValueError, "from call" return 1 }
+define function show(a, b): { return a + b }
+define function main(): {
+   let l = []
+   let d = {"a": 1}
+   let z = 0
+   try: { println(1 // z + boom()) } catch Error as e do: { println("1:", e.message) }
+   try: { println(l[3] < boom()) } catch Error as e do: { println("2:", e.message) }
+   try: { println(show(d["zz"], boom())) } catch Error as e do: { println("3:", e.message) }
+   try: { println(boom() + l[3]) } catch Error as e do: { println("4:", e.message) }
+   try: { println(nope.method(boom())) } catch Error as e do: { println("5:", e.message) }
+   println("calls", calls)
+}

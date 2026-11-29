@@ -1,0 +1,10 @@
+~ nested comprehensions: an 800 x 800 table, its transpose, row sums, a flattened filter
+define function main(): {
+   let n = 800
+   let grid = [[(i * j) % 17 for j in range(n)] for i in range(n)]
+   let tr = [[grid[i][j] for i in range(n)] for j in range(n)]
+   let sums = [row.sum() for row in tr]
+   let flat = [x for row in grid for x in row if x > 8]
+   let pairs = {i: i * i for i in range(200000)}
+   println(sums[7], length(flat), length(pairs), tr[5][9])
+}

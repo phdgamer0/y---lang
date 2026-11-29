@@ -1,0 +1,39 @@
+~ recursion over a tree of objects: insert 60,000 keys into a binary search tree, then depth and sum
+define class T: {
+   #public:
+      define function __construct__(k): { let self.k = k let self.l = None let self.r = None }
+   #private:
+   #protected:
+}
+define function insert(t, k): {
+   let cur = t
+   while true do: {
+      if k < cur.k: {
+         if cur.l === None: { cur.l = T(k) return 1 }
+         cur = cur.l
+      } else: {
+         if cur.r === None: { cur.r = T(k) return 1 }
+         cur = cur.r
+      }
+   }
+   return 0
+}
+define function depth(t): {
+   if t === None: { return 0 }
+   let a = depth(t.l)
+   let b = depth(t.r)
+   return 1 + (a if a > b else b)
+}
+define function total(t): {
+   if t === None: { return 0 }
+   return t.k + total(t.l) + total(t.r)
+}
+define function main(): {
+   let root = T(500000)
+   let x = 12345
+   for i in range(60000) do: {
+      x = (x * 1103515245 + 12345) % 1000003
+      insert(root, x)
+   }
+   println(depth(root), total(root))
+}

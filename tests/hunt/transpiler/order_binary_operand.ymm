@@ -1,0 +1,23 @@
+~ VM: 2 202 / 2 / ac / 2 202   native: 102 102 / 102 / abc / 102 102   (an operand that reads a variable, field or element is read after the call in the other operand has changed it)
+let t = 1
+let s = "a"
+define function f(): { t = t + 100 return 1 }
+define function g(): { s = s + "b" return "c" }
+define function inc(@x: int) -> int: { x = x + 100 return 1 }
+define class C: {
+   #public:
+      define function __construct__(): { let self.n = 1 }
+      define function bump(): { self.n = self.n + 100 return 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   println(t + f(), f() + t)
+   let c = C()
+   println(c.n + c.bump())
+   println(s + g())
+   let a: int = 1
+   let b: int = a + inc(@a)
+   let d: int = inc(@a) + a
+   println(b, d)
+}
