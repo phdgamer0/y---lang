@@ -1,0 +1,27 @@
+#mode=strict
+~ native backend test: errors_finally
+
+define function f(n: int) -> int: {
+   let r: int = 0
+   try: {
+      if n === 1: { throw ValueError, "one" }
+      r = 10 // n
+   } catch ValueError as e do: {
+      println("caught", e.message)
+      r = -1
+   } finally do: {
+      println("finally", n)
+   }
+   return r
+}
+define function main() -> None: {
+   println(f(2))
+   println(f(1))
+   try: { println(f(0)) } catch Error as e do: { println("outer", e.message) }
+   try: {
+      try: { throw TypeError, "t" } finally do: { println("inner finally") }
+   } catch TypeError as e do: { println("got", e.message) }
+   let n: int = 0
+   try: { n += 1 } catch Error as e do: { println("no") } else do: { println("else ran") } finally do: { println("fin") }
+   println(n)
+}

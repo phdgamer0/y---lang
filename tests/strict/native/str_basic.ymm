@@ -1,0 +1,21 @@
+#mode=strict
+~ native backend test: str_basic
+
+define function main() -> None: {
+   let s: str = "hello"
+   let t: str = "world"
+   println(s + " " + t, s + 1, 1 + s, s + 2.5, s + true, "x" * 3, "ab" * 0, "ab" * -1)
+   println(length(s), s[0], s[4], s[-1], s[-5])
+   println(s === "hello", s === t, s == t, s < t, s > t, s <= "hello", s >= "hello", "a" < "B", "Z" < "a", "abc" < "abd", "ab" < "abc", "" < "a")
+   println("ell" is in s, "xyz" is in s, "" is in s, "h" is not in s, "z" is not in s)
+   let u: str = ""
+   for i in range(0, 5) do: { u += string(i) }
+   println(u, length(u))
+   u += s
+   println(u)
+   let c: str = "z"
+   c = c + c + c
+   println(c)
+   println(s + "\n" + "tab\t" + "q\"q" + "back\\")
+   println("é", length("é"), "日本", length("日本"), "日本"[0] === "日本"[1])
+}

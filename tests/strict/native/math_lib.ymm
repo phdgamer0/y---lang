@@ -1,0 +1,14 @@
+#mode=strict
+~ native backend test: math_lib
+
+import Math
+define function main() -> None: {
+   println(Math.Sqrt(16), Math.Sqrt(2), Math.PI, Math.E, Math.Floor(2.7), Math.Ceil(2.1), Math.Abs(-3), Math.Abs(-2.5), Math.Trunc(-2.7))
+   println(Math.Sin(0.5), Math.Cos(0.5), Math.Tan(0.5), Math.Exp(1.5), Math.Log(10), Math.Log2(8), Math.Log10(1000), Math.Cbrt(27))
+   println(Math.Clamp(15, 0, 10), Math.Gcd(12, 18), Math.Lcm(4, 6), Math.Factorial(10), Math.IsPrime(97), Math.Hypot(3, 4))
+   let x: float = Math.Sqrt(2) * Math.Sqrt(2)
+   println(x, x === 2.0, Math.Floor(x), Math.Sign(-5), Math.Mean([1, 2, 3, 4]), Math.Median([3, 1, 2]), Math.Product([1, 2, 3, 4]), Math.RadToDeg(Math.PI))
+   try: { println(Math.Sqrt(-1)) } catch Error as e do: { println("sqrt", e.message) }
+   try: { println(Math.Log(0)) } catch Error as e do: { println("log", e.message) }
+   try: { println(Math.Factorial(-1)) } catch Error as e do: { println("fact", e.message) }
+}

@@ -13,7 +13,7 @@
 #endif
 
 namespace ys {
-long depth = 0;
+long depth = 1;
 static std::string gScript = "program.ymm";
 
 // ------------------------------------------------------------------------------------------------ errors
@@ -187,6 +187,7 @@ std::string slow_str(I a) {
 	if (a.b) big_free(a.b);
 	return s;
 }
+I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();
 	if (a.b) big_free(a.b);
@@ -302,29 +303,33 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 	if (i.b) { big_free(i.b); raise_index(line, col); }
 	return at_idx(i.v, n, line, col);
 }
-void slice_bounds(size_t n, bool hasA, I a, bool hasB, I b, bool hasC, I c, std::vector<size_t> &idx, int line, int col) {
-	long long len = (long long)n, step = hasC ? c.v : 1, s = hasA ? a.v : 0, e = hasB ? b.v : len;
+[[noreturn]] void raise_index_w(int line, int col) { raise("IndexError", "List assignment index out of range", line, col); }
+std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int line, int col) {
+	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
+	const long long lim = 9007199254740992LL;
+	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	long long start = a.v, end = b.v, step = c.v, len = (long long)s.size();
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
+	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
+	if (!valid) return std::string();
 	if (step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
-	if (s < 0) s += len;
-	if (e < 0) e += len;
-	if (s < 0) s = 0;
-	if (e > len) e = len;
-	for (long long k = s; k < e; k += step) idx.push_back((size_t)k);
-}
-std::string str_slice(const std::string &s, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col) {
-	std::vector<size_t> idx;
-	slice_bounds(s.size(), hasA, a, hasB, b, hasC, c, idx, line, col);
+	long long hi = end + (inclusive ? 1 : 0), lo = start;
+	if (lo < 0) lo += len;
+	if (hi < 0) hi += len;
+	if (lo < 0) lo = 0;
+	if (hi < 0) hi = 0;
+	if (lo > len) lo = len;
+	if (hi > len) hi = len;
 	std::string r;
-	for (size_t k : idx) r += s[k];
+	for (long long i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;
 }
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
-void range_check(i64 a, i64 b, i64 s, int line, int col) {
+void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
-	if (s == 0) raise("ValueError", "range step must not be zero", line, col);
+	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
 }
 
 // ------------------------------------------------------------------------------------------------ boxed values

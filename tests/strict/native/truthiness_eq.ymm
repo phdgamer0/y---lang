@@ -1,0 +1,21 @@
+#mode=strict
+~ native backend test: truthiness_eq
+
+define function main() -> None: {
+   println(3 == 4, 0 == 0.0, 0 == 1, 1 == true, 2 == true, 0 == false, "a" == "b", "" == "", "" == "x", 5 != 6, 0 != 0)
+   println(0.0 == 0, 0.5 == 7, 0.5 == 0.0, 1 != 2.5)
+   println([1] == [2, 3], [true] == [false])
+   let e: list[int] = []
+   let n: list[int] = [0]
+   println(e == n, n == [5], !e, !n, e != n)
+   println(5 === 5, 5 === 5.0, 5.0 === 5.0, "a" === "a", "a" === "b", true === true, 1 === true, [1] === [1], [1] === [2])
+   let nz: float = 0.0 / 1
+   println(!nz, !1.5, !0, !1, !"", !"x")
+   if 5: { println("5 true") }
+   if 0: { println("0 true") } else: { println("0 false") }
+   if "": { println("empty true") } else: { println("empty false") }
+   if 0.0: { println("0.0 true") } else: { println("0.0 false") }
+   if [0]: { println("[0] true") }
+   let e2: list[int] = []
+   if e2: { println("e2 true") } else: { println("e2 false") }
+}

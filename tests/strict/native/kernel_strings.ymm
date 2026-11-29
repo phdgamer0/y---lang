@@ -1,0 +1,31 @@
+#mode=strict
+~ native backend test: kernel_strings
+
+define function repeat_join(s: str, n: int) -> str: {
+   let out: str = ""
+   for i in range(0, n) do: {
+      out += s
+      out += string(i % 10)
+   }
+   return out
+}
+define function is_pal(s: str) -> bool: {
+   let i: int = 0
+   let j: int = length(s) - 1
+   while i < j do: {
+      if s[i] !== s[j]: { return false }
+      i += 1
+      j -= 1
+   }
+   return true
+}
+define function main() -> None: {
+   let t: str = repeat_join("ab", 20)
+   println(t, length(t))
+   println(is_pal("racecar"), is_pal("abca"), is_pal(""), is_pal("x"))
+   let digits: int = 0
+   for c in t do: { if c >= "0" and c <= "9": { digits += 1 } }
+   println(digits)
+   let big: str = repeat_join("xyz", 3000)
+   println(length(big), big[0..12])
+}

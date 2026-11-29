@@ -1,0 +1,21 @@
+#mode=strict
+~ native backend test: bool_logic
+
+define function t(x: bool) -> bool: {
+   println("t", x)
+   return x
+}
+define function main() -> None: {
+   let a: bool = true
+   let b: bool = false
+   println(a and b, a or b, !a, !b, a xor b, a nand b, a nor b, a nxor b, a & b, a | b, a ^ b)
+   println(a == b, a != b, a === b, a !== b, a == true, b === false)
+   println(t(true) and t(false), t(false) and t(true))
+   println(t(true) or t(false), t(false) or t(true))
+   println(t(true) xor t(false))
+   if t(false) and t(true): { println("no") } else: { println("else") }
+   if t(true) or t(true): { println("yes") }
+   let x: bool = 3 < 4 and 5 > 2
+   println(x, 3 < 4 and 2 > 5, 3 < 4 or 2 > 5, !(3 < 4))
+   println(a + b, a * 3, b - 1)
+}

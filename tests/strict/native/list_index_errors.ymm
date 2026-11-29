@@ -1,0 +1,19 @@
+#mode=strict
+~ native backend test: list_index_errors
+
+define function rd(xs: list[int], i: int) -> None: {
+   try: { println(xs[i]) } catch Error as e do: { println("read", i, e.message) }
+   try: { xs[i] = 1 } catch Error as e do: { println("write", i, e.message) }
+   try: { xs[i] += 1 } catch Error as e do: { println("aug", i, e.message) }
+}
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   for i in range(-5, 6) do: { rd(xs, i) }
+   let e: list[int] = []
+   rd(e, 0)
+   try: { println(e.pop()) } catch Error as x do: { println("pop", x.message) }
+   try: { println(xs.pop(10)) } catch Error as x do: { println("pop10", x.message) }
+   try: { println(xs.index(99)) } catch Error as x do: { println("index", x.message) }
+   try: { println(e.max()) } catch Error as x do: { println("max", x.message) }
+   println(xs)
+}

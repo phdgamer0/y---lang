@@ -1,0 +1,22 @@
+#mode=strict
+~ native backend test: fstrings_specs
+
+define function main() -> None: {
+   let x: float = 3.14159
+   let n: int = 255
+   let s: str = "txt"
+   let b: bool = true
+   println(f"{x} {n} {s} {b} {1 + 2} {x * 2} {n // 7} {s + "!"} {-n}")
+   println(f"{x:.2f}|{x:8.3f}|{x:<10.1f}|{x:>10.4f}|{x:e}|{x:.0f}|{x:g}")
+   println(f"{n:d}|{n:5d}|{n:<5d}|{n:>5d}|{n:05d}|{n:x}|{n:X}|{n:#x}|{n:o}|{n:b}|{n:,}|{n:+d}")
+   println(f"{s:>8}|{s:<8}|{s:^8}|{s:*^9}|{s:.2}")
+   println(f"{1234567:,}|{0.5:%}|{0.12345:.1%}|{1e10:,.2f}|{-5:05d}")
+   println(f"{{literal}} {n}{n}{s}")
+   let w: int = 7
+   let p: int = 2
+   println(f"{x:{w}.{p}f}|{n:{w}d}")
+   println(f"{n > 100}|{n == 255}|{s === "txt"}|{[1, 2]}|{[1.5]}|{[true]}")
+   println(f"a{1}b{2}c{3}d")
+   println(f"")
+   println(f"{length(s)} {s[0]} {s[-1]}")
+}

@@ -1,0 +1,32 @@
+#mode=strict
+~ native backend test: throw_hierarchy
+
+define function raise(kind: int) -> None: {
+   if kind === 0: { throw ValueError, "v" }
+   if kind === 1: { throw IndexError, "i" }
+   if kind === 2: { throw KeyError, "k" }
+   if kind === 3: { throw TypeError, "t" }
+   if kind === 4: { throw DivisionByZeroError, "d" }
+   if kind === 5: { throw AssertionError, "a" }
+   if kind === 6: { throw RuntimeError, "r" }
+   throw Error, "base"
+}
+define function classify(kind: int) -> str: {
+   try: {
+      raise(kind)
+      return "none"
+   } catch LookupError as e then do: {
+      return "lookup:" + e.message
+   } catch MathError as e then do: {
+      return "math:" + e.message
+   } catch ValueError, TypeError as e then do: {
+      return "vt:" + e.message
+   } catch RuntimeError as e then do: {
+      return "runtime:" + e.message
+   } catch Error as e do: {
+      return "error:" + e.message
+   }
+}
+define function main() -> None: {
+   for k in range(0, 8) do: { println(k, classify(k)) }
+}

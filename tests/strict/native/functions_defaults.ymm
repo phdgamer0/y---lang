@@ -1,0 +1,24 @@
+#mode=strict
+~ native backend test: functions_defaults
+
+define function f(a: int, b: int = 10, c: float = 1.5, d: str = "d", e: bool = true) -> str: {
+   return f"{a} {b} {c} {d} {e}"
+}
+define function g(x: float) -> float: { return x * 2 }
+define function h(x: float = 3) -> float: { return x }
+define function kw(first: int, second: int) -> int: { return first * 10 + second }
+define function none_fn(x: int) -> None: { println("none_fn", x) }
+define function main() -> None: {
+   println(f(1))
+   println(f(1, 2))
+   println(f(1, 2, 3.5))
+   println(f(1, d: "x"))
+   println(f(1, e: false, b: 5))
+   println(f(a: 7))
+   println(f(c: 2, a: 1))
+   println(g(3), g(3.5), g(1.5), h(), h(4))
+   println(kw(1, 2), kw(second: 1, first: 2), kw(3, second: 4))
+   none_fn(5)
+   let v: float = g(2)
+   println(v)
+}

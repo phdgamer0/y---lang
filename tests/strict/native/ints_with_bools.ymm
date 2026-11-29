@@ -1,0 +1,17 @@
+#mode=strict
+~ native backend test: ints_with_bools
+
+define function main() -> None: {
+   let t: bool = true
+   let f: bool = false
+   let n: int = 5
+   println(t + t, t - f, t * n, n + t, n - t, n * f, t < n, f < t, n > t, t == 1, f === false)
+   println(-t, -f, !!t, !!f, t << 3, 8 >> t, n && t, n || f, t ^^ t, t // 1, 7 // t)
+   println(t + 0.5, 2.5 * t, t / 2, 7 % (t + 1))
+   let c: int = 0
+   c += t
+   c += t
+   println(c)
+   let xs: list[int] = [10, 20, 30]
+   println(t and f, t or f, f or t)
+}

@@ -1,0 +1,24 @@
+#mode=strict
+~ native backend test: int_float_mix
+
+define function main() -> None: {
+   let i: int = 7
+   let f: float = 2.5
+   println(i + f, f + i, i - f, f - i, i * f, f * i, i / f, f / i, i // f, f // i, i % f, f % i, i ** f, f ** i)
+   println(i < f, i > f, i <= f, i >= f, f < i, f > i, i === f, i == f)
+   let big: int = 9007199254740993
+   let g: float = 9007199254740992.0
+   println(big > g, big < g, big >= g, big <= g, g < big, g > big, big == g)
+   println(big + 0.0, float(big), big / 1, big * 1.0)
+   let h: float = 3
+   println(h, h + 1, h * i)
+   let z: float = 0.0
+   println(1 // 2.0, -1 // 2.0, 7.5 // 2, -7.5 // 2, 7.5 % 2, -7.5 % 2, 7.5 % -2)
+   println(1e30 // 1.0)
+   try: { println(1.0 // z) } catch Error as e do: { println("fl//0", e.message) }
+   try: { println(1.0 % z) } catch Error as e do: { println("fl%0", e.message) }
+   try: { println(1.0 / z) } catch Error as e do: { println("fl/0", e.message) }
+   try: { println(i / 0) } catch Error as e do: { println("i/0", e.message) }
+   try: { println(1e300 * 1e10 // 1.0) } catch Error as e do: { println("inf//", e.message) }
+   try: { let n: int = 1e30 // 1.0 } catch Error as e do: { println("big//", e.message) }
+}

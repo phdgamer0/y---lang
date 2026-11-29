@@ -1,0 +1,23 @@
+#mode=strict
+~ native backend test: int_divmod_zero
+
+define function dz(a: int, b: int) -> None: {
+   try: { println(a // b) } catch Error as e do: { println("//", e.message) }
+   try: { println(a % b) } catch Error as e do: { println("%", e.message) }
+   try: { println(a / b) } catch Error as e do: { println("/", e.message) }
+}
+define function main() -> None: {
+   dz(1, 0)
+   dz(0, 0)
+   dz(-5, 0)
+   dz(5, 2)
+   dz(-5, 2)
+   dz(5, -2)
+   let mn: int = -9223372036854775807 - 1
+   println(mn // -1, mn % -1, mn // 1, mn % 1, mn // 2, mn % 3)
+   try: { let z: int = mn // -1 } catch TypeError as e do: { println("mn//-1", e.message) }
+   println(-mn, -(mn + 1), abs(mn), abs(mn + 1))
+   try: { let z: int = -mn } catch TypeError as e do: { println("neg", e.message) }
+   try: { let z: int = abs(mn) } catch TypeError as e do: { println("abs", e.message) }
+   println(9223372036854775807 // 2, 9223372036854775807 % 2, -9223372036854775807 // 2)
+}

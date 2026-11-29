@@ -42,7 +42,7 @@ int run_main(const char *script, void (*body)()); // runs on a big stack; prints
 void flush();
 
 // ---------------------------------------------------------------------------------------------------- frames
-extern long depth;
+extern long depth; // starts at 1: the VM counts the frame of the script itself
 struct Frame {
 	Frame() {
 		if (__builtin_expect(depth >= 20000, 0)) raise_recursion();
@@ -61,6 +61,8 @@ struct I {
 	Big *b;
 };
 inline I mk(i64 v) { return I{v, nullptr}; }
+I slow_clone(I a);
+inline I clone(I a) { return a.b ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
 I slow_neg(I a);
@@ -74,6 +76,14 @@ void big_free(Big *b);
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE };
 [[noreturn]] void raise_big(int sink, const char *name, int line, int col);
+// an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
+inline void assign_locked(I &var, I nv, int line, int col) {
+	if (var.b == nullptr) {
+		if (__builtin_expect(nv.b != nullptr, 0)) raise_big(S_LOCKED, "", line, col);
+	} else
+		big_free(var.b);
+	var = nv;
+}
 inline i64 to_int(I x, int sink, const char *name, int line, int col) {
 	if (__builtin_expect(x.b != nullptr, 0)) raise_big(sink, name, line, col);
 	return x.v;
@@ -178,7 +188,7 @@ inline void out_sp() { out(" ", 1); }
 std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
-std::string str_slice(const std::string &s, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col);
+std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
 int str_cmp(const std::string &a, const std::string &b);
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }
@@ -198,6 +208,13 @@ size_t at_idx_big(I i, size_t n, int line, int col);
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
+[[noreturn]] void raise_index_w(int line, int col); // "List assignment index out of range"
+template <class T> inline T &at_w(std::vector<T> &v, i64 i, int line, int col) {
+	if (__builtin_expect(i < 0, 0)) i += (i64)v.size();
+	if (__builtin_expect((uint64_t)i >= (uint64_t)v.size(), 0)) raise_index_w(line, col);
+	return v[(size_t)i];
+}
+template <class T> inline T &at_w(std::vector<T> &v, I i, int line, int col) { if (i.b) { big_free(i.b); raise_index_w(line, col); } return at_w(v, i.v, line, col); }
 template <class T> inline const T &at(const std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
 template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) {
 	extern void check_rep(size_t, I);
@@ -209,18 +226,8 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 }
 template <class T> inline std::vector<T> list_cat(const std::vector<T> &a, const std::vector<T> &b) { std::vector<T> r(a); r.insert(r.end(), b.begin(), b.end()); return r; }
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
-template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col);
-void slice_bounds(size_t n, bool hasA, I a, bool hasB, I b, bool hasC, I c, std::vector<size_t> &idx, int line, int col);
-template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, bool hasA, I a, bool hasB, I b, bool hasC, I c, int line, int col) {
-	std::vector<size_t> idx;
-	slice_bounds(v.size(), hasA, a, hasB, b, hasC, c, idx, line, col);
-	std::vector<T> r;
-	r.reserve(idx.size());
-	for (size_t k : idx) r.push_back(v[k]);
-	return r;
-}
 // `range(a, b, step)` bounds as the VM checks them
-void range_check(i64 a, i64 b, i64 s, int line, int col);
+void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
 
 // ---------------------------------------------------------------------------------------------------- boxed values (the VM's own library, for everything that is not worth a native version)

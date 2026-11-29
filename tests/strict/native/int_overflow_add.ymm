@@ -1,0 +1,29 @@
+#mode=strict
+~ native backend test: int_overflow_add
+
+define function inc(x: int) -> int: { return x + 1 }
+define function main() -> None: {
+   let big: int = 9223372036854775807
+   println(big - 1 + 1, (big + big) - big, (big + 1) - 1)
+   println(big + 1, big + 1 > big, big + 1 == big + 1)
+   let r: int = 0
+   try: { r = big + 1 } catch TypeError as e do: { println("store", e.message) }
+   try: { let z: int = big + 5 } catch TypeError as e do: { println("let", e.message) }
+   try: { big += 1 } catch TypeError as e do: { println("+=", e.message) }
+   try: { big++ } catch TypeError as e do: { println("++", e.message) }
+   try: { println(inc(big)) } catch TypeError as e do: { println("ret", e.message) }
+   try: { println(inc(big + 1)) } catch TypeError as e do: { println("arg", e.message) }
+   let small: int = -9223372036854775807 - 1
+   try: { small -= 1 } catch TypeError as e do: { println("-=", e.message) }
+   try: { small-- } catch TypeError as e do: { println("--", e.message) }
+   println(small, small + 1, small - 0)
+   let n: int = 0
+   try: {
+      for let i := 9223372036854775800 if i < 9223372036854775807 then i++ do: { n = i }
+      println("loop done", n)
+   } catch TypeError as e do: { println("loop", e.message) }
+   let m := 9223372036854775806
+   try: {
+      for let i := m if i <= 9223372036854775807 then i++ do: { n = i }
+   } catch TypeError as e do: { println("loop2", n, e.message) }
+}

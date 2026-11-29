@@ -3,6 +3,8 @@
 // the first construct outside it is reported and the caller uses the old backend for the whole file.
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
+#include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
+#include <cmath>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -69,6 +71,49 @@ std::string quote(const std::string &s) {
 }
 std::string strLit(const std::string &s) { return "std::string(" + quote(s) + ", " + std::to_string(s.size()) + ")"; }
 
+
+// the value the VM compiler folds a literal-only expression to (nullopt: not literal-only, or the fold raises: the VM then computes it at run time)
+bool foldConst(Expr *e, Value &out) {
+	try {
+		switch (e->type) {
+		case ExprType::NUMBER: {
+			auto *n = static_cast<NumberExpr *>(e);
+			if (n->isFloat) { out = Value::Float(n->val); return true; }
+			std::string raw;
+			for (char ch : n->raw) if (ch != '_') raw += ch;
+			if (raw.empty()) { out = Value::Int((long long)n->val); return true; }
+			errno = 0;
+			char *end = nullptr;
+			long long v = strtoll(raw.c_str(), &end, 0);
+			if (errno != 0 || (end && *end)) return false;
+			out = Value::Int(v);
+			return true;
+		}
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(e);
+			if (!b->left) return false;
+			switch (b->op) {
+			case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: case TokenType::SLASH: case TokenType::FLOOR_DIV: case TokenType::MOD:
+			case TokenType::POW: break;
+			default: return false;
+			}
+			Value l, r;
+			if (!foldConst(b->left, l) || !foldConst(b->right, r)) return false;
+			out = EvaluateConstBinary(b->op, l, r);
+			return true;
+		}
+		default: return false;
+		}
+	} catch (...) {
+		return false;
+	}
+}
+
+std::string intLit(long long v) {
+	if (v == INT64_MIN) return "(-9223372036854775807LL - 1)";
+	return v < 0 ? "(" + std::to_string(v) + "LL)" : std::to_string(v) + "LL";
+}
+
 struct Em {
 	std::string c;
 	K k = K::X;
@@ -87,6 +132,8 @@ struct VarInfo {
 	K k;
 	bool locked = false; // declared with `:=` (the VM keeps the first value's type)
 	bool global = false;
+	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
+	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
 
 struct FnInfo {
@@ -108,7 +155,19 @@ public:
 	struct LoopCtx { std::string skipStep; }; // C++ statement a `skip n` performs: advance by n steps, then continue
 	std::vector<LoopCtx> loops;
 	int tryDepth = 0;
+	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
+	std::string floatLit(double d) {
+		if (d == 0) {
+			if (zeroSign == 0) zeroSign = std::signbit(d) ? -1 : 1;
+			d = zeroSign < 0 ? -0.0 : 0.0;
+		}
+		if (std::isnan(d)) return "__builtin_nan(\"\")";
+		if (std::isinf(d)) return d < 0 ? "(-__builtin_inf())" : "__builtin_inf()";
+		char buf[64];
+		snprintf(buf, sizeof buf, "%a", d);
+		return (d < 0 || std::signbit(d)) ? std::string("(") + buf + ")" : std::string(buf);
+	}
 	std::string tmp() { return "_t" + std::to_string(++uniq); }
 
 	// ---------------------------------------------------------------------------------------------- scopes
@@ -207,6 +266,35 @@ public:
 		default: break;
 		}
 	}
+
+	// an upper bound of |value| of an int-typed expression (INFINITY: unknown); an operation whose bound stays below 2**62 cannot overflow
+	double mag(Expr *e) {
+		switch (e->type) {
+		case ExprType::NUMBER: { auto *n = static_cast<NumberExpr *>(e); return std::fabs(n->val); }
+		case ExprType::BOOL: return 1;
+		case ExprType::VAR: { VarInfo *v = find(static_cast<VarExpr *>(e)->name); return v ? v->bound : INFINITY; }
+		case ExprType::CALL: {
+			auto *c = static_cast<CallExpr *>(e);
+			if (c->res && c->res->kind == Resolved::Builtin && c->res->name == "length") return 1099511627776.0;
+			return INFINITY;
+		}
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(e);
+			if (!b->left) return INFINITY;
+			double l = mag(b->left), r = mag(b->right);
+			switch (b->op) {
+			case TokenType::PLUS: case TokenType::MINUS: return l + r;
+			case TokenType::STAR: return l * r;
+			case TokenType::FLOOR_DIV: return l;
+			case TokenType::MOD: return r;
+			default: return INFINITY;
+			}
+		}
+		case ExprType::TERNARY: { auto *t = static_cast<TernaryExpr *>(e); return std::max(mag(t->trueBranch), mag(t->falseBranch)); }
+		default: return INFINITY;
+		}
+	}
+	bool safeInt(Expr *e) { return mag(e) <= 4.0e18; }
 
 	// does evaluating e run user code, raise, or read a global (the order of two such operands matters)
 	bool effectful(Expr *e) {
@@ -361,6 +449,7 @@ public:
 		sig += ")";
 		protos += sig + ";\n";
 		cur = &fi;
+		zeroSign = 0;
 		std::string body;
 		block(f->body, body, 1);
 		pop();
@@ -417,10 +506,14 @@ public:
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
-			// the VM locks the variable to the run-time type of the value: a result that grew into a BigInt would lock it to bigint
 			Em e = ex(l->value);
-			if (e.big) unsup("`:=` initialised with an int expression that can overflow", l->line, l->col);
-			finishLet(l->name, k, locked, e.c, l->line, l->col, out, global);
+			if (e.big && !safeInt(l->value)) {
+				// the VM keeps a BigInt in the variable (it stays an integer): hold a ys::I
+				finishLet(l->name, k, locked, e.c, l->line, l->col, out, global, true);
+				return;
+			}
+			Sink sk0{"ys::S_LOCKED", l->name, l->line, l->col};
+			finishLet(l->name, k, locked, conv(e, K::I, sk0, l->line, l->col), l->line, l->col, out, global);
 			return;
 		}
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
@@ -428,13 +521,15 @@ public:
 		std::string v = convE(l->value, k, sk);
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global);
 	}
-	void finishLet(const std::string &name, K k, bool locked, const std::string &val, int line, int col, std::string &out, bool global) {
+	void finishLet(const std::string &name, K k, bool locked, const std::string &val, int line, int col, std::string &out, bool global, bool dyn = false) {
 		VarInfo &vi = declare(name, k, locked, line, col);
+		vi.dyn = dyn;
+		std::string ty = dyn ? "ys::I" : cppOf(k);
 		if (global) {
-			globals += std::string("static ") + cppOf(k) + " " + vi.cpp + ";\n";
+			globals += "static " + ty + " " + vi.cpp + ";\n";
 			out += "    " + vi.cpp + " = " + val + ";\n";
 		} else {
-			out += ind(1) + std::string(cppOf(k)) + " " + vi.cpp + " = " + val + ";\n";
+			out += ind(1) + ty + " " + vi.cpp + " = " + val + ";\n";
 		}
 	}
 	void multiLet(MultiLetStmt *l, std::string &out, bool global) {
@@ -442,6 +537,7 @@ public:
 		if (l->names.size() != l->values.size()) unsup("multi-let shape", l->line, l->col);
 		std::vector<std::string> vals;
 		std::vector<std::string> temps;
+		std::vector<bool> dyns;
 		for (size_t i = 0; i < l->names.size(); i++) {
 			K k = kindOf(l->stys.size() > i ? l->stys[i] : nullptr);
 			if (k == K::X || k == K::N) unsup("variable type", l->line, l->col);
@@ -449,22 +545,25 @@ public:
 			Sink sk{locked ? "ys::S_LOCKED" : "ys::S_TYPED", l->names[i], l->line, l->col};
 			if (locked && k == K::I) {
 				Em e = ex(l->values[i]);
-				if (e.big) unsup("`:=` initialised with an int expression that can overflow", l->line, l->col);
-				vals.push_back(e.c);
-			} else
+				if (e.big && !safeInt(l->values[i])) { dyns.push_back(true); vals.push_back(e.c); continue; }
+				dyns.push_back(false);
+				vals.push_back(conv(e, K::I, sk, l->line, l->col));
+			} else {
+				dyns.push_back(false);
 				vals.push_back(convE(l->values[i], k, sk));
+			}
 		}
 		std::string t0 = std::to_string(uniq);
 		for (size_t i = 0; i < l->names.size(); i++) {
 			K k = kindOf(l->stys[i]);
 			std::string t = tmp();
-			out += ind(1) + cppOf(k) + " " + t + " = " + vals[i] + ";\n";
+			out += ind(1) + (dyns[i] ? "ys::I" : cppOf(k)) + " " + t + " = " + vals[i] + ";\n";
 			temps.push_back(t);
 		}
 		for (size_t i = 0; i < l->names.size(); i++) {
 			K k = kindOf(l->stys[i]);
 			bool locked = !(l->specs.size() > i && l->specs[i]);
-			finishLet(l->names[i], k, locked, "std::move(" + temps[i] + ")", l->line, l->col, out, global);
+			finishLet(l->names[i], k, locked, "std::move(" + temps[i] + ")", l->line, l->col, out, global, dyns[i]);
 		}
 	}
 
@@ -506,7 +605,7 @@ public:
 		}
 		case StmtType::EXPR: {
 			auto *x = static_cast<ExprStmt *>(s)->expr;
-			if (x->type == ExprType::INC_DEC) unsup("++/-- inside an expression", x->line, x->col);
+			if (x->type == ExprType::INC_DEC) { assign(incToAssign(static_cast<IncDecExpr *>(x)), out, d); return; }
 			Em e = ex(x, true);
 			out += I + "(void)(" + e.c + ");\n";
 			return;
@@ -567,7 +666,7 @@ public:
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
 			auto *n = sk->count && sk->count->type == ExprType::NUMBER ? static_cast<NumberExpr *>(sk->count) : nullptr;
 			if (!n || n->isFloat || n->val < 0) unsup("skip with a computed count", s->line, s->col);
-			out += I + "{ " + loops.back().skipStep + std::to_string((long long)n->val) + "; continue; }\n";
+			out += I + loops.back().skipStep + std::to_string((long long)n->val) + ";\n";
 			return;
 		}
 		case StmtType::TRY: tryStmt(static_cast<TryStmt *>(s), out, d); return;
@@ -685,12 +784,36 @@ public:
 		out += I + "ys::raise(" + quote(t->errorType) + ", " + msg + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 	}
 
+	// `i++` / `i--` as a statement: the same as `i += 1`
+	AssignStmt *incToAssign(IncDecExpr *inc) {
+		if (kindOf(inc->expr->sty) != K::I) unsup("++ on this type", inc->line, inc->col);
+		auto *one = new NumberExpr(1, false, "1");
+		one->sty = inc->expr->sty;
+		one->line = inc->line;
+		one->col = inc->col;
+		auto *a = new AssignStmt(inc->expr, inc->isIncrement ? TokenType::PLUS_EQ : TokenType::MINUS_EQ, one);
+		a->line = inc->line;
+		a->col = inc->col;
+		return a;
+	}
 	std::string varAssignExpr(AssignStmt *a) {
 		auto *v = static_cast<VarExpr *>(a->target);
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
 		Sink sk{vi->locked ? "ys::S_LOCKED" : "ys::S_TYPED", v->name, a->line, a->col};
+		if (vi->dyn) {
+			std::string loc2 = std::to_string(a->line) + ", " + std::to_string(a->col);
+			if (a->op == TokenType::ASSIGN) {
+				Em e = ex(a->value);
+				if (e.k != K::I && e.k != K::B) unsup("non-int stored into an int variable", a->line, a->col);
+				return "ys::assign_locked(" + vi->cpp + ", " + asIntLike(e) + ", " + loc2 + ")";
+			}
+			Em cur3{"ys::clone(" + vi->cpp + ")", K::I, true};
+			Em res = compound(a, cur3);
+			if (res.k != K::I) unsup("compound assignment result", a->line, a->col);
+			return "ys::assign_locked(" + vi->cpp + ", " + res.c + ", " + loc2 + ")";
+		}
 		if (vi->locked && k == K::F) {
 			Em e = ex(a->value);
 			if (a->op == TokenType::ASSIGN && e.k != K::F) unsup("int stored into a locked float variable", a->line, a->col);
@@ -721,7 +844,7 @@ public:
 			std::string where = std::to_string(ix->line) + ", " + std::to_string(ix->col);
 			out += I + "{\n";
 			// the VM reads the target before it evaluates the right-hand side only for compound assignment; the index first
-			out += I + "    auto &" + ref + " = ys::at(" + base.c + ", " + idx.c + ", " + where + ");\n";
+			out += I + "    auto &" + ref + " = ys::at" + (a->op == TokenType::ASSIGN ? "_w" : "") + "(" + base.c + ", " + idx.c + ", " + where + ");\n";
 			if (a->op == TokenType::ASSIGN) {
 				std::string v = convE(a->value, ek, sk);
 				out += I + "    " + ref + " = " + v + ";\n";
@@ -789,7 +912,7 @@ public:
 				Em base = ex(ix->base);
 				Em idx = ex(ix->index);
 				if (!isList(base.k) || idx.k != K::I) unsup("element assignment", m->line, m->col);
-				out += I + "    ys::at(" + base.c + ", " + idx.c + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ") = " + ts[i] + ";\n";
+				out += I + "    ys::at_w(" + base.c + ", " + idx.c + ", " + std::to_string(ix->line) + ", " + std::to_string(ix->col) + ") = " + ts[i] + ";\n";
 			} else
 				unsup("assignment target", m->line, m->col);
 		}
@@ -810,16 +933,7 @@ public:
 		for (Stmt *s : f->steps) {
 			AssignStmt *a = nullptr;
 			if (s->type == StmtType::ASSIGN) a = static_cast<AssignStmt *>(s);
-			else if (s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC) {
-				// `i++` / `i--` as the step: the same as `i += 1`
-				auto *inc = static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr);
-				if (inc->expr->type != ExprType::VAR || kindOf(inc->expr->sty) != K::I) unsup("++ on this target", s->line, s->col);
-				auto *one = new NumberExpr(1, false, "1");
-				one->sty = inc->expr->sty;
-				one->line = inc->line; one->col = inc->col;
-				a = new AssignStmt(inc->expr, inc->isIncrement ? TokenType::PLUS_EQ : TokenType::MINUS_EQ, one);
-				a->line = inc->line; a->col = inc->col;
-			}
+			else if (s->type == StmtType::EXPR && static_cast<ExprStmt *>(s)->expr->type == ExprType::INC_DEC) a = incToAssign(static_cast<IncDecExpr *>(static_cast<ExprStmt *>(s)->expr));
 			if (!a) unsup("for-step", s->line, s->col);
 			if (a->target->type != ExprType::VAR) unsup("for-step on an element", s->line, s->col);
 			steps += (steps.empty() ? "" : ", ") + varAssignExpr(a);
@@ -900,9 +1014,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 		auto *n = static_cast<NumberExpr *>(e);
 		Em r;
 		if (n->isFloat) {
-			char buf[64];
-			snprintf(buf, sizeof buf, "%a", n->val);
-			r.c = buf;
+			r.c = floatLit(n->val);
 			r.k = K::F;
 		} else {
 			if (kindOf(e->sty) != K::I) unsup("integer literal of type " + e->sty->str(), e->line, e->col);
@@ -913,8 +1025,7 @@ Em Emitter::ex(Expr *e, bool discard) {
 			char *end = nullptr;
 			long long v = strtoll(raw.c_str(), &end, 0);
 			if (errno != 0 || (end && *end)) unsup("integer literal " + raw, e->line, e->col);
-			r.c = std::to_string(v) + "LL";
-			if (v == INT64_MIN) r.c = "(-9223372036854775807LL - 1)";
+			r.c = intLit(v);
 			r.k = K::I;
 		}
 		return r;
@@ -926,9 +1037,8 @@ Em Emitter::ex(Expr *e, bool discard) {
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
-		Em r{vi->cpp, vi->k};
-		if (r.k == K::LB) r.c = vi->cpp;
-		return r;
+		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
+		return Em{vi->cpp, vi->k};
 	}
 	case ExprType::BINARY: return binExpr(static_cast<BinExpr *>(e));
 	case ExprType::CALL: return callExpr(static_cast<CallExpr *>(e));
@@ -1022,17 +1132,19 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
 		Em base = ex(ix->base);
 		if (base.k != K::S) unsup("slice of this type", ix->line, ix->col);
-		if (!r->startInclusive || r->endInclusive) unsup("slice with inclusive end", ix->line, ix->col);
-		auto part = [&](Expr *x, std::string &has, std::string &val) {
-			if (!x) { has = "false"; val = "ys::mk(0)"; return; }
-			Em v = ex(x);
-			if (v.k != K::I) unsup("slice bound", ix->line, ix->col);
-			has = "true";
-			val = asI(v);
-		};
-		std::string ha, a, hb, b, hc, c;
-		part(r->start, ha, a); part(r->end, hb, b); part(r->step, hc, c);
-		return Em{"ys::str_slice(" + base.c + ", " + ha + ", " + a + ", " + hb + ", " + b + ", " + hc + ", " + c + ", " + where + ")", K::S};
+		if (!r->startInclusive || !r->start || !r->end) unsup("slice with an open bound", ix->line, ix->col);
+		Em a = ex(r->start), b = ex(r->end);
+		if (a.k != K::I || b.k != K::I) unsup("slice bound", ix->line, ix->col);
+		std::string st = "ys::mk(1)", hc = "false";
+		if (r->step) {
+			Em c = ex(r->step);
+			if (c.k != K::I) unsup("slice step", ix->line, ix->col);
+			st = asI(c);
+			hc = "true";
+		}
+		std::string sa = tmp(), sb = tmp(), sc = tmp();
+		std::string code = "({ ys::I " + sa + " = " + asI(a) + "; ys::I " + sb + " = " + asI(b) + "; ys::I " + sc + " = " + st + "; ys::str_slice(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		return Em{code, K::S};
 	}
 	Em base = ex(ix->base);
 	Em idx = ex(ix->index);
@@ -1067,6 +1179,13 @@ Em Emitter::binExpr(BinExpr *b) {
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
 		if (kindOf(b->sty) != K::B) unsup("`and`/`or` that yields an operand", b->line, b->col);
 		return Em{condOf(b), K::B};
+	}
+	{
+		Value folded;
+		if (foldConst(b, folded) && (folded.type == ValueType::FLOAT || folded.type == ValueType::INT)) {
+			if (folded.type == ValueType::INT) return Em{intLit(folded.iVal), K::I};
+			return Em{floatLit(folded.fVal), K::F};
+		}
 	}
 	Em L = ex(b->left), R = ex(b->right);
 	return binary(b->op, L, R, effectful(b->left), effectful(b->right), b->right, b->left, b->line, b->col, b->left->sty, b->right->sty);
@@ -1284,7 +1403,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::string ia = tmp(), ib = tmp(), is = tmp(), ii = tmp();
 		out += I + "{\n";
 		out += I + "    long long " + ia + " = " + A + ", " + ib + " = " + B + ", " + is + " = " + S + ";\n";
-		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + ");\n";
+		out += I + "    ys::range_check(" + ia + ", " + ib + ", " + is + ", " + std::to_string(f->line) + ", " + std::to_string(f->col) + (col->type == ExprType::RANGE ? "" : ", true") + ");\n";
 		std::string cmpPos = inclusive ? " <= " : " < ", cmpNeg = inclusive ? " >= " : " > ";
 		std::string cond;
 		auto *sn = st && st->type == ExprType::NUMBER ? static_cast<NumberExpr *>(st) : nullptr;
@@ -1292,7 +1411,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		else cond = "(" + is + " > 0 ? " + ii + cmpPos + ib + " : " + ii + cmpNeg + ib + ")";
 		out += I + "    for (long long " + ii + " = " + ia + "; " + cond + "; " + ii + " += " + is + ") {\n";
 		push();
-		VarInfo &vi = declare(name, K::I, false, f->line, f->col);
+		VarInfo &vi = declare(name, K::I, true, f->line, f->col);
+		if (!reassigns(f->body, name)) vi.bound = 9007199254740992.0;
 		out += I + "        long long " + vi.cpp + " = " + ii + ";\n";
 		loops.push_back({ii + " += " + is + " * "});
 		block(f->body, out, d + 2);
@@ -1360,8 +1480,8 @@ Em Emitter::callExpr(CallExpr *c) {
 		for (Expr *a : c->args) {
 			if (named(a)) {
 				auto *bn = static_cast<BinExpr *>(a);
-				if (bn->left->type != ExprType::VAR) unsup("named argument", c->line, c->col);
-				const std::string &pn = static_cast<VarExpr *>(bn->left)->name;
+				if (bn->left->type != ExprType::STRING) unsup("named argument", c->line, c->col);
+				const std::string &pn = static_cast<StringExpr *>(bn->left)->val;
 				size_t k = 0;
 				for (; k < np; k++) if (fd->params[k].name == pn) break;
 				if (k == np) unsup("unknown parameter name", c->line, c->col);
@@ -1478,7 +1598,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
 		}
-		static const std::set<std::string> banned = {"input", "exit", "swap", "isConst", "isLocked", "cppCompile", "range", "repr", "typeof"};
+		static const std::set<std::string> banned = {"input", "exit", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) list += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);

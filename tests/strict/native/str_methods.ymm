@@ -1,0 +1,32 @@
+#mode=strict
+~ native backend test: str_methods
+
+define function main() -> None: {
+   let s: str = "Hello, World"
+   println(s.upper(false), s.lower(false), s.find("o"), s.find("zz"), s.count("o"), s.startswith("Hell"), s.endswith("d"), s.isupper(), s.islower())
+   let t: str = "  padded  "
+   println(t.strip() + "|")
+   let t2: str = "  padded  "
+   println(t2.lstrip() + "|")
+   let t3: str = "  padded  "
+   println(t3.rstrip() + "|")
+   let u: str = "abc"
+   u.upper()
+   println(u)
+   u.lower()
+   println(u)
+   u.reverse()
+   println(u)
+   u.append("xyz")
+   println(u, length(u))
+   let r: str = "a-b-c-d"
+   r.replace("-", "+")
+   println(r)
+   let w: str = "word"
+   println(w.capitalize(false), w.center(10, "*"), w.ljust(8, "."), w.rjust(8, "."), w.isalpha(), w.isalnum(), "12".isdecimal())
+   println("x".index("x"))
+   println("abc".upper(), "ABC".lower(), "  x ".strip())
+   let lit: str = "lit"
+   println(lit.upper(false), lit)
+   try: { println("abc".index("z")) } catch Error as e do: { println("index", e.message) }
+}
