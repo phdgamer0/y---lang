@@ -1,0 +1,8 @@
+found 47 at 7 after 3 probes
+found 3 at 0 | missing 50: -1
+recursive: 11 -1
+insert 50 at 8 | insert 1 at 0 | insert 99 at 13
+built-in: 7 -1
+1000 items, probes: 10
+Program finished successfully in X seconds with code 0
+rc=0

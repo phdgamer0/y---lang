@@ -1,0 +1,14 @@
+5 None -1 true 3
+KeyError: Key not found: kiwi
+apple 6
+kiwi 7
+plum 12
+total 25 [("apple", 6), ("kiwi", 7), ("plum", 12)]
+["colour", "size", "weight"] 12
+[1, 2] true false
+[("y", 12), ("z", 5), ("x", 1)]
+[("water", 2), ("tea", 6), ("coffee", 10)] ["tea", "water"] coffee water
+["coffee=5", "tea=3", "water=1"]
+[("a", 3), ("b", 2), ("c", 1)]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,41 @@
+` Typed copies of bench/b_recobj.ymm (tree of objects) and bench/b_strings.ymm (word counts), smaller sizes. `
+
+define class Node: {
+   #public:
+      define function __construct__(l: Node | None, r: Node | None): { let self.left: Node | None = l let self.right: Node | None = r }
+      define function count() -> int: {
+         let n: int = 1
+         if self.left !== None: { n += self.left.count() }
+         if self.right !== None: { n += self.right.count() }
+         return n
+      }
+   #protected:
+   #private:
+}
+
+define function build(d: int) -> Node: {
+   if d === 0: { return Node(None, None) }
+   return Node(build(d - 1), build(d - 1))
+}
+
+define function words_report(reps: int) -> None: {
+   let words: list[str] = []
+   for i in range(2000) do: { words.append("word" + string(i % 500)) }
+   let counts: dict[str, int] = {}
+   let acc: str = ""
+   for rep in range(reps) do: {
+      for w in words do: {
+         let u: str = ($w).upper()
+         if u is in counts: { counts[u] += 1 } else: { counts[u] = 1 }
+         if length(acc) < 1000: { acc += w.lower() }
+      }
+   }
+   println(length(counts), counts["WORD7"], length(acc))
+}
+
+define function main() -> None: {
+   let total: int = 0
+   for i in range(5) do: { total += build(10).count() }
+   println(total)
+   words_report(4)
+}

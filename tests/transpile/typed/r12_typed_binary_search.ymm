@@ -1,0 +1,47 @@
+` Typed copy of example programs/binary_search.ymm: every let, parameter and return has a type. `
+
+let probes: int = 0
+
+define function binary_search(xs: list[int], target: int) -> int: {
+   let lo: int, hi: int = 0, length(xs) - 1
+   while lo <= hi do: {
+      probes += 1
+      let mid: int = (lo + hi) // 2
+      if xs[mid] === target: { return mid }
+      elif xs[mid] < target: { lo = mid + 1 }
+      else: { hi = mid - 1 }
+   }
+   return -1
+}
+
+define function search_rec(xs: list[int], target: int, lo: int, hi: int) -> int: {
+   if lo > hi: { return -1 }
+   let mid: int = (lo + hi) // 2
+   if xs[mid] === target: { return mid }
+   if xs[mid] < target: { return search_rec(xs, target, mid + 1, hi) }
+   return search_rec(xs, target, lo, mid - 1)
+}
+
+define function lower_bound(xs: list[int], target: int) -> int: {
+   let lo: int, hi: int = 0, length(xs)
+   while lo < hi do: {
+      let mid: int = (lo + hi) // 2
+      if xs[mid] < target: { lo = mid + 1 }
+      else: { hi = mid }
+   }
+   return lo
+}
+
+define function main(): {
+   let xs: list[int] = [3, 8, 12, 19, 24, 31, 40, 47, 55, 62, 70, 81, 90]
+   println("found 47 at", binary_search(xs, 47), "after", probes, "probes")
+   println("found 3 at", binary_search(xs, 3), "| missing 50:", binary_search(xs, 50))
+   println("recursive:", search_rec(xs, 81, 0, length(xs) - 1), search_rec(xs, 5, 0, length(xs) - 1))
+   println("insert 50 at", lower_bound(xs, 50), "| insert 1 at", lower_bound(xs, 1), "| insert 99 at", lower_bound(xs, 99))
+   println("built-in:", xs.binary_search(47), xs.binary_search(50))
+
+   let big: list[int] = list(0..1000)
+   probes = 0
+   binary_search(big, 999)
+   println("1000 items, probes:", probes)
+}
