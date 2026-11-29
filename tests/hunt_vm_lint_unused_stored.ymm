@@ -1,0 +1,8 @@
+~ unused-variable: no "rename to _name" suggestion when the variable is assigned later (ymm fix renamed only the declaration, and the program then failed with NameError at the store)
+define function main(): {
+   let x = 1
+   let r = x
+   r = 2
+   let plain = x
+   println(x)
+}

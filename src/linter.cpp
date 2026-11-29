@@ -32,6 +32,7 @@ struct Linter {
 		int line, col;
 		bool used = false;
 		bool report = true; // false for globals, parameters and loop variables
+		bool stored = false; // assigned after its declaration: renaming only the declaration would break those stores
 		bool isRef = false; // `let q = @x`: storing into q writes x, so a store counts as a use
 		bool isFunc = false; // nested functions stay callable from other nested functions (and themselves)
 		bool isLet = false;	// declared by a `let` statement (a second one in the same scope is a redeclaration)
@@ -110,7 +111,8 @@ struct Linter {
 			if (kv.second.report && !kv.second.used) {
 				Diagnostic &d = warn("unused-variable", "'" + kv.first + "' is never read", kv.second.line, kv.second.col,
 					"remove it, or start its name with '_' if it is unused on purpose", "", kv.first);
-				if (!scopes.back().count("_" + kv.first)) // renaming onto an existing name would redeclare it
+				// no rename when it is assigned later (`let r = 1  r = 2`): `ymm fix` renames the declaration only, and the store would then name an undefined variable
+				if (!kv.second.stored && !scopes.back().count("_" + kv.first)) // renaming onto an existing name would redeclare it
 					addFix(d, kv.second.line, kv.second.col, kv.first, "_" + kv.first, "mark it as unused on purpose: `_" + kv.first + "`");
 			}
 			else if (kv.second.isParam && !kv.second.used && kv.first[0] != '_' && kv.second.line > 0)
@@ -972,6 +974,7 @@ struct Linter {
 						auto f = it->find(v->name);
 						if (f != it->end()) {
 							known = true;
+							f->second.stored = true;
 							f->second.used |= f->second.isRef;
 							if (f->second.isLoopVar && a->op == TokenType::ASSIGN)
 								warn("loop-variable-reassigned", "the loop variable '" + v->name + "' is overwritten", v->line, v->col,

@@ -4,8 +4,6 @@ warning[W0001 unused-variable]: 'r' is never read
 19 |    let r = pick(@a)
    |        ^
    = help: remove it, or start its name with '_' if it is unused on purpose
-   = suggestion: mark it as unused on purpose: `_r`
-19 ~    let _r = pick(@a)
 
 warning: serialization_constants.Y (1 warning)
 semi;colon "quoted" back\slash
