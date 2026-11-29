@@ -659,3 +659,28 @@ both reviews are worked off, and native is at least as fast as the VM everywhere
 code needs the unboxed representation that strict mode provides (stage S3 on).
 Disk: `/` fell to 2.8 GB free during agent runs; scratch folders of the opt check, depth probe and bench removed
 after each use; owner had `~/.cache` cleared (7.0 GB free).
+
+## Strict mode stage S2: merged (2026-11-29, `feature-transpiler`)
+Merged `strict/s2`: a static type checker for strict files (`src/strict_types.cpp`, `strict_expr.cpp`,
+`strict_calls.cpp`, `strict_sigs.cpp`). `tests/run.sh`: 218 passed, 0 failed; `tests/strict/run.sh` has 116 checks
+(13 accepted programs, 47 rejected, 16 ported example programs, type dumps, explain pages, a soundness check that
+compares the recorded type of 255 declarations with `typeof` at run time). No run-time change: no new opcode, VM
+and generated C++ untouched; the `.ymc` of all 268 example and test files is byte-identical before and after.
+What it does: every expression in a strict file gets one static type (`Expr::sty`) and every call its resolved
+target (`Expr::res`), or the file is rejected (codes S0017 to S0034: type mismatch, unknown name, bad call, no such
+member, access violation, operator types, cannot infer, possibly None, missing return, const write, no signature,
+overload resolution, bad throw, non-strict import, bad subscript, not callable). New syntax, valid everywhere:
+`function[(int, str) -> bool]`. Signature table: 419 rows, 326 of the VM's 363 method names, `Math`, parts of
+`Random`, `Time`, `Os`; checked against the VM's `typeof` on 441 generated calls.
+Porting test: 15 of 16 example programs rewritten to strict form print the original output. Friction found: no
+generics (containers of mixed items need unions), `:=` with a union value needs a written type, int arithmetic is
+typed `int` while the VM may grow to BigInt (the error appears at the typed store, as today).
+Findings passed on: (1) transpiler bug, a method declared `-> ClassName` fails natively (to round 12);
+(2) VM bug, a variable declared `Class | None` that holds an instance cannot be set to None, which blocks typed
+linked lists (to the VM hunter); (3) enum names cannot be written as types; (4) `input()` returns None at end of
+input. Not done in S2: the typed import of non-strict modules (a non-strict import is rejected, S0030), checks of
+`@`/`$`/const marks at call sites, narrowing of field paths, hashability of dict keys.
+Decision D51: two more agents (model Fable 5.2, owner's request) hunt bugs and speed in the VM (`hunt/vm`) and in
+the transpiler (`hunt/transpiler`, findings only, since round 12 edits those files); both also answer the owner's
+question whether C++20/23 features make sense. Stage S3 (native backend for strict files) starts after round 12
+and the transpiler hunt report, so it builds on fixed typed-code paths.
