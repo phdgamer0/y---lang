@@ -4028,6 +4028,25 @@ void VM::run(Chunk &chunk) {
 					DISPATCH();
 				}
 				OP(OP_SET_INDEX) : {
+					{ // list[int] = value, index in range: store in place. Only when nothing the general path checks can fire:
+					  // the list is not const and has no declared element type, the value is not a reference.
+						const size_t n = stack.size();
+						if (n >= 3) {
+							Value &fb = stack[n - 3];
+							const Value &fi = stack[n - 2];
+							const Value &fv = stack[n - 1];
+							if (fb.type == ValueType::LIST && !fb.isConst && fi.type == ValueType::INT && fv.type != ValueType::REFERENCE) {
+								auto *fl = static_cast<ListObject *>(fb.ref.get());
+								long long k = fi.iVal < 0 ? fi.iVal + (long long)fl->elements.size() : fi.iVal;
+								if (!fl->elemSpec && k >= 0 && k < (long long)fl->elements.size()) {
+									fl->elements[k] = fv;
+									stack[n - 3] = std::move(stack[n - 1]); // the stored value is the result
+									stack.resize(n - 2);
+									DISPATCH();
+								}
+							}
+						}
+					}
 					{
 						Value val = pop();
 						Value index = pop();
