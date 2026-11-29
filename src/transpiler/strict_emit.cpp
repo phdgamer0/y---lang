@@ -1188,7 +1188,7 @@ Em Emitter::binExpr(BinExpr *b) {
 	if (b->unary && b->op == TokenType::MINUS) {
 		Em v = ex(b->right);
 		if (v.k == K::I || v.k == K::B) return Em{"ys::neg(" + asIntLike(v) + ")", K::I, true};
-		if (v.k == K::F) return Em{"(0.0 - " + v.c + ")", K::F};
+		if (v.k == K::F) return Em{"ys::fneg(" + v.c + ")", K::F};
 		unsup("unary minus on this type", b->line, b->col);
 	}
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {

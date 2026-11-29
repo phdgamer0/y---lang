@@ -250,9 +250,26 @@ I from_double(double d, int line, int col) {
 	return I{0, nullptr};
 }
 double powf_(double a, double b, int line, int col) { return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); }
+// BigInt * float: the VM's run-time OP_MUL sums decimal chunks (a different rounding from EvaluateConstBinary), so run the instruction itself
+static Value vmMul(const Value &x, const Value &y, int line, int col) {
+	static std::unique_ptr<VM> vm;
+	if (!vm) {
+		vm = std::make_unique<VM>();
+		vm->globals = boot().interp.env;
+	}
+	Chunk ch;
+	ch.write(OpCode::OP_MUL, line, col);
+	ch.write(OpCode::OP_RETURN, line, col);
+	vm->stack.clear();
+	vm->stack.push_back(x);
+	vm->stack.push_back(y);
+	GUARD(line, col, vm->run(ch););
+	return vm->stack.empty() ? Value::None() : vm->stack.back();
+}
 double mix_slow(int op, I a, double b, bool flip, int line, int col) {
 	Value x = toValue(a), y = Value::Float(b);
 	if (a.b) big_free(a.b);
+	if (op == MUL) return (flip ? vmMul(y, x, line, col) : vmMul(x, y, line, col)).asFloat();
 	return (flip ? valBin(opToken(op), y, x, line, col) : valBin(opToken(op), x, y, line, col)).asFloat();
 }
 I mix_floordiv_slow(I a, double b, bool flip, int line, int col) {

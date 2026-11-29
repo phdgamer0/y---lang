@@ -61,6 +61,17 @@ struct I {
 	Big *b;
 };
 inline I mk(i64 v) { return I{v, nullptr}; }
+// the VM computes `-x` as `0 - x` (so -(0.0) is +0.0); the compiler would turn `0.0 - x` into `-x`
+inline double fneg(double x) {
+	double z = 0.0;
+#if defined(__x86_64__) || defined(__i386__)
+	__asm__("" : "+x"(z));
+#else
+	volatile double vz = 0.0;
+	z = vz;
+#endif
+	return z - x;
+}
 I slow_clone(I a);
 inline I clone(I a) { return a.b ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
