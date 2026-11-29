@@ -1,0 +1,71 @@
+` Round 12: class names as types (return, parameter, local, field, element, lambda, constructor), natively as in the VM. `
+
+define class Vec: {
+   #public:
+      define function __construct__(x: int) -> object: {
+         let self.x: int = x
+      }
+      define function twice() -> Vec: { return Vec(self.x * 2) }
+      define function me() -> Vec: { return self }
+      define function maybe(flag: bool) -> Vec | None: {
+         if flag: { return self }
+         return None
+      }
+   #protected:
+   #private:
+}
+
+define class Vec3: inherits Vec: {
+   #public:
+      define function __construct__(x: int) -> Vec3: {
+         super().__construct__(x)
+      }
+      define function grown() -> Vec: { return Vec3(self.x + 100) }
+   #protected:
+   #private:
+}
+
+define class Holder: {
+   #public:
+      define function __construct__(v: Vec): {
+         let self.v: Vec = v
+         let self.all: list[Vec] = [v]
+      }
+      define function get() -> Vec: { return self.v }
+      define function items() -> list[Vec]: { return self.all }
+   #protected:
+   #private:
+}
+
+define function make(n: int) -> Vec: { return Vec(n) }
+define function opt(n: int) -> Vec | None: {
+   if n > 0: { return Vec(n) }
+   return None
+}
+define function total(p: Vec, q: Vec) -> int: { return p.x + q.x }
+define function sum_all(vs: list[Vec]) -> int: {
+   let t: int = 0
+   for v in vs do: { t += v.x }
+   return t
+}
+define function build(n: int) -> list[Vec]: { return [Vec(i) for i in 1...n] }
+
+define function main() -> None: {
+   let v = Vec(2)
+   println(v.twice().x, v.me().x)
+   println(v.maybe(true).x, v.maybe(false))
+   let w: Vec3 = Vec3(5)
+   println(w.x, w.me().x, w.twice().x, w.grown().x)
+   let u: Vec = w
+   println(u.me().x)
+   println(make(7).x, opt(3).x, opt(0))
+   let a: Vec = Vec(1)
+   println(total(a, w), sum_all([a, w, v]), sum_all(build(4)), length(build(3)))
+   let f = define lambda function(n: int) -> Vec: { return Vec(n * 3) }
+   println(f(4).x)
+   let h: Holder = Holder(w)
+   println(h.get().x, h.items()[0].x, length(h.items()))
+   try: { total(1, a) } catch TypeError as e do: { println(e.message) }
+   try: { let _bad: Vec = 5 } catch TypeError as e do: { println(e.message) }
+   try: { sum_all([a, 3]) } catch TypeError as e do: { println(e.message) }
+}

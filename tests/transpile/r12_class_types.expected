@@ -1,0 +1,13 @@
+4 2
+2 None
+5 5 10 105
+5
+7 3 None
+6 8 10 3
+12
+5 5 1
+Type mismatch for 'p': expected Vec, got int()
+Type mismatch for '_bad': expected Vec, got int()
+Type mismatch for 'vs': expected list()[Vec], got list()[Vec, int()]
+Program finished successfully in X seconds with code 0
+rc=0
