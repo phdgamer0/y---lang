@@ -1,0 +1,16 @@
+error[S0023 cannot-infer-type]: the type of 'a' cannot be inferred: the value is int | None
+ --> bad_infer_union.Y:7:8
+  |
+7 |    let a := pick(true)
+  |        ^ int | None
+  = help: write the type: `let a: int | None = ...` (`:=` would lock the variable to the type of the first value)
+
+error[S0023 cannot-infer-type]: the type of 'c' cannot be inferred: the value is int | float, depending on run-time values
+  --> bad_infer_union.Y:10:8
+   |
+10 |    let c := 2 ** n
+   |        ^ int | float
+   = help: write the type: `let c: float = ...` (an int result is widened), or `let c: int = ...` when it is always an int
+
+error: could not compile bad_infer_union.Y (2 errors)
+rc=1

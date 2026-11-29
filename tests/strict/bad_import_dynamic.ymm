@@ -1,0 +1,7 @@
+#mode=strict
+~ vm-only is not used here: the checker reads the module when it checks this file
+import triple from "mod_dynamic.ymm"
+
+define function main() -> None: {
+   println(triple(4))
+}

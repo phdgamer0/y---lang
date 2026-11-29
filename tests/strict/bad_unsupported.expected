@@ -1,0 +1,29 @@
+error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multiple inheritance is not available in strict files
+ --> bad_unsupported.Y:4:14
+  |
+4 | define class C: inherits A, B: { #public: #protected: #private: }
+  |              ^ multiple inheritance
+  = help: C++ does not linearise parents like y--'s method resolution order; use one parent and fields that hold the others
+
+error[S0031 unsupported-in-strict]: the enum 'Color' cannot be used as a type: its members are plain ints
+  --> bad_unsupported.Y:19:26
+   |
+19 | define function paint(c: Color) -> None: { }
+   |                          ^^^^^ enum type
+   = help: write `int`; the VM refuses a variable declared with an enum name (`Color` as a type holds nothing)
+
+error[S0031 unsupported-in-strict]: 'go' is a method: it cannot be used as a value, call it with `()`
+  --> bad_unsupported.Y:22:15
+   |
+22 |    let f := m.go
+   |               ^^ method
+
+error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
+  --> bad_unsupported.Y:23:13
+   |
+23 |    let t := (x for x in [1, 2])
+   |             ^ tuple comprehension
+   = help: build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter
+
+error: could not compile bad_unsupported.Y (4 errors)
+rc=1

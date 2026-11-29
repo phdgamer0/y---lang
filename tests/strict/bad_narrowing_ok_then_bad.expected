@@ -1,0 +1,16 @@
+error[S0022 operator-type]: '+' does not work on None and int
+ --> bad_narrowing_ok_then_bad.Y:4:13
+  |
+4 |    return x + 2
+  |             ^ unsupported operands
+  = help: None has no operators; test `x is not None` first
+
+error[S0024 possibly-none]: '+' on a value that may be None (int | None)
+ --> bad_narrowing_ok_then_bad.Y:8:13
+  |
+8 |    return x + 1
+  |             ^ may be None
+  = help: test `x is not None` first
+
+error: could not compile bad_narrowing_ok_then_bad.Y (2 errors)
+rc=1

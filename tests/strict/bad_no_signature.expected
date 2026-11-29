@@ -1,0 +1,58 @@
+warning[W0025 unused-import]: 'Regex' is imported but never used
+ --> bad_no_signature.Y:2:8
+  |
+2 | import Regex
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+error[S0027 no-signature]: the library 'Regex' has no strict signatures yet
+ --> bad_no_signature.Y:2:8
+  |
+2 | import Regex
+  |        ^^^^^ no signatures
+  = help: covered: Math, Random, Time, Os (see docs/strict-mode-log-s2.md); the rest need a file without `#mode=strict`
+
+error[S0027 no-signature]: the type of parameter 'f' of 'apply' is a bare 'function': it has no signature
+ --> bad_no_signature.Y:3:23
+  |
+3 | define function apply(f: function, x: int) -> int: { return f(x) }
+  |                       ^ function
+  = help: write the signature: `function[(int) -> int]`
+
+error[S0027 no-signature]: the method 'sorted' of tuple[int, int, int] has no strict signature yet
+ --> bad_no_signature.Y:6:14
+  |
+6 |    println(t.sorted(), pair(1, 2), "abc".format())
+  |              ^^^^^^ no signature
+  = help: the length of a tuple is part of its type; convert with `.to_list()` first
+
+error[S0027 no-signature]: the built-in 'pair' has no strict signature yet
+ --> bad_no_signature.Y:6:24
+  |
+6 |    println(t.sorted(), pair(1, 2), "abc".format())
+  |                        ^^^^ no signature
+  = help: covered built-ins: println print length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap
+
+error[S0020 no-such-member]: a str has no method 'format'
+ --> bad_no_signature.Y:6:42
+  |
+6 |    println(t.sorted(), pair(1, 2), "abc".format())
+  |                                          ^^^^^^ no such method
+
+warning[W0001 unused-variable]: 'g' is never read
+ --> bad_no_signature.Y:7:8
+  |
+7 |    let g := length
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_g`
+7 ~    let _g := length
+
+error[S0031 unsupported-in-strict]: the built-in function 'length' cannot be used as a value in a strict file: call it
+ --> bad_no_signature.Y:7:13
+  |
+7 |    let g := length
+  |             ^^^^^^ built-in
+
+error: could not compile bad_no_signature.Y (6 errors, 2 warnings)
+rc=1

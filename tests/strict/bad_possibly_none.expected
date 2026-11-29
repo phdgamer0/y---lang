@@ -1,0 +1,46 @@
+error[S0024 possibly-none]: '+' on a value that may be None (int | None)
+  --> bad_possibly_none.Y:17:14
+   |
+17 |    println(x + 1, n.v, n.hi())
+   |              ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.v' on a value that may be None (Node | None)
+  --> bad_possibly_none.Y:17:21
+   |
+17 |    println(x + 1, n.v, n.hi())
+   |                     ^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: '.hi()' on a value that may be None (Node | None)
+  --> bad_possibly_none.Y:17:26
+   |
+17 |    println(x + 1, n.v, n.hi())
+   |                          ^^ may be None
+   = help: test `x is not None` first
+
+error[S0024 possibly-none]: cannot index a value that may be None (list[int] | None)
+  --> bad_possibly_none.Y:19:14
+   |
+19 |    println(xs[0])
+   |              ^ list[int] | None
+   = help: test `x is not None` first
+
+warning[W0001 unused-variable]: 'y' is never read
+  --> bad_possibly_none.Y:20:8
+   |
+20 |    let y: int = x
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+20 ~    let _y: int = x
+
+error[S0017 type-mismatch]: cannot initialise 'y': found int | None, expected int
+  --> bad_possibly_none.Y:20:17
+   |
+20 |    let y: int = x
+   |                 ^ int | None
+   = help: the value may be None: test `x is not None` first, or declare the target `int | None`
+
+error: could not compile bad_possibly_none.Y (5 errors, 1 warning)
+rc=1

@@ -7,12 +7,16 @@
 #include <map>
 struct Value;
 struct Stmt;
+struct SType;	  // include/ylang/strict_types.hpp: the static type the strict checker gives an expression (null outside strict files)
+struct Resolved; // what a call, method call or operator resolved to in a strict file
 // plain-function name -> which parameter positions are declared `@x`; lets `f(n)` bind a reference for `f(@x)`
 inline std::map<std::string, std::vector<bool>> gRefParams;
 struct Expr {
 	ExprType type;
 	int line = 0;
 	int col = 0;
+	const SType *sty = nullptr;	  // strict files: the static type of this expression
+	const Resolved *res = nullptr; // strict files: the resolved call target / magic method
 	Expr(ExprType t) : type(t) {}
 	virtual ~Expr() = default;
 };
@@ -97,6 +101,7 @@ struct CompExpr : Expr {
 	Expr *iterable;
 	Expr *filter;
 	TokenType typeToken;
+	vector<const SType *> varStys; // strict files: types of the loop variables (first clause, then `rest` in order)
 	vector<CompClause> rest; // clauses after `for varName in iterable [if filter]`, in source order
 	CompExpr(Expr *e, Expr *v, string n, Expr *i, Expr *f, TokenType t)
 		 : Expr(ExprType::COMPREHENSION),
@@ -139,7 +144,11 @@ struct TypeSpec {
 	vector<std::shared_ptr<TypeSpec>> args;
 	vector<std::shared_ptr<TypeSpec>> alts;
 	string className; // base is INSTANCE: only instances of this class (or a subclass) fit
-	bool isPlain() const { return alts.empty() && args.empty() && className.empty(); } // fits the old single ValueType (+ @/const flags)
+	// `function[(int, str) -> int]` (strict files): the signature of a function value. The VM ignores it (a plain `function`).
+	bool hasSig = false;
+	vector<std::shared_ptr<TypeSpec>> fnParams;
+	std::shared_ptr<TypeSpec> fnRet;
+	bool isPlain() const { return alts.empty() && args.empty() && className.empty() && !hasSig; } // fits the old single ValueType (+ @/const flags)
 	bool hasRef() const;
 	string str() const; // canonical text, parsed back when loading .ymc/.yb
 };
@@ -157,6 +166,7 @@ struct ParamSpec {
 	std::shared_ptr<TypeSpec> spec = nullptr; // only for annotations a single ValueType can't express
 	int line = 0, col = 0; // where the name is written (strict mode points here)
 	bool written = false;  // `: T` was written (spec/type alone cannot tell `x` from `x: NoType`)
+	const SType *sty = nullptr; // strict files: the parameter's static type
 };
 struct LambdaExpr : Expr {
 	vector<ParamSpec> params;
@@ -168,6 +178,7 @@ struct LambdaExpr : Expr {
 	bool isCached;
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	bool retWritten = false; // `-> T` was written
+	const SType *retSty = nullptr; // strict files: static result type
 	LambdaExpr(const vector<ParamSpec> &p, ValueType rt, vector<Expr *> dra,
 		bool rc, const vector<Stmt *> &b, bool cached, bool rr = false)
 		 : Expr(ExprType::LAMBDA),
@@ -262,6 +273,7 @@ struct ForStmt : Stmt {
 struct ForEachStmt : Stmt {
 	vector<string> loopVars;
 	vector<bool> isRef, isConst; // `for @const v in l`: per loop variable; default is a copy
+	vector<const SType *> varStys; // strict files: static type of each loop variable
 	vector<Expr *> collections;
 	vector<Stmt *> body;
 	ForEachStmt(vector<string> vars, vector<Expr *> cols, vector<Stmt *> b)
@@ -276,6 +288,7 @@ struct LetStmt : Stmt {
 	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	int eqLine = 0, eqCol = 0; // position of the `=` of `let x = v` (0: none)
+	const SType *sty = nullptr; // strict files: the declared or inferred type of the variable
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}
 };
@@ -303,6 +316,8 @@ struct FuncStmt : Stmt {
 	std::shared_ptr<TypeSpec> returnSpec = nullptr;
 	bool retWritten = false; // `-> T` was written
 	int nameLine = 0, nameCol = 0;
+	const SType *retSty = nullptr; // strict files: static result type
+	const SType *sty = nullptr;	  // strict files: the function type (function[(params) -> result])
 	FuncStmt(const string &n, const vector<ParamSpec> &p, vector<Expr *> dra,
 		const vector<Stmt *> &b, ValueType rt, bool rc, bool cached, bool rr = false)
 		 : Stmt(StmtType::FUNC),
@@ -355,6 +370,7 @@ struct CatchBlock {
 	vector<Stmt *> body;
 	string binding = ""; // `catch ValueError as e`: the local that holds the caught error
 	int line = 0, col = 0;
+	const SType *sty = nullptr; // strict files: static type of the binding
 };
 struct TryStmt : Stmt {
 	vector<Stmt *> tryBlock;
@@ -390,6 +406,7 @@ struct MultiLetStmt : Stmt {
 	vector<std::shared_ptr<TypeSpec>> specs; // per name; nullptr = untyped
 	bool unpack = false; // `let a, b = f()`: one value unpacked at run time (values is padded with nullptr)
 	int eqLine = 0, eqCol = 0; // position of the `=` (0: none)
+	vector<const SType *> stys; // strict files: the type of each name
 	MultiLetStmt(const vector<string> &n, const vector<Expr *> &v,
 		const vector<bool> &c, bool l, vector<AccessLevel> a)
 		 : Stmt(StmtType::MULTI_LET),

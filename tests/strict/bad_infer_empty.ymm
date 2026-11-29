@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a := []
+   let b := {}
+   let c := {,}
+   let d := [1, "x"]
+   let e := None
+   let f := list()
+   println(a, b, c, d, e, f)
+}

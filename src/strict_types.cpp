@@ -1,0 +1,1643 @@
+// Stage S2 of `#mode=strict`: the static type checker. Declarations, types, scopes and statements live here;
+// expressions are in strict_expr.cpp and calls in strict_calls.cpp.
+#include "strict_internal.hpp"
+#include "ylang/lexer.hpp"
+#include "ylang/parser.hpp"
+#include <algorithm>
+#include <fstream>
+#include <sstream>
+
+// ------------------------------------------------------------------ reporting
+Diagnostic &StrictTc::err(const char *kind, const std::string &title, int line, int col, const std::string &focus, const std::string &label) {
+	static Diagnostic sink;
+	if (quiet) {
+		sink = Diagnostic();
+		return sink;
+	}
+	Diagnostic d;
+	d.kind = kind;
+	d.title = title;
+	d.line = line;
+	d.col = col;
+	d.focus = focus;
+	d.label = label;
+	// one message per position and kind: a cascade reports once
+	for (auto &o : out)
+		if (o.line == line && o.col == col && o.kind == d.kind)
+			return sink = Diagnostic();
+	out.push_back(d);
+	return out.back();
+}
+void StrictTc::mismatch(const std::string &what, TypeP got, TypeP want, Expr *at, const std::string &extra) {
+	if (got->k == TK::Invalid || want->k == TK::Invalid)
+		return;
+	Diagnostic &d = err("type-mismatch", "cannot " + what + ": found " + got->str() + ", expected " + want->str(), at->line, at->col, "", got->str());
+	if (got->k == TK::Int && want->k == TK::BigInt)
+		return;
+	if (want->hasNone() == false && got->hasNone())
+		d.helps.push_back("the value may be None: test `x is not None` first, or declare the target `" + want->str() + " | None`");
+	else if (got->k == TK::Float && want->k == TK::Int)
+		d.helps.push_back("a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`");
+	else if (got->k == TK::BigInt && want->k == TK::Int)
+		d.helps.push_back("write `int(x)`: it raises OverflowError when the value does not fit");
+	else if (got->k == TK::Bool && want->isNum())
+		d.helps.push_back("bool is not a number here: write `int(x)` or `1 if x else 0`");
+	else if (!extra.empty())
+		d.helps.push_back(extra);
+	else
+		d.helps.push_back("the only implicit conversion is int to float (and int to bigint)");
+}
+
+// ------------------------------------------------------------------ types
+static TypeP plain(ValueType t) {
+	switch (t) {
+	case ValueType::INT: return tInt();
+	case ValueType::FLOAT: return tFloat();
+	case ValueType::STRING: return tStr();
+	case ValueType::BOOL: return tBool();
+	case ValueType::BIGINT: return tBigInt();
+	case ValueType::NONE: return tNone();
+	case ValueType::RANGE: return tRange();
+	default: return nullptr;
+	}
+}
+TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, int line, int col, const std::string &what) {
+	if (!s) {
+		if (!havePlain)
+			return tInvalid();
+		if (TypeP p = plain(base))
+			return p;
+		if (base == ValueType::FUNCTION) {
+			err("no-signature", "the type of " + what + " is a bare 'function': it has no signature", line, col, "", "function")
+				.helps.push_back("write the signature: `function[(int) -> int]`");
+			return tInvalid();
+		}
+		return tInvalid(); // NoType and bare collections are S0006 / S0007
+	}
+	if (!s->alts.empty()) {
+		std::vector<TypeP> alts;
+		for (auto &a : s->alts)
+			alts.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		return tUnion(alts);
+	}
+	switch (s->base) {
+	case ValueType::LIST:
+	case ValueType::SET:
+	case ValueType::VECTOR: {
+		if (s->args.empty())
+			return tInvalid();
+		std::vector<TypeP> el;
+		for (auto &a : s->args)
+			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		TypeP e = tUnion(el);
+		return s->base == ValueType::LIST ? tList(e) : s->base == ValueType::SET ? tSet(e) : tVector(e);
+	}
+	case ValueType::DICT:
+		if (s->args.size() != 2)
+			return tInvalid();
+		return tDict(resolveSpec(s->args[0].get(), ValueType::NOTYPE, false, line, col, what), resolveSpec(s->args[1].get(), ValueType::NOTYPE, false, line, col, what));
+	case ValueType::TUPLE: {
+		if (s->args.empty())
+			return tInvalid();
+		std::vector<TypeP> el;
+		for (auto &a : s->args)
+			el.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		return tTuple(el);
+	}
+	case ValueType::FUNCTION: {
+		if (!s->hasSig) {
+			err("no-signature", "the type of " + what + " is a bare 'function': it has no signature", line, col, "", "function")
+				.helps.push_back("write the signature: `function[(int) -> int]`");
+			return tInvalid();
+		}
+		std::vector<TypeP> ps;
+		for (auto &p : s->fnParams)
+			ps.push_back(resolveSpec(p.get(), ValueType::NOTYPE, false, line, col, what));
+		return tFunc(ps, resolveSpec(s->fnRet.get(), ValueType::NOTYPE, false, line, col, what));
+	}
+	case ValueType::INSTANCE: {
+		if (s->className.empty() || s->className == "object")
+			return tClass("object");
+		ClassData *cd = findClass(s->className);
+		if (!cd) {
+			err("unknown-name", "unknown type '" + s->className + "' in the type of " + what, line, col, s->className, "not a class")
+				.helps.push_back("types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names");
+			return tInvalid();
+		}
+		if (cd->isEnum) {
+			err("unsupported-in-strict", "the enum '" + s->className + "' cannot be used as a type: its members are plain " + (cd->enumMembers.empty() || cd->enumMembers[0].second->k == TK::Int ? "ints" : "strings"), line, col, s->className, "enum type")
+				.helps.push_back(std::string("write `") + (cd->enumMembers.empty() || cd->enumMembers[0].second->k == TK::Int ? "int" : "str") + "`; the VM refuses a variable declared with an enum name (`Color` as a type holds nothing)");
+			return tInvalid();
+		}
+		return tClass(s->className);
+	}
+	case ValueType::NOTYPE:
+		return tInvalid();
+	default:
+		if (TypeP p = plain(s->base))
+			return p;
+		err("unsupported-in-strict", std::string("the type '") + typeName(s->base) + "' of " + what + " has no strict representation yet", line, col, "", typeName(s->base));
+		return tInvalid();
+	}
+}
+TypeP StrictTc::specOrNull(const std::shared_ptr<TypeSpec> &s, ValueType t, bool written, int line, int col, const std::string &what) {
+	if (!written)
+		return tInvalid();
+	return resolveSpec(s.get(), t, true, line, col, what);
+}
+
+// ------------------------------------------------------------------ classes
+ClassData *StrictTc::findClass(const std::string &n) {
+	auto it = classes.find(n);
+	return it == classes.end() ? nullptr : it->second.get();
+}
+bool StrictTc::descends(const std::string &a, const std::string &b, int depth) {
+	if (a == b || b == "object")
+		return true;
+	ClassData *cd = findClass(a);
+	if (!cd || depth > 50)
+		return false;
+	for (auto &p : cd->parents)
+		if (descends(p, b, depth + 1))
+			return true;
+	return false;
+}
+std::vector<std::string> StrictTc::mro(const std::string &c) {
+	std::vector<std::string> r;
+	std::function<void(const std::string &, int)> walk = [&](const std::string &n, int d) {
+		if (d > 50 || std::find(r.begin(), r.end(), n) != r.end())
+			return;
+		r.push_back(n);
+		if (ClassData *cd = findClass(n))
+			for (auto &p : cd->parents)
+				walk(p, d + 1);
+	};
+	walk(c, 0);
+	return r;
+}
+const FieldInfo *StrictTc::findField(const std::string &cls, const std::string &name, std::string *where) {
+	for (auto &c : mro(cls)) {
+		ClassData *cd = findClass(c);
+		if (!cd)
+			continue;
+		auto it = cd->fields.find(name);
+		if (it != cd->fields.end()) {
+			if (where)
+				*where = c;
+			return &it->second;
+		}
+	}
+	return nullptr;
+}
+std::vector<std::shared_ptr<FuncInfo>> *StrictTc::findMethods(const std::string &cls, const std::string &name, std::string *where) {
+	for (auto &c : mro(cls)) {
+		ClassData *cd = findClass(c);
+		if (!cd)
+			continue;
+		auto it = cd->methods.find(name);
+		if (it != cd->methods.end()) {
+			if (where)
+				*where = c;
+			return &it->second;
+		}
+	}
+	return nullptr;
+}
+bool StrictTc::accessible(AccessLevel a, const std::string &owner) {
+	if (a == AccessLevel::PUBLIC)
+		return true;
+	if (!fn.cls)
+		return false;
+	if (a == AccessLevel::PRIVATE)
+		return fn.cls->name == owner;
+	return descends(fn.cls->name, owner) || descends(owner, fn.cls->name);
+}
+
+static std::shared_ptr<FuncInfo> makeInfo(StrictTc &ck, FuncStmt *f, const std::string &owner, AccessLevel acc) {
+	auto fi = std::make_shared<FuncInfo>();
+	fi->name = f->name;
+	fi->owner = owner;
+	fi->decl = f;
+	fi->access = acc;
+	fi->isCached = f->isCached;
+	std::vector<TypeP> pts;
+	for (auto &p : f->params) {
+		ParamInfo pi;
+		pi.name = p.name;
+		pi.type = p.spec || p.written ? ck.resolveSpec(p.spec.get(), p.type, true, p.line, p.col, "parameter '" + p.name + "' of '" + f->name + "'") : tInvalid();
+		pi.hasDefault = p.defaultValue != nullptr;
+		pi.variadic = p.isVariadic;
+		pi.kwargs = p.isKwargs;
+		pi.isRef = p.mode == CopyMode::REF;
+		pi.isConst = p.isConst;
+		pi.defaultValue = p.defaultValue;
+		const_cast<ParamSpec &>(p).sty = pi.type;
+		fi->params.push_back(pi);
+		pts.push_back(pi.type);
+	}
+	bool ctor = !owner.empty() && f->name == "__construct__";
+	if (ctor)
+		fi->ret = tClass(owner);
+	else if (!owner.empty() && f->name == "__destruct__")
+		fi->ret = tNone();
+	else if (f->retWritten)
+		fi->ret = ck.resolveSpec(f->returnSpec.get(), f->returnType, true, f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, "the result of '" + f->name + "'");
+	else
+		fi->ret = tInvalid();
+	fi->type = tFunc(pts, fi->ret);
+	f->retSty = fi->ret;
+	f->sty = fi->type;
+	return fi;
+}
+
+void StrictTc::buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &) {
+	ClassData *cd = findClass(c->name);
+	if (!cd || cd->resolved)
+		return;
+	cd->resolved = true;
+	cd->decl = c;
+	cd->parents = c->parents;
+	if (c->parents.size() > 1)
+		err("unsupported-in-strict", "class '" + c->name + "' has several parents (" + c->parents[0] + ", " + c->parents[1] + (c->parents.size() > 2 ? ", ..." : "") + "): multiple inheritance is not available in strict files", c->line, c->col, c->name, "multiple inheritance")
+			.helps.push_back("C++ does not linearise parents like y--'s method resolution order; use one parent and fields that hold the others");
+	for (auto &p : c->parents) {
+		if (p == "Enum")
+			cd->isEnum = true;
+		else if (ClassData *pd = findClass(p)) {
+			if (pd->decl && !pd->resolved)
+				buildClass(pd->decl, nullptr);
+			if (pd->isEnum)
+				cd->isEnum = true;
+		} else
+			err("unknown-name", "the parent class '" + p + "' of '" + c->name + "' is not defined", c->line, c->col, p, "unknown class");
+	}
+	struct Sect {
+		std::vector<Stmt *> *body;
+		AccessLevel acc;
+	} sects[] = {{&c->publicBody, AccessLevel::PUBLIC}, {&c->privateBody, AccessLevel::PRIVATE}, {&c->protectedBody, AccessLevel::PROTECTED}};
+	for (auto &sec : sects) {
+		for (Stmt *m : *sec.body) {
+			if (!m)
+				continue;
+			if (m->type == StmtType::FUNC) {
+				auto *f = static_cast<FuncStmt *>(m);
+				auto fi = makeInfo(*this, f, c->name, sec.acc);
+				fi->index = (int)cd->methods[f->name].size();
+				cd->methods[f->name].push_back(fi);
+			} else if (m->type == StmtType::LET) {
+				auto *l = static_cast<LetStmt *>(m);
+				std::string n = l->name;
+				bool isSelf = n.rfind("self.", 0) == 0, isObj = n.rfind("obj.", 0) == 0;
+				if (isSelf || isObj)
+					n = n.substr(n.find('.') + 1);
+				FieldInfo fi;
+				fi.name = n;
+				fi.owner = c->name;
+				fi.access = l->accessExplicit ? l->access : sec.acc;
+				fi.isConst = l->isConst;
+				fi.isStatic = !isSelf;
+				fi.line = l->line;
+				if (cd->isEnum && !isSelf) {
+					TypeP t = tInt();
+					if (l->value && l->value->type == ExprType::STRING)
+						t = tStr();
+					fi.type = t;
+					fi.isConst = true;
+					cd->enumMembers.push_back({n, t});
+				} else if (l->spec)
+					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
+				cd->fields[n] = fi;
+			} else if (m->type == StmtType::MULTI_LET) {
+				auto *ml = static_cast<MultiLetStmt *>(m);
+				for (size_t k = 0; k < ml->names.size(); k++) {
+					std::string n = ml->names[k];
+					bool isSelf = n.rfind("self.", 0) == 0, isObj = n.rfind("obj.", 0) == 0;
+					if (isSelf || isObj)
+						n = n.substr(n.find('.') + 1);
+					FieldInfo fi;
+					fi.name = n;
+					fi.owner = c->name;
+					fi.access = sec.acc;
+					fi.isStatic = !isSelf;
+					if (k < ml->specs.size() && ml->specs[k])
+						fi.type = resolveSpec(ml->specs[k].get(), ValueType::NOTYPE, false, ml->line, ml->col, "field '" + n + "'");
+					cd->fields[n] = fi;
+				}
+			}
+		}
+	}
+	// a field the constructor adds (`let self.x: T = ...` in __construct__)
+	auto it = cd->methods.find("__construct__");
+	if (it != cd->methods.end())
+		for (auto &ci : it->second)
+			for (Stmt *s : const_cast<FuncStmt *>(ci->decl)->body) {
+				if (!s || s->type != StmtType::LET)
+					continue;
+				auto *l = static_cast<LetStmt *>(s);
+				if (l->name.rfind("self.", 0) != 0 && l->name.rfind("obj.", 0) != 0)
+					continue;
+				std::string n = l->name.substr(l->name.find('.') + 1);
+				if (cd->fields.count(n))
+					continue;
+				FieldInfo fi;
+				fi.name = n;
+				fi.owner = c->name;
+				fi.access = l->accessExplicit ? l->access : AccessLevel::PUBLIC;
+				fi.isConst = l->isConst;
+				fi.isStatic = l->name[0] == 'o';
+				fi.line = l->line;
+				if (l->spec)
+					fi.type = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "field '" + n + "'");
+				cd->fields[n] = fi;
+			}
+}
+
+// field types the written type does not give (`let self.x := param`, class-level `let x := 5`): from the initialiser
+void StrictTc::scanCtorFields(ClassData *cd) {
+	if (!cd->decl)
+		return;
+	quiet++;
+	FnCtx saved = fn;
+	auto it = cd->methods.find("__construct__");
+	// class-level lets
+	for (auto *body : {&cd->decl->publicBody, &cd->decl->privateBody, &cd->decl->protectedBody})
+		for (Stmt *m : *body)
+			if (m && m->type == StmtType::LET) {
+				auto *l = static_cast<LetStmt *>(m);
+				std::string n = l->name.substr(l->name.find('.') == std::string::npos ? 0 : l->name.find('.') + 1);
+				auto f = cd->fields.find(n);
+				if (f != cd->fields.end() && !f->second.type && l->value) {
+					fn = FnCtx();
+					fn.cls = cd;
+					push();
+					TypeP t = expr(l->value);
+					pop();
+					if (t->k != TK::Invalid)
+						f->second.type = t;
+				}
+			}
+	if (it != cd->methods.end())
+		for (auto &ci : it->second) {
+			FuncStmt *fs = const_cast<FuncStmt *>(ci->decl);
+			fn = FnCtx();
+			fn.cls = cd;
+			fn.isCtor = true;
+			push();
+			for (size_t i = 0; i < ci->params.size(); i++) {
+				VarInfo vi;
+				vi.kind = VarInfo::Param;
+				TypeP pt = ci->params[i].type;
+				vi.type = ci->params[i].variadic ? tList(pt) : ci->params[i].kwargs ? tDict(tStr(), pt) : pt;
+				declare(ci->params[i].name, vi);
+			}
+			VarInfo self;
+			self.type = tClass(cd->name);
+			declare("self", self);
+			for (Stmt *s : fs->body) {
+				if (!s || s->type != StmtType::LET)
+					continue;
+				auto *l = static_cast<LetStmt *>(s);
+				if (l->name.rfind("self.", 0) != 0 && l->name.rfind("obj.", 0) != 0)
+					continue;
+				std::string n = l->name.substr(l->name.find('.') + 1);
+				auto f = cd->fields.find(n);
+				if (f != cd->fields.end() && !f->second.type && l->value) {
+					TypeP t = expr(l->value);
+					if (t->k != TK::Invalid)
+						f->second.type = t;
+				}
+			}
+			pop();
+		}
+	fn = saved;
+	quiet--;
+}
+
+// ------------------------------------------------------------------ scopes
+void StrictTc::push() {
+	scopes.emplace_back();
+	narrows.emplace_back();
+}
+void StrictTc::pop() {
+	scopes.pop_back();
+	narrows.pop_back();
+}
+VarInfo *StrictTc::lookup(const std::string &n) {
+	for (size_t i = scopes.size(); i-- > 0;) {
+		auto it = scopes[i].find(n);
+		if (it != scopes[i].end())
+			return &it->second;
+	}
+	return nullptr;
+}
+TypeP StrictTc::varType(const std::string &n, VarInfo *vi) {
+	for (size_t i = narrows.size(); i-- > 0;) {
+		auto it = narrows[i].v.find(n);
+		if (it != narrows[i].v.end())
+			return it->second;
+	}
+	return vi->type;
+}
+void StrictTc::declare(const std::string &n, VarInfo vi) {
+	scopes.back()[n] = vi;
+	for (size_t i = narrows.size(); i-- > 0;)
+		narrows[i].v.erase(n);
+}
+void StrictTc::setNarrow(const std::string &n, TypeP t) { narrows.back().v[n] = t; }
+void StrictTc::killNarrow(const std::string &n) {
+	for (auto &nr : narrows)
+		nr.v.erase(n);
+}
+
+// ------------------------------------------------------------------ imports and modules
+std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, ImportStmt *at) {
+	auto it = modules.find(path);
+	if (it != modules.end())
+		return it->second;
+	std::string dir = file.find('/') == std::string::npos ? "" : file.substr(0, file.rfind('/') + 1);
+	std::string full = path.size() && path[0] == '/' ? path : dir + path;
+	std::ifstream in(full, std::ios::binary);
+	if (!in) {
+		in.open(path, std::ios::binary);
+		if (!in) {
+			err("unknown-name", "cannot find the module \"" + path + "\"", at->line, at->col, "", "no such file");
+			return modules[path] = nullptr;
+		}
+	}
+	std::stringstream ss;
+	ss << in.rdbuf();
+	PragmaInfo pragma = scanPragma(ss.str());
+	if (!pragma.strict) {
+		err("interop-import", "\"" + path + "\" is not a strict file: importing from it into a strict file comes in a later stage", at->line, at->col, "", "not strict")
+			.helps.push_back("add `#mode=strict` to the module and type it, or keep this file out of strict mode");
+		return modules[path] = nullptr;
+	}
+	auto mod = std::make_shared<StrictModule>();
+	mod->path = full;
+	mod->strict = true;
+	auto saveLex = lexErrors;
+	lexErrors.clear();
+	auto tokens = tokenize(pragma.cleaned);
+	Parser parser(tokens);
+	while (!parser.isAtEnd())
+		if (Stmt *st = parser.parseStmtRecovering())
+			mod->program.push_back(st);
+	bool bad = !lexErrors.empty() || !parser.errors.empty();
+	lexErrors = saveLex;
+	if (bad) {
+		err("interop-import", "the module \"" + path + "\" has syntax errors", at->line, at->col, "", "bad module");
+		return modules[path] = nullptr;
+	}
+	modules[path] = mod; // before checking: a module importing itself cycles once
+	StrictTc sub;
+	sub.file = full;
+	sub.modules = modules;
+	sub.knownBuiltins = knownBuiltins;
+	sub.program(mod->program);
+	for (auto &d : sub.out)
+		if (d.severity == Severity::Error) {
+			err("interop-import", "the strict module \"" + path + "\" has errors (line " + std::to_string(d.line) + ": " + d.title + ")", at->line, at->col, "", "module has errors")
+				.helps.push_back("run `ymm " + path + "` to see them all");
+			break;
+		}
+	mod->funcs = sub.funcs;
+	for (auto &kv : mod->funcs)
+		for (auto &f : kv.second) {
+			f->module = mod;
+			f->modulePath = path;
+		}
+	for (auto &kv : sub.classes) {
+		kv.second->module = mod;
+		mod->classes[kv.first] = kv.second;
+	}
+	if (!sub.scopes.empty())
+		for (auto &kv : sub.scopes[0])
+			if (kv.second.kind == VarInfo::Global)
+				mod->globals[kv.first] = kv.second.type;
+	return mod;
+}
+
+void StrictTc::checkImport(ImportStmt *s) {
+	const std::string &lib = s->libName;
+	bool isFile = lib.size() > 4 && (lib.compare(lib.size() - 4, 4, ".ymm") == 0 || lib.find('/') != std::string::npos);
+	if (isFile) {
+		auto mod = loadModule(lib, s);
+		if (!mod) {
+			for (auto &n : s->symbols)
+				declare(n, VarInfo{VarInfo::Local, tInvalid()});
+			return;
+		}
+		std::vector<std::string> names = s->symbols;
+		if (names.size() == 1 && names[0] == "*") {
+			names.clear();
+			for (auto &kv : mod->funcs)
+				names.push_back(kv.first);
+			for (auto &kv : mod->classes)
+				names.push_back(kv.first);
+			for (auto &kv : mod->globals)
+				names.push_back(kv.first);
+		}
+		for (auto &n : names) {
+			VarInfo vi;
+			vi.isConst = true;
+			if (mod->funcs.count(n)) {
+				vi.kind = VarInfo::Function;
+				vi.funcs = mod->funcs[n];
+				vi.type = vi.funcs[0]->type;
+			} else if (mod->classes.count(n)) {
+				vi.kind = VarInfo::Class;
+				vi.cls = n;
+				classes[n] = mod->classes[n];
+				vi.type = tClassObj(n);
+			} else if (mod->globals.count(n)) {
+				vi.kind = VarInfo::Import;
+				vi.type = mod->globals[n];
+			} else {
+				err("unknown-name", "the module \"" + lib + "\" has no name '" + n + "'", s->line, s->col, n, "not in the module");
+				vi.type = tInvalid();
+			}
+			declare(n, vi);
+		}
+		return;
+	}
+	if (!strictKnownModule(lib)) {
+		err("no-signature", "the library '" + lib + "' has no strict signatures yet", s->line, s->col, lib, "no signatures")
+			.helps.push_back("covered: Math, Random, Time, Os (see docs/strict-mode-log-s2.md); the rest need a file without `#mode=strict`");
+		for (auto &n : s->symbols)
+			if (n != "*")
+				declare(n, VarInfo{VarInfo::Local, tInvalid()});
+		declare(lib, VarInfo{VarInfo::Local, tInvalid()});
+		return;
+	}
+	if (s->symbols.empty()) {
+		VarInfo vi;
+		vi.kind = VarInfo::Module;
+		vi.module = lib;
+		vi.type = tModule(lib);
+		vi.isConst = true;
+		declare(lib, vi);
+		return;
+	}
+	std::vector<std::string> names = s->symbols;
+	if (names.size() == 1 && names[0] == "*") {
+		names.clear();
+		for (auto &n : strictRowNames("@" + lib))
+			names.push_back(n);
+		for (auto &kv : strictModuleConstants(lib))
+			names.push_back(kv.first);
+	}
+	for (auto &n : names) {
+		VarInfo vi;
+		vi.isConst = true;
+		vi.module = lib;
+		auto c = strictModuleConstants(lib).find(n);
+		if (c != strictModuleConstants(lib).end()) {
+			vi.kind = VarInfo::Import;
+			vi.type = c->second;
+		} else if (!strictRows("@" + lib, n).empty()) {
+			vi.kind = VarInfo::Import;
+			vi.type = tAny("@fn");
+		} else {
+			err("no-signature", "'" + n + "' of the library '" + lib + "' has no strict signature yet", s->line, s->col, n, "no signature");
+			vi.type = tInvalid();
+		}
+		declare(n, vi);
+		importedFrom[n] = lib;
+	}
+}
+
+// ------------------------------------------------------------------ narrowing
+void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg) {
+	if (!c || c->type != ExprType::BINARY)
+		return;
+	auto *b = static_cast<BinExpr *>(c);
+	auto isNone = [](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == "None"; };
+	if (b->op == TokenType::NOT && b->right) {
+		narrowFor(b->right, neg, pos);
+		return;
+	}
+	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && b->left && b->left->type == ExprType::VAR) {
+		const std::string &n = static_cast<VarExpr *>(b->left)->name;
+		VarInfo *vi = lookup(n);
+		if (!vi)
+			return;
+		TypeP cur = varType(n, vi);
+		bool negated = b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_NEQ;
+		auto &yes = negated ? neg : pos;
+		auto &no = negated ? pos : neg;
+		if (isNone(b->right) && cur->hasNone()) {
+			yes[n] = tNone();
+			no[n] = tWithoutNone(cur);
+		} else if (b->right && b->right->type == ExprType::VAR && cur->k == TK::Union) {
+			// `x is Circle`: narrows a union of classes
+			const std::string &cn = static_cast<VarExpr *>(b->right)->name;
+			if (findClass(cn))
+				yes[n] = tClass(cn);
+		}
+		return;
+	}
+	if (b->op == TokenType::AND && b->left && b->right) {
+		std::map<std::string, TypeP> p1, n1, p2, n2;
+		narrowFor(b->left, p1, n1);
+		narrowFor(b->right, p2, n2);
+		for (auto &kv : p1) pos[kv.first] = kv.second;
+		for (auto &kv : p2) pos[kv.first] = kv.second;
+	} else if (b->op == TokenType::OR && b->left && b->right) {
+		std::map<std::string, TypeP> p1, n1, p2, n2;
+		narrowFor(b->left, p1, n1);
+		narrowFor(b->right, p2, n2);
+		for (auto &kv : n1) neg[kv.first] = kv.second;
+		for (auto &kv : n2) neg[kv.first] = kv.second;
+	}
+}
+void StrictTc::applyNarrow(const std::map<std::string, TypeP> &m) {
+	for (auto &kv : m)
+		setNarrow(kv.first, kv.second);
+}
+
+// ------------------------------------------------------------------ flow helpers
+bool StrictTc::terminates(const std::vector<Stmt *> &body) {
+	for (Stmt *s : body) {
+		if (!s)
+			continue;
+		switch (s->type) {
+		case StmtType::RETURN:
+		case StmtType::THROW:
+		case StmtType::BREAK:
+		case StmtType::CONTINUE:
+			return true;
+		case StmtType::IF: {
+			auto *i = static_cast<IfStmt *>(s);
+			if (i->elseBody.empty())
+				break;
+			bool all = terminates(i->body) && terminates(i->elseBody);
+			for (auto &e : i->elifs)
+				all = all && terminates(e.second);
+			if (all)
+				return true;
+			break;
+		}
+		case StmtType::EXPR: {
+			auto *e = static_cast<ExprStmt *>(s)->expr;
+			if (e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "exit")
+				return true;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	return false;
+}
+// can control reach the end of this body? (false when unsure: the VM raises at run time anyway)
+bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) { return !body.empty() && [&] {
+	Stmt *last = nullptr;
+	for (Stmt *s : body)
+		if (s)
+			last = s;
+	if (!last)
+		return false;
+	switch (last->type) {
+	case StmtType::RETURN:
+	case StmtType::THROW:
+		return true;
+	case StmtType::IF: {
+		auto *i = static_cast<IfStmt *>(last);
+		if (i->elseBody.empty())
+			return false;
+		bool all = alwaysReturns(i->body) && alwaysReturns(i->elseBody);
+		for (auto &e : i->elifs)
+			all = all && alwaysReturns(e.second);
+		return all;
+	}
+	case StmtType::WHILE: {
+		auto *w = static_cast<WhileStmt *>(last);
+		return w->condition && w->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(w->condition)->value;
+	}
+	case StmtType::EXPR: {
+		auto *e = static_cast<ExprStmt *>(last)->expr;
+		return e && e->type == ExprType::CALL && !static_cast<CallExpr *>(e)->callee && static_cast<CallExpr *>(e)->name == "exit";
+	}
+	case StmtType::SWITCH:
+	case StmtType::TRY:
+		return true; // unsure: accept
+	default:
+		return false;
+	}
+}(); }
+
+void StrictTc::assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names) {
+	StrictTc::eachStmtPublic(body, [&](Stmt *s) {
+		auto note = [&](Expr *t) {
+			while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET))
+				t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object;
+			if (t && t->type == ExprType::VAR)
+				names.insert(static_cast<VarExpr *>(t)->name);
+		};
+		if (s->type == StmtType::ASSIGN)
+			note(static_cast<AssignStmt *>(s)->target);
+		else if (s->type == StmtType::MULTI_ASSIGN)
+			for (auto *t : static_cast<MultiAssignStmt *>(s)->targets)
+				note(t);
+		else if (s->type == StmtType::DELETE)
+			note(static_cast<DeleteStmt *>(s)->target);
+	});
+}
+void StrictTc::eachStmtPublic(const std::vector<Stmt *> &body, const std::function<void(Stmt *)> &fn) {
+	for (Stmt *s : body) {
+		if (!s)
+			continue;
+		fn(s);
+		switch (s->type) {
+		case StmtType::IF: {
+			auto *i = static_cast<IfStmt *>(s);
+			eachStmtPublic(i->body, fn);
+			for (auto &e : i->elifs)
+				eachStmtPublic(e.second, fn);
+			eachStmtPublic(i->elseBody, fn);
+			break;
+		}
+		case StmtType::WHILE: eachStmtPublic(static_cast<WhileStmt *>(s)->body, fn); break;
+		case StmtType::DO_WHILE: eachStmtPublic(static_cast<DoWhileStmt *>(s)->body, fn); break;
+		case StmtType::FOR: {
+			auto *f = static_cast<ForStmt *>(s);
+			eachStmtPublic(f->inits, fn);
+			eachStmtPublic(f->steps, fn);
+			eachStmtPublic(f->body, fn);
+			break;
+		}
+		case StmtType::FOR_EACH: eachStmtPublic(static_cast<ForEachStmt *>(s)->body, fn); break;
+		case StmtType::SWITCH: {
+			auto *sw = static_cast<SwitchStmt *>(s);
+			for (auto &c : sw->cases)
+				eachStmtPublic(c.body, fn);
+			eachStmtPublic(sw->defaultBody, fn);
+			break;
+		}
+		case StmtType::TRY: {
+			auto *t = static_cast<TryStmt *>(s);
+			eachStmtPublic(t->tryBlock, fn);
+			for (auto &c : t->catches)
+				eachStmtPublic(c.body, fn);
+			eachStmtPublic(t->elseBlock, fn);
+			eachStmtPublic(t->finallyBlock, fn);
+			break;
+		}
+		default:
+			break;
+		}
+	}
+}
+
+// ------------------------------------------------------------------ statements
+void StrictTc::block(std::vector<Stmt *> &body, bool newScope) {
+	if (newScope)
+		push();
+	for (Stmt *s : body)
+		stmt(s);
+	if (newScope)
+		pop();
+}
+
+void StrictTc::checkCondition(Expr *c) {
+	if (!c)
+		return;
+	expr(c); // every static type has a truthiness (as in the VM)
+}
+
+void StrictTc::checkLet(LetStmt *l) {
+	std::string nm = l->name;
+	bool field = nm.rfind("self.", 0) == 0 || nm.rfind("obj.", 0) == 0;
+	TypeP declared = nullptr;
+	if (l->spec)
+		declared = resolveSpec(l->spec.get(), ValueType::NOTYPE, false, l->line, l->col, "'" + nm + "'");
+	TypeP vt = nullptr;
+	if (l->value)
+		vt = expr(l->value, declared);
+	TypeP t;
+	if (field) {
+		std::string fname = nm.substr(nm.find('.') + 1);
+		const FieldInfo *fi = fn.cls ? findField(fn.cls->name, fname) : nullptr;
+		t = declared ? declared : (fi && fi->type ? fi->type : (vt ? vt : tInvalid()));
+		if (declared && vt)
+			checkAgainst(l->value, declared, "initialise field '" + fname + "'");
+		else if (!declared && fi && fi->type && vt && fi->type != vt)
+			checkAgainst(l->value, fi->type, "initialise field '" + fname + "'");
+		l->sty = t;
+		return;
+	}
+	if (declared) {
+		t = declared;
+		if (l->value)
+			checkAgainst(l->value, declared, "initialise '" + nm + "'");
+	} else if (vt) {
+		t = vt;
+		if (t->k == TK::None) {
+			err("cannot-infer-type", "'" + nm + "' would have the type None: write the type, for example `let " + nm + ": int | None = None`", l->line, l->col, nm, "None only");
+			t = tInvalid();
+		} else if (t->k == TK::Union) {
+			// `:=` locks the variable to the run-time type of its first value (TypeError on a later value of another type),
+			// so a union would behave differently from its static type: the type must be written
+			err("cannot-infer-type", "the type of '" + nm + "' cannot be inferred: the value is " + t->str() + (t->flex ? ", depending on run-time values" : ""), l->line, l->col, nm, t->str())
+				.helps.push_back(t->flex ? "write the type: `let " + nm + ": float = ...` (an int result is widened), or `let " + nm + ": int = ...` when it is always an int" : "write the type: `let " + nm + ": " + t->str() + " = ...` (`:=` would lock the variable to the type of the first value)");
+			t = tInvalid();
+		} else if (t->k == TK::Any) {
+			t = tInvalid();
+		}
+	} else
+		t = tInvalid();
+	l->sty = t;
+	VarInfo vi;
+	vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+	vi.type = t;
+	vi.isConst = l->isConst;
+	declare(nm, vi);
+	if (dumping && !quiet)
+		dumpLocals[curFn].push_back({l->line, "let " + nm + ": " + t->str()});
+}
+
+void StrictTc::checkMultiLet(MultiLetStmt *m) {
+	m->stys.assign(m->names.size(), tInvalid());
+	if (m->unpack && m->values.size() >= 1 && m->values[0]) {
+		TypeP src = expr(m->values[0]);
+		std::vector<TypeP> el;
+		if (src->k == TK::Tuple) {
+			if (src->args.size() != m->names.size())
+				err("bad-subscript", "cannot unpack " + src->str() + " into " + std::to_string(m->names.size()) + " names", m->line, m->col, "", "")
+					.helps.push_back("the tuple has " + std::to_string(src->args.size()) + " elements");
+			for (size_t k = 0; k < m->names.size(); k++)
+				el.push_back(k < src->args.size() ? src->args[k] : tInvalid());
+		} else if (src->k == TK::List || src->k == TK::Set || src->k == TK::Vector) {
+			for (size_t k = 0; k < m->names.size(); k++)
+				el.push_back(src->args[0]);
+		} else if (src->k == TK::Str || src->k == TK::Range) {
+			for (size_t k = 0; k < m->names.size(); k++)
+				el.push_back(strictIterElem(src));
+		} else {
+			if (src->k != TK::Invalid)
+				err("bad-subscript", "cannot unpack a value of type " + src->str() + " into " + std::to_string(m->names.size()) + " names", m->line, m->col, "", src->str());
+			el.assign(m->names.size(), tInvalid());
+		}
+		for (size_t k = 0; k < m->names.size(); k++) {
+			TypeP t = el[k];
+			if (k < m->specs.size() && m->specs[k]) {
+				TypeP d = resolveSpec(m->specs[k].get(), ValueType::NOTYPE, false, m->line, m->col, "'" + m->names[k] + "'");
+				if (t->k != TK::Invalid && !strictAssignable(t, d))
+					mismatch("unpack into '" + m->names[k] + "'", t, d, m->values[0]);
+				t = d;
+			}
+			m->stys[k] = t;
+			VarInfo vi;
+			vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+			vi.type = t;
+			declare(m->names[k], vi);
+			if (dumping && !quiet)
+				dumpLocals[curFn].push_back({m->line, "let " + m->names[k] + ": " + t->str()});
+		}
+		return;
+	}
+	// `let a, b := 1, 2` / `let a: int, b: int = 1, 2` / `let u, v: int`
+	for (size_t k = 0; k < m->names.size(); k++) {
+		const std::string &n = m->names[k];
+		bool field = n.rfind("self.", 0) == 0 || n.rfind("obj.", 0) == 0;
+		TypeP declared = nullptr;
+		if (k < m->specs.size() && m->specs[k])
+			declared = resolveSpec(m->specs[k].get(), ValueType::NOTYPE, false, m->line, m->col, "'" + n + "'");
+		Expr *v = k < m->values.size() ? m->values[k] : nullptr;
+		TypeP vt = v ? expr(v, declared) : nullptr;
+		TypeP t = declared ? declared : (vt ? vt : tInvalid());
+		if (declared && v)
+			checkAgainst(v, declared, "initialise '" + n + "'");
+		if (!declared && (t->k == TK::None || t->k == TK::Union)) {
+			err("cannot-infer-type", "the type of '" + n + "' cannot be inferred from " + t->str(), m->line, m->col, n, t->str());
+			t = tInvalid();
+		}
+		m->stys[k] = t;
+		if (field) {
+			continue;
+		}
+		VarInfo vi;
+		vi.kind = fn.name.empty() && scopes.size() == 1 ? VarInfo::Global : VarInfo::Local;
+		vi.type = t;
+		vi.isConst = k < m->isConsts.size() && m->isConsts[k];
+		declare(n, vi);
+		if (dumping && !quiet)
+			dumpLocals[curFn].push_back({m->line, "let " + n + ": " + t->str()});
+	}
+}
+
+// the root variable of an assignment target (`a.b[i]` -> a)
+static Expr *rootOf(Expr *t) {
+	while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET))
+		t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object;
+	return t;
+}
+
+bool StrictTc::isConstTarget(Expr *t, std::string *what) {
+	// a write through a `const` name, a const field or a const parameter
+	Expr *r = rootOf(t);
+	if (t && t->type == ExprType::VAR) {
+		VarInfo *vi = lookup(static_cast<VarExpr *>(t)->name);
+		if (vi && vi->isConst) {
+			*what = static_cast<VarExpr *>(t)->name;
+			return true;
+		}
+		return false;
+	}
+	if (t && t->type == ExprType::GET) {
+		auto *g = static_cast<GetExpr *>(t);
+		TypeP ot = g->object->sty;
+		std::string cn = ot && ot->k == TK::Class ? ot->name : ot && ot->k == TK::ClassObj ? ot->name : "";
+		if (!cn.empty())
+			if (const FieldInfo *f = findField(cn, g->name))
+				if (f->isConst && !(fn.isCtor && fn.cls && f->owner == fn.cls->name && g->object->type == ExprType::VAR && static_cast<VarExpr *>(g->object)->name == "self")) {
+					*what = cn + "." + g->name;
+					return true;
+				}
+	}
+	if (r && r != t && r->type == ExprType::VAR) {
+		VarInfo *vi = lookup(static_cast<VarExpr *>(r)->name);
+		if (vi && vi->isConst && vi->kind != VarInfo::Class) {
+			*what = static_cast<VarExpr *>(r)->name;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool StrictTc::lvalue(Expr *e) { return e && (e->type == ExprType::VAR || e->type == ExprType::INDEX || e->type == ExprType::GET || (e->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(e)->mode == CopyMode::REF)); }
+
+void StrictTc::checkAssign(AssignStmt *a) {
+	inAssignTarget = a->target && a->target->type == ExprType::GET;
+	TypeP target = a->target ? expr(a->target) : tInvalid();
+	inAssignTarget = false;
+	if (a->target && a->target->type == ExprType::VAR)
+		if (VarInfo *vi = lookup(static_cast<VarExpr *>(a->target)->name))
+			if ((vi->kind == VarInfo::Local || vi->kind == VarInfo::Param || vi->kind == VarInfo::Global) && vi->type)
+				target = vi->type; // the declared type, not the narrowed one
+	std::string cw;
+	if (a->target && isConstTarget(a->target, &cw)) {
+		err("const-write", "cannot assign to '" + cw + "': it is const (ConstError at run time)", a->target->line, a->target->col, "", "const")
+			.helps.push_back("drop `const` from the declaration, or keep the value as it is");
+	}
+	if (a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ) {
+		TypeP vt = expr(a->value, target);
+		if (a->target && a->target->type == ExprType::VAR && target->k != TK::Invalid) {
+			checkAgainst(a->value, target, "assign to '" + static_cast<VarExpr *>(a->target)->name + "'");
+			killNarrow(static_cast<VarExpr *>(a->target)->name);
+			// assigning None / a value narrows a `T | None` variable
+		} else if (target->k != TK::Invalid) {
+			std::string nm = a->target->type == ExprType::GET ? "field '" + static_cast<GetExpr *>(a->target)->name + "'" : "the element";
+			checkAgainst(a->value, target, "assign to " + nm);
+		}
+		(void)vt;
+		if (a->target && a->target->type == ExprType::VAR) {
+			// a variable of type `T | None` assigned a non-None value is that value's type until the next join
+			// (kept simple: no narrowing by assignment)
+		}
+		return;
+	}
+	// compound assignment `x += v`: the operator applied to the target's type and the value's type, result stored back
+	TypeP vt = expr(a->value);
+	TokenType binop;
+	switch (a->op) {
+	case TokenType::PLUS_EQ: binop = TokenType::PLUS; break;
+	case TokenType::MINUS_EQ: binop = TokenType::MINUS; break;
+	case TokenType::STAR_EQ: binop = TokenType::STAR; break;
+	case TokenType::DIV_EQ: binop = TokenType::SLASH; break;
+	case TokenType::MOD_EQ: binop = TokenType::MOD; break;
+	case TokenType::POW_EQ: binop = TokenType::POW; break;
+	case TokenType::FLOOR_DIV_EQ: binop = TokenType::FLOOR_DIV; break;
+	case TokenType::AND_EQ: binop = TokenType::AND; break;
+	case TokenType::OR_EQ: binop = TokenType::OR; break;
+	case TokenType::XOR_EQ: binop = TokenType::XOR; break;
+	case TokenType::BITWISE_AND_EQ: binop = TokenType::BITWISE_AND; break;
+	case TokenType::BITWISE_OR_EQ: binop = TokenType::BITWISE_OR; break;
+	case TokenType::BITWISE_XOR_EQ: binop = TokenType::BITWISE_XOR; break;
+	case TokenType::BITWISE_SHL_EQ: binop = TokenType::BITWISE_SHL; break;
+	case TokenType::BITWISE_SHR_EQ: binop = TokenType::BITWISE_SHR; break;
+	default: return;
+	}
+	if (target->k == TK::Invalid || vt->k == TK::Invalid)
+		return;
+	TypeP res = binaryTypes(binop, target, vt, nullptr, true);
+	if (res->k == TK::Invalid)
+		return;
+	if (!strictAssignable(res, target)) {
+		Diagnostic &d = err("type-mismatch", "cannot assign the result of '" + std::string(a->op == TokenType::PLUS_EQ ? "+=" : "op=") + "': found " + res->str() + ", expected " + target->str(), a->line, a->col, "", res->str());
+		if (res->k == TK::Float && target->k == TK::Int)
+			d.helps.push_back("an int variable cannot take a float result; declare the variable `float`");
+		else if (target->k == TK::Int && res->k == TK::Union)
+			d.helps.push_back("the result may be an int or a float depending on run-time values; use a `float` variable");
+	}
+	if (a->target && a->target->type == ExprType::VAR)
+		killNarrow(static_cast<VarExpr *>(a->target)->name);
+}
+
+void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
+	std::vector<TypeP> tts;
+	for (auto *t : m->targets)
+		tts.push_back(t ? expr(t) : tInvalid());
+	for (size_t k = 0; k < m->targets.size(); k++) {
+		std::string cw;
+		if (m->targets[k] && isConstTarget(m->targets[k], &cw))
+			err("const-write", "cannot assign to '" + cw + "': it is const (ConstError at run time)", m->targets[k]->line, m->targets[k]->col, "", "const");
+	}
+	if (m->unpack && !m->values.empty() && m->values[0]) {
+		TypeP src = expr(m->values[0]);
+		for (size_t k = 0; k < m->targets.size(); k++) {
+			TypeP et = tInvalid();
+			if (src->k == TK::Tuple) {
+				if (src->args.size() != m->targets.size() && k == 0)
+					err("bad-subscript", "cannot unpack " + src->str() + " into " + std::to_string(m->targets.size()) + " targets", m->line, m->col, "", "");
+				et = k < src->args.size() ? src->args[k] : tInvalid();
+			} else if (TypeP e = strictIterElem(src))
+				et = e;
+			if (et->k != TK::Invalid && tts[k]->k != TK::Invalid && !strictAssignable(et, tts[k]))
+				mismatch("assign the unpacked value", et, tts[k], m->values[0]);
+		}
+	} else {
+		for (size_t k = 0; k < m->values.size() && k < m->targets.size(); k++) {
+			expr(m->values[k], tts[k]);
+			if (tts[k]->k != TK::Invalid && m->values[k])
+				checkAgainst(m->values[k], tts[k], "assign");
+		}
+	}
+	for (auto *t : m->targets)
+		if (t && t->type == ExprType::VAR)
+			killNarrow(static_cast<VarExpr *>(t)->name);
+}
+
+void StrictTc::checkForEach(ForEachStmt *f) {
+	std::vector<TypeP> vars(f->loopVars.size(), tInvalid());
+	if (f->collections.size() > 1) {
+		// `for a, b in c1, c2`: one collection per variable
+		for (size_t k = 0; k < f->collections.size(); k++) {
+			TypeP ct = expr(f->collections[k]);
+			TypeP e = ct->k == TK::Invalid ? tInvalid() : strictIterElem(ct);
+			if (!e) {
+				err("bad-subscript", "cannot loop over a value of type " + ct->str(), f->collections[k]->line, f->collections[k]->col, "", ct->str());
+				e = tInvalid();
+			}
+			if (k < vars.size())
+				vars[k] = e;
+		}
+	} else if (f->collections.size() == 1) {
+		Expr *col = f->collections[0];
+		TypeP ct = expr(col);
+		if (ct->k == TK::Class) {
+			// __traverse__: the elements come from the collection it returns
+			auto *ms = findMethods(ct->name, "__traverse__");
+			if (ms && !ms->empty() && (*ms)[0]->ret) {
+				TypeP rt = (*ms)[0]->ret;
+				TypeP e = strictIterElem(rt);
+				if (e)
+					ct = rt;
+			} else if (!findMethods(ct->name, "__advance__") || true) {
+				if (!ms)
+					err("bad-subscript", "class '" + ct->name + "' cannot be looped over: it has no __traverse__", col->line, col->col, "", ct->str());
+			}
+		}
+		if (f->loopVars.size() == 1) {
+			TypeP e = ct->k == TK::Invalid ? tInvalid() : strictIterElem(ct);
+			if (!e) {
+				if (ct->k == TK::Class) {
+					auto *ms = findMethods(ct->name, "__traverse__");
+					if (ms && !ms->empty() && (*ms)[0]->ret) {
+						TypeP rt = (*ms)[0]->ret;
+						e = strictIterElem(rt);
+						if (!e && rt->k == TK::Class)
+							e = tInvalid(); // an iterator object: its __advance__ decides; typed from its result
+					}
+				}
+				if (!e) {
+					err("bad-subscript", "cannot loop over a value of type " + ct->str(), col->line, col->col, "", ct->str());
+					e = tInvalid();
+				}
+			}
+			vars[0] = e;
+		} else {
+			// `for k, v in d`: key and value; `for a, b in pairs`: the parts of each tuple
+			if (ct->k == TK::Dict) {
+				if (vars.size() == 2) {
+					vars[0] = ct->args[0];
+					vars[1] = ct->args[1];
+				}
+			} else if (ct->k != TK::Invalid) {
+				TypeP e = strictIterElem(ct);
+				if (e && e->k == TK::Tuple && e->args.size() == vars.size())
+					for (size_t k = 0; k < vars.size(); k++)
+						vars[k] = e->args[k];
+				else if (e && e->k != TK::Invalid && e->k != TK::Tuple && e->k != TK::List) {
+					err("bad-subscript", "cannot unpack the elements of type " + e->str() + " into " + std::to_string(vars.size()) + " variables", col->line, col->col, "", e->str());
+				} else if (e && e->k == TK::List)
+					for (size_t k = 0; k < vars.size(); k++)
+						vars[k] = e->args[0];
+				else if (e && e->k == TK::Tuple)
+					err("bad-subscript", "cannot unpack " + e->str() + " into " + std::to_string(vars.size()) + " variables", col->line, col->col, "", e->str());
+				else if (!e)
+					err("bad-subscript", "cannot loop over a value of type " + ct->str(), col->line, col->col, "", ct->str());
+			}
+		}
+	}
+	f->varStys = vars;
+	push();
+	for (size_t k = 0; k < f->loopVars.size(); k++) {
+		VarInfo vi;
+		vi.type = vars[k];
+		vi.isConst = k < f->isConst.size() && f->isConst[k];
+		declare(f->loopVars[k], vi);
+		if (dumping && !quiet)
+			dumpLocals[curFn].push_back({f->line, "for " + f->loopVars[k] + ": " + vars[k]->str()});
+	}
+	std::set<std::string> assigned;
+	assignedIn(f->body, assigned);
+	for (auto &n : assigned)
+		killNarrow(n);
+	fn.loopDepth++;
+	block(f->body, false);
+	fn.loopDepth--;
+	pop();
+}
+
+void StrictTc::checkTry(TryStmt *t) {
+	block(t->tryBlock);
+	for (auto &c : t->catches) {
+		push();
+		TypeP bt = tClass("Error");
+		std::vector<TypeP> alts;
+		for (auto &tn : c.types) {
+			if (!findClass(tn)) {
+				err("unknown-name", "'" + tn + "' is not an error class", c.line, c.col, tn, "unknown class");
+				alts.push_back(tInvalid());
+			} else
+				alts.push_back(tClass(tn));
+		}
+		if (alts.size() == 1)
+			bt = alts[0];
+		else if (alts.size() > 1) {
+			// the nearest common ancestor
+			std::vector<std::string> first = mro(c.types[0]);
+			for (auto &cand : first) {
+				bool all = true;
+				for (auto &tn : c.types)
+					all = all && descends(tn, cand);
+				if (all) {
+					bt = tClass(cand);
+					break;
+				}
+			}
+		}
+		c.sty = bt;
+		if (!c.binding.empty()) {
+			VarInfo vi;
+			vi.type = bt;
+			declare(c.binding, vi);
+			if (dumping && !quiet)
+				dumpLocals[curFn].push_back({c.line, "catch " + c.binding + ": " + bt->str()});
+		}
+		block(c.body, false);
+		pop();
+	}
+	block(t->elseBlock);
+	block(t->finallyBlock);
+}
+
+void StrictTc::checkSwitch(SwitchStmt *s) {
+	TypeP tt = expr(s->target);
+	for (auto &c : s->cases) {
+		TypeP ct = expr(c.value, tt);
+		if (tt->k != TK::Invalid && ct->k != TK::Invalid && ct != tt && !(tt->isNum() && ct->isNum()) && !strictAssignable(ct, tt) && !strictAssignable(tt, ct))
+			err("type-mismatch", "this case is a " + ct->str() + " but the switch value is a " + tt->str(), c.value->line, c.value->col, "", ct->str())
+				.helps.push_back("a case that can never match: the VM compares by value and type");
+		block(c.body);
+	}
+	block(s->defaultBody);
+}
+
+void StrictTc::doReturn(ReturnStmt *r) {
+	if (!r->value) {
+		if (fn.ret && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && !fn.isCtor)
+			err("missing-return-value", "'" + fn.name + "' must return a " + fn.ret->str() + " here", r->line, r->col, "return", "no value")
+				.helps.push_back("write `return value`, or declare the function `-> None`");
+		return;
+	}
+	TypeP vt = expr(r->value, fn.ret);
+	if (fn.isCtor)
+		return; // a constructor's `return` value is ignored by the VM; keep it quiet
+	if (!fn.ret)
+		return;
+	if (fn.ret->k == TK::None) {
+		if (vt->k != TK::Invalid && vt->k != TK::None)
+			err("missing-return-value", "'" + fn.name + "' is declared `-> None` but returns a " + vt->str(), r->value->line, r->value->col, "", vt->str())
+				.helps.push_back("the VM raises TypeError when a `-> None` function returns a value; change the declared type or drop the value");
+		return;
+	}
+	checkAgainst(r->value, fn.ret, "return from '" + fn.name + "'");
+}
+
+void StrictTc::stmt(Stmt *s) {
+	if (!s)
+		return;
+	switch (s->type) {
+	case StmtType::LET: checkLet(static_cast<LetStmt *>(s)); break;
+	case StmtType::MULTI_LET: checkMultiLet(static_cast<MultiLetStmt *>(s)); break;
+	case StmtType::ASSIGN: checkAssign(static_cast<AssignStmt *>(s)); break;
+	case StmtType::MULTI_ASSIGN: checkMultiAssign(static_cast<MultiAssignStmt *>(s)); break;
+	case StmtType::IMPORT: checkImport(static_cast<ImportStmt *>(s)); break;
+	case StmtType::FUNC: {
+		// a nested function sees only globals (no closures); it is checked as a function of its own
+		auto *f = static_cast<FuncStmt *>(s);
+		if (fn.name.empty())
+			break; // top-level functions are checked by program()
+		FnCtx saved = fn;
+		auto savedScopes = std::move(scopes);
+		auto savedNarrows = std::move(narrows);
+		scopes.assign(1, savedScopes[0]);
+		narrows.assign(1, Narrow());
+		auto fi = makeInfo(*this, f, "", AccessLevel::PUBLIC);
+		scopes[0][f->name] = VarInfo{VarInfo::Function, fi->type, true, "", {fi}};
+		checkFunc(f, nullptr);
+		savedScopes[0] = std::move(scopes[0]);
+		scopes = std::move(savedScopes);
+		narrows = std::move(savedNarrows);
+		fn = saved;
+		VarInfo vi;
+		vi.kind = VarInfo::Function;
+		vi.type = fi->type;
+		vi.funcs = {fi};
+		vi.isConst = true;
+		declare(f->name, vi);
+		break;
+	}
+	case StmtType::CLASS:
+		break; // top-level only; handled by program()
+	case StmtType::IF: {
+		auto *i = static_cast<IfStmt *>(s);
+		checkCondition(i->condition);
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(i->condition, pos, neg);
+		push();
+		applyNarrow(pos);
+		block(i->body, false);
+		pop();
+		std::map<std::string, TypeP> chainNeg = neg;
+		bool allTerminate = terminates(i->body);
+		for (auto &e : i->elifs) {
+			push();
+			applyNarrow(chainNeg);
+			checkCondition(e.first);
+			std::map<std::string, TypeP> p2, n2;
+			narrowFor(e.first, p2, n2);
+			push();
+			applyNarrow(p2);
+			block(e.second, false);
+			pop();
+			for (auto &kv : n2)
+				chainNeg[kv.first] = kv.second;
+			pop();
+			allTerminate = allTerminate && terminates(e.second);
+		}
+		if (!i->elseBody.empty()) {
+			push();
+			applyNarrow(chainNeg);
+			block(i->elseBody, false);
+			pop();
+			allTerminate = allTerminate && terminates(i->elseBody);
+		}
+		// `if x is None: return` : the rest of the block sees x as not None
+		if (i->elseBody.empty() && i->elifs.empty() && terminates(i->body))
+			applyNarrow(neg);
+		(void)allTerminate;
+		break;
+	}
+	case StmtType::WHILE: {
+		auto *w = static_cast<WhileStmt *>(s);
+		std::set<std::string> assigned;
+		assignedIn(w->body, assigned);
+		for (auto &n : assigned)
+			killNarrow(n);
+		checkCondition(w->condition);
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(w->condition, pos, neg);
+		push();
+		applyNarrow(pos);
+		fn.loopDepth++;
+		block(w->body, false);
+		fn.loopDepth--;
+		pop();
+		break;
+	}
+	case StmtType::DO_WHILE: {
+		auto *w = static_cast<DoWhileStmt *>(s);
+		std::set<std::string> assigned;
+		assignedIn(w->body, assigned);
+		for (auto &n : assigned)
+			killNarrow(n);
+		fn.loopDepth++;
+		block(w->body);
+		fn.loopDepth--;
+		checkCondition(w->condition);
+		break;
+	}
+	case StmtType::FOR: {
+		auto *f = static_cast<ForStmt *>(s);
+		push();
+		for (Stmt *i : f->inits)
+			stmt(i);
+		std::set<std::string> assigned;
+		assignedIn(f->body, assigned);
+		assignedIn(f->steps, assigned);
+		for (auto &n : assigned)
+			killNarrow(n);
+		checkCondition(f->condition);
+		fn.loopDepth++;
+		block(f->body);
+		for (Stmt *st : f->steps)
+			stmt(st);
+		fn.loopDepth--;
+		pop();
+		break;
+	}
+	case StmtType::FOR_EACH: checkForEach(static_cast<ForEachStmt *>(s)); break;
+	case StmtType::SWITCH: checkSwitch(static_cast<SwitchStmt *>(s)); break;
+	case StmtType::EXPR: expr(static_cast<ExprStmt *>(s)->expr); break;
+	case StmtType::ASSERT: {
+		auto *a = static_cast<AssertStmt *>(s);
+		checkCondition(a->condition);
+		if (a->message)
+			expr(a->message);
+		break;
+	}
+	case StmtType::TRY: checkTry(static_cast<TryStmt *>(s)); break;
+	case StmtType::THROW: {
+		auto *t = static_cast<ThrowStmt *>(s);
+		if (!t->errorType.empty()) {
+			if (!findClass(t->errorType) || !descends(t->errorType, "Error"))
+				err("bad-throw", "'" + t->errorType + "' is not an error class", t->line, t->col, t->errorType, "not an Error")
+					.helps.push_back("only Error and its subclasses can be thrown");
+			if (t->message) {
+				TypeP mt = expr(t->message);
+				(void)mt;
+			}
+		} else if (t->message) {
+			TypeP mt = expr(t->message);
+			if (mt->k != TK::Invalid && !(mt->k == TK::Class && descends(mt->name, "Error")))
+				err("bad-throw", "cannot throw a value of type " + mt->str() + ": only errors can be thrown", t->message->line, t->message->col, "", mt->str())
+					.helps.push_back("throw an instance of Error or of a class that inherits it: `throw ValueError, \"message\"`");
+		}
+		break;
+	}
+	case StmtType::RETURN: doReturn(static_cast<ReturnStmt *>(s)); break;
+	case StmtType::SKIP: {
+		auto *k = static_cast<SkipStmt *>(s);
+		if (k->count)
+			expr(k->count);
+		break;
+	}
+	case StmtType::DELETE: {
+		auto *d = static_cast<DeleteStmt *>(s);
+		if (d->target)
+			expr(d->target);
+		std::string cw;
+		if (d->target && d->target->type != ExprType::VAR && isConstTarget(d->target, &cw))
+			err("const-write", "cannot delete from '" + cw + "': it is const (ConstError at run time)", s->line, s->col, "", "const");
+		if (d->target && d->target->type == ExprType::VAR)
+			killNarrow(static_cast<VarExpr *>(d->target)->name);
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+// ------------------------------------------------------------------ functions
+void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
+	fn = FnCtx();
+	fn.name = f->name;
+	fn.cls = cls;
+	fn.isCtor = cls && f->name == "__construct__";
+	fn.ret = f->retSty ? f->retSty : tInvalid();
+	std::string saveFn = curFn;
+	curFn = (cls ? cls->name + "." : "") + f->name;
+	push();
+	std::string header = "function " + curFn + "(";
+	for (size_t i = 0; i < f->params.size(); i++) {
+		auto &p = f->params[i];
+		VarInfo vi;
+		vi.kind = VarInfo::Param;
+		TypeP pt = p.sty ? p.sty : tInvalid();
+		vi.type = p.isVariadic ? tList(pt) : p.isKwargs ? tDict(tStr(), pt) : pt;
+		vi.isConst = p.isConst;
+		vi.isRefParam = p.mode == CopyMode::REF;
+		declare(p.name, vi);
+		header += (i ? ", " : "") + p.name + ": " + vi.type->str();
+	}
+	header += ") -> " + fn.ret->str();
+	if (dumping && !quiet) {
+		if (!dumpHeaders.count(curFn))
+			dumpOrder.push_back(curFn);
+		dumpHeaders[curFn] = header;
+	}
+	if (cls) {
+		VarInfo self;
+		self.type = tClass(cls->name);
+		declare("self", self);
+		VarInfo ob;
+		ob.type = tClassObj(cls->name);
+		declare("obj", ob);
+	}
+	for (auto &p : f->params)
+		if (p.defaultValue) {
+			TypeP dt = expr(p.defaultValue, p.sty);
+			if (p.sty && p.sty->k != TK::Invalid)
+				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
+			(void)dt;
+		}
+	block(f->body, false);
+	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && !alwaysReturns(f->body))
+		err("missing-return-value", "'" + f->name + "' is declared `-> " + fn.ret->str() + "` but can reach its end without returning a value", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "may fall off the end")
+			.helps.push_back("add a `return` on every path, or declare the function `-> None`");
+	pop();
+	curFn = saveFn;
+}
+
+// ------------------------------------------------------------------ the program
+static bool gHookDescends(const std::string &, const std::string &) { return false; }
+static StrictTc *gCurrent = nullptr;
+
+void StrictTc::collect(const std::vector<Stmt *> &prog) {
+	// classes first (names), then function infos, then class bodies
+	for (Stmt *s : prog)
+		if (s && s->type == StmtType::CLASS) {
+			auto *c = static_cast<ClassStmt *>(s);
+			if (classes.count(c->name) && classes[c->name]->decl) {
+				err("duplicate-overload", "the class '" + c->name + "' is defined twice", c->line, c->col, c->name, "second definition");
+				continue;
+			}
+			auto cd = std::make_shared<ClassData>();
+			cd->name = c->name;
+			classes[c->name] = cd;
+		}
+	for (Stmt *s : prog)
+		if (s && s->type == StmtType::IMPORT)
+			checkImport(static_cast<ImportStmt *>(s));
+	for (Stmt *s : prog)
+		if (s && s->type == StmtType::CLASS)
+			buildClass(static_cast<ClassStmt *>(s), nullptr);
+	for (Stmt *s : prog)
+		if (s && s->type == StmtType::FUNC) {
+			auto *f = static_cast<FuncStmt *>(s);
+			auto fi = makeInfo(*this, f, "", AccessLevel::PUBLIC);
+			fi->index = (int)funcs[f->name].size();
+			funcs[f->name].push_back(fi);
+		}
+	// overloads: two with the same parameter types are a duplicate
+	for (auto &kv : funcs)
+		for (size_t i = 0; i < kv.second.size(); i++)
+			for (size_t j = i + 1; j < kv.second.size(); j++) {
+				auto &a = *kv.second[i], &b = *kv.second[j];
+				if (a.params.size() != b.params.size())
+					continue;
+				bool same = true;
+				for (size_t k = 0; k < a.params.size(); k++)
+					same = same && a.params[k].type == b.params[k].type;
+				if (same)
+					err("overload-resolution", "'" + kv.first + "' is defined twice with the same parameter types", b.decl->nameLine ? b.decl->nameLine : b.decl->line, b.decl->nameLine ? b.decl->nameCol : b.decl->col, kv.first, "duplicate")
+						.helps.push_back("the second definition can never be chosen");
+			}
+}
+
+void StrictTc::program(const std::vector<Stmt *> &prog) {
+	StrictTc *prev = gCurrent;
+	gCurrent = this;
+	gStrictDescends = [](const std::string &a, const std::string &b) { return gCurrent && gCurrent->descends(a, b); };
+	gStrictClassIter = [](const std::string &n) -> TypeP {
+		if (!gCurrent)
+			return nullptr;
+		auto *ms = gCurrent->findMethods(n, "__traverse__");
+		if (!ms || ms->empty() || !(*ms)[0]->ret)
+			return nullptr;
+		return strictIterElem((*ms)[0]->ret);
+	};
+	(void)gHookDescends;
+	// the built-in error classes
+	for (auto &e : builtinErrorTypes()) {
+		auto cd = std::make_shared<ClassData>();
+		cd->name = e.name;
+		cd->isBuiltinError = true;
+		if (*e.parent)
+			cd->parents.push_back(e.parent);
+		cd->resolved = true;
+		FieldInfo m;
+		m.name = "message";
+		m.type = tStr();
+		m.owner = "Error";
+		cd->fields["message"] = m;
+		if (std::string(e.name) == "Error") {
+			for (const char *n : {"line", "col", "code"}) {
+				FieldInfo f;
+				f.name = n;
+				f.type = tInt();
+				f.owner = "Error";
+				cd->fields[n] = f;
+			}
+		}
+		classes[e.name] = cd;
+	}
+	scopes.clear();
+	narrows.clear();
+	push();
+	collect(prog);
+	// global functions, classes and built-ins are looked up by name
+	for (auto &kv : funcs) {
+		VarInfo vi;
+		vi.kind = VarInfo::Function;
+		vi.funcs = kv.second;
+		vi.type = kv.second[0]->type;
+		scopes[0][kv.first] = vi;
+	}
+	for (auto &kv : classes) {
+		VarInfo vi;
+		vi.kind = VarInfo::Class;
+		vi.cls = kv.first;
+		vi.type = tClassObj(kv.first);
+		vi.isConst = true;
+		scopes[0][kv.first] = vi;
+	}
+	// imported strict-module names declared by collect() are in scopes[0] already (declare writes to the back scope)
+	// global variables, in source order
+	for (Stmt *s : prog)
+		if (s && (s->type == StmtType::LET || s->type == StmtType::MULTI_LET)) {
+			fn = FnCtx();
+			curFn = "<globals>";
+			stmt(s);
+		}
+	curFn = "";
+	for (auto &kv : classes)
+		if (kv.second->decl && !kv.second->module)
+			scanCtorFields(kv.second.get());
+	// bodies
+	for (Stmt *s : prog) {
+		if (!s)
+			continue;
+		if (s->type == StmtType::FUNC) {
+			auto *f = static_cast<FuncStmt *>(s);
+			checkFunc(f, nullptr);
+		} else if (s->type == StmtType::CLASS) {
+			auto *c = static_cast<ClassStmt *>(s);
+			ClassData *cd = findClass(c->name);
+			if (!cd || cd->decl != c)
+				continue;
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+				for (Stmt *m : *body) {
+					if (!m)
+						continue;
+					if (m->type == StmtType::FUNC)
+						checkFunc(static_cast<FuncStmt *>(m), cd);
+					else if (m->type == StmtType::LET || m->type == StmtType::MULTI_LET) {
+						fn = FnCtx();
+						fn.cls = cd;
+						curFn = c->name + ".<fields>";
+						push();
+						stmt(m);
+						pop();
+						curFn = "";
+					}
+				}
+		}
+	}
+	scopes.clear();
+	narrows.clear();
+	gCurrent = prev;
+	if (prev)
+		gStrictDescends = [](const std::string &a, const std::string &b) { return gCurrent && gCurrent->descends(a, b); };
+}
+
+std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const StrictOptions &opts) {
+	StrictTc ck;
+	ck.file = opts.file;
+	ck.dumping = opts.dump;
+	ck.knownBuiltins = opts.knownBuiltins;
+	ck.program(prog);
+	if (opts.dumpOut)
+		*opts.dumpOut = ck.renderDump();
+	std::stable_sort(ck.out.begin(), ck.out.end(), [](const Diagnostic &a, const Diagnostic &b) {
+		return a.line != b.line ? a.line < b.line : a.col < b.col;
+	});
+	return ck.out;
+}
+
+std::string StrictTc::renderDump() {
+	std::string r;
+	for (auto &fname : dumpOrder) {
+		r += dumpHeaders[fname] + "\n";
+		auto &locals = dumpLocals[fname];
+		for (auto &l : locals)
+			r += "   " + std::to_string(l.first) + ": " + l.second + "\n";
+		auto &ex = dumpExprs[fname];
+		for (auto &e : ex)
+			r += "   " + e + "\n";
+	}
+	return r;
+}

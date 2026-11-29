@@ -1,0 +1,27 @@
+#mode=strict
+~ Strict port of example programs/word_frequency.ymm: same output.
+
+define function main() -> None: {
+   let text := "The quick brown fox jumps over the lazy dog. The dog barks; the fox runs away. A quick fox is a happy fox!"
+
+   let clean := ($text).lower()
+   for p in [".", ";", "!", ","] do: { clean.replace(p, " ") }
+   let words := clean.words()
+   println(length(words), "words")
+
+   let counts: dict[str, int] = {}
+   for w in words do: { counts[w] = counts.get(w, 0) + 1 }
+
+   let ranked := counts.items()
+   ranked.sort_by(define lambda function(entry: tuple[str, int]) -> tuple[int, str]: { return (-entry[1], entry[0]) })
+
+   println("top five:")
+   for entry in ranked.take(5) do: {
+      let word, n := entry[0], entry[1]
+      println(f"{word:<8}{n:>3} " + "#" * n)
+   }
+
+   let once := [e[0] for e in ranked if e[1] === 1]
+   println("seen once:", once.sorted())
+   println("distinct:", length(counts), "| longest word:", words.max_by(define lambda function(w: str) -> int: { return length(w) }))
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function half(x: float) -> int: {
+   return x / 2
+}
+define function name(n: int) -> str: {
+   return n
+}
+define function main() -> None: {
+   println(half("a"), name(1.5), name(true))
+}

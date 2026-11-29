@@ -1,0 +1,13 @@
+integer integer integer integer integer integer integer integer
+float float float float float float integer
+integer integer integer float float
+string string string string string list list tuple set
+boolean boolean boolean boolean boolean boolean boolean boolean boolean boolean
+integer float integer integer integer float boolean boolean integer
+Vec(4, 6) Vec(3, 6) Vec(3, 6) Vec(-1, -2) true
+9 3 3 1 49 28 3 2 3.5 9.5 5.0 0.5 6.25 0.14285714285714285 1
+17 70 5 1.4285714285714286 12.5 abc ab1 1ab ababab ab[1, 2] [1, 2, 3] [1, 2, 1, 2] (1, "a", 2.5) {2}
+false true false false true false true false true true -7 -2.5 -1 -8 2 2.5 true false 2
+abs 7
+Program finished successfully in X seconds with code 0
+rc=0

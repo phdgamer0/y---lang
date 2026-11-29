@@ -1712,7 +1712,11 @@ void VM::run(Chunk &chunk) {
 										if (!parser.errors.empty())
 											throw parser.errors.front();
 										if (pragma.strict) { // the same checker as for the main file; a strict module that fails it is not loaded
-											auto strictErrors = strictCheck(moduleStmts);
+											StrictOptions sopts;
+											sopts.file = info->file;
+											for (auto &kv : builtinEnv->vars)
+												sopts.knownBuiltins.push_back(kv.first);
+											auto strictErrors = strictCheckAll(moduleStmts, sopts);
 											if (!strictErrors.empty())
 												throw strictToError(strictErrors);
 										}

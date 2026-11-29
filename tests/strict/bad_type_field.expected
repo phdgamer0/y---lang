@@ -1,0 +1,23 @@
+error[S0017 type-mismatch]: cannot assign to field 'x': found str, expected int
+ --> bad_type_field.Y:6:49
+  |
+6 |       define function bad() -> None: { self.x = "no" }
+  |                                                 ^^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot assign to field 'x': found float, expected int
+  --> bad_type_field.Y:12:10
+   |
+12 |    p.x = 2.5
+   |          ^ float
+   = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0017 type-mismatch]: cannot initialise 'q': found int, expected P
+  --> bad_type_field.Y:13:15
+   |
+13 |    let q: P = 5
+   |               ^ int
+   = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_type_field.Y (3 errors)
+rc=1

@@ -1,0 +1,91 @@
+#mode=strict
+~ Strict port of example programs/sorting_algorithms.ymm: same output.
+
+define function bubble_sort(@xs: list[int]) -> None: {
+   let n := length(xs)
+   for i in 0..n do: {
+      let swapped := false
+      for j in 0..(n - 1 - i) do: {
+         if xs[j] > xs[j + 1]: {
+            xs.swap(j, j + 1)
+            swapped = true
+         }
+      }
+      if not swapped: { break }
+   }
+}
+
+define function insertion_sort(@xs: list[int]) -> None: {
+   for i in 1..length(xs) do: {
+      let key := xs[i]
+      let j := i - 1
+      while j >= 0 and xs[j] > key do: {
+         xs[j + 1] = xs[j]
+         j--
+      }
+      xs[j + 1] = key
+   }
+}
+
+define function selection_sort(@xs: list[int]) -> None: {
+   let n := length(xs)
+   for i in 0..n do: {
+      let smallest := i
+      for j in (i + 1)..n do: {
+         if xs[j] < xs[smallest]: { smallest = j }
+      }
+      xs.swap(i, smallest)
+   }
+}
+
+define function merge_sort(xs: list[int]) -> list[int]: {
+   if length(xs) <= 1: { return xs }
+   let mid := length(xs) // 2
+   let left := merge_sort(xs[0..mid])
+   let right := merge_sort(xs.drop(mid))
+   let out: list[int] = []
+   let i, j := 0, 0
+   while i < length(left) and j < length(right) do: {
+      if left[i] <= right[j]: { out.append(left[i]) i++ }
+      else: { out.append(right[j]) j++ }
+   }
+   out.extend(left.drop(i))
+   out.extend(right.drop(j))
+   return out
+}
+
+define function quick_sort(xs: list[int]) -> list[int]: {
+   if length(xs) <= 1: { return xs }
+   let pivot := xs[length(xs) // 2]
+   let smaller, equal, larger: list[int] = [], [], []
+   for x in xs do: {
+      if x < pivot: { smaller.append(x) }
+      elif x === pivot: { equal.append(x) }
+      else: { larger.append(x) }
+   }
+   return quick_sort(smaller) + equal + quick_sort(larger)
+}
+
+define function main() -> None: {
+   let data := [34, 7, 23, 32, 5, 62, 32, 7, 1, 18]
+   let expected := data.sorted()
+   println("input   :", data)
+   println("expected:", expected)
+
+   let a := $data
+   bubble_sort(@a)
+   println("bubble   ", a, a === expected)
+   let b := $data
+   insertion_sort(@b)
+   println("insertion", b, b === expected)
+   let c := $data
+   selection_sort(@c)
+   println("selection", c, c === expected)
+
+   let m := merge_sort(data)
+   println("merge    ", m, m === expected)
+   let q := quick_sort(data)
+   println("quick    ", q, q === expected)
+
+   println("data unchanged:", data[0] === 34)
+}

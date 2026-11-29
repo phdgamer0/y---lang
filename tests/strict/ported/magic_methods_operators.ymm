@@ -1,0 +1,53 @@
+#mode=strict
+~ Strict port of example programs/magic_methods_operators.ymm: same output. The operator methods are typed;
+~ `a + b` is resolved at compile time to Vec.__plus__ (the checker records it in Expr::res).
+
+define class Vec: {
+   #public:
+      let self.x: int = 0
+      let self.y: int = 0
+      define function __construct__(x: int, y: int) -> object: {
+         self.x = x
+         self.y = y
+      }
+      define function __plus__(o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __minus__(o: Vec) -> Vec: { return Vec(self.x - o.x, self.y - o.y) }
+      define function __times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __r_times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __negative__() -> Vec: { return Vec(-self.x, -self.y) }
+
+      define function __equals__(o: Vec) -> bool: { return self.x === o.x and self.y === o.y }
+      define function __less__(o: Vec) -> bool: { return self.length2() < o.length2() }
+
+      define function __plus_eq__(o: Vec) -> None: { self.x += o.x self.y += o.y }
+      define function __increment__() -> None: { self.x += 1 self.y += 1 }
+      define function __decrement__() -> None: { self.x -= 1 self.y -= 1 }
+
+      define function __call__(k: int) -> int: { return self.x * k + self.y }
+      define function __at__(i: int) -> int: { return self.x if i === 0 else self.y }
+
+      define function length2() -> int: { return self.x * self.x + self.y * self.y }
+      define function __display__() -> str: { return f"Vec({self.x}, {self.y})" }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let a := Vec(1, 2)
+   let b := Vec(3, 5)
+   println(a + b, b - a, a * 3, 2 * b, -a)
+   println(a === Vec(1, 2), a === b, a < b, b < a)
+
+   let c := Vec(0, 0)
+   c += a
+   c += b
+   println(c)
+   c++
+   println(c)
+   c--
+   c--
+   println(c)
+
+   println(a(10), b[0], b[1])
+   println(f"a is {a}", string(b))
+}

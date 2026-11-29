@@ -1,0 +1,24 @@
+#mode=strict
+define class K: {
+   #public:
+      let const self.id: int = 1
+      let self.items: list[int] = []
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+define function bump(const xs: list[int]) -> None: {
+   xs.append(1)
+   xs[0] = 2
+}
+define function main() -> None: {
+   let const n: int = 1
+   n = 2
+   n += 1
+   let k := K()
+   k.id = 5
+   let const ys: list[int] = [1]
+   ys.append(2)
+   ys[0] = 3
+   println(n, k, ys)
+}

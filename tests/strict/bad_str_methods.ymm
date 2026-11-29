@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let s := "abc"
+   println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+   let xs := [3, 1]
+   println(xs.append("a"), xs.insert("x", 1), xs.map(5), xs.get("a"))
+   let d: dict[str, int] = {"a": 1}
+   println(d.get(1), d.keys(2))
+}

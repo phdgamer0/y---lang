@@ -1,0 +1,51 @@
+error[S0029 bad-throw]: cannot throw a value of type int: only errors can be thrown
+ --> bad_throw.Y:9:10
+  |
+9 |    throw 5
+  |          ^ int
+  = help: throw an instance of Error or of a class that inherits it: `throw ValueError, "message"`
+
+warning[W0008 unreachable-code]: this code never runs
+  --> bad_throw.Y:10:4
+   |
+10 |    throw Plain()
+   |    ^^^^^
+   = help: the 'throw' on line 9 always leaves the block first
+
+error[S0029 bad-throw]: cannot throw a value of type Plain: only errors can be thrown
+  --> bad_throw.Y:10:10
+   |
+10 |    throw Plain()
+   |          ^^^^^ Plain
+   = help: throw an instance of Error or of a class that inherits it: `throw ValueError, "message"`
+
+error[S0019 bad-call]: cannot call the constructor of 'Plain': '__construct__' takes 0 arguments, got more
+  --> bad_throw.Y:11:10
+   |
+11 |    throw Plain, "x"
+   |          ^^^^^
+   = help: the definition is __construct__()
+
+error[S0029 bad-throw]: cannot throw a value of type Plain: only errors can be thrown
+  --> bad_throw.Y:11:10
+   |
+11 |    throw Plain, "x"
+   |          ^^^^^ Plain
+   = help: throw an instance of Error or of a class that inherits it: `throw ValueError, "message"`
+
+warning[W0002 undefined-name]: 'Nothing' is not defined
+  --> bad_throw.Y:12:10
+   |
+12 |    throw Nothing, "y"
+   |          ^^^^^^^ not found in this scope
+   = help: define it with `let Nothing = ...` before this line
+
+error[S0018 unknown-name]: 'Nothing' is not defined
+  --> bad_throw.Y:12:10
+   |
+12 |    throw Nothing, "y"
+   |          ^^^^^^^ not declared
+   = help: declare the function first
+
+error: could not compile bad_throw.Y (5 errors, 2 warnings)
+rc=1

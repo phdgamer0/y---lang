@@ -1,0 +1,10 @@
+#mode=strict
+define function show(a: int) -> str: { return "int" }
+define function show(a: str) -> str: { return "str" }
+define function show(b: int) -> str: { return "dup" }
+define function both(a: int, b: float) -> str: { return "if" }
+define function both(a: float, b: int) -> str: { return "fi" }
+define function main() -> None: {
+   println(show(1), show("a"), show(1.5), show(1, 2))
+   println(both(1, 1))
+}

@@ -19,5 +19,11 @@ error[S0010 method-assignment]: 'hello' is a method of 'Greeter': assigning it r
    |      ^^^^^
    = help: methods cannot be replaced in a strict file; call it, or keep the function in a field declared with a function type
 
-error: could not compile bad_method_assign.Y (2 errors, 1 warning)
+error[S0031 unsupported-in-strict]: 'hello' is a method: it cannot be used as a value, call it with `()`
+  --> bad_method_assign.Y:16:14
+   |
+16 |    println(g.hello)
+   |              ^^^^^ method
+
+error: could not compile bad_method_assign.Y (3 errors, 1 warning)
 rc=1

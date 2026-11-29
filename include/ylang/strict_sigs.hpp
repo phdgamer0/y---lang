@@ -1,0 +1,68 @@
+#pragma once
+#ifndef YLANG_STRICT_SIGS_HPP
+#define YLANG_STRICT_SIGS_HPP
+#include "strict_types.hpp"
+#include <map>
+
+// Interned types and the built-in signature tables (stage S2). The tables are text rows parsed once; see src/strict_sigs.cpp.
+TypeP tInvalid();
+TypeP tInt();
+TypeP tFloat();
+TypeP tBool();
+TypeP tStr();
+TypeP tBigInt();
+TypeP tNone();
+TypeP tRange();
+TypeP tAny(const std::string &name = ""); // signature patterns only: "" any value, T K V U W type variables, num, iter, seq, sized
+TypeP tList(TypeP e);
+TypeP tSet(TypeP e);
+TypeP tVector(TypeP e);
+TypeP tDict(TypeP k, TypeP v);
+TypeP tTuple(const std::vector<TypeP> &e);
+TypeP tClass(const std::string &name);
+TypeP tClassObj(const std::string &name);
+TypeP tModule(const std::string &name);
+TypeP tFunc(const std::vector<TypeP> &params, TypeP ret);
+TypeP tUnion(const std::vector<TypeP> &alts, bool flex = false); // flattened, deduplicated; one alternative gives itself
+TypeP tOptional(TypeP t);																	// t | None
+TypeP tWithoutNone(TypeP t);
+
+// hooks the checker installs: is class `a` a subclass of (or equal to) class `b`
+extern bool (*gStrictDescends)(const std::string &a, const std::string &b);
+// hook: the element type a `for` over an object of class `name` gives (its __traverse__ result), or null
+extern TypeP (*gStrictClassIter)(const std::string &name);
+
+bool strictAssignable(TypeP from, TypeP to); // may a value of type `from` be stored where `to` is declared (int -> float and int -> bigint widen)
+TypeP strictJoin(TypeP a, TypeP b);			// the one type of two list elements / ternary branches, or null
+TypeP strictIterElem(TypeP container);		// the type of the elements a `for` over `container` gives, or null when it cannot be iterated
+
+struct SigRow {
+	std::string scope; // "" global function, "@Math" module function, else the receiver pattern (`list[T]`, `str`, `seq[T]`)
+	std::string name;
+	bool mutating = false;
+	std::vector<TypeP> params;
+	std::vector<bool> optional; // the parameter may be left out (all optional ones come last)
+	bool variadic = false;		// the last parameter repeats
+	TypeP ret = nullptr;			// may contain pattern variables, or an Any named "self" (the receiver type)
+	std::string text;
+	TypeP recv = nullptr;
+	bool needsNumeric = false; // sum/average/...: the element type must be a number
+};
+
+struct Bindings {
+	std::map<std::string, TypeP> v;
+};
+bool strictUnify(TypeP pattern, TypeP actual, Bindings &b);
+TypeP strictSubst(TypeP pattern, const Bindings &b, TypeP self);
+
+// rows named `name` for a receiver kind ("list", "str", "dict", "set", "num", "tuple", "range"), module ("@Math") or global ("")
+const std::vector<const SigRow *> &strictRows(const std::string &scopeKey, const std::string &name);
+bool strictHasScope(const std::string &scopeKey);
+// every name that has a row in a scope
+std::vector<std::string> strictRowNames(const std::string &scopeKey);
+// which receiver kind a static type uses for method rows ("list", "str", ...; "" none)
+std::string strictScopeKey(TypeP t);
+const std::map<std::string, TypeP> &strictModuleConstants(const std::string &module); // `Math.PI`
+bool strictKnownModule(const std::string &module);
+
+#endif

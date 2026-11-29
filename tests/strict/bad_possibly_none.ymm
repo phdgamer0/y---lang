@@ -1,0 +1,21 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.v: int = 0
+      define function __construct__() -> object: { }
+      define function hi() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define function find(flag: bool) -> Node | None: {
+   if flag: { return Node() }
+   return None
+}
+define function main() -> None: {
+   let x: int | None = None
+   let n: Node | None = find(true)
+   println(x + 1, n.v, n.hi())
+   let xs: list[int] | None = None
+   println(xs[0])
+   let y: int = x
+}

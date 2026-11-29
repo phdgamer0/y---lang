@@ -190,6 +190,193 @@ How to fix:
 Put the call in a file without `#mode=strict` and import that file. (A typed foreign
 function is planned as a later stage of strict mode.)
 )TXT"},
+		{"type-mismatch", R"TXT(Every variable, parameter, field and result has one type. A value of another type may not be stored there. The only implicit conversions are int to float and int to bigint.
+
+Example:
+    let n: int = 2.5
+    let s: str = 5
+
+ymm says: cannot initialise 'n': found float, expected int
+
+How to fix:
+Change the declared type, or convert the value (`int(x)`, `float(x)`, `string(x)`).
+)TXT"},
+		{"unknown-name", R"TXT(A strict file resolves every name before it runs. A name must be declared before it is used (functions and classes may come later in the file).
+
+Example:
+    define function main() -> None: { println(count) }
+
+ymm says: 'count' is not defined
+
+How to fix:
+Declare the variable (`let count := 0`) or fix the spelling.
+)TXT"},
+		{"bad-call", R"TXT(Calls are matched to the definition when the file is checked: positional arguments, named arguments, defaults, `*rest` and `**opts`.
+
+Example:
+    define function f(a: int, b: int = 1) -> int: { return a + b }
+    f(1, 2, 3)
+
+ymm says: cannot call 'f': 'f' takes 2 arguments, got more
+
+How to fix:
+Fix the argument list; the message shows the definition.
+)TXT"},
+		{"no-such-member", R"TXT(The type of the receiver is known, so a field or method that does not exist is an error before the program runs.
+
+Example:
+    let p := Point(1, 2)
+    println(p.z)
+
+ymm says: class 'Point' has no field 'z'
+
+How to fix:
+Declare the field in the class, or fix the name (the message suggests the closest one).
+)TXT"},
+		{"access-violation", R"TXT(#private members may be used only by methods of the class that declares them; #protected ones also by subclasses. This is checked when the file is compiled.
+
+Example:
+    acct.audit()   ~ audit is #private
+
+ymm says: 'audit' is private in class 'Account'
+
+How to fix:
+Move the call into the class, or make the member #public.
+)TXT"},
+		{"operator-type", R"TXT(Each operator has a result type for its operand types. Where the VM would raise TypeError for those types, strict mode refuses the file.
+
+Example:
+    let s := "a" - 1
+
+ymm says: '-' does not work on str and int
+
+How to fix:
+Convert an operand, or call a method; for classes, define the magic method (`__plus__` ...).
+)TXT"},
+		{"cannot-infer-type", R"TXT(An empty `[]`, `{}`, `{,}`, `list()`, a list of mixed types, or a result that depends on run-time values has no single type.
+
+Example:
+    let xs := []
+
+ymm says: the element type of `[]` cannot be inferred
+
+How to fix:
+Write the type: `let xs: list[int] = []`.
+)TXT"},
+		{"possibly-none", R"TXT(A value of type `T | None` may be None. Test it first with `x is not None`; inside the test it has the type `T`.
+
+Example:
+    define function f(x: int | None) -> int: { return x + 1 }
+
+ymm says: '+' on a value that may be None (int | None)
+
+How to fix:
+Test `if x is not None:` first, or return early with `if x is None: { return 0 }`.
+)TXT"},
+		{"missing-return-value", R"TXT(A function declared `-> T` must return a T on every path (as far as the checker can see); a `-> None` function returns no value.
+
+Example:
+    define function f(a: int) -> int: { if a > 0: { return 1 } }
+
+ymm says: 'f' is declared `-> int` but can reach its end without returning a value
+
+How to fix:
+Add the missing return, or change the declared result type.
+)TXT"},
+		{"const-write", R"TXT(`const` things never change. The VM raises ConstError when one is written; strict mode refuses the file instead.
+
+Example:
+    let const n := 1
+    n = 2
+
+ymm says: cannot assign to 'n': it is const
+
+How to fix:
+Remove `const`, or do not write to it.
+)TXT"},
+		{"no-signature", R"TXT(Built-in functions, methods and library modules need a static signature. Those without one are refused; a bare `function` type also has none.
+
+Example:
+    import Regex
+
+ymm says: the library 'Regex' has no strict signatures yet
+
+How to fix:
+Use a covered function, write the signature (`function[(int) -> int]`), or keep this code in a file without `#mode=strict`.
+)TXT"},
+		{"overload-resolution", R"TXT(Overloads are chosen when the file is compiled, from the static argument types.
+
+Example:
+    describe(1, 2)   ~ no describe takes two arguments
+
+ymm says: no overload of 'describe' takes (int, int)
+
+How to fix:
+Change the arguments, or add a matching overload.
+)TXT"},
+		{"bad-throw", R"TXT(Only Error and its subclasses can be thrown.
+
+Example:
+    throw 5
+
+ymm says: cannot throw a value of type int
+
+How to fix:
+Throw an error: `throw ValueError, "message"`.
+)TXT"},
+		{"interop-import", R"TXT(A strict file imports names with known types. Importing from a file without `#mode=strict` (interop) comes in a later stage.
+
+Example:
+    import triple from "legacy.ymm"
+
+ymm says: "legacy.ymm" is not a strict file
+
+How to fix:
+Add `#mode=strict` and the types to the module.
+)TXT"},
+		{"unsupported-in-strict", R"TXT(Multiple inheritance, an enum used as a type, a method used as a value and a tuple comprehension have no static type.
+
+Example:
+    define class C: inherits A, B: { ... }
+
+ymm says: class 'C' has several parents
+
+How to fix:
+Use one parent and fields; write `int` for an enum; call methods instead of passing them.
+)TXT"},
+		{"bad-subscript", R"TXT(Index types, slice bounds, the number of names in an unpack and the thing looped over are checked against the static type.
+
+Example:
+    let t := (1, 2)
+    let a, b, c = t
+
+ymm says: cannot unpack tuple[int, int] into 3 names
+
+How to fix:
+Fix the index or the number of names.
+)TXT"},
+		{"not-callable", R"TXT(Only functions, function values, classes and objects with `__call__` can be called.
+
+Example:
+    let n := 5
+    n(1)
+
+ymm says: 'n' is a int, not a function
+
+How to fix:
+Call a function.
+)TXT"},
+		{"duplicate-overload", R"TXT(Overloads differ in their parameter types; a second definition with the same types can never be chosen.
+
+Example:
+    define function f(a: int) -> int: { ... }
+    define function f(b: int) -> int: { ... }
+
+ymm says: 'f' is defined twice with the same parameter types
+
+How to fix:
+Remove one, or change a parameter type.
+)TXT"},
 		{"unknown-mode", R"TXT(The first line of a file may be `#mode=strict` or `#mode=dynamic` (the default). Anything
 else after `mode=` is an error, as is a `#mode` line with no `=`.
 

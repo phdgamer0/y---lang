@@ -1132,7 +1132,20 @@ std::shared_ptr<TypeSpec> Parser::parseTypeSpec(bool topLevel) {
 		}
 		if (hasParens)
 			consume(TokenType::RPAREN, "Expected ')' after type definition");
-		if (match(TokenType::LBRACKET)) {
+		if (a->base == ValueType::FUNCTION && peek().type == TokenType::LBRACKET) { // function[(int, str) -> int]
+			advance();
+			consume(TokenType::LPAREN, "Expected '(' to start the parameter types of a function type");
+			if (peek().type != TokenType::RPAREN) {
+				do {
+					a->fnParams.push_back(parseTypeSpec(false));
+				} while (match(TokenType::COMMA));
+			}
+			consume(TokenType::RPAREN, "Expected ')' after the parameter types of a function type");
+			consume(TokenType::ARROW, "Expected '->' and the result type in a function type");
+			a->fnRet = parseTypeSpec(false);
+			consume(TokenType::RBRACKET, "Expected ']' to close the function type");
+			a->hasSig = true;
+		} else if (match(TokenType::LBRACKET)) {
 			if (a->base != ValueType::LIST && a->base != ValueType::SET && a->base != ValueType::VECTOR &&
 				 a->base != ValueType::TUPLE && a->base != ValueType::DICT)
 				throw SyntaxError("'" + t + "()' takes no element types", nameTok.line, nameTok.col);
@@ -2069,6 +2082,12 @@ string TypeSpec::str() const {
 		for (size_t i = 0; i < args.size(); i++)
 			out += (i ? ", " : "") + args[i]->str();
 		out += "]";
+	}
+	if (hasSig) {
+		out += "[(";
+		for (size_t i = 0; i < fnParams.size(); i++)
+			out += (i ? ", " : "") + fnParams[i]->str();
+		out += ") -> " + (fnRet ? fnRet->str() : string("NoType()")) + "]";
 	}
 	return out;
 }

@@ -1,0 +1,12 @@
+#mode=strict
+define function pick(flag: bool) -> int | None: {
+   if flag: { return 1 }
+   return None
+}
+define function main() -> None: {
+   let a := pick(true)
+   let b := 2 ** 10
+   let n: int = 3
+   let c := 2 ** n
+   println(a, b, c)
+}

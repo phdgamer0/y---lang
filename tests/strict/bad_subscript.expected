@@ -1,0 +1,80 @@
+warning[W0001 unused-variable]: 'a' is never read
+ --> bad_subscript.Y:4:8
+  |
+4 |    let a, b, c = t
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_a`
+4 ~    let _a, b, c = t
+
+warning[W0001 unused-variable]: 'b' is never read
+ --> bad_subscript.Y:4:11
+  |
+4 |    let a, b, c = t
+  |           ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_b`
+4 ~    let a, _b, c = t
+
+warning[W0001 unused-variable]: 'c' is never read
+ --> bad_subscript.Y:4:14
+  |
+4 |    let a, b, c = t
+  |              ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_c`
+4 ~    let a, b, _c = t
+
+error[S0032 bad-subscript]: cannot unpack tuple[int, int] into 3 names
+ --> bad_subscript.Y:4:4
+  |
+4 |    let a, b, c = t
+  |    ^^^
+  = help: the tuple has 2 elements
+
+error[S0032 bad-subscript]: the index 5 is outside tuple[int, int]
+ --> bad_subscript.Y:6:14
+  |
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+  |              ^ out of range
+
+error[S0032 bad-subscript]: an index must be an int, found float
+ --> bad_subscript.Y:6:20
+  |
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+  |                    ^ float
+
+error[S0032 bad-subscript]: a int cannot be indexed
+ --> bad_subscript.Y:6:27
+  |
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+  |                           ^ int
+
+error[S0032 bad-subscript]: an index must be an int, found str
+ --> bad_subscript.Y:6:37
+  |
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+  |                                     ^^^ str
+
+error[S0032 bad-subscript]: a slice of tuple[int, int] has no static length
+ --> bad_subscript.Y:6:45
+  |
+6 |    println(t[5], t[1.5], x[0], [1][ "a" ], t[0:1])
+  |                                             ^ tuple[int, int]
+  = help: use `.to_list()` first, or index single elements
+
+error[S0032 bad-subscript]: cannot loop over a value of type int
+ --> bad_subscript.Y:7:13
+  |
+7 |    for i in x do: { println(i) }
+  |             ^ int
+
+error[S0017 type-mismatch]: cannot use this key on a dict[str, int]: found int, expected str
+ --> bad_subscript.Y:9:14
+  |
+9 |    println(d[1])
+  |              ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_subscript.Y (8 errors, 3 warnings)
+rc=1

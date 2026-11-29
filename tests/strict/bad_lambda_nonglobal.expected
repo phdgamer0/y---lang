@@ -1,0 +1,25 @@
+warning[W0001 unused-variable]: 'k' is never read
+ --> bad_lambda_nonglobal.Y:3:8
+  |
+3 |    let k := 3
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_k`
+3 ~    let _k := 3
+
+warning[W0002 undefined-name]: 'k' is not defined
+ --> bad_lambda_nonglobal.Y:4:67
+  |
+4 |    let add := define lambda function(a: int) -> int: { return a + k }
+  |                                                                   ^ not found in this scope
+  = help: define it with `let k = ...` before this line
+
+error[S0018 unknown-name]: 'k' is not defined
+ --> bad_lambda_nonglobal.Y:4:67
+  |
+4 |    let add := define lambda function(a: int) -> int: { return a + k }
+  |                                                                   ^ not declared
+  = help: declare it first: `let k := ...`
+
+error: could not compile bad_lambda_nonglobal.Y (1 error, 2 warnings)
+rc=1

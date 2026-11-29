@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Soundness spot-check of the strict type checker (stage S2).
+
+For each strict program: the static type of every one-line `let` (ymm --dump-types) is compared with `typeof`
+of the variable right after its declaration, in a copy of the program instrumented with extra println lines.
+The instrumented copy is a test artefact only: ymm itself is never changed by this.
+
+usage: strict_soundness.py [--ymm build/release/ymm] FILE.ymm...
+Exit status 1 when a variable has another dynamic type than its static one.
+"""
+import argparse, os, re, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE = {"int": "integer", "bigint": "integer", "float": "float", "str": "string", "bool": "boolean", "None": "None",
+        "list": "list", "dict": "dictionary", "set": "set", "tuple": "tuple", "vector": "vector", "range": "range",
+        "function": "function"}
+
+
+def dyn_names(static):
+    """the typeof strings a value of this static type may have"""
+    out = set()
+    depth, cur, alts = 0, "", []
+    for ch in static:
+        if ch in "[(": depth += 1
+        if ch in "])": depth -= 1
+        if ch == "|" and depth == 0:
+            alts.append(cur.strip()); cur = ""
+        else:
+            cur += ch
+    alts.append(cur.strip())
+    for a in alts:
+        m = re.match(r"[A-Za-z_]+", a)
+        base = m.group(0) if m else a
+        out.add(BASE.get(base, "instance"))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ymm", default=os.path.join(ROOT, "build", "release", "ymm"))
+    ap.add_argument("files", nargs="+")
+    a = ap.parse_args()
+    bad = checked = skipped = 0
+    for f in a.files:
+        src = open(f).read().split("\n")
+        d = subprocess.run([a.ymm, "--dump-types", f], capture_output=True, text=True)
+        lets = []  # (line, name, type)
+        for ln in d.stdout.split("\n"):
+            m = re.match(r"\s+(\d+): let (\w+): (.*)$", ln)
+            if m: lets.append((int(m.group(1)), m.group(2), m.group(3)))
+        if not lets:
+            skipped += 1
+            continue
+        out = list(src)
+        for L, name, ty in sorted(set(lets), key=lambda t: (-t[0], t[1])):
+            text = src[L - 1]
+            if not re.match(r"\s*let\s", text) or text.count("{") != text.count("}") or text.rstrip().endswith(("{", "(", ",")):
+                continue
+            indent = re.match(r"\s*", text).group(0)
+            out.insert(L, f'{indent}println("@@{L}:{name}", typeof({name}))')
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, os.path.basename(f))
+            open(p, "w").write("\n".join(out))
+            for extra in os.listdir(os.path.dirname(os.path.abspath(f))):
+                if extra.endswith(".ymm") and extra != os.path.basename(f):
+                    try:
+                        open(os.path.join(td, extra), "w").write(open(os.path.join(os.path.dirname(os.path.abspath(f)), extra)).read())
+                    except OSError:
+                        pass
+            r = subprocess.run([a.ymm, p], capture_output=True, text=True, cwd=td, timeout=120, stdin=subprocess.DEVNULL)
+        seen = {}
+        for ln in r.stdout.split("\n"):
+            m = re.match(r"@@(\d+):(\w+) (\S+)", ln)
+            if m: seen.setdefault((int(m.group(1)), m.group(2)), set()).add(m.group(3))
+        want = {(L, n): t for L, n, t in lets}
+        for key, dyn in seen.items():
+            if key not in want: continue
+            checked += 1
+            ok = dyn <= dyn_names(want[key])
+            if not ok:
+                bad += 1
+                print(f"UNSOUND {f}:{key[0]} {key[1]}: static {want[key]}, VM {sorted(dyn)}")
+    print(f"{checked} variable declarations checked, {bad} unsound, {skipped} files without lets")
+    sys.exit(1 if bad else 0)
+
+
+main()

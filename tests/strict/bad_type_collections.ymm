@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, "a", 2.5]
+   let d: dict[str, int] = {"a": "b", 1: 2}
+   let t: tuple[int, str] = (1, 2)
+   let s: set[int] = {"x"}
+   let ys: list[int] = [1, 2]
+   let zs: list[float] = ys
+   println(xs, d, t, s, zs)
+}

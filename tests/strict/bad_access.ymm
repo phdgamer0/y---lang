@@ -1,0 +1,20 @@
+#mode=strict
+define class Acct: {
+   #public:
+      define function __construct__() -> object: { let private self.pin: int = 1 }
+      define function ok() -> int: { return self.pin + self.audit() }
+   #protected:
+      define function shared() -> int: { return 1 }
+   #private:
+      define function audit() -> int: { return 2 }
+}
+define class Sub: inherits Acct: {
+   #public:
+      define function peek() -> int: { return self.shared() + self.pin }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Acct()
+   println(a.pin, a.audit(), a.shared(), a.ok())
+}

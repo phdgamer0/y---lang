@@ -1,0 +1,13 @@
+Stack[1, 2, 3] 3 3
+popped 3
+Stack[1, 2]
+1  2  
+Queue["a", "b", "c"]
+dequeued a
+Queue["b", "c"]
+error: pop from empty stack
+(a[b]{c})  balanced: true
+(]         balanced: false
+((         balanced: false
+           balanced: true
+BFS from A: ["A", "B", "C", "D", "E", "F"]

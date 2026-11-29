@@ -1,0 +1,7 @@
+Vec(4, 7) Vec(2, 3) Vec(3, 6) Vec(6, 10) Vec(-1, -2)
+true false true false
+Vec(4, 7)
+Vec(5, 8)
+Vec(3, 6)
+12 3 5
+a is Vec(1, 2) Vec(3, 5)

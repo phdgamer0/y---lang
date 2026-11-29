@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Tests of `#mode=strict` (stage S1 of docs/strict-mode-design.md).
+# Tests of `#mode=strict` (stages S1 and S2 of docs/strict-mode-design.md).
 #  ok_*.ymm   accepted: output equals <name>.expected; the same output with the pragma line stripped; the
 #             compiled .ymc and .yb give it too, and a strict file's .yb remembers the mode
 #  bad_*.ymm  refused: `ymm f`, `ymm -c f`, `ymm --emit-cpp f` and `ymm -t f` print the same diagnostics and
 #             exit with the same status, equal to <name>.expected. A first line with "~ vm-only" marks a
 #             program whose error is only found when it runs (an import of a bad module): -c and --emit-cpp must accept it.
 #  mod_*.ymm  helper modules
+#  types_*.ymm   `ymm --dump-types` prints exactly <name>.types
+#  ported/*.ymm  real example programs rewritten in strict form: output equals <name>.expected (the original's output),
+#             also without the pragma and as .ymc
+#  scripts/strict_soundness.py runs over all ok_ and ported programs (the static type of every one-line `let` equals typeof at run time)
 # Native build of the ok_ programs: scripts/transpile_check.py on this folder (tests/run.sh does not repeat it).
 #
 # usage: tests/strict/run.sh [path/to/ymm] [--update]   (--update rewrites the .expected files)
@@ -93,10 +97,46 @@ for f in ok_*.ymm bad_*.ymm; do
 		;;
 	esac
 done
+for t in types_*.ymm; do
+	n="${t%.ymm}"
+	if [ $update = 1 ]; then "$ymm" --dump-types "$t" > "$here/$n.types" 2>&1; continue; fi
+	if [ "$("$ymm" --dump-types "$t" 2>&1)" != "$(cat "$here/$n.types")" ]; then
+		echo "FAIL $n: type dump differs from $n.types"
+		diff <("$ymm" --dump-types "$t" 2>&1) "$here/$n.types" | head -10
+		fail=$((fail + 1))
+	else pass=$((pass + 1)); fi
+done
 [ $update = 1 ] && { echo "updated the expected output of tests/strict"; exit 0; }
 
+# real programs in strict form
+mkdir -p "$work/ported"
+cp "$here"/ported/*.ymm "$here"/ported/*.expected "$work/ported/"
+for f in "$work"/ported/*.ymm; do
+	n="$(basename "$f" .ymm)"
+	cd "$work/ported"
+	got="$($to "$ymm" "$n.ymm" </dev/null 2>&1 | grep -v '^Program finished' | norm)"
+	if [ "$got" != "$(norm < "$n.expected")" ]; then
+		echo "FAIL ported/$n: output differs from $n.expected"
+		diff <(printf '%s\n' "$got") <(norm < "$n.expected") | head -10
+		fail=$((fail + 1)); continue
+	fi
+	sed -E 's/^#mode *=.*$//' "$n.ymm" > "plain_$n.ymm"
+	plain="$($to "$ymm" "plain_$n.ymm" </dev/null 2>&1 | grep -v '^Program finished' | norm)"
+	if [ "$plain" != "$got" ]; then echo "FAIL ported/$n: output differs without the pragma line"; fail=$((fail + 1)); continue; fi
+	"$ymm" -c "$n.ymm" >/dev/null 2>&1 && compiled="$($to "$ymm" "$n.ymc" </dev/null 2>&1 | grep -v '^Program finished' | norm)"
+	if [ "${compiled:-}" != "$got" ]; then echo "FAIL ported/$n: the .ymc output differs"; fail=$((fail + 1)); continue; fi
+	pass=$((pass + 1))
+done
+cd "$work/src"
+
+# the checker's types against the VM's typeof, on every accepted program
+if command -v python3 >/dev/null; then
+	if python3 "$here/../../scripts/strict_soundness.py" --ymm "$ymm" "$here"/ok_*.ymm "$here"/ported/*.ymm 2>&1 | tail -3 | grep -q ' 0 unsound'; then pass=$((pass + 1)); else bad "soundness spot-check (scripts/strict_soundness.py)"; fi
+fi
+
+
 # ymm explain: every code
-for code in S0001 S0002 S0003 S0004 S0005 S0006 S0007 S0008 S0009 S0010 S0011 S0012 S0013 S0014 S0015 S0016; do
+for code in S0001 S0002 S0003 S0004 S0005 S0006 S0007 S0008 S0009 S0010 S0011 S0012 S0013 S0014 S0015 S0016 S0017 S0018 S0019 S0020 S0021 S0022 S0023 S0024 S0025 S0026 S0027 S0028 S0029 S0030 S0031 S0032 S0033 S0034; do
 	if ! $to "$ymm" explain $code </dev/null 2>&1 | grep -q "^$code: " || [ "$($to "$ymm" explain $code | wc -l)" -lt 6 ]; then bad "explain $code"; else pass=$((pass + 1)); fi
 done
 $to "$ymm" explain untyped-declaration 2>&1 | grep -q '^S0001: untyped-declaration' && pass=$((pass + 1)) || bad "explain by name"

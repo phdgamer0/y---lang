@@ -1,0 +1,37 @@
+error[S0017 type-mismatch]: cannot initialise 'n': found float, expected int
+ --> bad_type_assign.Y:3:17
+  |
+3 |    let n: int = 2.5
+  |                 ^ float
+  = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
+ --> bad_type_assign.Y:4:17
+  |
+4 |    let s: str = 5
+  |                 ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'flag': found int, expected bool
+ --> bad_type_assign.Y:6:21
+  |
+6 |    let flag: bool = 1
+  |                     ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot assign to 'n': found str, expected int
+ --> bad_type_assign.Y:7:8
+  |
+7 |    n = "text"
+  |        ^^^^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot assign to 'ok': found str, expected float
+ --> bad_type_assign.Y:8:9
+  |
+8 |    ok = "x"
+  |         ^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_type_assign.Y (5 errors)
+rc=1

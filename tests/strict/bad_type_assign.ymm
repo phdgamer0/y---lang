@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let n: int = 2.5
+   let s: str = 5
+   let ok: float = 3
+   let flag: bool = 1
+   n = "text"
+   ok = "x"
+   println(n, s, ok, flag)
+}

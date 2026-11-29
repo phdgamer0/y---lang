@@ -1,0 +1,1059 @@
+// Stage S2 of `#mode=strict`: interned static types, assignability, and the built-in signature tables.
+// The tables are text, one row per signature, parsed once. The method names are checked against the VM's own method
+// tables by tests/strict/run.sh (ymm --dump-methods) so a method added to the VM without a row shows up as "uncovered".
+#include "ylang/strict_sigs.hpp"
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <set>
+#include <sstream>
+
+bool (*gStrictDescends)(const std::string &, const std::string &) = nullptr;
+TypeP (*gStrictClassIter)(const std::string &) = nullptr;
+
+// ------------------------------------------------------------------ interning
+static std::map<std::string, std::unique_ptr<SType>> &pool() {
+	static std::map<std::string, std::unique_ptr<SType>> p;
+	return p;
+}
+static TypeP intern(SType t) {
+	std::string key = std::to_string((int)t.k) + "|" + t.name + "|" + (t.flex ? "f" : "") + "|";
+	for (TypeP a : t.args)
+		key += std::to_string((size_t)a) + ",";
+	key += "|" + std::to_string((size_t)t.ret);
+	auto &p = pool();
+	auto it = p.find(key);
+	if (it != p.end())
+		return it->second.get();
+	auto up = std::make_unique<SType>(std::move(t));
+	TypeP r = up.get();
+	p[key] = std::move(up);
+	return r;
+}
+static TypeP simple(TK k, const char *name = "") {
+	SType t;
+	t.k = k;
+	t.name = name;
+	return intern(t);
+}
+TypeP tInvalid() { static TypeP t = simple(TK::Invalid); return t; }
+TypeP tInt() { static TypeP t = simple(TK::Int); return t; }
+TypeP tFloat() { static TypeP t = simple(TK::Float); return t; }
+TypeP tBool() { static TypeP t = simple(TK::Bool); return t; }
+TypeP tStr() { static TypeP t = simple(TK::Str); return t; }
+TypeP tBigInt() { static TypeP t = simple(TK::BigInt); return t; }
+TypeP tNone() { static TypeP t = simple(TK::None); return t; }
+TypeP tRange() { static TypeP t = simple(TK::Range); return t; }
+TypeP tAny(const std::string &name) {
+	SType t;
+	t.k = TK::Any;
+	t.name = name;
+	return intern(t);
+}
+static TypeP cont(TK k, std::vector<TypeP> a) {
+	SType t;
+	t.k = k;
+	t.args = std::move(a);
+	for (TypeP x : t.args)
+		if (x->k == TK::Invalid)
+			return tInvalid();
+	return intern(t);
+}
+TypeP tList(TypeP e) { return cont(TK::List, {e}); }
+TypeP tSet(TypeP e) { return cont(TK::Set, {e}); }
+TypeP tVector(TypeP e) { return cont(TK::Vector, {e}); }
+TypeP tDict(TypeP k, TypeP v) { return cont(TK::Dict, {k, v}); }
+TypeP tTuple(const std::vector<TypeP> &e) { return cont(TK::Tuple, e); }
+TypeP tClass(const std::string &n) {
+	SType t;
+	t.k = TK::Class;
+	t.name = n;
+	return intern(t);
+}
+TypeP tClassObj(const std::string &n) {
+	SType t;
+	t.k = TK::ClassObj;
+	t.name = n;
+	return intern(t);
+}
+TypeP tModule(const std::string &n) {
+	SType t;
+	t.k = TK::Module;
+	t.name = n;
+	return intern(t);
+}
+TypeP tFunc(const std::vector<TypeP> &params, TypeP ret) {
+	SType t;
+	t.k = TK::Func;
+	t.args = params;
+	t.ret = ret;
+	for (TypeP x : params)
+		if (x->k == TK::Invalid)
+			return tInvalid();
+	if (ret->k == TK::Invalid)
+		return tInvalid();
+	return intern(t);
+}
+static std::string sortKey(TypeP t) { return t->k == TK::None ? "\x7f" : std::to_string((int)t->k) + t->str(); }
+TypeP tUnion(const std::vector<TypeP> &alts, bool flex) {
+	std::vector<TypeP> flat;
+	for (TypeP a : alts) {
+		if (a->k == TK::Invalid)
+			return tInvalid();
+		if (a->k == TK::Union)
+			for (TypeP b : a->args)
+				flat.push_back(b);
+		else
+			flat.push_back(a);
+	}
+	std::sort(flat.begin(), flat.end(), [](TypeP x, TypeP y) { return sortKey(x) < sortKey(y); });
+	flat.erase(std::unique(flat.begin(), flat.end()), flat.end());
+	if (flat.size() == 1)
+		return flat[0];
+	SType t;
+	t.k = TK::Union;
+	t.args = flat;
+	t.flex = flex;
+	return intern(t);
+}
+TypeP tOptional(TypeP t) { return t->k == TK::Invalid ? t : tUnion({t, tNone()}); }
+TypeP tWithoutNone(TypeP t) {
+	if (t->k != TK::Union)
+		return t;
+	std::vector<TypeP> r;
+	for (TypeP a : t->args)
+		if (a->k != TK::None)
+			r.push_back(a);
+	return r.empty() ? tInvalid() : tUnion(r, t->flex);
+}
+bool SType::hasNone() const {
+	if (k == TK::None)
+		return true;
+	if (k == TK::Union)
+		for (TypeP a : args)
+			if (a->k == TK::None)
+				return true;
+	return false;
+}
+std::string SType::str() const {
+	auto list = [&](const char *open) {
+		std::string s = open;
+		for (size_t i = 0; i < args.size(); i++)
+			s += (i ? ", " : "") + args[i]->str();
+		return s + "]";
+	};
+	switch (k) {
+	case TK::Invalid: return "<error>";
+	case TK::Int: return "int";
+	case TK::Float: return "float";
+	case TK::Bool: return "bool";
+	case TK::Str: return "str";
+	case TK::BigInt: return "bigint";
+	case TK::None: return "None";
+	case TK::Range: return "range";
+	case TK::List: return list("list[");
+	case TK::Set: return list("set[");
+	case TK::Vector: return list("vector[");
+	case TK::Dict: return list("dict[");
+	case TK::Tuple: return list("tuple[");
+	case TK::Class: return name;
+	case TK::ClassObj: return "class " + name;
+	case TK::Module: return "module " + name;
+	case TK::Any: {
+		std::string s = name.empty() ? "any" : name;
+		return args.empty() ? s : s + list("[");
+	}
+	case TK::Union: {
+		std::string s;
+		for (size_t i = 0; i < args.size(); i++)
+			s += (i ? " | " : "") + args[i]->str();
+		return s;
+	}
+	case TK::Func: {
+		std::string s = "function[(";
+		for (size_t i = 0; i < args.size(); i++)
+			s += (i ? ", " : "") + args[i]->str();
+		return s + ") -> " + ret->str() + "]";
+	}
+	}
+	return "?";
+}
+
+// ------------------------------------------------------------------ relations
+static bool classAssignable(const std::string &from, const std::string &to) {
+	if (from == to)
+		return true;
+	return gStrictDescends && gStrictDescends(from, to);
+}
+bool strictAssignable(TypeP from, TypeP to) {
+	if (from == to || from->k == TK::Invalid || to->k == TK::Invalid)
+		return true;
+	if (to->k == TK::Any)
+		return true;
+	if (to->k == TK::Union) {
+		if (from->k == TK::Union) {
+			if (from->flex)
+				for (TypeP a : to->args)
+					if (a->k == TK::Int || a->k == TK::Float)
+						return true;
+			for (TypeP a : from->args)
+				if (!strictAssignable(a, to))
+					return false;
+			return true;
+		}
+		for (TypeP a : to->args)
+			if (strictAssignable(from, a))
+				return true;
+		return false;
+	}
+	if (from->k == TK::Union) {
+		if (from->flex && (to->k == TK::Int || to->k == TK::Float))
+			return true;
+		for (TypeP a : from->args)
+			if (!strictAssignable(a, to))
+				return false;
+		return true;
+	}
+	if (from->k == TK::Int && (to->k == TK::Float || to->k == TK::BigInt))
+		return true;
+	if (from->k == TK::Class && to->k == TK::Class)
+		return classAssignable(from->name, to->name);
+	return false;
+}
+TypeP strictJoin(TypeP a, TypeP b) {
+	if (a == b)
+		return a;
+	if (a->k == TK::Invalid)
+		return b;
+	if (b->k == TK::Invalid)
+		return a;
+	if (strictAssignable(a, b) && a->k != TK::Int)
+		return b;
+	if (strictAssignable(b, a) && b->k != TK::Int)
+		return a;
+	return nullptr;
+}
+TypeP strictIterElem(TypeP c) {
+	switch (c->k) {
+	case TK::List:
+	case TK::Set:
+	case TK::Vector:
+		return c->args[0];
+	case TK::Dict:
+		return c->args[0];
+	case TK::Range:
+		return tInt();
+	case TK::Str:
+		return tStr();
+	case TK::Tuple: {
+		if (c->args.empty())
+			return tInvalid();
+		TypeP r = c->args[0];
+		bool same = true;
+		for (TypeP a : c->args)
+			same &= a == r;
+		return same ? r : tUnion(c->args);
+	}
+	case TK::Class:
+		return gStrictClassIter ? gStrictClassIter(c->name) : nullptr;
+	default:
+		return nullptr;
+	}
+}
+
+// ------------------------------------------------------------------ patterns
+bool strictUnify(TypeP p, TypeP a, Bindings &b) {
+	if (a->k == TK::Invalid || p->k == TK::Invalid)
+		return true;
+	if (p->k == TK::Any) {
+		const std::string &n = p->name;
+		if (n.empty())
+			return true;
+		if (n == "num")
+			return a->isNum();
+		if (n == "sized")
+			return a->k == TK::List || a->k == TK::Set || a->k == TK::Dict || a->k == TK::Tuple || a->k == TK::Str || a->k == TK::Range || a->k == TK::Vector;
+		if (n == "iter" || n == "seq") {
+			if (n == "seq" && a->k != TK::List && a->k != TK::Tuple)
+				return false;
+			TypeP e = strictIterElem(a);
+			if (!e)
+				return false;
+			return strictUnify(p->args[0], e, b);
+		}
+		if (n == "self") { // a parameter of the receiver's own type (`clamp`): the caller stored it under "$self"
+			auto self = b.v.find("$self");
+			return self == b.v.end() || strictAssignable(a, self->second);
+		}
+		// a type variable
+		auto it = b.v.find(n);
+		if (it == b.v.end()) {
+			b.v[n] = a;
+			return true;
+		}
+		if (it->second == a || strictAssignable(a, it->second))
+			return true;
+		if (strictAssignable(it->second, a)) {
+			it->second = a;
+			return true;
+		}
+		return false;
+	}
+	if (p->k == TK::Union) {
+		for (TypeP alt : p->args) {
+			Bindings copy = b;
+			if (strictUnify(alt, a, copy)) {
+				b = copy;
+				return true;
+			}
+		}
+		return false;
+	}
+	switch (p->k) {
+	case TK::List:
+	case TK::Set:
+	case TK::Vector:
+	case TK::Dict:
+	case TK::Tuple:
+		if (a->k != p->k || a->args.size() != p->args.size())
+			return false;
+		for (size_t i = 0; i < p->args.size(); i++)
+			if (!strictUnify(p->args[i], a->args[i], b))
+				return false;
+		return true;
+	case TK::Func:
+		if (a->k != TK::Func || a->args.size() != p->args.size())
+			return false;
+		for (size_t i = 0; i < p->args.size(); i++)
+			if (!strictUnify(p->args[i], a->args[i], b))
+				return false;
+		return strictUnify(p->ret, a->ret, b);
+	default:
+		return strictAssignable(a, p);
+	}
+}
+TypeP strictSubst(TypeP p, const Bindings &b, TypeP self) {
+	switch (p->k) {
+	case TK::Any: {
+		if (p->name == "self")
+			return self;
+		auto it = b.v.find(p->name);
+		return it == b.v.end() ? tInvalid() : it->second;
+	}
+	case TK::List: return tList(strictSubst(p->args[0], b, self));
+	case TK::Set: return tSet(strictSubst(p->args[0], b, self));
+	case TK::Vector: return tVector(strictSubst(p->args[0], b, self));
+	case TK::Dict: return tDict(strictSubst(p->args[0], b, self), strictSubst(p->args[1], b, self));
+	case TK::Tuple: {
+		std::vector<TypeP> e;
+		for (TypeP x : p->args)
+			e.push_back(strictSubst(x, b, self));
+		return tTuple(e);
+	}
+	case TK::Union: {
+		std::vector<TypeP> e;
+		for (TypeP x : p->args)
+			e.push_back(strictSubst(x, b, self));
+		return tUnion(e);
+	}
+	case TK::Func: {
+		std::vector<TypeP> e;
+		for (TypeP x : p->args)
+			e.push_back(strictSubst(x, b, self));
+		return tFunc(e, strictSubst(p->ret, b, self));
+	}
+	default:
+		return p;
+	}
+}
+
+// ------------------------------------------------------------------ the tables
+// Row grammar:  [!]scope.name(param, ...) -> result      `!` mutates the receiver; `T?` optional; `*T` repeats
+// scope: empty = global function, `@Mod` = module function, otherwise a receiver pattern.
+// `seq[T]` is a list or a tuple. Types: int float bool str bigint None range any num sized iter[T] seq[T] self
+// list[T] set[T] dict[K,V] tuple[A,B] function[(A) -> R] and unions `A | B`; T K V U W are variables.
+static const char *kRows = R"ROWS(
+# ---- global functions
+.println(*any) -> None
+.print(*any) -> None
+.length(sized) -> int
+.input() -> str
+.input(any) -> str
+.int() -> int
+.int(any) -> int
+.float(any) -> float
+.bool(any) -> bool
+.bigint(any) -> bigint
+.string(any) -> str
+.list(iter[T]) -> list[T]
+.set(iter[T]) -> set[T]
+.typeof(any) -> str
+.isConst(any) -> bool
+.isLocked(any) -> bool
+.repr(any) -> str
+.exit() -> None
+.exit(int) -> None
+.range(num) -> range
+.range(num, num) -> range
+.range(num, num, num) -> range
+.max(int, int, int?) -> int
+.max(float, float, float?) -> float
+.max(str, str) -> str
+.max(iter[int]) -> int
+.max(iter[float]) -> float
+.max(iter[str]) -> str
+.min(int, int, int?) -> int
+.min(float, float, float?) -> float
+.min(str, str) -> str
+.min(iter[int]) -> int
+.min(iter[float]) -> float
+.min(iter[str]) -> str
+.sum(iter[int]) -> int
+.sum(iter[float]) -> float
+.abs(int) -> int
+.abs(float) -> float
+.abs(bigint) -> bigint
+.round(num) -> int
+.round(float, int) -> int | float
+.round(int, int) -> int | float
+.chr(int) -> str
+.ord(str) -> int
+.divmod(int, int) -> tuple[int, int]
+.divmod(num, num) -> tuple[int, float]
+.clamp(int, int, int) -> int
+.clamp(float, float, float) -> float
+.sorted(iter[T]) -> list[T]
+.sorted(iter[T], bool) -> list[T]
+.reversed(iter[T]) -> list[T]
+.enumerate(iter[T]) -> list[tuple[int, T]]
+.enumerate(iter[T], int) -> list[tuple[int, T]]
+.any(iter[T]) -> bool
+.all(iter[T]) -> bool
+.zip(iter[A], iter[B]) -> list[tuple[A, B]]
+.zip(iter[A], iter[B], iter[C]) -> list[tuple[A, B, C]]
+.swap(T, T) -> None
+.__format__(any, str) -> str
+
+# ---- sequences (list and tuple)
+list[T].get(int) -> T | None
+list[T].get(int, T) -> T
+seq[T].count(T) -> int
+seq[T].index(T) -> int
+seq[T].sum() -> T
+seq[T].min() -> T
+seq[T].max() -> T
+seq[T].average() -> float
+seq[T].median() -> T | float
+seq[T].mode() -> T
+seq[T].stddev() -> float
+seq[T].variance() -> float
+seq[T].product() -> T
+seq[T].minmax() -> tuple[T, T]
+seq[T].join() -> str
+seq[T].join(str) -> str
+seq[T].first() -> T
+seq[T].last() -> T
+seq[T].is_empty() -> bool
+seq[T].is_sorted() -> bool
+seq[T].contains(T) -> bool
+seq[T].contains_all(iter[T]) -> bool
+seq[T].contains_any(iter[T]) -> bool
+seq[T].starts_with(iter[T]) -> bool
+seq[T].ends_with(iter[T]) -> bool
+seq[T].all() -> bool
+seq[T].any() -> bool
+seq[T].none() -> bool
+seq[T].all(function[(T) -> bool]) -> bool
+seq[T].any(function[(T) -> bool]) -> bool
+seq[T].none(function[(T) -> bool]) -> bool
+seq[T].All_Of(function[(T) -> bool]) -> bool
+seq[T].Any_Of(function[(T) -> bool]) -> bool
+seq[T].None_Of(function[(T) -> bool]) -> bool
+seq[T].One_Of(function[(T) -> bool]) -> bool
+seq[T].binary_search(T) -> int
+seq[T].find(function[(T) -> bool]) -> T | None
+seq[T].find_index(function[(T) -> bool]) -> int
+seq[T].find_last(function[(T) -> bool]) -> int
+seq[T].index_of_all(T) -> list[int]
+seq[T].max_by(function[(T) -> U]) -> T
+seq[T].min_by(function[(T) -> U]) -> T
+seq[T].sum_by(function[(T) -> U]) -> U
+seq[T].count_by(function[(T) -> U]) -> dict[U, int]
+seq[T].group_by(function[(T) -> U]) -> dict[U, list[T]]
+seq[T].fold(U, function[(U, T) -> U]) -> U
+seq[T].reduce(function[(T, T) -> T]) -> T
+seq[T].reduce(U, function[(U, T) -> U]) -> U
+seq[T].each(function[(T) -> None]) -> list[T]
+seq[T].partition(function[(T) -> bool]) -> list[list[T]]
+seq[T].to_list() -> list[T]
+seq[T].to_set() -> set[T]
+seq[tuple[K, V]].to_dict() -> dict[K, V]
+seq[T].chunk(int) -> list[list[T]]
+seq[T].copy() -> self
+seq[list[U]].transpose() -> list[list[U]]
+# ---- list only (the length of a tuple is part of its type, so these have no tuple row)
+list[T].enumerate() -> list[tuple[int, T]]
+list[T].pairs() -> list[tuple[T, T]]
+list[T].windows(int) -> list[list[T]]
+list[T].sample(int) -> list[T]
+list[T].cumsum() -> list[T]
+list[T].diff() -> list[T]
+list[T].zip(iter[U]) -> list[tuple[T, U]]
+list[list[U]].flatten() -> list[U]
+list[T].flatten() -> list[T]
+list[T].sorted() -> list[T]
+list[T].sorted(bool) -> list[T]
+list[T].sorted_by(function[(T) -> U]) -> list[T]
+list[T].reversed() -> list[T]
+list[T].map(function[(T) -> U]) -> list[U]
+list[T].flat_map(function[(T) -> list[U]]) -> list[U]
+list[T].select(function[(T) -> bool]) -> list[T]
+list[T].reject(function[(T) -> bool]) -> list[T]
+list[T].filter(function[(T) -> bool]) -> list[T]
+list[T].take(int) -> list[T]
+list[T].drop(int) -> list[T]
+list[T].take_while(function[(T) -> bool]) -> list[T]
+list[T].drop_while(function[(T) -> bool]) -> list[T]
+list[T].compact() -> list[T]
+!list[T].insert(int, T) -> self
+!list[T].remove(T) -> self
+!list[T].clear() -> self
+!list[T].extend(iter[T]) -> self
+!list[T].shuffle() -> self
+!list[T].rotate(int) -> self
+!list[T].unique() -> self
+!list[T].fill(T) -> self
+!list[T].reverse() -> self
+!list[T].reverse(bool) -> self
+!list[T].append(T) -> self
+!list[T].sort() -> self
+!list[T].sort(bool) -> self
+!list[T].sort_by(function[(T) -> U]) -> self
+!list[T].dedup() -> self
+!list[T].insert_sorted(T) -> self
+!list[T].interleave(iter[T]) -> self
+!list[T].intersperse(T) -> self
+!list[T].remove_all(T) -> self
+!list[T].remove_if(function[(T) -> bool]) -> self
+!list[T].repeat(int) -> self
+!list[T].retain(function[(T) -> bool]) -> self
+!list[T].swap(int, int) -> self
+!list[T].resize(int) -> self
+!list[T].reserve(int) -> self
+!list[T].pop() -> T
+!list[T].pop(int) -> T
+!list[T].MaxHeapify() -> self
+!list[T].MinHeapify() -> self
+!list[T].MaxHeapPop() -> T
+!list[T].MinHeapPop() -> T
+!list[T].MaxHeapPush(T) -> self
+!list[T].MinHeapPush(T) -> self
+
+# ---- strings
+str.capitalize(bool?) -> str
+str.casefold(bool?) -> str
+str.lower(bool?) -> str
+str.upper(bool?) -> str
+str.swapcase() -> str
+str.title() -> str
+str.reverse(bool?) -> str
+str.sort(bool?) -> str
+str.camel_case() -> str
+str.snake_case() -> str
+str.kebab_case() -> str
+str.slug() -> str
+str.squeeze() -> str
+str.dedent() -> str
+str.escape() -> str
+str.unescape() -> str
+str.trim(str?) -> str
+str.trim_left(str?) -> str
+str.trim_right(str?) -> str
+str.strip(str?) -> str
+str.lstrip(str?) -> str
+str.rstrip(str?) -> str
+str.center(int, str?) -> str
+str.ljust(int, str?) -> str
+str.rjust(int, str?) -> str
+str.pad_left(int, str?) -> str
+str.pad_right(int, str?) -> str
+str.zfill(int) -> str
+str.replace(str, str) -> str
+str.replace_first(str, str) -> str
+str.replace_last(str, str) -> str
+str.remove(str) -> str
+str.remove_prefix(str) -> str
+str.remove_suffix(str) -> str
+str.insert(int, str) -> str
+str.append(str) -> str
+str.indent(int) -> str
+str.wrap(int) -> str
+str.truncate(int) -> str
+str.repeat(int) -> str
+str.reserve(int) -> str
+str.resize(int) -> str
+str.count(str) -> int
+str.count(str, int, int) -> int
+str.index(str) -> int
+str.find(str) -> int
+str.rfind(str) -> int
+str.endswith(str) -> bool
+str.startswith(str) -> bool
+str.starts_with(str) -> bool
+str.ends_with(str) -> bool
+str.contains(str) -> bool
+str.isalnum() -> bool
+str.isalpha() -> bool
+str.isdecimal() -> bool
+str.islower() -> bool
+str.isupper() -> bool
+str.isdigit() -> bool
+str.isnumeric() -> bool
+str.isspace() -> bool
+str.is_alnum() -> bool
+str.is_alpha() -> bool
+str.is_digit() -> bool
+str.is_lower() -> bool
+str.is_numeric() -> bool
+str.is_palindrome() -> bool
+str.is_space() -> bool
+str.is_upper() -> bool
+str.chars() -> list[str]
+str.split() -> list[str]
+str.split(str) -> list[str]
+str.words() -> list[str]
+str.lines() -> list[str]
+str.bytes() -> list[int]
+str.char_codes() -> list[int]
+str.partition(str) -> tuple[str, str, str]
+str.rpartition(str) -> tuple[str, str, str]
+str.split_at(int) -> tuple[str, str]
+str.after(str) -> str
+str.before(str) -> str
+str.between(str, str) -> str
+str.common_prefix(str) -> str
+str.levenshtein(str) -> int
+str.to_int() -> int
+str.to_int(int) -> int
+str.to_float() -> float
+str.All_Of(function[(str) -> bool]) -> bool
+str.Any_Of(function[(str) -> bool]) -> bool
+str.None_Of(function[(str) -> bool]) -> bool
+str.One_Of(function[(str) -> bool]) -> bool
+str.select(function[(str) -> bool]) -> str
+str.reject(function[(str) -> bool]) -> str
+str.map(function[(str) -> str]) -> str
+
+# ---- dict
+dict[K, V].get(K) -> V | None
+dict[K, V].get(K, V) -> V
+dict[K, V].get_default(K, V) -> V
+!dict[K, V].clear() -> self
+!dict[K, V].update(dict[K, V]) -> self
+!dict[K, V].pop(K) -> V
+!dict[K, V].merge(dict[K, V]) -> self
+!dict[K, V].get_or_insert(K, V) -> V
+dict[K, V].keys() -> list[K]
+dict[K, V].values() -> list[V]
+dict[K, V].items() -> list[tuple[K, V]]
+dict[K, V].copy() -> self
+dict[K, V].count(function[(K, V) -> bool]) -> int
+dict[K, V].all(function[(K, V) -> bool]) -> bool
+dict[K, V].any(function[(K, V) -> bool]) -> bool
+dict[K, V].filter_keys(function[(K) -> bool]) -> dict[K, V]
+dict[K, V].filter_values(function[(V) -> bool]) -> dict[K, V]
+dict[K, V].find_key(V) -> K | None
+dict[K, V].has_key(K) -> bool
+dict[K, V].has_value(V) -> bool
+dict[K, V].invert() -> dict[V, K]
+dict[K, V].is_empty() -> bool
+dict[K, V].key_of_max() -> K
+dict[K, V].key_of_min() -> K
+dict[K, V].map_keys(function[(K) -> U]) -> dict[U, V]
+dict[K, V].map_values(function[(V) -> U]) -> dict[K, U]
+dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> dict[K, V]
+dict[K, V].sorted_by_value() -> list[tuple[K, V]]
+dict[K, V].sorted_keys() -> list[K]
+dict[K, V].to_list() -> list[tuple[K, V]]
+
+# ---- set
+!set[T].add(T) -> self
+!set[T].remove(T) -> self
+!set[T].discard(T) -> self
+!set[T].pop() -> T
+!set[T].clear() -> self
+!set[T].add_all(iter[T]) -> self
+!set[T].remove_all(iter[T]) -> self
+set[T].union(set[T]) -> set[T]
+set[T].intersection(set[T]) -> set[T]
+set[T].difference(set[T]) -> set[T]
+set[T].symmetric_difference(set[T]) -> set[T]
+set[T].issubset(set[T]) -> bool
+set[T].issuperset(set[T]) -> bool
+set[T].isdisjoint(set[T]) -> bool
+set[T].is_subset(set[T]) -> bool
+set[T].is_superset(set[T]) -> bool
+set[T].is_disjoint(set[T]) -> bool
+set[T].join(str) -> str
+set[T].all() -> bool
+set[T].any() -> bool
+set[T].copy() -> self
+set[T].filter(function[(T) -> bool]) -> set[T]
+set[T].is_empty() -> bool
+set[T].max() -> T
+set[T].min() -> T
+set[T].sum() -> T
+set[T].to_list() -> list[T]
+
+# ---- numbers
+num.abs() -> self
+num.bit_count() -> int
+num.bit_length() -> int
+num.ceil() -> int
+num.floor() -> int
+num.trunc() -> int
+float.round() -> int
+float.round(int) -> float
+int.round() -> int
+int.round(int) -> int
+bigint.round() -> bigint
+num.clamp(self, self) -> self
+num.degrees() -> float
+num.radians() -> float
+num.digit_sum() -> int
+num.digits() -> list[int]
+int.divmod(int) -> tuple[int, int]
+num.factorial() -> int
+num.gcd(int) -> int
+num.lcm(int) -> int
+num.is_between(num, num) -> bool
+num.is_even() -> bool
+num.is_odd() -> bool
+num.is_prime() -> bool
+num.is_integer() -> bool
+num.is_inf() -> bool
+num.is_nan() -> bool
+num.lerp(num, num) -> float
+num.percent_of(num) -> float
+int.pow(int) -> int
+float.pow(num) -> float
+num.sign() -> int
+num.sqrt() -> float
+int.times(function[(int) -> None]) -> int
+num.to_base(int) -> str
+num.to_binary() -> str
+num.to_hex() -> str
+num.to_octal() -> str
+num.to_string() -> str
+
+# ---- range
+range.min() -> int
+range.max() -> int
+range.step() -> int
+
+# ---- module Math (see strict_sigs.cpp for what is not covered)
+@Math.Abs(int) -> int
+@Math.Abs(float) -> float
+@Math.Floor(num) -> int
+@Math.Ceil(num) -> int
+@Math.Trunc(num) -> int
+@Math.Sqrt(num) -> float
+@Math.Cbrt(num) -> float
+@Math.Sgn(num) -> int
+@Math.Sign(num) -> int
+@Math.RadToDeg(num) -> float
+@Math.DegToRad(num) -> float
+@Math.MapRange(num, num, num, num, num) -> float
+@Math.Sin(num) -> float
+@Math.Cos(num) -> float
+@Math.Tan(num) -> float
+@Math.Sinh(num) -> float
+@Math.Cosh(num) -> float
+@Math.Tanh(num) -> float
+@Math.Arcsin(num) -> float
+@Math.Arccos(num) -> float
+@Math.Arctan(num) -> float
+@Math.Atan2(num, num) -> float
+@Math.Log(num) -> float
+@Math.Log2(num) -> float
+@Math.Log10(num) -> float
+@Math.Exp(num) -> float
+@Math.Hypot(num, num) -> float
+@Math.Lerp(num, num, num) -> float
+@Math.Gcd(int, int) -> int
+@Math.Lcm(int, int) -> int
+@Math.Factorial(int) -> int
+@Math.IsPrime(int) -> bool
+@Math.Fib(int) -> int
+@Math.Comb(int, int) -> int
+@Math.Perm(int, int) -> int
+@Math.Clamp(int, int, int) -> int
+@Math.Clamp(float, float, float) -> float
+@Math.Mean(iter[num]) -> float
+@Math.Median(iter[num]) -> float
+@Math.Variance(iter[num]) -> float
+@Math.StdDev(iter[num]) -> float
+@Math.Product(iter[int]) -> int
+@Math.Product(iter[float]) -> float
+@Math.ConvertToBase(str, int, int) -> str
+# ---- module Random
+@Random.RandFloat() -> float
+@Random.RandChoice(iter[T]) -> T
+@Random.Sample(iter[T], int) -> list[T]
+# ---- module Time
+@Time.Sleep(num) -> None
+@Time.Now() -> float
+@Time.Clock() -> float
+# ---- module Os
+@Os.Exists(str, str) -> bool
+@Os.IsDir(str) -> bool
+@Os.IsFile(str) -> bool
+@Os.FileSize(str) -> int
+@Os.Cwd() -> str
+@Os.ListNames(str) -> list[str]
+)ROWS";
+
+static const std::map<std::string, std::map<std::string, TypeP>> &moduleConstants() {
+	static const std::map<std::string, std::map<std::string, TypeP>> m = {
+		{"Math", {{"PI", tFloat()}, {"E", tFloat()}, {"PHI", tFloat()}, {"G", tFloat()}, {"G_EARTH", tFloat()}, {"EPSILON_0", tFloat()}, {"PLANCK_H", tFloat()}, {"TAU", tFloat()}, {"NAN", tFloat()}, {"INF", tFloat()}}},
+	};
+	return m;
+}
+const std::map<std::string, TypeP> &strictModuleConstants(const std::string &module) {
+	static const std::map<std::string, TypeP> none;
+	auto it = moduleConstants().find(module);
+	return it == moduleConstants().end() ? none : it->second;
+}
+bool strictKnownModule(const std::string &module) { return module == "Math" || module == "Random" || module == "Time" || module == "Os"; }
+
+TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args);
+namespace {
+struct RowParser {
+	const std::string &s;
+	size_t i = 0;
+	explicit RowParser(const std::string &t) : s(t) {}
+	void ws() {
+		while (i < s.size() && s[i] == ' ')
+			i++;
+	}
+	bool eat(const char *t) {
+		ws();
+		size_t n = strlen(t);
+		if (s.compare(i, n, t) == 0) {
+			i += n;
+			return true;
+		}
+		return false;
+	}
+	std::string ident() {
+		ws();
+		size_t b = i;
+		while (i < s.size() && (isalnum((unsigned char)s[i]) || s[i] == '_'))
+			i++;
+		return s.substr(b, i - b);
+	}
+	TypeP type() {
+		std::vector<TypeP> alts;
+		do
+			alts.push_back(atom());
+		while (eat("|"));
+		return alts.size() == 1 ? alts[0] : tUnion(alts);
+	}
+	TypeP atom() {
+		std::string n = ident();
+		auto args = [&]() {
+			std::vector<TypeP> a;
+			if (eat("[")) {
+				do
+					a.push_back(type());
+				while (eat(","));
+				eat("]");
+			}
+			return a;
+		};
+		if (n == "int") return tInt();
+		if (n == "float") return tFloat();
+		if (n == "bool") return tBool();
+		if (n == "str") return tStr();
+		if (n == "bigint") return tBigInt();
+		if (n == "None") return tNone();
+		if (n == "range") return tRange();
+		if (n == "any") return tAny("");
+		if (n == "num" || n == "sized" || n == "self") return tAny(n);
+		if (n == "T" || n == "K" || n == "V" || n == "U" || n == "W" || n == "A" || n == "B" || n == "C") return tAny(n);
+		if (n == "function") {
+			eat("[");
+			eat("(");
+			std::vector<TypeP> ps;
+			if (!eat(")")) {
+				do
+					ps.push_back(type());
+				while (eat(","));
+				eat(")");
+			}
+			eat("->");
+			TypeP r = type();
+			eat("]");
+			return tFunc(ps, r);
+		}
+		auto a = args();
+		if (n == "list") return tList(a[0]);
+		if (n == "set") return tSet(a[0]);
+		if (n == "vector") return tVector(a[0]);
+		if (n == "dict") return tDict(a[0], a[1]);
+		if (n == "tuple") return tTuple(a);
+		if (n == "iter" || n == "seq") {
+			return strictAnyWith(n, a);
+		}
+		return tInvalid();
+	}
+};
+} // namespace
+
+TypeP strictAnyWith(const std::string &name, const std::vector<TypeP> &args) {
+	SType t;
+	t.k = TK::Any;
+	t.name = name;
+	t.args = args;
+	return intern(t);
+}
+
+namespace {
+struct Tables {
+	std::vector<std::unique_ptr<SigRow>> rows;
+	std::map<std::string, std::map<std::string, std::vector<const SigRow *>>> byScope;
+	std::vector<const SigRow *> none;
+	Tables() {
+		std::istringstream in(kRows);
+		std::string line;
+		while (std::getline(in, line)) {
+			if (line.empty() || line[0] == '#')
+				continue;
+			parse(line);
+		}
+	}
+	void add(const std::string &key, const SigRow *r) { byScope[key][r->name].push_back(r); }
+	void parse(const std::string &line) {
+		auto r = std::make_unique<SigRow>();
+		r->text = line;
+		size_t p = 0;
+		if (line[0] == '!') {
+			r->mutating = true;
+			p = 1;
+		}
+		size_t open = line.find('(', p);
+		// the first '(' belonging to the row: scope never contains one except inside `function[(...)]`, which only appears after a name
+		size_t dot = std::string::npos;
+		int depth = 0;
+		for (size_t k = p; k < open; k++) {
+			if (line[k] == '[') depth++;
+			if (line[k] == ']') depth--;
+			if (line[k] == '.' && depth == 0) dot = k;
+		}
+		r->scope = line.substr(p, dot - p);
+		r->name = line.substr(dot + 1, open - dot - 1);
+		size_t arrow = line.rfind(" -> ");
+		// the matching ')' of the parameter list
+		int d = 0;
+		size_t close = open;
+		for (size_t k = open; k < line.size(); k++) {
+			if (line[k] == '(') d++;
+			if (line[k] == ')' && --d == 0) {
+				close = k;
+				break;
+			}
+		}
+		(void)arrow;
+		std::string params = line.substr(open + 1, close - open - 1);
+		RowParser pp(params);
+		pp.ws();
+		while (pp.i < params.size()) {
+			bool var = pp.eat("*");
+			TypeP t = pp.type();
+			bool opt = pp.eat("?");
+			r->params.push_back(t);
+			r->optional.push_back(opt);
+			r->variadic |= var;
+			if (!pp.eat(","))
+				break;
+		}
+		std::string res = line.substr(line.find("->", close) + 2);
+		RowParser rp(res);
+		r->ret = rp.type();
+		if (!r->scope.empty() && r->scope[0] != '@') {
+			RowParser sp(r->scope);
+			r->recv = sp.type();
+		}
+		r->needsNumeric = (r->scope.find("seq[T]") == 0 || r->scope.find("list[T]") == 0) && (r->name == "sum" || r->name == "average" || r->name == "median" || r->name == "stddev" || r->name == "variance" || r->name == "product" || r->name == "cumsum" || r->name == "diff");
+		const SigRow *raw = r.get();
+		rows.push_back(std::move(r));
+		const std::string &sc = raw->scope;
+		if (sc.empty()) add("", raw);
+		else if (sc[0] == '@') add(sc, raw);
+		else if (sc.compare(0, 3, "seq") == 0) { add("list", raw); add("tuple", raw); }
+		else if (sc.compare(0, 4, "list") == 0) add("list", raw);
+		else if (sc.compare(0, 5, "tuple") == 0) add("tuple", raw);
+		else if (sc == "str") add("str", raw);
+		else if (sc.compare(0, 4, "dict") == 0) add("dict", raw);
+		else if (sc.compare(0, 3, "set") == 0) add("set", raw);
+		else if (sc == "num" || sc == "int" || sc == "float" || sc == "bigint") add("num", raw);
+		else if (sc == "range") add("range", raw);
+	}
+};
+Tables &tables() {
+	static Tables t;
+	return t;
+}
+} // namespace
+
+const std::vector<const SigRow *> &strictRows(const std::string &scope, const std::string &name) {
+	auto &t = tables();
+	auto s = t.byScope.find(scope);
+	if (s == t.byScope.end())
+		return t.none;
+	auto n = s->second.find(name);
+	return n == s->second.end() ? t.none : n->second;
+}
+bool strictHasScope(const std::string &scope) { return tables().byScope.count(scope) != 0; }
+std::vector<std::string> strictRowNames(const std::string &scope) {
+	std::vector<std::string> r;
+	auto s = tables().byScope.find(scope);
+	if (s != tables().byScope.end())
+		for (auto &kv : s->second)
+			r.push_back(kv.first);
+	return r;
+}
+std::string strictScopeKey(TypeP t) {
+	switch (t->k) {
+	case TK::Str: return "str";
+	case TK::List: return "list";
+	case TK::Set: return "set";
+	case TK::Dict: return "dict";
+	case TK::Tuple: return "tuple";
+	case TK::Int:
+	case TK::Float:
+	case TK::BigInt: return "num";
+	case TK::Range: return "range";
+	case TK::Vector: return "vector";
+	default: return "";
+	}
+}
+
+std::vector<std::string> strictUncoveredMethods(const std::vector<std::string> &lines) {
+	std::vector<std::string> out;
+	for (auto &l : lines) {
+		size_t sp = l.find(' ');
+		std::string kind = l.substr(0, sp), name = l.substr(sp + 1);
+		std::string key = kind == "string" ? "str" : kind == "int" ? "num" : kind;
+		if (strictRows(key, name).empty())
+			out.push_back(l);
+	}
+	return out;
+}
+std::vector<std::string> strictMethodSignatureNames() {
+	std::vector<std::string> r;
+	for (const char *k : {"str", "list", "tuple", "set", "dict", "num", "range"})
+		for (auto &n : strictRowNames(k))
+			r.push_back(std::string(k) + " " + n);
+	return r;
+}

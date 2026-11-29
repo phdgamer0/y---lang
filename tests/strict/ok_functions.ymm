@@ -1,0 +1,75 @@
+#mode=strict
+~ functions: defaults, named arguments, *rest, **opts, omit, overloads, function values, narrowing, recursion
+define function greet(name: str, greeting: str = "hello", punct: str = "!") -> str: {
+   return f"{greeting}, {name}{punct}"
+}
+
+define function total(*nums: int) -> int: {
+   let t := 0
+   for n in nums do: { t += n }
+   return t
+}
+
+define function tag(label: str, **attrs: str) -> str: {
+   let parts: list[str] = []
+   for k, v in attrs do: { parts.append(f"{k}={v}") }
+   return label + ":" + parts.sorted().join(",")
+}
+
+define function describe(x: int) -> str: { return "int " + string(x) }
+define function describe(x: str) -> str: { return "str " + x }
+define function describe(x: float) -> str: { return "float " + string(x) }
+define function describe(x: list[int]) -> str: { return "list of " + string(length(x)) }
+
+define function apply(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function compose(_f: function[(int) -> int], _g: function[(int) -> int]) -> function[(int) -> int]: {
+   return define lambda function(x: int) -> int: { return x }
+}
+define function twice(x: int) -> int: { return x * 2 }
+
+define function fib(n: int) -> int: {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+
+define cached function slow_sq(n: int) -> int: { return n * n }
+
+define function first_word(s: str) -> str | None: {
+   let ws := s.words()
+   if length(ws) === 0: { return None }
+   return ws[0]
+}
+
+define function shout(s: str | None) -> str: {
+   if s is None: { return "nothing" }
+   return s.upper(false)
+}
+
+define function clamp_to(n: int | None, hi: int) -> int: {
+   if n is not None and n > hi: { return hi }
+   if n is None: { return 0 }
+   return n
+}
+
+define function counter(@n: int) -> None: { n += 1 }
+
+define function main() -> None: {
+   println(greet("ann"), greet("bob", "hi"), greet("cy", punct="?"), greet(punct="." , name="di"), greet("ed", omit, "~"))
+   println(total(), total(1), total(1, 2, 3), total(*[4, 5]))
+   println(tag("a"), tag("b", x="1", y="2"), tag("c", **{"z": "9"}))
+   println(describe(1), describe("a"), describe(2.5), describe([1, 2]))
+   println(apply(twice, 4), apply(define lambda function(n: int) -> int: { return n + 1 }, 4), fib(15), slow_sq(9), slow_sq(9))
+   let f: function[(int) -> int] = twice
+   let g := compose(f, twice)
+   println(f(5), g(5))
+   println(first_word("hello world"), first_word(""), shout(first_word("a b")), shout(None), clamp_to(5, 3), clamp_to(None, 3), clamp_to(2, 3))
+   let n := 0
+   counter(@n)
+   counter(@n)
+   println(n)
+   let w: str | None = first_word("zed")
+   if w is not None: { println(w.upper(false)) } else: { println("none") }
+   let opt: int | None = None
+   opt = 5
+   if opt is None: { println("none") } else: { println(opt + 1) }
+}

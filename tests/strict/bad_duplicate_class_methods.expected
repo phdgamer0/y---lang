@@ -1,0 +1,16 @@
+error[S0017 type-mismatch]: cannot call 'Ov.m': argument 1 ('a') is str but the parameter is int
+  --> bad_duplicate_class_methods.Y:11:13
+   |
+11 |    println(o.m("x"), o.m(1, 2))
+   |             ^
+   = help: the definition is m(a: int) -> int
+
+error[S0019 bad-call]: cannot call 'Ov.m': 'm' takes 1 argument, got more
+  --> bad_duplicate_class_methods.Y:11:23
+   |
+11 |    println(o.m("x"), o.m(1, 2))
+   |                       ^
+   = help: the definition is m(a: int) -> int
+
+error: could not compile bad_duplicate_class_methods.Y (2 errors)
+rc=1

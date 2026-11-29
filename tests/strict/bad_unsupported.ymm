@@ -1,0 +1,25 @@
+#mode=strict
+define class A: { #public: #protected: #private: }
+define class B: { #public: #protected: #private: }
+define class C: inherits A, B: { #public: #protected: #private: }
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #protected:
+   #private:
+}
+define class M: {
+   #public:
+      define function __construct__() -> object: { }
+      define function go() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define function paint(c: Color) -> None: { }
+define function main() -> None: {
+   let m := M()
+   let f := m.go
+   let t := (x for x in [1, 2])
+   println(f, t)
+}

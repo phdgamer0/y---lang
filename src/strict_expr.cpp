@@ -1,0 +1,1132 @@
+// Stage S2 of `#mode=strict`: the static type of every expression (operators, literals, indexing, fields).
+#include "strict_internal.hpp"
+#include <algorithm>
+#include <cmath>
+
+static const char *kindName(Expr *e) {
+	switch (e->type) {
+	case ExprType::NUMBER: return "number";
+	case ExprType::STRING: return "string";
+	case ExprType::VAR: return "name";
+	case ExprType::CALL: return "call";
+	case ExprType::METHOD_CALL: return "method-call";
+	case ExprType::BINARY: return "operator";
+	case ExprType::GET: return "field";
+	case ExprType::INDEX: return "index";
+	case ExprType::LIST: return "list";
+	case ExprType::DICT: return "dict";
+	case ExprType::SET: return "set";
+	case ExprType::TUPLE: return "tuple";
+	case ExprType::LAMBDA: return "lambda";
+	case ExprType::FSTRING: return "fstring";
+	case ExprType::COMPREHENSION: return "comprehension";
+	case ExprType::TERNARY: return "ternary";
+	case ExprType::RANGE: return "range";
+	case ExprType::BOOL: return "bool";
+	case ExprType::VECTOR: return "vector";
+	case ExprType::SLICE: return "slice";
+	case ExprType::OWNERSHIP: return "ownership";
+	case ExprType::INC_DEC: return "incdec";
+	default: return "expr";
+	}
+}
+
+Resolved *StrictTc::newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl, int ov, const std::string &sig) {
+	auto *r = new Resolved(); // lives as long as the AST (never freed: S3 reads it)
+	r->kind = k;
+	r->name = name;
+	r->owner = owner;
+	r->decl = decl;
+	r->overload = ov;
+	r->sig = sig;
+	return r;
+}
+
+TypeP StrictTc::expr(Expr *e, TypeP expected) {
+	if (!e)
+		return tInvalid();
+	TypeP t = exprInner(e, expected);
+	if (!t)
+		t = tInvalid();
+	e->sty = t;
+	if (dumping && !quiet && !curFn.empty() && e->type != ExprType::OMIT_MARKER_EXPR)
+		dumpExprs[curFn].push_back(std::to_string(e->line) + ":" + std::to_string(e->col) + " " + kindName(e) + " " + t->str());
+	return t;
+}
+
+// the value `e` (already typed) stored where `want` is declared
+TypeP StrictTc::checkAgainst(Expr *e, TypeP want, const std::string &what) {
+	TypeP got = e->sty ? e->sty : tInvalid();
+	if (strictAssignable(got, want))
+		return want;
+	mismatch(what, got, want, e);
+	return want;
+}
+
+bool StrictTc::orderable(TypeP a, TypeP b, std::string *why) {
+	if (a->k == TK::Invalid || b->k == TK::Invalid)
+		return true;
+	if (a->k == TK::Union || b->k == TK::Union) {
+		if (a->hasNone() || b->hasNone()) {
+			*why = "an operand may be None";
+			return false;
+		}
+		auto alts = [](TypeP t) { return t->k == TK::Union ? t->args : std::vector<TypeP>{t}; };
+		for (TypeP x : alts(a))
+			for (TypeP y : alts(b))
+				if (!orderable(x, y, why))
+					return false;
+		return true;
+	}
+	auto numeric = [](TypeP t) { return t->isNum() || t->k == TK::Bool; };
+	if (numeric(a) && numeric(b))
+		return true;
+	if (a->k == TK::Class || b->k == TK::Class) {
+		if (a->k == TK::Class) {
+			std::string where;
+			auto *m1 = findMethods(a->name, "__less__"), *m2 = findMethods(a->name, "__greater__");
+			if (m1 || m2)
+				return true;
+			*why = "the class defines no __less__ or __greater__";
+			return false;
+		}
+		*why = "a class and a " + a->str();
+		return false;
+	}
+	if (a->k != b->k) {
+		*why = "";
+		return false;
+	}
+	if (a->k == TK::Tuple) {
+		if (a->args.empty() || b->args.empty())
+			return true;
+		return orderable(a->args[0], b->args[0], why); // tuples compare by their first element only
+	}
+	return true; // same kind (lists, sets, dicts, strings, None ...): the VM orders them
+}
+
+// ------------------------------------------------------------------ expressions
+TypeP StrictTc::exprInner(Expr *e, TypeP expected) {
+	switch (e->type) {
+	case ExprType::NUMBER: {
+		auto *n = static_cast<NumberExpr *>(e);
+		if (n->isFloat)
+			return tFloat();
+		// an integer literal that does not fit 64 bits is a bigint
+		const std::string &raw = n->raw;
+		std::string digits;
+		for (char ch : raw)
+			if (isdigit((unsigned char)ch))
+				digits += ch;
+		if (digits.size() > 19 || (digits.size() == 19 && digits > "9223372036854775807"))
+			return tBigInt();
+		return tInt();
+	}
+	case ExprType::STRING: return tStr();
+	case ExprType::BOOL: return tBool();
+	case ExprType::FSTRING: {
+		for (auto *p : static_cast<FStringExpr *>(e)->parts)
+			expr(p);
+		return tStr();
+	}
+	case ExprType::VAR: {
+		auto *v = static_cast<VarExpr *>(e);
+		if (v->name == "None")
+			return tNone();
+		VarInfo *vi = lookup(v->name);
+		if (vi) {
+			switch (vi->kind) {
+			case VarInfo::Function:
+				if (vi->funcs.size() > 1) {
+					err("overload-resolution", "'" + v->name + "' has several overloads: it cannot be used as a value", e->line, e->col, v->name, "overloaded")
+						.helps.push_back("call it, or give the overloads different names");
+					return tInvalid();
+				}
+				e->res = newRes(Resolved::UserFunction, v->name, "", vi->funcs[0]->decl, 0);
+				return vi->funcs[0]->type;
+			case VarInfo::Class: return tClassObj(vi->cls);
+			case VarInfo::Module: return tModule(vi->module);
+			default: break;
+			}
+			if (vi->type && vi->type->k == TK::Any && vi->type->name == "@fn") {
+				err("unsupported-in-strict", "the library function '" + v->name + "' cannot be used as a value: call it", e->line, e->col, v->name, "library function");
+				return tInvalid();
+			}
+			return varType(v->name, vi);
+		}
+		// built-in function used as a value
+		if (!strictRows("", v->name).empty()) {
+			err("unsupported-in-strict", "the built-in function '" + v->name + "' cannot be used as a value in a strict file: call it", e->line, e->col, v->name, "built-in");
+			return tInvalid();
+		}
+		for (auto &k : knownBuiltins)
+			if (k == v->name) {
+				err("no-signature", "'" + v->name + "' is a built-in without a strict signature yet", e->line, e->col, v->name, "no signature");
+				return tInvalid();
+			}
+		Diagnostic &d = err("unknown-name", "'" + v->name + "' is not defined", e->line, e->col, v->name, "not declared");
+		std::vector<std::string> names;
+		for (auto &sc : scopes)
+			for (auto &kv : sc)
+				names.push_back(kv.first);
+		std::string guess = closestMatch(v->name, names);
+		d.helps.push_back(guess.empty() ? "declare it first: `let " + v->name + " := ...`" : "did you mean '" + guess + "'?");
+		return tInvalid();
+	}
+	case ExprType::OWNERSHIP: {
+		auto *o = static_cast<OwnershipExpr *>(e);
+		return expr(o->expr, expected);
+	}
+	case ExprType::TERNARY: {
+		auto *t = static_cast<TernaryExpr *>(e);
+		checkCondition(t->condition);
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(t->condition, pos, neg);
+		push();
+		applyNarrow(pos);
+		TypeP a = expr(t->trueBranch, expected);
+		pop();
+		push();
+		applyNarrow(neg);
+		TypeP b = expr(t->falseBranch, expected);
+		pop();
+		if (a->k == TK::Invalid || b->k == TK::Invalid)
+			return tInvalid();
+		if (expected && strictAssignable(a, expected) && strictAssignable(b, expected))
+			return expected;
+		if (TypeP j = strictJoin(a, b))
+			return j;
+		return tUnion({a, b});
+	}
+	case ExprType::LIST: return list(static_cast<ListExpr *>(e), expected);
+	case ExprType::SET: return setLit(static_cast<SetExpr *>(e), expected);
+	case ExprType::DICT: return dictLit(static_cast<DictExpr *>(e), expected);
+	case ExprType::TUPLE: return tupleLit(static_cast<TupleExpr *>(e), expected);
+	case ExprType::VECTOR: {
+		TypeP el = nullptr;
+		for (auto *x : static_cast<VectorExpr *>(e)->elements) {
+			TypeP t = expr(x);
+			if (t->k == TK::Invalid)
+				continue;
+			if (!t->isNum()) {
+				err("type-mismatch", "a vector holds numbers, found " + t->str(), x->line, x->col, "", t->str());
+				continue;
+			}
+			el = el ? (strictJoin(el, t) ? strictJoin(el, t) : tFloat()) : t;
+		}
+		if (expected && expected->k == TK::Vector && (!el || strictAssignable(el, expected->args[0])))
+			return expected;
+		if (!el)
+			return expected && expected->k == TK::Vector ? expected : tInvalid();
+		return tVector(el == tInt() ? tInt() : el);
+	}
+	case ExprType::COMPREHENSION: return comprehension(static_cast<CompExpr *>(e), expected);
+	case ExprType::RANGE: {
+		auto *r = static_cast<RangeExpr *>(e);
+		for (Expr *x : {r->start, r->end, r->step})
+			if (x) {
+				TypeP t = expr(x);
+				if (t->k != TK::Invalid && !t->isNum() && t->k != TK::Bool)
+					err("type-mismatch", "range bounds must be numbers, found " + t->str(), x->line, x->col, "", t->str());
+			}
+		return tRange();
+	}
+	case ExprType::INDEX: return index(static_cast<IndexExpr *>(e));
+	case ExprType::SLICE: return tInvalid(); // only inside an IndexExpr
+	case ExprType::GET: return get(static_cast<GetExpr *>(e));
+	case ExprType::BINARY: return binary(static_cast<BinExpr *>(e), expected);
+	case ExprType::INC_DEC: {
+		auto *i = static_cast<IncDecExpr *>(e);
+		TypeP t = expr(i->expr);
+		std::string cw;
+		if (isConstTarget(i->expr, &cw))
+			err("const-write", "cannot change '" + cw + "': it is const (ConstError at run time)", e->line, e->col, "", "const");
+		if (i->expr->type == ExprType::VAR)
+			killNarrow(static_cast<VarExpr *>(i->expr)->name);
+		if (t->k == TK::Invalid || t->isNum())
+			return t;
+		if (t->k == TK::Class) {
+			const char *d = i->isIncrement ? "__increment__" : "__decrement__";
+			if (findMethods(t->name, d) || findMethods(t->name, i->isIncrement ? "__plus__" : "__minus__"))
+				return t;
+		}
+		err("operator-type", std::string("'") + (i->isIncrement ? "++" : "--") + "' needs a number, found " + t->str(), e->line, e->col, "", t->str());
+		return tInvalid();
+	}
+	case ExprType::SPREAD: {
+		auto *s = static_cast<SpreadExpr *>(e);
+		return expr(s->expr);
+	}
+	case ExprType::LAMBDA: return lambda(static_cast<LambdaExpr *>(e), expected);
+	case ExprType::CALL: return call(static_cast<CallExpr *>(e), expected);
+	case ExprType::METHOD_CALL: return methodCall(static_cast<MethodCallExpr *>(e), expected);
+	case ExprType::OMIT_MARKER_EXPR: return tAny("omit");
+	}
+	return tInvalid();
+}
+
+// ------------------------------------------------------------------ literals
+static bool isEmptyLiteral(Expr *e) {
+	switch (e->type) {
+	case ExprType::LIST: return static_cast<ListExpr *>(e)->elements.empty();
+	case ExprType::SET: return static_cast<SetExpr *>(e)->elements.empty();
+	case ExprType::DICT: return static_cast<DictExpr *>(e)->items.empty();
+	default: return false;
+	}
+}
+
+TypeP StrictTc::list(ListExpr *e, TypeP expected) {
+	TypeP want = expected && expected->k == TK::List ? expected->args[0] : nullptr;
+	if (expected && expected->k == TK::Union)
+		for (TypeP a : expected->args)
+			if (a->k == TK::List) {
+				want = a->args[0];
+				expected = a;
+			}
+	if (e->elements.empty()) {
+		if (want)
+			return expected;
+		err("cannot-infer-type", "the element type of `[]` cannot be inferred", e->line, e->col, "", "empty list")
+			.helps.push_back("write the type where the list is stored: `let xs: list[int] = []`, or pass it where a `list[int]` is expected");
+		return tInvalid();
+	}
+	TypeP el = nullptr;
+	bool bad = false;
+	for (auto *x : e->elements) {
+		TypeP t = expr(x, want);
+		if (t->k == TK::Invalid) {
+			bad = true;
+			continue;
+		}
+		if (want) {
+			if (!strictAssignable(t, want))
+				mismatch("put this in a " + expected->str(), t, want, x);
+			continue;
+		}
+		if (!el)
+			el = t;
+		else if (el != t) {
+			err("cannot-infer-type", "the elements of this list have different types (" + el->str() + " and " + t->str() + ")", x->line, x->col, "", t->str())
+				.helps.push_back("make them one type, or declare the list `list[" + el->str() + " | " + t->str() + "]`" + (el->isNum() && t->isNum() ? "; write 1.0 instead of 1 for a list of floats" : ""));
+			bad = true;
+		}
+	}
+	if (want)
+		return expected;
+	return bad || !el ? tInvalid() : tList(el);
+}
+TypeP StrictTc::setLit(SetExpr *e, TypeP expected) {
+	TypeP want = expected && expected->k == TK::Set ? expected->args[0] : nullptr;
+	if (e->elements.empty()) {
+		if (want)
+			return expected;
+		err("cannot-infer-type", "the element type of `{,}` cannot be inferred", e->line, e->col, "", "empty set")
+			.helps.push_back("write the type where the set is stored: `let s: set[int] = {,}`");
+		return tInvalid();
+	}
+	TypeP el = nullptr;
+	bool bad = false;
+	for (auto *x : e->elements) {
+		TypeP t = expr(x, want);
+		if (t->k == TK::Invalid) {
+			bad = true;
+			continue;
+		}
+		if (want) {
+			if (!strictAssignable(t, want))
+				mismatch("put this in a " + expected->str(), t, want, x);
+			continue;
+		}
+		if (!el)
+			el = t;
+		else if (el != t) {
+			err("cannot-infer-type", "the elements of this set have different types (" + el->str() + " and " + t->str() + ")", x->line, x->col, "", t->str());
+			bad = true;
+		}
+	}
+	if (want)
+		return expected;
+	return bad || !el ? tInvalid() : tSet(el);
+}
+TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
+	TypeP wk = expected && expected->k == TK::Dict ? expected->args[0] : nullptr;
+	TypeP wv = expected && expected->k == TK::Dict ? expected->args[1] : nullptr;
+	if (e->items.empty()) {
+		if (wk)
+			return expected;
+		err("cannot-infer-type", "the key and value types of `{}` cannot be inferred", e->line, e->col, "", "empty dict")
+			.helps.push_back("write the type where the dict is stored: `let d: dict[str, int] = {}`");
+		return tInvalid();
+	}
+	TypeP kt = nullptr, vt = nullptr;
+	bool bad = false;
+	for (auto &kv : e->items) {
+		TypeP k = expr(kv.first, wk), v = expr(kv.second, wv);
+		if (k->k == TK::Invalid || v->k == TK::Invalid) {
+			bad = true;
+			continue;
+		}
+		if (wk) {
+			if (!strictAssignable(k, wk))
+				mismatch("use this key in a " + expected->str(), k, wk, kv.first);
+			if (!strictAssignable(v, wv))
+				mismatch("use this value in a " + expected->str(), v, wv, kv.second);
+			continue;
+		}
+		if (!kt) {
+			kt = k;
+			vt = v;
+		} else {
+			if (kt != k) {
+				err("cannot-infer-type", "the keys of this dict have different types (" + kt->str() + " and " + k->str() + ")", kv.first->line, kv.first->col, "", k->str());
+				bad = true;
+			}
+			if (vt != v) {
+				err("cannot-infer-type", "the values of this dict have different types (" + vt->str() + " and " + v->str() + ")", kv.second->line, kv.second->col, "", v->str())
+					.helps.push_back("declare the dict `dict[" + kt->str() + ", " + vt->str() + " | " + v->str() + "]`");
+				bad = true;
+			}
+		}
+	}
+	if (wk)
+		return expected;
+	return bad || !kt ? tInvalid() : tDict(kt, vt);
+}
+TypeP StrictTc::tupleLit(TupleExpr *e, TypeP expected) {
+	std::vector<TypeP> el;
+	bool bad = false;
+	for (size_t k = 0; k < e->elements.size(); k++) {
+		TypeP want = expected && expected->k == TK::Tuple && k < expected->args.size() ? expected->args[k] : nullptr;
+		TypeP t = expr(e->elements[k], want);
+		if (t->k == TK::Invalid)
+			bad = true;
+		el.push_back(want && strictAssignable(t, want) ? want : t);
+	}
+	if (bad)
+		return tInvalid();
+	return tTuple(el);
+}
+
+TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
+	push();
+	std::vector<TypeP> vts;
+	auto bindVars = [&](const std::string &names, Expr *iterable) {
+		TypeP it = expr(iterable);
+		std::vector<std::string> vs;
+		size_t p = 0;
+		while (true) {
+			size_t q = names.find(',', p);
+			vs.push_back(names.substr(p, q == std::string::npos ? q : q - p));
+			if (q == std::string::npos)
+				break;
+			p = q + 1;
+		}
+		std::vector<TypeP> types(vs.size(), tInvalid());
+		if (it->k != TK::Invalid) {
+			if (vs.size() == 1) {
+				TypeP el = strictIterElem(it);
+				if (!el) {
+					err("bad-subscript", "cannot loop over a value of type " + it->str(), iterable->line, iterable->col, "", it->str());
+					el = tInvalid();
+				}
+				types[0] = el;
+			} else if (it->k == TK::Dict && vs.size() == 2) {
+				types[0] = it->args[0];
+				types[1] = it->args[1];
+			} else {
+				TypeP el = strictIterElem(it);
+				if (el && el->k == TK::Tuple && el->args.size() == vs.size())
+					types = el->args;
+				else if (el && el->k == TK::List)
+					types.assign(vs.size(), el->args[0]);
+				else
+					err("bad-subscript", "cannot unpack the elements of " + it->str() + " into " + std::to_string(vs.size()) + " variables", iterable->line, iterable->col, "", it->str());
+			}
+		}
+		for (size_t k = 0; k < vs.size(); k++) {
+			VarInfo vi;
+			vi.type = types[k];
+			declare(vs[k], vi);
+			vts.push_back(types[k]);
+			if (dumping && !quiet)
+				dumpLocals[curFn].push_back({c->line, "for " + vs[k] + ": " + types[k]->str()});
+		}
+	};
+	bindVars(c->varName, c->iterable);
+	if (c->filter)
+		checkCondition(c->filter);
+	for (auto &cl : c->rest) {
+		if (!cl.var.empty())
+			bindVars(cl.var, cl.iterable);
+		else
+			checkCondition(cl.cond);
+	}
+	c->varStys = vts;
+	TypeP wantEl = nullptr;
+	if (expected && (expected->k == TK::List || expected->k == TK::Set))
+		wantEl = expected->args[0];
+	TypeP result = tInvalid();
+	TypeP et = expr(c->expression, c->valueExpr ? (expected && expected->k == TK::Dict ? expected->args[0] : nullptr) : wantEl);
+	if (c->valueExpr) {
+		TypeP vt = expr(c->valueExpr, expected && expected->k == TK::Dict ? expected->args[1] : nullptr);
+		if (et->k != TK::Invalid && vt->k != TK::Invalid)
+			result = tDict(et, vt);
+		if (expected && expected->k == TK::Dict && result->k != TK::Invalid && strictAssignable(et, expected->args[0]) && strictAssignable(vt, expected->args[1]))
+			result = expected;
+	} else if (c->typeToken == TokenType::LBRACKET || c->typeToken == TokenType::LBRACE) {
+		if (et->k != TK::Invalid) {
+			result = c->typeToken == TokenType::LBRACKET ? tList(et) : tSet(et);
+			if (wantEl && strictAssignable(et, wantEl) && expected->k == (c->typeToken == TokenType::LBRACKET ? TK::List : TK::Set))
+				result = expected;
+		}
+	} else {
+		err("unsupported-in-strict", "a tuple comprehension has no static length", c->line, c->col, "", "tuple comprehension")
+			.helps.push_back("build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter");
+	}
+	pop();
+	return result;
+}
+
+// ------------------------------------------------------------------ index, slice, fields
+TypeP StrictTc::index(IndexExpr *e) {
+	TypeP base = expr(e->base);
+	if (e->index && e->index->type == ExprType::SLICE) {
+		auto *s = static_cast<SliceExpr *>(e->index);
+		for (Expr *x : {s->start, s->end, s->step})
+			if (x) {
+				TypeP t = expr(x);
+				if (t->k != TK::Invalid && t->k != TK::Int)
+					err("bad-subscript", "a slice bound must be an int, found " + t->str(), x->line, x->col, "", t->str());
+			}
+		e->index->sty = tAny("slice");
+		if (base->k == TK::Invalid)
+			return base;
+		if (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector)
+			return base;
+		if (base->k == TK::Range)
+			return tList(tInt());
+		if (base->k == TK::Tuple) {
+			err("bad-subscript", "a slice of " + base->str() + " has no static length", e->line, e->col, "", base->str())
+				.helps.push_back("use `.to_list()` first, or index single elements");
+			return tInvalid();
+		}
+		if (base->hasNone())
+			err("possibly-none", "cannot slice a value that may be None (" + base->str() + ")", e->line, e->col, "", base->str()).helps.push_back("test `x is not None` first");
+		else
+			err("bad-subscript", "a " + base->str() + " cannot be sliced", e->line, e->col, "", base->str());
+		return tInvalid();
+	}
+	TypeP idx = expr(e->index, base->k == TK::Dict ? base->args[0] : nullptr);
+	if (base->k == TK::Invalid)
+		return base;
+	if (idx->k == TK::Range && (base->k == TK::List || base->k == TK::Str || base->k == TK::Vector))
+		return base; // `xs[0..mid]` is a slice by a range
+	switch (base->k) {
+	case TK::List:
+	case TK::Vector:
+	case TK::Range:
+	case TK::Str:
+	case TK::Tuple: {
+		if (idx->k != TK::Invalid && idx->k != TK::Int && idx->k != TK::Bool)
+			err("bad-subscript", "an index must be an int, found " + idx->str(), e->index->line, e->index->col, "", idx->str());
+		if (base->k == TK::Str)
+			return tStr();
+		if (base->k == TK::Range)
+			return tInt();
+		if (base->k == TK::Tuple) {
+			Expr *ie = e->index;
+			bool neg = false;
+			long long v = 0;
+			if (ie->type == ExprType::NUMBER && !static_cast<NumberExpr *>(ie)->isFloat)
+				v = (long long)static_cast<NumberExpr *>(ie)->val;
+			else if (ie->type == ExprType::BINARY && static_cast<BinExpr *>(ie)->unary && static_cast<BinExpr *>(ie)->right->type == ExprType::NUMBER) {
+				v = (long long)static_cast<NumberExpr *>(static_cast<BinExpr *>(ie)->right)->val;
+				neg = true;
+			} else
+				return strictIterElem(base) ? strictIterElem(base) : tInvalid();
+			long long n = (long long)base->args.size();
+			long long at = neg ? n - v : v;
+			if (at < 0 || at >= n) {
+				err("bad-subscript", "the index " + std::string(neg ? "-" : "") + std::to_string(v) + " is outside " + base->str(), e->index->line, e->index->col, "", "out of range");
+				return tInvalid();
+			}
+			return base->args[(size_t)at];
+		}
+		return base->args[0];
+	}
+	case TK::Dict:
+		if (idx->k != TK::Invalid && !strictAssignable(idx, base->args[0]))
+			mismatch("use this key on a " + base->str(), idx, base->args[0], e->index);
+		return base->args[1];
+	case TK::Class: {
+		auto *ms = findMethods(base->name, "__at__");
+		if (!ms) {
+			err("bad-subscript", "class '" + base->name + "' cannot be indexed: it has no __at__", e->line, e->col, "", base->str());
+			return tInvalid();
+		}
+		for (auto &m : *ms)
+			if (m->params.size() >= 1 && strictAssignable(idx, m->params[0].type)) {
+				e->res = newRes(Resolved::Magic, "__at__", m->owner, m->decl, m->index);
+				return m->ret;
+			}
+		err("bad-subscript", "no __at__ of class '" + base->name + "' takes an index of type " + idx->str(), e->index->line, e->index->col, "", idx->str());
+		return tInvalid();
+	}
+	default:
+		if (base->hasNone())
+			err("possibly-none", "cannot index a value that may be None (" + base->str() + ")", e->line, e->col, "", base->str()).helps.push_back("test `x is not None` first");
+		else
+			err("bad-subscript", "a " + base->str() + " cannot be indexed", e->line, e->col, "", base->str());
+		return tInvalid();
+	}
+}
+
+TypeP StrictTc::get(GetExpr *g) {
+	TypeP ot = expr(g->object);
+	if (ot->k == TK::Invalid)
+		return ot;
+	if (ot->k == TK::Module) {
+		auto &consts = strictModuleConstants(ot->name);
+		auto it = consts.find(g->name);
+		if (it != consts.end())
+			return it->second;
+		if (!strictRows("@" + ot->name, g->name).empty())
+			err("unsupported-in-strict", "the library function '" + ot->name + "." + g->name + "' cannot be used as a value: call it", g->line, g->col, g->name, "library function");
+		else
+			err("no-such-member", "the library '" + ot->name + "' has no '" + g->name + "' with a strict signature", g->line, g->col, g->name, "unknown");
+		return tInvalid();
+	}
+	if (ot->k == TK::ClassObj || ot->k == TK::Class) {
+		ClassData *cd = findClass(ot->name);
+		if (!cd)
+			return tInvalid();
+		std::string where;
+		const FieldInfo *f = findField(ot->name, g->name, &where);
+		if (!f && g->name.size() > 4 && g->name.compare(0, 2, "__") == 0) { // reflection (design R19): static tables of names
+			static const std::map<std::string, TypeP> refl = {
+				{"__class_name__", tStr()}, {"__mro__", tList(tStr())}, {"__function_count__", tInt()}, {"__var_count__", tInt()}, {"__all_count__", tInt()},
+				{"__all_names__", tSet(tStr())}, {"__function_names__", tDict(tStr(), tList(tStr()))}, {"__variable_names__", tDict(tStr(), tDict(tStr(), tList(tStr())))}};
+			auto r = refl.find(g->name);
+			if (r != refl.end())
+				return r->second;
+			err("no-signature", "the reflection value '" + g->name + "' has no static type (its length or its value types depend on run-time values)", g->line, g->col, g->name, "no signature");
+			return tInvalid();
+		}
+		if (ot->k == TK::ClassObj && cd->isEnum && !f) {
+			err("no-such-member", "the enum '" + ot->name + "' has no member '" + g->name + "'", g->line, g->col, g->name, "no such member");
+			return tInvalid();
+		}
+		if (f) {
+			if (!accessible(f->access, where)) {
+				err("access-violation", std::string("'") + g->name + "' is " + (f->access == AccessLevel::PRIVATE ? "private" : "protected") + " in class '" + where + "'", g->line, g->col, g->name, f->access == AccessLevel::PRIVATE ? "private" : "protected")
+					.helps.push_back(f->access == AccessLevel::PRIVATE ? "only methods of '" + where + "' may use it" : "only methods of '" + where + "' and its subclasses may use it");
+				return f->type ? f->type : tInvalid();
+			}
+			if (ot->k == TK::ClassObj && cd->isEnum) {
+				g->res = newRes(Resolved::EnumMember, g->name, where);
+			}
+			return f->type ? f->type : tInvalid();
+		}
+		if (inAssignTarget && ot->k == TK::Class)
+			return tInvalid(); // S0009 / S0010 report a store to a field the class does not declare / a method
+		if (findMethods(ot->name, g->name)) {
+			err("unsupported-in-strict", "'" + g->name + "' is a method: it cannot be used as a value, call it with `()`", g->line, g->col, g->name, "method");
+			return tInvalid();
+		}
+		std::vector<std::string> names;
+		for (auto &c : mro(ot->name))
+			if (ClassData *x = findClass(c)) {
+				for (auto &kv : x->fields)
+					names.push_back(kv.first);
+				for (auto &kv : x->methods)
+					names.push_back(kv.first);
+			}
+		std::string guess = closestMatch(g->name, names);
+		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no field '" + g->name + "'", g->line, g->col, g->name, "no such field");
+		if (!guess.empty())
+			d.helps.push_back("did you mean '" + guess + "'?");
+		return tInvalid();
+	}
+	if (ot->hasNone() && ot->k == TK::Union) {
+		err("possibly-none", "'." + g->name + "' on a value that may be None (" + ot->str() + ")", g->line, g->col, g->name, "may be None")
+			.helps.push_back("test `x is not None` first");
+		return tInvalid();
+	}
+	err("no-such-member", "a " + ot->str() + " has no field '" + g->name + "'", g->line, g->col, g->name, ot->str())
+		.helps.push_back("built-in types have methods, not fields: call `" + g->name + "()` if it is one");
+	return tInvalid();
+}
+
+TypeP StrictTc::lambda(LambdaExpr *l, TypeP expected) {
+	std::vector<TypeP> pts;
+	for (size_t i = 0; i < l->params.size(); i++) {
+		auto &p = l->params[i];
+		TypeP t = p.spec || p.written ? resolveSpec(p.spec.get(), p.type, true, p.line, p.col, "parameter '" + p.name + "' of the lambda") : tInvalid();
+		// a lambda handed to a function-typed parameter may leave its types out only in dynamic files; strict files write them
+		p.sty = t;
+		pts.push_back(t);
+	}
+	TypeP ret = l->retWritten ? resolveSpec(l->returnSpec.get(), l->returnType, true, l->line, l->col, "the result of the lambda") : tInvalid();
+	l->retSty = ret;
+	TypeP ft = tFunc(pts, ret);
+	// the body sees only globals: y-- has no closures
+	FnCtx saved = fn;
+	auto savedScopes = std::move(scopes); // moved, not copied: pointers into the outer scopes stay valid
+	auto savedNarrows = std::move(narrows);
+	scopes.assign(1, savedScopes[0]);
+	narrows.assign(1, Narrow());
+	fn = FnCtx();
+	fn.name = "lambda";
+	fn.isLambda = true;
+	fn.ret = ret;
+	push();
+	for (size_t i = 0; i < l->params.size(); i++) {
+		auto &p = l->params[i];
+		VarInfo vi;
+		vi.kind = VarInfo::Param;
+		vi.type = p.isVariadic ? tList(pts[i]) : p.isKwargs ? tDict(tStr(), pts[i]) : pts[i];
+		vi.isConst = p.isConst;
+		declare(p.name, vi);
+	}
+	std::string saveCur = curFn;
+	for (auto &p : l->params)
+		if (p.defaultValue) {
+			expr(p.defaultValue, p.sty);
+			if (p.sty && p.sty->k != TK::Invalid)
+				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
+		}
+	block(l->body, false);
+	if (ret->k != TK::None && ret->k != TK::Invalid && !alwaysReturns(l->body))
+		err("missing-return-value", "the lambda is declared `-> " + ret->str() + "` but can reach its end without returning a value", l->line, l->col, "", "may fall off the end");
+	pop();
+	curFn = saveCur;
+	savedScopes[0] = std::move(scopes[0]);
+	scopes = std::move(savedScopes);
+	narrows = std::move(savedNarrows);
+	fn = saved;
+	(void)expected;
+	return ft;
+}
+
+// ------------------------------------------------------------------ operators
+static int numRank(TypeP t) { return t->k == TK::Bool ? 1 : t->k == TK::Int ? 1 : t->k == TK::BigInt ? 2 : t->k == TK::Float ? 3 : 0; }
+static const char *opText(TokenType op) {
+	switch (op) {
+	case TokenType::PLUS: return "+";
+	case TokenType::MINUS: return "-";
+	case TokenType::STAR: return "*";
+	case TokenType::SLASH: return "/";
+	case TokenType::FLOOR_DIV: return "//";
+	case TokenType::MOD: return "%";
+	case TokenType::POW: return "**";
+	case TokenType::BITWISE_AND: return "&&";
+	case TokenType::BITWISE_OR: return "||";
+	case TokenType::BITWISE_XOR: return "^^";
+	case TokenType::BITWISE_SHL: return "<<";
+	case TokenType::BITWISE_SHR: return ">>";
+	case TokenType::LT: return "<";
+	case TokenType::GT: return ">";
+	case TokenType::LTE: return "<=";
+	case TokenType::GTE: return ">=";
+	case TokenType::AND: return "and";
+	case TokenType::OR: return "or";
+	case TokenType::XOR: return "xor";
+	case TokenType::NAND: return "nand";
+	case TokenType::NOR: return "nor";
+	case TokenType::NXOR: return "nxor";
+	case TokenType::EQ: return "==";
+	case TokenType::NEQ: return "!=";
+	case TokenType::STRICT_EQ: return "===";
+	case TokenType::STRICT_NEQ: return "!==";
+	case TokenType::IS: return "is";
+	case TokenType::IS_NOT: return "is not";
+	case TokenType::IS_IN: return "is in";
+	case TokenType::IS_NOT_IN: return "is not in";
+	case TokenType::NOT: return "!";
+	case TokenType::BITWISE_NOT: return "!!";
+	default: return "?";
+	}
+}
+static const char *dunderFor(TokenType op) {
+	switch (op) {
+	case TokenType::PLUS: return "__plus__";
+	case TokenType::MINUS: return "__minus__";
+	case TokenType::STAR: return "__times__";
+	case TokenType::SLASH: return "__divide__";
+	case TokenType::FLOOR_DIV: return "__int_divide__";
+	case TokenType::MOD: return "__modulo__";
+	case TokenType::POW: return "__power__";
+	case TokenType::BITWISE_AND: return "__bit_and__";
+	case TokenType::BITWISE_OR: return "__bit_or__";
+	case TokenType::BITWISE_XOR: return "__bit_xor__";
+	case TokenType::BITWISE_SHL: return "__bit_shl__";
+	case TokenType::BITWISE_SHR: return "__bit_shr__";
+	case TokenType::XOR: return "__xor__";
+	case TokenType::NXOR: return "__nxor__";
+	case TokenType::NAND: return "__nand__";
+	case TokenType::NOR: return "__nor__";
+	default: return nullptr;
+	}
+}
+static const char *inplaceFor(TokenType op) {
+	switch (op) {
+	case TokenType::PLUS: return "__plus_eq__";
+	case TokenType::MINUS: return "__minus_eq__";
+	case TokenType::STAR: return "__times_eq__";
+	case TokenType::SLASH: return "__divide_eq__";
+	case TokenType::MOD: return "__modulo_eq__";
+	case TokenType::POW: return "__power_eq__";
+	case TokenType::FLOOR_DIV: return "__int_divide_eq__";
+	default: return nullptr;
+	}
+}
+
+// operator on a class operand: __plus__ on the left, or __r_plus__ on the right when the left is not a class
+TypeP StrictTc::magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace) {
+	*handled = false;
+	const char *d = dunderFor(op);
+	std::string base = d ? std::string(d).substr(2) : "";
+	auto pick = [&](const std::string &cls, const std::string &name, TypeP arg, Resolved::Kind kind) -> TypeP {
+		auto *ms = findMethods(cls, name);
+		if (!ms)
+			return nullptr;
+		for (auto &m : *ms)
+			if (m->params.size() >= 1 && strictAssignable(arg, m->params[0].type)) {
+				*handled = true;
+				if (node)
+					node->res = newRes(kind, name, m->owner, m->decl, m->index);
+				return m->ret ? m->ret : tInvalid();
+			}
+		*handled = true;
+		return tInvalid(); // the dunder exists, no overload takes this argument
+	};
+	if (L->k == TK::Class) {
+		if (inplace)
+			if (const char *ip = inplaceFor(op))
+				if (TypeP r = pick(L->name, ip, R, Resolved::Magic)) {
+					if (r->k == TK::Invalid) {
+						err("operator-type", std::string("no ") + ip + " of class '" + L->name + "' takes a " + R->str(), node ? node->line : 0, node ? node->col : 0, "", R->str());
+						return tInvalid();
+					}
+					return L; // changes the object in place; the variable keeps its class
+				}
+		if (d) {
+			TypeP r = pick(L->name, d, R, Resolved::Magic);
+			if (*handled) {
+				if (r->k == TK::Invalid && node)
+					err("operator-type", std::string("no ") + d + " of class '" + L->name + "' takes a " + R->str(), node->line, node->col, "", R->str())
+						.helps.push_back("the right operand's type must match a parameter of the dunder");
+				return r;
+			}
+		}
+	}
+	if (R->k == TK::Class && L->k != TK::Class && d) {
+		TypeP r = pick(R->name, "__r_" + base, L, Resolved::MagicReverse);
+		if (*handled)
+			return r;
+	}
+	return nullptr;
+}
+
+TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace) {
+	int line = node ? node->line : 0, col = node ? node->col : 0;
+	auto bad = [&](const std::string &why = "") {
+		if (L->k != TK::Invalid && R->k != TK::Invalid) {
+			Diagnostic &d = err("operator-type", std::string("'") + opText(op) + "' does not work on " + L->str() + " and " + R->str(), line, col, opText(op), "unsupported operands");
+			if (!why.empty())
+				d.helps.push_back(why);
+			else
+				d.helps.push_back("the VM raises TypeError for these operand types");
+		}
+		return tInvalid();
+	};
+	if (L->k == TK::Invalid || R->k == TK::Invalid)
+		return tInvalid();
+	// the logical operators keep either operand
+	switch (op) {
+	case TokenType::AND:
+	case TokenType::OR: {
+		if (L == R)
+			return L;
+		return tUnion({L, R});
+	}
+	case TokenType::XOR:
+	case TokenType::NAND:
+	case TokenType::NOR:
+	case TokenType::NXOR:
+		if (L->k == TK::Class || R->k == TK::Class) {
+			bool h;
+			TypeP m = magicBinary(op, L, R, node, &h, false);
+			if (h)
+				return m;
+		}
+		return tBool();
+	case TokenType::EQ:
+	case TokenType::NEQ:
+	case TokenType::STRICT_EQ:
+	case TokenType::STRICT_NEQ:
+	case TokenType::IS:
+	case TokenType::IS_NOT:
+		return tBool();
+	case TokenType::IS_IN:
+	case TokenType::IS_NOT_IN: {
+		if (R->k == TK::Class) {
+			if (!findMethods(R->name, "__has__")) {
+				bad("class '" + R->name + "' defines no __has__");
+				return tBool();
+			}
+			if (node)
+				node->res = newRes(Resolved::Magic, "__has__", R->name);
+			return tBool();
+		}
+		if (R->k == TK::List || R->k == TK::Set || R->k == TK::Tuple || R->k == TK::Dict || R->k == TK::Str || R->k == TK::Range || R->k == TK::Vector)
+			return tBool();
+		if (R->hasNone() && R->k == TK::Union) {
+			err("possibly-none", "'is in' on a value that may be None (" + R->str() + ")", line, col, "", R->str());
+			return tBool();
+		}
+		bad("the right side of `is in` must be a list, set, tuple, dict, str or range");
+		return tBool();
+	}
+	default:
+		break;
+	}
+	if (L->k == TK::None || R->k == TK::None)
+		return bad("None has no operators; test `x is not None` first");
+	// unions: apply to every combination
+	if (L->k == TK::Union || R->k == TK::Union) {
+		if (L->hasNone() || R->hasNone()) {
+			err("possibly-none", std::string("'") + opText(op) + "' on a value that may be None (" + (L->hasNone() ? L : R)->str() + ")", line, col, opText(op), "may be None")
+				.helps.push_back("test `x is not None` first");
+			return tInvalid();
+		}
+		std::vector<TypeP> res;
+		auto alts = [](TypeP t) { return t->k == TK::Union ? t->args : std::vector<TypeP>{t}; };
+		bool flex = (L->k == TK::Union && L->flex) || (R->k == TK::Union && R->flex);
+		bool isCmp = op == TokenType::LT || op == TokenType::GT || op == TokenType::LTE || op == TokenType::GTE;
+		for (TypeP x : alts(L))
+			for (TypeP y : alts(R)) {
+				TypeP r = binaryTypes(op, x, y, node, inplace);
+				if (r->k == TK::Invalid)
+					return tInvalid();
+				res.push_back(r);
+			}
+		if (isCmp)
+			return tBool();
+		return tUnion(res, flex);
+	}
+	bool cmp = op == TokenType::LT || op == TokenType::GT || op == TokenType::LTE || op == TokenType::GTE;
+	if (cmp) {
+		if (L->k == TK::Class || R->k == TK::Class) {
+			const char *n = op == TokenType::LT ? "__less__" : op == TokenType::GT ? "__greater__" : op == TokenType::LTE ? "__less_eq__" : "__greater_eq__";
+			const char *alt = op == TokenType::LT ? "__greater__" : op == TokenType::GT ? "__less__" : op == TokenType::LTE ? "__greater_eq__" : "__less_eq__";
+			if (L->k == TK::Class) {
+				if (auto *ms = findMethods(L->name, n)) {
+					if (node)
+						node->res = newRes(Resolved::Magic, n, (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
+					return tBool();
+				}
+				if (auto *ms = findMethods(L->name, "__less__")) { // the VM derives the others from __less__
+					if (node)
+						node->res = newRes(Resolved::Magic, "__less__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
+					return tBool();
+				}
+				if (findMethods(L->name, alt))
+					return tBool();
+			}
+			std::string why;
+			if (!orderable(L, R, &why))
+				return bad(why.empty() ? "" : why);
+			return tBool();
+		}
+		std::string why;
+		if (!orderable(L, R, &why))
+			return bad(why.empty() ? "only numbers with numbers, str with str, lists, tuples (by first element) and objects with __less__ can be ordered" : why);
+		return tBool();
+	}
+	if (L->k == TK::Class || R->k == TK::Class) {
+		bool h;
+		TypeP m = magicBinary(op, L, R, node, &h, inplace);
+		if (h)
+			return m;
+		// `str + object` and `object + str` build a string
+		if (op == TokenType::PLUS && (L->k == TK::Str || R->k == TK::Str))
+			return tStr();
+		return bad(std::string("class '") + (L->k == TK::Class ? L : R)->name + "' defines no " + (dunderFor(op) ? dunderFor(op) : "operator method"));
+	}
+	bool ln = L->isNum() || L->k == TK::Bool, rn = R->isNum() || R->k == TK::Bool;
+	switch (op) {
+	case TokenType::PLUS:
+		if (L->k == TK::Str || R->k == TK::Str)
+			return tStr();
+		if (ln && rn) {
+			int r = std::max(numRank(L), numRank(R));
+			return r == 3 ? tFloat() : r == 2 ? tBigInt() : tInt();
+		}
+		if (L->k == TK::List && R->k == TK::List)
+			return L == R ? L : bad("the lists have different element types (" + L->args[0]->str() + " and " + R->args[0]->str() + ")");
+		if (L->k == TK::Set && R->k == TK::Set)
+			return L == R ? L : bad("the sets have different element types");
+		if (L->k == TK::Tuple && R->k == TK::Tuple) {
+			std::vector<TypeP> el = L->args;
+			el.insert(el.end(), R->args.begin(), R->args.end());
+			return tTuple(el);
+		}
+		if (L->k == TK::Vector && R->k == TK::Vector)
+			return L;
+		return bad();
+	case TokenType::MINUS:
+		if (ln && rn) {
+			int r = std::max(numRank(L), numRank(R));
+			return r == 3 ? tFloat() : r == 2 ? tBigInt() : tInt();
+		}
+		if (L->k == TK::Set && R->k == TK::Set)
+			return L == R ? L : bad("the sets have different element types");
+		if (L->k == TK::Vector && R->k == TK::Vector)
+			return L;
+		return bad();
+	case TokenType::STAR:
+		if (ln && rn) {
+			int r = std::max(numRank(L), numRank(R));
+			return r == 3 ? tFloat() : r == 2 ? tBigInt() : tInt();
+		}
+		if (L->k == TK::Str && (R->k == TK::Int || R->k == TK::Bool))
+			return tStr();
+		if (L->k == TK::List && (R->k == TK::Int || R->k == TK::Bool))
+			return L;
+		if (L->k == TK::Vector && rn)
+			return L;
+		if (R->k == TK::Vector && ln)
+			return R;
+		if (R->k == TK::Str && L->k == TK::Int)
+			return bad("write the string first: `s * 3`");
+		return bad();
+	case TokenType::SLASH:
+		if (ln && rn)
+			return tFloat();
+		if (L->k == TK::Vector && rn)
+			return L;
+		return bad();
+	case TokenType::FLOOR_DIV:
+		if (ln && rn) {
+			if (L->k == TK::Float || R->k == TK::Float)
+				return tInt(); // `//` with a float gives an int (the VM: 7.5 // 2 is 3)
+			return numRank(L) == 2 || numRank(R) == 2 ? tBigInt() : tInt();
+		}
+		return bad();
+	case TokenType::MOD:
+		if (ln && rn) {
+			int r = std::max(numRank(L), numRank(R));
+			return r == 3 ? tFloat() : r == 2 ? tBigInt() : tInt();
+		}
+		return bad();
+	case TokenType::POW: {
+		if (!ln || !rn)
+			return bad();
+		if (L->k == TK::Float || R->k == TK::Float)
+			return tFloat();
+		TypeP baseT = numRank(L) == 2 ? tBigInt() : tInt();
+		// int ** int is an int unless the exponent is negative (then a float): known for a literal exponent only
+		Expr *ex = node ? node->right : nullptr;
+		if (ex && ex->type == ExprType::NUMBER) {
+			// literal ** literal: the VM grows into a BigInt when the result does not fit 64 bits
+			if (node->left->type == ExprType::NUMBER && baseT == tInt()) {
+				double b = static_cast<NumberExpr *>(node->left)->val, e = static_cast<NumberExpr *>(ex)->val;
+				if (std::fabs(b) > 1 && e * std::log2(std::fabs(b)) >= 63)
+					return tBigInt();
+			}
+			return baseT;
+		}
+		if (ex && ex->type == ExprType::BINARY && static_cast<BinExpr *>(ex)->unary && static_cast<BinExpr *>(ex)->right->type == ExprType::NUMBER)
+			return tFloat();
+		if (R->k == TK::Bool)
+			return baseT;
+		return tUnion({baseT, tFloat()}, true);
+	}
+	case TokenType::BITWISE_SHL:
+	case TokenType::BITWISE_SHR:
+	case TokenType::BITWISE_AND:
+	case TokenType::BITWISE_OR:
+	case TokenType::BITWISE_XOR:
+		if (L->k != TK::Float && R->k != TK::Float && ln && rn)
+			return numRank(L) == 2 || numRank(R) == 2 ? tBigInt() : tInt();
+		return bad("bit operations need ints");
+	default:
+		return tInvalid();
+	}
+}
+
+TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
+	// unary forms
+	if (b->op == TokenType::NOT) {
+		TypeP t = expr(b->right);
+		(void)t;
+		return tBool();
+	}
+	if (b->op == TokenType::BITWISE_NOT) {
+		TypeP t = expr(b->right);
+		if (t->k == TK::Invalid)
+			return t;
+		if (t->k == TK::Int || t->k == TK::Bool)
+			return tInt();
+		if (t->k == TK::BigInt)
+			return t;
+		if (t->k == TK::Class) {
+			if (auto *ms = findMethods(t->name, "__invert__")) {
+				b->res = newRes(Resolved::Magic, "__invert__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
+				return (*ms)[0]->ret ? (*ms)[0]->ret : tInvalid();
+			}
+		}
+		err("operator-type", "'!!' needs an int, found " + t->str(), b->line, b->col, "!!", t->str());
+		return tInvalid();
+	}
+	if (b->unary && b->op == TokenType::MINUS) {
+		b->left->sty = tInt();
+		TypeP t = expr(b->right);
+		if (t->k == TK::Invalid)
+			return t;
+		if (t->k == TK::Int || t->k == TK::Bool)
+			return tInt();
+		if (t->k == TK::Float || t->k == TK::BigInt)
+			return t;
+		if (t->k == TK::Union && !t->hasNone()) {
+			std::vector<TypeP> r;
+			for (TypeP a : t->args) {
+				if (a->k == TK::Bool) r.push_back(tInt());
+				else if (a->isNum()) r.push_back(a);
+				else {
+					err("operator-type", "unary '-' needs a number, found " + t->str(), b->line, b->col, "-", t->str());
+					return tInvalid();
+				}
+			}
+			return tUnion(r, t->flex);
+		}
+		if (t->k == TK::Class) {
+			if (auto *ms = findMethods(t->name, "__negative__")) {
+				b->res = newRes(Resolved::Magic, "__negative__", (*ms)[0]->owner, (*ms)[0]->decl, (*ms)[0]->index);
+				return (*ms)[0]->ret ? (*ms)[0]->ret : tInvalid();
+			}
+		}
+		if (t->hasNone() && t->k == TK::Union) {
+			err("possibly-none", "unary '-' on a value that may be None (" + t->str() + ")", b->line, b->col, "-", "may be None").helps.push_back("test `x is not None` first");
+			return tInvalid();
+		}
+		err("operator-type", "unary '-' needs a number, found " + t->str(), b->line, b->col, "-", t->str());
+		return tInvalid();
+	}
+	TypeP L = expr(b->left);
+	TypeP R;
+	if (b->op == TokenType::AND || b->op == TokenType::OR) {
+		std::map<std::string, TypeP> pos, neg;
+		narrowFor(b->left, pos, neg);
+		push();
+		applyNarrow(b->op == TokenType::AND ? pos : neg);
+		R = expr(b->right);
+		pop();
+	} else {
+		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
+		R = expr(b->right, hint ? L : nullptr);
+	}
+	(void)expected;
+	return binaryTypes(b->op, L, R, b);
+}
