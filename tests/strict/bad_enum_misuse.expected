@@ -10,12 +10,12 @@ error[S0019 bad-call]: Enum.names() takes 0 arguments, got 1
 10 |    println(Color.BLUE, Color.names(1))
    |                              ^^^^^
 
-error[S0017 type-mismatch]: cannot initialise 's': found int, expected str
+error[S0017 type-mismatch]: cannot initialise 's': found Color, expected str
   --> bad_enum_misuse.Y:12:22
    |
 12 |    let s: str = Color.GREEN
-   |                      ^ int
-   = help: the only implicit conversion is int to float (and int to bigint)
+   |                      ^ Color
+   = help: a Color member converts to int, not to str
 
 error[S0019 bad-call]: the enum 'Color' cannot be created: its members are `Color.NAME`
   --> bad_enum_misuse.Y:13:18

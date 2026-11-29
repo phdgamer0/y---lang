@@ -582,8 +582,9 @@ TypeP StrictTc::enumCall(MethodCallExpr *m, ClassData *cd) {
 	};
 	m->res = newRes(Resolved::BuiltinMethod, n, "Enum", nullptr, 0, "Enum." + n);
 	if (n == "names") { args(0); return tList(tStr()); }
-	if (n == "values") { args(0); return tList(v); }
-	if (n == "items") { args(0); return tList(tTuple({tStr(), v})); }
+	TypeP member = tEnum(cd->name); // `Color.values()` holds Colors
+	if (n == "values") { args(0); return tList(member); }
+	if (n == "items") { args(0); return tList(tTuple({tStr(), member})); }
 	if (n == "count") { args(0); return tInt(); }
 	if (n == "name") {
 		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, v))
@@ -593,7 +594,7 @@ TypeP StrictTc::enumCall(MethodCallExpr *m, ClassData *cd) {
 	if (n == "value") {
 		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, tStr()))
 			mismatch("pass this to Enum.value", m->args[0]->sty, tStr(), m->args[0]);
-		return v;
+		return member; // a missing name raises KeyError at run time, it does not return None
 	}
 	if (n == "has") {
 		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, v))

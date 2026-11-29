@@ -1,0 +1,14 @@
+10 other green none BLUE
+11 2 b true true
+3
+ORANGE GREEN true false
+1 10 true
+[0, 1, 10] [("RED", 0), ("GREEN", 1), ("BLUE", 10)] ["RED", "GREEN", "BLUE"] 3
+RED red
+GREEN green
+BLUE other
+status failed status ok true failed!
+[0, 1, 10] g (0, "ok") 10 [1, 10]
+red
+Program finished successfully in X seconds with code 0
+rc=0

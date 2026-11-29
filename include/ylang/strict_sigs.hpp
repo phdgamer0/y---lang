@@ -21,6 +21,8 @@ TypeP tDict(TypeP k, TypeP v);
 TypeP tTuple(const std::vector<TypeP> &e);
 TypeP tClass(const std::string &name);
 TypeP tClassObj(const std::string &name);
+TypeP tEnum(const std::string &name);	// a member of enum `name`
+TypeP strictEnumUnder(TypeP t);			// the int / str an Enum type is at run time; any other type gives itself
 TypeP tModule(const std::string &name);
 TypeP tFunc(const std::vector<TypeP> &params, TypeP ret);
 TypeP tUnion(const std::vector<TypeP> &alts, bool flex = false); // flattened, deduplicated; one alternative gives itself
@@ -31,6 +33,8 @@ TypeP tWithoutNone(TypeP t);
 extern bool (*gStrictDescends)(const std::string &a, const std::string &b);
 // hook: the element type a `for` over an object of class `name` gives (its __traverse__ result), or null
 extern TypeP (*gStrictClassIter)(const std::string &name);
+// hook: the underlying type (int or str) of the members of enum `name`
+extern TypeP (*gStrictEnumUnder)(const std::string &name);
 
 bool strictAssignable(TypeP from, TypeP to); // may a value of type `from` be stored where `to` is declared (int -> float and int -> bigint widen)
 TypeP strictJoin(TypeP a, TypeP b);			// the one type of two list elements / ternary branches, or null

@@ -1,0 +1,41 @@
+10 integer true 11
+assign 7: Type mismatch for 'c': expected Color, got int() (7)
+assign str: Type mismatch for 'c': expected Color, got string() ("RED")
+assign None: Type mismatch for 'c': expected Color, got None()
+assign Warm.ORANGE: Type mismatch for 'c': expected Color, got int() (11)
+10
+0 RED
+1
+GREEN GREEN
+param 5: Type mismatch for 'c': expected Color, got int() (5)
+param Cat: Type mismatch for 'c': expected Color, got Cat
+10 1
+return 3: Type mismatch for the return value of 'pick': expected Color, got int() (3)
+none color 10
+union 4: Type mismatch for 'n': expected Color|None(), got int()
+ORANGE RED GREEN
+Warm gets 99: Type mismatch for 'w': expected Warm, got int() (99)
+Color gets ORANGE: Type mismatch for 'w': expected Color, got int() (11)
+1 10
+failed
+Status gets bad: Type mismatch for 's': expected Status, got string() ("nope")
+Status gets int: Type mismatch for 's': expected Status, got int() (0)
+10 [1]
+field 6: Type mismatch for field 'c': expected Color, got int() (6)
+ctor 6: Type mismatch for 'c': expected Color, got int() (6)
+hist append 6: Cannot put int() into list()[Color]
+[1, 0]
+[0, 1, 10]
+list append 2: Cannot put int() into list()[Color]
+list literal: Type mismatch for '_ys': expected list()[Color], got list()[int()]
+{1 : "g", 0 : "r", 10 : "b"}
+dict key 3: Cannot put int() into dict()[Color, string()] as a key
+dict value 3: Cannot put int() into dict()[string(), Color] as a value
+(0, "ok")
+set add: Cannot put string() into set()[Status]
+BLUE
+apply 8: Type mismatch for 'c': expected Color, got int() (8)
+Cat gets 5: Type mismatch for '_k': expected Cat, got int()
+instance
+Program finished successfully in X seconds with code 0
+rc=0

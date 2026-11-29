@@ -338,6 +338,13 @@ std::string typeSpecName(ValueType t) {
 }
 // an anonymous function has no name to quote
 static std::string lambdaName(const FunctionObject *f) { return f->name.empty() ? "<lambda>" : f->name; }
+// `c: Color` with Color an enum: the argument is a member's plain int / str, which the single-type coercion below would refuse
+static bool enumSlot(const ParamSpec &p, const Value &v) {
+	if (p.type != ValueType::INSTANCE || !p.spec || !p.spec->alts.empty() || p.spec->className.empty())
+		return false;
+	const Value &x = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v;
+	return x.type != ValueType::INSTANCE;
+}
 // How well a value of type `got` fits a parameter type `want`: -1 no, else a score (exact 10).
 int typeFitScore(ValueType want, ValueType got) {
 	if (want == ValueType::NOTYPE) return 2;
@@ -473,7 +480,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 							}
 							if (p.spec && !valueFitsType(argVal, *p.spec))
 								return false;
-							int fit = typeFitScore(p.type, checkType);
+							int fit = enumSlot(p, argVal) ? 6 : typeFitScore(p.type, checkType); // 6: fits by value, below an exact class match
 							if (fit < 0 && p.type == ValueType::INT && checkType == ValueType::FLOAT && argVal.type == ValueType::FLOAT) {
 								valueDependent = true;
 								Value probe = argVal; // a whole float converts for `int`, as in a direct call
@@ -781,7 +788,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						throw err;
 					}
 				}
-				if (!coerceToType(argVal, p.type))
+				if (!enumSlot(p, argVal) && !coerceToType(argVal, p.type))
 					throw typeMismatch(p, argVal);
 			}
 			if (p.spec && argVal.type != ValueType::OMIT_MARKER) {
@@ -2010,6 +2017,17 @@ static bool baseFits(ValueType have, ValueType want) {
 }
 
 static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element);
+static ClassObject *classNamed(const string &name);
+bool isEnumTypeName(const string &name) { return classIsA(classNamed(name), "Enum"); }
+
+// the class a type name stands for (looked up in the running program's globals), or nullptr
+static ClassObject *classNamed(const string &name) {
+	if (activeVMs.empty())
+		return nullptr;
+	Var &var = activeVMs.back()->globals->lookup(name);
+	const Value &c = var.alias ? *var.alias : var.value;
+	return c.type == ValueType::CLASS ? static_cast<ClassObject *>(c.ref.get()) : nullptr;
+}
 
 // the alternative of s that v fits, or nullptr
 static const TypeSpec *fitSpec(const Value &v, const TypeSpec &s, bool element) {
@@ -2040,6 +2058,8 @@ static const TypeSpec *fitAlt(const Value &v, const TypeSpec &a, bool element) {
 		if (element && v.type == ValueType::REFERENCE && !a.isRef)
 			return nullptr; // a reference where a plain value is declared
 	}
+	if (a.base == ValueType::INSTANCE && !a.className.empty() && x.type != ValueType::INSTANCE) // `Color`: a member's (untagged) value
+		return enumFitsValue(classNamed(a.className), x) ? &a : nullptr;
 	if (!baseFits(x.type, a.base))
 		return nullptr;
 	if (!a.className.empty()) { // a class name: the instance's class or one of its ancestors
@@ -2218,8 +2238,13 @@ static void attachSpec(const Value &v, const TypeSpec *alt, const std::shared_pt
 
 const TypeSpec *enforceType(Value &v, const std::shared_ptr<TypeSpec> &spec, const string &what, int line, int col) {
 	const TypeSpec *alt = fitSpec(v, *spec, false);
-	if (!alt)
-		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + describeValue(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v), line, col); // the value, not the `@` it came through
+	if (!alt) {
+		const Value &shown = v.type == ValueType::REFERENCE && v.get_ptr_safe() ? *v.get_ptr_safe() : v; // the value, not the `@` it came through
+		string got = describeValue(shown);
+		if (spec->alts.empty() && spec->base == ValueType::INSTANCE && !spec->className.empty() && (shown.type == ValueType::INT || shown.type == ValueType::STRING) && classIsA(classNamed(spec->className), "Enum"))
+			got += " (" + (shown.type == ValueType::STRING ? "\"" + shown.asString() + "\"" : std::to_string(shown.iVal)) + ")"; // an enum slot: say which value is not a member
+		throw TypeError("Type mismatch for " + what + ": expected " + spec->str() + ", got " + got, line, col);
+	}
 	if (alt->base == ValueType::FLOAT && (v.type == ValueType::INT || v.type == ValueType::BIGINT))
 		v = Value::Float(v.asFloat()); // same widening as a float() param
 	attachSpec(v, alt, spec);

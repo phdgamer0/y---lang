@@ -1,0 +1,134 @@
+~ Enum names as types: let c: Color = Color.RED.
+~ A value fits Color when it is the value of one of Color's members (the VM cannot tell
+~ a member from the plain number it is, so 0 fits Color when RED is 0).
+
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+   #private:
+   #protected:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #private:
+   #protected:
+}
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let FAILED = "failed"
+   #private:
+   #protected:
+}
+define class Cat: {
+   #public:
+   #private:
+   #protected:
+}
+
+define class Pixel: {
+   #public:
+      define function __construct__(c: Color): {
+         let self.c: Color = c
+         let self.hist: list[Color] = [c]
+      }
+      define function put(c): { self.c = c }
+   #private:
+   #protected:
+}
+
+define function name_of(c: Color) -> str: { return Color.name(c) }
+define function pick(n) -> Color: { return n }
+define function maybe(n: Color | None) -> str: {
+   if n === None: { return "none" }
+   return "color " + string(n)
+}
+define function warm_name(w: Warm) -> str: { return Warm.name(w) }
+define function apply(f: function, c: Color): { return f(c) }
+
+define function main(): {
+   ~ a variable
+   let c: Color = Color.RED
+   c = Color.BLUE
+   println(c, typeof(c), c === 10, c + 1)
+   try: { c = 7 } catch TypeError as e do: { println("assign 7:", e.message) }
+   try: { c = "RED" } catch TypeError as e do: { println("assign str:", e.message) }
+   try: { c = None } catch TypeError as e do: { println("assign None:", e.message) }
+   try: { c = Warm.ORANGE } catch TypeError as e do: { println("assign Warm.ORANGE:", e.message) }
+   println(c)
+
+   ~ untagged: the plain int 0 is the value of RED, so it fits
+   c = 0
+   println(c, Color.name(c))
+
+   ~ a member of another enum is only a number: it fits when the number is a member of Color
+   c = Color.GREEN
+   println(c)
+
+   ~ parameters and return values
+   println(name_of(Color.GREEN), name_of(1))
+   try: { println("  ->", name_of(5)) } catch TypeError as e do: { println("param 5:", e.message) }
+   try: { println("  ->", name_of(Cat())) } catch TypeError as e do: { println("param Cat:", e.message) }
+   println(pick(10), pick(Color.GREEN))
+   try: { println("  ->", pick(3)) } catch TypeError as e do: { println("return 3:", e.message) }
+   println(maybe(None), maybe(Color.BLUE))
+   try: { println("  ->", maybe(4)) } catch TypeError as e do: { println("union 4:", e.message) }
+
+   ~ derived enum: Warm has Color's members and ORANGE
+   println(warm_name(Warm.ORANGE), warm_name(Color.RED), warm_name(Warm.GREEN))
+   try: { println("  ->", warm_name(99)) } catch TypeError as e do: { println("Warm gets 99:", e.message) }
+   let w: Color = Color.GREEN
+   try: { w = Warm.ORANGE } catch TypeError as e do: { println("Color gets ORANGE:", e.message) }
+   let w2: Warm = Warm.ORANGE
+   w2 = Color.BLUE
+   println(w, w2)
+
+   ~ string enums
+   let s: Status = Status.OK
+   s = "failed"
+   println(s)
+   try: { s = "nope" } catch TypeError as e do: { println("Status gets bad:", e.message) }
+   try: { s = 0 } catch TypeError as e do: { println("Status gets int:", e.message) }
+
+   ~ fields
+   let p = Pixel(Color.GREEN)
+   p.put(Color.BLUE)
+   println(p.c, p.hist)
+   try: { p.put(6) } catch TypeError as e do: { println("field 6:", e.message) }
+   try: { println("  ->", Pixel(6)) } catch TypeError as e do: { println("ctor 6:", e.message) }
+   try: { p.hist.append(6) } catch TypeError as e do: { println("hist append 6:", e.message) }
+   p.hist.append(Color.RED)
+   println(p.hist)
+
+   ~ collections of an enum type
+   let xs: list[Color] = [Color.RED, Color.GREEN]
+   xs.append(Color.BLUE)
+   println(xs)
+   try: { xs.append(2) } catch TypeError as e do: { println("list append 2:", e.message) }
+   try: { let _ys: list[Color] = [0, 1, 2] } catch TypeError as e do: { println("list literal:", e.message) }
+   let d: dict[Color, str] = {Color.RED: "r", Color.BLUE: "b"}
+   d[Color.GREEN] = "g"
+   println(d)
+   try: { d[3] = "x" } catch TypeError as e do: { println("dict key 3:", e.message) }
+   let e: dict[str, Color] = {"a": Color.RED}
+   try: { e["b"] = 3 } catch TypeError as e do: { println("dict value 3:", e.message) }
+   let t: tuple[Color, Status] = (Color.RED, Status.OK)
+   println(t)
+   let st: set[Status] = {Status.OK}
+   try: { st.add("bad") } catch TypeError as e do: { println("set add:", e.message) }
+
+   ~ function values
+   println(apply(name_of, Color.BLUE))
+   try: { println("  ->", apply(name_of, 8)) } catch TypeError as e do: { println("apply 8:", e.message) }
+
+   ~ a class that is not an enum is unchanged
+   let _k: Cat = Cat()
+   try: { _k = 5 } catch TypeError as e do: { println("Cat gets 5:", e.message) }
+
+   ~ an instance of the enum class itself is still an instance of Color
+   let inst: Color = Color()
+   println(typeof(inst))
+}

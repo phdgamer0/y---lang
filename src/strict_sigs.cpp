@@ -10,6 +10,7 @@
 
 bool (*gStrictDescends)(const std::string &, const std::string &) = nullptr;
 TypeP (*gStrictClassIter)(const std::string &) = nullptr;
+TypeP (*gStrictEnumUnder)(const std::string &) = nullptr;
 
 // ------------------------------------------------------------------ interning
 static std::map<std::string, std::unique_ptr<SType>> &pool() {
@@ -75,6 +76,18 @@ TypeP tClassObj(const std::string &n) {
 	t.k = TK::ClassObj;
 	t.name = n;
 	return intern(t);
+}
+TypeP tEnum(const std::string &n) {
+	SType t;
+	t.k = TK::Enum;
+	t.name = n;
+	return intern(t);
+}
+TypeP strictEnumUnder(TypeP t) {
+	if (t->k != TK::Enum)
+		return t;
+	TypeP u = gStrictEnumUnder ? gStrictEnumUnder(t->name) : nullptr;
+	return u ? u : tInt();
 }
 TypeP tModule(const std::string &n) {
 	SType t;
@@ -158,6 +171,7 @@ std::string SType::str() const {
 	case TK::Tuple: return list("tuple[");
 	case TK::Class: return name;
 	case TK::ClassObj: return "class " + name;
+	case TK::Enum: return name;
 	case TK::Module: return "module " + name;
 	case TK::Any: {
 		std::string s = name.empty() ? "any" : name;
@@ -218,6 +232,12 @@ bool strictAssignable(TypeP from, TypeP to) {
 		return true;
 	if (from->k == TK::Class && to->k == TK::Class)
 		return classAssignable(from->name, to->name);
+	// an enum member is its int / str at run time: it goes where that is wanted. Into an enum only an enum fits, and only
+	// one whose members are all members of `to` (a derived enum adds members, so the parent's members fit the child, not the reverse).
+	if (from->k == TK::Enum && to->k == TK::Enum)
+		return gStrictDescends && gStrictDescends(to->name, from->name);
+	if (from->k == TK::Enum)
+		return strictAssignable(strictEnumUnder(from), to);
 	return false;
 }
 TypeP strictJoin(TypeP a, TypeP b) {

@@ -553,7 +553,7 @@ void VM::run(Chunk &chunk) {
 		const uint8_t *p = ip - 6;
 		if (p >= currentChunk->code.data() && p[0] == (uint8_t)OpCode::OP_CHECK_TYPE && currentChunk->constants[p[2]].asString() == name) {
 			const auto &sp = currentChunk->typeSpecs[p[1]];
-			if (!sp->args.empty() || !sp->alts.empty())
+			if (!sp->args.empty() || !sp->alts.empty() || (sp->base == ValueType::INSTANCE && !sp->className.empty() && isEnumTypeName(sp->className))) // an enum field: members are plain ints / strs, the class lock cannot see them
 				return sp;
 		}
 		return nullptr;
@@ -4799,7 +4799,8 @@ void VM::run(Chunk &chunk) {
 								if (func->returnSpec)
 									enforceType(result, func->returnSpec, "the return value of '" + func->name + "'", line, col);
 								if (func->returnType != ValueType::NOTYPE &&
-									 result.type != func->returnType) {
+									 result.type != func->returnType &&
+									 !(func->returnType == ValueType::INSTANCE && func->returnSpec && !func->returnSpec->className.empty())) { // `-> Color`: enforceType above decided
 									if (result.type == ValueType::REFERENCE && result.get_ptr_safe() && result.get_ptr_safe()->type == func->returnType) {
 										// Target matches returnType, keep reference!
 									} else {

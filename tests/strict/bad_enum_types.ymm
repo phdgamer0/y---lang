@@ -1,0 +1,27 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #protected:
+   #private:
+}
+define class Shape: inherits Enum: {
+   #public:
+      let CIRCLE
+      let SQUARE
+   #protected:
+   #private:
+}
+define function paint(c: Color) -> str: { return Color.name(c) }
+define function pick(n: int) -> Color: { return n }
+define function main() -> None: {
+   let a: Color = 5
+   let b: Color = "RED"
+   let c: Color = Shape.CIRCLE
+   let n: int = 1
+   println(paint(n), paint(Shape.SQUARE), paint(Color.RED))
+   let xs: list[Color] = [Color.RED, Shape.CIRCLE]
+   let ys: list[Color] = [0, 1]
+   println(a, b, c, xs, ys)
+}

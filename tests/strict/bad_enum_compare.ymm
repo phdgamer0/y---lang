@@ -1,0 +1,37 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #protected:
+   #private:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #protected:
+   #private:
+}
+define class Shape: inherits Enum: {
+   #public:
+      let CIRCLE
+      let SQUARE
+   #protected:
+   #private:
+}
+define function warm(w: Warm) -> str: { return Warm.name(w) }
+define function main() -> None: {
+   let c: Color = Color.RED
+   let s: Shape = Shape.SQUARE
+   println(c === s, c !== s, c < s, c === 0, c === Warm.ORANGE, c === Color.GREEN)
+   let w: Color = Warm.ORANGE
+   println(warm(Color.RED), warm(c), w)
+   switch c: {
+      case Shape.CIRCLE then do: { println("circle")
+         break }
+      case Color.RED then do: { println("red")
+         break }
+      default do: { println("other")
+         break }
+   }
+}

@@ -31,7 +31,7 @@ def dyn_names(static):
     for a in alts:
         m = re.match(r"[A-Za-z_]+", a)
         base = m.group(0) if m else a
-        out.add(BASE.get(base, "instance"))
+        out.update([BASE[base]] if base in BASE else ["instance", "integer", "string"])  # a class name: an object, or an enum (its members are plain ints / strs)
     return out
 
 
