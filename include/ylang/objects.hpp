@@ -1,6 +1,7 @@
 #pragma once
 #ifndef YLANG_OBJECTS_HPP
 #define YLANG_OBJECTS_HPP
+#include <charconv>
 #include <cstring>
 #include <algorithm>
 #include <climits>
@@ -1138,6 +1139,20 @@ static inline std::string formatNumber(double val) {
 		return val < 0 ? "-inf" : "inf";
 	char buf[40];
 	int prec = 1;
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+	{ // the shortest text that reads back as val has this many digits, so no shorter precision can pass the test below:
+	  // start the search there (same result as starting at 1, one snprintf instead of up to 16)
+		char sb[40];
+		auto r = std::to_chars(sb, sb + sizeof sb, val, std::chars_format::scientific);
+		if (r.ec == std::errc()) {
+			int digits = 0;
+			for (const char *q = sb; q < r.ptr && *q != 'e'; q++)
+				digits += (*q >= '0' && *q <= '9');
+			if (digits >= 1 && digits <= 17)
+				prec = digits;
+		}
+	}
+#endif
 	for (; prec < 17; prec++) {
 		snprintf(buf, sizeof buf, "%.*e", prec - 1, val);
 		if (strtod(buf, nullptr) == val)
