@@ -1,0 +1,6 @@
+magic_plus_eq 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+magic_has 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+magic_bool 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+magic_put 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

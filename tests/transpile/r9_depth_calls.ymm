@@ -1,0 +1,46 @@
+~ round 9: how many frames a call costs: nested function, typed, default and variadic parameters, overloads, methods
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define function go_nested_fn(n): { define function inner(k): { if k === 0: { return 0 }
+ return 1 + inner(k - 1) }
+ return inner(n) }
+define function f_typed_fn(n: int) -> int: { if n === 0: { return 0 }
+ return 1 + f_typed_fn(n - 1) }
+define function go_typed_fn(n): { return f_typed_fn(n) }
+define function f_default_args(n, a = 1, b = 2): { if n === 0: { return 0 }
+ return 1 + f_default_args(n - 1, b = 3) }
+define function go_default_args(n): { return f_default_args(n) }
+define function f_varargs(n, *r): { if n === 0: { return 0 }
+ return 1 + f_varargs(n - 1, 1, 2) }
+define function go_varargs(n): { return f_varargs(n) }
+define function f_overload(n: int): { if n === 0: { return 0 }
+ return 1 + f_overload(n - 1) }
+define function f_overload(s: string): { return 0 }
+define function go_overload(n): { return f_overload(n) }
+define class W_method_self: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define function walk(n): { if n === 0: { return 0 }
+ return 1 + self.walk(n - 1) }
+   #private:
+   #protected:
+}
+define function go_method_self(n): { return W_method_self().walk(n) }
+define function main(): {
+   println("nested_fn", 19995, attempt(go_nested_fn, 19995), attempt(go_nested_fn, 19996))
+   println("typed_fn", 19995, attempt(go_typed_fn, 19995), attempt(go_typed_fn, 19996))
+   println("default_args", 19995, attempt(go_default_args, 19995), attempt(go_default_args, 19996))
+   println("varargs", 19995, attempt(go_varargs, 19995), attempt(go_varargs, 19996))
+   println("overload", 19995, attempt(go_overload, 19995), attempt(go_overload, 19996))
+   println("method_self", 19995, attempt(go_method_self, 19995), attempt(go_method_self, 19996))
+   let ok_method_self = "ok"
+   try: { go_method_self(19996) } catch RecursionError do: { ok_method_self = "RecursionError" }
+   let er_method_self = "ok"
+   try: { go_method_self(19997) } catch RecursionError as e do: { er_method_self = e.message }
+   println("method_self by name", 19996, ok_method_self, er_method_self)
+}

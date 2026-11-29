@@ -1,0 +1,7 @@
+method_bound 499 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+builtin_map_lambda 499 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+builtin_map_fn 499 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+magic_str 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+magic_display_print 498 ok Maximum recursion depth exceeded (500 nested native-to-VM calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

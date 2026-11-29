@@ -1,0 +1,6 @@
+cached 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+cached_via_value 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+cached_lambda 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+cached_method 19995 ok Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+Program finished successfully in X seconds with code 0
+rc=0

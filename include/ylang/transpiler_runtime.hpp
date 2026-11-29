@@ -87,6 +87,8 @@ inline Value __y_deep_copy(const Value &v);
 #define shallowCopy(v) __y_shallow_copy(v)
 #define deepCopy(v) __y_deep_copy(v)
 struct __YOp;
+inline bool __y_via_dunder(__YOp &op, const Value &a, const Value *b, Value &out);
+inline Value __y_call_nested(const Value &self, const Value &func, const std::vector<Value> &args);
 inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args, __YOp *site = nullptr);
 inline bool __y_obj_truthy(const Value &v);
@@ -237,7 +239,7 @@ inline void __y_stack_check() {
 }
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
-inline long __y_depth = 0;
+inline long __y_depth = 1; // the VM's frame 0 is the script itself: top-level code and `main` run above it
 struct __YFrame {
     __YFrame() {
         if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
@@ -246,12 +248,26 @@ struct __YFrame {
     }
     ~__YFrame() { __y_depth--; }
 };
+// The VM runs its script inside run(), so its count of nested runs starts at 1 (it refuses the 501st: "500 nested native-to-VM calls").
+// The program runs inside one run() too, so the same shapes stop at the same depth.
+inline int __y_call_main(int (*f)(int, char **), int argc, char **argv) {
+    int rc = 1;
+    VM outer;
+    Chunk ch;
+    ch.write(OpCode::OP_CONSTANT, 0, 0);
+    ch.write((uint8_t)ch.addConstant(Value::Native([&](const std::vector<Value> &, int, int) -> Value { rc = f(argc, argv); return Value::None(); })), 0, 0);
+    ch.write(OpCode::OP_CALL, 0, 0);
+    ch.write((uint8_t)0, 0, 0);
+    ch.write(OpCode::OP_RETURN, 0, 0);
+    outer.run(ch);
+    return rc;
+}
 #if !defined(_WIN32)
 #include <pthread.h>
 struct __YMainArgs { int (*f)(int, char **); int argc; char **argv; int rc; };
 inline void *__y_main_thread(void *p) {
     auto *a = static_cast<__YMainArgs *>(p);
-    a->rc = a->f(a->argc, a->argv);
+    a->rc = __y_call_main(a->f, a->argc, a->argv);
     return nullptr;
 }
 // the program runs on a 1 GB (reserved, not committed) stack so that 20,000 nested calls fit like in the VM
@@ -265,10 +281,10 @@ inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) {
         return a.rc;
     }
     __y_thread_stack = 0;
-    return f(argc, argv);
+    return __y_call_main(f, argc, argv);
 }
 #else
-inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) { return f(argc, argv); }
+inline int __y_run_big_stack(int (*f)(int, char **), int argc, char **argv) { return __y_call_main(f, argc, argv); }
 #endif
 
 // --- Untyped locals kept as a C++ Value instead of in current_env (mirror Env::get / Env::assign) ---
@@ -1459,16 +1475,14 @@ inline Value __y_call(const Value &callee0, const std::vector<Value>& args) {
     const Value &callee = *cp;
     if (callee.type == ValueType::NATIVE_FUNCTION) {
         auto* nf = static_cast<NativeFunctionObject*>(callee.ref.get());
+        if (nf->held.size() == 2 && nf->held[0].type == ValueType::INSTANCE && (nf->held[1].type == ValueType::FUNCTION || nf->held[1].type == ValueType::OVERLOAD))
+            return __y_call_nested(nf->held[0], nf->held[1], args); // a bound method (`let m = obj.f`): the VM runs it in a nested run with frames of its own
         int pos_count = 0;
         while (pos_count < (int)args.size() && args[pos_count].type != ValueType::PAIRED) pos_count++;
         int kw_count = (int)args.size() - pos_count;
         return nf->func(args, pos_count, kw_count);
     }
-    if (callee.type == ValueType::FUNCTION) { // the VM holds one more frame for a call through a function value (ch08/limit counts it)
-        __YFrame viaValue;
-        return __y_call_direct(callee, args);
-    }
-    if (callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args);
+    if (callee.type == ValueType::FUNCTION || callee.type == ValueType::OVERLOAD) return __y_call_direct(callee, args);
     if (callee.type == ValueType::CLASS || callee.type == ValueType::INSTANCE)
         return __y_call_vm(callee, args);
     throw NotCallableError("Object is not callable: " + (callee.type == ValueType::NONE ? std::string("None") : std::string(typeName(callee.type)) + "()"), 0, 0);
@@ -1799,15 +1813,34 @@ inline Value __y_obj_binop(TokenType op, const Value &a, const Value &b) {
     static std::unordered_map<int, __YOp *> ops; // one op per operator, shared by every site
     auto &slot = ops[(int)op];
     if (!slot) slot = new __YOp(__y_opcode_of(op), 2);
+    if ((op == TokenType::IS_IN || op == TokenType::IS_NOT_IN) && b.type == ValueType::INSTANCE) { // `x is in obj`: __has__ / __lacks__ in one nested run, as the VM does
+        const char *first = op == TokenType::IS_IN ? "__has__" : "__lacks__", *other = op == TokenType::IS_IN ? "__lacks__" : "__has__";
+        for (int pass = 0; pass < 2; pass++)
+            for (auto *anc : static_cast<InstanceObject *>(b.ref.get())->klass->mro) {
+                auto mi = anc->methods.find(pass ? other : first);
+                if (mi == anc->methods.end()) continue;
+                Value r = __y_call_nested(b, mi->second.func, {a});
+                return Value::Bool(pass ? !r.isTruthy() : r.isTruthy());
+            }
+    }
+    Value viaDunder;
+    if (__y_via_dunder(*slot, a, &b, viaDunder)) return viaDunder;
     return (*slot)(a, b);
 }
 inline Value __y_unop(OpCode op, const Value &a) {
     static std::unordered_map<int, __YOp *> ops;
     auto &slot = ops[(int)op];
     if (!slot) slot = new __YOp(op, 1);
+    Value viaDunder;
+    if (__y_via_dunder(*slot, a, nullptr, viaDunder)) return viaDunder;
     return (*slot)(a);
 }
-inline bool __y_obj_truthy(const Value &v) { return !__y_unop(OpCode::OP_NOT, v).isTruthy(); }
+inline bool __y_obj_truthy(const Value &v) {
+    // the VM asks __to_bool__ itself (one nested run); asking the instruction as well would nest a second run per level
+    auto d = tryCastDunder(v, "__to_bool__", 0, 0, transpiled_vm.globals, transpiled_vm.methodResolver, transpiled_vm.importResolver);
+    if (d.first) return d.second.isTruthy();
+    return !__y_unop(OpCode::OP_NOT, v).isTruthy();
+}
 // == and != are truthiness comparisons for plain values; an object answers with __equals__ / __differs__
 inline bool __y_eq(const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE || b.type == ValueType::INSTANCE) return __y_binop(TokenType::EQ, a, b).isTruthy();
@@ -1830,7 +1863,7 @@ template <typename A> inline bool __y_neq(const A &a, const Value &b) { return _
 // What a call through a function value needs to enter a native body without a nested VM::run (see __y_call): the VM binds the
 // arguments in a run that ends at the body's first instruction (the trampoline below records them), the body then runs here.
 inline bool __y_has_ref_param(const std::vector<ParamSpec> &ps) { for (auto &p : ps) if (p.mode == CopyMode::REF) return true; return false; }
-struct __YCell { NativeFunc body; FunctionObject *fn = nullptr; bool direct = false; };
+struct __YCell { NativeFunc body; FunctionObject *fn = nullptr; bool direct = false, ctor = false; };
 struct __YCapture { std::vector<const __YCell *> targets; const __YCell *hit = nullptr; std::vector<Value> args; };
 inline __YCapture *__y_capture = nullptr;
 inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
@@ -1839,6 +1872,11 @@ inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
         if (cap && !cap->hit && cell->direct && std::find(cap->targets.begin(), cap->targets.end(), cell.get()) != cap->targets.end()) {
             cap->hit = cell.get();
             cap->args = a;
+            // a `@` parameter that was given a plain value is bound by the VM to its own stack slot, which is gone when the body runs here:
+            // the body gets the value itself (it binds a by-value argument as an alias of the parameter, as a direct call does)
+            for (size_t i = 0; i < cap->args.size() && i < cell->fn->params.size(); i++)
+                if (cell->fn->params[i].mode == CopyMode::REF && cap->args[i].type == ValueType::REFERENCE && cap->args[i].ref && dynamic_cast<StackRefObject *>(cap->args[i].ref.get()))
+                    cap->args[i] = *cap->args[i].get_ptr_safe();
             return Value::None();
         }
         return cell->body(a, l, c);
@@ -1876,14 +1914,24 @@ template <class F> inline Value __y_enter_direct(std::vector<const __YCell *> ta
     __YCapture cap;
     cap.targets = std::move(targets);
     Value r;
-    __YCapture *saved = __y_capture;
-    __y_capture = &cap;
-    try { r = viaVm(); } catch (...) { __y_capture = saved; throw; }
-    __y_capture = saved;
+    {
+        struct Restore { __YCapture *saved = __y_capture; ~Restore() { __y_capture = saved; } } restore; // (no catch / rethrow: that is slow through 20,000 levels)
+        __y_capture = &cap;
+        r = viaVm();
+    }
     if (!cap.hit) return r; // a cached result, or a target that is not a transpiled function
     __y_stack_check();
-    Value res = cap.hit->body(cap.args, 0, 0);
-    return __y_finish_return(cap.hit->fn, std::move(res));
+    FunctionObject *fn = cap.hit->fn;
+    if (cap.hit->ctor) { // the VM's constructor frame already returned the object: the body only fills it in
+        cap.hit->body(cap.args, 0, 0);
+        return r;
+    }
+    // a `cached` function: the VM stored the trampoline's None for these arguments when its frame returned; the real result replaces it
+    auto forget = [&] { if (cap.args.size() == 1) fn->singleArgCache.erase(cap.args[0]); else fn->cache.erase(cap.args); };
+    if (fn->isCached) forget();
+    Value res = __y_finish_return(fn, cap.hit->body(cap.args, 0, 0));
+    if (fn->isCached) { if (cap.args.size() == 1) fn->singleArgCache[cap.args[0]] = res; else fn->cache[cap.args] = res; }
+    return res;
 }
 inline const __YCell *__y_direct_cell(const Value &v) {
     if (v.type != ValueType::FUNCTION || !v.ref) return nullptr;
@@ -1898,6 +1946,66 @@ inline Value __y_call_direct(const Value &callee, const std::vector<Value> &args
     } else if (auto *c = __y_direct_cell(callee)) targets.push_back(c);
     if (targets.empty()) return __y_call_vm(callee, args, site);
     return __y_enter_direct(std::move(targets), [&] { return __y_call_vm(callee, args, site); });
+}
+
+// An operator on an object runs a dunder in the VM instruction's own run (the VM counts it as one frame, not as a nested run): the VM
+// binds the arguments, the body then runs here (as for a call through a function value), so a recursion through `+`, `<`, `[]`, unary `-`,
+// ... is limited by the 20,000 frames and not by the 500 nested runs. Only the dunder the instruction would call is a target.
+inline bool __y_dunder_names(OpCode op, const char *&l, const char *&r);
+inline bool __y_dunder_names(OpCode op, const char *&l, const char *&r) {
+    switch (op) {
+    case OpCode::OP_ADD: l = "__plus__"; r = "__r_plus__"; return true;
+    case OpCode::OP_SUB: l = "__minus__"; r = "__r_minus__"; return true;
+    case OpCode::OP_MUL: l = "__times__"; r = "__r_times__"; return true;
+    case OpCode::OP_DIV: l = "__divide__"; r = "__r_divide__"; return true;
+    case OpCode::OP_FLOOR_DIV: l = "__int_divide__"; r = "__r_int_divide__"; return true;
+    case OpCode::OP_MOD: l = "__modulo__"; r = "__r_modulo__"; return true;
+    case OpCode::OP_POW: l = "__power__"; r = "__r_power__"; return true;
+    case OpCode::OP_BITWISE_AND: l = "__bit_and__"; r = "__r_bit_and__"; return true;
+    case OpCode::OP_BITWISE_OR: l = "__bit_or__"; r = "__r_bit_or__"; return true;
+    case OpCode::OP_BITWISE_XOR: l = "__bit_xor__"; r = "__r_bit_xor__"; return true;
+    case OpCode::OP_BITWISE_SHL: l = "__bit_shl__"; r = "__r_bit_shl__"; return true;
+    case OpCode::OP_BITWISE_SHR: l = "__bit_shr__"; r = "__r_bit_shr__"; return true;
+    case OpCode::OP_GT: l = "__greater__"; r = "__less__"; return true;
+    case OpCode::OP_GTE: l = "__greater_eq__"; r = "__less_eq__"; return true;
+    case OpCode::OP_LT: l = "__less__"; r = "__greater__"; return true;
+    case OpCode::OP_LTE: l = "__less_eq__"; r = "__greater_eq__"; return true;
+    case OpCode::OP_EQ: l = r = "__equals__"; return true;
+    case OpCode::OP_NEQ: l = r = "__differs__"; return true;
+    case OpCode::OP_STRICT_EQ: l = r = "__identical__"; return true;
+    case OpCode::OP_STRICT_NEQ: l = r = "__distinct__"; return true;
+    case OpCode::OP_IADD: return __y_dunder_names(OpCode::OP_ADD, l, r);
+    case OpCode::OP_ISUB: return __y_dunder_names(OpCode::OP_SUB, l, r);
+    case OpCode::OP_IMUL: return __y_dunder_names(OpCode::OP_MUL, l, r);
+    case OpCode::OP_IDIV: return __y_dunder_names(OpCode::OP_DIV, l, r);
+    case OpCode::OP_GET_INDEX: l = "__at__"; r = nullptr; return true;
+    case OpCode::OP_NEGATE: l = "__negative__"; r = nullptr; return true;
+    case OpCode::OP_BITWISE_NOT: l = "__invert__"; r = nullptr; return true;
+    default: return false;
+    }
+}
+// the nearest method `name` of the object `v0`: found (even when it needs the VM), and the cell of its body (null: not a direct one)
+inline bool __y_find_dunder(const Value &v0, const char *name, const __YCell *&cell) {
+    const Value &v = (v0.type == ValueType::REFERENCE && v0.get_ptr_safe()) ? *v0.get_ptr_safe() : v0;
+    if (v.type != ValueType::INSTANCE) return false;
+    for (auto *anc : static_cast<InstanceObject *>(v.ref.get())->klass->mro) {
+        auto mi = anc->methods.find(name);
+        if (mi == anc->methods.end()) continue;
+        cell = __y_direct_cell(mi->second.func);
+        return true;
+    }
+    return false;
+}
+inline bool __y_via_dunder(__YOp &op, const Value &a, const Value *b, Value &out) {
+    if (a.type != ValueType::INSTANCE && !(b && b->type == ValueType::INSTANCE)) return false;
+    const char *l = nullptr, *r = nullptr;
+    if (!__y_dunder_names(op.op, l, r)) return false;
+    const __YCell *c = nullptr;
+    bool found = a.type == ValueType::INSTANCE && __y_find_dunder(a, l, c);
+    if (!found && b && r) found = __y_find_dunder(*b, r, c);
+    if (!found || !c) return false;
+    out = __y_enter_direct({c}, [&] { return b ? op(a, *b) : op(a); });
+    return true;
 }
 
 inline bool __y_member_ok(AccessLevel access, ClassObject *decl, ClassObject *caller) { // as `memberAllowed` in the VM
@@ -2121,6 +2229,48 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
     if (__y_has_destructors && gc_alloc_count > __y_gc_threshold) __y_gc_cycles();
     static __YOp anywhere(OpCode::OP_CALL, 2);
     if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
+    // a class with a transpiled constructor, an object with a transpiled __call__: the body runs here, not inside a nested VM run
+    const __YCell *c = nullptr;
+    if (callee.type == ValueType::CLASS) {
+        auto *cls = static_cast<ClassObject *>(callee.ref.get());
+        for (auto *anc : cls->mro) {
+            auto mi = anc->methods.find("__construct__");
+            if (mi == anc->methods.end()) continue;
+            if (mi->second.access == AccessLevel::PUBLIC && !cls->isErrorClass && !cls->hasFieldInit && !cls->inheritsFieldInit && mi->second.func.type == ValueType::FUNCTION) {
+                auto *nm = dynamic_cast<__YNative *>(mi->second.func.ref.get());
+                if (nm && nm->cell && nm->cell->direct && !nm->isCached && nm->params.size() == args.size() + 2) { // as the VM's OP_CALL on a class: the instance, then the constructor
+                    bool fits = true;
+                    for (size_t i = 0; i < args.size() && fits; i++) {
+                        const ParamSpec &p = nm->params[i + 2];
+                        const Value &a = args[i];
+                        fits = !(p.isVariadic || p.isKwargs || p.spec || p.mode != CopyMode::SHALLOW || (p.type != ValueType::NOTYPE && a.type != p.type) || a.type == ValueType::PAIRED || a.type == ValueType::OMIT_MARKER);
+                    }
+                    if (fits) {
+                        Value instance = Value::Instance(callee);
+                        std::vector<Value> full;
+                        full.reserve(args.size() + 2);
+                        full.push_back(instance);
+                        full.push_back(callee);
+                        for (size_t i = 0; i < args.size(); i++) {
+                            Value a = args[i];
+                            if (a.ref && (a.type == ValueType::LIST || a.type == ValueType::SET || a.type == ValueType::TUPLE || a.type == ValueType::DICT)) a = (shallowCopy)(a);
+                            const ParamSpec &p = nm->params[i + 2];
+                            if (p.isConst) a.isConst = true;
+                            if (p.type != ValueType::NOTYPE) a.isLocked = true;
+                            full.push_back(std::move(a));
+                        }
+                        nm->cell->body(full, 0, 0);
+                        return instance;
+                    }
+                }
+            }
+            c = __y_direct_cell(mi->second.func);
+            break;
+        }
+    } else if (callee.type == ValueType::INSTANCE) {
+        __y_find_dunder(callee, "__call__", c);
+    }
+    if (c) return __y_enter_direct({c}, [&] { return (site ? *site : anywhere)(Value::List(args), callee); });
     return (site ? *site : anywhere)(Value::List(args), callee);
 }
 
@@ -2133,11 +2283,50 @@ inline Value __y_call_in(__YOp &site, Value callee, const std::vector<Value> &ar
     return __y_call(callee, args);
 }
 // `o.f op= v`: an object on the left runs its in-place dunder (__plus_eq__, ...); anything else is the plain operator
+// run a method of an object to completion in one nested VM run (the VM's callMethodNested: bound methods, in-place dunders, __has__, ...)
+inline Value __y_call_nested(const Value &self, const Value &func, const std::vector<Value> &args) {
+    if (args.size() > 250) throw TooManyArgumentsError("Too many arguments for a bound method", 0, 0);
+    struct Depth { long saved = __y_depth; ~Depth() { __y_depth = saved; } } depth; // the nested VM counts frames from its own main frame, not from ours
+    __y_depth = 1;
+    __YLease lease;
+    VM &vm = *lease.vm;
+    Chunk ch;
+    auto pushConst = [&](const Value &v) { ch.write(OpCode::OP_CONSTANT, 0, 0); ch.write((uint8_t)ch.addConstant(v), 0, 0); };
+    pushConst(self);
+    pushConst(__y_class_value(static_cast<InstanceObject *>(self.ref.get())->klass));
+    for (auto &a : args) pushConst(a);
+    pushConst(func);
+    ch.write(OpCode::OP_CALL, 0, 0);
+    ch.write((uint8_t)(args.size() + 2), 0, 0);
+    ch.write(OpCode::OP_RETURN, 0, 0);
+    vm.run(ch);
+    return vm.stack.empty() ? Value::None() : vm.stack.back();
+}
 inline Value __y_iop(OpCode inplace, TokenType plain, const Value &a, const Value &b) {
     if (a.type == ValueType::INSTANCE) {
         static std::unordered_map<int, __YOp *> ops;
         auto &slot = ops[(int)inplace];
         if (!slot) slot = new __YOp(inplace, 2);
+        const char *eq = nullptr;
+        switch (inplace) {
+        case OpCode::OP_IADD: eq = "__plus_eq__"; break;
+        case OpCode::OP_ISUB: eq = "__minus_eq__"; break;
+        case OpCode::OP_IMUL: eq = "__times_eq__"; break;
+        case OpCode::OP_IDIV: eq = "__divide_eq__"; break;
+        default: break;
+        }
+        const __YCell *c = nullptr;
+        if (eq) {
+            for (auto *anc : static_cast<InstanceObject *>(a.ref.get())->klass->mro) {
+                auto mi = anc->methods.find(eq);
+                if (mi == anc->methods.end()) continue;
+                // the VM runs an in-place dunder in a nested run (returning nothing keeps the object); one nested run here too
+                Value r = __y_call_nested(a, mi->second.func, {b});
+                return (r.type == ValueType::NONE || r.type == ValueType::NOTYPE) ? a : r;
+            }
+        }
+        Value viaDunder;
+        if (__y_via_dunder(*slot, a, &b, viaDunder)) return viaDunder;
         return (*slot)(a, b);
     }
     return __y_binop(plain, a, b);
@@ -2235,10 +2424,20 @@ inline bool __y_advance(const Value &stream, long long step, Value &out) {
 }
 inline Value __y_obj_index(const Value& base, const Value& index) {
     static __YOp op(OpCode::OP_GET_INDEX, 2);
+    Value viaDunder;
+    if (__y_via_dunder(op, base, &index, viaDunder)) return viaDunder;
     return op(base, index);
 }
 inline void __y_obj_set_index(const Value& base, const Value& index, const Value& val) {
     static __YOp op(OpCode::OP_SET_INDEX, 3);
+    if (base.type == ValueType::INSTANCE && !base.isConst) { // __put__ runs in one nested run (the VM's), not one for the instruction and one for the method
+        for (auto *anc : static_cast<InstanceObject *>(base.ref.get())->klass->mro) {
+            auto mi = anc->methods.find("__put__");
+            if (mi == anc->methods.end()) continue;
+            if (mi->second.func.type == ValueType::FUNCTION) { __y_call_nested(base, mi->second.func, {index, val}); return; }
+            break;
+        }
+    }
     Value a[3] = {base, index, val};
     op(a, 3);
 }
@@ -2601,7 +2800,7 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
     }
     auto cell = std::make_shared<__YCell>();
     cell->body = body;
-    cell->direct = !cached && std::string(name) != "__construct__" && !__y_has_ref_param(params); // a reference parameter would point into the VM stack that is gone when the body runs
+    cell->direct = true;
     ch->write(OpCode::OP_CONSTANT, 0, 0);
     ch->write((uint8_t)ch->addConstant(__y_trampoline(cell)), 0, 0);
     ch->write(OpCode::OP_CALL, 0, 0);
@@ -2631,7 +2830,8 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     }
     auto cell = std::make_shared<__YCell>();
     cell->body = body;
-    cell->direct = !cached && std::string(name) != "__construct__" && !__y_has_ref_param(all); // a reference parameter would point into the VM stack that is gone when the body runs
+    cell->direct = true;
+    cell->ctor = std::string(name) == "__construct__";
     ch->write(OpCode::OP_CONSTANT, 0, 0);
     ch->write((uint8_t)ch->addConstant(__y_trampoline(cell)), 0, 0);
     ch->write(OpCode::OP_CALL, 0, 0);

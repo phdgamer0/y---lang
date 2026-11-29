@@ -1,0 +1,33 @@
+~ round 9: cached functions called by name, through a variable, as a lambda and as a method
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define cached function f_cached(n, t): { if n === 0: { return 0 }
+ return 1 + f_cached(n - 1, t) }
+define function go_cached(n): { return f_cached(n, n) }
+define cached function f_cached_via_value(n, t): { if n === 0: { return 0 }
+ let g = f_cached_via_value
+ return 1 + g(n - 1, t) }
+define function go_cached_via_value(n): { return f_cached_via_value(n, n) }
+let L_cached_lambda = define cached lambda function(n, t): { if n === 0: { return 0 }
+ return 1 + L_cached_lambda(n - 1, t) }
+define function go_cached_lambda(n): { return L_cached_lambda(n, n) }
+define class W_cached_method: {
+   #public:
+      define function __construct__(n = 0): { let self.n = n
+ let self.c = None }
+      define cached function walk(n, t): { if n === 0: { return 0 }
+ return 1 + self.walk(n - 1, t) }
+   #private:
+   #protected:
+}
+define function go_cached_method(n): { return W_cached_method().walk(n, n) }
+define function main(): {
+   println("cached", 19995, attempt(go_cached, 19995), attempt(go_cached, 19996))
+   println("cached_via_value", 19995, attempt(go_cached_via_value, 19995), attempt(go_cached_via_value, 19996))
+   println("cached_lambda", 19995, attempt(go_cached_lambda, 19995), attempt(go_cached_lambda, 19996))
+   println("cached_method", 19995, attempt(go_cached_method, 19995), attempt(go_cached_method, 19996))
+}

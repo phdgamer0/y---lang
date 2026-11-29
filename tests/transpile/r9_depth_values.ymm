@@ -1,0 +1,39 @@
+~ round 9: how many frames a call costs when the callee is a function value: through a variable, a lambda, an argument
+define function attempt(zfn, n): {
+   try: {
+      zfn(n)
+      return "ok"
+   } catch RecursionError as e do: { return e.message }
+}
+define function go_direct(n): { if n === 0: { return 0 }
+ return 1 + go_direct(n - 1) }
+define function f_via_value(n): { if n === 0: { return 0 }
+ let g = f_via_value
+ return 1 + g(n - 1) }
+define function go_via_value(n): { return f_via_value(n) }
+define function f_param_fn(n, h): { if n === 0: { return 0 }
+ return 1 + h(n - 1, h) }
+define function go_param_fn(n): { return f_param_fn(n, f_param_fn) }
+let L_lambda_global = define lambda function(n): { if n === 0: { return 0 }
+ return 1 + L_lambda_global(n - 1) }
+define function go_lambda_global(n): { return L_lambda_global(n) }
+let L_lambda_typed = define lambda function(n: int, t = 0): { if n === 0: { return t }
+ return L_lambda_typed(n - 1, t + 1) }
+define function go_lambda_typed(n): { return L_lambda_typed(n) }
+define function main(): {
+   println("direct", 19996, attempt(go_direct, 19996), attempt(go_direct, 19997))
+   println("via_value", 19995, attempt(go_via_value, 19995), attempt(go_via_value, 19996))
+   println("param_fn", 19995, attempt(go_param_fn, 19995), attempt(go_param_fn, 19996))
+   println("lambda_global", 19995, attempt(go_lambda_global, 19995), attempt(go_lambda_global, 19996))
+   println("lambda_typed", 19995, attempt(go_lambda_typed, 19995), attempt(go_lambda_typed, 19996))
+   let ok_direct = "ok"
+   try: { go_direct(19997) } catch RecursionError do: { ok_direct = "RecursionError" }
+   let er_direct = "ok"
+   try: { go_direct(19998) } catch RecursionError as e do: { er_direct = e.message }
+   println("direct by name", 19997, ok_direct, er_direct)
+   let ok_via_value = "ok"
+   try: { go_via_value(19996) } catch RecursionError do: { ok_via_value = "RecursionError" }
+   let er_via_value = "ok"
+   try: { go_via_value(19997) } catch RecursionError as e do: { er_via_value = e.message }
+   println("via_value by name", 19996, ok_via_value, er_via_value)
+}
