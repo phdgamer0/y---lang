@@ -821,6 +821,10 @@ public:
 			if (a->op == TokenType::ASSIGN && e.k != K::F) unsup("int stored into a locked float variable", a->line, a->col);
 		}
 		if (a->op == TokenType::ASSIGN) return vi->cpp + " = " + convE(a->value, k, sk);
+		if (k == K::S && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
+			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
+			return vi->cpp + " += " + fmtAny(rhs, a->line, a->col);
+		}
 		Em cur2{vi->cpp, k, false};
 		Em res = compound(a, cur2);
 		return vi->cpp + " = " + conv(res, k, sk, a->line, a->col);

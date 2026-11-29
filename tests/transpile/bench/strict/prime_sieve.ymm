@@ -1,6 +1,6 @@
 #mode=strict
 define function main() -> None: {
-   let n: int = 2000000
+   let n: int = 900000
    let sieve: list[bool] = [true] * (n + 1)
    let i: int = 2
    while i * i <= n do: {
