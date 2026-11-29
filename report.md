@@ -484,3 +484,25 @@ Decision D41: round 9 closes the remaining depth gaps before more speed: a lambd
 counts two native frames per level (native stops at 10,000 levels, the VM at 20,000); functions with an `@`
 parameter, `cached` functions and constructors still re-enter the VM and stop at 500 nested calls. Why: these
 are behaviour differences; speed is not.
+
+## Transpiler round 9: merged and measured (2026-11-29, `feature-transpiler`)
+Merged `tp9/depth`. Measured by me (`build/round9.json`, `build/round9_tests.json`): corpus pass 3,751,
+runtime_diff 0, by_nature 4, vm_skip 91, all error classes 0; no program left `pass` against round 8
+(`ch13/random_range` matched by chance this time). `tests/*.ymm`: pass 298, vm_skip 1. `tests/run.sh`: 217 passed,
+0 failed. Benchmarks re-timed by me: no native time worse than round 8 (method calls 0.10 s, n_queens 0.23 s,
+nested loops 0.14 s, sieve 0.23 s, dict 0.18 s, typed loop 0.03 s).
+Done by the agent: `scripts/depth_probe.py` measures the deepest recursion that succeeds for 47 calling shapes in
+the VM and natively. Before: calls through a variable and lambdas stopped at 9,997 (VM 19,995), constructors and
+operator methods at 498, `cached` and `@`-parameter functions through values at 500. After: 45 of 47 shapes equal
+the VM. Left: `x++` with `__increment__` (native 248, VM 498) and a destructor chain started by `delete` (497
+against 498). Every shape was also run at 60,000 levels: no crash, all end in the VM's RecursionError.
+n_queens: a by-value list parameter that a function provably only reads is passed without the copy (3.5%).
+Checked by me: the case the agent named as untested (a constructor whose argument or default builds the same
+class, also inside operators, `cached` functions, comprehensions) gives equal output; added as
+`tests/transpile/r9_ctor_nested.ymm`.
+Decision D42: the checker now always files the two random-output programs (`ch13/random_range`, `ch13/u1`) as
+by_nature, also when their output happens to match. Why: the pass count moved by one between rounds only because
+of chance matches. The stable count is 3,750 pass of 3,755 comparable programs, 5 by nature.
+VM findings from the agent, not changed (owner's call): the depth of a plain recursion differs by one level with
+the code around the call (19,996 or 19,997); `+` on objects allows 20,000 levels while `+=`, `__has__`, `__put__`
+and `__to_bool__` allow 500, because the VM starts a nested run for those.

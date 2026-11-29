@@ -21,7 +21,7 @@ TIMEOUT = 10
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
 
 # Programs whose output cannot equal the VM's, whatever the transpiler does (path suffix -> reason).
-# A program listed here that passes stays `pass`; one that does not pass is filed as by_nature.
+# A program listed here that passes stays `pass` (except random output); one that does not pass is filed as by_nature.
 BY_NATURE = {
     "ch13/h1.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
     "ch13/system_args.ymm": "prints the script path / Os.args: the VM run and the native binary have different ones",
@@ -176,7 +176,8 @@ def compile_cpp(env, cpp_path, text):
 def check(env, path, is_module):
     rec = check_expected(env, path, is_module) if env.expected else check_one(env, path, is_module)
     for suffix, why in BY_NATURE.items():
-        if path.endswith(suffix) and rec["class"] not in ("pass", "module"):
+        # random output matches the VM only by chance: never count that as a pass
+        if path.endswith(suffix) and (rec["class"] not in ("pass", "module") or (why == "random output" and rec["class"] == "pass")):
             rec["detail"] = f"{rec['class']}: {rec['reason']} {rec['detail']}"[:300]
             rec["class"], rec["reason"] = "by_nature", why
     return rec
