@@ -1,0 +1,18 @@
+#mode=strict
+~ a strict module with a typed global, a class and functions (read by the importer's checker)
+let const UNIT: float = 1.0
+define class Rect: {
+   #public:
+      let self.w: float = 0.0
+      let self.h: float = 0.0
+      define function __construct__(w: float, h: float) -> object: {
+         self.w = w
+         self.h = h
+      }
+      define function area() -> float: { return self.w * self.h }
+   #protected:
+   #private:
+}
+define function scale(r: Rect, k: float) -> Rect: { return Rect(r.w * k, r.h * k) }
+define function describe(n: int) -> str: { return "int " + string(n) }
+define function describe(s: str) -> str: { return "str " + s }

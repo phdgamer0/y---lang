@@ -1,9 +1,8 @@
 #mode=strict
-~ a strict file imports a strict module and a non-strict one (no interop checks yet)
+~ a strict file imports from a strict module
 import bump from "mod_strict.ymm"
-import triple from "mod_dynamic.ymm"
 
 define function main() -> None: {
    println(bump(1))
-   println(triple(4))
+   println(bump(bump(2)))
 }

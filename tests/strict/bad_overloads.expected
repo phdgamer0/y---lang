@@ -1,0 +1,112 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bad_overloads.Y:2:22
+  |
+2 | define function show(a: int) -> str: { return "int" }
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bad_overloads.Y:3:22
+  |
+3 | define function show(a: str) -> str: { return "str" }
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[duplicate-definition]: 'show' is defined twice with the same parameters
+ --> bad_overloads.Y:4:17
+  |
+4 | define function show(b: int) -> str: { return "dup" }
+  |                 ^^^^
+  = help: the earlier definition is on line 2; remove one, or give the two different parameters (an overload)
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bad_overloads.Y:4:22
+  |
+4 | define function show(b: int) -> str: { return "dup" }
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[S0034 duplicate-overload]: 'show' is defined twice with the same parameter types
+ --> bad_overloads.Y:4:17
+  |
+4 | define function show(b: int) -> str: { return "dup" }
+  |                 ^^^^ duplicate
+  = help: the second definition can never be chosen
+
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bad_overloads.Y:5:22
+  |
+5 | define function both(a: int, b: float) -> str: { return "if" }
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bad_overloads.Y:5:30
+  |
+5 | define function both(a: int, b: float) -> str: { return "if" }
+  |                              ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> bad_overloads.Y:6:22
+  |
+6 | define function both(a: float, b: int) -> str: { return "fi" }
+  |                      ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bad_overloads.Y:6:32
+  |
+6 | define function both(a: float, b: int) -> str: { return "fi" }
+  |                                ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+error[S0028 overload-resolution]: the call to 'show' is ambiguous: several overloads fit equally well
+ --> bad_overloads.Y:8:12
+  |
+8 |    println(show(1), show("a"), show(1.5), show(1, 2))
+  |            ^^^^ ambiguous
+  = help: the candidates are:
+  show(a: int) -> str
+  show(b: int) -> str
+cast an argument or rename an overload
+
+error[S0028 overload-resolution]: no overload of 'show' takes (float)
+ --> bad_overloads.Y:8:32
+  |
+8 |    println(show(1), show("a"), show(1.5), show(1, 2))
+  |                                ^^^^ no matching overload
+  = help: the overloads are:
+  show(a: int) -> str
+  show(a: str) -> str
+  show(b: int) -> str
+
+warning[W0036 argument-count]: 'show' is called with 2 arguments, but it takes 1
+ --> bad_overloads.Y:8:43
+  |
+8 |    println(show(1), show("a"), show(1.5), show(1, 2))
+  |                                           ^^^^
+  = help: the definition is on line 2; this call raises an argument error when it runs
+
+error[S0028 overload-resolution]: no overload of 'show' takes (int, int)
+ --> bad_overloads.Y:8:43
+  |
+8 |    println(show(1), show("a"), show(1.5), show(1, 2))
+  |                                           ^^^^ no matching overload
+  = help: the overloads are:
+  show(a: int) -> str
+  show(a: str) -> str
+  show(b: int) -> str
+
+error[S0028 overload-resolution]: the call to 'both' is ambiguous: several overloads fit equally well
+ --> bad_overloads.Y:9:12
+  |
+9 |    println(both(1, 1))
+  |            ^^^^ ambiguous
+  = help: the candidates are:
+  both(a: int, b: float) -> str
+  both(a: float, b: int) -> str
+cast an argument or rename an overload
+
+error: could not compile bad_overloads.Y (6 errors, 8 warnings)
+rc=1

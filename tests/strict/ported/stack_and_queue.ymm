@@ -1,0 +1,81 @@
+#mode=strict
+~ Strict port of example programs/stack_and_queue.ymm: same output.
+~ No generics: the original Stack holds ints in main and strings in balanced(), so the items are `int | str`.
+
+define class Stack: {
+   #public:
+      let self.items: list[int | str] = []
+      define function __construct__() -> object: { }
+      define function push(x: int | str) -> Stack: { self.items.append(x) return self }
+      define function pop() -> int | str: {
+         if self.is_empty(): { throw EmptyContainerError, "pop from empty stack" }
+         return self.items.pop()
+      }
+      define function peek() -> int | str: { return self.items.last() }
+      define function is_empty() -> bool: { return length(self.items) === 0 }
+      define function size() -> int: { return length(self.items) }
+      define function __traverse__() -> list[int | str]: { return self.items }
+      define function __display__() -> str: { return "Stack" + string(self.items) }
+   #protected:
+   #private:
+}
+
+define class Queue: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__() -> object: { }
+      define function enqueue(x: str) -> Queue: { self.items.append(x) return self }
+      define function dequeue() -> str: {
+         if length(self.items) === 0: { throw EmptyContainerError, "dequeue from empty queue" }
+         return self.items.pop(0)
+      }
+      define function is_empty() -> bool: { return length(self.items) === 0 }
+      define function __display__() -> str: { return "Queue" + string(self.items) }
+   #protected:
+   #private:
+}
+
+define function balanced(text: str) -> bool: {
+   let pairs: dict[str, str] = {")": "(", "]": "[", "}": "{"}
+   let stack := Stack()
+   for ch in text do: {
+      if ch is in "([{": { stack.push(ch) }
+      elif ch is in ")]}": {
+         if stack.is_empty() or stack.pop() !== pairs[ch]: { return false }
+      }
+   }
+   return stack.is_empty()
+}
+
+define function bfs(graph: dict[str, list[str]], start: str) -> list[str]: {
+   let seen := [start]
+   let queue := Queue().enqueue(start)
+   while not queue.is_empty() do: {
+      let node := queue.dequeue()
+      for next in graph[node] do: {
+         if next is not in seen: { seen.append(next) queue.enqueue(next) }
+      }
+   }
+   return seen
+}
+
+define function main() -> None: {
+   let s := Stack().push(1).push(2).push(3)
+   println(s, s.size(), s.peek())
+   println("popped", s.pop())
+   println(s)
+   for x in s do: { print(x, " ") }
+   println()
+
+   let q := Queue().enqueue("a").enqueue("b").enqueue("c")
+   println(q)
+   println("dequeued", q.dequeue())
+   println(q)
+
+   try: { Stack().pop() } catch EmptyContainerError as e do: { println("error:", e.message) }
+
+   for t in ["(a[b]{c})", "(]", "((", ""] do: { println(f"{t:<10} balanced: {balanced(t)}") }
+
+   let graph: dict[str, list[str]] = {"A": ["B", "C"], "B": ["D"], "C": ["D", "E"], "D": ["F"], "E": ["F"], "F": []}
+   println("BFS from A:", bfs(graph, "A"))
+}

@@ -1,0 +1,28 @@
+error[S0019 bad-call]: cannot call 'bump': 'n' is a reference parameter (@n): pass a variable
+ --> bad_call_ref_value.Y:4:4
+  |
+4 |    bump(5)
+  |    ^^^^
+  = help: the definition is bump(n: int) -> None
+
+error[S0019 bad-call]: cannot call 'fn': it has the type function[(int) -> int], which takes 1 argument, got 2
+ --> bad_call_ref_value.Y:6:12
+  |
+6 |    println(fn(1, 2))
+  |            ^^
+
+error[S0017 type-mismatch]: cannot pass this to 'fn': found str, expected int
+ --> bad_call_ref_value.Y:7:15
+  |
+7 |    println(fn("x"))
+  |               ^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0033 not-callable]: 'k' is a int, not a function
+ --> bad_call_ref_value.Y:9:4
+  |
+9 |    k(1)
+  |    ^ int
+
+error: could not compile bad_call_ref_value.Y (4 errors)
+rc=1

@@ -1,12 +1,12 @@
 #mode=strict
 ~ lambdas with typed parameters and results, functions as values
-define function apply(f: function, x: int) -> int: {
+define function apply(f: function[(int) -> int], x: int) -> int: {
    return f(x)
 }
 
 define function main() -> None: {
    let square := define lambda function(a: int) -> int: { return a * a }
-   let greet: function = define lambda function(who: str) -> str: { return "hi " + who }
+   let greet: function[(str) -> str] = define lambda function(who: str) -> str: { return "hi " + who }
    println(apply(square, 7))
    println(greet("ann"))
    let doubled: list[int] = [1, 2, 3].map(define lambda function(n: int) -> int: { return n * 2 })

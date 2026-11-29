@@ -1,0 +1,772 @@
+// Stage S2 of `#mode=strict`: calls (functions, methods, constructors, built-ins, function values) resolved at compile time.
+#include "strict_internal.hpp"
+#include <algorithm>
+
+const std::vector<std::string> &builtinMethodNames(const std::string &kind); // src/methods.cpp
+
+std::string StrictTc::describeFn(const FuncInfo &f) {
+	std::string s = f.name + "(";
+	for (size_t i = 0; i < f.params.size(); i++)
+		s += (i ? ", " : "") + std::string(f.params[i].variadic ? "*" : f.params[i].kwargs ? "**" : "") + f.params[i].name + ": " + (f.params[i].type ? f.params[i].type->str() : "?") + (f.params[i].hasDefault ? " = ..." : "");
+	return s + ")" + (f.ret && f.name != "__construct__" ? " -> " + f.ret->str() : "");
+}
+
+static bool hasVars(TypeP t) {
+	if (t->k == TK::Any)
+		return true;
+	for (TypeP a : t->args)
+		if (hasVars(a))
+			return true;
+	return t->ret && hasVars(t->ret);
+}
+static bool isNamedArg(Expr *a) { return a && a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; }
+
+// bind the arguments of a call to the parameters of `fi`; false with `problem` set when the call cannot fit
+bool StrictTc::bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map) {
+	size_t np = fi.params.size();
+	std::vector<int> bound(np, 0);
+	size_t pos = 0;
+	bool spreadSeen = false, kwSpread = false;
+	if (map)
+		map->assign(args.size(), -1);
+	// first the positional ones
+	size_t positionalParams = 0;
+	for (auto &p : fi.params)
+		if (!p.variadic && !p.kwargs)
+			positionalParams++;
+	int variadicIdx = -1, kwargsIdx = -1;
+	for (size_t i = 0; i < np; i++) {
+		if (fi.params[i].variadic) variadicIdx = (int)i;
+		if (fi.params[i].kwargs) kwargsIdx = (int)i;
+	}
+	for (size_t i = 0; i < args.size(); i++) {
+		Expr *a = args[i];
+		TypeP at = argTypes[i];
+		if (a->type == ExprType::SPREAD) {
+			auto *sp = static_cast<SpreadExpr *>(a);
+			if (sp->isDict) {
+				if (at->k != TK::Invalid && !(at->k == TK::Dict && strictAssignable(at->args[0], tStr()))) {
+					problem = "`**` needs a dict with str keys, found " + at->str();
+					return false;
+				}
+				kwSpread = true;
+				continue;
+			}
+			// `*xs`: a list/tuple/set whose elements fit the remaining positional parameters; the count is a run-time fact
+			TypeP el = at->k == TK::Invalid ? tInvalid() : strictIterElem(at);
+			if (!el) {
+				problem = "`*` needs a list, tuple or set, found " + at->str();
+				return false;
+			}
+			spreadSeen = true;
+			for (size_t k = pos; k < np; k++) {
+				if (fi.params[k].kwargs)
+					break;
+				if (el->k != TK::Invalid && fi.params[k].type && !strictAssignable(el, fi.params[k].type) && !(at->k == TK::Tuple)) {
+					problem = "the elements of the `*` argument are " + el->str() + " but '" + fi.params[k].name + "' is " + fi.params[k].type->str();
+					return false;
+				}
+				if (at->k == TK::Tuple && k - pos < at->args.size() && at->args[k - pos]->k != TK::Invalid && fi.params[k].type && !strictAssignable(at->args[k - pos], fi.params[k].type)) {
+					problem = "element " + std::to_string(k - pos) + " of the `*` argument is " + at->args[k - pos]->str() + " but '" + fi.params[k].name + "' is " + fi.params[k].type->str();
+					return false;
+				}
+				bound[k] = 1;
+				if (fi.params[k].variadic)
+					break;
+			}
+			pos = np;
+			continue;
+		}
+		if (isNamedArg(a)) {
+			auto *b = static_cast<BinExpr *>(a);
+			std::string name = b->left && b->left->type == ExprType::STRING ? static_cast<StringExpr *>(b->left)->val : "";
+			int idx = -1;
+			for (size_t k = 0; k < np; k++)
+				if (fi.params[k].name == name && !fi.params[k].variadic && !fi.params[k].kwargs)
+					idx = (int)k;
+			if (idx < 0) {
+				if (kwargsIdx >= 0) {
+					TypeP want = fi.params[kwargsIdx].type;
+					if (at->k != TK::Invalid && want && !strictAssignable(at, want)) {
+						problem = "the argument '" + name + "' is " + at->str() + " but '**" + fi.params[kwargsIdx].name + "' takes " + want->str();
+						return false;
+					}
+					bound[kwargsIdx] = 1;
+					continue;
+				}
+				problem = "'" + fi.name + "' has no parameter named '" + name + "'";
+				return false;
+			}
+			if (bound[idx]) {
+				problem = "the parameter '" + name + "' is given twice";
+				return false;
+			}
+			if (at->k != TK::Invalid && fi.params[idx].type && !strictAssignable(at, fi.params[idx].type)) {
+				problem = "the argument '" + name + "' is " + at->str() + " but the parameter is " + fi.params[idx].type->str();
+				return false;
+			}
+			bound[idx] = 1;
+			if (map)
+				(*map)[i] = idx;
+			continue;
+		}
+		// a positional argument
+		if (pos >= np || (kwargsIdx >= 0 && (int)pos == kwargsIdx && variadicIdx < 0)) {
+			problem = "'" + fi.name + "' takes " + std::to_string(positionalParams) + " argument" + (positionalParams == 1 ? "" : "s") + ", got more";
+			return false;
+		}
+		size_t k = pos;
+		if (fi.params[k].kwargs) {
+			problem = "'" + fi.name + "' takes " + std::to_string(positionalParams) + " argument" + (positionalParams == 1 ? "" : "s") + ", got more";
+			return false;
+		}
+		if (a->type == ExprType::OMIT_MARKER_EXPR) {
+			if (!fi.params[k].hasDefault) {
+				problem = "'omit' needs a default: '" + fi.params[k].name + "' has none";
+				return false;
+			}
+		} else if (at->k != TK::Invalid && fi.params[k].type && !strictAssignable(at, fi.params[k].type)) {
+			problem = "argument " + std::to_string(i + 1) + " ('" + fi.params[k].name + "') is " + at->str() + " but the parameter is " + fi.params[k].type->str();
+			return false;
+		}
+		if (fi.params[k].isRef && !lvalue(a)) {
+			problem = "'" + fi.params[k].name + "' is a reference parameter (@" + fi.params[k].name + "): pass a variable";
+			return false;
+		}
+		bound[k] = 1;
+		if (map)
+			(*map)[i] = (int)k;
+		if (!fi.params[k].variadic)
+			pos++;
+	}
+	if (!spreadSeen) {
+		for (size_t k = 0; k < np; k++)
+			if (!bound[k] && !fi.params[k].hasDefault && !fi.params[k].variadic && !fi.params[k].kwargs && !kwSpread) {
+				problem = "'" + fi.name + "' is missing the argument '" + fi.params[k].name + "'";
+				return false;
+			}
+	}
+	return true;
+}
+
+// the one overload of `cands` that fits; reports when none or several do
+static TypeP userCallArgs(StrictTc &ck, Expr *node, std::vector<Expr *> &args, std::vector<std::shared_ptr<FuncInfo>> &cands, const std::string &shown, Resolved::Kind kind, std::vector<CopyMode> *modes) {
+	(void)modes;
+	// hints for the arguments: one candidate, or all agreeing at a position
+	std::vector<TypeP> types(args.size(), tInvalid());
+	for (size_t i = 0; i < args.size(); i++) {
+		Expr *a = args[i];
+		Expr *val = isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a;
+		TypeP hint = nullptr;
+		if (!isNamedArg(a) && a->type != ExprType::SPREAD) {
+			bool agree = true;
+			for (auto &c : cands) {
+				size_t k = i;
+				TypeP pt = k < c->params.size() && !c->params[k].variadic && !c->params[k].kwargs ? c->params[k].type : (c->params.size() && c->params.back().variadic ? c->params.back().type : nullptr);
+				if (!pt)
+					agree = false;
+				else if (!hint)
+					hint = pt;
+				else if (hint != pt)
+					agree = false;
+			}
+			if (!agree)
+				hint = nullptr;
+		} else if (isNamedArg(a) && static_cast<BinExpr *>(a)->left->type == ExprType::STRING) {
+			const std::string &nm = static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val;
+			bool agree = true;
+			for (auto &c : cands) {
+				TypeP pt = nullptr;
+				for (auto &p : c->params)
+					if (p.name == nm)
+						pt = p.type;
+				if (!pt)
+					agree = false;
+				else if (!hint)
+					hint = pt;
+				else if (hint != pt)
+					agree = false;
+			}
+			if (!agree)
+				hint = nullptr;
+		}
+		if (a->type == ExprType::OMIT_MARKER_EXPR) {
+			types[i] = tAny("omit");
+			a->sty = types[i];
+		} else {
+			types[i] = ck.expr(val, hint);
+			a->sty = types[i];
+		}
+	}
+	std::vector<std::string> problems;
+	std::vector<int> okIdx;
+	for (size_t ci = 0; ci < cands.size(); ci++) {
+		std::string problem;
+		if (ck.bindArgs(*cands[ci], args, types, problem, nullptr))
+			okIdx.push_back((int)ci);
+		else
+			problems.push_back(problem);
+	}
+	if (okIdx.empty()) {
+		bool anyInvalid = false;
+		for (TypeP t : types)
+			anyInvalid |= t->k == TK::Invalid;
+		if (anyInvalid)
+			return cands[0]->ret ? cands[0]->ret : tInvalid();
+		std::string sigs;
+		for (auto &c : cands)
+			sigs += "  " + ck.describeFn(*c) + "\n";
+		if (cands.size() == 1) {
+			bool arity = problems[0].find(" but ") == std::string::npos;
+			Diagnostic &d = ck.err(arity ? "bad-call" : "type-mismatch", "cannot call " + shown + ": " + problems[0], node->line, node->col, "", "");
+			d.helps.push_back("the definition is " + ck.describeFn(*cands[0]));
+		} else {
+			std::string argl;
+			for (size_t i = 0; i < types.size(); i++)
+				argl += (i ? ", " : "") + (isNamedArg(args[i]) ? static_cast<StringExpr *>(static_cast<BinExpr *>(args[i])->left)->val + "=" : "") + types[i]->str();
+			Diagnostic &d = ck.err("overload-resolution", "no overload of " + shown + " takes (" + argl + ")", node->line, node->col, "", "no matching overload");
+			d.helps.push_back("the overloads are:\n" + sigs.substr(0, sigs.size() - 1));
+		}
+		return tInvalid();
+	}
+	int chosen = okIdx[0];
+	if (okIdx.size() > 1) {
+		// the most exact one: count the arguments whose type is exactly the parameter's
+		int best = -1, bestScore = -1;
+		bool tie = false;
+		for (int ci : okIdx) {
+			int score = 0;
+			size_t pi = 0;
+			for (size_t i = 0; i < args.size(); i++) {
+				if (isNamedArg(args[i]) || args[i]->type == ExprType::SPREAD)
+					continue;
+				if (pi < cands[ci]->params.size() && cands[ci]->params[pi].type == types[i])
+					score++;
+				pi++;
+			}
+			if (score > bestScore) {
+				best = ci;
+				bestScore = score;
+				tie = false;
+			} else if (score == bestScore)
+				tie = true;
+		}
+		if (tie) {
+			std::string sigs;
+			for (int ci : okIdx)
+				sigs += "  " + ck.describeFn(*cands[ci]) + "\n";
+			ck.err("overload-resolution", "the call to " + shown + " is ambiguous: several overloads fit equally well", node->line, node->col, "", "ambiguous")
+				.helps.push_back("the candidates are:\n" + sigs.substr(0, sigs.size() - 1) + "\ncast an argument or rename an overload");
+			return tInvalid();
+		}
+		chosen = best;
+	}
+	FuncInfo &fi = *cands[chosen];
+	node->res = ck.newRes(kind, fi.name, fi.owner.empty() ? fi.modulePath : fi.owner, fi.decl, fi.index, ck.describeFn(fi));
+	if (fi.module)
+		const_cast<Resolved *>(node->res)->kind = kind == Resolved::UserFunction ? Resolved::ImportedFunction : kind;
+	return fi.ret ? fi.ret : tInvalid();
+}
+
+TypeP StrictTc::funcValueCall(Expr *node, TypeP fty, std::vector<Expr *> &args, const std::string &what) {
+	std::vector<TypeP> types;
+	for (size_t i = 0; i < args.size(); i++) {
+		Expr *a = args[i];
+		if (isNamedArg(a) || a->type == ExprType::SPREAD) {
+			err("bad-call", "a call through a function value takes plain positional arguments", a->line, a->col, "", "")
+				.helps.push_back("the value has the type " + fty->str() + ", which has no parameter names");
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : static_cast<SpreadExpr *>(a)->expr);
+			return fty->ret;
+		}
+		types.push_back(expr(a, i < fty->args.size() ? fty->args[i] : nullptr));
+	}
+	if (args.size() != fty->args.size()) {
+		err("bad-call", "cannot call " + what + ": it has the type " + fty->str() + ", which takes " + std::to_string(fty->args.size()) + " argument" + (fty->args.size() == 1 ? "" : "s") + ", got " + std::to_string(args.size()), node->line, node->col, "", "");
+		return fty->ret;
+	}
+	for (size_t i = 0; i < args.size(); i++)
+		if (types[i]->k != TK::Invalid && !strictAssignable(types[i], fty->args[i]))
+			mismatch("pass this to " + what, types[i], fty->args[i], args[i]);
+	node->res = newRes(Resolved::FunctionValue, what, "");
+	return fty->ret;
+}
+
+TypeP StrictTc::constructorCall(CallExpr *c, ClassData *cd) {
+	if (cd->isEnum) {
+		err("bad-call", "the enum '" + cd->name + "' cannot be created: its members are `" + cd->name + ".NAME`", c->line, c->col, cd->name, "enum");
+		for (auto *a : c->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		return tInvalid();
+	}
+	bool errorBase = cd->isBuiltinError || (!findMethods(cd->name, "__construct__") && descends(cd->name, "Error"));
+	if (errorBase) {
+		// Error(message = "", code): both optional
+		std::vector<TypeP> ts;
+		for (size_t i = 0; i < c->args.size(); i++) {
+			Expr *a = c->args[i];
+			Expr *val = isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a;
+			TypeP t = expr(val);
+			std::string nm = isNamedArg(a) && static_cast<BinExpr *>(a)->left->type == ExprType::STRING ? static_cast<StringExpr *>(static_cast<BinExpr *>(a)->left)->val : "";
+			TypeP want = nm == "code" ? tInt() : nm == "message" ? tStr() : i == 0 ? tStr() : tInt();
+			if (t->k != TK::Invalid && !strictAssignable(t, want) && !(want->k == TK::Str && true && false))
+				mismatch(std::string("pass this as the ") + (want->k == TK::Str ? "message" : "code") + " of " + cd->name, t, want, val);
+		}
+		if (c->args.size() > 2)
+			err("bad-call", cd->name + "(message, code) takes at most 2 arguments, got " + std::to_string(c->args.size()), c->line, c->col, "", "");
+		c->res = newRes(Resolved::Constructor, "__construct__", cd->name);
+		return tClass(cd->name);
+	}
+	auto *ms = findMethods(cd->name, "__construct__");
+	if (!ms) {
+		for (auto *a : c->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		if (!c->args.empty())
+			err("bad-call", "class '" + cd->name + "' has no constructor: it takes no arguments, got " + std::to_string(c->args.size()), c->line, c->col, cd->name, "")
+				.helps.push_back("add a `__construct__` that takes them");
+		c->res = newRes(Resolved::Constructor, "__construct__", cd->name);
+		return tClass(cd->name);
+	}
+	std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+	// the constructor of a parent may be private/protected: not our concern here (same rule as methods)
+	TypeP r = userCallArgs(*this, c, c->args, cands, "the constructor of '" + cd->name + "'", Resolved::Constructor, &c->modes);
+	if (c->res)
+		const_cast<Resolved *>(c->res)->owner = cd->name;
+	(void)r;
+	return tClass(cd->name);
+}
+
+TypeP StrictTc::call(CallExpr *c, TypeP expected) {
+	if (c->callee) {
+		TypeP ft = expr(c->callee);
+		if (ft->k == TK::Func)
+			return funcValueCall(c, ft, c->args, "this function value");
+		if (ft->k == TK::Class) {
+			if (auto *ms = findMethods(ft->name, "__call__")) {
+				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+				return userCallArgs(*this, c, c->args, cands, "'" + ft->name + ".__call__'", Resolved::Magic, &c->modes);
+			}
+		}
+		for (auto *a : c->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		if (ft->k != TK::Invalid)
+			err("not-callable", "a value of type " + ft->str() + " is not callable", c->line, c->col, "", ft->str());
+		return tInvalid();
+	}
+	const std::string &name = c->name;
+	if (name == "cppCompile") { // S0013 reports it
+		for (auto *a : c->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		return tInvalid();
+	}
+	if (name == "super") {
+		for (auto *a : c->args)
+			expr(a);
+		return tAny("super");
+	}
+	VarInfo *vi = lookup(name);
+	if (vi) {
+		switch (vi->kind) {
+		case VarInfo::Function: {
+			std::vector<std::shared_ptr<FuncInfo>> cands = vi->funcs; // a copy: checking the arguments may rebuild the scopes
+			return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::UserFunction, &c->modes);
+		}
+		case VarInfo::Class: {
+			ClassData *cd = findClass(vi->cls);
+			if (cd)
+				return constructorCall(c, cd);
+			break;
+		}
+		case VarInfo::Import:
+		case VarInfo::Local:
+		case VarInfo::Param:
+		case VarInfo::Global: {
+			if (vi->type && vi->type->k == TK::Any && vi->type->name == "@fn") {
+				bool found = false;
+				TypeP r = sigCall("@" + vi->module, name, vi->module + "." + name, c->args, nullptr, c, &found, Resolved::ModuleFunction, vi->module, false);
+				return r;
+			}
+			TypeP t = varType(name, vi);
+			if (t->k == TK::Func)
+				return funcValueCall(c, t, c->args, "'" + name + "'");
+			if (t->k == TK::Class)
+				if (auto *ms = findMethods(t->name, "__call__")) {
+					std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+					return userCallArgs(*this, c, c->args, cands, "'" + name + "'", Resolved::Magic, &c->modes);
+				}
+			for (auto *a : c->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			if (t->k != TK::Invalid)
+				err("not-callable", "'" + name + "' is a " + t->str() + ", not a function", c->line, c->col, name, t->str());
+			return tInvalid();
+		}
+		default:
+			break;
+		}
+	}
+	// built-in functions
+	if (name == "list" || name == "dict" || name == "set" || name == "tuple" || name == "vector") {
+		if (c->args.empty()) {
+			if (expected && ((name == "list" && expected->k == TK::List) || (name == "dict" && expected->k == TK::Dict) || (name == "set" && expected->k == TK::Set) || (name == "vector" && expected->k == TK::Vector))) {
+				c->res = newRes(Resolved::Builtin, name, "", nullptr, 0, name + "() -> " + expected->str());
+				return expected;
+			}
+			err("cannot-infer-type", name + "() creates an empty " + name + " whose element type cannot be inferred", c->line, c->col, name, "empty " + name)
+				.helps.push_back("write the type where it is stored: `let x: " + std::string(name == "dict" ? "dict[str, int]" : name + "[int]") + " = " + name + "()`");
+			return tInvalid();
+		}
+	}
+	bool known = !strictRows("", name).empty();
+	if (!known) {
+		for (auto *a : c->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		for (auto &k : knownBuiltins)
+			if (k == name) {
+				err("no-signature", "the built-in '" + name + "' has no strict signature yet", c->line, c->col, name, "no signature")
+					.helps.push_back("covered built-ins: " + std::string("println print length input int float bool bigint string list set typeof isConst isLocked repr exit range max min sum abs round chr ord divmod clamp sorted reversed enumerate any all zip swap"));
+				return tInvalid();
+			}
+		Diagnostic &d = err("unknown-name", "'" + name + "' is not defined", c->line, c->col, name, "not declared");
+		std::vector<std::string> names;
+		for (auto &sc : scopes)
+			for (auto &kv : sc)
+				names.push_back(kv.first);
+		for (auto &k : knownBuiltins)
+			names.push_back(k);
+		std::string guess = closestMatch(name, names);
+		d.helps.push_back(guess.empty() ? "declare the function first" : "did you mean '" + guess + "'?");
+		return tInvalid();
+	}
+	for (auto *a : c->args)
+		if (isNamedArg(a)) {
+			err("bad-call", "the built-in '" + name + "' does not take named arguments in a strict file", a->line, a->col, "", "named argument")
+				.helps.push_back("pass it by position");
+			return tInvalid();
+		}
+	bool found = true;
+	return sigCall("", name, "'" + name + "'", c->args, nullptr, c, &found, Resolved::Builtin, "", false);
+}
+
+TypeP StrictTc::sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool constRecv) {
+	auto &rows = strictRows(scope, name);
+	*found = !rows.empty();
+	if (rows.empty()) {
+		for (auto *a : args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		return tInvalid();
+	}
+	// the argument types (empty literals and lambdas take their type from the first row of matching arity)
+	std::vector<TypeP> types(args.size(), tInvalid());
+	for (size_t i = 0; i < args.size(); i++) {
+		Expr *a = args[i];
+		if (a->type == ExprType::SPREAD) {
+			err("bad-call", "a spread argument cannot be passed to the built-in " + shown, a->line, a->col, "", "");
+			return tInvalid();
+		}
+		TypeP hint = nullptr;
+		if (a->type == ExprType::LIST || a->type == ExprType::DICT || a->type == ExprType::SET || a->type == ExprType::LAMBDA) {
+			for (const SigRow *r : rows)
+				if (i < r->params.size() || r->variadic) {
+					Bindings b;
+					if (recv)
+						strictUnify(r->recv, recv, b);
+					TypeP pt = r->params[std::min(i, r->params.size() - 1)];
+					if (pt->k == TK::Any || pt->k == TK::Union || pt->k == TK::Func)
+						break;
+					Bindings b2 = b;
+					hint = pt;
+					break;
+				}
+			if (hint && hint->k == TK::List && hint->args[0]->k == TK::Any)
+				hint = nullptr;
+		}
+		types[i] = expr(a, hint && hint->k != TK::Any && !hasVars(hint) ? hint : nullptr);
+	}
+	bool anyInvalid = false;
+	for (TypeP t : types)
+		anyInvalid |= t->k == TK::Invalid;
+	const SigRow *chosen = nullptr;
+	Bindings chosenB;
+	for (const SigRow *r : rows) {
+		size_t req = 0;
+		for (size_t i = 0; i < r->params.size(); i++)
+			if (!r->optional[i] && !(r->variadic && i + 1 == r->params.size()))
+				req++;
+		if (args.size() < req || (!r->variadic && args.size() > r->params.size()))
+			continue;
+		Bindings b;
+		if (recv) {
+			b.v["$self"] = recv;
+			// a concrete scalar receiver pattern (`int`, `float`) must match exactly: `float.round(int)` is not `int.round(int)`
+			TypeP rp = r->recv;
+			bool scalarPat = rp && (rp->k == TK::Int || rp->k == TK::Float || rp->k == TK::BigInt || rp->k == TK::Str);
+			if (scalarPat ? rp != recv : !strictUnify(rp, recv, b))
+				continue;
+		}
+		bool ok = true;
+		for (size_t i = 0; i < args.size() && ok; i++) {
+			TypeP pat = r->params[std::min(i, r->params.size() - 1)];
+			ok = strictUnify(pat, types[i], b);
+		}
+		if (!ok)
+			continue;
+		chosen = r;
+		chosenB = b;
+		break;
+	}
+	if (!chosen) {
+		if (anyInvalid)
+			return tInvalid();
+		std::string argl;
+		for (size_t i = 0; i < types.size(); i++)
+			argl += (i ? ", " : "") + types[i]->str();
+		std::string cands;
+		for (const SigRow *r : rows)
+			cands += "  " + r->text + "\n";
+		bool arityOnly = true;
+		for (const SigRow *r : rows) {
+			size_t req = 0;
+			for (size_t i = 0; i < r->params.size(); i++)
+				if (!r->optional[i] && !(r->variadic && i + 1 == r->params.size()))
+					req++;
+			if (!(args.size() < req || (!r->variadic && args.size() > r->params.size())))
+				arityOnly = false;
+		}
+		Diagnostic &d = err(arityOnly ? "bad-call" : "overload-resolution", std::string(arityOnly ? "wrong number of arguments for " : "no signature of ") + shown + (arityOnly ? ": got " + std::to_string(args.size()) : " takes (" + argl + ")") + (recv ? " on a " + recv->str() : ""), node->line, node->col, "", "");
+		d.helps.push_back("the signatures are:\n" + cands.substr(0, cands.size() - 1));
+		return tInvalid();
+	}
+	if (chosen->needsNumeric) {
+		auto it = chosenB.v.find("T");
+		if (it != chosenB.v.end() && it->second->k != TK::Invalid && !it->second->isNum() && !(it->second->k == TK::Union && !it->second->hasNone())) {
+			err("operator-type", shown + " needs a collection of numbers, found " + recv->str(), node->line, node->col, "", recv->str());
+			return tInvalid();
+		}
+		if (it != chosenB.v.end() && it->second->k == TK::Union) {
+			err("operator-type", shown + " needs a collection of one number type, found " + recv->str(), node->line, node->col, "", recv->str());
+			return tInvalid();
+		}
+	}
+	if (chosen->mutating && constRecv) {
+		bool copyFlag = !args.empty() && chosen->params.size() >= 1 && chosen->params[0]->k == TK::Bool && args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(args[0])->value;
+		if (!copyFlag)
+			err("const-write", shown + " changes its receiver, which is const (ConstError at run time)", node->line, node->col, "", "const")
+				.helps.push_back("work on a copy: `$x`, or drop `const`");
+	}
+	TypeP res = strictSubst(chosen->ret, chosenB, recv ? recv : tInvalid());
+	int idx = 0;
+	for (const SigRow *r : rows) {
+		if (r == chosen)
+			break;
+		idx++;
+	}
+	node->res = newRes(kind, name, owner, nullptr, idx, chosen->text);
+	return res;
+}
+
+TypeP StrictTc::enumCall(MethodCallExpr *m, ClassData *cd) {
+	for (auto *a : m->args)
+		expr(a);
+	TypeP v = cd->enumMembers.empty() ? tInt() : cd->enumMembers[0].second;
+	// members of the parents count too
+	for (auto &c : mro(cd->name))
+		if (ClassData *x = findClass(c))
+			if (!x->enumMembers.empty()) {
+				v = x->enumMembers[0].second;
+				break;
+			}
+	const std::string &n = m->method;
+	auto args = [&](size_t k) {
+		if (m->args.size() != k)
+			err("bad-call", "Enum." + n + "() takes " + std::to_string(k) + " argument" + (k == 1 ? "" : "s") + ", got " + std::to_string(m->args.size()), m->line, m->col, n, "");
+		return m->args.size() == k;
+	};
+	m->res = newRes(Resolved::BuiltinMethod, n, "Enum", nullptr, 0, "Enum." + n);
+	if (n == "names") { args(0); return tList(tStr()); }
+	if (n == "values") { args(0); return tList(v); }
+	if (n == "items") { args(0); return tList(tTuple({tStr(), v})); }
+	if (n == "count") { args(0); return tInt(); }
+	if (n == "name") {
+		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, v))
+			mismatch("pass this to Enum.name", m->args[0]->sty, v, m->args[0]);
+		return tStr();
+	}
+	if (n == "value") {
+		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, tStr()))
+			mismatch("pass this to Enum.value", m->args[0]->sty, tStr(), m->args[0]);
+		return v;
+	}
+	if (n == "has") {
+		if (args(1) && m->args[0]->sty && !strictAssignable(m->args[0]->sty, v))
+			mismatch("pass this to Enum.has", m->args[0]->sty, v, m->args[0]);
+		return tBool();
+	}
+	err("no-such-member", "the enum '" + cd->name + "' has no method '" + n + "'", m->line, m->col, n, "no such method");
+	return tInvalid();
+}
+
+TypeP StrictTc::superCall(MethodCallExpr *m) {
+	if (!fn.cls) {
+		err("no-such-member", "super() is only available inside a class", m->line, m->col, "super", "");
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		return tInvalid();
+	}
+	m->object->sty = tAny("super");
+	for (auto &p : fn.cls->parents) {
+		auto *ms = findMethods(p, m->method);
+		if (ms) {
+			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+			TypeP r = userCallArgs(*this, m, m->args, cands, "'super()." + m->method + "'", Resolved::SuperCall, nullptr);
+			return m->method == "__construct__" ? tNone() : r;
+		}
+		ClassData *pd = findClass(p);
+		if (pd && pd->isBuiltinError && m->method == "__construct__") {
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			m->res = newRes(Resolved::SuperCall, "__construct__", p);
+			return tNone();
+		}
+	}
+	for (auto *a : m->args)
+		expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+	if (m->method == "__construct__" && fn.cls->parents.empty())
+		return tNone();
+	err("no-such-member", "no parent of '" + fn.cls->name + "' has a method '" + m->method + "'", m->line, m->col, m->method, "no such method");
+	return tInvalid();
+}
+
+TypeP StrictTc::methodCall(MethodCallExpr *m, TypeP expected) {
+	if (m->object && m->object->type == ExprType::CALL && !static_cast<CallExpr *>(m->object)->callee && static_cast<CallExpr *>(m->object)->name == "super")
+		return superCall(m);
+	TypeP ot = expr(m->object);
+	if (ot->k == TK::Invalid) {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		return tInvalid();
+	}
+	if (ot->k == TK::Module) {
+		bool found = false;
+		TypeP r = sigCall("@" + ot->name, m->method, ot->name + "." + m->method, m->args, nullptr, m, &found, Resolved::ModuleFunction, ot->name, false);
+		if (!found)
+			err("no-signature", "'" + ot->name + "." + m->method + "' has no strict signature yet", m->line, m->col, m->method, "no signature");
+		return r;
+	}
+	if (ot->k == TK::ClassObj) {
+		ClassData *cd = findClass(ot->name);
+		if (cd && cd->isEnum && !findMethods(ot->name, m->method))
+			return enumCall(m, cd);
+		if (cd) {
+			std::string where;
+			auto *ms = findMethods(ot->name, m->method, &where);
+			if (ms) {
+				for (auto &mi : *ms)
+					if (!accessible(mi->access, where)) {
+						err("access-violation", std::string("'") + m->method + "' is " + (mi->access == AccessLevel::PRIVATE ? "private" : "protected") + " in class '" + where + "'", m->line, m->col, m->method, mi->access == AccessLevel::PRIVATE ? "private" : "protected");
+						for (auto *a : m->args)
+							expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+						return tInvalid();
+					}
+				std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+				return userCallArgs(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::StaticMethod, nullptr);
+			}
+			for (auto *a : m->args)
+				expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+			err("no-such-member", "class '" + ot->name + "' has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
+		}
+		return tInvalid();
+	}
+	if (ot->k == TK::Class) {
+		ClassData *cd = findClass(ot->name);
+		std::string where;
+		auto *ms = findMethods(ot->name, m->method, &where);
+		if (ms) {
+			for (auto &mi : *ms)
+				if (!accessible(mi->access, where)) {
+					err("access-violation", std::string("'") + m->method + "' is " + (mi->access == AccessLevel::PRIVATE ? "private" : "protected") + " in class '" + where + "'", m->line, m->col, m->method, mi->access == AccessLevel::PRIVATE ? "private" : "protected")
+						.helps.push_back(mi->access == AccessLevel::PRIVATE ? "only methods of '" + where + "' may call it" : "only methods of '" + where + "' and its subclasses may call it");
+					for (auto *a : m->args)
+						expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+					return tInvalid();
+				}
+			std::vector<std::shared_ptr<FuncInfo>> cands = *ms;
+			return userCallArgs(*this, m, m->args, cands, "'" + ot->name + "." + m->method + "'", Resolved::Method, nullptr);
+		}
+		// a field that holds a function
+		if (const FieldInfo *f = findField(ot->name, m->method))
+			if (f->type && f->type->k == TK::Func)
+				return funcValueCall(m, f->type, m->args, "the field '" + m->method + "'");
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		std::vector<std::string> names;
+		for (auto &c : mro(ot->name))
+			if (ClassData *x = findClass(c)) {
+				for (auto &kv : x->methods)
+					names.push_back(kv.first);
+				for (auto &kv : x->fields)
+					names.push_back(kv.first);
+			}
+		std::string guess = closestMatch(m->method, names);
+		Diagnostic &d = err("no-such-member", "class '" + ot->name + "' has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
+		if (!guess.empty())
+			d.helps.push_back("did you mean '" + guess + "'?");
+		(void)cd;
+		return tInvalid();
+	}
+	if (ot->k == TK::Func) {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		err("no-such-member", "a function value has no method '" + m->method + "'", m->line, m->col, m->method, "");
+		return tInvalid();
+	}
+	if (ot->k == TK::Union || ot->k == TK::None) {
+		for (auto *a : m->args)
+			expr(isNamedArg(a) ? static_cast<BinExpr *>(a)->right : a);
+		if (ot->hasNone())
+			err("possibly-none", "'." + m->method + "()' on a value that may be None (" + ot->str() + ")", m->line, m->col, m->method, "may be None")
+				.helps.push_back("test `x is not None` first");
+		else
+			err("no-such-member", "'." + m->method + "()' on a value of the union type " + ot->str() + ": the alternatives have different methods", m->line, m->col, m->method, ot->str())
+				.helps.push_back("narrow the value first with `x is ClassName`");
+		return tInvalid();
+	}
+	return builtinMethod(m, ot, expected);
+}
+
+TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
+	std::string key = strictScopeKey(recv);
+	for (auto *a : m->args)
+		if (isNamedArg(a)) {
+			expr(static_cast<BinExpr *>(a)->right);
+			err("bad-call", "the built-in method '" + m->method + "' does not take named arguments in a strict file", a->line, a->col, "", "named argument");
+			return tInvalid();
+		}
+	std::string cw;
+	bool constRecv = isConstTarget(m->object, &cw);
+	bool found = false;
+	TypeP r = sigCall(key, m->method, recv->str() + "." + m->method + "()", m->args, recv, m, &found, Resolved::BuiltinMethod, key, constRecv);
+	if (found)
+		return r;
+	if (key.empty()) {
+		err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, recv->str());
+		return tInvalid();
+	}
+	// does the VM have such a method at all?
+	static const char *vmKind[][2] = {{"str", "string"}, {"list", "list"}, {"tuple", "tuple"}, {"set", "set"}, {"dict", "dict"}, {"num", "int"}, {"range", "range"}, {"vector", "vector"}};
+	bool vmHas = false;
+	for (auto &k : vmKind)
+		if (key == k[0]) {
+			auto &names = builtinMethodNames(k[1]);
+			vmHas = std::find(names.begin(), names.end(), m->method) != names.end();
+		}
+	if (vmHas) {
+		Diagnostic &d = err("no-signature", "the method '" + m->method + "' of " + recv->str() + " has no strict signature yet", m->line, m->col, m->method, "no signature");
+		if (key == "tuple")
+			d.helps.push_back("the length of a tuple is part of its type; convert with `.to_list()` first");
+		return tInvalid();
+	}
+	std::string guess = closestMatch(m->method, strictRowNames(key));
+	Diagnostic &d = err("no-such-member", "a " + recv->str() + " has no method '" + m->method + "'", m->line, m->col, m->method, "no such method");
+	if (!guess.empty())
+		d.helps.push_back("did you mean '" + guess + "'?");
+	return tInvalid();
+}

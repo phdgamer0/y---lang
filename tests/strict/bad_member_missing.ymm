@@ -1,0 +1,16 @@
+#mode=strict
+import Math
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function norm() -> int: { return self.x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := Pt(1)
+   println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   let n := 5
+   println(n.length)
+}

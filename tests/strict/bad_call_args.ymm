@@ -1,0 +1,13 @@
+#mode=strict
+define function f(a: int, b: int = 1, *rest: int, **opts: str) -> int: { return a + b }
+define function g(a: int, b: int) -> int: { return a }
+define function main() -> None: {
+   println(f())
+   println(g(1))
+   println(g(1, 2, 3))
+   println(g(1, c=2))
+   println(g(1, a=2))
+   println(f(1, 2, "x"))
+   println(f(1, z=5))
+   println(g(1, omit))
+}

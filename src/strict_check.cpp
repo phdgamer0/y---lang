@@ -23,6 +23,24 @@ const std::vector<LintInfo> &strictTable() {
 		{"unknown-mode", "`#mode=` followed by a mode that does not exist"},
 		{"duplicate-mode-pragma", "`#mode` written twice"},
 		{"misplaced-mode-pragma", "`#mode` after code"},
+		{"type-mismatch", "a value whose static type does not fit where it is stored, passed or returned"},
+		{"unknown-name", "a name that is not a variable, function, class, import or built-in"},
+		{"bad-call", "a call with the wrong number of arguments, an unknown or repeated parameter name, or a bad `*`/`**`"},
+		{"no-such-member", "a field or method the static class (or built-in type) does not have"},
+		{"access-violation", "a use of a #private or #protected member from where it is not allowed"},
+		{"operator-type", "an operator applied to operand types that cannot work"},
+		{"cannot-infer-type", "a value whose type cannot be fixed from the code"},
+		{"possibly-none", "a use of `T | None` where a `T` is needed"},
+		{"missing-return-value", "a return that does not match the declared result, or a path with no return"},
+		{"const-write", "a write to a const name, field or parameter"},
+		{"no-signature", "a built-in or library function that strict mode cannot type yet"},
+		{"overload-resolution", "a call that matches no overload, or several equally well"},
+		{"bad-throw", "a throw of something that is not an error"},
+		{"interop-import", "an import from a file that is not a strict module"},
+		{"unsupported-in-strict", "a language feature strict files do not have"},
+		{"bad-subscript", "an index, slice, unpack or loop over a type that does not allow it"},
+		{"not-callable", "a call of a value that is not a function"},
+		{"duplicate-overload", "two definitions with the same name and the same parameter types"},
 	};
 	return table;
 }
@@ -40,6 +58,7 @@ struct Ctx {
 	bool classBody = false;				// a direct statement of a class section
 	const ClassStmt *cls = nullptr; // inside a class (method bodies too)
 	bool inCtor = false;
+	bool enumClass = false; // a class that inherits Enum: its members are `let RED` / `let BLUE = 10`
 	string funcName;
 	std::set<string> noneVars;				// names declared `T | None`: `delete x` is allowed for them
 	std::map<string, string> varClass; // local variable -> class, when its declaration says so
@@ -165,6 +184,15 @@ struct Checker {
 				return true;
 		return false;
 	}
+	bool isEnumClass(const string &name, int depth = 0) {
+		auto it = classes.find(name);
+		if (it == classes.end() || depth > 50)
+			return false;
+		for (auto &p : it->second.parents)
+			if (p == "Enum" || isEnumClass(p, depth + 1))
+				return true;
+		return false;
+	}
 	bool descends(const string &cls, const string &ancestor, int depth = 0) {
 		if (cls == ancestor)
 			return true;
@@ -275,7 +303,7 @@ struct Checker {
 			return; // loop variables have no place for a type
 		bool typed = l->spec != nullptr || (l->isLocked && l->value);
 		bool field = isSelfField(l->name);
-		if (!typed) {
+		if (!typed && !(c.enumClass && c.classBody)) {
 			bool classLevel = c.classBody;
 			const char *kind = (field || classLevel) ? "untyped-field" : (c.topLevel ? "untyped-global" : "untyped-declaration");
 			string what = (field || classLevel) ? "field" : (c.topLevel ? "global" : "variable");
@@ -348,6 +376,8 @@ struct Checker {
 		}
 	}
 	void checkReturn(bool written, const std::shared_ptr<TypeSpec> &spec, ValueType type, const string &owner, bool ctor, int line, int col, const string &focus) {
+		if (!written && ctor)
+			return; // a constructor returns the new object and a destructor nothing: no written type needed
 		if (!written) {
 			Diagnostic &d = add("missing-return-type", "'" + owner + "' has no return type", line, col, focus, "no return type");
 			if (ctor)
@@ -528,7 +558,7 @@ struct Checker {
 		c.inCtor = outer.cls && f->name == "__construct__";
 		string owner = f->name;
 		checkParams(f->params, owner, c);
-		checkReturn(f->retWritten, f->returnSpec, f->returnType, owner, outer.cls && f->name == "__construct__", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name);
+		checkReturn(f->retWritten, f->returnSpec, f->returnType, owner, outer.cls && (f->name == "__construct__" || f->name == "__destruct__"), f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name);
 		for (auto &p : f->params)
 			expr(p.defaultValue, c);
 		block(f->body, c);
@@ -586,6 +616,7 @@ struct Checker {
 			Ctx inner;
 			inner.cls = cl;
 			inner.classBody = true;
+			inner.enumClass = isEnumClass(cl->name);
 			for (auto *body : {&cl->publicBody, &cl->privateBody, &cl->protectedBody})
 				for (Stmt *m : *body)
 					stmt(m, inner);
@@ -704,6 +735,22 @@ std::vector<Diagnostic> strictCheck(const std::vector<Stmt *> &program) {
 		return a.line != b.line ? a.line < b.line : a.col < b.col;
 	});
 	return ck.out;
+}
+
+std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const StrictOptions &opts) {
+	std::vector<Diagnostic> all = strictCheck(program);
+	size_t n1 = all.size();
+	for (auto &d : strictTypeCheck(program, opts)) {
+		bool dup = false; // S1 and S2 both see a store to an undeclared field or a method on some receivers: report it once
+		for (size_t i = 0; i < n1; i++)
+			dup = dup || (all[i].kind == d.kind && all[i].line == d.line && all[i].col == d.col);
+		if (!dup)
+			all.push_back(std::move(d));
+	}
+	std::stable_sort(all.begin(), all.end(), [](const Diagnostic &a, const Diagnostic &b) {
+		return a.line != b.line ? a.line < b.line : a.col < b.col;
+	});
+	return all;
 }
 
 std::vector<Diagnostic> pragmaDiagnostics(const std::vector<LangError> &errors) {

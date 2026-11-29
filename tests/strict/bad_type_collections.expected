@@ -1,0 +1,51 @@
+error[S0017 type-mismatch]: cannot put this in a list[int]: found str, expected int
+ --> bad_type_collections.Y:3:28
+  |
+3 |    let xs: list[int] = [1, "a", 2.5]
+  |                            ^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot put this in a list[int]: found float, expected int
+ --> bad_type_collections.Y:3:33
+  |
+3 |    let xs: list[int] = [1, "a", 2.5]
+  |                                 ^ float
+  = help: a float never becomes an int by itself: write `int(x)` (truncates) or `Math.Floor(x)`
+
+error[S0017 type-mismatch]: cannot use this value in a dict[str, int]: found str, expected int
+ --> bad_type_collections.Y:4:34
+  |
+4 |    let d: dict[str, int] = {"a": "b", 1: 2}
+  |                                  ^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot use this key in a dict[str, int]: found int, expected str
+ --> bad_type_collections.Y:4:39
+  |
+4 |    let d: dict[str, int] = {"a": "b", 1: 2}
+  |                                       ^ int
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 't': found tuple[int, int], expected tuple[int, str]
+ --> bad_type_collections.Y:5:29
+  |
+5 |    let t: tuple[int, str] = (1, 2)
+  |                             ^ tuple[int, int]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot put this in a set[int]: found str, expected int
+ --> bad_type_collections.Y:6:23
+  |
+6 |    let s: set[int] = {"x"}
+  |                       ^^^ str
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error[S0017 type-mismatch]: cannot initialise 'zs': found list[int], expected list[float]
+ --> bad_type_collections.Y:8:26
+  |
+8 |    let zs: list[float] = ys
+  |                          ^^ list[int]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_type_collections.Y (7 errors)
+rc=1

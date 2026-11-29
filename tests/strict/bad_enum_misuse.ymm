@@ -1,0 +1,14 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Color.BLUE, Color.names(1))
+   let c: int = Color.RED
+   let s: str = Color.GREEN
+   println(c, s, Color())
+}

@@ -4,12 +4,16 @@
 #include "ast.hpp"
 #include "diagnostics.hpp"
 #include "explain.hpp"
+#include "strict_types.hpp"
 
 // `#mode=strict` (stage S1, docs/strict-mode-design.md): the syntactic checks over a parsed file. They need no
 // expression types and never change what an accepted program means: a program that passes runs exactly as it does
 // without the pragma. Every error of the file is returned (sorted by position); an empty result means "accepted".
 // Used by every path that takes a strict file: ymm file, -c, -c -h, --emit-cpp, -t, ymm fix and a `import "x.ymm"`.
 std::vector<Diagnostic> strictCheck(const std::vector<Stmt *> &program);
+
+// the syntactic checks above plus the static type checker (stage S2, strict_types.hpp): every error of the file, sorted
+std::vector<Diagnostic> strictCheckAll(const std::vector<Stmt *> &program, const StrictOptions &opts);
 
 // pragma problems (unknown mode, mode twice) as diagnostics, like the checks
 std::vector<Diagnostic> pragmaDiagnostics(const std::vector<LangError> &errors);

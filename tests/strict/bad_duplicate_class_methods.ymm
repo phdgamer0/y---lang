@@ -1,0 +1,12 @@
+#mode=strict
+define class Ov: {
+   #public:
+      define function __construct__() -> object: { }
+      define function m(a: int) -> int: { return a }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let o := Ov()
+   println(o.m("x"), o.m(1, 2))
+}

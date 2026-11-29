@@ -1,0 +1,14 @@
+#mode=strict
+define function a(n: int) -> int: {
+   if n > 0: { return 1 }
+}
+define function b() -> None: {
+   return 5
+}
+define function c() -> int: {
+   return
+}
+define function main() -> None: {
+   println(a(1), c())
+   b()
+}

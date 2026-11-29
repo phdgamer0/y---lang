@@ -1,0 +1,77 @@
+function Pt.__construct__(x: int) -> Pt
+   6:58 name Pt
+   6:62 field int
+   6:67 name int
+function Pt.__plus__(o: Pt) -> Pt
+   7:58 name Pt
+   7:62 field int
+   7:67 name Pt
+   7:68 field int
+   7:65 operator int
+   7:55 call Pt
+function Pt.get() -> int | None
+   8:63 name Pt
+   8:67 field int
+   8:72 number int
+   8:70 operator bool
+   8:53 name Pt
+   8:57 field int
+   8:79 name None
+   8:60 ternary int | None
+function main() -> None
+   14: let p: Pt
+   15: let v: int | None
+   17: let w: int
+   20: for n: int
+   20: let sq: list[int]
+   21: let up: function[(str) -> str]
+   22: for k: str
+   22: let pairs: dict[str, int]
+   14:16 number int
+   14:13 call Pt
+   14:24 number int
+   14:21 call Pt
+   14:19 operator Pt
+   15:24 name Pt
+   15:25 method-call int | None
+   16:7 name int | None
+   16:16 name None
+   16:9 operator bool
+   17:16 name int
+   17:20 number int
+   17:18 operator int
+   18:15 name int
+   18:7 call None
+   20:36 number int
+   20:39 number int
+   20:30 call range
+   20:45 name int
+   20:49 number int
+   20:47 operator bool
+   20:15 name int
+   20:19 name int
+   20:17 operator int
+   20:14 comprehension list[int]
+   21:62 name str
+   21:70 bool bool
+   21:63 method-call str
+   21:14 lambda function[(str) -> str]
+   22:39 string str
+   22:44 string str
+   22:38 list list[str]
+   22:18 name str
+   22:26 name str
+   22:21 call int
+   22:17 comprehension dict[str, int]
+   23:12 name Pt
+   23:13 field int
+   23:17 name list[int]
+   23:24 string str
+   23:21 call str
+   23:30 name dict[str, int]
+   23:4 call None
+function len2(s: str) -> int
+   26:54 name str
+   26:47 call int
+   26:59 number int
+   26:57 operator int

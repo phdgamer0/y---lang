@@ -1,0 +1,60 @@
+#mode=strict
+~ Strict port of example programs/classes_inheritance_super.ymm: same output, except that the line printing
+~ Square.__parents__ (a tuple whose length is not static) is replaced by __mro__.
+~ area() keeps ints for Rect and floats for Circle: the base class says `int | float`.
+
+define class Shape: {
+   #public:
+      let self.name: str = ""
+      define function __construct__(name: str) -> object: { self.name = name }
+      define function area() -> int | float: { return 0 }
+      define function describe() -> str: { return f"{self.name} with area {self.area()}" }
+   #protected:
+   #private:
+}
+
+define class Rect: inherits Shape: {
+   #public:
+      let self.w: int = 0
+      let self.h: int = 0
+      define function __construct__(w: int, h: int) -> object: {
+         super().__construct__("rect")
+         self.w = w
+         self.h = h
+      }
+      define function area() -> int: { return self.w * self.h }
+   #protected:
+   #private:
+}
+
+define class Square: inherits Rect: {
+   #public:
+      define function describe() -> str: { return "square! " + super().describe() }
+   #protected:
+   #private:
+}
+
+define class Circle: inherits Shape: {
+   #public:
+      let self.r: int = 0
+      define function __construct__(r: int) -> object: {
+         super().__construct__("circle")
+         self.r = r
+      }
+      define function area() -> float: { return (3.14159 * self.r ** 2).round(2) }
+   #protected:
+   #private:
+}
+
+define function report(s: Shape) -> None: { println(s.describe()) }
+
+define function main() -> None: {
+   let shapes: list[Shape] = [Rect(2, 3), Square(4, 4), Circle(1)]
+   for s in shapes do: { report(s) }
+
+   println(shapes.map(define lambda function(s: Shape) -> int | float: { return s.area() }))
+
+   let sq := shapes[1]
+   println(sq is Square, sq is Rect, sq is Shape, sq is Circle)
+   println(Square.__mro__, Circle.__mro__, sq.__class_name__)
+}

@@ -1,0 +1,69 @@
+warning[W0002 undefined-name]: 'count' is not defined
+ --> bad_name_undeclared.Y:3:12
+  |
+3 |    println(count)
+  |            ^^^^^ not found in this scope
+  = help: define it with `let count = ...` before this line
+
+error[S0018 unknown-name]: 'count' is not defined
+ --> bad_name_undeclared.Y:3:12
+  |
+3 |    println(count)
+  |            ^^^^^ not declared
+  = help: declare it first: `let count := ...`
+
+warning[W0001 unused-variable]: 'x' is never read
+ --> bad_name_undeclared.Y:4:8
+  |
+4 |    let x := cuont + 1
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_x`
+4 ~    let _x := cuont + 1
+
+warning[W0002 undefined-name]: 'cuont' is not defined
+ --> bad_name_undeclared.Y:4:13
+  |
+4 |    let x := cuont + 1
+  |             ^^^^^ not found in this scope
+  = help: define it with `let cuont = ...` before this line
+
+error[S0018 unknown-name]: 'cuont' is not defined
+ --> bad_name_undeclared.Y:4:13
+  |
+4 |    let x := cuont + 1
+  |             ^^^^^ not declared
+  = help: declare it first: `let cuont := ...`
+
+warning[W0002 undefined-name]: 'missing' is not defined
+ --> bad_name_undeclared.Y:5:4
+  |
+5 |    missing(2)
+  |    ^^^^^^^ not found in this scope
+  = help: define it with `let missing = ...` before this line
+
+error[S0018 unknown-name]: 'missing' is not defined
+ --> bad_name_undeclared.Y:5:4
+  |
+5 |    missing(2)
+  |    ^^^^^^^ not declared
+  = help: declare the function first
+
+warning[W0001 unused-variable]: 't' is never read
+ --> bad_name_undeclared.Y:6:8
+  |
+6 |    let t: Nothing = 1
+  |        ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_t`
+6 ~    let _t: Nothing = 1
+
+error[S0018 unknown-name]: unknown type 'Nothing' in the type of 't'
+ --> bad_name_undeclared.Y:6:11
+  |
+6 |    let t: Nothing = 1
+  |           ^^^^^^^ not a class
+  = help: types are int, float, bool, str, bigint, None, list[T], set[T], dict[K, V], tuple[...], function[(...) -> R] and class names
+
+error: could not compile bad_name_undeclared.Y (4 errors, 5 warnings)
+rc=1

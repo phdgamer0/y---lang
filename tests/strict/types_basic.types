@@ -1,0 +1,55 @@
+function add(a: int, b: float) -> float
+   4: let sum: float
+   5: let half: float
+   4:15 name int
+   4:19 name float
+   4:17 operator float
+   5:16 name float
+   5:22 number int
+   5:20 operator float
+   6:11 name float
+function label(n: int) -> str
+   10: let words: list[str]
+   11: let first: str
+   12: let idx: int
+   10:28 string str
+   10:33 string str
+   10:27 list list[str]
+   11:17 name list[str]
+   11:23 number int
+   11:22 index str
+   12:15 name int
+   12:19 number int
+   12:17 operator int
+   13:11 name str
+   13:26 name int
+   13:19 call str
+   13:17 operator str
+function main() -> None
+   17: let xs: list[int]
+   18: let d: dict[str, int]
+   19: let t: tuple[int, str]
+   20: let big: bigint
+   17:15 number int
+   17:18 number int
+   17:21 number int
+   17:14 list list[int]
+   18:29 string str
+   18:34 number int
+   18:28 dict dict[str, int]
+   19:14 number int
+   19:17 string str
+   19:13 tuple tuple[int, str]
+   20:15 number int
+   20:20 number int
+   20:17 operator bigint
+   21:16 number int
+   21:19 number float
+   21:12 call float
+   21:31 number int
+   21:25 call str
+   21:35 name list[int]
+   21:39 name dict[str, int]
+   21:42 name tuple[int, str]
+   21:45 name bigint
+   21:4 call None

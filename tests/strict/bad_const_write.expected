@@ -1,0 +1,65 @@
+error[S0026 const-write]: list[int].append() changes its receiver, which is const (ConstError at run time)
+  --> bad_const_write.Y:11:6
+   |
+11 |    xs.append(1)
+   |      ^ const
+   = help: work on a copy: `$x`, or drop `const`
+
+error[S0026 const-write]: cannot assign to 'xs': it is const (ConstError at run time)
+  --> bad_const_write.Y:12:6
+   |
+12 |    xs[0] = 2
+   |      ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run time)
+  --> bad_const_write.Y:16:4
+   |
+16 |    n = 2
+   |    ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
+  --> bad_const_write.Y:16:6
+   |
+16 |    n = 2
+   |      ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run time)
+  --> bad_const_write.Y:17:4
+   |
+17 |    n += 1
+   |    ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
+  --> bad_const_write.Y:17:6
+   |
+17 |    n += 1
+   |      ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+error[S0026 const-write]: cannot assign to 'K.id': it is const (ConstError at run time)
+  --> bad_const_write.Y:19:5
+   |
+19 |    k.id = 5
+   |     ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+error[S0026 const-write]: list[int].append() changes its receiver, which is const (ConstError at run time)
+  --> bad_const_write.Y:21:6
+   |
+21 |    ys.append(2)
+   |      ^ const
+   = help: work on a copy: `$x`, or drop `const`
+
+error[S0026 const-write]: cannot assign to 'ys': it is const (ConstError at run time)
+  --> bad_const_write.Y:22:6
+   |
+22 |    ys[0] = 3
+   |      ^ const
+   = help: drop `const` from the declaration, or keep the value as it is
+
+error: could not compile bad_const_write.Y (7 errors, 2 warnings)
+rc=1

@@ -9,6 +9,7 @@
 #include "ylang/pystring.h"
 #include "ylang/serialization.hpp"
 #include "ylang/strict_check.hpp"
+const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include "ylang/transpiler.hpp"
 #include "ylang/vm.hpp"
 #include <cerrno>
@@ -338,6 +339,7 @@ int main(int argc, char *argv[]) {
 	bool humanReadable = false;
 	bool transpileToCpp = false;
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
+	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
 	std::string emitPath;
 	std::vector<std::string> scriptArgs;
 
@@ -346,6 +348,12 @@ int main(int argc, char *argv[]) {
 		std::string arg = argv[i];
 		if (scriptArgs.empty() && (arg == "--help" || (arg == "-h" && argc == 2))) {
 			printUsage(std::cout);
+			return 0;
+		}
+		if (scriptArgs.empty() && arg == "--dump-methods") { // undocumented: every built-in method name, one "kind name" per line (strict signature coverage)
+			for (const char *k : {"string", "list", "set", "tuple", "dict", "range", "int", "vector", "file"})
+				for (auto &nm : builtinMethodNames(k))
+					std::cout << k << " " << nm << "\n";
 			return 0;
 		}
 		if (scriptArgs.empty() && arg == "--version") {
@@ -358,6 +366,8 @@ int main(int argc, char *argv[]) {
 			humanReadable = true;
 		} else if (scriptArgs.empty() && (arg == "-t" || arg == "--transpile")) {
 			transpileToCpp = true;
+		} else if (scriptArgs.empty() && arg == "--dump-types") {
+			dumpTypes = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
 			transpileToCpp = emitOnly = true;
 		} else if (transpileToCpp && arg == "-o" && i + 1 < argc) { // may follow the file name
@@ -505,7 +515,21 @@ int main(int argc, char *argv[]) {
 		}
 		// the one strict-mode checker, before anything is compiled, so ymm, -c, -c -h, --emit-cpp and -t refuse the same files the same way
 		if (pragma.strict) {
-			auto strictErrors = strictCheck(program);
+			StrictOptions sopts;
+			sopts.file = scriptArgs[0];
+			for (auto &kv : interp.env->vars)
+				sopts.knownBuiltins.push_back(kv.first);
+			std::string typeDump;
+			if (dumpTypes) {
+				sopts.dump = true;
+				sopts.dumpOut = &typeDump;
+			}
+			auto strictErrors = strictCheckAll(program, sopts);
+			if (dumpTypes) {
+				std::cout << typeDump;
+				if (strictErrors.empty())
+					return 0;
+			}
 			if (!strictErrors.empty()) {
 				for (auto &d : strictErrors)
 					diags.push_back(std::move(d));

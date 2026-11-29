@@ -1,0 +1,9 @@
+error[S0030 interop-import]: "mod_dynamic.Y" is not a strict file: importing from it into a strict file comes in a later stage
+ --> bad_import_dynamic.Y:3:1
+  |
+3 | import triple from "mod_dynamic.Y"
+  | ^^^^^^ not strict
+  = help: add `#mode=strict` to the module and type it, or keep this file out of strict mode
+
+error: could not compile bad_import_dynamic.Y (1 error)
+rc=1

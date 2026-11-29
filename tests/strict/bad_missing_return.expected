@@ -1,10 +1,3 @@
-error[S0005 missing-return-type]: '__construct__' has no return type
- --> bad_missing_return.Y:5:23
-  |
-5 |       define function __construct__(start: int): {
-  |                       ^^^^^^^^^^^^^ no return type
-  = help: a constructor is written `-> object` (or `-> ClassName`); `-> None` is refused by the VM for a constructor
-
 error[S0005 missing-return-type]: 'bump' has no return type
  --> bad_missing_return.Y:8:23
   |
@@ -26,5 +19,5 @@ error[S0005 missing-return-type]: 'lambda' has no return type
    |             ^^^^^^ no return type
    = help: write `-> T` after the parameters; a function that returns nothing is written `-> None`
 
-error: could not compile bad_missing_return.Y (4 errors)
+error: could not compile bad_missing_return.Y (3 errors)
 rc=1

@@ -1,0 +1,192 @@
+#pragma once
+// Internal to the strict type checker (strict_types.cpp, strict_expr.cpp, strict_calls.cpp).
+#include "ylang/strict_sigs.hpp"
+#include "ylang/strict_check.hpp"
+#include <functional>
+#include <map>
+#include <set>
+
+struct ParamInfo {
+	std::string name;
+	TypeP type = nullptr;
+	bool hasDefault = false, variadic = false, kwargs = false, isRef = false, isConst = false;
+	Expr *defaultValue = nullptr;
+};
+struct StrictModule;
+struct FuncInfo {
+	std::string name, owner; // owner: the class for a method, "" for a function
+	std::vector<ParamInfo> params;
+	TypeP ret = nullptr;
+	const FuncStmt *decl = nullptr;
+	LambdaExpr *lam = nullptr;
+	AccessLevel access = AccessLevel::PUBLIC;
+	bool isCached = false;
+	TypeP type = nullptr; // function[(params) -> ret]
+	std::shared_ptr<StrictModule> module; // imported from a strict module
+	std::string modulePath;
+	int index = 0;
+};
+struct FieldInfo {
+	std::string name, owner;
+	TypeP type = nullptr; // null until the constructor that infers it has been scanned
+	AccessLevel access = AccessLevel::PUBLIC;
+	bool isConst = false, isStatic = false;
+	int line = 0;
+};
+struct ClassData {
+	std::string name;
+	std::vector<std::string> parents;
+	std::map<std::string, FieldInfo> fields;
+	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> methods;
+	bool isEnum = false, isBuiltinError = false;
+	std::vector<std::pair<std::string, TypeP>> enumMembers; // in order
+	ClassStmt *decl = nullptr;
+	std::shared_ptr<StrictModule> module;
+	bool resolved = false;
+};
+struct StrictModule {
+	std::string path;
+	std::vector<Stmt *> program; // kept alive (never freed: types and decls point into it)
+	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> funcs;
+	std::map<std::string, TypeP> globals;
+	std::map<std::string, std::shared_ptr<ClassData>> classes;
+	bool strict = false;
+};
+
+struct VarInfo {
+	enum Kind { Local, Param, Global, Function, Class, Import, Module, Builtin } kind = Local;
+	TypeP type = nullptr;
+	bool isConst = false;
+	std::string cls;						 // Kind Class: the class name
+	std::vector<std::shared_ptr<FuncInfo>> funcs; // Kind Function
+	std::string module;					 // Kind Module / Import: module name
+	bool isRefParam = false;
+};
+
+struct Narrow {
+	std::map<std::string, TypeP> v;
+};
+
+struct FnCtx {
+	TypeP ret = nullptr;
+	std::string name;
+	ClassData *cls = nullptr;
+	bool isCtor = false;
+	bool isLambda = false;
+	bool sawReturnValue = false;
+	std::vector<std::shared_ptr<FuncInfo>> *dummy = nullptr;
+	int loopDepth = 0;
+};
+
+struct StrictTc {
+	std::vector<Diagnostic> out;
+	std::string file;
+	std::map<std::string, std::shared_ptr<ClassData>> classes;
+	std::map<std::string, std::vector<std::shared_ptr<FuncInfo>>> funcs;
+	std::map<std::string, std::shared_ptr<StrictModule>> modules; // imported strict modules by path
+	std::map<std::string, std::string> importedFrom;			  // local name -> module name (built-in) for `import x from Math`
+	std::vector<std::map<std::string, VarInfo>> scopes;
+	std::vector<Narrow> narrows;
+	FnCtx fn;
+	GetExpr *assignTargetNode = nullptr; // the field being stored to: a missing field is S0009, a method S0010 (as in S1), not S0020
+	int quiet = 0; // >0: pre-passes whose diagnostics are dropped
+	bool dumping = false;
+	std::string curFn;
+	std::map<std::string, TypeP> globalTypes; // top-level variables, kept after the scopes are gone (a module's exports)
+	std::vector<std::string> knownBuiltins;
+	std::map<std::string, std::string> dumpHeaders;
+	std::vector<std::string> dumpOrder;
+	std::map<std::string, std::vector<std::pair<int, std::string>>> dumpLocals;
+	std::map<std::string, std::vector<std::string>> dumpExprs;
+	std::string renderDump();
+	static void eachStmtPublic(const std::vector<Stmt *> &body, const std::function<void(Stmt *)> &fn);
+
+	// ---- reporting
+	Diagnostic &err(const char *kind, const std::string &title, int line, int col, const std::string &focus = "", const std::string &label = "");
+	void mismatch(const std::string &what, TypeP got, TypeP want, Expr *at, const std::string &extraHelp = "");
+
+	// ---- types
+	TypeP resolveSpec(const TypeSpec *spec, ValueType base, bool havePlain, int line, int col, const std::string &what);
+	TypeP fromParam(const ParamSpec &p, const std::string &owner);
+	TypeP specOrNull(const std::shared_ptr<TypeSpec> &s, ValueType t, bool written, int line, int col, const std::string &what);
+
+	// ---- classes
+	ClassData *findClass(const std::string &n);
+	bool descends(const std::string &a, const std::string &b, int depth = 0);
+	std::vector<std::string> mro(const std::string &c); // the class and its ancestors, nearest first
+	const FieldInfo *findField(const std::string &cls, const std::string &name, std::string *where = nullptr);
+	std::vector<std::shared_ptr<FuncInfo>> *findMethods(const std::string &cls, const std::string &name, std::string *where = nullptr);
+	void buildClass(ClassStmt *c, const std::shared_ptr<StrictModule> &mod);
+	void scanCtorFields(ClassData *cd);
+	bool accessible(AccessLevel a, const std::string &owner);
+
+	// ---- scopes
+	void push();
+	void pop();
+	VarInfo *lookup(const std::string &n);
+	TypeP varType(const std::string &n, VarInfo *vi);
+	void declare(const std::string &n, VarInfo vi);
+	void setNarrow(const std::string &n, TypeP t);
+	void killNarrow(const std::string &n);
+
+	// ---- statements
+	void program(const std::vector<Stmt *> &prog);
+	void collect(const std::vector<Stmt *> &prog);
+	void checkFunc(FuncStmt *f, ClassData *cls);
+	void block(std::vector<Stmt *> &body, bool newScope = true);
+	void stmt(Stmt *s);
+	void checkLet(LetStmt *l);
+	void checkMultiLet(MultiLetStmt *m);
+	void checkAssign(AssignStmt *a);
+	void checkMultiAssign(MultiAssignStmt *m);
+	void checkImport(ImportStmt *i);
+	void checkForEach(ForEachStmt *f);
+	void checkTry(TryStmt *t);
+	void checkSwitch(SwitchStmt *s);
+	void doReturn(ReturnStmt *r);
+	bool terminates(const std::vector<Stmt *> &body);
+	void assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names);
+	bool alwaysReturns(const std::vector<Stmt *> &body);
+	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
+	void applyNarrow(const std::map<std::string, TypeP> &m);
+	void checkCondition(Expr *c);
+
+	// ---- expressions
+	TypeP expr(Expr *e, TypeP expected = nullptr);
+	TypeP exprInner(Expr *e, TypeP expected);
+	TypeP binary(BinExpr *b, TypeP expected);
+	TypeP binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool inplace = false);
+	TypeP magicBinary(TokenType op, TypeP L, TypeP R, BinExpr *node, bool *handled, bool inplace);
+	TypeP list(ListExpr *e, TypeP expected);
+	TypeP setLit(SetExpr *e, TypeP expected);
+	TypeP dictLit(DictExpr *e, TypeP expected);
+	TypeP tupleLit(TupleExpr *e, TypeP expected);
+	TypeP comprehension(CompExpr *e, TypeP expected);
+	TypeP index(IndexExpr *e);
+	TypeP slice(IndexExpr *e, TypeP base);
+	TypeP get(GetExpr *g);
+	TypeP lambda(LambdaExpr *l, TypeP expected);
+	TypeP call(CallExpr *c, TypeP expected);
+	TypeP methodCall(MethodCallExpr *m, TypeP expected);
+	TypeP builtinMethod(MethodCallExpr *m, TypeP recv, TypeP expected);
+	TypeP sigCall(const std::string &scope, const std::string &name, const std::string &shown, std::vector<Expr *> &args, TypeP recv, Expr *node, bool *found, Resolved::Kind kind, const std::string &owner, bool declaredReceiverConst);
+	TypeP funcValueCall(Expr *node, TypeP fty, std::vector<Expr *> &args, const std::string &what);
+	TypeP constructorCall(CallExpr *c, ClassData *cd);
+	TypeP superCall(MethodCallExpr *m);
+	TypeP enumCall(MethodCallExpr *m, ClassData *cd);
+	bool bindArgs(FuncInfo &fi, std::vector<Expr *> &args, std::vector<TypeP> &argTypes, std::string &problem, std::vector<int> *map);
+	bool lvalue(Expr *e);
+	bool isConstTarget(Expr *e, std::string *what);
+	bool typeMatchesLiteralContext(Expr *e, TypeP want);
+	Resolved *newRes(Resolved::Kind k, const std::string &name, const std::string &owner, const FuncStmt *decl = nullptr, int ov = 0, const std::string &sig = "");
+	std::string describeFn(const FuncInfo &f);
+	TypeP checkAgainst(Expr *e, TypeP want, const std::string &what);
+	void record(Expr *e, TypeP t) { e->sty = t; }
+	bool orderable(TypeP a, TypeP b, std::string *why);
+	std::string typeNameFor(TypeP t) { return t->str(); }
+	std::string builtinHelp(const std::string &key, const std::string &name);
+	void dumpVar(const std::string &fnName, int line, const std::string &line_text);
+
+	// ---- modules
+	std::shared_ptr<StrictModule> loadModule(const std::string &path, ImportStmt *at);
+};

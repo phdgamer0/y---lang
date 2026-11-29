@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(count)
+   let x := cuont + 1
+   missing(2)
+   let t: Nothing = 1
+}

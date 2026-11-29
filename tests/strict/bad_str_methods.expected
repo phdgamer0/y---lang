@@ -1,0 +1,93 @@
+error[S0028 overload-resolution]: no signature of str.upper() takes (int) on a str
+ --> bad_str_methods.Y:4:13
+  |
+4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+  |             ^
+  = help: the signatures are:
+  str.upper(bool?) -> str
+
+error[S0028 overload-resolution]: no signature of str.split() takes (int) on a str
+ --> bad_str_methods.Y:4:25
+  |
+4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+  |                         ^
+  = help: the signatures are:
+  str.split() -> list[str]
+  str.split(str) -> list[str]
+
+error[S0019 bad-call]: wrong number of arguments for str.replace(): got 1 on a str
+ --> bad_str_methods.Y:4:37
+  |
+4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+  |                                     ^
+  = help: the signatures are:
+  str.replace(str, str) -> str
+
+error[S0028 overload-resolution]: no signature of str.find() takes (int) on a str
+ --> bad_str_methods.Y:4:53
+  |
+4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+  |                                                     ^
+  = help: the signatures are:
+  str.find(str) -> int
+
+error[S0028 overload-resolution]: no signature of str.center() takes (str) on a str
+ --> bad_str_methods.Y:4:64
+  |
+4 |    println(s.upper(1), s.split(1), s.replace("a"), s.find(2), s.center("x"))
+  |                                                                ^
+  = help: the signatures are:
+  str.center(int, str?) -> str
+
+error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
+ --> bad_str_methods.Y:6:14
+  |
+6 |    println(xs.append("a"), xs.insert("x", 1), xs.map(5), xs.get("a"))
+  |              ^
+  = help: the signatures are:
+  !list[T].append(T) -> self
+
+error[S0028 overload-resolution]: no signature of list[int].insert() takes (str, int) on a list[int]
+ --> bad_str_methods.Y:6:30
+  |
+6 |    println(xs.append("a"), xs.insert("x", 1), xs.map(5), xs.get("a"))
+  |                              ^
+  = help: the signatures are:
+  !list[T].insert(int, T) -> self
+
+error[S0028 overload-resolution]: no signature of list[int].map() takes (int) on a list[int]
+ --> bad_str_methods.Y:6:49
+  |
+6 |    println(xs.append("a"), xs.insert("x", 1), xs.map(5), xs.get("a"))
+  |                                                 ^
+  = help: the signatures are:
+  list[T].map(function[(T) -> U]) -> list[U]
+
+error[S0028 overload-resolution]: no signature of list[int].get() takes (str) on a list[int]
+ --> bad_str_methods.Y:6:60
+  |
+6 |    println(xs.append("a"), xs.insert("x", 1), xs.map(5), xs.get("a"))
+  |                                                            ^
+  = help: the signatures are:
+  list[T].get(int) -> T | None
+  list[T].get(int, T) -> T
+
+error[S0028 overload-resolution]: no signature of dict[str, int].get() takes (int) on a dict[str, int]
+ --> bad_str_methods.Y:8:13
+  |
+8 |    println(d.get(1), d.keys(2))
+  |             ^
+  = help: the signatures are:
+  dict[K, V].get(K) -> V | None
+  dict[K, V].get(K, V) -> V
+
+error[S0019 bad-call]: wrong number of arguments for dict[str, int].keys(): got 1 on a dict[str, int]
+ --> bad_str_methods.Y:8:23
+  |
+8 |    println(d.get(1), d.keys(2))
+  |                       ^
+  = help: the signatures are:
+  dict[K, V].keys() -> list[K]
+
+error: could not compile bad_str_methods.Y (11 errors)
+rc=1

@@ -1,0 +1,7 @@
+balance left: 70
+short by 400 | code 1001 | need 400 more
+app error 1000 amount must be positive
+generic handler got need 4 more
+warning: using the default config
+deprecated: old api
+-3050000 -1000000 -3075000

@@ -1,0 +1,72 @@
+#pragma once
+#ifndef YLANG_STRICT_TYPES_HPP
+#define YLANG_STRICT_TYPES_HPP
+#include "ast.hpp"
+#include "diagnostics.hpp"
+
+// Stage S2 of `#mode=strict` (docs/strict-mode-log-s2.md): the static types of a strict file.
+// Types are interned: two equal types are the same pointer, so `a == b` compares them.
+enum class TK { Invalid, // an error was reported; compatible with everything, so one mistake gives one message
+	Int, Float, Bool, Str, BigInt, None,
+	List, Set, Dict, Tuple, Vector, Range,
+	Class,  // name: the class (user class or built-in error class)
+	Union,  // args: the alternatives (flattened, sorted, no duplicates); flex: `int | float` from `**` / `//` style operators
+	Func,   // args: parameter types, ret: result type
+	Any,    // only in built-in signatures: "any value"
+	Module, // name: a built-in or imported module used as `Math.Sqrt`
+	ClassObj // name: the class itself used as a value (`Ticket.issued`, `Color.RED`)
+};
+
+struct SType {
+	TK k = TK::Invalid;
+	std::vector<const SType *> args;
+	const SType *ret = nullptr;
+	std::string name;
+	bool flex = false;
+	std::string str() const; // `int`, `list[int]`, `dict[str, int]`, `int | None`, `function[(int) -> str]`
+	bool isNum() const { return k == TK::Int || k == TK::Float || k == TK::BigInt; }
+	bool hasNone() const;
+};
+typedef const SType *TypeP;
+
+// What a call or an operator was resolved to. S3 reads this from Expr::res.
+struct Resolved {
+	enum Kind {
+		UserFunction,  // a top-level function (name, decl; overload = index among the overloads of that name)
+		Method,		  // a method of a user class, found on the static class `owner` (decl)
+		StaticMethod,  // a method called on the class name
+		Constructor,	  // `C(...)`: owner = C; decl = its __construct__ (null when it has none)
+		SuperCall,	  // `super().m(...)`: owner = the class holding m
+		Builtin,		  // a built-in function (`length`, `println`): name; sig = the matched signature row
+		BuiltinMethod, // a method of a built-in type: owner = the receiver's type name (`list`), name, sig
+		ModuleFunction, // `Math.Sqrt`, `Random.RandInt`...: owner = module
+		FunctionValue, // a call through a value of function type
+		Magic,		  // an operator on a class operand: name = the dunder, owner = the class holding it, decl
+		MagicReverse,  // `__r_plus__` etc. on the right operand
+		EnumMember,	  // `Color.RED`: owner = Color, name = RED
+		ImportedFunction // from a strict module: owner = module path, decl in that module
+	} kind = Builtin;
+	std::string name, owner, sig;
+	const FuncStmt *decl = nullptr;
+	int overload = 0;
+};
+
+struct StrictOptions {
+	std::string file; // path of the file being checked (to find imported modules)
+	bool dump = false;
+	std::string *dumpOut = nullptr; // when set: filled with the type dump
+	std::vector<std::string> knownBuiltins; // the global names of the interpreter (built-in functions and classes)
+};
+
+// The type checker. Returns every error of the file, sorted by position. On success every Expr has `sty` set.
+std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &program, const StrictOptions &opts);
+
+// The text printed by `ymm --dump-types file.ymm`: per function the parameters, the locals and the type of each expression.
+std::string strictDumpTypes(const std::vector<Stmt *> &program);
+
+// Signature coverage: "kind name" for each built-in method that has a strict signature (used by tests and the log).
+std::vector<std::string> strictMethodSignatureNames();
+// signature table rows missing for the method names given ("list append" ...): used by `ymm --dump-methods`
+std::vector<std::string> strictUncoveredMethods(const std::vector<std::string> &kindNameLines);
+
+#endif

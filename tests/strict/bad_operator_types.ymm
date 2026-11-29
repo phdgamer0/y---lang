@@ -1,0 +1,21 @@
+#mode=strict
+define class V: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := "a" - 1
+   let b := [1] + [1.5]
+   let v := V(1)
+   let c := v + v
+   let d := 1 < "a"
+   let e := -"s"
+   let f := [1] < (1,)
+   let g := 1.5 << 2
+   let h := None + 1
+   let i := 3 * "ab"
+   println(a, b, c, d, e, f, g, h, i)
+}

@@ -1,0 +1,41 @@
+error[S0020 no-such-member]: class 'Pt' has no field 'y'
+  --> bad_member_missing.Y:13:14
+   |
+13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   |              ^ no such field
+
+error[S0020 no-such-member]: class 'Pt' has no method 'nrom'
+  --> bad_member_missing.Y:13:19
+   |
+13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   |                   ^^^^ no such method
+   = help: did you mean 'norm'?
+
+error[S0020 no-such-member]: a list[int] has no method 'appnd'
+  --> bad_member_missing.Y:13:31
+   |
+13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   |                               ^^^^^ no such method
+   = help: did you mean 'append'?
+
+error[S0020 no-such-member]: a str has no method 'nope'
+  --> bad_member_missing.Y:13:45
+   |
+13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   |                                             ^^^^ no such method
+
+error[S0027 no-signature]: 'Math.Sqrtt' has no strict signature yet
+  --> bad_member_missing.Y:13:58
+   |
+13 |    println(p.y, p.nrom(), [1].appnd(2), "a".nope(), Math.Sqrtt(4))
+   |                                                          ^^^^^ no signature
+
+error[S0020 no-such-member]: a int has no field 'length'
+  --> bad_member_missing.Y:15:14
+   |
+15 |    println(n.length)
+   |              ^^^^^^ int
+   = help: built-in types have methods, not fields: call `length()` if it is one
+
+error: could not compile bad_member_missing.Y (6 errors)
+rc=1

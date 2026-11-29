@@ -1,0 +1,15 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function bad() -> None: { self.x = "no" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := P(1)
+   p.x = 2.5
+   let q: P = 5
+   println(p.x, q)
+}

@@ -1,0 +1,86 @@
+warning[W0024 unused-parameter]: parameter 'b' is never read
+ --> bad_call_args.Y:3:27
+  |
+3 | define function g(a: int, b: int) -> int: { return a }
+  |                           ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0036 argument-count]: 'f' is called with 0 arguments, but it takes 1 or more
+ --> bad_call_args.Y:5:12
+  |
+5 |    println(f())
+  |            ^
+  = help: the definition is on line 2; this call raises an argument error when it runs
+
+error[S0019 bad-call]: cannot call 'f': 'f' is missing the argument 'a'
+ --> bad_call_args.Y:5:12
+  |
+5 |    println(f())
+  |            ^
+  = help: the definition is f(a: int, b: int = ..., *rest: int, **opts: str) -> int
+
+warning[W0036 argument-count]: 'g' is called with 1 argument, but it takes 2
+ --> bad_call_args.Y:6:12
+  |
+6 |    println(g(1))
+  |            ^
+  = help: the definition is on line 3; this call raises an argument error when it runs
+
+error[S0019 bad-call]: cannot call 'g': 'g' is missing the argument 'b'
+ --> bad_call_args.Y:6:12
+  |
+6 |    println(g(1))
+  |            ^
+  = help: the definition is g(a: int, b: int) -> int
+
+warning[W0036 argument-count]: 'g' is called with 3 arguments, but it takes 2
+ --> bad_call_args.Y:7:12
+  |
+7 |    println(g(1, 2, 3))
+  |            ^
+  = help: the definition is on line 3; this call raises an argument error when it runs
+
+error[S0019 bad-call]: cannot call 'g': 'g' takes 2 arguments, got more
+ --> bad_call_args.Y:7:12
+  |
+7 |    println(g(1, 2, 3))
+  |            ^
+  = help: the definition is g(a: int, b: int) -> int
+
+error[S0019 bad-call]: cannot call 'g': 'g' has no parameter named 'c'
+ --> bad_call_args.Y:8:12
+  |
+8 |    println(g(1, c=2))
+  |            ^
+  = help: the definition is g(a: int, b: int) -> int
+
+error[S0019 bad-call]: cannot call 'g': the parameter 'a' is given twice
+ --> bad_call_args.Y:9:12
+  |
+9 |    println(g(1, a=2))
+  |            ^
+  = help: the definition is g(a: int, b: int) -> int
+
+error[S0017 type-mismatch]: cannot call 'f': argument 3 ('rest') is str but the parameter is int
+  --> bad_call_args.Y:10:12
+   |
+10 |    println(f(1, 2, "x"))
+   |            ^
+   = help: the definition is f(a: int, b: int = ..., *rest: int, **opts: str) -> int
+
+error[S0017 type-mismatch]: cannot call 'f': the argument 'z' is int but '**opts' takes str
+  --> bad_call_args.Y:11:12
+   |
+11 |    println(f(1, z=5))
+   |            ^
+   = help: the definition is f(a: int, b: int = ..., *rest: int, **opts: str) -> int
+
+error[S0019 bad-call]: cannot call 'g': 'omit' needs a default: 'b' has none
+  --> bad_call_args.Y:12:12
+   |
+12 |    println(g(1, omit))
+   |            ^
+   = help: the definition is g(a: int, b: int) -> int
+
+error: could not compile bad_call_args.Y (8 errors, 4 warnings)
+rc=1

@@ -1,0 +1,13 @@
+#mode=strict
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   throw 5
+   throw Plain()
+   throw Plain, "x"
+   throw Nothing, "y"
+}

@@ -1,0 +1,43 @@
+error[S0023 cannot-infer-type]: the element type of `[]` cannot be inferred
+ --> bad_infer_empty.Y:3:13
+  |
+3 |    let a := []
+  |             ^ empty list
+  = help: write the type where the list is stored: `let xs: list[int] = []`, or pass it where a `list[int]` is expected
+
+error[S0023 cannot-infer-type]: the key and value types of `{}` cannot be inferred
+ --> bad_infer_empty.Y:4:13
+  |
+4 |    let b := {}
+  |             ^ empty dict
+  = help: write the type where the dict is stored: `let d: dict[str, int] = {}`
+
+error[S0023 cannot-infer-type]: the element type of `{,}` cannot be inferred
+ --> bad_infer_empty.Y:5:13
+  |
+5 |    let c := {,}
+  |             ^ empty set
+  = help: write the type where the set is stored: `let s: set[int] = {,}`
+
+error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+ --> bad_infer_empty.Y:6:17
+  |
+6 |    let d := [1, "x"]
+  |                 ^^^ str
+  = help: make them one type, or declare the list `list[int | str]`
+
+error[S0023 cannot-infer-type]: 'e' would have the type None: write the type, for example `let e: int | None = None`
+ --> bad_infer_empty.Y:7:8
+  |
+7 |    let e := None
+  |        ^ None only
+
+error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
+ --> bad_infer_empty.Y:8:13
+  |
+8 |    let f := list()
+  |             ^^^^ empty list
+  = help: write the type where it is stored: `let x: list[int] = list()`
+
+error: could not compile bad_infer_empty.Y (6 errors)
+rc=1

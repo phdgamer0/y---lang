@@ -1,0 +1,65 @@
+#mode=strict
+~ collections: literals, empty literals with a declared type, index and slice, comprehensions, built-in methods
+define function total(xs: list[int]) -> int: {
+   let t := 0
+   for x in xs do: { t += x }
+   return t
+}
+
+define function main() -> None: {
+   let xs: list[int] = [3, 1, 2]
+   let empty: list[str] = []
+   let fl: list[float] = [1, 2.5]
+   let d: dict[str, int] = {"a": 1, "b": 2}
+   let none_d: dict[str, list[int]] = {}
+   let st: set[int] = {3, 4}
+   let tup: tuple[int, str, float] = (1, "x", 2.5)
+   let nested: list[list[int]] = [[1, 2], [3]]
+   let mixed: list[int | str] = [1, "a"]
+   println(xs, empty, fl, d, none_d, st, tup, nested, mixed)
+
+   println(xs[0], xs[-1], xs[0..2], xs[1:], "hello"[1], "hello"[1:3], tup[0], tup[1], tup[2], tup[-1])
+   println(d["a"], d.get("z", 0), d.get("z"), nested[0][1], total(xs))
+
+   xs.append(9)
+   xs.sort()
+   xs.extend([5, 6])
+   none_d["k"] = [1]
+   none_d["k"].append(2)
+   d["c"] = d["a"] + d["b"]
+   st.add(7)
+   println(xs, none_d, d.keys().sorted(), d.values().sorted(), st.union({1}).to_list().sorted())
+
+   let squares := [n * n for n in xs if n % 2 === 1]
+   let pairs := {k: v * 2 for k, v in d}
+   let lens := {length(w) for w in ["a", "bb", "cc"]}
+   let table := [[r * c for c in 0..3] for r in 0..3]
+   let items := d.items()
+   for k, v in d do: { println(k, v) }
+   for i, x in [10, 20].enumerate() do: { println(i, x) }
+   for a, b in [1, 2], ["x", "y"] do: { println(a, b) }
+   for k, v in items do: { println(k + "!", v + 1) }
+   println(squares, pairs.sorted_keys(), lens, table, items.sorted())
+
+   let total_len := 0
+   for w in "a b c".split(" ") do: { total_len += length(w) }
+   let joined := ["a", "b"].join("-")
+   let up := "abc".upper(false)
+   let words := "the quick brown".words()
+   let longest := words.max_by(define lambda function(w: str) -> int: { return length(w) })
+   let doubled := xs.map(define lambda function(n: int) -> int: { return n * 2 })
+   let evens := xs.select(define lambda function(n: int) -> bool: { return n % 2 === 0 })
+   let folded := xs.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n })
+   let strs := xs.map(define lambda function(n: int) -> str: { return string(n) })
+   let found: int | None = xs.find(define lambda function(n: int) -> bool: { return n > 100 })
+   let zipped := zip([1, 2], ["a", "b"])
+   let srt := sorted(["b", "a"])
+   let r := range(0, 10, 3)
+   let rl := list(r)
+   println(total_len, joined, up, words, longest, doubled, evens, folded, strs, found, zipped, srt, rl)
+   println(length(xs), length(d), length("abc"), max(1, 2), min(2.5, 1.5), sum([1, 2, 3]), abs(-3), abs(-2.5), round(2.567, 2), round(2.5))
+   let sl: list[int] = xs[1:3]
+   let tl := tup[1]
+   println(sl, tl, xs.first(), xs.last(), xs.sum(), xs.average(), xs.minmax(), xs.pairs(), xs.zip(["q"]), xs.chunk(2))
+   println(10 // 3, 7.5 // 2, 2 ** 3, 2 ** 0.5, 10 % 3, -7 // 2, -7 % 2)
+}

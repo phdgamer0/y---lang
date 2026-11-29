@@ -47,6 +47,9 @@ static const std::vector<string> &methodNames(const string &kind) {
 	return merged[kind] = all;
 }
 
+// the method names of a built-in type, for the strict signature table's coverage check (--dump-methods)
+const std::vector<string> &builtinMethodNames(const string &kind) { return methodNames(kind); }
+
 // is `name` a method of any built-in container (a property read of anything else is an error)
 bool isMethodName(const string &name) {
 	for (const char *kind : {"string", "range", "list", "set", "tuple", "dict", "file", "vector", "int"}) {

@@ -1,0 +1,10 @@
+#mode=strict
+define function bump(@n: int) -> None: { n += 1 }
+define function main() -> None: {
+   bump(5)
+   let fn: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+   println(fn(1, 2))
+   println(fn("x"))
+   let k := 5
+   k(1)
+}

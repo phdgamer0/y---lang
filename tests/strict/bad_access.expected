@@ -1,0 +1,30 @@
+error[S0021 access-violation]: 'pin' is private in class 'Acct'
+  --> bad_access.Y:13:68
+   |
+13 |       define function peek() -> int: { return self.shared() + self.pin }
+   |                                                                    ^^^ private
+   = help: only methods of 'Acct' may use it
+
+error[S0021 access-violation]: 'pin' is private in class 'Acct'
+  --> bad_access.Y:19:14
+   |
+19 |    println(a.pin, a.audit(), a.shared(), a.ok())
+   |              ^^^ private
+   = help: only methods of 'Acct' may use it
+
+error[S0021 access-violation]: 'audit' is private in class 'Acct'
+  --> bad_access.Y:19:21
+   |
+19 |    println(a.pin, a.audit(), a.shared(), a.ok())
+   |                     ^^^^^ private
+   = help: only methods of 'Acct' may call it
+
+error[S0021 access-violation]: 'shared' is protected in class 'Acct'
+  --> bad_access.Y:19:32
+   |
+19 |    println(a.pin, a.audit(), a.shared(), a.ok())
+   |                                ^^^^^^ protected
+   = help: only methods of 'Acct' and its subclasses may call it
+
+error: could not compile bad_access.Y (4 errors)
+rc=1

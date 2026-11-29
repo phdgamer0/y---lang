@@ -1,0 +1,64 @@
+error[S0022 operator-type]: '-' does not work on str and int
+  --> bad_operator_types.Y:10:17
+   |
+10 |    let a := "a" - 1
+   |                 ^ unsupported operands
+   = help: the VM raises TypeError for these operand types
+
+error[S0022 operator-type]: '+' does not work on list[int] and list[float]
+  --> bad_operator_types.Y:11:17
+   |
+11 |    let b := [1] + [1.5]
+   |                 ^ unsupported operands
+   = help: the lists have different element types (int and float)
+
+error[S0022 operator-type]: '+' does not work on V and V
+  --> bad_operator_types.Y:13:15
+   |
+13 |    let c := v + v
+   |               ^ unsupported operands
+   = help: class 'V' defines no __plus__
+
+error[S0022 operator-type]: '<' does not work on int and str
+  --> bad_operator_types.Y:14:15
+   |
+14 |    let d := 1 < "a"
+   |               ^ unsupported operands
+   = help: only numbers with numbers, str with str, lists, tuples (by first element) and objects with __less__ can be ordered
+
+error[S0022 operator-type]: unary '-' needs a number, found str
+  --> bad_operator_types.Y:15:13
+   |
+15 |    let e := -"s"
+   |             ^ str
+
+error[S0022 operator-type]: '<' does not work on list[int] and tuple[int]
+  --> bad_operator_types.Y:16:17
+   |
+16 |    let f := [1] < (1,)
+   |                 ^ unsupported operands
+   = help: only numbers with numbers, str with str, lists, tuples (by first element) and objects with __less__ can be ordered
+
+error[S0022 operator-type]: '<<' does not work on float and int
+  --> bad_operator_types.Y:17:17
+   |
+17 |    let g := 1.5 << 2
+   |                 ^^ unsupported operands
+   = help: bit operations need ints
+
+error[S0022 operator-type]: '+' does not work on None and int
+  --> bad_operator_types.Y:18:18
+   |
+18 |    let h := None + 1
+   |                  ^ unsupported operands
+   = help: None has no operators; test `x is not None` first
+
+error[S0022 operator-type]: '*' does not work on int and str
+  --> bad_operator_types.Y:19:15
+   |
+19 |    let i := 3 * "ab"
+   |               ^ unsupported operands
+   = help: write the string first: `s * 3`
+
+error: could not compile bad_operator_types.Y (9 errors)
+rc=1

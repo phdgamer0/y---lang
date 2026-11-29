@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let k := 3
+   let add := define lambda function(a: int) -> int: { return a + k }
+   println(add(1))
+}

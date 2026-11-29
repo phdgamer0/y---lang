@@ -1,0 +1,23 @@
+error[S0025 missing-return-value]: 'a' is declared `-> int` but can reach its end without returning a value
+ --> bad_return_paths.Y:2:17
+  |
+2 | define function a(n: int) -> int: {
+  |                 ^ may fall off the end
+  = help: add a `return` on every path, or declare the function `-> None`
+
+error[S0025 missing-return-value]: 'b' is declared `-> None` but returns a int
+ --> bad_return_paths.Y:6:11
+  |
+6 |    return 5
+  |           ^ int
+  = help: the VM raises TypeError when a `-> None` function returns a value; change the declared type or drop the value
+
+error[S0025 missing-return-value]: 'c' must return a int here
+ --> bad_return_paths.Y:9:4
+  |
+9 |    return
+  |    ^^^^^^ no value
+  = help: write `return value`, or declare the function `-> None`
+
+error: could not compile bad_return_paths.Y (3 errors)
+rc=1
