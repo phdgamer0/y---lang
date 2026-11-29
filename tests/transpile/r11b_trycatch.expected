@@ -1,0 +1,122 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:18:49
+   |
+18 |    try: { return chain(i) } catch ValueError as e do: { return -1 } finally do: { println("guard", i) }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    try: { return chain(i) } catch ValueError as _e do: { return -1 } finally do: { println("guard", i) }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:50:41
+   |
+50 |    try: { deep(3) } catch ValueError as e then do: { println("wrong") } catch Error as e do: { println("generic", e.message) }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+50 ~    try: { deep(3) } catch ValueError as _e then do: { println("wrong") } catch Error as e do: { println("generic", e.message) }
+
+warning[W0030 division-by-zero]: division by zero
+  --> r11b_trycatch.Y:51:21
+   |
+51 |    try: { println(1 // 0) } catch DivisionByZeroError as e do: { println("div", e.message) }
+   |                     ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:52:47
+   |
+52 |    try: { println([1, 2][5]) } catch Error as e do: { println("index") }
+   |                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+52 ~    try: { println([1, 2][5]) } catch Error as _e do: { println("index") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:55:49
+   |
+55 |       try: { total += risky(i) } catch Error as e do: { total += 1000 }
+   |                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+55 ~       try: { total += risky(i) } catch Error as _e do: { total += 1000 }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:60:44
+   |
+60 |       try: { risky(3) } catch TypeError as e do: { println("no") } finally do: { n += 1 }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+60 ~       try: { risky(3) } catch TypeError as _e do: { println("no") } finally do: { n += 1 }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:61:26
+   |
+61 |    } catch ValueError as e do: { n += 10 } finally do: { n += 100 }
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+61 ~    } catch ValueError as _e do: { n += 10 } finally do: { n += 100 }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:66:41
+   |
+66 |    try: { k = risky(4) } catch Error as e do: { k = -5 } else do: { k = 99 }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+66 ~    try: { k = risky(4) } catch Error as _e do: { k = -5 } else do: { k = 99 }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r11b_trycatch.Y:68:41
+   |
+68 |    try: { k = risky(5) } catch Error as e do: { k = -5 } else do: { k = 99 }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+68 ~    try: { k = risky(5) } catch Error as _e do: { k = -5 } else do: { k = 99 }
+
+warning: r11b_trycatch.Y (9 warnings)
+value bad 0 9 22
+fin 0
+type type 1
+fin 1
+got 2
+fin 2
+value bad 3 9 22
+fin 3
+type type 4
+fin 4
+got 5
+fin 5
+guard 0
+-1
+guard 1
+outer type 1
+guard 2
+102
+guard 3
+-1
+relay relayed bad 0
+relay type 1
+102
+app bottom
+generic bottom
+div Division by zero
+index
+20155
+111
+warned old
+warning[E0063 DeprecationWarning]: old
+  --> r11b_trycatch.Y:28:4
+   |
+28 |    throw DeprecationWarning, "old"
+   |    ^^^^^
+
+5
+-5
+99
+direct 70
+Program finished successfully in X seconds with code 0
+rc=0

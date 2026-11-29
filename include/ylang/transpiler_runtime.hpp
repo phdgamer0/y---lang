@@ -1,5 +1,10 @@
 #pragma once
 
+#include <exception>
+#include <typeinfo>
+#if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
+#include <cxxabi.h>
+#endif
 #include <optional>
 #include "ylang/objects.hpp"
 #include "ylang/vm.hpp"
@@ -159,6 +164,14 @@ inline long long __y_shr(long long a, long long b) { if (b < 0) throw ValueError
 // --- Errors: same types and report as the VM ---
 // the error being handled, as a LangError (vm_ops throws plain runtime_errors; the VM converts them per opcode)
 inline LangError __y_current_error() {
+#if defined(__GLIBCXX__) || defined(_LIBCPP_VERSION)
+    // the common case (a y-- throw) without rethrowing to find the type: both libraries keep the object pointer as the only member of exception_ptr
+    if (abi::__cxa_current_exception_type() == &typeid(LangError)) {
+        std::exception_ptr p = std::current_exception();
+        static_assert(sizeof(p) == sizeof(void *), "exception_ptr layout");
+        return *static_cast<const LangError *>(*reinterpret_cast<void **>(&p));
+    }
+#endif
     try {
         throw;
     } catch (const LangError &e) {
@@ -175,19 +188,20 @@ inline LangError __y_current_error() {
 // A Warning that no try catches is shown on stderr and the program goes on after the throw (as in the VM's run loop).
 // While a transpiled try runs a stand-in frame holds its catch types (__YTryReg), which is what warningCaught reads.
 inline std::string __y_script_name = "program.ymm"; // set by the generated main, quoted in error locations
-inline void __y_throw_or_warn(LangError &e) {
+[[gnu::always_inline]] inline void __y_throw_or_warn(LangError &e) {
     if (isWarningError(e) && !warningCaught(e)) {
         std::cout.flush();
         renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
         return;
     }
-    throw e;
+    throw std::move(e);
 }
 inline void __y_throw_value(const Value &v, int line, int col) {
     try { throwErrorValue(v, line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
 }
-inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
-    try { throw makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col); } catch (LangError &e) { __y_throw_or_warn(e); }
+[[gnu::always_inline]] inline void __y_throw_typed(const char *type, const Value &v, int line, int col) {
+    LangError e = makeError(type, v.type == ValueType::STRING ? v.asString() : valueToString(v), line, col);
+    __y_throw_or_warn(e);
 }
 // one VM kept for running single instructions whose rules are too many to copy (OP_GET_PROPERTY)
 inline Value __y_vm_prop(const Value &obj, const char *name) {

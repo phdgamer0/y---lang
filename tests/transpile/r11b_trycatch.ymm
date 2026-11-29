@@ -1,0 +1,71 @@
+~ round 11b: throw / catch fast paths (types, order, finally, re-throw, positions, warnings, nesting)
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(m): { super().__construct__(m) }
+   #private:
+   #protected:
+}
+define function risky(i): {
+   if i % 3 === 0: { throw ValueError, f"bad {i}" }
+   if i % 3 === 1: { throw TypeError, f"type {i}" }
+   return i
+}
+define function chain(i): {
+   let r = risky(i)
+   return r + 100
+}
+define function guarded(i): {
+   try: { return chain(i) } catch ValueError as e do: { return -1 } finally do: { println("guard", i) }
+}
+define function relay(i): {
+   try: { return chain(i) } catch ValueError as e do: { throw TypeError, f"relayed {e.message}" }
+}
+define function deep(n): {
+   if n === 0: { throw AppError("bottom") }
+   return deep(n - 1) + 1
+}
+define function warn(): {
+   throw DeprecationWarning, "old"
+   return 5
+}
+define function main(): {
+   for i in range(6) do: {
+      try: {
+         println("got", risky(i))
+      } catch ValueError as e then do: {
+         println("value", e.message, e.line, e.col)
+      } catch TypeError as e do: {
+         println("type", e.message)
+      } finally do: {
+         println("fin", i)
+      }
+   }
+   for i in range(4) do: {
+      try: { println(guarded(i)) } catch TypeError as e do: { println("outer", e.message) }
+   }
+   for i in range(3) do: {
+      try: { println(relay(i)) } catch Error as e do: { println("relay", e.message) }
+   }
+   try: { deep(5) } catch AppError as e do: { println("app", e.message) }
+   try: { deep(3) } catch ValueError as e then do: { println("wrong") } catch Error as e do: { println("generic", e.message) }
+   try: { println(1 // 0) } catch DivisionByZeroError as e do: { println("div", e.message) }
+   try: { println([1, 2][5]) } catch Error as e do: { println("index") }
+   let total = 0
+   for i in range(30) do: {
+      try: { total += risky(i) } catch Error as e do: { total += 1000 }
+   }
+   println(total)
+   let n = 0
+   try: {
+      try: { risky(3) } catch TypeError as e do: { println("no") } finally do: { n += 1 }
+   } catch ValueError as e do: { n += 10 } finally do: { n += 100 }
+   println(n)
+   try: { println(warn()) } catch DeprecationWarning as w do: { println("warned", w.message) }
+   println(warn())
+   let k = 0
+   try: { k = risky(4) } catch Error as e do: { k = -5 } else do: { k = 99 }
+   println(k)
+   try: { k = risky(5) } catch Error as e do: { k = -5 } else do: { k = 99 }
+   println(k)
+   try: { throw ValueError, "direct" } catch ValueError as e do: { println(e.message, e.line) }
+}
