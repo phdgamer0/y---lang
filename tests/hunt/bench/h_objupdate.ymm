@@ -1,0 +1,22 @@
+~ a list of objects updated in a loop: 2,000 particles, 400 steps
+define class P: {
+   #public:
+      define function __construct__(x, v): { let self.x = x let self.v = v let self.hits = 0 }
+      define function step(): {
+         self.x += self.v
+         if self.x > 1000: { self.v = 0 - self.v self.hits += 1 }
+         if self.x < 0: { self.v = 0 - self.v self.hits += 1 }
+      }
+   #private:
+   #protected:
+}
+define function main(): {
+   let ps = [P(i % 1000, i % 7 + 1) for i in range(2000)]
+   for t in range(400) do: {
+      for p in ps do: { p.step() }
+   }
+   let hits = 0
+   let sx = 0
+   for p in ps do: { hits += p.hits sx += p.x }
+   println(hits, sx)
+}

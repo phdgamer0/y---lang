@@ -1,0 +1,16 @@
+~ BigInt: factorial of 4,000, Fibonacci 90,000, digit sum
+define function main(): {
+   let f = 1
+   for i in range(1, 4001) do: { f *= i }
+   let a = 0
+   let b = 1
+   for i in range(90000) do: {
+      let c = a + b
+      a = b
+      b = c
+   }
+   let s = string(f)
+   let ds = 0
+   for ch in s do: { ds += int(ch) }
+   println(length(s), ds, length(string(a)), a % 1000000007)
+}

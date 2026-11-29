@@ -1,0 +1,15 @@
+~ VM: ["Ab", "cD"] ["Ab"] / ["Ab", "cD"] cD / ["Ab", "cD"] ["AB", "CD"] / [1] [[[1]]]   native: ["ab", "cd"] ["ab"] / ["AB", "CD"] CD / ["AB", "CD"] ["AB", "CD"] / [1] [[[1, 9]]]   (select / find / map with a one-parameter function: the VM hands the callback a deep copy of the element; native hands a string uncopied and a container as a shallow copy, so the callback changes the caller's list)
+define function deep(r): { r[0].append(9) return 1 }
+define function main(): {
+   let words = ["Ab", "cD"]
+   let a = words.select(define lambda function(w): { return w.lower() === "ab" })
+   println(words, a)
+   words = ["Ab", "cD"]
+   let f = words.find(define lambda function(w): { return w.upper() === "CD" })
+   println(words, f)
+   words = ["Ab", "cD"]
+   let m = words.map(define lambda function(w): { w.upper() return w })
+   println(words, m)
+   let nested = [[[1]]]
+   println(nested.map(deep), nested)
+}

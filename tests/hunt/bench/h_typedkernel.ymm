@@ -1,0 +1,20 @@
+~ a typed numeric kernel with a typed list: prefix sums and a dot product over 400,000 ints, a float accumulation
+define function dot(xs: list[int], ys: list[int], n: int) -> int: {
+   let s: int = 0
+   for i in range(n) do: { s += (xs[i] * ys[i]) % 1000 }
+   return s
+}
+define function main(): {
+   let n: int = 400000
+   let xs: list[int] = [i % 100 for i in range(n)]
+   let ys: list[int] = [(i * 7) % 100 for i in range(n)]
+   let pre: list[int] = [0 for i in range(n)]
+   let acc: int = 0
+   for i in range(n) do: {
+      acc += xs[i]
+      pre[i] = acc
+   }
+   let e: float = 0.0
+   for i in range(n) do: { e += pre[i] * 0.001 }
+   println(dot(xs, ys, n), pre[n - 1], f"{e:.1f}")
+}

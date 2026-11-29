@@ -1,0 +1,25 @@
+~ a state machine with switch: a tokenizer over 1,200,000 characters
+define function main(): {
+   let text = "ab 12 cde 3456 f 7 " * 60000
+   let state = 0
+   let words = 0
+   let numbers = 0
+   let digits = 0
+   for ch in text do: {
+      switch state: {
+         case 0 then do: {
+            if ch === " ": { state = 0 } else: { if ch >= "0" & ch <= "9": { state = 2 numbers += 1 digits += 1 } else: { state = 1 words += 1 } }
+            break
+         }
+         case 1 then do: {
+            if ch === " ": { state = 0 }
+            break
+         }
+         default do: {
+            if ch === " ": { state = 0 } else: { digits += 1 }
+            break
+         }
+      }
+   }
+   println(words, numbers, digits)
+}

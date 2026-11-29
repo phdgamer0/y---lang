@@ -1,0 +1,17 @@
+~ a dict of lists: group 300,000 numbers by key, then sum every group
+define function main(): {
+   let groups = {}
+   for i in range(300000) do: {
+      let k = i % 1000
+      if k is in groups: { groups[k].append(i) } else: { groups[k] = [i] }
+   }
+   let total = 0
+   let biggest = 0
+   for k, v in groups do: {
+      let s = 0
+      for x in v do: { s += x }
+      total += s
+      if length(v) > biggest: { biggest = length(v) }
+   }
+   println(length(groups), total, biggest)
+}

@@ -1,0 +1,14 @@
+~ string building and formatting: f-strings with specs, join, upper, a growing string
+define function main(): {
+   let parts = []
+   let total = 0
+   for i in range(120000) do: {
+      let s = f"item {i:06} cost {i * 1.25:.2f} tag {i % 7}"
+      total += length(s)
+      if i % 4 === 0: { parts.append(s.upper()) }
+   }
+   let text = ""
+   for i in range(60000) do: { text += string(i % 10) + "," }
+   let joined = parts.join(";")
+   println(total, length(text), length(joined), parts[3])
+}
