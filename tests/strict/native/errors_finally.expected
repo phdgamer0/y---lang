@@ -1,0 +1,24 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> errors_finally.Y:25:35
+   |
+25 |    try: { n += 1 } catch Error as e do: { println("no") } else do: { println("else ran") } finally do: { println("fin") }
+   |                                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+25 ~    try: { n += 1 } catch Error as _e do: { println("no") } else do: { println("else ran") } finally do: { println("fin") }
+
+warning: errors_finally.Y (1 warning)
+finally 2
+5
+caught one
+finally 1
+-1
+finally 0
+outer Division by zero
+inner finally
+got t
+else ran
+fin
+1
+Program finished successfully in X seconds with code 0
+rc=0

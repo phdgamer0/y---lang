@@ -1,0 +1,6 @@
+Type mismatch for 'w5': expected int(), got bigint()
+0
+true PAD pad7PAD
+ab2 ab
+Program finished successfully in X seconds with code 0
+rc=0

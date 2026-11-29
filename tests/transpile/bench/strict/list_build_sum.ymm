@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = []
+   for i in range(1000000) do: { xs.append(i * 2) }
+   let s: int = 0
+   for x in xs do: { s += x }
+   let t: int = 0
+   for i in range(length(xs)) do: { t += xs[i] }
+   println(s, t, length(xs))
+}

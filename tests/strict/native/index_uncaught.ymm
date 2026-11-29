@@ -1,0 +1,9 @@
+#mode=strict
+~ native backend test: index_uncaught
+
+define function get(xs: list[int], i: int) -> int: { return xs[i] }
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   println(get(xs, 1))
+   println(get(xs, 7))
+}

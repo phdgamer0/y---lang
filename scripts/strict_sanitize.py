@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Build the native C++ of strict programs with -fsanitize=address,undefined and run them: any sanitizer report is a failure.
+
+usage: strict_sanitize.py --ymm build/release/ymm [--jobs 3] [--scratch DIR] PATH...   (PATH: .ymm files or folders)
+Leak detection is off (a BigInt box that an overflowing `:=` variable holds at the end of its scope is not freed: see docs/strict-mode-log-s3.md).
+The VM library itself is not instrumented; the program, include/ylang/strict_rt.hpp and the generated code are."""
+import argparse, concurrent.futures as cf, glob, os, subprocess, sys
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--ymm", default="build/release/ymm")
+ap.add_argument("--jobs", type=int, default=3)
+ap.add_argument("--scratch", default="build/sanitize")
+ap.add_argument("paths", nargs="+")
+a = ap.parse_args()
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+YMM = os.path.abspath(a.ymm)
+LIB = os.path.dirname(YMM)
+S = os.path.abspath(a.scratch)
+os.makedirs(S, exist_ok=True)
+files = []
+for p in a.paths:
+    files += sorted(glob.glob(p + "/*.ymm")) if os.path.isdir(p) else [p]
+env = dict(os.environ, TMPDIR=S, ASAN_OPTIONS="detect_leaks=0:abort_on_error=0", UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1")
+
+
+def one(f):
+    n = os.path.basename(f)[:-4]
+    cpp = f"{S}/{n}.cpp"
+    r = subprocess.run([YMM, "--emit-cpp", "--strict-report", os.path.basename(f), "-o", cpp], cwd=os.path.dirname(os.path.abspath(f)), capture_output=True, text=True)
+    if "strict-native: yes" not in r.stderr:
+        return n, "skip", "not native"
+    exe = f"{S}/{n}.bin"
+    c = subprocess.run(["c++", "-std=c++17", "-O1", "-g", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-I" + R + "/include/ylang", "-I" + R + "/include", cpp, "-o", exe,
+                        "-no-pie", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, env=env)
+    if c.returncode:
+        return n, "cpp_error", c.stderr[:300]
+    try:
+        p = subprocess.run([exe], capture_output=True, text=True, env=env, timeout=60, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        return n, "timeout", ""
+    bad = [l for l in p.stderr.split("\n") if "runtime error:" in l or "AddressSanitizer" in l or "SUMMARY:" in l]
+    for ext in (".bin", ".cpp"):
+        try:
+            os.remove(f"{S}/{n}{ext}")
+        except OSError:
+            pass
+    return n, ("report" if bad else "clean"), "\n".join(bad[:3])
+
+
+counts = {}
+with cf.ThreadPoolExecutor(a.jobs) as ex:
+    for n, st, msg in ex.map(one, files):
+        counts[st] = counts.get(st, 0) + 1
+        if st not in ("clean", "skip"):
+            print(f"{st}: {n}: {msg}")
+print("sanitizer run:", ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+sys.exit(1 if any(k not in ("clean", "skip") for k in counts) else 0)

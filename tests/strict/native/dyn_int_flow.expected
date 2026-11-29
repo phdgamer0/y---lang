@@ -1,0 +1,20 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> dyn_int_flow.Y:8:68
+  |
+8 |    println(a, b, a + b, a * 2, a // 2, a % 1000, a > b, a === b, a == 0, -a)
+  |                                                                    ^^
+  = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+8 ~    println(a, b, a + b, a * 2, a // 2, a % 1000, a > b, a === b, a === 0, -a)
+
+warning: dyn_int_flow.Y (1 warning)
+18446744073709551614 0 18446744073709551614 36893488147419103228 9223372036854775807 614 true false false -18446744073709551614
+3
+12157665459056928801
+1 0 4
+1
+n Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+1000000014000000049
+10000000000
+Program finished successfully in X seconds with code 0
+rc=0

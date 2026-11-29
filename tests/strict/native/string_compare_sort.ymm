@@ -1,0 +1,13 @@
+#mode=strict
+~ native backend test: string_compare_sort
+
+define function lt(a: str, b: str) -> bool: { return a < b }
+define function main() -> None: {
+   println(lt("a", "b"), lt("b", "a"), lt("a", "a"), lt("", "a"), lt("a", ""), lt("A", "a"), lt("abc", "abd"), lt("ab", "abc"), lt("Z", "a"), lt("é", "z"))
+   let a: str = "apple"
+   let b: str = "banana"
+   println(a < b, a > b, a <= a, a >= b, a === a, a !== b, a == b)
+   let words: list[int] = []
+   for w in "the quick brown fox" do: { words.append(ord(w)) }
+   println(words.sorted(), words.max(), words.min())
+}

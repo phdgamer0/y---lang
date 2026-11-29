@@ -1,0 +1,29 @@
+warning[W0031 redundant-bool-comparison]: comparing with a boolean literal adds nothing
+  --> bool_logic.Y:12:48
+   |
+12 |    println(a == b, a != b, a === b, a !== b, a == true, b === false)
+   |                                                ^^
+   = help: `==` already compares truthiness: write the condition alone (or `not ...` for the opposite); use `===` to compare the boolean value itself
+
+warning: bool_logic.Y (1 warning)
+false true false true true true false false false true true
+false true false true true true
+t true
+t false
+t false
+false false
+t true
+t false
+t true
+true true
+t true
+t false
+true
+t false
+else
+t true
+yes
+true false true false
+1 3 -1
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,19 @@
+#mode=strict
+~ native backend test: print_forms
+
+define function main() -> None: {
+   println()
+   println("a")
+   println("a", "b", 1, 2.5, true, [1, 2], [1.5], [false])
+   print("x")
+   print("y", "z")
+   print(1, 2)
+   println()
+   println("multi\nline", "tab\tsep")
+   println("", "", "")
+   println(" lead", "trail ")
+   print("no newline at end")
+   println()
+   println(1e21, 1e-7, 0.1 + 0.2, 100.0, -0.0, 1.0 / 3.0)
+   println(9223372036854775807, -9223372036854775807 - 1)
+}

@@ -1,0 +1,27 @@
+#mode=strict
+~ native backend test: int_overflow_mul
+
+define function mul(a: int, b: int) -> int: { return a * b }
+define function main() -> None: {
+   let a: int = 3037000500
+   let b: int = 3037000499
+   println(a * b, (a * a) // a, (a * a * a) // (a * a), (a * a) % 1000)
+   try: { println(mul(a, a)) } catch TypeError as e do: { println("mul", e.message) }
+   let c: int = 4611686018427387904
+   try: { let d: int = c * 2 } catch TypeError as e do: { println("c*2", e.message) }
+   try: { let d: int = c * -2 } catch TypeError as e do: { println("c*-2", e.message) }
+   let d: int = -c * 2
+   println(d, d - 1 + 1)
+   try: { let e: int = d * -1 } catch TypeError as e do: { println("d*-1", e.message) }
+   println((c * 4) // 8, (c * 4) // -8, (c * 4) % 7, -(c * 4), (c * 4) > c, (c * 4) == 0, !(c * 4))
+   println(float(c * 4), (c * 4) / 2, c * 4 / (c * 2))
+   println(f"{c * 4} and {c * 8 - c * 8}")
+   let s: int = 1
+   let i: int = 0
+   try: {
+      while i < 70 do: {
+         s = s * 2
+         i += 1
+      }
+   } catch TypeError as e do: { println("loop", i, s, e.message) }
+}

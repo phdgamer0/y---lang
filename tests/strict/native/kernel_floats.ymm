@@ -1,0 +1,33 @@
+#mode=strict
+~ native backend test: kernel_floats
+
+define function dot(a: list[float], b: list[float]) -> float: {
+   let s: float = 0.0
+   for i in range(0, length(a)) do: { s += a[i] * b[i] }
+   return s
+}
+define function axpy(alpha: float, @x: list[float], y: list[float]) -> None: {
+   for i in range(0, length(x)) do: { x[i] = alpha * x[i] + y[i] }
+}
+define function mean(xs: list[float]) -> float: {
+   let s: float = 0.0
+   for v in xs do: { s += v }
+   return s / length(xs)
+}
+define function main() -> None: {
+   let a: list[float] = []
+   let b: list[float] = []
+   for i in range(0, 100) do: {
+      a.append(i * 0.5)
+      b.append(1.0 / (i + 1))
+   }
+   println(dot(a, b), mean(a), mean(b))
+   axpy(2.0, a, b)
+   println(a[0], a[1], a[99], mean(a))
+   let acc: float = 0.0
+   for i in range(1, 2001) do: { acc += 1.0 / (i * i) }
+   println(acc, acc * 6.0)
+   let x: float = 1.0
+   for i in range(0, 20) do: { x = (x + 2.0 / x) / 2.0 }
+   println(x)
+}

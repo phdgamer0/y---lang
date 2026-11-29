@@ -1,0 +1,8 @@
+#mode=strict
+~ native backend test: recursion_uncaught
+
+define function forever(n: int) -> int: { return forever(n + 1) + 1 }
+define function main() -> None: {
+   println("go")
+   println(forever(0))
+}

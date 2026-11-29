@@ -1,0 +1,20 @@
+#mode=strict
+~ native backend test: list_pop_clear
+
+define function main() -> None: {
+   let st: list[int] = []
+   for i in range(0, 6) do: { st.append(i * i) }
+   let acc: int = 0
+   while length(st) > 2 do: { acc += st.pop() }
+   println(acc, st)
+   st.clear()
+   println(st, length(st))
+   let fs: list[float] = [1.5, 2.5]
+   println(fs.pop(), fs)
+   let bs: list[bool] = [true, false]
+   println(bs.pop(), bs)
+   try: { println(st.pop()) } catch Error as e do: { println("pop", e.message) }
+   let r: list[int] = [3, 1, 2]
+   let x := r.append(9)
+   println(x, r)
+}

@@ -1,0 +1,37 @@
+#mode=strict
+~ native backend test: list_loops_live
+
+define function main() -> None: {
+   let f1: list[int] = [1, 2, 3]
+   for e in f1 do: {
+      f1.append(e)
+      if length(f1) > 8: { break }
+   }
+   println(f1)
+   let g: list[int] = [1, 2, 3, 4, 5, 6]
+   let kept: list[int] = []
+   for v in g do: {
+      if v == 2: { continue }
+      if v > 5: { break }
+      kept.append(v)
+   }
+   println(kept)
+   let m: list[int] = [10, 20, 30]
+   for x in m do: {
+      x += 1
+      println(x)
+   }
+   println(m)
+   let n: list[int] = [0, 0, 0, 0, 0, 0]
+   for i in range(0, length(n)) do: { n[i] = i * i }
+   println(n)
+   let ev: list[int] = []
+   for x in [1, 2, 3, 4] do: { if x % 2 == 0: { ev.append(x) } }
+   println(ev)
+   let sk: list[int] = []
+   for x in [1, 2, 3, 4, 5, 6, 7, 8] do: {
+      sk.append(x)
+      skip 2
+   }
+   println(sk)
+}

@@ -1,0 +1,26 @@
+#mode=strict
+~ native backend test: kernel_sieve
+
+define function sieve(limit: int) -> list[bool]: {
+   let is_prime: list[bool] = [true] * (limit + 1)
+   is_prime[0] = false
+   is_prime[1] = false
+   let p: int = 2
+   while p * p <= limit do: {
+      if is_prime[p]: {
+         for m in range(p * p, limit + 1, p) do: { is_prime[m] = false }
+      }
+      p += 1
+   }
+   return is_prime
+}
+define function main() -> None: {
+   let s: list[bool] = sieve(100)
+   let primes: list[int] = []
+   for i in range(0, length(s)) do: { if s[i]: { primes.append(i) } }
+   println(primes, length(primes))
+   let big: list[bool] = sieve(20000)
+   let count: int = 0
+   for b in big do: { if b: { count += 1 } }
+   println(count)
+}

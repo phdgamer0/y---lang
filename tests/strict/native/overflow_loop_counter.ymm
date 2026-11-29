@@ -1,0 +1,12 @@
+#mode=strict
+~ native backend test: overflow_loop_counter
+
+define function main() -> None: {
+   let steps: int = 0
+   let i: int = 9223372036854775800
+   while i > 0 do: {
+      i += 1
+      steps += 1
+   }
+   println(steps, i)
+}

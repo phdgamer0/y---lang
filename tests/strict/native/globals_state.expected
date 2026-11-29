@@ -1,0 +1,7 @@
+0 0.5 g [true, false] [1, 2, 3] 100
+1 2 7 4
+51 4
+1.5 gx [true, true] [1, 2, 3, 4] 101
+105
+Program finished successfully in X seconds with code 0
+rc=0

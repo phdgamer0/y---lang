@@ -1,0 +1,58 @@
+#mode=strict
+~ native backend test: compound_ops
+
+define function main() -> None: {
+   let a: int = 100
+   a += 5
+   println(a)
+   a -= 7
+   println(a)
+   a *= 3
+   println(a)
+   a //= 4
+   println(a)
+   a %= 7
+   println(a)
+   a **= 3
+   println(a)
+   a <<= 2
+   println(a)
+   a >>= 1
+   println(a)
+   a &&= 12
+   println(a)
+   a ||= 1
+   println(a)
+   a ^^= 5
+   println(a)
+   let f: float = 10.0
+   f += 1
+   f -= 0.5
+   f *= 2
+   f /= 4
+   println(f)
+   f //= 2
+   let g: float = 2.5
+   g %= 2
+   g **= 2
+   println(g)
+   let s: str = "ab"
+   s += "cd"
+   s *= 2
+   println(s)
+   let xs: list[int] = [1, 2, 3]
+   xs += [4]
+   xs *= 2
+   println(xs)
+   xs[1] += 10
+   xs[2] -= 1
+   xs[3] *= 3
+   xs[4] //= 2
+   xs[0] **= 3
+   println(xs)
+   let v: int = 5
+   v++
+   v++
+   v--
+   println(v)
+}

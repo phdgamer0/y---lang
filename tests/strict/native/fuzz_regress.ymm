@@ -1,0 +1,16 @@
+#mode=strict
+~ native backend test (minimised from the fuzzer): a float // float that grows into a BigInt is not a small int; operands that read a string a method changes in place
+define function f() -> int: {
+   let w1 := 1.0 // (1e-300 * (-65536))
+   let w5: int = 0
+   try: { w5 = ((w1 << 6) + (10 << 3)) } catch Error as e do: { println(e.message) }
+   return w5
+}
+define function main() -> None: {
+   println(f())
+   let s: str = " pad "
+   let n: int = 7
+   println(f"{s.strip()}|" >= ((s + n) + "x"), s, (s + n) + f"{s.upper()}")
+   let t: str = "  ab "
+   println(t + string(length(t.strip())), t)
+}

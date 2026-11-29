@@ -1,0 +1,17 @@
+#mode=strict
+~ native backend test: builtins_numeric
+
+define function main() -> None: {
+   println(abs(-5), abs(5), abs(-2.5), abs(0), max(1, 2), min(1, 2), max(1.5, 2.5), min(2.5, 1.5), max([3, 1, 2]), min([3, 1, 2]))
+   println(sum([1, 2, 3]), sum([1.5, 2.5]), round(2.5), round(3.5), round(-2.5), round(0.5), round(1.5), round(-0.5))
+   println(chr(65), ord("A"), chr(8364), ord("€") > 255, typeof(1), typeof(1.5), typeof("s"), typeof(true), typeof([1]))
+   println(sorted([3, 1, 2]), reversed([1, 2, 3]), clamp(5, 0, 3), clamp(-1, 0, 3), clamp(1.5, 0.0, 1.0))
+   println(any([0, 0, 1]), all([1, 1, 0]), any([false]), all([true, true]))
+   let el: list[int] = []
+   try: { println(max(el)) } catch Error as e do: { println("max", e.message) }
+   try: { println(chr(-1)) } catch Error as e do: { println("chr", e.message) }
+   try: { println(ord("")) } catch Error as e do: { println("ord", e.message) }
+   let big: int = 9223372036854775807
+   println(abs(-big), abs(big), max(big, 5), min(big, -big), sum([big, 1]))
+   try: { let z: int = sum([big, 1]) } catch TypeError as e do: { println("sum", e.message) }
+}

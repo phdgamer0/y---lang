@@ -1,0 +1,35 @@
+#mode=strict
+~ native backend test: param_semantics
+
+define function modify(x: int, s: str, xs: list[int]) -> int: {
+   x += 1
+   s += "!"
+   xs.append(99)
+   xs[0] = -1
+   return x + length(s) + length(xs)
+}
+define function modref(@x: int, @s: str, @xs: list[int]) -> None: {
+   x += 1
+   s += "!"
+   xs.append(99)
+}
+define function ro(x: int, s: str, xs: list[int]) -> int: { return x + length(s) + length(xs) + xs[0] }
+define function reassign(x: float) -> float: {
+   x = x * 2
+   x += 1
+   return x
+}
+define function main() -> None: {
+   let n: int = 1
+   let t: str = "ab"
+   let l: list[int] = [1, 2]
+   println(modify(n, t, l), n, t, l)
+   modref(n, t, l)
+   println(n, t, l)
+   println(ro(n, t, l))
+   println(reassign(1.5), reassign(2))
+   let m: int = 10
+   modref(m, t, l)
+   modref(@m, t, l)
+   println(m)
+}

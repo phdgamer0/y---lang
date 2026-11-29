@@ -1,0 +1,11 @@
+error[E0017 TypeError]: Return type mismatch in 'grow': expected int(), got bigint()
+ --> overflow_uncaught.Y:4:40  in grow()
+  |
+4 | define function grow(x: int) -> int: { return x * 3 }
+  |                                        ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at overflow_uncaught.Y:8:11
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

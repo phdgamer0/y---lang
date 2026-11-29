@@ -1,0 +1,16 @@
+#mode=strict
+~ native backend test: asserts
+
+define function main() -> None: {
+   assert 1 < 2
+   assert true, "never shown"
+   try: { assert false } catch AssertionError as e do: { println("a1", e.message) }
+   try: { assert 1 > 2, "custom message" } catch AssertionError as e do: { println("a2", e.message) }
+   try: { assert 0, "zero is falsy" } catch Error as e do: { println("a3", e.message) }
+   let n: int = 5
+   try: { assert n === 6, f"n was {n}" } catch Error as e do: { println("a4", e.message) }
+   assert n == 6
+   println("done")
+   assert n === 7, "final failure"
+   println("unreachable")
+}

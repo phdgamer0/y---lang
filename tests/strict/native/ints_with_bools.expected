@@ -1,0 +1,26 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> ints_with_bools.Y:8:77
+  |
+8 |    println(t + t, t - f, t * n, n + t, n - t, n * f, t < n, f < t, n > t, t == 1, f === false)
+  |                                                                             ^^
+  = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+8 ~    println(t + t, t - f, t * n, n + t, n - t, n * f, t < n, f < t, n > t, t === 1, f === false)
+
+warning[W0001 unused-variable]: 'xs' is never read
+  --> ints_with_bools.Y:15:8
+   |
+15 |    let xs: list[int] = [10, 20, 30]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_xs`
+15 ~    let _xs: list[int] = [10, 20, 30]
+
+warning: ints_with_bools.Y (2 warnings)
+2 1 5 6 4 0 true true true true true
+-1 0 -2 -1 8 4 1 5 0 1 7
+1.5 2.5 0.5 1
+2
+false true true
+Program finished successfully in X seconds with code 0
+rc=0

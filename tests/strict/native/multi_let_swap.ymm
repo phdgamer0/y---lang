@@ -1,0 +1,18 @@
+#mode=strict
+~ native backend test: multi_let_swap
+
+define function main() -> None: {
+   let a, b := 1, 2
+   println(a, b)
+   a, b = b, a
+   println(a, b)
+   let x: int = 5
+   let y: int = 7
+   x, y = y, x + y
+   println(x, y)
+   let p, q, r := 1, 2.5, "s"
+   println(p, q, r)
+   let xs: list[int] = [1, 2, 3]
+   let m, n: int = 3, 4
+   println(m * n)
+}

@@ -1,0 +1,31 @@
+read -5 List index out of range
+write -5 List assignment index out of range
+aug -5 List index out of range
+read -4 List index out of range
+write -4 List assignment index out of range
+aug -4 List index out of range
+1
+2
+3
+1
+2
+3
+read 3 List index out of range
+write 3 List assignment index out of range
+aug 3 List index out of range
+read 4 List index out of range
+write 4 List assignment index out of range
+aug 4 List index out of range
+read 5 List index out of range
+write 5 List assignment index out of range
+aug 5 List index out of range
+read 0 List index out of range
+write 0 List assignment index out of range
+aug 0 List index out of range
+pop pop from empty list
+pop10 pop index out of bounds
+-1
+max max() on empty list
+[1, 2, 3]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,13 @@
+
+a
+a b 1 2.5 true [1, 2] [1.5] [false]
+xy z1 2
+multi
+line tab	sep
+  
+ lead trail 
+no newline at end
+1e+21 1e-07 0.30000000000000004 100.0 0.0 0.3333333333333333
+9223372036854775807 -9223372036854775808
+Program finished successfully in X seconds with code 0
+rc=0

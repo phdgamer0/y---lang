@@ -1,0 +1,38 @@
+#mode=strict
+~ native backend test: recursion_basic
+
+let calls: int = 0
+define function fib(n: int) -> int: {
+   calls += 1
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+define function fact(n: int) -> int: {
+   if n <= 1: { return 1 }
+   return n * fact(n - 1)
+}
+define function is_even(n: int) -> bool: {
+   if n == 0: { return true }
+   return is_odd(n - 1)
+}
+define function is_odd(n: int) -> bool: {
+   if n == 0: { return false }
+   return is_even(n - 1)
+}
+define function gcd(a: int, b: int) -> int: {
+   if b === 0: { return a }
+   return gcd(b, a % b)
+}
+define function ack(m: int, n: int) -> int: {
+   if m === 0: { return n + 1 }
+   if n === 0: { return ack(m - 1, 1) }
+   return ack(m - 1, ack(m, n - 1))
+}
+define function main() -> None: {
+   println(fib(15), calls)
+   println(fact(10), fact(20))
+   try: { println(fact(21)) } catch TypeError as e do: { println("fact21", e.message) }
+   println(is_even(100), is_odd(7), is_even(7))
+   println(gcd(48, 18), gcd(17, 5), gcd(0, 5))
+   println(ack(2, 3))
+}

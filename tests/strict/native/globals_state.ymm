@@ -1,0 +1,32 @@
+#mode=strict
+~ native backend test: globals_state
+
+let counter: int = 0
+let ratio: float = 0.5
+let name: str = "g"
+let flags: list[bool] = [true, false]
+let nums: list[int] = [1, 2, 3]
+let base := 100
+define function bump() -> int: {
+   counter += 1
+   return counter
+}
+define function twice() -> int: { return bump() + bump() }
+define function shadow() -> int: {
+   let counter: int = 50
+   counter += 1
+   return counter
+}
+define function main() -> None: {
+   println(counter, ratio, name, flags, nums, base)
+   println(bump(), bump(), twice(), counter)
+   println(shadow(), counter)
+   ratio *= 3
+   name += "x"
+   flags[1] = true
+   nums.append(4)
+   base += 1
+   println(ratio, name, flags, nums, base)
+   let local: int = counter + base
+   println(local)
+}

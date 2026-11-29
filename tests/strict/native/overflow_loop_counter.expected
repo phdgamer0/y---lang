@@ -1,0 +1,9 @@
+error[E0017 TypeError]: Type mismatch for 'i': expected int(), got bigint()
+ --> overflow_loop_counter.Y:8:9  in main()
+  |
+8 |       i += 1
+  |         ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

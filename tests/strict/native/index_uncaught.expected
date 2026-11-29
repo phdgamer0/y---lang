@@ -1,0 +1,12 @@
+2
+error[E0031 IndexError]: List index out of range
+ --> index_uncaught.Y:4:63  in get()
+  |
+4 | define function get(xs: list[int], i: int) -> int: { return xs[i] }
+  |                                                               ^
+  = note: IndexError (code -3080000): an index is out of range
+  = called from:
+      main() at index_uncaught.Y:8:12
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

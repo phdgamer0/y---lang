@@ -1,0 +1,60 @@
+#mode=strict
+~ native backend test: range_forms
+
+define function show(label: str, xs: list[int]) -> None: { println(label, xs) }
+define function main() -> None: {
+   let a: list[int] = []
+   for i in range(5) do: { a.append(i) }
+   show("r5", a)
+   a = []
+   for i in range(2, 6) do: { a.append(i) }
+   show("r26", a)
+   a = []
+   for i in range(5, 0) do: { a.append(i) }
+   show("r50", a)
+   a = []
+   for i in range(0, 10, 3) do: { a.append(i) }
+   show("r0103", a)
+   a = []
+   for i in range(5, 0, -2) do: { a.append(i) }
+   show("r50-2", a)
+   a = []
+   for i in range(0, 5, -1) do: { a.append(i) }
+   show("r05-1", a)
+   a = []
+   for i in 0..5 do: { a.append(i) }
+   show("0..5", a)
+   a = []
+   for i in 0...5 do: { a.append(i) }
+   show("0...5", a)
+   a = []
+   for i in 5...0 do: { a.append(i) }
+   show("5...0", a)
+   a = []
+   for i in 0..10..4 do: { a.append(i) }
+   show("0..10..4", a)
+   a = []
+   for i in 0...10...5 do: { a.append(i) }
+   show("0...10...5", a)
+   a = []
+   for i in 10...0...-3 do: { a.append(i) }
+   show("10...0...-3", a)
+   a = []
+   let n: int = 3
+   for i in range(0, n) do: {
+      n = 10
+      a.append(i)
+   }
+   show("rebound", a)
+   a = []
+   for i in range(0, 6) do: {
+      i = i * 10
+      a.append(i)
+   }
+   show("modvar", a)
+   try: { for i in range(0, 5, 0) do: { println(i) } } catch Error as e do: { println("step0", e.message) }
+   try: { for i in range(0, 9007199254740993) do: { println(i) } } catch Error as e do: { println("big", e.message) }
+   let total: int = 0
+   for i in range(-3, 4) do: { total += i * i }
+   println(total)
+}

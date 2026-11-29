@@ -1,0 +1,8 @@
+#mode=strict
+~ native backend test (minimised from the fuzzer)
+define function main() -> None: {
+   let m7: float = 0.3
+   let m8: int = 0
+   let z: float = -(m8 * 1.0)
+   println(z, z * m7, (z * m7) % -5.5, 0.0 % -5.5, z % -5.5, 0.0 % 5.5)
+}

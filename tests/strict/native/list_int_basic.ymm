@@ -1,0 +1,34 @@
+#mode=strict
+~ native backend test: list_int_basic
+
+define function main() -> None: {
+   let xs: list[int] = [3, 1, 2]
+   println(xs, length(xs), xs[0], xs[-1], xs[2])
+   xs.append(10)
+   xs[0] = 99
+   xs[-1] += 5
+   xs[1] *= 4
+   println(xs)
+   let ys: list[int] = []
+   println(ys, length(ys))
+   for i in range(0, 5) do: { ys.append(i * i) }
+   println(ys)
+   let total: int = 0
+   for v in ys do: { total += v }
+   println(total)
+   println([1, 2] + [3], [0] * 3, [1, 2] * 2, xs == xs)
+   println(3 is in ys, 7 is in ys, 7 is not in ys)
+   println(ys.sum(), ys.max(), ys.min(), ys.index(4), ys.contains(9), ys.last(), ys.first())
+   println(ys.sorted(), ys.reversed(), ys)
+   ys.reverse()
+   println(ys)
+   ys.sort()
+   println(ys)
+   println(ys.pop(), ys, ys.pop(0), ys)
+   ys.insert(1, 77)
+   println(ys)
+   ys.remove(77)
+   println(ys)
+   ys.clear()
+   println(ys, length(ys))
+}

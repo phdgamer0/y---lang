@@ -1,0 +1,12 @@
+#mode=strict
+~ native backend test: errors_uncaught
+
+define function boom(n: int) -> int: {
+   if n === 0: { throw ValueError, "bottom reached" }
+   return boom(n - 1) + 1
+}
+define function main() -> None: {
+   println("before")
+   println(boom(3))
+   println("after")
+}

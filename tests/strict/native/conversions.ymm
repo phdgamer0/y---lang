@@ -1,0 +1,20 @@
+#mode=strict
+~ native backend test: conversions
+
+define function main() -> None: {
+   println(int(3.99), int(-3.99), int(0.5), int(-0.5), int(1e10), int(true), int(false), int("42"), int("-7"), int(" 8 "))
+   println(float(3), float(true), float("2.5"), float("1e3"), float(-2), float("  .5"))
+   println(bool(0), bool(1), bool(-1), bool(0.0), bool(0.5), bool(""), bool("a"), bool([0]))
+   println(string(5), string(2.50), string(true), string(-0.0), string(1e21), string([1, 2]), string(1 + 2))
+   println(int(1e19), int(-1e19), int(9.2e18))
+   try: { let z: int = int(1e19) } catch TypeError as e do: { println("big", e.message) }
+   try: { println(int("x")) } catch Error as e do: { println("int(x)", e.message) }
+   try: { println(int("1.5")) } catch Error as e do: { println("int(1.5)", e.message) }
+   try: { println(float("x")) } catch Error as e do: { println("float(x)", e.message) }
+   let nan: float = 1e308 * 10 - 1e308 * 10
+   try: { println(int(nan)) } catch Error as e do: { println("nan", e.message) }
+   let inf: float = 1e308 * 10
+   try: { println(int(inf)) } catch Error as e do: { println("inf", e.message) }
+   let s: str = "12"
+   println(int(s) + 1, float(s) / 5, s + "3", int(s + "3"))
+}

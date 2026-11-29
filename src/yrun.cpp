@@ -11,6 +11,7 @@
 #include "ylang/strict_check.hpp"
 const std::vector<std::string> &builtinMethodNames(const std::string &kind);
 #include "ylang/transpiler.hpp"
+#include "ylang/strict_emit.hpp"
 #include "ylang/vm.hpp"
 #include <cerrno>
 #include <fcntl.h>
@@ -340,6 +341,7 @@ int main(int argc, char *argv[]) {
 	bool transpileToCpp = false;
 	bool emitOnly = false; // --emit-cpp: write the C++ and stop
 	bool dumpTypes = false; // --dump-types: print the static types of a strict file (undocumented, for tests)
+	bool strictReport = std::getenv("YMM_STRICT_REPORT") != nullptr; // --strict-report: say on stderr whether a strict file took the native backend
 	std::string emitPath;
 	std::vector<std::string> scriptArgs;
 
@@ -368,6 +370,8 @@ int main(int argc, char *argv[]) {
 			transpileToCpp = true;
 		} else if (scriptArgs.empty() && arg == "--dump-types") {
 			dumpTypes = true;
+		} else if (scriptArgs.empty() && arg == "--strict-report") {
+			strictReport = true;
 		} else if (scriptArgs.empty() && arg == "--emit-cpp") {
 			transpileToCpp = emitOnly = true;
 		} else if (transpileToCpp && arg == "-o" && i + 1 < argc) { // may follow the file name
@@ -609,6 +613,14 @@ int main(int argc, char *argv[]) {
 		compiler.emitByte(OpCode::OP_RETURN, line, col);
 
 		if (transpileToCpp) {
+			// strict files whose every construct is inside the native subset skip the old backend (src/transpiler/strict_emit.cpp)
+			std::string nativeCpp, nativeWhy;
+			bool nativeStrict = false;
+			if (pragma.strict) {
+				if (std::getenv("YMM_STRICT_OLD")) nativeWhy = "forced to the old backend (YMM_STRICT_OLD)";
+				else onBigStack([&] { nativeStrict = strictEmitCpp(program, p.stem().string(), nativeCpp, nativeWhy); });
+				if (strictReport) std::cerr << "strict-native: " << (nativeStrict ? "yes" : "no: " + nativeWhy) << "\n";
+			}
 			CppTranspiler transpiler(&chunk);
 			transpiler.isBuiltinModule = [&interp](const std::string &lib) { return interp.modules.count(lib) > 0; };
 			for (const char *prop : {".line", ".col"}) // does the program read an error's position?
@@ -619,12 +631,12 @@ int main(int argc, char *argv[]) {
 				}
 			if (std::getenv("YMM_TP_POS"))
 				transpiler.posTracking = true; // forced on: used to check that the wrappers compile everywhere
-			onBigStack([&] {
+			if (!nativeStrict) onBigStack([&] {
 				transpiler.prePass(program);
 				for (Stmt *stmt : program)
 					transpiler.transpileStmt(stmt);
 			});
-			if (!transpiler.unsupported.empty()) {
+			if (!nativeStrict && !transpiler.unsupported.empty()) {
 				// nothing is written or built: a program that would fail at run time is refused now
 				for (const auto &u : transpiler.unsupported) {
 					Diagnostic d;
@@ -639,7 +651,8 @@ int main(int argc, char *argv[]) {
 				return 1;
 			}
 			std::string cppOut;
-			onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
+			if (nativeStrict) cppOut = nativeCpp;
+			else onBigStack([&] { cppOut = transpiler.finalize(p.stem().string()); });
 			if (emitOnly) {
 				std::ofstream out(emitPath.empty() ? (p.parent_path() / (p.stem().string() + ".cpp")).string() : emitPath, std::ios::binary);
 				out << cppOut;

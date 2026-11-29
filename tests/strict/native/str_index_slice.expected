@@ -1,0 +1,47 @@
+warning[W0042 negative-step-range]: this range is empty
+  --> str_index_slice.Y:10:43
+   |
+10 |    println(s[1..3], s[0..6], s[2..100], s[5..2], s[-100..2], s[-3..-1], s[-3..6], s[0..0], s[6..9])
+   |                                           ^
+   = help: a range counts upwards: 5 to 2 holds nothing; swap the bounds, or count down with range(5, 2, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+  --> str_index_slice.Y:10:85
+   |
+10 |    println(s[1..3], s[0..6], s[2..100], s[5..2], s[-100..2], s[-3..-1], s[-3..6], s[0..0], s[6..9])
+   |                                                                                     ^
+   = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
+
+warning[W0042 negative-step-range]: this range is empty
+  --> str_index_slice.Y:16:30
+   |
+16 |    println(e[0..5], length(e[0..0]))
+   |                              ^
+   = help: an exclusive range with equal bounds is always empty; use 0...0 to include the value
+
+warning: str_index_slice.Y (3 warnings)
+idx -8 String index out of range
+idx -7 String index out of range
+a
+b
+c
+d
+e
+f
+a
+b
+c
+d
+e
+f
+idx 6 String index out of range
+idx 7 String index out of range
+idx 8 String index out of range
+bc abcdef cdef  ab de def  
+ace bd ae a ce
+bcd bd abcdef
+ 0
+step0 range step must not be zero
+
+Program finished successfully in X seconds with code 0
+rc=0

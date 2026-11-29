@@ -1,0 +1,27 @@
+#mode=strict
+~ native backend test: list_float_bool
+
+define function main() -> None: {
+   let fs: list[float] = [1, 2.5, -0.5]
+   println(fs, length(fs), fs[1], fs[-1] * 2)
+   fs.append(4)
+   fs[0] = 3
+   fs[1] += 1
+   println(fs)
+   let s: float = 0.0
+   for f in fs do: { s += f }
+   println(s, fs.sum(), fs.max(), fs.min())
+   let bs: list[bool] = [true, false, true]
+   println(bs, length(bs), bs[0], bs[1], !bs[1])
+   bs.append(false)
+   bs[1] = true
+   println(bs)
+   let cnt: int = 0
+   for b in bs do: { if b: { cnt += 1 } }
+   println(cnt)
+   let flags: list[bool] = [false] * 5
+   flags[2] = true
+   println(flags)
+   if flags[2] and !flags[0]: { println("ok") }
+   println(2.5 is in fs, 9.5 is in fs)
+}

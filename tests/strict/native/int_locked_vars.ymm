@@ -1,0 +1,31 @@
+#mode=strict
+~ native backend test: int_locked_vars
+
+define function main() -> None: {
+   let x: int = 9223372036854775807
+   let k := x * 2
+   println(k, typeof(k))
+   k = 5
+   println(k)
+   try: { k = x * 3 } catch Error as e do: { println("IB", e.message) }
+   let w := x * 2
+   println(w + 1, w * 2, w > 5, w == 0, !w, -w, w // 3, w % 7)
+   w = x * 3
+   println(w)
+   w = 4
+   println(w)
+   let q := 1
+   try: { q = x * 2 } catch Error as e do: { println("q", e.message) }
+   try: { q += x } catch Error as e do: { println("q+=", e.message) }
+   try: { q++ } catch Error as e do: { println("q++", e.message) }
+   q = x
+   try: { q++ } catch Error as e do: { println("q++2", e.message) }
+   for let t := x * 2 if t < x * 2 + 3 then t++ do: {
+      println(t)
+   }
+   let lo, hi := 0, length([1, 2, 3]) - 1
+   println(lo, hi, (lo + hi) // 2)
+   let m := (x * 2) // 4
+   println(m, typeof(m))
+   m = x * 2
+}

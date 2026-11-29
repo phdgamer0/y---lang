@@ -1,0 +1,12 @@
+#mode=strict
+~ native backend test: toplevel_lets
+
+let a: int = 5
+let b: float = a * 1.5
+let c: str = "top" + "level"
+let d: list[int] = [a, 6]
+let e := a * 2 + 1
+let f: float = e / 2
+define function main() -> None: {
+   println(a, b, c, d, e, f)
+}

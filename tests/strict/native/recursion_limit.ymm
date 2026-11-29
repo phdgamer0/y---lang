@@ -1,0 +1,25 @@
+#mode=strict
+~ native backend test: recursion_limit
+
+let depth: int = 0
+define function down(n: int) -> int: {
+   depth = n
+   return down(n + 1) + 1
+}
+define function deep(n: int) -> int: {
+   if n === 0: { return 0 }
+   return deep(n - 1) + 1
+}
+define function leaf(n: int) -> int: { return n + 1 }
+define function viaLeaf(n: int) -> int: {
+   depth = n
+   return leaf(viaLeaf(n + 1))
+}
+define function main() -> None: {
+   try: { down(0) } catch RecursionError as e do: { println("rec", e.message, depth) }
+   println(deep(10000))
+   println(deep(19000))
+   try: { println(deep(25000)) } catch RecursionError as e do: { println("deep", e.message) }
+   try: { viaLeaf(0) } catch RecursionError as e do: { println("leaf", depth) }
+   println(deep(100))
+}

@@ -1,0 +1,32 @@
+#mode=strict
+~ native backend test: str_loops
+
+define function count_vowels(s: str) -> int: {
+   let n: int = 0
+   for c in s do: {
+      if c is in "aeiou": { n += 1 }
+   }
+   return n
+}
+define function main() -> None: {
+   println(count_vowels("the quick brown fox"))
+   let out: str = ""
+   for c in "héllo" do: { out += c + "|" }
+   println(length(out))
+   let rev: str = ""
+   let s: str = "abcdef"
+   let i: int = length(s) - 1
+   while i >= 0 do: {
+      rev += s[i]
+      i -= 1
+   }
+   println(rev)
+   let up: str = ""
+   for ch in s do: {
+      if ch === "c": { continue }
+      if ch === "e": { break }
+      up += ch
+   }
+   println(up)
+   for c in "" do: { println("never") }
+}

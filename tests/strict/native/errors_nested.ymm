@@ -1,0 +1,45 @@
+#mode=strict
+~ native backend test: errors_nested
+
+define function lvl3(x: int) -> int: {
+   if x === 0: { throw ValueError, "lvl3 zero" }
+   return 10 // (x - 1)
+}
+define function lvl2(x: int) -> int: {
+   try: {
+      return lvl3(x) + 1
+   } catch ValueError as e do: {
+      println("lvl2 caught", e.message)
+      throw TypeError, "lvl2 rethrow"
+   }
+}
+define function lvl1(x: int) -> int: {
+   try: {
+      return lvl2(x)
+   } catch DivisionByZeroError as e then do: {
+      println("lvl1 div", e.message)
+      return -1
+   } catch TypeError as e do: {
+      println("lvl1 type", e.message)
+      return -2
+   }
+}
+define function main() -> None: {
+   println(lvl1(5))
+   println(lvl1(0))
+   println(lvl1(1))
+   try: {
+      println(lvl1(2))
+      let z: int = 0
+      println(1 // z)
+   } catch Error as e do: {
+      println("main", e.message, e.code)
+   }
+   try: {
+      try: { throw IndexError, "inner" } catch ValueError as e do: { println("wrong") }
+   } catch LookupError as e do: { println("outer lookup", e.message) }
+   try: { throw RuntimeError, "rt" } catch Error as e do: { println(e.message) }
+   try: { throw KeyError, "k" } catch Error as e do: { println("msg:", e.message) }
+   try: { throw ValueError, 42 } catch Error as e do: { println(e.message) }
+   try: { throw ValueError, "a" + "b" } catch ValueError, TypeError as e do: { println(e.message) }
+}

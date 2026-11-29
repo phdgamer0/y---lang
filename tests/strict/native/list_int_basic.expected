@@ -1,0 +1,25 @@
+warning[W0005 self-comparison]: 'xs' is compared with itself
+  --> list_int_basic.Y:19:50
+   |
+19 |    println([1, 2] + [3], [0] * 3, [1, 2] * 2, xs == xs)
+   |                                                  ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: list_int_basic.Y (1 warning)
+[3, 1, 2] 3 3 2 2
+[99, 4, 2, 15]
+[] 0
+[0, 1, 4, 9, 16]
+30
+[1, 2, 3] [0, 0, 0] [1, 2, 1, 2] true
+false false true
+30 16 0 2 true 16 0
+[0, 1, 4, 9, 16] [16, 9, 4, 1, 0] [0, 1, 4, 9, 16]
+[16, 9, 4, 1, 0]
+[0, 1, 4, 9, 16]
+16 [1, 4, 9] 0 [1, 4, 9]
+[1, 77, 4, 9]
+[1, 4, 9]
+[] 0
+Program finished successfully in X seconds with code 0
+rc=0

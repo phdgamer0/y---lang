@@ -1,0 +1,25 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> errors_nested.Y:39:62
+   |
+39 |       try: { throw IndexError, "inner" } catch ValueError as e do: { println("wrong") }
+   |                                                              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+39 ~       try: { throw IndexError, "inner" } catch ValueError as _e do: { println("wrong") }
+
+warning: errors_nested.Y (1 warning)
+3
+lvl2 caught lvl3 zero
+lvl1 type lvl2 rethrow
+-2
+lvl1 div Division by zero
+-1
+11
+main Division by zero -3400100
+outer lookup inner
+rt
+msg: k
+42
+ab
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,24 @@
+warning[W0001 unused-variable]: 'z' is never read
+  --> conversions.Y:10:15
+   |
+10 |    try: { let z: int = int(1e19) } catch TypeError as e do: { println("big", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+10 ~    try: { let _z: int = int(1e19) } catch TypeError as e do: { println("big", e.message) }
+
+warning: conversions.Y (1 warning)
+3 -3 0 0 10000000000 1 0 42 -7 8
+3.0 1.0 2.5 1000.0 -2.0 0.5
+false true true false true false true true
+5 2.5 true 0.0 1e+21 [1, 2] 3
+10000000000000000000 -10000000000000000000 9200000000000000000
+big Type mismatch for 'z': expected int(), got bigint()
+int(x) Invalid literal for int(): 'x'
+int(1.5) Invalid literal for int(): '1.5'
+float(x) Could not convert string to float: 'x'
+nan Cannot convert nan to int
+inf Cannot convert inf to int
+13 2.4 123 123
+Program finished successfully in X seconds with code 0
+rc=0

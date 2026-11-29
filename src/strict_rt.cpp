@@ -1,0 +1,556 @@
+// Out-of-line half of include/ylang/strict_rt.hpp: the slow paths of the native backend for strict files. Everything here
+// goes through the VM's own library (values, operators, built-in functions and methods, error types, number formatting),
+// so a native program prints what the VM prints. Generated code never sees a VM type.
+#include "ylang/strict_rt.hpp"
+#include "ylang/diagnostics.hpp"
+#include "ylang/errors.hpp"
+#include "ylang/objects.hpp"
+#include "ylang/vm.hpp"
+#include <cerrno>
+#include <iostream>
+#if !defined(_WIN32)
+#include <pthread.h>
+#endif
+
+namespace ys {
+long depth = 1;
+static std::string gScript = "program.ymm";
+
+// ------------------------------------------------------------------------------------------------ errors
+struct Err {
+	LangError e;
+};
+static Error wrap(const LangError &e) {
+	Error r;
+	r.p = std::make_shared<LangError>(e);
+	return r;
+}
+static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
+bool Error::is(const char *type) const {
+	std::string t = le(*this).type;
+	while (!t.empty()) {
+		if (t == type) return true;
+		const ErrorTypeInfo *info = findErrorType(t);
+		if (!info) return false;
+		t = info->parent;
+	}
+	return false;
+}
+std::string Error::message() const { return le(*this).message; }
+std::string Error::type() const { return le(*this).type; }
+long long Error::code() const { return le(*this).code; }
+int Error::line() const { return le(*this).line; }
+int Error::col() const { return le(*this).col; }
+[[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
+	throw wrap(makeError(type, msg, line, col));
+}
+[[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void raise_recursion() {
+	raise("RecursionError", "Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.");
+}
+[[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
+[[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
+[[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
+[[noreturn]] void raise_str_index(const char *msg, int line, int col) { raise("IndexError", msg, line, col); }
+[[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col) {
+	raise("AssertionError", hasMsg ? msg : "Assertion failed on line " + std::to_string(line), line, col);
+}
+[[noreturn]] void raise_big(int sink, const char *name, int line, int col) {
+	std::string n = name ? name : "";
+	switch (sink) {
+	case S_LOCKED: raise("TypeError", "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
+	case S_TYPED:
+	case S_PARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int(), got bigint()", line, col);
+	case S_RETURN: raise("TypeError", "Return type mismatch in '" + n + "': expected int(), got bigint()", line, col);
+	case S_ELEM: raise("TypeError", "Cannot put bigint() into list()[int()]", line, col);
+	case S_INDEX: raise("IndexError", "List index out of range", line, col);
+	default: raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	}
+}
+
+// translate whatever the VM library threw into a ys::Error
+[[noreturn]] static void convertCurrent(int line, int col) {
+	try {
+		throw;
+	} catch (const LangError &e) {
+		LangError c = e;
+		if (c.line == 0 && line) { c.line = line; c.col = col; }
+		throw wrap(c);
+	} catch (const std::runtime_error &e) {
+		try {
+			throwOpError(e, line, col);
+		} catch (const LangError &le2) {
+			throw wrap(le2);
+		}
+		throw wrap(ValueError(e.what(), line, col));
+	} catch (const std::exception &e) {
+		std::string m = e.what();
+		if (m.find("zero") != std::string::npos) throw wrap(DivisionByZeroError(m, line, col));
+		throw wrap(ValueError(m, line, col));
+	}
+}
+#define GUARD(line, col, ...) try { __VA_ARGS__ } catch (const Error &) { throw; } catch (...) { convertCurrent(line, col); }
+
+// ------------------------------------------------------------------------------------------------ the VM behind the bridge
+struct Boot {
+	Interpreter interp;
+	std::shared_ptr<VM> vm = std::make_shared<VM>();
+	Boot() {
+		vm->globals = interp.env;
+		vm->methodResolver = [this](MethodCallExpr *m) { return interp.Resolve_methods(m); };
+		vm->importResolver = [this](std::string l, std::vector<std::string> s, std::shared_ptr<Env> te) { interp.resolveImport(l, s, te); };
+	}
+};
+static Boot &boot() {
+	static Boot *b = new Boot();
+	return *b;
+}
+
+struct Box { Value v; };
+Big *mkbig(const Value &v) { return reinterpret_cast<Big *>(new Box{v}); }
+static Value &bigv(Big *b) { return reinterpret_cast<Box *>(b)->v; }
+void big_free(Big *b) { delete reinterpret_cast<Box *>(b); }
+static Value toValue(I x) { return x.b ? bigv(x.b) : Value::Int(x.v); }
+static I fromValue(const Value &v0) {
+	Value v = v0;
+	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
+	if (v.type == ValueType::INT) return I{v.iVal, nullptr};
+	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
+	if (v.type == ValueType::BIGINT) {
+		std::string s = valueToString(v);
+		errno = 0;
+		char *end = nullptr;
+		long long x = strtoll(s.c_str(), &end, 10);
+		if (errno == 0 && end && *end == 0) return I{x, nullptr};
+		return I{0, mkbig(v)};
+	}
+	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
+		return I{(long long)v.fVal, nullptr};
+	}
+	raise("TypeError", "internal: expected an integer from the library, got " + typeSpecName(v.type));
+}
+static TokenType opToken(int op) {
+	switch (op) {
+	case ADD: return TokenType::PLUS;
+	case SUB: return TokenType::MINUS;
+	case MUL: return TokenType::STAR;
+	case FDIV: return TokenType::FLOOR_DIV;
+	case MOD: return TokenType::MOD;
+	case SHL: return TokenType::BITWISE_SHL;
+	case SHR: return TokenType::BITWISE_SHR;
+	case POW: return TokenType::POW;
+	case BAND: return TokenType::BITWISE_AND;
+	case BOR: return TokenType::BITWISE_OR;
+	case DIV: return TokenType::SLASH;
+	default: return TokenType::BITWISE_XOR;
+	}
+}
+static Value valBin(TokenType t, const Value &a, const Value &b, int line, int col) {
+	GUARD(line, col, return EvaluateConstBinary(t, a, b););
+	return Value::None();
+}
+I slow_bin(int op, I a, I b, int line, int col) {
+	Value x = toValue(a), y = toValue(b);
+	if (a.b) big_free(a.b);
+	if (b.b) big_free(b.b);
+	return fromValue(valBin(opToken(op), x, y, line, col));
+}
+I slow_neg(I a) {
+	Value x = toValue(a);
+	if (a.b) big_free(a.b);
+	return fromValue(valBin(TokenType::MINUS, Value::Int(0), x, 0, 0));
+}
+I slow_abs(I a) {
+	Value x = toValue(a);
+	if (a.b) big_free(a.b);
+	bool neg = valBin(TokenType::LT, x, Value::Int(0), 0, 0).isTruthy();
+	return neg ? fromValue(valBin(TokenType::MINUS, Value::Int(0), x, 0, 0)) : fromValue(x);
+}
+I slow_bnot(I a) {
+	Value x = toValue(a);
+	if (a.b) big_free(a.b);
+	return fromValue(valBin(TokenType::MINUS, valBin(TokenType::MINUS, Value::Int(0), x, 0, 0), Value::Int(1), 0, 0)); // ~x == -x - 1
+}
+bool slow_cmp(int op, I a, I b) {
+	Value x = toValue(a), y = toValue(b);
+	if (a.b) big_free(a.b);
+	if (b.b) big_free(b.b);
+	static const TokenType t[6] = {TokenType::LT, TokenType::LTE, TokenType::GT, TokenType::GTE, TokenType::STRICT_EQ, TokenType::STRICT_NEQ};
+	return valBin(t[op], x, y, 0, 0).isTruthy();
+}
+double slow_tof(I a) {
+	Value x = toValue(a);
+	if (a.b) big_free(a.b);
+	return x.asFloat();
+}
+std::string slow_str(I a) {
+	std::string s = valueToString(toValue(a));
+	if (a.b) big_free(a.b);
+	return s;
+}
+I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
+bool slow_truthy(I a) {
+	bool t = toValue(a).isTruthy();
+	if (a.b) big_free(a.b);
+	return t;
+}
+I ipow(I a, i64 e, int line, int col) {
+	if (a.b == nullptr) {
+		// fast loop with overflow detection
+		i64 r = 1, base = a.v;
+		i64 n = e;
+		bool ovf = false;
+		while (n > 0 && !ovf) {
+			if (n & 1) ovf |= __builtin_mul_overflow(r, base, &r);
+			n >>= 1;
+			if (n > 0) ovf |= __builtin_mul_overflow(base, base, &base);
+		}
+		if (!ovf) return I{r, nullptr};
+	}
+	return slow_bin(POW, a, I{e, nullptr}, line, col);
+}
+bool cmp_if_slow(int op, I a, double b) {
+	Value x = toValue(a), y = Value::Float(b);
+	if (a.b) big_free(a.b);
+	static const TokenType t[6] = {TokenType::LT, TokenType::LTE, TokenType::GT, TokenType::GTE, TokenType::EQ, TokenType::NEQ};
+	if (op >= 4) { // ==, != never reach here (the emitter compares truthiness)
+		return false;
+	}
+	return valBin(t[op], x, y, 0, 0).isTruthy();
+}
+double divf(double a, double b, int line, int col) {
+	if (b == 0.0) raise_zero_div(line, col);
+	return a / b;
+}
+double divi(I a, I b, int line, int col) {
+	if (a.b == nullptr && b.b == nullptr) {
+		if (b.v == 0) raise_zero_div(line, col);
+		// the VM divides ints through doubles
+		return (double)a.v / (double)b.v;
+	}
+	Value x = toValue(a), y = toValue(b);
+	if (a.b) big_free(a.b);
+	if (b.b) big_free(b.b);
+	return valBin(TokenType::SLASH, x, y, line, col).asFloat();
+}
+double fmodf_(double a, double b, int line, int col) {
+	if (b == 0.0) raise_zero_mod(line, col);
+	double r = std::fmod(a, b);
+	return (r != 0 && ((r < 0) != (b < 0))) ? r + b : r;
+}
+I ffloor(double a, double b, int line, int col) {
+	return fromValue(valBin(TokenType::FLOOR_DIV, Value::Float(a), Value::Float(b), line, col));
+}
+I from_double(double d, int line, int col) {
+	GUARD(line, col, {
+		Value r = boot().interp.env->get("int");
+		auto *nf = static_cast<NativeFunctionObject *>(r.ref.get());
+		return fromValue(nf->func({Value::Float(d)}, line, col));
+	});
+	return I{0, nullptr};
+}
+double powf_(double a, double b, int line, int col) { return valBin(TokenType::POW, Value::Float(a), Value::Float(b), line, col).asFloat(); }
+// BigInt * float: the VM's run-time OP_MUL sums decimal chunks (a different rounding from EvaluateConstBinary), so run the instruction itself
+static Value vmMul(const Value &x, const Value &y, int line, int col) {
+	static std::unique_ptr<VM> vm;
+	if (!vm) {
+		vm = std::make_unique<VM>();
+		vm->globals = boot().interp.env;
+	}
+	Chunk ch;
+	ch.write(OpCode::OP_MUL, line, col);
+	ch.write(OpCode::OP_RETURN, line, col);
+	vm->stack.clear();
+	vm->stack.push_back(x);
+	vm->stack.push_back(y);
+	GUARD(line, col, vm->run(ch););
+	return vm->stack.empty() ? Value::None() : vm->stack.back();
+}
+double mix_slow(int op, I a, double b, bool flip, int line, int col) {
+	Value x = toValue(a), y = Value::Float(b);
+	if (a.b) big_free(a.b);
+	if (op == MUL) return (flip ? vmMul(y, x, line, col) : vmMul(x, y, line, col)).asFloat();
+	return (flip ? valBin(opToken(op), y, x, line, col) : valBin(opToken(op), x, y, line, col)).asFloat();
+}
+I mix_floordiv_slow(I a, double b, bool flip, int line, int col) {
+	Value x = toValue(a), y = Value::Float(b);
+	if (a.b) big_free(a.b);
+	return fromValue(flip ? valBin(TokenType::FLOOR_DIV, y, x, line, col) : valBin(TokenType::FLOOR_DIV, x, y, line, col));
+}
+double pow_if(I a, double b, int line, int col) {
+	Value x = toValue(a);
+	if (a.b) big_free(a.b);
+	return valBin(TokenType::POW, x, Value::Float(b), line, col).asFloat();
+}
+
+// ------------------------------------------------------------------------------------------------ output
+void out(const std::string &s) { fwrite(s.data(), 1, s.size(), stdout); }
+void out(const char *s, size_t n) { fwrite(s, 1, n, stdout); }
+void flush() { fflush(stdout); }
+std::string fmt_f(double d) { return valueToString(Value::Float(d)); }
+std::string fmt_i(I x) { return x.b ? slow_str(x) : std::to_string(x.v); }
+std::string fmt_li(const std::vector<i64> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + std::to_string(v[i]);
+	return r + "]";
+}
+std::string fmt_lf(const std::vector<double> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) r += (i ? ", " : "") + fmt_f(v[i]);
+	return r + "]";
+}
+std::string fmt_lb(const std::vector<B8> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) r += std::string(i ? ", " : "") + (v[i] ? "true" : "false");
+	return r + "]";
+}
+
+// ------------------------------------------------------------------------------------------------ strings and lists
+void check_rep(size_t n, I k) {
+	if (k.b) raise("MemoryError", "List repetition too large");
+	if (k.v > 0 && (long long)n * k.v > 1000000) raise("MemoryError", "List repetition too large");
+}
+std::string str_mul(const std::string &s, I n) {
+	if (n.b) raise("MemoryError", "String repetition too large");
+	std::string r;
+	if (n.v > 0) {
+		if ((double)s.size() * (double)n.v > 1e9) raise("MemoryError", "String repetition too large");
+		r.reserve(s.size() * (size_t)n.v);
+		for (long long i = 0; i < n.v; i++) r += s;
+	}
+	return r;
+}
+std::string str_at(const std::string &s, I i, int line, int col) {
+	if (i.b) raise_str_index("String index out of range", line, col);
+	long long k = i.v;
+	if (k < 0) k += (long long)s.size();
+	if (k < 0 || k >= (long long)s.size()) raise_str_index("String index out of range", line, col);
+	return std::string(1, s[(size_t)k]);
+}
+size_t at_idx_big(I i, size_t n, int line, int col) {
+	if (i.b) { big_free(i.b); raise_index(line, col); }
+	return at_idx(i.v, n, line, col);
+}
+[[noreturn]] void raise_index_w(int line, int col) { raise("IndexError", "List assignment index out of range", line, col); }
+std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int line, int col) {
+	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
+	const long long lim = 9007199254740992LL;
+	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	long long start = a.v, end = b.v, step = c.v, len = (long long)s.size();
+	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
+	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
+	if (!valid) return std::string();
+	if (step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
+	long long hi = end + (inclusive ? 1 : 0), lo = start;
+	if (lo < 0) lo += len;
+	if (hi < 0) hi += len;
+	if (lo < 0) lo = 0;
+	if (hi < 0) hi = 0;
+	if (lo > len) lo = len;
+	if (hi > len) hi = len;
+	std::string r;
+	for (long long i = lo; i < hi; i += step) r += s[(size_t)i];
+	return r;
+}
+int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
+bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
+void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
+	const i64 lim = (i64)1 << 53;
+	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
+}
+
+// ------------------------------------------------------------------------------------------------ boxed values
+static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
+V::V() : p(new Value(Value::None())) {}
+V::V(const V &o) : p(new Value(*vp(o))) {}
+V &V::operator=(const V &o) {
+	if (this != &o) {
+		delete vp(*this);
+		p = new Value(*vp(o));
+	}
+	return *this;
+}
+V::~V() { delete static_cast<Value *>(p); }
+static V mk(const Value &x) {
+	V v;
+	*vp(v) = x;
+	return v;
+}
+V V::i(i64 x) { return mk(Value::Int(x)); }
+V V::I_(I x) { return mk(toValue(x)); }
+V V::f(double x) { return mk(Value::Float(x)); }
+V V::b(bool x) { return mk(Value::Bool(x)); }
+V V::s(const std::string &x) { return mk(Value::String(x)); }
+V V::none() { return mk(Value::None()); }
+V V::li(const std::vector<i64> &x) {
+	std::vector<Value> e;
+	e.reserve(x.size());
+	for (auto q : x) e.push_back(Value::Int(q));
+	return mk(Value::List(e));
+}
+V V::lf(const std::vector<double> &x) {
+	std::vector<Value> e;
+	e.reserve(x.size());
+	for (auto q : x) e.push_back(Value::Float(q));
+	return mk(Value::List(e));
+}
+V V::lb(const std::vector<B8> &x) {
+	std::vector<Value> e;
+	e.reserve(x.size());
+	for (auto q : x) e.push_back(Value::Bool(q != 0));
+	return mk(Value::List(e));
+}
+static const Value &deref(const V &v) {
+	const Value *x = vp(v);
+	if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();
+	return *x;
+}
+I as_I(const V &v) { return fromValue(*vp(v)); }
+double as_f(const V &v) {
+	const Value &x = deref(v);
+	if (x.type == ValueType::FLOAT) return x.fVal;
+	if (x.type == ValueType::INT) return (double)x.iVal;
+	return x.asFloat();
+}
+bool as_b(const V &v) { return deref(v).isTruthy(); }
+std::string as_s(const V &v) {
+	const Value &x = deref(v);
+	if (x.type == ValueType::STRING) return x.asString();
+	return valueToString(x);
+}
+template <class T, class F> static std::vector<T> asList(const V &v, F conv) {
+	const Value &x = deref(v);
+	std::vector<T> r;
+	if (x.type != ValueType::LIST) raise("TypeError", "internal: expected a list from the library, got " + typeSpecName(x.type));
+	auto *l = static_cast<ListObject *>(x.ref.get());
+	r.reserve(l->elements.size());
+	for (const Value &e : l->elements) r.push_back(conv(e));
+	return r;
+}
+std::vector<i64> as_li(const V &v) {
+	return asList<i64>(v, [](const Value &e) {
+		I x = fromValue(e);
+		if (x.b) raise_big(S_ELEM, "", 0, 0);
+		return x.v;
+	});
+}
+std::vector<double> as_lf(const V &v) {
+	return asList<double>(v, [](const Value &e) { return e.type == ValueType::INT ? (double)e.iVal : e.asFloat(); });
+}
+std::vector<B8> as_lb(const V &v) { return asList<B8>(v, [](const Value &e) { return (B8)e.isTruthy(); }); }
+void read_back(const V &v, std::string &dst) { dst = as_s(v); }
+void read_back(const V &v, std::vector<i64> &dst) { dst = as_li(v); }
+void read_back(const V &v, std::vector<double> &dst) { dst = as_lf(v); }
+void read_back(const V &v, std::vector<B8> &dst) { dst = as_lb(v); }
+
+V call_method(V &recv, const char *name, std::initializer_list<V> args, int line, int col) {
+	GUARD(line, col, {
+		Boot &b = boot();
+		std::vector<ValueExpr> holders;
+		holders.reserve(args.size());
+		std::vector<Expr *> exprs;
+		for (const V &a : args) holders.emplace_back(*vp(a));
+		for (auto &h : holders) exprs.push_back(&h);
+		ValueExpr obj(*vp(recv));
+		MethodCallExpr call(&obj, name, exprs);
+		call.line = line;
+		call.col = col;
+		Value r = b.interp.Resolve_methods(&call);
+		return mk(r);
+	});
+	return V();
+}
+V call_func(const char *name, std::initializer_list<V> args, int line, int col) {
+	GUARD(line, col, {
+		Value f = boot().interp.env->get(name);
+		std::vector<Value> a;
+		for (const V &x : args) a.push_back(*vp(x));
+		if (f.type == ValueType::NATIVE_FUNCTION) return mk(static_cast<NativeFunctionObject *>(f.ref.get())->func(a, line, col));
+		raise("InternalError", std::string("strict native: '") + name + "' is not a built-in function");
+	});
+	return V();
+}
+V call_mod(const char *mod, const char *fn, std::initializer_list<V> args, int line, int col) {
+	GUARD(line, col, {
+		Boot &b = boot();
+		auto scratch = std::make_shared<Env>();
+		b.interp.resolveImport(mod, {}, scratch);
+		Value m = scratch->get(mod);
+		std::vector<Value> a;
+		for (const V &x : args) a.push_back(*vp(x));
+		if (m.type == ValueType::CLASS) {
+			auto *cls = static_cast<ClassObject *>(m.ref.get());
+			auto it = cls->staticFields.find(fn);
+			if (it != cls->staticFields.end() && it->second.type == ValueType::NATIVE_FUNCTION)
+				return mk(static_cast<NativeFunctionObject *>(it->second.ref.get())->func(a, line, col));
+		}
+		raise("InternalError", std::string("strict native: ") + mod + "." + fn + " is not a library function");
+	});
+	return V();
+}
+V get_mod(const char *mod, const char *name) {
+	GUARD(0, 0, {
+		Boot &b = boot();
+		auto scratch = std::make_shared<Env>();
+		b.interp.resolveImport(mod, {}, scratch);
+		Value m = scratch->get(mod);
+		if (m.type == ValueType::CLASS) {
+			auto *cls = static_cast<ClassObject *>(m.ref.get());
+			auto it = cls->staticFields.find(name);
+			if (it != cls->staticFields.end()) return mk(it->second);
+		}
+		raise("InternalError", std::string("strict native: ") + mod + "." + name + " is not a library value");
+	});
+	return V();
+}
+V binop(int tok, const V &a, const V &b, int line, int col) {
+	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
+}
+
+// ------------------------------------------------------------------------------------------------ the program
+static int reportUncaught(const Error &e) {
+	std::cout.flush();
+	fflush(stdout);
+	const LangError &l = le(e);
+	renderDiagnostic(std::cerr, toDiagnostic(l, true), "", gScript);
+	std::cerr << "Program crashed: error code " << l.code << ", process exit status 1\n";
+	return 1;
+}
+struct MainArgs {
+	void (*body)();
+	int rc;
+};
+static int runBody(void (*body)()) {
+	int rc = 0;
+	try {
+		body();
+	} catch (const Error &e) {
+		rc = reportUncaught(e);
+	} catch (const LangError &e) {
+		rc = reportUncaught(wrap(e));
+	}
+	fflush(stdout);
+	return rc;
+}
+#if !defined(_WIN32)
+static void *mainThread(void *p) {
+	auto *a = static_cast<MainArgs *>(p);
+	a->rc = runBody(a->body);
+	return nullptr;
+}
+#endif
+int run_main(const char *script, void (*body)()) {
+	gScript = script;
+	MainArgs a{body, 1};
+#if !defined(_WIN32)
+	pthread_attr_t attr;
+	pthread_t th;
+	if (pthread_attr_init(&attr) == 0 && pthread_attr_setstacksize(&attr, (size_t)1 << 30) == 0 && pthread_create(&th, &attr, mainThread, &a) == 0) {
+		pthread_join(th, nullptr);
+		return a.rc;
+	}
+#endif
+	return runBody(body);
+}
+} // namespace ys

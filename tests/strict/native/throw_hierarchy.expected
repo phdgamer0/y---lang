@@ -1,0 +1,10 @@
+0 vt:v
+1 lookup:i
+2 lookup:k
+3 vt:t
+4 math:d
+5 runtime:a
+6 runtime:r
+7 error:base
+Program finished successfully in X seconds with code 0
+rc=0

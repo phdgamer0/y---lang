@@ -1,0 +1,17 @@
+#mode=strict
+~ native backend test: int_pow_shift
+
+define function main() -> None: {
+   let x: int = 3
+   println(x ** 2, x ** 3, x ** 39, 2 ** 62, (-2) ** 63)
+   try: { let y: int = x ** 40 } catch TypeError as e do: { println("pow", e.message) }
+   println(x ** 40 // x ** 38, x ** 41 % 1000)
+   println(1 << 62, 1 << 63 >> 63, (1 << 64) >> 60)
+   try: { let y: int = 1 << 63 } catch TypeError as e do: { println("shl", e.message) }
+   try: { println(1 << -1) } catch Error as e do: { println("shl-", e.message) }
+   try: { println(1 >> -1) } catch Error as e do: { println("shr-", e.message) }
+   try: { println(1 << 100000000) } catch Error as e do: { println("shl-big", e.message) }
+   println(0 << 100, 0 >> 100, -1 >> 100, 5 << 0)
+   println(2 ** -1, 2 ** -2, 10 ** -3)
+   println((2 ** 3) ** 2, -2 ** 2)
+}

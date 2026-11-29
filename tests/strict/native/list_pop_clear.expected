@@ -1,0 +1,8 @@
+54 [0, 1]
+[] 0
+2.5 [1.5]
+false [true]
+pop pop from empty list
+[3, 1, 2, 9] [3, 1, 2, 9]
+Program finished successfully in X seconds with code 0
+rc=0

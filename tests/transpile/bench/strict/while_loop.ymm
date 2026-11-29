@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let i: int = 0
+   let s: int = 0
+   while i < 20000000 do: {
+      if i % 3 === 0: { s += i }
+      i += 1
+   }
+   println(s)
+}

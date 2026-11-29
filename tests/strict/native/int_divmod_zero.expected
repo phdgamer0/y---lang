@@ -1,0 +1,54 @@
+warning[W0001 unused-variable]: 'z' is never read
+  --> int_divmod_zero.Y:18:15
+   |
+18 |    try: { let z: int = mn // -1 } catch TypeError as e do: { println("mn//-1", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+18 ~    try: { let _z: int = mn // -1 } catch TypeError as e do: { println("mn//-1", e.message) }
+
+warning[W0001 unused-variable]: 'z' is never read
+  --> int_divmod_zero.Y:20:15
+   |
+20 |    try: { let z: int = -mn } catch TypeError as e do: { println("neg", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+20 ~    try: { let _z: int = -mn } catch TypeError as e do: { println("neg", e.message) }
+
+warning[W0001 unused-variable]: 'z' is never read
+  --> int_divmod_zero.Y:21:15
+   |
+21 |    try: { let z: int = abs(mn) } catch TypeError as e do: { println("abs", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_z`
+21 ~    try: { let _z: int = abs(mn) } catch TypeError as e do: { println("abs", e.message) }
+
+warning: int_divmod_zero.Y (3 warnings)
+// Division by zero
+% Modulo by zero
+/ Division by zero
+// Division by zero
+% Modulo by zero
+/ Division by zero
+// Division by zero
+% Modulo by zero
+/ Division by zero
+2
+1
+2.5
+-3
+1
+-2.5
+-3
+-1
+-2.5
+9223372036854775808 0 -9223372036854775808 0 -4611686018427387904 1
+mn//-1 Type mismatch for 'z': expected int(), got bigint()
+9223372036854775808 9223372036854775807 9223372036854775808 9223372036854775807
+neg Type mismatch for 'z': expected int(), got bigint()
+abs Type mismatch for 'z': expected int(), got bigint()
+4611686018427387903 1 -4611686018427387904
+Program finished successfully in X seconds with code 0
+rc=0
