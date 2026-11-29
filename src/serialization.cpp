@@ -24,6 +24,14 @@ template <class T> static T rdv(std::istream &is) {
 	rd(is, &v, sizeof v);
 	return v;
 }
+// a flag is one byte, 0 or 1: any other byte put straight into a bool is undefined behaviour (a damaged file has them)
+template <> bool rdv<bool>(std::istream &is) {
+	unsigned char b;
+	rd(is, &b, 1);
+	if (b > 1)
+		corrupt("a flag byte is neither 0 nor 1");
+	return b == 1;
+}
 // a count read from the file must fit in what is left (each item takes at least itemBytes)
 static uint32_t rdCount(std::istream &is, uint64_t itemBytes, const char *what) {
 	uint32_t n = rdv<uint32_t>(is);
@@ -221,9 +229,9 @@ FunctionObject *loadFunction(std::istream &is) {
 		p.name = loadString(is);
 		rd(is, &p.mode, sizeof(p.mode));
 		rd(is, &p.type, sizeof(p.type));
-		rd(is, &p.isConst, sizeof(p.isConst));
-		rd(is, &p.isVariadic, sizeof(p.isVariadic));
-		rd(is, &p.isKwargs, sizeof(p.isKwargs));
+		p.isConst = rdv<bool>(is);
+		p.isVariadic = rdv<bool>(is);
+		p.isKwargs = rdv<bool>(is);
 		if ((int)p.mode < 0 || (int)p.mode > (int)CopyMode::REF || (int)p.type < 0 || (int)p.type > (int)ValueType::INSTANCE)
 			throw std::runtime_error("damaged compiled file: bad parameter type");
 		p.spec = loadSpec(is);
