@@ -3,13 +3,13 @@
 Method: about 70 probe programs (capture, class caches, Env-free functions, read-only parameters, typed bindings, integers, strings, driver),
 each run in the VM and natively with `scripts/transpile_check.py`; 30 of them also through `scripts/transpile_opt_check.sh` (-O0 against -O3:
 30 same, 0 different) and 23 through ASan+UBSan (-O1, generated code and header; no report). No source was changed. Minimal programs for the
-bugs are in `tests/transpile/todo/`. Note: the checker counts a program that fails to compile in both VM and native as `pass`; my probes
+bugs are in `tests/transpile_todo/`. Note: the checker counts a program that fails to compile in both VM and native as `pass`; my probes
 were checked by hand for compile errors.
 
 ## 1. Reproduced bugs (most serious first)
 
 ### B1. Read-only parameter: an element's operator method can write the caller's list (silent wrong result)
-- Program: `tests/transpile/todo/ro_param_dunder_alias.ymm`. VM `5 99 / 5 98 / 5 97`, native `99 99 / 98 98 / 97 97`.
+- Program: `tests/transpile_todo/ro_param_dunder_alias.ymm`. VM `5 99 / 5 98 / 5 97`, native `99 99 / 98 98 / 97 97`.
 - Cause: `RoWalk` (`src/transpiler/prepass.cpp:266`) accepts BINARY, TERNARY, `if`/`while` conditions, `length(p[i])`. All of these run user code when
   `p[i]` is an object: `__plus__` (and any binary dunder, `__less__`, `__equals__`...), `__to_bool__` in a condition, `__count__` for `length`,
   `__at__` for `p[i][j]`. The call site (`src/transpiler/expressions.cpp:228`) passes the caller's list without a copy and `__y_shallow_ro`
@@ -21,7 +21,7 @@ were checked by hand for compile errors.
   the list holds no INSTANCE (a scan per call costs about as much as the copy it saves).
 
 ### B2. `x++` on an untyped local initialised from another int variable at INT64_MAX raises instead of growing into a BigInt (wrong error)
-- Program: `tests/transpile/todo/incdec_copy_of_int_max.ymm`: `let M = 9223372036854775807  let a = M  a++`. VM `9223372036854775808`; native dies with
+- Program: `tests/transpile_todo/incdec_copy_of_int_max.ymm`: `let M = 9223372036854775807  let a = M  a++`. VM `9223372036854775808`; native dies with
   `TypeError: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)`.
 - Cause: `src/transpiler/analysis.cpp:~695-702`. `x++` on an untyped int is "treated as non-overflowing (2^63 steps)" and stays `long long`; the one
   exception checks only `d.init->type == NUMBER && |val| >= 4e18`. An init that is another native variable (or any expression of native type) is not checked.
@@ -31,39 +31,39 @@ were checked by hand for compile errors.
   handled, because the type became Value; checked in `v4`).
 
 ### B3. `+=`, `*=` on a `let c: int` that lives in the Env skip the type lock (silent wrong result)
-- Program: `tests/transpile/todo/typed_int_compound_assign_overflow.ymm`. VM `Type mismatch for 'c': expected int(), got bigint()`; native prints `9223372036854775812`.
+- Program: `tests/transpile_todo/typed_int_compound_assign_overflow.ymm`. VM `Type mismatch for 'c': expected int(), got bigint()`; native prints `9223372036854775812`.
 - Cause: when a typed int is also used with `c++` and starts at a literal >= 4e18, the declaration is demoted to a Value in the Env (`analysis.cpp:701`). The
   statement `c += 5` is then emitted as `__y_assign(current_env, "c", __y_iadd(__y_get(current_env,"c"), 5))` with no `__y_typed(...)` (the `++` statement does have it),
   so the BigInt is stored. `c = c + 5` (probe r2) and `c += 5` without `c++` (q10) are correct. Probes r1, r3 (`*=`), r6 (function, `+=` twice) all differ.
 - Severity: wrong result silently (a program that relies on the TypeError, or one that then prints a BigInt where the VM stopped).
 
 ### B4. Default value that writes through a `@` parameter is lost (silent wrong result)
-- Program: `tests/transpile/todo/ref_param_default_uses_ref.ymm`: `define function f(@x, y = g(@x))`, `g` adds 10 to `@x`; `f(@a)` with `a = 1` and body `x = x + 1`.
+- Program: `tests/transpile_todo/ref_param_default_uses_ref.ymm`: `define function f(@x, y = g(@x))`, `g` adds 10 to `@x`; `f(@a)` with `a = 1` and body `x = x + 1`.
   VM `0 12`, native `0 2` (also with the recursion `y = f(@x, 0) if x > 0 else 5`: VM `0 3`, native `0 2`; and without a function value).
 - Cause (not traced to the line): a default that mentions an `@` parameter is evaluated in a way that does not alias the caller's variable; see the default
   handling in `src/transpiler/expressions.cpp` around the `pieces` loop (~line 240-330) and `cppParam` in `classes.cpp`.
 - Severity: wrong result silently. Rare construct.
 
 ### B5. `ymm -t` with several runs at once builds the wrong executable (silent wrong binary)
-- `tests/transpile/todo/driver_concurrent_t.sh`: three `ymm -t` runs started together on three different programs; all three executables print the output of
+- `tests/transpile_todo/driver_concurrent_t.sh`: three `ymm -t` runs started together on three different programs; all three executables print the output of
   one program ("prog 3" three times). Cause: `src/yrun.cpp:596-605`: every run writes `<build>/release/transpiled.cpp`, builds the one `transpiled_bin` target, then copies it
   (no lock, no per-program name). Also a second run can overwrite `transpiled.cpp` while the first is compiling. The installed layout (`c++` directly into the output name) is
   not affected (checked: three correct binaries).
 - Severity: silent wrong result of a build tool; only for parallel builds (make -j, test scripts) in the source-tree mode.
 
 ### B6. `ymm -t` builds a shell command from the source path (command injection, installed layout)
-- `tests/transpile/todo/driver_path_injection.sh`: a file named `$(touch PWNED).ymm` runs `touch PWNED`; a path with `"` makes the command fail.
+- `tests/transpile_todo/driver_path_injection.sh`: a file named `$(touch PWNED).ymm` runs `touch PWNED`; a path with `"` makes the command fail.
   `src/yrun.cpp:~580-586` quotes with plain `"` and calls `system()`. The source-tree mode has no path in its command (only the build dir), so a path with spaces, `'` and `"`
   works there (checked).
 - Severity: security, low (the user runs the tool on their own file names; matters for build servers that compile untrusted names).
 
 ### B7. A read of a deleted variable returns `NoType` natively and `None` in the VM (cosmetic / wrong output)
-- `tests/transpile/todo/deleted_local_read.ymm`: `let loc = 1  delete loc  return loc`; VM prints `None`, native prints `NoType`. The VM's OP_RETURN converts NOTYPE to None;
+- `tests/transpile_todo/deleted_local_read.ymm`: `let loc = 1  delete loc  return loc`; VM prints `None`, native prints `NoType`. The VM's OP_RETURN converts NOTYPE to None;
   a native function returns the NOTYPE as is (the conversion `__y_finish_return` only exists on the call-through-value path).
 - Severity: cosmetic, only programs that read deleted variables.
 
 ### B8. Destructor timing of unreachable cycles differs (cosmetic / nondeterministic)
-- `tests/transpile/todo/gc_cycle_destructor_timing.ymm`: after 120,000 two-object cycles, the VM has run 199,858 destructors, native 149,610. The collector has a different schedule
+- `tests/transpile_todo/gc_cycle_destructor_timing.ymm`: after 120,000 two-object cycles, the VM has run 199,858 destructors, native 149,610. The collector has a different schedule
   (`__y_gc_threshold = 50000` and `__y_gc_seen`). Programs that count destructor runs of cycles are not reproducible between VM and native. Acceptable by nature, but not listed in BY_NATURE.
 
 ### B9. Smaller driver findings

@@ -506,3 +506,27 @@ of chance matches. The stable count is 3,750 pass of 3,755 comparable programs, 
 VM findings from the agent, not changed (owner's call): the depth of a plain recursion differs by one level with
 the code around the call (19,996 or 19,997); `+` on objects allows 20,000 levels while `+=`, `__has__`, `__put__`
 and `__to_bool__` allow 500, because the VM starts a nested run for those.
+
+## Second independent review (round 10, `docs/transpiler-review-2.md`)
+A fresh agent that changed no source ran about 70 attack programs against the mechanisms of rounds 5 to 9.
+Reproduced, with a minimal program each in `tests/transpile_todo/`:
+B1 wrong result: a read-only list parameter is passed without a copy, but an operator method of an element
+(`__plus__`, `__to_bool__`, `__count__`) can write the caller's list. B2 wrong error: `x++` on an untyped local
+copied from an int at INT64_MAX raises TypeError natively; the VM grows to BigInt. B3 wrong result: `+=` / `*=` on
+a `let c: int` kept in the Env skip the type lock when the function also has `++` on it. B4 wrong result: a
+default value that writes through an `@` parameter is lost. B5 wrong build: parallel `ymm -t` runs in the source
+tree share `transpiled.cpp` and `transpiled_bin`. B6 security (low): installed-mode `ymm -t` builds a `system()`
+command from the source path, so a file named `$(cmd).ymm` runs `cmd`. B7 cosmetic: a deleted local reads as
+`NoType` natively, `None` in the VM. B8 cosmetic: destructors of unreachable cycles run on a different schedule.
+Also: `-t` ignores `-o`; a read-only source directory gives "Internal C++ Error"; uncaught errors natively print
+no source excerpt or trace. Not broken in its probes: the argument capture, per-site class caches, Env-free
+functions, per-binding types, strings, -O0 against -O3 (30 programs), ASan/UBSan (23 programs).
+Speed, native slower than the VM: 300,000 try/catch with a third throwing 0.20 s VM, 0.63 s native (C++ exception
+unwinding); object tree of depth 14: 0.32 / 0.59 (every constructor passes through a VM instruction); list
+`map` with a lambda 0.20 / 0.24; string methods 0.52 / 0.50 (methods resolved by name per call).
+Decision D43: round 11 fixes B1 to B7 and the three driver findings, each with the repro moved into
+`tests/transpile/` as a passing test, B6 first (no shell: argument vector). Then the two cases where native is
+slower than the VM by more than 1.5 times (constructors, try/catch). B8 is left: destructor timing of unreachable
+cycles is not specified by the language. Why this order: silent wrong results and a command injection come before
+speed. I moved the repro folder from `tests/transpile/todo` to `tests/transpile_todo`, because
+`tests/transpile/run.sh` reads its folder recursively and failed on them.

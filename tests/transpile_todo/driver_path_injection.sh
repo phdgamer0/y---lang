@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage: bash tests/transpile/todo/driver_path_injection.sh <installed ymm, e.g. build/inst/bin/ymm>
+# usage: bash tests/transpile_todo/driver_path_injection.sh <installed ymm, e.g. build/inst/bin/ymm>
 # For the installed layout `ymm -t` builds a shell command from the source path (src/yrun.cpp, `system(cmd)`).
 # A file named '$(touch PWNED).ymm' runs `touch PWNED`; a path containing a double quote breaks the command.
 Y=$(readlink -f "$1")

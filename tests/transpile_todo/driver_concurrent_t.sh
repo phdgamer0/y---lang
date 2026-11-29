@@ -1,5 +1,5 @@
 #!/bin/bash
-# usage (repo root, source-tree build): bash tests/transpile/todo/driver_concurrent_t.sh
+# usage (repo root, source-tree build): bash tests/transpile_todo/driver_concurrent_t.sh
 # Expected: "prog 1", "prog 2", "prog 3". Seen: "prog 3" three times (src/yrun.cpp: shared transpiled.cpp / transpiled_bin).
 Y=$PWD/build/release/ymm
 D=$(mktemp -d)
