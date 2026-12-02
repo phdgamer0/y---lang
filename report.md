@@ -828,3 +828,35 @@ every hand-run program under `timeout` (two endless test programs were found spi
 checker scratch on `/run/media/phd/New Volume1/ymm-work/transpile_check` with `YMM_CHECK_SCRATCH`.
 Owner decisions still open: nested functions are global in the VM and source and `.ymc` disagree; recursion
 limits assume an 8 MB stack; finish or drop the VM `throw` prototype; D53 (enum type direction); D48, D49.
+
+## Transpiler round 13: merged and measured (2026-12-03, `feature-transpiler`)
+Resumed after the restart. Merged `tp13/hunt-fixes`. Measured by me on a quiet machine (`build/round14.json`,
+`build/round14_tests.json`): corpus pass 3,750, by_nature 5, runtime_diff 0, all error classes 0, no program left
+`pass`; corpus check 985 s. `tests` and subfolders: pass 496; the three differing are open repros kept on purpose
+(nested function scope in the VM, a function-local enum as a type natively, destructor timing of unreachable
+cycles). All 17 hunt repros now pass as tests `tests/transpile/r13_*.ymm`. `tests/run.sh`: 228 passed, 0 failed
+(the 224 the agent saw did not reproduce). `-O0` against `-O3`: 135 programs equal, the one "not" is the known
+compile-error test.
+Benchmarks (VM s / native s; quiet machine until an agent started near the end): typed loop 0.79 / 0.03, `while`
+0.97 / 0.02, float loop 0.24 / 0.01, `fib` typed 1.22 / 0.10, `fib` untyped 0.30 / 0.11, nested loops 0.41 / 0.14,
+method calls 0.21 / 0.10, list `map` 0.35 / 0.12, try/catch 0.79 / 0.23, object tree 0.39 / 0.29, dict
+0.37 / 0.19, sieve 0.43 / 0.21, n_queens 0.31 / 0.22, string methods 0.39 / 0.26, comprehension 0.08 / 0.06,
+string build 0.06 / 0.04, list build and sum 0.14 / 0.10 (the VM side fell from 0.33 s through the hunt's
+`append` change). Instruction counts of the three benchmarks whose C++ changed: `b_listops` 1,078 M,
+`comprehension` 551 M, `prime_sieve` 1,542 M (hunt baseline for the sieve: 1,433 M, so the live-list comprehension
+costs about 8% there). The ordering rule did not change the C++ of the other 15.
+Fixed in the round (agent): evaluation order under one rule (an operand that can run user code makes every
+non-trivial operand a by-value temporary in source order; base and index of a compound target evaluated once);
+one argument-copy helper for all binders; typed int parameters through the VM's arithmetic and the lock, typed
+stores with 128-bit intermediates; const and lock flags kept into the callee; `finally` after a no-unwind jump;
+default `-1`; a scope per iteration for a loop body with a locked `let`; destructor order of block locals and
+temporaries; distinct marker bytes; the parser bug of a comprehension filter followed later by `else`.
+Left from the round: the generator run of 3,000 programs; two generator programs that still differ (a `-> int`
+function returning a BigInt, the error text of one store).
+Decision D56: scratch back in the repo's `build/transpile_check`: `/` has 17 GB free after the restart, the NTFS
+partition mounts under a varying name and is slow for many small files, and batch compile keeps the cache near
+4 GB. Decision D57: next for the old backend is a speed round from the hunt's measured list (native arithmetic
+with overflow fallback at expression level, typed scalars kept native beside typed collections, direct method
+call per site with in-place field update, in-place helpers for boxed ints and list elements, comprehensions
+without materialising the range), plus the native `switch` over integer and enum constants and the two leftover
+generator differences; strict stage S4 continues in parallel as `strict/s4b`.
