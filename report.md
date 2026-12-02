@@ -860,3 +860,25 @@ with overflow fallback at expression level, typed scalars kept native beside typ
 call per site with in-place field update, in-place helpers for boxed ints and list elements, comprehensions
 without materialising the range), plus the native `switch` over integer and enum constants and the two leftover
 generator differences; strict stage S4 continues in parallel as `strict/s4b`.
+
+## Strict mode stage S4, first part: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s4b` (the saved `strict/s4` work continued by a second agent). `tests/run.sh`: 228 passed, 0 failed;
+`tests/strict/run.sh`: 123 passed; 68 native tests. Only the strict emitter, its runtime, scripts and tests
+changed.
+Now native in strict files: `list[str]` and nested lists (a string or list inside a list is a reference-counted
+cell, as the VM shares it; flat strings and lists stay plain values), list slices, `length`, `reversed`, list
+comprehensions over ranges, lists and strings with filters and nested clauses. Found and fixed on the way:
+`insert` must not clamp its index (the VM raises IndexError outside `-len..len`); `x is in y` evaluated its
+operands in unspecified order natively; the BigInt box of an inferred-int variable leaked.
+Speed (agent, instructions in millions, VM / old backend / new backend / hand C++): 120x120 nested-list matrix
+2,162 / 2,755 / 86 / 33; 200,000-string list with a comprehension 2,111 / 1,779 / 292 / 102. Both within 3 times
+of hand-written C++.
+Proof by the agent: about 1,570 fuzzed programs equal to the VM after the `is in` fix; -O0 against -O3 equal on 68
+tests; AddressSanitizer and UBSan clean on 147 fuzzed programs and the tests. Open: one 32-byte leak in
+`int_locked_vars` and leaks on error paths in some fuzzed programs (a BigInt temporary alive when a later operand
+raises).
+Coverage: 4 of the 29 existing strict programs go native (was 2). Blocking the rest: classes and enums (9
+programs), optionals, dicts, tuples, lambdas, `bigint`, `int | float`, imports.
+Not done from D55: the S2 corrections, `T | None`, classes, function values. Decision D58: the next strict agent
+(`strict/s5`) does classes first (with enums and `switch`), then `T | None`, then the S2 corrections and the
+error-path leaks, since classes block three times more programs than anything else.
