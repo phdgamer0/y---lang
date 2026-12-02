@@ -26,16 +26,16 @@ env = dict(os.environ, TMPDIR=S, ASAN_OPTIONS="detect_leaks=" + os.environ.get("
 def one(f):
     n = os.path.basename(f)[:-4]
     cpp = f"{S}/{n}.cpp"
-    r = subprocess.run([YMM, "--emit-cpp", "--strict-report", os.path.basename(f), "-o", cpp], cwd=os.path.dirname(os.path.abspath(f)), capture_output=True, text=True)
+    r = subprocess.run([YMM, "--emit-cpp", "--strict-report", os.path.basename(f), "-o", cpp], cwd=os.path.dirname(os.path.abspath(f)), capture_output=True, text=True, errors="replace")
     if "strict-native: yes" not in r.stderr:
         return n, "skip", "not native"
     exe = f"{S}/{n}.bin"
     c = subprocess.run(["c++", "-std=c++17", "-O1", "-g", "-w", "-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-I" + R + "/include/ylang", "-I" + R + "/include", cpp, "-o", exe,
-                        "-no-pie", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, env=env)
+                        "-no-pie", "-Wl,-rpath," + LIB, LIB + "/libylang_core.so", "-lm", "-ldl", "-lrt", "-pthread"], capture_output=True, text=True, errors="replace", env=env)
     if c.returncode:
         return n, "cpp_error", c.stderr[:300]
     try:
-        p = subprocess.run([exe], capture_output=True, text=True, env=env, timeout=60, stdin=subprocess.DEVNULL)
+        p = subprocess.run([exe], capture_output=True, text=True, errors="replace", env=env, timeout=60, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return n, "timeout", ""
     bad = [l for l in p.stderr.split("\n") if "runtime error:" in l or "AddressSanitizer" in l or "SUMMARY:" in l]
