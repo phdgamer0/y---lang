@@ -1,0 +1,34 @@
+warning[W0024 unused-parameter]: parameter 't' is never read
+  --> r13_args_copy.Y:27:44
+   |
+27 | define function plain(s, l, nested, d, st, t, b): {
+   |                                            ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r13_args_copy.Y (1 warning)
+plain abc [1, 2] [[1, 7], [2]] {"a" : 1} {1, 2}
+ABC 5
+ctor abc [1, 2] [[1], [2]] {"a" : 1} {1, 2}
+ABC
+ABC
+method abc [1, 2] [[1, 7], [2]] {"a" : 1} {1, 2}
+function value abc [1, 2] [[1, 7, 7], [2]] {"a" : 1} {1, 2}
+lambda abc [1, 2] [[1, 7, 7, 7], [2]] {"a" : 1} {1, 2}
+ref ABC [1, 2, 9] [[1, 7, 7, 7], [2]] {"a" : 1} {1, 2}
+["ab"] ["ab", "Cd", "ef"]
+["AB", "CD", "EF"] ["ab", "Cd", "ef"]
+None ["ab", "Cd", "ef"]
+["ab", "Cd", "ef"] ["ab", "Cd", "ef"]
+false ["ab", "Cd", "ef"]
+true ["ab", "Cd", "ef"]
+true ["ab", "Cd", "ef"]
+[[1, 9], [2, 9]] [[1], [2]]
+[[[1, 9], 8], [[2, 9], 8]] [[[1]], [[2]]]
+[{"z" : 1, "a" : 1}, {"z" : 1, "b" : 2}] [{"a" : 1}, {"b" : 2}]
+[<0, 2>, <0>] [<1, 2>, <3>]
+[11, 12] 11
+word word
+WORD word
+["WORD"] word
+Program finished successfully in X seconds with code 0
+rc=0

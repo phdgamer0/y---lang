@@ -1,0 +1,16 @@
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+  --> parser_comprehension_filter_else.Y:11:58
+   |
+11 |    let s = [x * 2 if x > 1 else x for x in range(4) if x != 2]
+   |                                                          ^^
+   = help: `x != 2` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+   = suggestion: compare the values with `!==`
+11 ~    let s = [x * 2 if x > 1 else x for x in range(4) if x !== 2]
+
+warning: parser_comprehension_filter_else.Y (1 warning)
+[2, 3, 4] 1
+{3 : 6} {5, 4} (5,) [0, 0, 0, 3, 4] [4, 5] [0]
+[2, 3] 5
+[2, 3] 7
+Program finished successfully in X seconds with code 0
+rc=0

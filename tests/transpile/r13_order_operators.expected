@@ -1,0 +1,61 @@
+warning[W0008 unreachable-code]: this code never runs
+  --> r13_order_operators.Y:16:67
+   |
+16 | define function boom(): { print("boom ") throw ValueError, "boom" return 1 }
+   |                                                                   ^^^^^^
+   = help: the 'throw' on line 16 always leaves the block first
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r13_order_operators.Y:42:27
+   |
+42 |    println(p("a", 1) if t == 0 else p("b", 2), t + (p("c", 1) if t > 0 else p("d", 2)), t)
+   |                           ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+42 ~    println(p("a", 1) if t === 0 else p("b", 2), t + (p("c", 1) if t > 0 else p("d", 2)), t)
+
+warning[W0002 undefined-name]: 'nope' is not defined
+  --> r13_order_operators.Y:56:31
+   |
+56 |    try: { println(p("a", 1) + nope) } catch Error as e do: { println("5:", e.message) }
+   |                               ^^^^ not found in this scope
+   = help: did you mean 'None'?
+   = suggestion: rename it to `None`
+56 ~    try: { println(p("a", 1) + None) } catch Error as e do: { println("5:", e.message) }
+
+warning[W0002 undefined-name]: 'nope' is not defined
+  --> r13_order_operators.Y:57:19
+   |
+57 |    try: { println(nope + p("b", 1)) } catch Error as e do: { println("6:", e.message) }
+   |                   ^^^^ not found in this scope
+   = help: did you mean 'None'?
+   = suggestion: rename it to `None`
+57 ~    try: { println(None + p("b", 1)) } catch Error as e do: { println("6:", e.message) }
+
+warning: r13_order_operators.Y (4 warnings)
+a  1
+a  101
+a  b  303
+a  b  -99.99
+a  b  c  4
+a  b  c  d  e  f  g  true true true false true true false
+a  b  299
+x  y  axaxyaxy
+a  b  c  d  e  1 255 false 600 200
+a  b  c  -1 -201 false
+b  e  0 0 100 200
+a  b  c  false false
+a  c  1 101 200
+2 202 302
+a  b  5
+a  302
+x  y  z  -1098
+1: List index out of range
+boom 2: boom
+3: Division by zero
+boom 4: boom
+a  5: Undefined variable 'nope'
+6: Undefined variable 'nope'
+100
+Program finished successfully in X seconds with code 0
+rc=0

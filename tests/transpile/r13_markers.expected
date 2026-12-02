@@ -1,0 +1,30 @@
+warning[W0002 undefined-name]: 'helper' is not defined
+ --> r13_markers.Y:9:53
+  |
+9 |       let lam = define lambda function(y): { return helper(y) + 1 }
+  |                                                     ^^^^^^ not found in this scope
+  = help: define it with `let helper = ...` before this line
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_markers.Y:26:26
+   |
+26 |    } catch ValueError as e do: {
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+26 ~    } catch ValueError as _e do: {
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_markers.Y:35:44
+   |
+35 |    try: { thrower(n) } catch ValueError as e do: { return add3(10) }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+35 ~    try: { thrower(n) } catch ValueError as _e do: { return add3(10) }
+
+warning: r13_markers.Y (3 warnings)
+[1, "bad 12", "bad 24", 7, 13]
+23 13
+Program finished successfully in X seconds with code 0
+rc=0

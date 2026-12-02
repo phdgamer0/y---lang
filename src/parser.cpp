@@ -192,6 +192,8 @@ Expr *Parser::parseTernary() {
 				if (t == TokenType::RPAREN || t == TokenType::RBRACE ||
 					 t == TokenType::RBRACKET)
 					openParens--;
+				if (openParens < 0) // the bracket that holds this `if` (a comprehension filter) ends here: an `else` after it is not ours
+					break;
 				if (openParens == 0 && t == TokenType::ELSE) {
 					hasElse = true;
 					break;

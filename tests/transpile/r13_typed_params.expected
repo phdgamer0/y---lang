@@ -1,0 +1,55 @@
+warning[W0024 unused-parameter]: parameter 'x' is never read
+ --> r13_typed_params.Y:7:21
+  |
+7 | define function one(x): { return 1 }
+  |                     ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r13_typed_params.Y (1 warning)
+pi 0 8 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) -9223372036854775805 E: Cannot change type of locked variable: it holds int(), got float()
+pi 1 2 9223372036854775803 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable: it holds int(), got float()
+pi 2 15 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable: it holds int(), got float()
+pi 3 E: Cannot change type of locked variable: it holds int(), got float() E: Cannot change type of locked variable: it holds int(), got float() E: Cannot change type of locked variable: it holds int(), got float() E: Cannot change type of locked variable: it holds int(), got float()
+pi 4 1 3074457345618258602 -4611686018427387904 2
+pi 5 2 0 1 E: Cannot change type of locked variable: it holds int(), got float()
+pi 6 125 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable: it holds int(), got float()
+pi 7 8 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) -9223372036854775805 E: Cannot change type of locked variable: it holds int(), got float()
+pi 8 2 9223372036854775803 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable: it holds int(), got float()
+pi 9 15 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) E: Cannot change type of locked variable: it holds int(), got float()
+pi 10 7 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) -9223372036854775805 7
+pi 11 3 9223372036854775804 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt) 3
+pi 12 3 3 2 E: Cannot change type of locked variable: it holds int(), got float()
+typed 0 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 0 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 1 -9223372036854775802
+typed 1 -5
+typed 2 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 2 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 3 E: Cannot change type of locked variable: it holds int(), got float()
+typed 3 E: Cannot change type of locked variable: it holds int(), got float()
+typed 4 E: Cannot change type of locked variable: it holds int(), got float()
+typed 4 E: Cannot change type of locked variable: it holds int(), got float()
+typed 5 9223372036854775807
+typed 5 9223372036854775807
+typed 6 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 6 E: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+typed 7 E: Cannot change type of locked variable: it holds int(), got float()
+typed 7 E: Cannot change type of locked variable: it holds int(), got float()
+typed 8 3
+typed 8 9223372036854775800
+float 0 2.5
+float 1 1.3835058055282164e+19
+float 2 0.75
+float 3 3.5
+bool 0 E: Cannot change type of locked variable: it holds bool(), got int()
+bool 1 E: Cannot change type of locked variable: it holds bool(), got string()
+swap Cannot change type of locked variable: it holds string(), got int()
+multi Cannot change type of locked variable: it holds int(), got string()
+[1, "s"] [1, 2]
+51
+ref 0 E: Cannot change type of locked variable via reference: it holds int(), got bigint() 7
+ref 1 21 21
+ref 2 E: Cannot change type of locked variable via reference: it holds int(), got float() 7
+ref 3 E: Cannot change type of locked variable via reference: it holds int(), got bigint() 7
+Program finished successfully in X seconds with code 0
+rc=0

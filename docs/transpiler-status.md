@@ -195,3 +195,5 @@ round (declared types per scope, named-argument order, hostile names and text, e
 
 Round 12 (`transpiler-log-round12.md`): a typed `str` variable or parameter as an index (`d[k]`, `d[k] += 1`, `d[k1][k2]`) compiles; lambdas and nested functions (also inside methods) see
 sibling nested functions by name; class and collection return types (`-> L`, `-> list[int]`) work on methods and function values; 11 typed programs in `tests/transpile/typed/`.
+
+Round 13 (`transpiler-log-round13.md`): the 17 native-vs-VM differences of `docs/hunt-transpiler.md` are fixed except a few generator programs: one operand-order rule for every construct (`CppTranspiler::seqNeeded` / `hoistValues`), by-value arguments bound as the VM binds them (`__y_bind_copy`), typed int parameters checked like typed locals, const and lock flags of arguments kept, `finally` after no-unwind jumps, `-1` defaults, per-iteration scope for locked / const `let`, destructor order, distinct text markers; the VM parser no longer reads an `else` beyond a comprehension filter's bracket. Tests: `tests/transpile/r13_*.ymm`.

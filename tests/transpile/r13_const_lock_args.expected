@@ -1,0 +1,36 @@
+warning[W0001 unused-variable]: 'l' is never read
+  --> r13_const_lock_args.Y:21:14
+   |
+21 |    let const l = [1, 2]
+   |              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_l`
+21 ~    let const _l = [1, 2]
+
+warning: r13_const_lock_args.Y (1 warning)
+direct call: Cannot assign to const variable
+direct set: Cannot assign to const variable
+direct inc: Cannot assign to const variable
+const parameter passed on: Cannot assign to const variable
+typed parameter passed on: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+4
+2.5
+5
+2
+constructor: Cannot assign to const variable
+method: Cannot assign to const variable
+function value: Cannot assign to const variable
+lambda: Cannot assign to const variable
+map: Cannot assign to const variable
+global const: Cannot assign to const variable
+6
+5
+6 5
+6
+6
+6
+4
+5
+true true false
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,23 @@
+2
+m  0
+3
+-101
+[3, 2]
+{"k" : 2}
+3
+i [11, 2, 3] 1
+i {0 : 5} 2
+mk [2, 2] 1
+mk 6 2
+mk i v  [10, 2, 3] 3 3
+x  ab
+y  201 1
+z  301 7
+a  1 501
+r  502
+w  2
+w2  5
+e  i1  [7, 401]
+11
+Program finished successfully in X seconds with code 0
+rc=0

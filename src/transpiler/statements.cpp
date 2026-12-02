@@ -74,7 +74,7 @@ static Expr *ntCandidate(Stmt *s) {
 	}
 	return v && v->type == ExprType::CALL ? v : nullptr;
 }
-static const char *const NT_MARK = "\x02NTCALL\x02";
+static const char *const NT_MARK = "\x04NTCALL\x05";
 
 void CppTranspiler::transpileStmt(Stmt *s) {
 	if (!s || ntBusy || ntTryStack.empty() || ntTryStack.back().blocked || ntTryStack.back().funcDepth != funcDepth || noNt > 0) {
@@ -126,6 +126,7 @@ void CppTranspiler::transpileStmtAt(Stmt *s) {
 }
 
 void CppTranspiler::transpileStmtRaw(Stmt *s) {
+	g_curTranspiler = this;
 	if (!s)
 		return;
 	struct TopGuard {
@@ -411,7 +412,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				std::string cpp = nv->cppName.empty() ? v->name : nv->cppName;
 				if (nv->cppType == "Value") {
 					std::string val = "__y_val(" + (assign->op == TokenType::ASSIGN ? letValue(assign->value, transpileExpr(assign->value)) : transpileExpr(assign->value)) + ")"; // `b = a` copies like `let b = a`
-					if (assign->op == TokenType::PLUS_EQ && nv->si.spec.empty()) { // `s += x` appends in place when nothing else holds the string
+					if (assign->op == TokenType::PLUS_EQ && nv->si.spec.empty() && !nv->isParam) { // `s += x` appends in place when nothing else holds the string
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
@@ -424,7 +425,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						val = compoundCall(assign->op, "__y_rd(" + cpp + ")", val);
 					if (assign->op != TokenType::ASSIGN && nv->si.spec.size()) // a compound result must fit the declared type too
 						val = "__y_typed(" + val + ", " + specRef(nv->si.spec) + ", " + cppStr(nv->si.owner.empty() ? v->name : nv->si.owner) + ")";
-					output += "    __y_assign_local(" + cpp + ", " + val + ");\n";
+					output += std::string(nv->isParam ? "    __y_assign_param(" : "    __y_assign_local(") + cpp + ", " + val + ");\n";
 					break;
 				}
 				std::string bt = baseCppType(nv->cppType);
@@ -438,13 +439,28 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						break;
 					}
 				}
-				string valStr = transpileExpr(assign->value);
-				if (nv->cppType == "long long" || nv->cppType == "long long&") {
-					valStr = std::string(nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + valStr + ")";
-				} else if (nv->cppType == "double" || nv->cppType == "double&") {
-					valStr = "__y_to_float(" + valStr + ")";
-				} else if (nv->cppType == "bool" || nv->cppType == "bool&") {
-					valStr = "__y_to_bool(" + valStr + ")";
+					if (assign->op != TokenType::ASSIGN && (nv->cppType == "long long" || nv->cppType == "long long&") && !compoundCall(assign->op, "x", "y").empty()) {
+						// a right side that is not statically an int: the VM's arithmetic (BigInt, float), then the type lock decides (a raw C++ operator would wrap)
+						output += "    " + cpp + " = " + (nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + compoundCall(assign->op, "__y_val(" + cpp + ")", "__y_val(" + transpileExpr(assign->value) + ")") + ");\n";
+						break;
+					}
+					string valStr = transpileExpr(assign->value);
+					// a typed parameter, `:=` or typed local: a value of another type is the lock's error, never converted (`b = 2.5` into an int)
+					const bool strictLock = assign->op == TokenType::ASSIGN && (nv->isLocked || !nv->si.spec.empty()) && !nv->isRef && exprType(assign->value, false) != baseCppType(nv->cppType);
+					if (strictLock && nv->cppType == "long long") {
+						valStr = "__y_to_int(__y_val(" + valStr + "))";
+					} else if (strictLock && nv->cppType == "double") {
+						valStr = "__y_lock_float(__y_val(" + valStr + "))";
+					} else if (strictLock && nv->cppType == "bool") {
+						valStr = "__y_lock_bool(__y_val(" + valStr + "))";
+					} else if (strictLock && nv->cppType == "std::string") {
+						valStr = "__y_lock_str(__y_val(" + valStr + "))";
+					} else if (nv->cppType == "long long" || nv->cppType == "long long&") {
+						valStr = std::string(nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + valStr + ")";
+					} else if (nv->cppType == "double" || nv->cppType == "double&") {
+						valStr = "__y_to_float(" + valStr + ")";
+					} else if (nv->cppType == "bool" || nv->cppType == "bool&") {
+						valStr = "__y_to_bool(" + valStr + ")";
 				} else if (nv->cppType == "std::string" || nv->cppType == "std::string&") {
 					valStr = "__y_to_str(" + valStr + ")";
 				}
@@ -474,7 +490,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    __y_assign(current_env, " + varName + ", __y_val(" + letValue(assign->value, valStr) + "));\n";
 			} else {
 				// a compound assignment on a typed variable keeps the type lock, like `=` and `++`
-				std::string cur = "__y_get(current_env, " + varName + ")", nval;
+					std::string cur = "__y_get(current_env, " + varName + ")", nval, pre;
+					if (hasCall(assign->value)) { // the VM reads the variable first, then runs the right side: take the value now
+						pre = "Value _cu = " + cur + "; Value _rv = __y_val(" + valStr + "); ";
+						cur = "_cu";
+						valStr = "_rv";
+					}
 				if (assign->op == TokenType::PLUS_EQ) nval = "__y_iadd(" + cur + ", __y_val(" + valStr + "))";
 				else if (assign->op == TokenType::MINUS_EQ) nval = "__y_isub(" + cur + ", __y_val(" + valStr + "))";
 				else if (assign->op == TokenType::STAR_EQ) nval = "__y_imul(" + cur + ", __y_val(" + valStr + "))";
@@ -483,32 +504,43 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				else nval = "__y_val(" + valStr + ")";
 				if (const SpecInfo *si = findSpec(v->name))
 					nval = "__y_typed(" + nval + ", " + specRef(si->spec) + ", " + cppStr(si->owner.empty() ? v->name : si->owner) + ")";
-				output += "    __y_assign(current_env, " + varName + ", " + nval + ");\n";
-			}
-		} else if (assign->target->type == ExprType::INDEX) {
+					output += pre.empty() ? "    __y_assign(current_env, " + varName + ", " + nval + ");\n" : "    { " + pre + "__y_assign(current_env, " + varName + ", " + nval + "); }\n";
+				}
+			} else if (assign->target->type == ExprType::INDEX) {
 			auto idx = static_cast<IndexExpr *>(assign->target);
 			string baseStr = transpileExpr(idx->base);
 			if (auto bv = dynamic_cast<VarExpr *>(idx->base))
 				if (lookupConst(bv->name)) baseStr = "__y_const(__y_val(" + baseStr + "))"; // a const string / number keeps its flag here
 			string idxStr = operand(idx->index);
-			string valStr = "__y_val(" + transpileExpr(assign->value) + ")";
-			if (assign->op != TokenType::ASSIGN && !compoundCall(assign->op, "x", "y").empty())
-				valStr = compoundCall(assign->op, "__y_get_index(" + baseStr + ", " + idxStr + ")", valStr);
-			// base, index, then value, in that order (C++ leaves the order of call arguments open)
-			output += "    { auto &&_sb = " + baseStr + "; auto &&_si = " + idxStr + "; auto &&_sv = " + valStr + "; __y_set_index(_sb, _si, _sv); }\n";
+				string valStr = "__y_val(" + transpileExpr(assign->value) + ")";
+				// base, index, (for `op=`: the element, read once), then the value: each evaluated once, in that order
+				std::string cur;
+				if (assign->op != TokenType::ASSIGN && !compoundCall(assign->op, "x", "y").empty()) {
+					if (hasCall(idx->base) || hasCall(idx->index) || hasCall(assign->value)) {
+						cur = "Value _sc = __y_get_index(_sb, _si, " + std::to_string(s->line) + ", " + std::to_string(s->col) + "); ";
+						valStr = compoundCall(assign->op, "_sc", valStr);
+					} else
+						valStr = compoundCall(assign->op, "__y_get_index(" + baseStr + ", " + idxStr + ")", valStr);
+				}
+				output += "    { auto &&_sb = " + baseStr + "; auto &&_si = " + idxStr + "; " + cur + "auto &&_sv = " + valStr + "; __y_set_index(_sb, _si, _sv); }\n";
 		} else if (assign->target->type == ExprType::GET) {
 			auto g = static_cast<GetExpr *>(assign->target);
 			std::string setOp = newOp("OP_SET_PROPERTY", 2, g->name, std::to_string(assign->lockType ? 8 : 0), s->line, s->col);
 			std::string tmp = getUniqueVar("_o");
-			std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
-			if (assign->op != TokenType::ASSIGN) {
-				// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
-				std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
-				val = compoundCall(assign->op, "__y_get_prop(" + getOp + ", " + tmp + ")", val);
-			}
-			std::string objText = transpileExpr(g->object);
-			bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
-			output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); __y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
+				std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
+				std::string cur;
+				if (assign->op != TokenType::ASSIGN) {
+					// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
+					std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
+					if (hasCall(assign->value)) { // the field is read before the right side runs
+						cur = "Value _cf = __y_get_prop(" + getOp + ", " + tmp + "); ";
+						val = compoundCall(assign->op, "_cf", val);
+					} else
+						val = compoundCall(assign->op, "__y_get_prop(" + getOp + ", " + tmp + ")", val);
+				}
+				std::string objText = transpileExpr(g->object);
+				bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
+				output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); " + cur + "__y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
 		}
 		break;
 	}
@@ -577,12 +609,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    {\n";
 		output += beginScope("env_restorer_loop");
 		output += "        while (" + transpileCond(wStmt->condition) + ") {\n";
-		beginScope("");
+		const bool _bs = programHasDelete || bodyNeedsScope(wStmt->body); // a locked or const `let` of the body must not survive into the next iteration
+		output += beginScope(_bs ? "env_restorer_body" : "");
 		if (programHasDelete)
 			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : wStmt->body)
 			transpileStmt(stmt);
-		endScope(false);
+		endScope(_bs);
 		endScope(true);
 		output += "        }\n";
 		output += "    }\n";
@@ -596,12 +629,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    {\n";
 		output += beginScope("env_restorer_loop");
 		output += "        do {\n";
-		beginScope("");
+		const bool _bs = programHasDelete || bodyNeedsScope(dw->body); // a locked or const `let` of the body must not survive into the next iteration
+		output += beginScope(_bs ? "env_restorer_body" : "");
 		if (programHasDelete)
 			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : dw->body)
 			transpileStmt(stmt);
-		endScope(false);
+		endScope(_bs);
 		output += "        } while (" + transpileCond(dw->condition) + ");\n";
 		endScope(true);
 		output += "    }\n";
@@ -626,12 +660,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        }()";
 		}
 		output += ") {\n";
-		beginScope("");
+		const bool _bs = programHasDelete || bodyNeedsScope(fStmt->body); // a locked or const `let` of the body must not survive into the next iteration
+		output += beginScope(_bs ? "env_restorer_body" : "");
 		if (programHasDelete)
 			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		for (auto stmt : fStmt->body)
 			transpileStmt(stmt);
-		endScope(false);
+		endScope(_bs);
 		output += "        }\n";
 		endScope(true);
 		output += "    }\n";
@@ -661,12 +696,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        for (;; " + idx + "++) {\n";
 			output += "            Value " + cpp + ";\n";
 			output += "            if (!_rl_" + id + ".next(" + idx + ", " + cpp + ")) break;\n";
-			beginScope("");
+			const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
+			output += beginScope(_bs ? "env_restorer_body" : "");
 			nativeScopes.back()[fe->loopVars[0]] = {"Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
 			for (auto stmt : fe->body)
 				transpileStmt(stmt);
-			endScope(false);
+			endScope(_bs);
 			output += "        }\n";
 			endScope(true);
 			output += "    }\n";
@@ -698,14 +734,15 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "            long long _cur_" + id + ";\n";
 			output += "            if (!__y_range_at(_rs_" + id + ", _rt_" + id + ", " + idx + ", _re_" + id + ", _cur_" + id + ")) break;\n";
 			output += std::string("            ") + (d.kind == LocalDecl::NATIVE ? "long long " + cpp + " = _cur_" + id : "Value " + cpp + " = Value::Int(_cur_" + id + ")") + ";\n";
-			beginScope("");
+			const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
+			output += beginScope(_bs ? "env_restorer_body" : "");
 			if (programHasDelete)
 				output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 			nativeScopes.back()[fe->loopVars[0]] = {d.kind == LocalDecl::NATIVE ? d.type : "Value", false, false, cpp};
 			shadowConst(fe->loopVars[0]);
 			for (auto stmt : fe->body)
 				transpileStmt(stmt);
-			endScope(false);
+			endScope(_bs);
 			output += "        }\n";
 			endScope(true);
 			output += "    }\n";
@@ -739,7 +776,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "        __YLoop " + lp + "(std::vector<Value>{" + cols + "}, " + std::to_string(refMask) + "u, " + std::to_string(constMask) + "u);\n";
 		}
 		output += "        for (; " + lp + ".next(" + idxVar + "); " + idxVar + "++) {\n";
-		beginScope("");
+		const bool _bs = programHasDelete || bodyNeedsScope(fe->body); // a locked or const `let` of the body must not survive into the next iteration
+		output += beginScope(_bs ? "env_restorer_body" : "");
 		if (programHasDelete)
 			output += "    __y_gc_poll(); // cycles of objects are collected at loop iterations (the VM does it at calls and back edges)\n";
 		if (valueVar) {
@@ -751,7 +789,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "            __y_bind_loop(current_env, \"" + fe->loopVars[i] + "\", " + lp + ".v[" + std::to_string(i) + "]);\n";
 		for (auto stmt : fe->body)
 			transpileStmt(stmt);
-		endScope(false);
+		endScope(_bs);
 		output += "        }\n";
 		endScope(true);
 		output += "    }\n";
@@ -980,6 +1018,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    }\n    __y_pending();\n"; // a destructor that failed inside this try is raised while its catch is still active
 		output += "    }\n";
 		const bool viaJump = nt.sites > 0; // a call in the body hands its error over by a jump: the handler then follows the try, outside the C++ catch clause
+		if (hasFinally) // the catch and else blocks sit inside this try's finally: a jump to an outer handler from there would skip it, so calls there unwind normally
+			ntTryStack.push_back(NtTry{"", "", "", funcDepth, true, 0});
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
 		if (!tstmt->catches.empty()) {
@@ -1027,6 +1067,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			output += "    }\n";
 		}
 		if (hasFinally) {
+			ntTryStack.pop_back();
 			tryStack.pop_back(); // the finally code is outside its own try
 			output += "    } catch (...) {\n    if (!" + finFlag + ") {\n    " + finFlag + " = true;\n";
 			emitFinallyBlock(tstmt->finallyBlock);
@@ -1126,9 +1167,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						  pType == "bool&" || pType == "const bool&" ||
 						  pType == "std::string" || pType == "const std::string&" ||
 						  pType == "std::string&") {
-				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p)};
+				nativeScopes.back()[p.name] = {pType, (p.mode == CopyMode::REF), p.isConst, cppParam(p), p.type != ValueType::NOTYPE && p.mode != CopyMode::REF};
 			} else if (decls[paramDecl[i]].kind == LocalDecl::VALUE) {
 				nativeScopes.back()[p.name] = {"Value", false, false, cppParam(p)}; // the C++ param itself, no Env slot
+					nativeScopes.back()[p.name].isParam = true;
 			} else {
 				bool isLocked = (p.type != ValueType::NOTYPE);
 				if (p.mode == CopyMode::REF) {
@@ -1138,7 +1180,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 					funcDef += "        current_env->setAlias(\"" + p.name + "\", const_cast<Value*>(&" + cppParam(p) + "), " + (isLocked ? "true" : "false") + ", " + (p.isConst ? std::string("true") : cppParam(p) + ".isConst") + ");\n";
 					funcDef += "    }\n";
 				} else {
-					funcDef += "    current_env->set(\"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
+					funcDef += "    __y_bind(current_env, \"" + p.name + "\", " + cppParam(p) + ", " + (isLocked ? "true" : "false") + ", " + (p.isConst ? "true" : "false") + ");\n";
 				}
 			}
 		}
@@ -1253,13 +1295,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				body += line;
 			pos = end;
 		}
-		if (funcDef.find("current_env->set") == std::string::npos) {
+		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos)) {
 			// the only use of the Env is to start name lookups (built-in callees, globals) in an Env that stays empty: start them in the globals
 			static const std::string siteStart = "__y_get_site(__y_site<__COUNTER__>(), current_env, ";
 			for (size_t at = body.find(siteStart); at != std::string::npos; at = body.find(siteStart, at))
 				body.replace(at, siteStart.size(), "__y_get_site(__y_site<__COUNTER__>(), y_transpile_globals, "), at += 1;
 		}
-		if (funcDef.find("current_env->set") == std::string::npos && body.find("current_env") == std::string::npos) {
+		if ((funcDef.find("current_env->set") == std::string::npos && funcDef.find("__y_bind(current_env") == std::string::npos) && body.find("current_env") == std::string::npos) {
 			funcDef.erase(funcDef.find("    auto current_env"));
 			funcDef += body;
 		} else {
