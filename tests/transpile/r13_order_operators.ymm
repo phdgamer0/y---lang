@@ -1,0 +1,59 @@
+~ Order of evaluation, operators: every operand is a call that prints its name and moves the shared counter `t`, or reads `t`; the output shows the VM's strictly left-to-right order.
+let t = 0
+let s = "a"
+let calls = []
+define function p(name, v): { print(name, " ") t = t + 100 return v }
+define function q(name): { print(name, " ") s = s + name return name }
+define function reset(): { t = 0 s = "a" }
+define class C: {
+   #public:
+      define function __construct__(): { let self.n = 1 }
+      define function bump(): { self.n = self.n + 100 return 1 }
+      define function __plus__(o): { return self.n + o }
+   #private:
+   #protected:
+}
+define function boom(): { print("boom ") throw ValueError, "boom" return 1 }
+define function main(): {
+   println(t + p("a", 1))
+   reset()
+   println(p("a", 1) + t)
+   reset()
+   println(t + p("a", 1) + t + p("b", 2) + t)
+   reset()
+   println(t - p("a", 1) * t + p("b", 2) / t)
+   reset()
+   println(t // p("a", 7) + t % p("b", 7) + 2 ** p("c", 1))
+   reset()
+   println(t < p("a", 1), p("b", 1) < t, t == p("c", 100), t <= p("d", 1), t > p("e", 1), t >= p("f", 1), t != p("g", 1))
+   reset()
+   println((t + 1) * p("a", 2) + (t - 1) * p("b", 3))
+   reset()
+   println(s + q("x") + s + q("y") + s)
+   reset()
+   println(t | p("a", 1), t & p("b", 255), t ^ p("c", 1), t << p("d", 1), t >> p("e", 1))
+   reset()
+   println(-(t + p("a", 1)), -p("b", 1) - t, not (t + p("c", 0)))
+   reset()
+   println(t and p("a", 1), p("b", 0) and p("c", 1), t or p("d", 1), p("e", 0) or t)
+   reset()
+   println(t is in [p("a", 100), p("b", 5)], p("c", 3) is in [t, 2])
+   reset()
+   println(p("a", 1) if t == 0 else p("b", 2), t + (p("c", 1) if t > 0 else p("d", 2)), t)
+   reset()
+   let c = C()
+   println(c.n + c.bump(), c.bump() + c.n, c + c.bump())
+   let a = [1, 2, 3]
+   println(a[0] + p("a", 1) + a[1] + p("b", 1))
+   let d = {"k": 1}
+   println(d["k"] + p("a", 1) + t)
+   println(t + p("x", 1) * (t + p("y", 2)) - p("z", 3) * t)
+   reset()
+   try: { println(a[7] + boom()) } catch Error as e do: { println("1:", e.message) }
+   try: { println(boom() + a[7]) } catch Error as e do: { println("2:", e.message) }
+   try: { println(1 // (t - t) + boom()) } catch Error as e do: { println("3:", e.message) }
+   try: { println(boom() + 1 // (t - t)) } catch Error as e do: { println("4:", e.message) }
+   try: { println(p("a", 1) + nope) } catch Error as e do: { println("5:", e.message) }
+   try: { println(nope + p("b", 1)) } catch Error as e do: { println("6:", e.message) }
+   println(t)
+}

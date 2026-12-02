@@ -1,0 +1,52 @@
+~ A const or type-locked variable passed as an argument keeps its flags in the callee: the VM's binder never clears them (scalars; a copied container is a new, unflagged object). Every call shape and parameter kind.
+define function inner(a): { a += 1 return a }
+define function inner_set(a): { a = 5 return a }
+define function inner_inc(a): { a++ return a }
+define function outer(const a): { return inner(a) }
+define function outer_t(a: int): { return inner(a) }
+define function outer_f(a: float): { return inner(a) }
+define function outer_s(a: string): { return inner_set(a) }
+define class K: {
+   #public:
+      define function __construct__(a): { a += 1 let self.v = a }
+      define function m(a): { a += 1 return a }
+   #private:
+   #protected:
+}
+let const GC = 7
+define function use_global(): { return inner(GC) }
+define function main(): {
+   let const c = 5
+   let const s = "str"
+   let const l = [1, 2]
+   try: { println(inner(c)) } catch Error as e do: { println("direct call:", e.message) }
+   try: { println(inner_set(c)) } catch Error as e do: { println("direct set:", e.message) }
+   try: { println(inner_inc(c)) } catch Error as e do: { println("direct inc:", e.message) }
+   try: { println(outer(1)) } catch Error as e do: { println("const parameter passed on:", e.message) }
+   try: { println(outer_t(9223372036854775807)) } catch Error as e do: { println("typed parameter passed on:", e.message) }
+   try: { println(outer_t(3)) } catch Error as e do: { println("typed parameter, no overflow:", e.message) }
+   try: { println(outer_f(1.5)) } catch Error as e do: { println("float parameter:", e.message) }
+   try: { println(outer_s("x")) } catch Error as e do: { println("string parameter:", e.message) }
+   let k = K(1)
+   println(k.v)
+   try: { println(K(c)) } catch Error as e do: { println("constructor:", e.message) }
+   try: { println(k.m(c)) } catch Error as e do: { println("method:", e.message) }
+   let fv = inner
+   try: { println(fv(c)) } catch Error as e do: { println("function value:", e.message) }
+   let lam = define lambda function(a): { a += 1 return a }
+   try: { println(lam(c)) } catch Error as e do: { println("lambda:", e.message) }
+   try: { println([c].map(inner)) } catch Error as e do: { println("map:", e.message) }
+   try: { println(use_global()) } catch Error as e do: { println("global const:", e.message) }
+   let loc := 5
+   try: { println(inner(loc)) } catch Error as e do: { println("locked local:", e.message) }
+   try: { println(inner_set(loc)) } catch Error as e do: { println("locked local set:", e.message) }
+   let plain = 5
+   println(inner(plain), plain)
+   println(inner(5))
+   println(inner(c + 0))
+   println(inner(loc + 0))
+   println(inner(length(s)))
+   let cl = [1]
+   println(inner_set(cl))
+   println(isConst(c), isLocked(loc), isConst(plain))
+}

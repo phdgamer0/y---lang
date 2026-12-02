@@ -1,0 +1,73 @@
+~ A call whose error is handed over without unwinding (a function that throws outside any try) at every position of try / catch / else / finally nesting: every `finally` runs, in the VM's order, also through return, break, continue.
+define function f(i): {
+   if i > 0: { throw ValueError, f"v{i}" }
+   return 0
+}
+define function g(i): {
+   if i > 0: { throw KeyError, f"k{i}" }
+   return 0
+}
+define function h(i): {
+   if i > 0: { throw TypeError, f"t{i}" }
+   return i
+}
+define function body(): {
+   try: {
+      try: { f(1) } catch ValueError as e do: { g(2) } finally do: { println("fin catch") }
+   } catch KeyError as e do: { println("outer", e.message) }
+   try: {
+      try: { f(0) } catch ValueError as e do: { println("no") } else do: { g(3) } finally do: { println("fin else") }
+   } catch KeyError as e do: { println("outer", e.message) }
+   try: {
+      try: { f(0) } catch ValueError as e do: { println("no") } finally do: { g(4) }
+   } catch KeyError as e do: { println("outer fin", e.message) }
+   try: {
+      try: { f(1) } catch ValueError as e do: { println("c") } finally do: { println("fin1") }
+   } catch Error as e do: { println("no") } finally do: { println("fin2") }
+   try: {
+      try: { try: { f(1) } catch ValueError as e do: { g(5) } finally do: { println("a") } } catch KeyError as e do: { h(6) } finally do: { println("b") }
+   } catch TypeError as e do: { println("deep", e.message) } finally do: { println("c") }
+   try: {
+      try: { f(0) } catch ValueError as e do: { println("no") } else do: { try: { g(7) } catch KeyError as e do: { h(8) } finally do: { println("in else fin") } } finally do: { println("fin else 2") }
+   } catch TypeError as e do: { println("else nested", e.message) }
+}
+define function loops(): {
+   for i in range(3) do: {
+      try: {
+         try: { f(i) } catch ValueError as e do: { if i === 1: { continue } g(i) } finally do: { println("fin loop", i) }
+      } catch KeyError as e do: { println("outer loop", i, e.message) }
+   }
+   for i in range(4) do: {
+      try: {
+         try: { f(0) } catch ValueError as e do: { println("no") } else do: { if i === 2: { break } g(i) } finally do: { println("fin loop2", i) }
+      } catch KeyError as e do: { println("outer loop2", i, e.message) }
+   }
+}
+define function ret(i): {
+   try: {
+      try: { f(i) } catch ValueError as e do: { return h(i) } finally do: { println("fin ret", i) }
+   } catch TypeError as e do: { return "outer " + e.message }
+   return "end"
+}
+define function ret_fin(): {
+   try: {
+      try: { f(1) } catch ValueError as e do: { return "from catch" } finally do: { g(9) }
+   } catch KeyError as e do: { return "outer " + e.message }
+   return "end"
+}
+define function plain_catch(): {
+   try: {
+      try: { f(1) } catch ValueError as e do: { g(2) }
+   } catch KeyError as e do: { println("plain outer", e.message) }
+   try: {
+      try: { f(1) } catch ValueError as e do: { println("handled") }
+   } catch Error as e do: { println("no") }
+   try: { let a = f(1) println("no", a) } catch ValueError as e do: { let b = g(1) println("no", b) } finally do: { println("fin direct") }
+}
+define function main(): {
+   try: { body() } catch Error as e do: { println("body escaped:", e.message) }
+   try: { loops() } catch Error as e do: { println("loops escaped:", e.message) }
+   println(ret(0), ret(1))
+   try: { println(ret_fin()) } catch Error as e do: { println("ret_fin escaped:", e.message) }
+   try: { plain_catch() } catch Error as e do: { println("plain escaped:", e.message) }
+}

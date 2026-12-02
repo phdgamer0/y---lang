@@ -1,9 +1,0 @@
-~ VM: 1,1 / 1,201 / 201,1,301   native: 101,1 / 1,101 / 301,1,201   (direct call of a user function: an argument that reads a variable is not ordered against a call in another argument)
-let t = 1
-define function f(): { t = t + 100 return 1 }
-define function h(a, b, c = 0): { return f"{a},{b}" if c === 0 else f"{a},{b},{c}" }
-define function main(): {
-   println(h(t, f()))
-   println(h(f(), t))
-   println(h(t, f(), t))
-}

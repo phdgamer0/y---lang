@@ -799,3 +799,32 @@ accepted.
 Decision D55: stage S4 takes, in this order, `list[str]` and lists of lists, classes with typed fields and
 methods, comprehensions and list slices, `T | None`, and corrects the three S2 gaps first. Why this order: it is
 the order of fallback causes weighted by how common the construct is in the ported programs.
+
+## Snapshot (2026-11-29, 21:50, owner's request before a possible restart) — resume from here
+Remote: `main` untouched, `unified` `8d1c0a2`, `feature-transpiler` (this commit): rounds 11 and 12, strict stages
+S1 to S3, enum types and switch table, VM hunt, transpiler hunt report, checker batch compile and I/O changes.
+Local only, NOT merged, NOT verified:
+1. `tp13/hunt-fixes` at `7e33df2` (base `3b51fd1`): round 13. All ten groups have fixes with tests
+   `tests/transpile/r13_*.ymm` (evaluation order under one rule in `src/transpiler/helpers.cpp`; one argument-copy
+   helper `__y_bind_copy`; typed int parameters; const and lock flags; `finally` after a no-unwind jump; default
+   `-1`; `:=` in loops; destructor order; marker bytes; the parser fix for a comprehension filter). State and next
+   steps: `docs/transpiler-log-round13.md` on that branch. To do before merging: (a) find out why its
+   `tests/run.sh` showed 224 passed where the base has 227 (not explained by the agent); (b) full corpus and
+   `tests` native check after its last commit (its only corpus run was before the last fix: pass 3,742 with two
+   differences it then fixed); (c) bench with instruction counts for `b_listops`, `comprehension`, `prime_sieve`
+   (the only benchmarks whose emitted C++ changed); (d) the generator run of 3,000 programs (`scripts/hunt/`);
+   (e) two generator programs still differ and are not minimised (`g1_00098`: a `-> int` function returning a
+   BigInt; `g2_00115`: error text of a store). The transpiler change is one large commit (`9669ee8`), not split.
+2. `strict/s4` at `74744b1` (base `e5f96db`): strict stage S4, early. Done: native `list[str]` and nested lists
+   (strings and lists inside a list are reference-counted cells; flat values stay plain). The aliasing table
+   measured on the VM is in `docs/strict-mode-log-s4.md` on that branch. Not started: S2 corrections,
+   comprehensions, `T | None`, classes, function values. `tests/run.sh` and `tests/strict/run.sh` not rerun after
+   its code commit; `tests/strict/native/run.sh` passes. Next steps are listed in its log.
+Tag kept: `archive/vm-throw-proto-2026-11-29` (VM `throw` without the C++ unwinder; fails one test).
+Resume order: verify and merge round 13 (steps a to e); continue S4 from its log with a fresh agent on the branch;
+then the speed round from the transpiler hunt, the native enum `switch`, and the remaining checker speed-ups.
+Working rules learned today: at most two agents; one heavy job at a time per agent, `-j 3`, `nice`/`ionice`;
+every hand-run program under `timeout` (two endless test programs were found spinning for 7 and 21 hours);
+checker scratch on `/run/media/phd/New Volume1/ymm-work/transpile_check` with `YMM_CHECK_SCRATCH`.
+Owner decisions still open: nested functions are global in the VM and source and `.ymc` disagree; recursion
+limits assume an 8 MB stack; finish or drop the VM `throw` prototype; D53 (enum type direction); D48, D49.

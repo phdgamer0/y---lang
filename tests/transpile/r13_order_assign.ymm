@@ -1,0 +1,82 @@
+~ Order of evaluation, assignments: `x op= f()` reads the target, then runs f; `a[i()] op= v` and `o.f op= g()` evaluate base and index once; multiple assignment, return, let.
+let t = 1
+let n = 0
+let made = 0
+let log = []
+define function f(): { t = t + 100 return 1 }
+define function p(name, v): { print(name, " ") t = t + 100 return v }
+define function i(): { n += 1 print("i ") return 0 }
+define function mk(c): { made += 1 print("mk ") return c }
+define function bump(@l): { l[0] = l[0] + 100 return 1 }
+define function dbump(@d): { d["k"] = d["k"] + 100 return 1 }
+define function inc(@x): { x = x + 100 return 1 }
+define function ret_sum(): { return t + p("r", 1) }
+define class C: {
+   #public:
+      define function __construct__(): { let self.n = 1 let self.l = [1, 2] let self.v = 5 }
+      define function bump(): { self.n = self.n + 100 return 1 }
+      define function __plus_eq__(o): { self.v = self.v + o return self }
+   #private:
+   #protected:
+}
+define function main(): {
+   t += f()
+   println(t)
+   t = 1
+   t -= f()
+   t *= p("m", 2)
+   println(t)
+   t = 1
+   let c = C()
+   c.n += c.bump()
+   c.n += c.bump()
+   println(c.n)
+   c.n -= c.bump() + c.n
+   println(c.n)
+   let l = [1, 2]
+   l[0] += bump(@l)
+   l[0] += bump(@l)
+   println(l)
+   let d = {"k": 1}
+   d["k"] += dbump(@d)
+   println(d)
+   let a = 1
+   a += inc(@a)
+   a += inc(@a)
+   println(a)
+   let w = [1, 2, 3]
+   w[i()] += 10
+   println(w, n)
+   let dd = {0: 1}
+   dd[i()] *= 5
+   println(dd, n)
+   mk(c).l[0] += 1
+   println(c.l, made)
+   mk(c).v += 1
+   println(c.v, made)
+   w[mk(0) + i()] -= p("v", 1)
+   println(w, made, n)
+   let s = "a"
+   s += p("x", "b")
+   println(s)
+   let x, y = t, p("y", 1)
+   println(x, y)
+   let u = 0
+   let v = 0
+   u, v = t, p("z", 7)
+   println(u, v)
+   u, v = p("a", 1), t
+   println(u, v)
+   println(ret_sum())
+   t = 1
+   let z = t + p("w", 1)
+   println(z)
+   z += p("w2", 1) + z
+   println(z)
+   let ll = [1, 2]
+   ll[0] = ll[1] + p("e", 5)
+   ll[p("i1", 1)] = t
+   println(ll)
+   c += 5
+   println(c.v)
+}

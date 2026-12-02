@@ -1,0 +1,92 @@
+~ Stores into a typed int PARAMETER (and typed float / bool ones): every form gives what a typed local gives: the lock errors of the VM, no wrap-around, no integer `/=`; intermediates of a typed store may grow past 64 bits.
+let MAX = 9223372036854775807
+let NEG = -9223372036854775807
+define function big(): { return 9223372036854775807 }
+define function half(): { return 1.5 }
+define function two(): { return 2 }
+define function one(x): { return 1 }
+define function pi(b: int, op, v): {
+   if op === 0: { b += v }
+   if op === 1: { b -= v }
+   if op === 2: { b *= v }
+   if op === 3: { b /= v }
+   if op === 4: { b //= v }
+   if op === 5: { b %= v }
+   if op === 6: { b **= v }
+   if op === 7: { b = b + v }
+   if op === 8: { b = b - v }
+   if op === 9: { b = b * v }
+   if op === 10: { b++ b++ }
+   if op === 11: { b-- b-- }
+   if op === 12: { b = v }
+   return b
+}
+define function ptyped(b: int, op): {
+   if op === 0: { b += big() }
+   if op === 1: { b -= big() }
+   if op === 2: { b *= big() }
+   if op === 3: { b /= two() }
+   if op === 4: { b -= half() }
+   if op === 5: { b = (MAX + two()) - two() }
+   if op === 6: { b = b + (MAX - two()) - two() }
+   if op === 7: { b = MAX * two() / two() }
+   if op === 8: { b -= one(0) b -= one(0) }
+   return b
+}
+define function pfloat(f: float, op): {
+   if op === 0: { f += 1 }
+   if op === 1: { f *= big() }
+   if op === 2: { f /= 2 }
+   if op === 3: { f = f + two() }
+   return f
+}
+define function pbool(f: bool, op): {
+   if op === 0: { f = 1 }
+   if op === 1: { f = "x" }
+   return f
+}
+define function swap_p(a: int, b: string): {
+   try: { a, b = b, a } catch Error as e do: { println("swap", e.message) }
+   return [a, b]
+}
+define function multi_p(a: int, b: int): {
+   try: { a, b = 5, "x" } catch Error as e do: { println("multi", e.message) }
+   return [a, b]
+}
+define function bound_p(n: int): {
+   let t = 0
+   for i in range(n) do: { t += i }
+   for i in range(n + 2) do: { t += i }
+   while t < n * 10 do: { t += n }
+   return t
+}
+define function viaref(@r: int, op): {
+   if op === 0: { r += big() }
+   if op === 1: { r *= 3 }
+   if op === 2: { r /= 2 }
+   if op === 3: { r = r + big() }
+   return r
+}
+define function try_p(b: int, op, v): {
+   try: { return pi(b, op, v) } catch Error as e do: { return "E: " + e.message }
+}
+define function main(): {
+   let ops = range(13)
+   for op in ops do: { println("pi", op, try_p(5, op, 3), try_p(MAX - 1, op, 3), try_p(NEG, op, 2), try_p(5, op, 2.5)) }
+   for op in range(9) do: {
+      try: { println("typed", op, ptyped(5, op)) } catch Error as e do: { println("typed", op, "E:", e.message) }
+      try: { println("typed", op, ptyped(MAX - 5, op)) } catch Error as e do: { println("typed", op, "E:", e.message) }
+   }
+   for op in range(4) do: {
+      try: { println("float", op, pfloat(1.5, op)) } catch Error as e do: { println("float", op, "E:", e.message) }
+   }
+   for op in range(2) do: {
+      try: { println("bool", op, pbool(true, op)) } catch Error as e do: { println("bool", op, "E:", e.message) }
+   }
+   println(swap_p(1, "s"), multi_p(1, 2))
+   println(bound_p(5))
+   for op in range(4) do: {
+      let r: int = 7
+      try: { println("ref", op, viaref(@r, op), r) } catch Error as e do: { println("ref", op, "E:", e.message, r) }
+   }
+}

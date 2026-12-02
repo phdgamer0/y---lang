@@ -1,0 +1,92 @@
+~ By-value arguments are the callee's own copy (strings, lists, nested lists, dicts, sets, tuples, vectors; objects stay shared); `@` parameters are not copied. Every call shape.
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+   #private:
+   #protected:
+}
+define class K: {
+   #public:
+      define function __construct__(s, l, d): {
+         s.upper()
+         l.append(9)
+         d["new"] = 1
+         let self.s = s
+      }
+      define function m(s, l, nested, d, st): {
+         s.upper()
+         l.append(9)
+         nested[0].append(7)
+         d["m"] = 1
+         st.add(99)
+         return s
+      }
+   #private:
+   #protected:
+}
+define function plain(s, l, nested, d, st, t, b): {
+   s.upper()
+   l.append(9)
+   nested[0].append(7)
+   d["p"] = 1
+   st.add(99)
+   b.v = 5
+   return s
+}
+define function byref(@s, @l): { s.upper() l.append(9) }
+define function show(tag, s, l, nested, d, st): { println(tag, s, l, nested, d, st) }
+define function main(): {
+   let s = "abc"
+   let l = [1, 2]
+   let nested = [[1], [2]]
+   let d = {"a": 1}
+   let st = {1, 2}
+   let t = (1, [2])
+   let b = Box(1)
+   let r = plain(s, l, nested, d, st, t, b)
+   show("plain", s, l, nested, d, st)
+   println(r, b.v)
+   s = "abc"
+   l = [1, 2]
+   nested = [[1], [2]]
+   d = {"a": 1}
+   st = {1, 2}
+   let k = K(s, l, d)
+   show("ctor", s, l, nested, d, st)
+   println(k.s)
+   println(k.m(s, l, nested, d, st))
+   show("method", s, l, nested, d, st)
+   let fv = plain
+   fv(s, l, nested, d, st, t, b)
+   show("function value", s, l, nested, d, st)
+   let lam = define lambda function(s, l, nested, d, st): { s.upper() l.append(9) nested[0].append(7) d["l"] = 1 st.add(99) return s }
+   lam(s, l, nested, d, st)
+   show("lambda", s, l, nested, d, st)
+   byref(@s, @l)
+   show("ref", s, l, nested, d, st)
+   s = "abc"
+   l = [1, 2]
+   let words = ["ab", "Cd", "ef"]
+   println(words.select(define lambda function(w): { return w.lower() === "ab" }), words)
+   println(words.map(define lambda function(w): { w.upper() return w }), words)
+   println(words.find(define lambda function(w): { w.upper() return w === "ef" }), words)
+   println(words.reject(define lambda function(w): { w.upper() return w === "ef" }), words)
+   println(words.Any_Of(define lambda function(w): { w.upper() return w === "zz" }), words)
+   println(words.All_Of(define lambda function(w): { w.upper() return true }), words)
+   println(words.None_Of(define lambda function(w): { w.upper() return false }), words)
+   let rows = [[1], [2]]
+   println(rows.map(define lambda function(r): { r.append(9) return r }), rows)
+   let rr = [[[1]], [[2]]]
+   println(rr.map(define lambda function(r): { r[0].append(9) r.append(8) return r }), rr)
+   let ds = [{"a": 1}, {"b": 2}]
+   println(ds.map(define lambda function(x): { x["z"] = 1 return x }), ds)
+   let vs = [<1, 2>, <3>]
+   println(vs.map(define lambda function(x): { x[0] = 0 return x }), vs)
+   let bx = [Box(1), Box(2)]
+   println(bx.map(define lambda function(x): { x.v = x.v + 10 return x.v }), bx[0].v)
+   let w2 = "word"
+   println(Box(w2).v, w2)
+   define function mod(x): { x.upper() return x }
+   println(mod(w2), w2)
+   println([w2].map(mod), w2)
+}

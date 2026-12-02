@@ -60,6 +60,7 @@ struct NativeVar {
 	std::string cppName = ""; // C++ identifier; each `let` gets its own (x_3), so a redeclaration can change type
 	bool isLocked = false;	  // `let x := v` (a native int/float/bool stays that type)
 	SpecInfo si;			  // declared type of this binding (scoped like the binding itself)
+	bool isParam = false;	  // a parameter: its value arrived with the const / lock flags of the argument (see __y_assign_param)
 };
 
 // one declaration (param or `let`) inside the function being transpiled
@@ -178,8 +179,15 @@ struct CppTranspiler {
 	void analyzeFunction(struct FuncStmt *func);
 	std::string exprType(Expr *e, bool checked);
 	std::string emitNative(Expr *e, bool checked);
-	std::string emitNativeRaw(Expr *e, bool checked);
+std::string emitNativeRaw(Expr *e, bool checked);
+	bool ckInner = false; // emitNativeRaw: this node is an operand of a + - * in a checked int store (see there)
 	std::string operand(Expr *e);
+	// one rule for the evaluation order of the operands of a construct (see helpers.cpp)
+	bool trivialOperand(Expr *e, bool strict);
+	bool seqNeeded(const std::vector<Expr *> &es);
+	std::string hoistValues(const std::vector<Expr *> &es, std::vector<std::string> &codes);
+	bool needsOrder(BinExpr *b);
+	std::string flagArg(Expr *arg, const std::string &code);
 
 	// block EnvRestorers are emitted with a marker and dropped in finalize when the block declares nothing in current_env
 	std::vector<int> envScopeStack;

@@ -153,41 +153,182 @@ std::string specRef(const std::string &text) {
 std::vector<std::pair<int, bool>> g_openSwitches;
 int g_switchCounter = 0;
 
-// does evaluating this expression run user code (a call)? Two such operands of one operator must run left first: C++ leaves the order of
-// function arguments and operands unspecified (GCC goes right to left).
+// does evaluating this expression run user code or change state (a call, ++/--)? Walks every kind of expression.
+CppTranspiler *g_curTranspiler = nullptr; // the transpiler running (set by transpileExprRaw): hasCall asks it whether a name is still the built-in
+// `length(x)`, `abs(x)`, `min(a, b)`, `max(a, b)` while nothing of the program rebinds the name: they only read (and may raise)
+static bool pureBuiltin(const CallExpr *c) {
+	CppTranspiler *t = g_curTranspiler;
+	if (!t || c->callee || (c->name != "length" && c->name != "abs" && c->name != "min" && c->name != "max"))
+		return false;
+	return !t->userFunctions.count(c->name) && !g_globalNames.count(c->name) && !g_fnNames.count(c->name) && !t->lookupNativeVar(c->name) && !t->lookupConst(c->name);
+}
 bool hasCall(Expr *e) {
 	if (!e)
 		return false;
+	auto any = [](const std::vector<Expr *> &v) {
+		for (Expr *x : v)
+			if (hasCall(x))
+				return true;
+		return false;
+	};
 	switch (e->type) {
 	case ExprType::CALL:
-	case ExprType::METHOD_CALL:
-	case ExprType::INC_DEC: // `i-- - --i`: also a side effect
+		if (pureBuiltin(static_cast<CallExpr *>(e)))
+			return any(static_cast<CallExpr *>(e)->args);
 		return true;
-	case ExprType::BINARY: {
-		auto b = static_cast<BinExpr *>(e);
-		return hasCall(b->left) || hasCall(b->right);
-	}
-	case ExprType::INDEX:
-		return hasCall(static_cast<IndexExpr *>(e)->base) || hasCall(static_cast<IndexExpr *>(e)->index);
-	case ExprType::GET:
-		return hasCall(static_cast<GetExpr *>(e)->object);
+	case ExprType::METHOD_CALL: case ExprType::INC_DEC: // `i-- - --i`: also a side effect
+		return true;
+	case ExprType::BINARY: return hasCall(static_cast<BinExpr *>(e)->left) || hasCall(static_cast<BinExpr *>(e)->right);
+	case ExprType::INDEX: return hasCall(static_cast<IndexExpr *>(e)->base) || hasCall(static_cast<IndexExpr *>(e)->index);
+	case ExprType::GET: return hasCall(static_cast<GetExpr *>(e)->object);
 	case ExprType::TERNARY: {
 		auto t = static_cast<TernaryExpr *>(e);
 		return hasCall(t->condition) || hasCall(t->trueBranch) || hasCall(t->falseBranch);
+	}
+	case ExprType::OWNERSHIP: return hasCall(static_cast<OwnershipExpr *>(e)->expr);
+	case ExprType::SPREAD: return hasCall(static_cast<SpreadExpr *>(e)->expr);
+	case ExprType::FSTRING: return any(static_cast<FStringExpr *>(e)->parts);
+	case ExprType::LIST: return any(static_cast<ListExpr *>(e)->elements);
+	case ExprType::SET: return any(static_cast<SetExpr *>(e)->elements);
+	case ExprType::TUPLE: return any(static_cast<TupleExpr *>(e)->elements);
+	case ExprType::VECTOR: return any(static_cast<VectorExpr *>(e)->elements);
+	case ExprType::DICT:
+		for (auto &kv : static_cast<DictExpr *>(e)->items)
+			if (hasCall(kv.first) || hasCall(kv.second))
+				return true;
+		return false;
+	case ExprType::RANGE: {
+		auto r = static_cast<RangeExpr *>(e);
+		return hasCall(r->start) || hasCall(r->end) || hasCall(r->step);
+	}
+	case ExprType::SLICE: {
+		auto r = static_cast<SliceExpr *>(e);
+		return hasCall(r->start) || hasCall(r->end) || hasCall(r->step);
+	}
+	case ExprType::COMPREHENSION: {
+		auto c = static_cast<CompExpr *>(e);
+		if (hasCall(c->expression) || hasCall(c->valueExpr) || hasCall(c->iterable) || hasCall(c->filter))
+			return true;
+		for (auto &cl : c->rest)
+			if (hasCall(cl.iterable) || hasCall(cl.cond))
+				return true;
+		return false;
+	}
+	default: return false;
+	}
+}
+bool hasIncDec(Expr *e) {
+	if (!e)
+		return false;
+	switch (e->type) {
+	case ExprType::INC_DEC: return true;
+	case ExprType::BINARY: return hasIncDec(static_cast<BinExpr *>(e)->left) || hasIncDec(static_cast<BinExpr *>(e)->right);
+	case ExprType::INDEX: return hasIncDec(static_cast<IndexExpr *>(e)->base) || hasIncDec(static_cast<IndexExpr *>(e)->index);
+	case ExprType::GET: return hasIncDec(static_cast<GetExpr *>(e)->object);
+	case ExprType::OWNERSHIP: return hasIncDec(static_cast<OwnershipExpr *>(e)->expr);
+	case ExprType::TERNARY: {
+		auto t = static_cast<TernaryExpr *>(e);
+		return hasIncDec(t->condition) || hasIncDec(t->trueBranch) || hasIncDec(t->falseBranch);
+	}
+	case ExprType::CALL: {
+		auto c = static_cast<CallExpr *>(e);
+		for (Expr *a : c->args)
+			if (hasIncDec(a))
+				return true;
+		return hasIncDec(c->callee);
+	}
+	case ExprType::METHOD_CALL: {
+		auto c = static_cast<MethodCallExpr *>(e);
+		for (Expr *a : c->args)
+			if (hasIncDec(a))
+				return true;
+		return hasIncDec(c->object);
+	}
+	default: return false;
+	}
+}
+
+// The one rule for operands of one construct (binary operator, call, index, slice, method call, ...): the VM evaluates them left to
+// right, each to a value. C++ orders function arguments freely (GCC: right to left) and reads variables lazily. So when one of the
+// operands can run user code (hasCall) and another is not trivial, every non-trivial operand is evaluated first, in source order, into
+// a temporary by value (CppTranspiler::hoistValues). Trivial: a literal, a constant, a C++ local that nothing but this function can
+// reach. Operands that only read (or raise) are left to C++: the two can only differ in which error comes first.
+bool CppTranspiler::trivialOperand(Expr *e, bool strict) {
+	if (!e)
+		return true;
+	switch (e->type) {
+	case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::LAMBDA: case ExprType::OMIT_MARKER_EXPR:
+		return true;
+	case ExprType::VAR: {
+		if (strict)
+			return false;
+		const std::string &n = static_cast<VarExpr *>(e)->name;
+		if (n == "\x01L" || n == "\x01R")
+			return true;
+		if (auto *nv = lookupNativeVar(n))
+			return !nv->isRef && (nv->cppType.empty() || nv->cppType.back() != '&');
+		return lookupConst(n) != nullptr;
+	}
+	case ExprType::BINARY: { // `-1`, comparisons of trivial operands
+		auto b = static_cast<BinExpr *>(e);
+		if (!trivialOperand(b->left, strict) || !trivialOperand(b->right, strict))
+			return false;
+		switch (b->op) {
+		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: case TokenType::EQ: case TokenType::NEQ:
+		case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ: case TokenType::NOT:
+			return true;
+		default:
+			return b->unary && (!b->left || b->left->type == ExprType::NUMBER) && b->right && b->right->type == ExprType::NUMBER;
+		}
 	}
 	default:
 		return false;
 	}
 }
-bool needsOrder(BinExpr *b) {
-	if (!b->left || !b->right || !hasCall(b->left) || !hasCall(b->right))
+bool CppTranspiler::seqNeeded(const std::vector<Expr *> &es) {
+	bool anyCall = false, inc = false;
+	for (Expr *e : es) {
+		anyCall |= hasCall(e);
+		inc |= hasIncDec(e);
+	}
+	if (!anyCall)
 		return false;
+	int nontrivial = 0;
+	for (Expr *e : es)
+		nontrivial += !trivialOperand(e, inc);
+	return nontrivial >= 2;
+}
+// replaces the code of every non-trivial operand by a temporary; returns the declarations (evaluated in source order), "" if no ordering is needed
+std::string CppTranspiler::hoistValues(const std::vector<Expr *> &es, std::vector<std::string> &codes) {
+	if (!seqNeeded(es))
+		return "";
+	bool inc = false;
+	for (Expr *e : es)
+		inc |= hasIncDec(e);
+	std::string pre;
+	for (size_t i = 0; i < es.size() && i < codes.size(); i++) {
+		if (codes[i].empty() || trivialOperand(es[i], inc))
+			continue;
+		std::string tmp = getUniqueVar("_q");
+		pre += "Value " + tmp + " = __y_val(" + codes[i] + "); ";
+		codes[i] = tmp;
+	}
+	return pre;
+}
+// an expression that yields a fresh object nothing else holds: a call, a method call, an operator result
+bool tempObject(Expr *e) { return e && (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL || e->type == ExprType::BINARY); }
+bool CppTranspiler::needsOrder(BinExpr *b) {
+	if (!b->left || !b->right)
+		return false;
+	if (programHasDelete && tempObject(b->left) && tempObject(b->right) && hasCall(b->left) && hasCall(b->right) && b->op != TokenType::AND && b->op != TokenType::OR && b->op != TokenType::COLON &&
+		 b->op != TokenType::XOR && b->op != TokenType::NXOR && b->op != TokenType::NAND && b->op != TokenType::NOR)
+		return true; // temporaries of a program with destructors: the ordered form destroys them in the VM's order
 	switch (b->op) {
 	case TokenType::AND: case TokenType::OR: case TokenType::XOR: case TokenType::NXOR: case TokenType::NAND: case TokenType::NOR:
 	case TokenType::COLON:
 		return false; // short circuit (already sequential) or built with braces
 	default:
-		return true;
+		return seqNeeded({b->left, b->right});
 	}
 }
 
@@ -270,18 +411,78 @@ void inheritRefSpec(CppTranspiler *t, LetStmt *let) {
 	SpecInfo si{src->spec, src->owner.empty() ? rv->name : src->owner, false};
 	t->setSpec(let->name, si);
 }
-bool mayHaveEffects(Expr *e) {
-	if (!e)
-		return false;
-	switch (e->type) {
-	case ExprType::CALL:
-	case ExprType::METHOD_CALL:
-	case ExprType::INC_DEC:
-		return true;
-	case ExprType::BINARY: return mayHaveEffects(static_cast<BinExpr *>(e)->left) || mayHaveEffects(static_cast<BinExpr *>(e)->right);
-	case ExprType::INDEX: return mayHaveEffects(static_cast<IndexExpr *>(e)->base) || mayHaveEffects(static_cast<IndexExpr *>(e)->index);
-	case ExprType::GET: return mayHaveEffects(static_cast<GetExpr *>(e)->object);
-	case ExprType::TERNARY: return mayHaveEffects(static_cast<TernaryExpr *>(e)->condition) || mayHaveEffects(static_cast<TernaryExpr *>(e)->trueBranch) || mayHaveEffects(static_cast<TernaryExpr *>(e)->falseBranch);
-	default: return false;
+bool mayHaveEffects(Expr *e) { return hasCall(e); }
+
+// does a loop body directly declare a locked (`:=`) or const variable? (it needs a scope per iteration: the lock must not meet itself on the next one)
+bool bodyNeedsScope(const std::vector<Stmt *> &body) {
+	for (Stmt *st : body) {
+		if (!st)
+			continue;
+		if (st->type == StmtType::LET) {
+			auto l = static_cast<LetStmt *>(st);
+			if ((l->isLocked || l->isConst) && l->name.find('.') == std::string::npos)
+				return true;
+		} else if (st->type == StmtType::MULTI_LET) {
+			auto m = static_cast<MultiLetStmt *>(st);
+			bool any = m->isLocked;
+			for (bool c : m->isConsts)
+				any |= c;
+			if (any)
+				return true;
+		}
 	}
+	return false;
+}
+
+// a default that needs no scope of its own: a literal, possibly negative (`-1` is `0 - 1`)
+static bool plainDefault(Expr *d) {
+	if (!d)
+		return true;
+	if (d->type == ExprType::NUMBER || d->type == ExprType::STRING || d->type == ExprType::BOOL)
+		return true;
+	if (d->type == ExprType::BINARY) {
+		auto b = static_cast<BinExpr *>(d);
+		return b->unary && b->op == TokenType::MINUS && b->right && b->right->type == ExprType::NUMBER && (!b->left || b->left->type == ExprType::NUMBER);
+	}
+	return false;
+}
+// a call of a user function that is emitted through the general __y_call (a Value result) instead of straight to the C++ function:
+// a callee expression, a spread, or a missing argument whose default runs in the callee's scope. exprType must agree with the emitter.
+bool genericUserCall(CppTranspiler *t, const CallExpr *call) {
+	if (call->callee)
+		return true;
+	for (Expr *a : call->args)
+		if (a && a->type == ExprType::SPREAD)
+			return true;
+	auto it = t->findUserFn(call->name);
+	if (it == t->userFunctions.end())
+		return true;
+	size_t nNormal = 0;
+	bool complexDefault = false;
+	for (const auto &p : it->second.params) {
+		if (p.isVariadic || p.isKwargs)
+			continue;
+		nNormal++;
+		if (p.defaultValue && !plainDefault(p.defaultValue))
+			complexDefault = true;
+	}
+	return complexDefault && call->args.size() < nNormal;
+}
+
+// an argument that is a const or type-locked variable: the value keeps those flags into the callee (VM: the binder only adds flags)
+std::string CppTranspiler::flagArg(Expr *arg, const std::string &code) {
+	if (!arg || arg->type != ExprType::VAR)
+		return code;
+	const std::string &name = static_cast<VarExpr *>(arg)->name;
+	bool c = false, l = false;
+	if (auto *nv = lookupNativeVar(name)) {
+		if (nv->isRef || !isNativeType(baseCppType(nv->cppType))) // a string is copied by the binder: the copy is a new, unflagged object
+			return code;
+		c = nv->isConst;
+		l = nv->isLocked;
+	} else if (lookupConst(name))
+		c = true;
+	if (!c && !l)
+		return code;
+	return std::string("__y_flagged(__y_val(") + code + "), " + (c ? "true" : "false") + ", " + (l ? "true" : "false") + ")";
 }

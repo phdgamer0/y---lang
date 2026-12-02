@@ -1,0 +1,229 @@
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:12:29
+   |
+12 | define function fn(): { let a = C(1) let b = C(2) print("fn") }
+   |                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+12 ~ define function fn(): { let _a = C(1) let b = C(2) print("fn") }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:12:42
+   |
+12 | define function fn(): { let a = C(1) let b = C(2) print("fn") }
+   |                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+12 ~ define function fn(): { let a = C(1) let _b = C(2) print("fn") }
+
+warning[W0009 constant-condition]: this if condition is always true
+  --> r13_destructor_order.Y:17:7
+   |
+17 |    if true: { let a = C(10) let b = C(11) }
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:17:19
+   |
+17 |    if true: { let a = C(10) let b = C(11) }
+   |                   ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+17 ~    if true: { let _a = C(10) let b = C(11) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:17:33
+   |
+17 |    if true: { let a = C(10) let b = C(11) }
+   |                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+17 ~    if true: { let a = C(10) let _b = C(11) }
+
+warning[W0009 constant-condition]: this if condition is always false
+  --> r13_destructor_order.Y:20:7
+   |
+20 |    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   |       ^^^^^
+   = help: the body never runs; remove it or fix the condition
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:20:20
+   |
+20 |    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   |                    ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+20 ~    if false: { let _a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:20:43
+   |
+20 |    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   |                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+20 ~    if false: { let a = C(1) } else: { let _a = C(12) let b = C(13) let c = C(14) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:20:57
+   |
+20 |    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   |                                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+20 ~    if false: { let a = C(1) } else: { let a = C(12) let _b = C(13) let c = C(14) }
+
+warning[W0001 unused-variable]: 'c' is never read
+  --> r13_destructor_order.Y:20:71
+   |
+20 |    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let c = C(14) }
+   |                                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_c`
+20 ~    if false: { let a = C(1) } else: { let a = C(12) let b = C(13) let _c = C(14) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:23:32
+   |
+23 |    for i in range(2) do: { let a = C(20 + i * 10) let b = C(21 + i * 10) }
+   |                                ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+23 ~    for i in range(2) do: { let _a = C(20 + i * 10) let b = C(21 + i * 10) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:23:55
+   |
+23 |    for i in range(2) do: { let a = C(20 + i * 10) let b = C(21 + i * 10) }
+   |                                                       ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+23 ~    for i in range(2) do: { let a = C(20 + i * 10) let _b = C(21 + i * 10) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:27:26
+   |
+27 |    while n < 2 do: { let a = C(40 + n) let b = C(50 + n) n += 1 }
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+27 ~    while n < 2 do: { let _a = C(40 + n) let b = C(50 + n) n += 1 }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:27:44
+   |
+27 |    while n < 2 do: { let a = C(40 + n) let b = C(50 + n) n += 1 }
+   |                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+27 ~    while n < 2 do: { let a = C(40 + n) let _b = C(50 + n) n += 1 }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:30:15
+   |
+30 |    try: { let a = C(30) let b = C(31) } catch Error as e do: { println("no") }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+30 ~    try: { let _a = C(30) let b = C(31) } catch Error as e do: { println("no") }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:30:29
+   |
+30 |    try: { let a = C(30) let b = C(31) } catch Error as e do: { println("no") }
+   |                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+30 ~    try: { let a = C(30) let _b = C(31) } catch Error as e do: { println("no") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_destructor_order.Y:30:56
+   |
+30 |    try: { let a = C(30) let b = C(31) } catch Error as e do: { println("no") }
+   |                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+30 ~    try: { let a = C(30) let b = C(31) } catch Error as _e do: { println("no") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> r13_destructor_order.Y:33:50
+   |
+33 |    try: { throw ValueError, "x" } catch Error as e do: { let a = C(60) let b = C(61) }
+   |                                                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+33 ~    try: { throw ValueError, "x" } catch Error as _e do: { let a = C(60) let b = C(61) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:33:62
+   |
+33 |    try: { throw ValueError, "x" } catch Error as e do: { let a = C(60) let b = C(61) }
+   |                                                              ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+33 ~    try: { throw ValueError, "x" } catch Error as e do: { let _a = C(60) let b = C(61) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:33:76
+   |
+33 |    try: { throw ValueError, "x" } catch Error as e do: { let a = C(60) let b = C(61) }
+   |                                                                            ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+33 ~    try: { throw ValueError, "x" } catch Error as e do: { let a = C(60) let _b = C(61) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:36:42
+   |
+36 |    try: { print("t") } finally do: { let a = C(62) let b = C(63) }
+   |                                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+36 ~    try: { print("t") } finally do: { let _a = C(62) let b = C(63) }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:36:56
+   |
+36 |    try: { print("t") } finally do: { let a = C(62) let b = C(63) }
+   |                                                        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+36 ~    try: { print("t") } finally do: { let a = C(62) let _b = C(63) }
+
+warning[W0001 unused-variable]: 'a' is never read
+  --> r13_destructor_order.Y:40:29
+   |
+40 |       case 1 then do: { let a = C(70) let b = C(71) break }
+   |                             ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_a`
+40 ~       case 1 then do: { let _a = C(70) let b = C(71) break }
+
+warning[W0001 unused-variable]: 'b' is never read
+  --> r13_destructor_order.Y:40:43
+   |
+40 |       case 1 then do: { let a = C(70) let b = C(71) break }
+   |                                           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_b`
+40 ~       case 1 then do: { let a = C(70) let _b = C(71) break }
+
+warning: r13_destructor_order.Y (24 warnings)
+fn ~1 ~2
+if ~11 ~10
+else ~14 ~13 ~12
+for ~21 ~20 ~31 ~30
+while ~50 ~40 ~51 ~41
+try ~31 ~30
+catch ~61 ~60
+finallyt ~63 ~62
+switch ~71 ~70
+temp field ~11
+temp call ~2 ~32 3
+temp op ~5 ~6 ~11 s 11
+temp args ~7 ~815
+end
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,38 @@
+~ A comprehension walks the live list (like a for loop): elements the body appends are visited, a cleared list ends the loop; sets, strings, ranges, dict keys, nested clauses, filters that change the list.
+let l = [1, 2, 3]
+define function grow(x): { if x < 3: { l.append(x + 10) } return x }
+define function wipe(x): { l.clear() return x }
+define function drop(x): { l.pop() return x }
+define class Walker: {
+   #public:
+      define function __construct__(): { let self.items = [1, 2, 3] }
+      define function step(x): { if x === 1: { self.items.append(4) } return x * 2 }
+   #private:
+   #protected:
+}
+define function main(): {
+   println([grow(x) for x in l], l)
+   l = [1, 2, 3]
+   println([wipe(x) for x in l], l)
+   l = [1, 2, 3, 4]
+   println([drop(x) for x in l], l)
+   l = [1, 2, 3]
+   println([x for x in l if grow(x) < 100], l)
+   l = [1, 2, 3]
+   println({grow(x): x for x in l}, l)
+   l = [1, 2, 3]
+   println({grow(x) for x in l}, l)
+   l = [1, 2]
+   println([y for x in l for y in [x, grow(x)]], l)
+   l = [1, 2, 3]
+   println([(x, y) for x in [1, 2] for y in l if grow(y) > 0], l)
+   let w = Walker()
+   println([w.step(x) for x in w.items], w.items)
+   println([c for c in "abc"], [k for k in {"a": 1, "b": 2}], [x * x for x in range(4)], [x for x in {3, 3, 4}], [x for x in (1, 2)])
+   let outer = [[1], [2, 3]]
+   println([[y + 1 for y in x] for x in outer], [y for x in outer for y in x])
+   let words = ["a", "b"]
+   println([x.upper() for x in words], words)
+   let nested = [[1], [2]]
+   println([x.append(0) for x in nested], nested)
+}
