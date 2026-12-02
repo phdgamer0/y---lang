@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let words: list[str] = []
+   for i in range(200000) do: { words.append("w" + string(i % 1000)) }
+   let total: int = 0
+   for w in words do: { total += length(w) }
+   let caps: list[str] = [w + "!" for w in words if length(w) > 3]
+   let n: int = 0
+   for i in range(length(caps)) do: { n += length(caps[i]) }
+   println(total, length(caps), n, words[199999], caps[0])
+}
