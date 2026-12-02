@@ -231,6 +231,12 @@ public:
 		case ExprType::FSTRING: for (auto *p : static_cast<FStringExpr *>(e)->parts) f(p); break;
 		case ExprType::LIST: for (auto *p : static_cast<ListExpr *>(e)->elements) f(p); break;
 		case ExprType::OWNERSHIP: f(static_cast<OwnershipExpr *>(e)->expr); break;
+		case ExprType::COMPREHENSION: {
+			auto *c = static_cast<CompExpr *>(e);
+			f(c->expression); f(c->iterable); f(c->filter);
+			for (auto &cl : c->rest) { f(cl.iterable); f(cl.cond); }
+			break;
+		}
 		case ExprType::GET: f(static_cast<GetExpr *>(e)->object); break;
 		case ExprType::INC_DEC: f(static_cast<IncDecExpr *>(e)->expr); break;
 		case ExprType::RANGE: { auto *r = static_cast<RangeExpr *>(e); f(r->start); f(r->end); f(r->step); break; }
@@ -354,6 +360,7 @@ public:
 		};
 		auto onG = [&](Expr *t) { return t && t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && kindOf(static_cast<IndexExpr *>(t)->base->sty) == K::G; };
 		auto scanE = [&](Expr *e) {
+			if (e->type == ExprType::COMPREHENSION && e->sty && kindOf(e->sty) == K::G) mark(static_cast<CompExpr *>(e)->expression);
 			if (e->type == ExprType::LIST && e->sty && kindOf(e->sty) == K::G)
 				for (auto *el : static_cast<ListExpr *>(e)->elements) mark(el);
 			if (e->type == ExprType::METHOD_CALL) {
@@ -1070,6 +1077,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return r;
 	}
 	Em ex0(Expr *e, bool discard);
+	Em compExpr(CompExpr *c);
+	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
+	void bodyOf(ForEachStmt *f, std::string &out, int d) {
+		auto it = compBodies.find(f);
+		if (it != compBodies.end()) it->second(out, d);
+		else block(f->body, out, d);
+	}
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
 		case K::S: return v.c;
@@ -1168,6 +1182,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::CALL: return callExpr(static_cast<CallExpr *>(e));
 	case ExprType::METHOD_CALL: return methodCall(static_cast<MethodCallExpr *>(e));
 	case ExprType::INDEX: return indexExpr(static_cast<IndexExpr *>(e));
+	case ExprType::COMPREHENSION: return compExpr(static_cast<CompExpr *>(e));
 	case ExprType::OWNERSHIP: {
 		auto *o = static_cast<OwnershipExpr *>(e);
 		if (o->mode == CopyMode::REF) unsup("reference expression", e->line, e->col);
@@ -1629,10 +1644,15 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (long long " + ii + " = " + ia + "; " + cond + "; " + ii + " += " + is + ") {\n";
 		push();
 		VarInfo &vi = declare(name, K::I, true, f->line, f->col);
-		if (!reassigns(f->body, name)) vi.bound = 9007199254740992.0;
+		if (!reassigns(f->body, name)) {
+			vi.bound = 9007199254740992.0;
+			auto lit = [&](Expr *x, double dflt) { return !x ? dflt : (x->type == ExprType::NUMBER && !static_cast<NumberExpr *>(x)->isFloat) ? std::fabs(static_cast<NumberExpr *>(x)->val) : INFINITY; };
+			double lb = lit(a, 0), hb = lit(b, 0);
+			if (std::isfinite(lb) && std::isfinite(hb)) vi.bound = std::max(lb, hb); // a literal range: the variable stays between its bounds
+		}
 		out += I + "        long long " + vi.cpp + " = " + ii + ";\n";
 		loops.push_back({ii + " += " + is + " * "});
-		block(f->body, out, d + 2);
+		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
 		out += I + "    }\n" + I + "}\n";
@@ -1654,11 +1674,14 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (c.k == K::G) {
 			// the loop variable is a copy of the element (shallow for a list of lists)
 			std::string T = cppT(elTy), val = "ys::dr(" + ref + "[" + ii + "])";
+			if (compBodies.count(f)) // a comprehension variable is the element itself (shared with the list)
+				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
+			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";
 		} else
 		out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + ref + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});
-		block(f->body, out, d + 2);
+		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
 		out += I + "    }\n" + I + "}\n";
@@ -1676,13 +1699,65 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (vi.boxed) out += I + "        auto " + vi.cpp + " = ys::mkc<std::string>(std::string(1, " + cc + "[" + ii + "]));\n";
 		else out += I + "        std::string " + vi.cpp + "(1, " + cc + "[" + ii + "]);\n";
 		loops.push_back({ii + " += "});
-		block(f->body, out, d + 2);
+		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
 	unsup("for over this type", f->line, f->col);
+}
+
+Em Emitter::compExpr(CompExpr *c) {
+	if (c->typeToken != TokenType::LBRACKET || c->valueExpr) unsup("comprehension that is not a list", c->line, c->col);
+	K rk = kindOf(c->sty);
+	if (!(isList(rk) || rk == K::G)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	struct Cl { std::string var; Expr *it; Expr *cond; };
+	std::vector<Cl> cls;
+	if (c->varName.find(',') != std::string::npos) unsup("comprehension with several variables", c->line, c->col);
+	cls.push_back({c->varName, c->iterable, nullptr});
+	if (c->filter) cls.push_back({"", nullptr, c->filter});
+	for (auto &cl : c->rest) {
+		if (!cl.var.empty() && cl.var.find(',') != std::string::npos) unsup("comprehension with several variables", c->line, c->col);
+		cls.push_back({cl.var, cl.iterable, cl.cond});
+	}
+	size_t nv = 0;
+	for (auto &cl : cls) if (!cl.var.empty()) nv++;
+	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
+	std::string r = tmp();
+	std::string out = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+	// the loops, from the outside in; the innermost body pushes the element
+	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
+		if (i == cls.size()) {
+			if (rk == K::G) {
+				o += ind(d) + r + ".push_back(" + handle(c->expression, c->sty->args[0]) + ");\n";
+			} else {
+				K ek = elemOf(rk);
+				Sink sk{"ys::S_ELEM", "", c->line, c->col};
+				if (ek == K::I && ex(c->expression).big && !safeInt(c->expression))
+					unsup("comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)", c->expression->line, c->expression->col);
+				std::string v = convE(c->expression, ek, sk);
+				o += ind(d) + r + ".push_back(" + (ek == K::B ? "(ys::B8)(" + v + ")" : v) + ");\n";
+			}
+			return;
+		}
+		if (cls[i].var.empty()) {
+			o += ind(d) + "if (" + condOf(cls[i].cond) + ") {\n";
+			gen(i + 1, vi, o, d + 1);
+			o += ind(d) + "}\n";
+			return;
+		}
+		auto *f = new ForEachStmt({cls[i].var}, {cls[i].it}, {});
+		f->line = c->line; f->col = c->col;
+		f->varStys = {c->varStys[vi]};
+		compBodies[f] = [&, i, vi](std::string &o2, int d2) { gen(i + 1, vi + 1, o2, d2); };
+		forEach(f, o, d);
+		compBodies.erase(f);
+		delete f;
+	};
+	gen(0, 0, out, 1);
+	out += r + "; })";
+	return Em{out, rk, false, c->sty};
 }
 
 Em Emitter::callExpr(CallExpr *c) {
