@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let ws: list[str] = ["a", "b", "c"]
+   for i in [3, 4, -1, -3, -4, -5, 0] do: {
+      let t: list[str] = ws.copy()
+      try: {
+         t.insert(i, "z")
+         println(i, t)
+      } catch Error as e do: { println(i, e.message) }
+   }
+   let ys: list[str] = ["b", "B", "a", "A", "aa", ""]
+   ys.sort()
+   println(ys)
+   let es: list[str] = []
+   try: { es.pop() } catch Error as e do: { println(e.message) }
+   let ei: list[int] = []
+   try: { ei.pop() } catch Error as e do: { println(e.message) }
+}

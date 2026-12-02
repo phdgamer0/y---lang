@@ -1,0 +1,12 @@
+3 ["a", "b", "c", "z"]
+4 Index out of bounds
+-1 ["a", "b", "z", "c"]
+-3 ["z", "a", "b", "c"]
+-4 Index out of bounds
+-5 Index out of bounds
+0 ["z", "a", "b", "c"]
+["", "A", "B", "a", "aa", "b"]
+pop from empty list
+pop from empty list
+Program finished successfully in X seconds with code 0
+rc=0

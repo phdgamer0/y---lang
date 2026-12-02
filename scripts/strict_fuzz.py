@@ -214,6 +214,17 @@ class G:
             v = self.var("list", env) if r.random() < 0.6 else None
             return v or "[" + ", ".join(self.int_lit() for _ in range(r.randint(1, 4))) + "]"
         k = r.random()
+        if k < 0.12:
+            a, b = r.randint(-5, 5), r.randint(-5, 8)
+            op = r.choice(["..", "...", ".."])
+            st = r.choice(["", "", "..2", "..1", "..-1", "..0"])
+            lo = r.choice(['', str(a)]) if st == "" else str(a)
+            return f"{self.list_expr(d - 1, env)}[{lo}{op}{b}{st}]"
+        if k < 0.24:
+            f = r.choice(["x % 100 + {k}", "x % 7 * {k}", "{k} - x % 5", "x % 3"])
+            f = f.format(k=r.randint(-3, 9))
+            fl = r.choice(["", f" if x % {r.randint(2, 4)} === {r.randint(0, 1)}", f" if x > {r.randint(-3, 50)}"])
+            return f"[{f} for x in {self.list_expr(d - 1, env)}{fl}]"
         if k < 0.35:
             return "[" + ", ".join(self.int_expr(0 if r.random() < 0.9 else d - 1, env) for _ in range(r.randint(1, 4))) + "]"
         if k < 0.5:
@@ -353,10 +364,27 @@ class G:
             t = r.choice(["int", "int", "int", "float", "bool", "str", "list"])
             e = self.expr(t, r.randint(2, 4), env)
             out.append(f"   try: {{ println({e}) }} catch Error as e do: {{ println(\"E\", e.message) }}")
+        out += self.nested_checks()
         # a loop with accumulation near the int edge
         out += self.main_loop(env)
         out.append("}")
         return "\n".join(out) + "\n"
+
+    def nested_checks(self):
+        r = self.r
+        w = [r.choice(STRS) for _ in range(r.randint(1, 4))]
+        ws = "[" + ", ".join('"' + x.replace('"', '') + '"' for x in w) + "]"
+        m = "[" + ", ".join("[" + ", ".join(str(r.randint(-9, 9)) for _ in range(r.randint(0, 3))) + "]" for _ in range(r.randint(1, 4))) + "]"
+        a, b = r.randint(-4, 4), r.randint(-4, 6)
+        n, q = self.tmp("ws"), self.tmp("mx")
+        o = [f"   let {n}: list[str] = {ws}", f"   let {q}: list[list[int]] = {m}"]
+        T = ["println({n}[{a}..{b}], length({n}))", "println({q}[{a}...{b}], length({q}))", "println({n}.reversed(), {q}.reversed())",
+             'println([w + "!" for w in {n} if length(w) > {a}])', "println([x * 2 % 17 for row in {q} for x in row if x !== {a}])",
+             "println([row for row in {q}])", "println([[x, length(row)] for row in {q} for x in row])",
+             "println([c for c in {n}[0]])", "println([i for i in {a}..{b}..2])", "println([length(row) for row in {q}[{a}..{b}]])"]
+        for t in r.sample(T, r.randint(3, 7)):
+            o.append("   try: { " + t.format(n=n, q=q, a=a, b=b) + ' } catch Error as e do: { println("E", e.message) }')
+        return o
 
     def main_loop(self, env):
         r = self.r

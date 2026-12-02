@@ -1,0 +1,21 @@
+#mode=strict
+define function mul(a: list[list[int]], b: list[list[int]], n: int) -> list[list[int]]: {
+   let c: list[list[int]] = [[0 for j in 0..n] for i in 0..n]
+   for i in 0..n do: {
+      for j in 0..n do: {
+         let s: int = 0
+         for k in 0..n do: { s += a[i][k] * b[k][j] % 1000 }
+         c[i][j] = s
+      }
+   }
+   return c
+}
+define function main() -> None: {
+   let n: int = 120
+   let a: list[list[int]] = [[(i * 7 + j) % 10 for j in 0..n] for i in 0..n]
+   let b: list[list[int]] = [[(i + j * 3) % 10 for j in 0..n] for i in 0..n]
+   let c: list[list[int]] = mul(a, b, n)
+   let t: int = 0
+   for i in 0..n do: { t += c[i][i] }
+   println(t, c[3][5], length(c))
+}
