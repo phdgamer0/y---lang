@@ -332,22 +332,29 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 	return at_idx(i.v, n, line, col);
 }
 [[noreturn]] void raise_index_w(int line, int col) { raise("IndexError", "List assignment index out of range", line, col); }
-std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int line, int col) {
+bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col) {
 	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
 	const long long lim = 9007199254740992LL;
 	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
-	long long start = a.v, end = b.v, step = c.v, len = (long long)s.size();
+	long long start = a.v, end = b.v, len = (long long)n;
+	step = c.v;
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
 	bool valid = step > 0 ? (inclusive ? start <= end : start < end) : (inclusive ? start >= end : start > end);
-	if (!valid) return std::string();
+	if (!valid) return false;
 	if (step < 0) raise("IndexError", "A range used as an index must be a non-empty integer range with a positive step", line, col);
-	long long hi = end + (inclusive ? 1 : 0), lo = start;
+	hi = end + (inclusive ? 1 : 0);
+	lo = start;
 	if (lo < 0) lo += len;
 	if (hi < 0) hi += len;
 	if (lo < 0) lo = 0;
 	if (hi < 0) hi = 0;
 	if (lo > len) lo = len;
 	if (hi > len) hi = len;
+	return true;
+}
+std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int line, int col) {
+	long long lo, hi, step;
+	if (!slice_bounds(a, b, inclusive, c, s.size(), lo, hi, step, line, col)) return std::string();
 	std::string r;
 	for (long long i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;

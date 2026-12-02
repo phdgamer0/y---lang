@@ -1310,9 +1310,9 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
 		Em base = ex(ix->base);
-		if (base.k != K::S) unsup("slice of this type", ix->line, ix->col);
-		if (!r->startInclusive || !r->start || !r->end) unsup("slice with an open bound", ix->line, ix->col);
-		Em a = ex(r->start), b = ex(r->end);
+		if (base.k != K::S && !isList(base.k) && base.k != K::G) unsup("slice of this type", ix->line, ix->col);
+		if (!r->startInclusive || !r->end) unsup("slice with an open bound", ix->line, ix->col);
+		Em a = r->start ? ex(r->start) : Em{"0LL", K::I}, b = ex(r->end);
 		if (a.k != K::I || b.k != K::I) unsup("slice bound", ix->line, ix->col);
 		std::string st = "ys::mk(1)", hc = "false";
 		if (r->step) {
@@ -1322,8 +1322,8 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			hc = "true";
 		}
 		std::string sa = tmp(), sb = tmp(), sc = tmp();
-		std::string code = "({ ys::I " + sa + " = " + asI(a) + "; ys::I " + sb + " = " + asI(b) + "; ys::I " + sc + " = " + st + "; ys::str_slice(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
-		return Em{code, K::S};
+		std::string code = "({ ys::I " + sa + " = " + asI(a) + "; ys::I " + sb + " = " + asI(b) + "; ys::I " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
 	Em idx = ex(ix->index);
@@ -1809,7 +1809,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		}
 		if (n == "length" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
-			if (v.k == K::S || isList(v.k)) return Em{"((long long)(" + v.c + ").size())", K::I};
+			if (v.k == K::S || isList(v.k) || v.k == K::G) return Em{"((long long)(" + v.c + ").size())", K::I};
 			unsup("length of this type", c->line, c->col);
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
@@ -1865,7 +1865,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lvalue && disc && mn == "insert" && m->args.size() == 2) {
 			Em i = ex(m->args[0]);
 			if (i.k != K::I || i.big) unsup("insert index", m->line, m->col);
-			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + handle(m->args[1], et) + "), 0)", K::N};
+			return Em{"(ys::list_insert(" + recv.c + ", " + i.c + ", " + handle(m->args[1], et) + ", " + where + "), 0)", K::N};
 		}
 		if (lvalue && disc && mn == "clear" && m->args.empty()) return Em{"(" + recv.c + ".clear(), 0)", K::N};
 		if (lvalue && disc && mn == "reverse" && m->args.empty()) return Em{"(ys::list_reverse(" + recv.c + "), 0)", K::N};
@@ -1878,6 +1878,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
+		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
 		if (mutating) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		if (kindOf(m->sty) == K::G) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;

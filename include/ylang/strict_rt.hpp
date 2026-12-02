@@ -221,6 +221,14 @@ std::string str_mul(const std::string &s, I n);
 inline std::string str_cat(const std::string &a, const std::string &b) { return a + b; }
 std::string str_at(const std::string &s, I i, int line, int col);
 std::string str_slice(const std::string &s, I start, I end, bool inclusive, I step, int line, int col); // s[start..end..step] as the VM's range index
+bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col);
+template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a, I b, bool inclusive, I c, int line, int col) { // elements are copied (shared cells stay shared)
+	long long lo, hi, step;
+	std::vector<T> r;
+	if (!slice_bounds(a, b, inclusive, c, v.size(), lo, hi, step, line, col)) return r;
+	for (long long i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
+	return r;
+}
 int str_cmp(const std::string &a, const std::string &b);
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }
@@ -293,12 +301,13 @@ template <class T> inline bool deq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool deq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return deq(*a, *b); }
 template <class S> inline bool deq(const std::vector<S> &a, const std::vector<S> &b) { if (a.size() != b.size()) return false; for (size_t i = 0; i < a.size(); i++) if (!deq(a[i], b[i])) return false; return true; }
 template <class T> inline bool dhas(const T &x, const std::vector<std::shared_ptr<T>> &v) { for (auto &e : v) if (deq(x, *e)) return true; return false; }
-template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x) { // list.insert(i, x): the VM clamps the index like a Python insert
+template <class S> inline void list_insert(std::vector<S> &v, i64 i, S x, int line, int col) { // list.insert(i, x): the VM does NOT clamp (probed): -len..len is valid, else IndexError
 	i64 n = (i64)v.size();
-	if (i < 0) { i += n; if (i < 0) i = 0; }
-	if (i > n) i = n;
+	if (i < 0) i += n;
+	if (i < 0 || i > n) raise_str_index("Index out of bounds", line, col);
 	v.insert(v.begin() + i, std::move(x));
 }
+template <class S> inline std::vector<S> list_reversed(const std::vector<S> &v) { return std::vector<S>(v.rbegin(), v.rend()); }
 template <class S> inline void list_reverse(std::vector<S> &v) { std::reverse(v.begin(), v.end()); }
 template <class S> inline void list_sort_str(std::vector<S> &v) { std::stable_sort(v.begin(), v.end(), [](const S &a, const S &b) { return *a < *b; }); }
 template <class S> inline std::vector<S> list_sorted_str(const std::vector<S> &v) { std::vector<S> r(v); list_sort_str(r); return r; }

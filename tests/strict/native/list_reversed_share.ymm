@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let m: list[list[int]] = [[1], [2]]
+   let r: list[list[int]] = m.reversed()
+   r[0].append(7)
+   println(m, r)
+   let s: list[str] = ["ab", "cd"]
+   let q: list[str] = s.reversed()
+   q[0].upper(true)
+   println(s, q)
+}
