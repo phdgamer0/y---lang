@@ -86,17 +86,26 @@ bool slow_truthy(I a);
 void big_free(Big *b);
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE };
-[[noreturn]] void raise_big(int sink, const char *name, int line, int col);
+[[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
 	if (var.b == nullptr) {
-		if (__builtin_expect(nv.b != nullptr, 0)) raise_big(S_LOCKED, "", line, col);
+		if (__builtin_expect(nv.b != nullptr, 0)) raise_big(nv.b, S_LOCKED, "", line, col);
 	} else
 		big_free(var.b);
 	var = nv;
 }
+// the owner of the I a variable holds: frees its BigInt box at the end of the scope
+struct IOwn : I {
+	IOwn() : I{0, nullptr} {}
+	IOwn(I x) : I{x.v, x.b} {}
+	IOwn(const IOwn &) = delete;
+	IOwn &operator=(const IOwn &) = delete;
+	IOwn &operator=(I x) { if (b) big_free(b); v = x.v; b = x.b; return *this; }
+	~IOwn() { if (b) big_free(b); }
+};
 inline i64 to_int(I x, int sink, const char *name, int line, int col) {
-	if (__builtin_expect(x.b != nullptr, 0)) raise_big(sink, name, line, col);
+	if (__builtin_expect(x.b != nullptr, 0)) raise_big(x.b, sink, name, line, col);
 	return x.v;
 }
 inline I add(I a, I b) {

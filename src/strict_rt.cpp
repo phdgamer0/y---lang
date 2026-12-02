@@ -55,7 +55,8 @@ int Error::col() const { return le(*this).col; }
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col) {
 	raise("AssertionError", hasMsg ? msg : "Assertion failed on line " + std::to_string(line), line, col);
 }
-[[noreturn]] void raise_big(int sink, const char *name, int line, int col) {
+[[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col) {
+	if (box) big_free(box);
 	std::string n = name ? name : "";
 	switch (sink) {
 	case S_LOCKED: raise("TypeError", "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
@@ -443,7 +444,7 @@ template <class T, class F> static std::vector<T> asList(const V &v, F conv) {
 std::vector<i64> as_li(const V &v) {
 	return asList<i64>(v, [](const Value &e) {
 		I x = fromValue(e);
-		if (x.b) raise_big(S_ELEM, "", 0, 0);
+		if (x.b) raise_big(x.b, S_ELEM, "", 0, 0);
 		return x.v;
 	});
 }

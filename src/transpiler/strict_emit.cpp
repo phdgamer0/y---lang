@@ -603,7 +603,7 @@ public:
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
 		vi.dyn = dyn;
-		std::string ty = dyn ? "ys::I" : cppK(k, sty);
+		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
 		std::string val = val0;
 		if (vi.boxed) {
 			val = "ys::mkc<" + ty + ">(" + val0 + ")";
