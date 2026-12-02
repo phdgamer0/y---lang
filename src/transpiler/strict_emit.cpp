@@ -1568,13 +1568,14 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	}
 	case TokenType::IS_IN: case TokenType::IS_NOT_IN: {
 		bool neg = op == TokenType::IS_NOT_IN;
-		std::string r;
-		if (R.k == K::S && L.k == K::S) r = "ys::str_has(" + L.c + ", " + R.c + ")";
-		else if (R.k == K::LI && L.k == K::I && !L.big) r = "ys::list_has<long long>(" + L.c + ", " + R.c + ")";
-		else if (R.k == K::LI && L.k == K::I) r = "ys::list_has_big(" + L.c + ", " + R.c + ")";
-		else if (R.k == K::LF && L.k == K::F) r = "ys::list_has<double>(" + L.c + ", " + R.c + ")";
-		else if (R.k == K::G && L.k == kindOf(R.ty->args[0]) && (L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G)) r = "ys::dhas(" + L.c + ", " + R.c + ")";
+		std::string fn;
+		if (R.k == K::S && L.k == K::S) fn = "ys::str_has";
+		else if (R.k == K::LI && L.k == K::I && !L.big) fn = "ys::list_has<long long>";
+		else if (R.k == K::LI && L.k == K::I) fn = "ys::list_has_big";
+		else if (R.k == K::LF && L.k == K::F) fn = "ys::list_has<double>";
+		else if (R.k == K::G && L.k == kindOf(R.ty->args[0]) && (L.k == K::S || L.k == K::LI || L.k == K::LF || L.k == K::LB || L.k == K::G)) fn = "ys::dhas";
 		else unsup("`is in` on these types", line, col);
+		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn + "(" + a + ", " + b + ")"; });
 		return Em{(neg ? "(!" : "(") + r + ")", K::B};
 	}
 	default: unsup("operator", line, col);
