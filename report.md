@@ -882,3 +882,33 @@ programs), optionals, dicts, tuples, lambdas, `bigint`, `int | float`, imports.
 Not done from D55: the S2 corrections, `T | None`, classes, function values. Decision D58: the next strict agent
 (`strict/s5`) does classes first (with enums and `switch`), then `T | None`, then the S2 corrections and the
 error-path leaks, since classes block three times more programs than anything else.
+
+## Strict mode stage S5: classes native, merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s5`. `tests/run.sh`: 228 passed, 0 failed in 4 of 5 runs; the first run after the build showed
+one example failing while the round 14 agent loaded the machine, and I could not catch which one (it did not
+repeat). `tests/strict/run.sh`: 123 passed; native tests: 136 programs pass (68 before). Only the strict emitter,
+its runtime, `scripts/strict_fuzz.py`, tests and benchmarks changed; the agent's check says `--emit-cpp` of 201
+non-strict programs is byte-identical before and after.
+Now native in strict files: classes (struct deriving from `ys::Obj`, value = `std::shared_ptr`, None = null),
+objects in lists and fields, `Node | None` with `is None` narrowing, single inheritance with overriding and
+`super`, `is Class`, most magic methods (display, binary and reflected operators, comparisons, unary, `__at__`
+read, `__has__`, `__call__`, in-place forms, the four equality hooks), enums as constants, `switch`.
+Measured on the VM and followed (table in `docs/strict-mode-log-s5.md`): an object is shared everywhere, only `$`
+copies (deep, keeping sharing inside the copy); `===` on objects is structural, not identity; `switch` is a loop
+that re-evaluates its subject after a body that does not leave.
+Speed (agent, instructions in millions, VM / old backend / new / hand C++): method_calls 8,824 / 27,565 / 118 /
+46; object_tree 9,797 / 24,497 / 218 / 58; linked_list 21,659 / 35,862 / 723 / 205; particles 7,681 / 15,318 /
+52 / 26; state_machine 5,830 / 24,985 / 26 / 16. Two miss the 3 times target (3.75 and 3.53): atomic reference
+counts and the keep-alive of `self` in recursive methods (the agent's reading of the code, not a profile).
+Proof by the agent: 1,500 fuzzed class programs equal to the VM; -O0 against -O3 equal on 136 tests; sanitizers
+clean on 134 of 136 (old 32-byte leak; a parent/child cycle leaks, there is no cycle collector).
+Short of the plan: 5 of 29 strict programs native (target 14). Not started: `T | None` for non-class types, S2
+corrections, error-path leaks. Fall back: destructors (the VM destroys locals in declaration order, C++ in
+reverse), `__to_bool__`, `__lacks__`, `__copy__`, `__clone__`, `__put__`, `__traverse__`, enum helper methods.
+Not verified: a field read on None after narrowing is unguarded (would crash, not raise).
+Decision D59: next strict agent (`strict/s6`) goes by blocker count from the log: custom `Error` subclasses with
+`throw`/`catch` (3 programs), `T | None` for scalars, strings, lists and enums (2), then dict, tuple, set,
+`int | float`, lambdas and function values, a null guard on object access, and the S2 corrections. Destructors
+and cycles stay on the fallback: emitting them wrongly is worse than emitting them slowly.
+Decision D60: a single `shared_ptr` with non-atomic counts would close the two speed misses, but only when the
+program has no threads; left for the stage that measures it with a profile.
