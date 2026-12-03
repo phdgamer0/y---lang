@@ -6,9 +6,9 @@
 			keyword: 'let define function return if elif else for while do then break continue skip delete and or not xor ' +
 				'nand nor nxor cached lambda omit is in const try catch throw finally assert switch case default import ' +
 				'from as class inherits',
-			literal: 'true false NoType',
+			literal: 'true false None NoType',
 			// the functions registered in src/stdlib/builtins.cpp
-			built_in: 'int float string bool list dict set tuple vector bigint pair self super print println input range length ' +
+			built_in: 'int float str string bool object list dict set tuple vector bigint pair self super print println input range length ' +
 				'typeof max min sum swap exit isConst isLocked'
 		};
 		var NUMBER = { className: 'number', begin: '\\b(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?)\\b', relevance: 0 };
@@ -23,6 +23,7 @@
 				hljs.COMMENT('~', '$'),
 				hljs.COMMENT('`', '`'),
 				{ className: 'meta', begin: '#(public|private|protected):' },
+				{ className: 'meta', begin: '^\\s*#mode\\s*=\\s*(strict|dynamic)\\b' },
 				FSTRING, STRING, NUMBER,
 				{ className: 'function', beginKeywords: 'function', end: '[(:]', excludeEnd: true, contains: [{ className: 'title', begin: '[A-Za-z_]\\w*' }] },
 				{ className: 'class', beginKeywords: 'class', end: '[:{]', excludeEnd: true, keywords: 'class inherits', contains: [{ className: 'title', begin: '\\b(?!inherits\\b)[A-Za-z_]\\w*' }] },
