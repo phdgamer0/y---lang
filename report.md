@@ -1119,3 +1119,44 @@ programs reach the native backend, because they cannot be typed automatically. N
 "how many of the 207 pass the checker"; (2) every converted program that goes native is compared with the VM and
 differences fixed; (3) the three remaining test programs, general destructors and static fields; (4) the two
 untested fallbacks (`YS_ATOMIC_RC`, `YS_THREAD_MAIN`) run over the native tests.
+
+## Strict mode stage S12: converter with type inference, set methods: merged (2026-12-03, `feature-transpiler`)
+
+Merged `strict/s12` (14 commits). Checked by me after the merge: `tests/run.sh` 231 passed, 0 failed; strict 125
+passed; native tests pass (510 files); `tests/transpile/run.sh` clean. Coverage counted by me: 34 strict test
+programs, 30 native, 2 dynamic by design, 2 on the old backend: `ok_classes_typed` (static field `obj.count`) and
+`ok_collections` (a comprehension `[n*n for n in xs]` whose int result can overflow: the VM then keeps a BigInt in
+the untyped list). So 30 of 32 possible.
+The goal of D70 was not met. Goal: 80 converted programs pass the checker, 50 native. Result (agent's numbers, set
+of 219 programs, not 207): 49 pass the checker, 44 give the same output on the VM, 26 native, 25 equal to the VM
+(the 26th probes stack depth and differs by nature). Start was 1.
+How the converter works now: it runs an instrumented copy of the program on the VM and records the type of every
+parameter, result, `let`, field and collection insert, then merges what it saw. So a function that the program
+never calls gets no type, and a type seen in one run is a guess, not a proof.
+Why 170 still fail (first error of each): missing return type 38, untyped parameter 28, type mismatch 23, library
+without strict signatures 21, syntax or compile 15, others 45. The agent's reading: many of these programs test
+dynamic behaviour on purpose (a name rebound to another type, deliberate ConstError, `delete x`, `omit`) and
+cannot be strict programs at all.
+Now native: 13 set methods (`union`, `intersection`, `difference`, `symmetric_difference`, the subset tests,
+`to_list`, `is_empty`, `copy`); a function result that shares a list, when no call keeps the result.
+Differences from the VM found and fixed: a spread call with more than 255 elements (the VM raises
+`TooManyArgumentsError`); `set.copy()` iteration order.
+Fallbacks of S11: `YS_THREAD_MAIN=1` passes on 504 programs. `-DYS_ATOMIC_RC` did not link, because
+`libylang_core.so` is built without the macro and the signature of `ys::throw_obj` differs. The agent's fix is in
+the checker script only (it rebuilds `src/strict_rt.cpp` with the macro); the product is unchanged, so a user who
+sets the macro must build the whole library with it. That is not documented or enforced.
+Old backend bugs found by converted programs, not fixed: `references_and_copies` generates C++ that does not
+compile (`yf_swap_values(__y_make_ref(...))`); `last_field_ref_block` raises `TypeError: Cannot change type of
+locked variable` where the VM prints `d 1`.
+Proof by the agent, not rerun by me: fuzz 1,284 programs equal to the VM; -O0 against -O3 equal on 510; sanitizers
+clean on 509 of 510 (`obj_mutual`, the known cycle); old-backend C++ text identical on 249 non-strict programs;
+benchmarks within 0.34%.
+Decision D71: I stop chasing the 80 / 50 goal with the converter. Reason: 59 of the 170 failures are programs that
+are dynamic on purpose or use libraries without signatures, and the 66 missing-type failures need a human or a
+static inference, not more tracing. The measure that matters for the native backend is the refusal list of
+programs that already pass the checker: 18 of 44. Next strict agent (`strict/s13`) works that list in order:
+general destructors (4 programs), `return`/`break`/`continue` inside `try` with `finally` (2), static fields
+(rules measured in the S12 log), `for` over several collections (rules measured), the overflowing comprehension,
+then the single ones (`__copy__`, `xs[i]++`, `is in` with a tuple, `isConst`, nested dict types). It also makes a
+build with `YS_ATOMIC_RC` fail with a clear message when the library was built without it. The two old-backend
+bugs go to the next transpiler round.
