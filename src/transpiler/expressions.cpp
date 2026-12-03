@@ -384,13 +384,18 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
 				// two typed arguments that can fail (a conversion or an overflow that names its parameter): the first parameter's error is the VM's
 				size_t fallible = 0;
+				auto isDivLike = [](const std::string &c) { // a division / modulo that can raise "by zero"
+					for (const char *m : {"__y_binop(TokenType::MOD", "__y_binop(TokenType::DIV", "__y_binop(TokenType::FLOOR_DIV", "__y_imod(", "__y_ifloordiv(", "__y_fdiv(", "__y_fmod(", "__y_ffloordiv("})
+						if (c.find(m) != std::string::npos) return true;
+					return false;
+				};
 				auto keptScalar = [&](size_t k) { // a typed scalar parameter the callee keeps as a Value: it checks on entry, after every argument is evaluated
 					return k < info.params.size() && info.paramTypeStrs[k] == "Value" && !info.params[k].isVariadic && !info.params[k].isKwargs && info.params[k].mode == CopyMode::SHALLOW &&
 							 (info.params[k].type == ValueType::INT || info.params[k].type == ValueType::FLOAT || info.params[k].type == ValueType::BOOL);
 				};
 				for (size_t k = 0; k < pieces.size(); k++) {
 					const auto &pc = pieces[k];
-					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || pc.first.find("__y_get_index(") != std::string::npos || (keptScalar(k) && pc.second != INT_MAX))
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || pc.first.find("__y_get_index(") != std::string::npos || isDivLike(pc.first) || (keptScalar(k) && pc.second != INT_MAX))
 						fallible++;
 				}
 				if (seqCall || fallible >= 2) {
@@ -419,11 +424,25 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						// a parameter check that can fail (conversion, overflow naming the parameter) is held back until every argument has been evaluated: the VM binds then
 						const std::string &pt = info.paramTypeStrs[k];
 						const bool mutableRef = !pt.empty() && pt.back() == '&' && pt.rfind("const ", 0) != 0;
-						if (!mutableRef && k < info.params.size() && !info.params[k].isVariadic && !info.params[k].isKwargs &&
-							 (code.find("__y_arg_") != std::string::npos || code.find("__y_pre_") != std::string::npos || code.find("__y_ckn_") != std::string::npos || code.find("__y_wf_") != std::string::npos || code.find("__y_to_int_n(") != std::string::npos) &&
-							 code.rfind("__y_tmp_lvalue(", 0) != 0) {
-							code = "_df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + code + "; })";
-							anyDefer = true;
+						if (!mutableRef && k < info.params.size() && !info.params[k].isVariadic && !info.params[k].isKwargs && code.rfind("__y_tmp_lvalue(", 0) != 0) {
+							// The check must be this argument's own: an error raised while the argument's own calls run is not held back (the VM raises it at once).
+							// A conversion `__y_arg_int(INNER, "a")` is split: INNER runs first, outside the guard. An overflow check inside arithmetic is held back only when the
+							// expression calls nothing (a nested call's own argument checks raise at the same depth and could not be told apart).
+							bool guarded = false;
+							if (code.rfind("__y_arg_", 0) == 0 || code.rfind("__y_pre_", 0) == 0) {
+								const size_t open = code.find('('), comma = code.rfind(", \"");
+								if (open != std::string::npos && comma != std::string::npos && comma > open && code.back() == ')') {
+									ord += "auto &&_i" + std::to_string(k) + " = " + code.substr(open + 1, comma - open - 1) + "; ";
+									code = code.substr(0, open + 1) + "_i" + std::to_string(k) + code.substr(comma);
+									guarded = true;
+								}
+							} else if ((code.find("__y_ckn_") != std::string::npos || code.find("__y_wf_") != std::string::npos || code.find("__y_to_int_n(") != std::string::npos) &&
+										  code.find("yf_") == std::string::npos && code.find("__y_call") == std::string::npos && code.find("__y_invoke") == std::string::npos && code.find("__y_pend(") == std::string::npos)
+								guarded = true;
+							if (guarded) {
+								code = "_df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + code + "; })";
+								anyDefer = true;
+							}
 						}
 						ord += (wrapFn[k].empty() ? "auto &&_o" : "Value _o") + std::to_string(k) + " = " + code + "; ";
 					}
