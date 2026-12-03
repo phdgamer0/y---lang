@@ -1,0 +1,50 @@
+define class C: {
+   #public:
+      define function __construct__(n: int): { let self.n := n }
+      define function __destruct__(): { println("~C", self.n) }
+   #private:
+   #protected:
+}
+define class D: {
+   #public:
+      define function __construct__(n): { let self.n: int = n }
+      define function __destruct__(): { println("~D", self.n) }
+   #private:
+   #protected:
+}
+define function f(x): { return x }
+define function main(): {
+   try: {
+      let _o = C(9223372036854775807 + 1)
+      println("made")
+   } catch Error as e do: {
+      println("E", e.message)
+   }
+   println("end1")
+   let a = f(1)
+   println("end2", a)
+   try: {
+      let _p = D(9223372036854775807 + 1)
+   } catch Error as e do: {
+      println("E", e.message)
+   }
+   println("end3")
+   try: {
+      let b = f(1)
+      println("in", b)
+      throw ValueError, "boom"
+   } catch Error as e do: {
+      println("E2", e.message)
+   }
+   try: {
+      try: {
+         let _q = C(9223372036854775807 + 1)
+      } catch Error as e do: {
+         println("E3", e.message)
+      }
+      println("mid")
+   } catch Warning as w do: {
+      println("W", w.message)
+   }
+   println("end")
+}

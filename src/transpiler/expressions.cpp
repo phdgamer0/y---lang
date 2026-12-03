@@ -161,6 +161,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					auto idx = static_cast<IndexExpr *>(argExpr); // @l[i] to a typed `@x: int` parameter: the element itself, type-checked
 					return std::string(paramType == "long long&" ? "__y_ref_int" : paramType == "double&" ? "__y_ref_float" : "__y_ref_bool") + "(__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")), " + cppStr(curParamName) + ")";
 				}
+				if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET && (paramType == "long long&" || paramType == "double&" || paramType == "bool&")) {
+					auto g = static_cast<GetExpr *>(argExpr); // @obj.f to a typed `@x: int` parameter: the field itself, type-checked
+					return std::string(paramType == "long long&" ? "__y_ref_int" : paramType == "double&" ? "__y_ref_float" : "__y_ref_bool") + "(__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")), " + cppStr(curParamName) + ")";
+				}
 				if (paramType == "long long&" || paramType == "const long long&") {
 					if (auto v = dynamic_cast<VarExpr *>(argExpr)) {
 						if (auto *nv = lookupNativeVar(v->name)) {
@@ -380,13 +384,25 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
 				// two typed arguments that can fail (a conversion or an overflow that names its parameter): the first parameter's error is the VM's
 				size_t fallible = 0;
-				for (const auto &pc : pieces)
-					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos)
+				auto isDivLike = [](const std::string &c) { // a division / modulo that can raise "by zero"
+					for (const char *m : {"__y_binop(TokenType::MOD", "__y_binop(TokenType::DIV", "__y_binop(TokenType::FLOOR_DIV", "__y_imod(", "__y_ifloordiv(", "__y_fdiv(", "__y_fmod(", "__y_ffloordiv("})
+						if (c.find(m) != std::string::npos) return true;
+					return false;
+				};
+				auto keptScalar = [&](size_t k) { // a typed scalar parameter the callee keeps as a Value: it checks on entry, after every argument is evaluated
+					return k < info.params.size() && info.paramTypeStrs[k] == "Value" && !info.params[k].isVariadic && !info.params[k].isKwargs && info.params[k].mode == CopyMode::SHALLOW &&
+							 (info.params[k].type == ValueType::INT || info.params[k].type == ValueType::FLOAT || info.params[k].type == ValueType::BOOL);
+				};
+				for (size_t k = 0; k < pieces.size(); k++) {
+					const auto &pc = pieces[k];
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || pc.first.find("__y_get_index(") != std::string::npos || isDivLike(pc.first) || (keptScalar(k) && pc.second != INT_MAX))
 						fallible++;
+				}
 				if (seqCall || fallible >= 2) {
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
+					bool anyDefer = false;
 					std::string ord = "[&]() -> decltype(auto) { ", fwd;
 					// the VM binds (copies) by-value arguments after all of them are evaluated: a `__y_shallow(x)` / `__y_deep(x)` piece
 					// captures x now and copies when the call is made
@@ -401,8 +417,88 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 								break;
 							}
 						}
+						if (keptScalar(k) && pieces[k].second != INT_MAX && code.find("__y_pre_") == std::string::npos) {
+							const ValueType vt = info.params[k].type;
+							code = std::string(vt == ValueType::INT ? "__y_pre_int(" : vt == ValueType::FLOAT ? "__y_pre_float(" : "__y_pre_bool(") + "__y_val(" + code + "), " + cppStr(info.params[k].name) + ")";
+						}
+						// a parameter check that can fail (conversion, overflow naming the parameter) is held back until every argument has been evaluated: the VM binds then
+						const std::string &pt = info.paramTypeStrs[k];
+						const bool mutableRef = !pt.empty() && pt.back() == '&' && pt.rfind("const ", 0) != 0;
+						if (!mutableRef && k < info.params.size() && !info.params[k].isVariadic && !info.params[k].isKwargs && code.rfind("__y_tmp_lvalue(", 0) != 0) {
+							// The check must be this argument's own: an error raised while the argument's own calls run is not held back (the VM raises it at once).
+							// So the operands of the outermost check (`__y_arg_int(X, "a")`, `__y_ckn_add(L, R, "a")`) are evaluated first into temporaries, in order, outside the
+							// guard; only the check itself (conversion or overflow naming the parameter) is held back. (A check nested in an operand is not held back.)
+							bool guarded = false;
+							std::string wl, wr, c = code;
+							while (c.rfind("__y_val(", 0) == 0 && c.back() == ')') {
+								wl += "__y_val(";
+								wr += ")";
+								c = c.substr(8, c.size() - 9);
+							}
+							bool known = false;
+							for (const char *pre : {"__y_arg_", "__y_pre_", "__y_ckn_", "__y_wf_", "__y_to_int_n("})
+								known |= c.rfind(pre, 0) == 0;
+							const size_t open = c.find('(');
+							if (known && open != std::string::npos && c.back() == ')') {
+								std::vector<std::string> args; // split at the commas of the outermost parentheses
+								int depth = 0;
+								char quote = 0;
+								std::string cur;
+								bool ok = true;
+								for (size_t i = open + 1; i + 1 < c.size() && ok; i++) {
+									const char ch = c[i];
+									if (quote) {
+										cur += ch;
+										if (ch == '\\' && i + 2 < c.size()) cur += c[++i];
+										else if (ch == quote) quote = 0;
+										continue;
+									}
+									if (ch == '"' || ch == '\'') quote = ch;
+									else if (ch == '(' || ch == '[' || ch == '{') depth++;
+									else if (ch == ')' || ch == ']' || ch == '}') { if (--depth < 0) ok = false; }
+									if (ch == ',' && depth == 0 && !quote) {
+										args.push_back(cur);
+										cur.clear();
+										continue;
+									}
+									cur += ch;
+								}
+								args.push_back(cur);
+								if (ok && depth == 0 && !quote && args.size() >= 2) {
+									std::string newArgs;
+									for (size_t j = 0; j + 1 < args.size(); j++) {
+										const std::string tmp = "_i" + std::to_string(k) + "_" + std::to_string(j);
+										// an operand that is itself a check over calls-free operands (`__y_wf_sub(..., "a")` inside `__y_pre_int(...)`) is held back too
+										bool inner = false;
+										{
+											std::string t = args[j];
+											const size_t b0 = t.find_first_not_of(' ');
+											t = b0 == std::string::npos ? "" : t.substr(b0);
+											while (t.rfind("__y_val(", 0) == 0 && t.back() == ')') t = t.substr(8, t.size() - 9);
+											for (const char *pre : {"__y_ckn_", "__y_wf_", "__y_to_int_n("})
+												inner |= t.rfind(pre, 0) == 0;
+											inner = inner && t.find("yf_") == std::string::npos && t.find("__y_call") == std::string::npos && t.find("__y_invoke") == std::string::npos && t.find("__y_pend(") == std::string::npos;
+										}
+										if (inner) {
+											ord += "auto &&" + tmp + " = _df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + args[j] + "; }); ";
+											anyDefer = true;
+										} else
+											ord += "auto &&" + tmp + " = " + args[j] + "; ";
+										newArgs += tmp + ",";
+									}
+									code = wl + c.substr(0, open + 1) + newArgs + args.back() + ")" + wr;
+									guarded = true;
+								}
+							}
+							if (guarded) {
+								code = "_df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + code + "; })";
+								anyDefer = true;
+							}
+						}
 						ord += (wrapFn[k].empty() ? "auto &&_o" : "Value _o") + std::to_string(k) + " = " + code + "; ";
 					}
+					if (anyDefer) ord += "_df.check(); ";
+					if (anyDefer) ord.insert(std::string("[&]() -> decltype(auto) { ").size(), "__YDefer _df; ");
 					for (size_t k = 0; k < pieces.size(); k++)
 						fwd += (k ? ", " : "") + (wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + "))");
 					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None

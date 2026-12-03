@@ -1046,6 +1046,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		NtTry nt{getUniqueVar("_nth"), getUniqueVar("_pe"), getUniqueVar("_ep"), funcDepth, tstmt->catches.empty() || programHasDelete || g_usesPos, 0};
 		if (hasFinally) {
 			output += "    bool " + finFlag + " = false;\n    try {\n";
+			if (programHasDelete) // the VM's finally handler: it catches nothing, and stays while the catch and else blocks run (see __YHideTry)
+				output += "    __YTryReg _trf_" + std::to_string(opCounter++) + "(nullptr);\n";
 			tryStack.push_back({&tstmt->finallyBlock, finFlag, loopStack.size(), switchLoops.size()});
 		}
 		if (hasElse)
@@ -1053,7 +1055,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		const size_t tryAt = output.size();
 		output += "    try {\n";
 		if (programHasDelete)
-			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n    {\n"; // the block's locals die before the pending destructor failure is raised
+			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n";
 		if (!tstmt->catches.empty()) { // let a Warning (and a failing destructor) see this try's catch types
 			std::string types;
 			for (const auto &cb : tstmt->catches)
@@ -1062,8 +1064,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (!types.empty()) {
 				std::string id = std::to_string(opCounter++);
 				output += "    static Chunk *_tc_" + id + " = __y_try_chunk({" + types + "});\n    __YTryReg _tr_" + id + "(_tc_" + id + ");\n";
-			}
+			} else if (programHasDelete)
+				output += "    __YTryReg _tr_" + std::to_string(opCounter++) + "(nullptr);\n";
 		}
+		if (programHasDelete)
+			output += "    {\n"; // the block's locals die before the pending destructor failure is raised, which still sees this try's catch types
 		output += beginScope("env_restorer");
 		ntTryStack.push_back(nt);
 		for (auto stmt : tstmt->tryBlock)
@@ -1080,7 +1085,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
 		// the finally code of a return / break / continue in the body runs inside the body: its error leaves this try, the catches do not see it
-		const std::string finGuard = std::string(hasFinally ? "        if (" + finFlag + ") throw;\n" : "") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
+		// (also the finally code of an enclosing try, run here by a return / break / continue that leaves it: its error is not for this try's catches)
+		std::string openFlags;
+		for (const auto &tc : tryStack)
+			openFlags += (openFlags.empty() ? "" : " || ") + tc.flag;
+		const std::string finGuard = std::string(openFlags.empty() ? "" : "        if (" + openFlags + ") throw;\n") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
 		if (!tstmt->catches.empty()) {
 			if (viaJump) {
 				output += "    catch (...) {\n" + finGuard + "        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";

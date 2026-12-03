@@ -662,8 +662,12 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			walkE(a->target);
 			if (a->target->type == ExprType::VAR) {
 				int id = resolve(static_cast<VarExpr *>(a->target)->name);
-				if (id >= 0)
+				if (id >= 0) {
 					decls[id].stores.push_back(a);
+					// `r = @x.f`: the variable becomes a reference (it also keeps the object alive): it needs its slot in the Env
+					if (a->value && a->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a->value)->mode == CopyMode::REF)
+						decls[id].escapes = true;
+				}
 			}
 			break;
 		}

@@ -1,0 +1,23 @@
+a
+fin
+E Type mismatch for 'n': expected int(), got bigint()
+end1
+a
+E Type mismatch for 'n': expected int(), got bigint()
+end2
+a
+fin
+E Type mismatch for 'n': expected int(), got bigint()
+end3
+a
+fin
+E __destruct__ of C failed: AttributeError: Instance of 'C' has no attribute 'n'
+z 1
+mid
+q 2
+a
+fin
+E Type mismatch for 'n': expected int(), got bigint() 1
+end4
+Program finished successfully in X seconds with code 0
+rc=0

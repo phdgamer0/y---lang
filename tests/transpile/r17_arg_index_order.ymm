@@ -1,0 +1,29 @@
+define function two(a, b): { return a }
+define function three(a, k, b: int): { return a }
+define function main(): {
+   let d = {"x": 1}
+   let l = [1, 2]
+   let z = 0
+   try: {
+      two(d["c"], d["zz"])
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      two(l[5], d["zz"])
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      two(d["x"], l[7])
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      three(d["c"], 1, d["zz"])
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      two(l[5], 7 % z)
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      two(7 // z, d["zz"])
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      two(7 % z, 9 // z)
+   } catch Error as e do: { println("E", e.message) }
+   println(two(d["x"], l[1]), three(l[0], 2, d["x"]), two(7 % 3, 9 // 2))
+}

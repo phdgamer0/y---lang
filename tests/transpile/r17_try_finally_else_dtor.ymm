@@ -1,0 +1,74 @@
+define class C: {
+   #public:
+      define function __construct__(n = 4): { let self.n: int = n }
+      define function __destruct__(): { println("~C", self.n) }
+   #private:
+   #protected:
+}
+define function f(b): {
+   try: {
+      println("a")
+   } catch TypeError as e do: {
+      println("te")
+   } else do: {
+      let o = C(b)
+   } finally do: {
+      println("fin")
+   }
+}
+define function g(b): {
+   try: {
+      println("a")
+   } finally do: {
+      let o = C(b)
+   }
+}
+define function h(b): {
+   try: {
+      try: {
+         println("a")
+      } catch TypeError as e do: {
+         println("te")
+      }
+      let o = C(b)
+   } finally do: {
+      println("fin")
+   }
+}
+define function idf(x): { return x }
+define function main(): {
+   try: {
+      f(9223372036854775807 + 1)
+   } catch Error as e do: { println("E", e.message) }
+   println("end1")
+   try: {
+      g(9223372036854775807 + 1)
+   } catch Error as e do: { println("E", e.message) }
+   println("end2")
+   try: {
+      h(9223372036854775807 + 1)
+   } catch Error as e do: { println("E", e.message) }
+   println("end3")
+   try: {
+      try: {
+         f(9223372036854775807 + 1)
+      } catch Error as e do: {
+         println("E", e.message)
+         let z = idf(1)
+         println("z", z)
+      }
+      println("mid")
+      let q = idf(2)
+      println("q", q)
+   } catch Warning as w do: {
+      println("W", w.message)
+   }
+   try: {
+      f(9223372036854775807 + 1)
+      println("not reached")
+   } catch Error as e do: {
+      let z = idf(1)
+      println("E", e.message, z)
+   }
+   println("end4")
+}

@@ -277,6 +277,25 @@ inline long __y_depth = 0;
 // The VM checks a return value after the return left its try blocks: the error is not seen by a catch of the same function. The check here runs inside
 // the C++ try, so it marks the depth of the function; the catch clauses of that function rethrow (a catch that lets an error through clears the mark).
 inline long g_retChkDepth = -1;
+// A parameter's check (`Type mismatch for 'a'`) knows the call depth it was raised at: the VM binds the arguments after all of them are
+// evaluated, so a call that evaluates several arguments holds this error back (__YDefer) until the others have run.
+struct __YCkErr : TypeError {
+    long depth;
+    explicit __YCkErr(const std::string &m) : TypeError(m, 0, 0), depth(__y_depth) {}
+};
+struct __YDefer {
+    int idx = INT_MAX;
+    std::exception_ptr ep;
+    template <class F> auto run(int k, F &&f) -> std::decay_t<decltype(f())> {
+        try { return f(); }
+        catch (__YCkErr &e) {
+            if (e.depth != __y_depth) throw;
+            if (k < idx) { idx = k; ep = std::current_exception(); }
+            return std::decay_t<decltype(f())>{};
+        }
+    }
+    void check() { if (ep) std::rethrow_exception(ep); }
+};
 inline void __y_retchk_mark() { g_retChkDepth = __y_depth; }
 struct __YFrame {
     __YFrame() {
@@ -444,7 +463,7 @@ inline std::string __y_lock_str(const Value &v0) {
 [[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {
     if (n[0] == '^') // "^fname": a return value, not a parameter
         __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
-    throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
+    throw __YCkErr(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type));
 }
 inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out); // below, after y_transpile_globals
 inline long long __y_arg_int(long long v, const char *) { return v; }
@@ -479,6 +498,10 @@ inline bool __y_arg_bool(const Value &v0, const char *n) {
     { Value c; if (n[0] == '^' && __y_ret_conv(v, "bool", ValueType::BOOL, c)) return c.bVal; }
     __y_type_mismatch(n, "bool()", v);
 }
+// the check of a typed scalar parameter that the callee keeps as a Value (it checks again on entry): done at the call site, in argument order
+inline Value __y_pre_int(Value v, const char *n) { (void)__y_arg_int(v, n); return v; }
+inline Value __y_pre_float(Value v, const char *n) { (void)__y_arg_float(v, n); return v; }
+inline Value __y_pre_bool(Value v, const char *n) { (void)__y_arg_bool(v, n); return v; }
 inline std::string __y_arg_str(const std::string &v, const char *) { return v; }
 inline std::string __y_arg_str(const char *v, const char *) { return v; }
 inline std::string __y_arg_str(const Value &v0, const char *n) {
@@ -1729,6 +1752,18 @@ inline void __y_import_scratch(const char *lib, std::initializer_list<const char
 }
 
 inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result);
+// The VM pops the nearest handler before it pops the stack slots of the failed call, so an object that dies there (the
+// half-built instance of a constructor that threw) does not see that handler: a Warning from its destructor goes to the
+// handlers further out only. Native releases such objects in a catch clause of its own while this hides the innermost try.
+struct __YHideTry {
+    bool hidden = false;
+    CallFrame saved;
+    __YHideTry() {
+        auto &fr = transpiled_vm.frames;
+        if (!fr.empty() && !fr.back().function && !fr.back().handlerStack.empty()) { saved = std::move(fr.back()); fr.pop_back(); hidden = true; }
+    }
+    ~__YHideTry() { if (hidden) transpiled_vm.frames.push_back(std::move(saved)); }
+};
 struct __YLease {
     static inline std::vector<std::unique_ptr<VM>> pool;
     static inline size_t depth = 0;
@@ -1909,10 +1944,12 @@ struct __YOp {
         if (!built) build();
         __YLease lease;
         VM &vm = *lease.vm;
+        const size_t base = vm.stack.size();
         vm.stack.push_back(self);
         vm.stack.push_back(objCls);
         for (size_t i = 0; i < n; i++) vm.stack.push_back(args[i]);
-        vm.run(caller);
+        try { vm.run(caller); }
+        catch (...) { __YHideTry hide; vm.stack.resize(base); throw; } // the half-built object of a failed constructor dies as the error leaves
         return vm.stack.back();
     }
     Value operator()(const Value *args, size_t n) { return run(Value::None(), __y_any_class(), args, n); }
@@ -2561,7 +2598,8 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
                     if (p.type != ValueType::NOTYPE) a.isLocked = true;
                     full.push_back(std::move(a));
                 }
-                nm->cell->body(full, 0, 0);
+                try { nm->cell->body(full, 0, 0); }
+                catch (...) { __YHideTry hide; full.clear(); instance = Value::None(); throw; } // see __YHideTry
                 return instance;
             }
         }
@@ -2896,7 +2934,16 @@ inline void __y_define_class(const std::shared_ptr<Env> &env, const char *name, 
 }
 // a destructor that failed under a `catch Warning` waits for the next point where the VM raises it (end of a try, a
 // return, a delete); here those points call this
-inline void __y_pending() { if (g_pendingWarning) transpiled_vm.raisePendingWarning(); }
+// a Warning that nothing catches is shown and the program goes on (the run loop of the VM does the same with the throw)
+inline void __y_pending() {
+    if (!g_pendingWarning) return;
+    try { transpiled_vm.raisePendingWarning(); }
+    catch (LangError &e) {
+        if (!isWarningError(e) || warningCaught(e)) throw;
+        std::cout.flush();
+        renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+    }
+}
 template <class F> inline decltype(auto) __y_pend(F &&f) {
     if constexpr (std::is_void_v<decltype(f())>) { f(); __y_pending(); }
     else { decltype(auto) r = f(); __y_pending(); return r; }
@@ -3237,7 +3284,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 // `let x: int` store that overflows: the Env path's error text (a plain `:=` lock uses __y_int_overflow)
 [[noreturn]] inline void __y_int_overflow_n(const char *name) {
     if (name[0] == '^') __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
-    throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
+    throw __YCkErr(std::string("Type mismatch for '") + name + "': expected int(), got bigint()"); }
 inline long long __y_to_int_n(const Value &v0, const char *n) { // a checked store / return of an ordered int expression: a BigInt result is the store's error
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
     if (v.type == ValueType::BIGINT) __y_int_overflow_n(n);

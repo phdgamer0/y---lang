@@ -1,0 +1,38 @@
+define function f(x): {
+   try: {
+      for i in range(3) do: {
+         try: {
+            if i >= x: { return i }
+         } catch Error as e do: {
+            println("inner caught", e.message)
+         }
+      }
+   } finally do: {
+      throw ValueError, "from finally"
+   }
+   return -1
+}
+define function g(x): {
+   try: {
+      while true do: {
+         try: {
+            break
+         } catch ValueError as e then do: {
+            println("wrong", e.message)
+         } catch Error as e do: {
+            println("wrong too", e.message)
+         }
+      }
+   } finally do: {
+      throw KeyError, "k"
+   }
+}
+define function main(): {
+   try: {
+      f(1)
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      g(1)
+   } catch Error as e do: { println("E", e.message) }
+   println("end")
+}

@@ -1,0 +1,58 @@
+define function sw_s(@a: string, @b: string): { let t: string = a a = b b = t }
+define function sw_l(@a: list[int], @b: list[int]): { let t: list[int] = a a = b b = t }
+define function sw_f(@a: float, @b: float): { let t: float = a a = b b = t }
+define function sw_b(@a: bool, @b: bool): { let t: bool = a a = b b = t }
+define function sw_i(@a: int, @b: int): { let t: int = a a = b b = t }
+define function sw_d(@a: dict, @b: dict): { let t = a a = b b = t }
+define function sw_o(@a: object, @b: object): { let t = a a = b b = t }
+define class P: {
+   #public:
+      define function __construct__(v): { let self.v = v }
+   #private:
+   #protected:
+}
+define function main(): {
+   let s1: string = "l"
+   let s2: string = "r"
+   sw_s(@s1, @s2)
+   println(s1, s2)
+   let l1: list[int] = [1]
+   let l2: list[int] = [2, 3]
+   sw_l(@l1, @l2)
+   println(l1, l2)
+   let f1: float = 1.5
+   let f2: float = 2.5
+   sw_f(@f1, @f2)
+   println(f1, f2)
+   let b1: bool = true
+   let b2: bool = false
+   sw_b(@b1, @b2)
+   println(b1, b2)
+   let i1: int = 1
+   let i2: int = 2
+   sw_i(@i1, @i2)
+   println(i1, i2)
+   let d1: dict = {"a": 1}
+   let d2: dict = {"b": 2}
+   sw_d(@d1, @d2)
+   println(d1, d2)
+   let o1: object = P(1)
+   let o2: object = P(2)
+   sw_o(@o1, @o2)
+   println(o1.v, o2.v)
+   let l: list[int] = [5, 6]
+   sw_i(@l[0], @l[1])
+   println(l)
+   let p = P(7)
+   let q = P(8)
+   sw_i(@p.v, @q.v)
+   println(p.v, q.v)
+   let w = P("s")
+   try: {
+      sw_i(@w.v, @q.v)
+   } catch Error as e do: { println("E", e.message) }
+   let u = P(1.5)
+   let u2 = P(2.5)
+   sw_f(@u.v, @u2.v)
+   println(u.v, u2.v)
+}
