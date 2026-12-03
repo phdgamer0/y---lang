@@ -323,6 +323,11 @@ bool ints = lt == "long long" && rt == "long long";
 
 // operand of a dynamic helper: bool/double natives are boxed so overload resolution cannot truncate them
 std::string CppTranspiler::operand(Expr *e) {
+	if (e && e->type == ExprType::NUMBER && !g_usesPos) { // an int literal is a `long long` operand: the helpers' native overloads, no Value::Int call
+		auto n = static_cast<NumberExpr *>(e);
+		if (!n->isFloat && intLiteral(n))
+			return (n->raw.empty() ? std::to_string((long long)n->val) : n->raw) + "LL";
+	}
 	std::string code = transpileExpr(e);
 	std::string t = exprType(e, false);
 	return (t == "bool" || t == "double") ? "__y_val(" + code + ")" : code;
