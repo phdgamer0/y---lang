@@ -3,8 +3,7 @@
 define function main() -> None: {
    let a: set[int] = {5, 1, 9, 3, 100, 2}
    let b: set[int] = {3, 4, 100, 7, 1}
-   let el: list[int] = []
-   let e: set[int] = set(el)
+   let e: set[int] = a.difference(a)
    println(a.union(b))
    println(a.intersection(b))
    println(a.difference(b))

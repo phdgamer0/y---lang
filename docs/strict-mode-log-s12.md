@@ -72,7 +72,7 @@ RESULTS BELOW (filled in by the final runs).
 ## Bugs found
 * Old backend (not touched): a `#mode=strict` file on the old backend where an `@` reference expression is passed as a value: `let ref: list[int] = @original` with `swap_values(@x, @y)` (`example programs/references_and_copies.ymm` converted) fails to compile its C++ (`invalid initialization of non-const reference ... from an rvalue of type 'Value'`).
 * Old backend: `tests/transpile/last_field_ref_block.ymm` converted (typed `let r: int = 0` then `r = @b.v`) raises on the old backend `TypeError: Cannot change type of locked variable: it holds int(), got reference()`; the VM keeps `r` as a reference and prints `d 1` at the end.
-* The VM: `a | b`, `a & b`, `a ^ b` on sets differ from `a.union(b)` etc. (`{5, 1, 3, 9, 100, 2} | {3, 4, 100, 7, 1}` prints the elements of `a` only; `a ^ b` prints `false`; `a & b` prints `b`): repro `scratch` probe in this log; the emitter copies what `EvaluateConstBinary` does, which was measured in S9 only for constants. Not fixed (VM).
+* Not a bug, a surprise (measured, `scratch` probe `set_ops`): on two set variables the VM gives `a | b` = `a`, `a & b` = `b`, `a ^ b` = `false` (they act on the truthiness of the operands, as `or` / `and` / xor); `a + b` is the union and `a - b` the difference. `a.union(b)` etc. are the real set algebra. The emitter already did the same (S9/S10 tests); nothing changed.
 
 ## What I did NOT do / verify
 See the final report.
