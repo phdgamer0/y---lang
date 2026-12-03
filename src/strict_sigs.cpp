@@ -65,6 +65,15 @@ TypeP tSet(TypeP e) { return cont(TK::Set, {e}); }
 TypeP tVector(TypeP e) { return cont(TK::Vector, {e}); }
 TypeP tDict(TypeP k, TypeP v) { return cont(TK::Dict, {k, v}); }
 TypeP tTuple(const std::vector<TypeP> &e) { return cont(TK::Tuple, e); }
+// the value of a variadic parameter `*xs: T`: a tuple of any length, every element a T
+TypeP tVarTuple(TypeP e) {
+	if (e->k == TK::Invalid) return e;
+	SType t;
+	t.k = TK::Tuple;
+	t.args = {e};
+	t.flex = true;
+	return intern(t);
+}
 TypeP tClass(const std::string &n) {
 	SType t;
 	t.k = TK::Class;
@@ -168,7 +177,7 @@ std::string SType::str() const {
 	case TK::Set: return list("set[");
 	case TK::Vector: return list("vector[");
 	case TK::Dict: return list("dict[");
-	case TK::Tuple: return list("tuple[");
+	case TK::Tuple: return flex ? "tuple[" + args[0]->str() + ", ...]" : list("tuple[");
 	case TK::Class: return name;
 	case TK::ClassObj: return "class " + name;
 	case TK::Enum: return name;

@@ -1,0 +1,15 @@
+error[S0020 no-such-member]: a tuple[int, ...] has no method 'append'
+ --> bad_variadic_mutate.Y:3:6
+  |
+3 |   xs.append(99)
+  |      ^^^^^^ no such method
+
+error[S0017 type-mismatch]: cannot return from 'mut': found tuple[int, ...], expected list[int]
+ --> bad_variadic_mutate.Y:4:10
+  |
+4 |   return xs
+  |          ^^ tuple[int, ...]
+  = help: the only implicit conversion is int to float (and int to bigint)
+
+error: could not compile bad_variadic_mutate.Y (2 errors)
+rc=1
