@@ -1,0 +1,12 @@
+9000000000000000000
+error[E0017 TypeError]: Cannot change type of locked field 'Big.v': it holds int(), got bigint()
+ --> h13_static_overflow.Y:5:47  in grow()
+  |
+5 |       define function grow() -> None: { obj.v *= obj.v }
+  |                                               ^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at h13_static_overflow.Y:13:5
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

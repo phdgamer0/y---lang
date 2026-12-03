@@ -1,0 +1,15 @@
+#mode=strict
+define class Big: {
+   #public:
+      let obj.v: int = 3000000000
+      define function grow() -> None: { obj.v *= obj.v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Big()
+   b.grow()
+   println(Big.v)
+   b.grow()
+   println(Big.v)
+}

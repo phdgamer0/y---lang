@@ -1,0 +1,15 @@
+rect 6.0 42 6.0
+blob 0.0 42 0.0
+true false Rect(3.0x4.0) 2.0 3.0 1 0 true true
+0 10 ["RED", "GREEN", "BLUE"] [0, 1, 10] BLUE false 3
+2
+1
+2
+5
+caught negative 99
+negative
+open 1
+end 1
+close 1
+Program finished successfully in X seconds with code 0
+rc=0

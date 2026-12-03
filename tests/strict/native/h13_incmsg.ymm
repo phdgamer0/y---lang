@@ -1,0 +1,38 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   try: {
+      xs[7] += 1
+   } catch Error as e do: {
+      println("a", e.message)
+   }
+   try: {
+      xs[7]++
+   } catch Error as e do: {
+      println("b", e.message)
+   }
+   try: {
+      let z: int = xs[7]++
+      println(z)
+   } catch Error as e do: {
+      println("c", e.message)
+   }
+   try: {
+      println(xs[7])
+   } catch Error as e do: {
+      println("d", e.message)
+   }
+   try: {
+      let z: int = ++xs[7]
+      println(z)
+   } catch Error as e do: {
+      println("e", e.message)
+   }
+   try: {
+      xs[-9]--
+   } catch Error as e do: {
+      println("f", e.message)
+   }
+   xs[-1]++
+   println(xs)
+}

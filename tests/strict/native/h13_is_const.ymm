@@ -1,0 +1,27 @@
+#mode=strict
+let g1: int = 1
+let g2 := 2
+let const g3: int = 3
+let const g4 := 4
+define function f(p1: int, q1: list[int]) -> None: {
+   println("param", isConst(p1), isLocked(p1), isConst(q1), isLocked(q1))
+   let a1: int = 1
+   let b1 := 2
+   let const c1: int = 3
+   let const d1 := 4
+   let e1: list[int] = [1]
+   let h1 := [1]
+   println(isConst(a1), isLocked(a1), isConst(b1), isLocked(b1), isConst(c1), isLocked(c1), isConst(d1), isLocked(d1), isConst(e1), isLocked(e1), isConst(h1), isLocked(h1))
+   for i1 in range(1) do: { println("loop", isConst(i1), isLocked(i1)) }
+   for x1 in [1] do: { println("loopx", isConst(x1), isLocked(x1)) }
+   println("glob", isConst(g1), isLocked(g1), isConst(g2), isLocked(g2), isConst(g3), isLocked(g3), isConst(g4), isLocked(g4))
+   let r1: int = 5
+   r1 = 6
+   println(isLocked(r1), isConst(r1))
+   let s1 := "x"
+   let u1, v1 := 1, 2
+   println(isLocked(s1), isLocked(u1), isLocked(v1), isConst(u1))
+}
+define function main() -> None: {
+   f(1, [2])
+}

@@ -36,6 +36,18 @@ template <class T> using sp = std::shared_ptr<T>;
 template <class T, class... A> inline sp<T> mksp(A &&...a) { return std::make_shared<T>(std::forward<A>(a)...); }
 template <class T> using ESFT = std::enable_shared_from_this<T>;
 #endif
+// The reference-count policy changes the type of `sp`, so a program and the library must agree on YS_ATOMIC_RC. Each build defines ONE marker symbol (src/strict_rt.cpp) and
+// every translation unit that includes this header refers to the one its own policy needs: a mismatch is an undefined reference whose NAME says what is wrong
+// (the 48 reference errors about `ys::throw_obj(...)` that follow it are the same fault).
+#if defined(__GLIBCXX__) && !defined(YS_ATOMIC_RC)
+#define YS_RC_MARKER ys_rc_ERROR_program_built_WITHOUT_YS_ATOMIC_RC_but_libylang_core_built_WITH_it__build_both_the_same_way
+#else
+#define YS_RC_MARKER ys_rc_ERROR_program_built_WITH_YS_ATOMIC_RC_but_libylang_core_built_WITHOUT_it__build_both_the_same_way
+#endif
+} // namespace ys
+extern "C" const int YS_RC_MARKER;
+namespace ys {
+namespace detail { __attribute__((used)) static const int *const rc_marker_ref = &YS_RC_MARKER; }
 typedef long long i64;
 typedef unsigned char B8; // list[bool] element
 
@@ -310,6 +322,9 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+// `xs[i]++`: the VM's text for a bad index is "List index out of bounds"
+inline void inc_check(size_t n, i64 i, int line, int col) { if (i < 0) i += (i64)n; if ((uint64_t)i >= (uint64_t)n) raise("IndexError", "List index out of bounds", line, col); }
+inline void inc_check(size_t n, I i, int line, int col) { if (i.b) { big_free(i.b); raise("TypeError", "List indices must be integers", line, col); } inc_check(n, i.v, line, col); }
 // `f(*xs)`: the VM refuses more than 255 spread arguments
 template <class V> inline V &&spread_check(V &&v, int line, int col) {
 	if (__builtin_expect(v.size() > 255, 0)) raise("TooManyArgumentsError", "Too many arguments in a call with '*' / '**' (" + std::to_string(v.size()) + "; the limit is 255)", line, col);
@@ -339,6 +354,9 @@ template <class T> inline std::vector<T> list_mul(const std::vector<T> &v, I n) 
 }
 inline bool list_has_big(I x, const std::vector<i64> &v) { if (x.b) { big_free(x.b); return false; } return std::find(v.begin(), v.end(), x.v) != v.end(); }
 template <class T> inline std::vector<T> list_cat(const std::vector<T> &a, const std::vector<T> &b) { std::vector<T> r(a); r.insert(r.end(), b.begin(), b.end()); return r; }
+// `x is in (a, b, c)`: an element of the same type that is equal
+template <class T, class E> inline bool tup_eq(const T &x, const E &e) { if constexpr (std::is_same_v<T, E>) return x == e; else return false; }
+template <class T, class... E> inline bool tup_has(const T &x, const std::tuple<E...> &t) { bool r = false; std::apply([&](const auto &...e) { ((r = r || tup_eq(x, e)), ...); }, t); return r; }
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
 // `range(a, b, step)` bounds as the VM checks them
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
@@ -600,6 +618,8 @@ template <class T> inline std::string fmt_opt(const std::optional<T> &o) { retur
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
 // std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
 struct Obj;
+// a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
+template <class T> struct SSlot { bool has = false; T v{}; bool lit = true; }; // lit: a string that is still the program's constant (S13)
 struct Memo { std::unordered_map<const Obj *, sp<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
 struct Obj : ESFT<Obj> {
 	virtual ~Obj() {}

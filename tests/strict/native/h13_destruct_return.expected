@@ -1,0 +1,9 @@
+open 71
+close 71
+open 72
+close 72
+0 71 72
+k 1
+k 2
+Program finished successfully in X seconds with code 0
+rc=0

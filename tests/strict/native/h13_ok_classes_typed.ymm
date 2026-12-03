@@ -1,0 +1,101 @@
+#mode=strict
+~ classes: inheritance, super, access sections, static fields, enums, magic methods, errors, narrowing on locals
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+   #protected:
+   #private:
+}
+
+define class Shape: {
+   #public:
+      let self.name: str = "shape"
+      let obj.count: int = 0
+      let const obj.SIDES: int = 0
+      define function __construct__(name: str) -> object: {
+         self.name = name
+         obj.count += 1
+      }
+      define function area() -> float: { return 0.0 }
+      define function describe() -> str: { return f"{self.name} {self.area()} {self.secret()}" }
+   #protected:
+      define function secret() -> int: { return 42 }
+   #private:
+}
+
+define class Rect: inherits Shape: {
+   #public:
+      let self.w: float = 0.0
+      let self.h: float = 0.0
+      define function __construct__(w: float, h: float) -> object: {
+         super().__construct__("rect")
+         self.w = w
+         self.h = h
+      }
+      define function area() -> float: { return self.w * self.h }
+      define function bigger(o: Rect) -> bool: { return self.area() > o.area() }
+      define function __less__(o: Rect) -> bool: { return self.area() < o.area() }
+      define function __plus__(o: Rect) -> Rect: { return Rect(self.w + o.w, self.h + o.h) }
+      define function __at__(i: int) -> float: { return self.w if i === 0 else self.h }
+      define function __display__() -> str: { return f"Rect({self.w}x{self.h})" }
+   #protected:
+   #private:
+}
+
+define class Node: {
+   #public:
+      let self.value: int = 0
+      let self.next: Node | None = None
+      define function __construct__(value: int) -> object: { self.value = value }
+   #protected:
+   #private:
+}
+
+define class Resource: {
+   #public:
+      let self.id: int = 0
+      define function __construct__(id: int) -> object: { self.id = id  println("open", id) }
+      define function __destruct__() -> None: { println("close", self.id) }
+   #protected:
+   #private:
+}
+
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, code: int = 7) -> object: { super().__construct__(msg, code) }
+   #protected:
+   #private:
+}
+
+define function area_of(s: Shape) -> float: { return s.area() }
+
+define function risky(n: int) -> int: {
+   if n < 0: { throw AppError("negative", 99) }
+   return n
+}
+
+define function main() -> None: {
+   let r := Rect(2.0, 3.0)
+   let r2 := Rect(1.0, 1.0)
+   let shapes: list[Shape] = [r, Shape("blob")]
+   for s in shapes do: { println(s.describe(), area_of(s)) }
+   println(r.bigger(r2), r < r2, r + r2, r[0], r[1], Shape.count, Shape.SIDES, r is Rect, r is Shape)
+   println(Color.RED, Color.BLUE, Color.names(), Color.values(), Color.name(10), Color.has(3), Color.count())
+   let c: int = Color.GREEN
+   println(c + 1)
+
+   let head: Node | None = None
+   let n1 := Node(1)
+   head = n1
+   let walk: Node | None = head
+   if walk is not None: { println(walk.value) }
+   let first: Node | None = head
+   if first is None: { println("empty") } else: { println(first.value + 1) }
+
+   try: { println(risky(5)) println(risky(-1)) } catch AppError as e do: { println("caught", e.message, e.code) }
+   try: { risky(-2) } catch ValueError, AppError as e do: { println(e.message) }
+   let res := Resource(1)
+   println("end", res.id)
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   xs[2]++
+   println(xs)
+   xs[0]--
+   println(xs)
+   let r : int = xs[1]++
+   println(r, xs)
+   let s : int = ++xs[1]
+   println(s, xs)
+}

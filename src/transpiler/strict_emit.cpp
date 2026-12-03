@@ -245,7 +245,8 @@ struct Sink {
 	const char *kind = "ys::S_TYPED";
 	std::string name;
 	int line = 0, col = 0;
-	std::string args() const { return std::string(kind) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col); }
+	bool raw = false; // name is a C++ expression (const char *), not a text
+	std::string args() const { return std::string(kind) + ", " + (raw ? name : quote(name)) + ", " + std::to_string(line) + ", " + std::to_string(col); }
 };
 
 struct VarInfo {
@@ -280,6 +281,7 @@ struct CInfo {
 	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
 	CInfo *par = nullptr;
 	std::vector<LetStmt *> fields;
+	std::vector<LetStmt *> statics; // `let obj.f = literal` in the class body (S13)
 	std::vector<LetStmt *> cfields; // `let self.x` statements at the top of a constructor body: the field exists once the statement ran
 	std::vector<FuncStmt *> methods; // includes constructors
 	std::vector<FuncStmt *> ctors;
@@ -353,6 +355,9 @@ public:
 	}
 	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
+	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
+	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
+	std::vector<FinCtx> fins;
 	int tryDepth = 0;
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
@@ -698,6 +703,20 @@ public:
 				for (Stmt *m : *body) {
 					if (m->type == StmtType::LET) {
 						auto *l = static_cast<LetStmt *>(m);
+						if (l->name.compare(0, 4, "obj.") == 0) {
+							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
+							K sk0 = kindOf(l->sty);
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S)) unsup("static field of this type or without a type", l->line, l->col);
+							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
+							visit(l->value, [&](Expr *x) {
+								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
+								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;
+							});
+							if (!lit) unsup("static field initialised by a non-literal", l->line, l->col);
+							for (LetStmt *o : ci.statics) if (o->name == l->name) unsup("static field declared twice", l->line, l->col);
+							ci.statics.push_back(l);
+							continue;
+						}
 						if (l->name.compare(0, 5, "self.") != 0) unsup("static field " + l->name, l->line, l->col);
 						if (!l->value || !l->sty) unsup("field without a value or a type", l->line, l->col);
 						ci.fields.push_back(l);
@@ -771,6 +790,7 @@ public:
 		std::set<std::string> seen;
 		std::set<std::string> declared;
 		for (Stmt *st : f->body) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 4, "obj.") == 0) unsup("static field declared in a constructor", st->line, st->col);
 			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 5, "self.") == 0) {
 				auto *l = static_cast<LetStmt *>(st);
 				std::string n = l->name.substr(5);
@@ -789,6 +809,44 @@ public:
 				if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name.compare(0, 5, "self.") == 0) unsup("let self.x inside a nested block of a constructor", x->line, x->col);
 			}, [&](Expr *x) { if (x->type == ExprType::GET) seen.insert(static_cast<GetExpr *>(x)->name); });
 		}
+	}
+	// static fields: the nearest class (from ci up) that declares `let obj.name`
+	LetStmt *staticDecl(CInfo *ci, const std::string &name) {
+		for (CInfo *x = ci; x; x = x->par)
+			for (LetStmt *l : x->statics) if (l->name == "obj." + name) return l;
+		return nullptr;
+	}
+	std::vector<std::string> staticNames(CInfo *ci) { // every static field visible in ci (declared there or in an ancestor)
+		std::vector<std::string> r;
+		for (CInfo *x = ci; x; x = x->par)
+			for (LetStmt *l : x->statics) {
+				std::string n = l->name.substr(4);
+				if (std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
+			}
+		return r;
+	}
+	struct StaticRef { CInfo *cls = nullptr; LetStmt *decl = nullptr; int mode = 0; std::string name; }; // mode 0: `obj.f` in a method, 1: `Class.f`, 2: `instance.f`
+	bool staticRefOf(GetExpr *g, StaticRef &r) {
+		Expr *o = g->object;
+		if (!o->sty) return false;
+		if (o->type == ExprType::VAR && o->sty->k == TK::ClassObj) {
+			const std::string &vn = static_cast<VarExpr *>(o)->name;
+			if (!classes.count(o->sty->name)) return false;
+			if (vn == "obj") {
+				r.cls = &classes[o->sty->name];
+				r.mode = 0;
+			} else if (classes.count(vn)) {
+				r.cls = &classes[vn];
+				r.mode = 1;
+			} else return false;
+		} else if (const SType *ct = classOfType(o->sty)) {
+			if (!classes.count(ct->name)) return false;
+			r.cls = &classes[ct->name];
+			r.mode = 2;
+		} else return false;
+		r.decl = staticDecl(r.cls, g->name);
+		r.name = g->name;
+		return r.decl != nullptr;
 	}
 	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
@@ -859,6 +917,35 @@ public:
 				auto *c = static_cast<ClassStmt *>(st);
 				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(ms)->body);
+			}
+		}
+	}
+	// isConst(x) / isLocked(x) of a plain name (S13): answered at compile time when the name is bound exactly once in the whole program by a `let`, a parameter or a
+	// loop variable. Measured on the VM (docs/strict-mode-log-s13.md): isConst is `let const`; isLocked is `:=` (also with const) or a parameter; a loop variable is neither.
+	struct BindInfo { int n = 0; bool isConst = false, locked = false, odd = false; };
+	std::map<std::string, BindInfo> binds;
+	bool anyLambda = false;
+	void computeBinds(const std::vector<Stmt *> &program) {
+		auto add = [&](const std::string &nm, bool c, bool l, bool odd) { auto &b = binds[nm]; b.n++; b.isConst = c; b.locked = l; if (odd) b.odd = true; };
+		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); add(l->name, l->isConst, l->isLocked, false); }
+				else if (st->type == StmtType::MULTI_LET) { auto *m = static_cast<MultiLetStmt *>(st); for (size_t i = 0; i < m->names.size(); i++) add(m->names[i], i < m->isConsts.size() && m->isConsts[i], m->isLocked, false); }
+				else if (st->type == StmtType::FOR_EACH) { for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) add(v, false, false, false); }
+				else if (st->type == StmtType::TRY) { for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) add(c.binding, false, false, true); }
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) anyLambda = true;
+				if (x->type == ExprType::COMPREHENSION) anyLambda = true;
+			});
+		};
+		scan(program);
+		auto params = [&](FuncStmt *f) { for (auto &p : f->params) add(p.name, false, true, false); };
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) { params(static_cast<FuncStmt *>(st)); scan(static_cast<FuncStmt *>(st)->body); }
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) { params(static_cast<FuncStmt *>(ms)); scan(static_cast<FuncStmt *>(ms)->body); }
 			}
 		}
 	}
@@ -1019,6 +1106,7 @@ public:
 		computeKeepOpt(program);
 		computeRisky(program);
 		computeConsts(program);
+		computeBinds(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
@@ -1180,30 +1268,63 @@ public:
 			if (st->type == StmtType::LET || st->type == StmtType::MULTI_LET) {
 				if (st->type == StmtType::LET) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
 			}
-		FuncStmt *mainF = nullptr;
-		for (FuncStmt *f : funcs) if (f->name == "main") mainF = f;
-		if (!mainF || sites != 1) bad("not exactly one construction, in main", dt->line, dt->col);
+		// S13: the one construction may be a `let` anywhere in a plain function (a loop body, an `if`), if that function cannot run twice at the same time (no recursion) and there is no
+		// try / finally anywhere (the order of a finally block against the destruction of a local is not matched). One object alive at a time: the frame, block and unwinding orders
+		// of the VM (docs/strict-mode-log-s10.md) all give the same single event as the C++ scope end.
+		if (sites != 1) bad("not exactly one construction", dt->line, dt->col);
+		FuncStmt *siteF = nullptr;
 		LetStmt *site = nullptr;
-		for (Stmt *st : mainF->body)
-			if (st->type == StmtType::LET) {
+		for (FuncStmt *f : funcs)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::LET) return;
 				auto *l = static_cast<LetStmt *>(st);
-				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) site = l;
-			}
-		if (!site) bad("the construction is not a top-level `let` of main", dt->line, dt->col);
+				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) { site = l; siteF = f; }
+			}, [](Expr *) {});
+		if (!site) bad("the construction is not a `let` statement of a plain function", dt->line, dt->col);
+		bool anyFinally = false;
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::TRY && !static_cast<TryStmt *>(st)->finallyBlock.empty()) anyFinally = true; }, [](Expr *) {});
+		if (anyFinally) bad("a try with finally in a file with a destructor", dt->line, dt->col);
+		// the call graph, by name (every method of a name; every constructor for a class name; every magic method from everywhere): the function of the site must not reach itself
+		std::map<const FuncStmt *, std::set<const FuncStmt *>> edges;
+		std::vector<const FuncStmt *> magics;
+		for (FuncStmt *f : all) if (f->name.size() > 4 && f->name.compare(0, 2, "__") == 0 && f->name != "__construct__" && f->name != "__destruct__") magics.push_back(f);
+		for (FuncStmt *f : all) {
+			for (const FuncStmt *m : magics) edges[f].insert(m);
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				std::string n;
+				if (x->type == ExprType::CALL) n = static_cast<CallExpr *>(x)->name;
+				else if (x->type == ExprType::METHOD_CALL) n = static_cast<MethodCallExpr *>(x)->method;
+				else return;
+				bool cls = classes.count(n) > 0;
+				for (FuncStmt *g : all) if (g->name == n || (cls && g->name == "__construct__")) edges[f].insert(g);
+			});
+		}
+		std::set<const FuncStmt *> seen;
+		std::vector<const FuncStmt *> todo(edges[siteF].begin(), edges[siteF].end());
+		while (!todo.empty()) {
+			const FuncStmt *x = todo.back();
+			todo.pop_back();
+			if (!seen.insert(x).second) continue;
+			for (const FuncStmt *y : edges[x]) todo.push_back(y);
+		}
+		if (seen.count(siteF)) bad("the function that makes the object can run again while it is alive (recursion)", site->line, site->col);
 		std::set<Expr *> okv;
-		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+		visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
 			else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
 		});
-		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+		visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == site->name && !okv.count(x)) bad("the object is used as a value", x->line, x->col);
 		});
-		// a second variable of that name in main (a loop variable, a nested let) would hide the check above
+		// a second variable of that name (a loop variable, a nested let, a parameter) would hide the check above
 		int decl = 0;
-		visitStmts(mainF->body, [&](Stmt *st) {
+		visitStmts(siteF->body, [&](Stmt *st) {
 			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == site->name) decl++;
+			if (st->type == StmtType::MULTI_LET) for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == site->name) decl++;
 			if (st->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == site->name) decl++;
 		}, [](Expr *) {});
+		for (auto &p : siteF->params) if (p.name == site->name) decl++;
 		if (decl != 1) bad("the name of the object is declared twice", site->line, site->col);
 	}
 
@@ -1224,6 +1345,46 @@ public:
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
+		}
+		{ // static fields (S13): a slot of this class per visible field; a read walks up to the first class with a slot; `obj.f` goes through the run-time class
+			for (const std::string &n : staticNames(&ci)) {
+				LetStmt *dl = staticDecl(&ci, n), *own = nullptr;
+				for (LetStmt *l : ci.statics) if (l->name == "obj." + n) own = l;
+				K k = kindOf(dl->sty);
+				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
+				bool first = true;
+				if (ci.par) for (const std::string &pn : staticNames(ci.par)) if (pn == n) first = false;
+				std::string init;
+				if (own) {
+					push();
+					FnInfo initFi;
+					initFi.cls = &ci;
+					initFi.leaf = true;
+					cur = &initFi;
+					Sink sk0{"ys::S_FIELD", n, own->line, own->col};
+					init = convE(own->value, k, sk0, own->sty);
+					cur = nullptr;
+					pop();
+				}
+				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
+				fwd += "inline " + T + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
+				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
+				if (k == K::S) {
+					// `+=` on a string (probed: docs/strict-mode-log-s13.md): a slot's string starts as the program's constant (`lit`); the first `+=` makes a new string, the later ones append IN
+					// PLACE. A class with no slot of its own takes a copy of the result; when the owner's string is no longer the constant, the append changes the owner's string too.
+					const std::string cn = ci.name + "_" + n, pn = ci.par ? ci.par->name + "_" + n : "";
+					bool top = own || first;
+					fwd += "inline bool slit_" + cn + "() { return " + (top ? slot + ".lit" : slot + ".has ? " + slot + ".lit : slit_" + pn + "()") + "; }\n";
+					fwd += "inline void sinp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; } else sinp_" + pn + "(x);") + " }\n";
+					fwd += "inline void sapp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; return; } if (slit_" + pn + "()) " + slot + ".v = sget_" + pn + "() + x; else { sinp_" + pn + "(x); " + slot + ".v = sget_" + pn + "(); } " + slot + ".has = true; " + slot + ".lit = false;") + " }\n";
+					st += std::string("    ") + (first ? "virtual " : "") + "void ys_sapp_" + n + "(const std::string &x)" + (first ? "" : " override") + ";\n";
+					d += "void " + C + "::ys_sapp_" + n + "(const std::string &x) { sapp_" + cn + "(x); }\n";
+				}
+				st += std::string("    ") + (first ? "virtual " : "") + T + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
+				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sset_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
+				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
+				d += "void " + C + "::ys_sset_" + n + "(" + T + " v) { sset_" + ci.name + "_" + n + "(std::move(v)); }\n";
+			}
 		}
 		for (FuncStmt *f : ci.methods)
 			if (f->name == "__destruct__") st += "    ~" + C + "() { " + fns[f].cpp + "(); }\n"; // checkDestructors: the one matched shape
@@ -1788,6 +1949,7 @@ public:
 					out += I + dropOf(call) + ";\n";
 					return;
 				}
+				out += incCheck(inc, I);
 				assign(incToAssign(inc), out, d);
 				return;
 			}
@@ -1811,7 +1973,10 @@ public:
 		case StmtType::MULTI_ASSIGN: multiAssign(static_cast<MultiAssignStmt *>(s), out, d); return;
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
-			if (!r->value) { out += I + "return;\n"; return; }
+			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
+			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
+				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
+			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
 		Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
 		if (isCellKind(cur->ret)) {
@@ -1824,7 +1989,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
-		else out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
+		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		tupSinkExpr = nullptr;
 			return;
 		}
@@ -1867,18 +2032,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::FOR: forStmt(static_cast<ForStmt *>(s), out, d); return;
 		case StmtType::FOR_EACH: forEach(static_cast<ForEachStmt *>(s), out, d); return;
-		case StmtType::BREAK: out += I + "break;\n"; return;
-		case StmtType::CONTINUE: {
-			size_t j = loops.size();
-			while (j > 0 && loops[j - 1].isSwitch) j--;
-			if (j == 0) unsup("continue outside a loop", s->line, s->col);
-			if (j == loops.size()) out += I + "continue;\n";
-			else { // `continue` in a switch continues the enclosing loop: jump to the end of its body
-				if (loops[j - 1].label.empty()) loops[j - 1].label = "cont_" + std::to_string(++uniq);
-				out += I + "goto " + loops[j - 1].label + ";\n";
-			}
-			return;
-		}
+		case StmtType::BREAK: emitJump('b', I, out, "", s->line, s->col); return;
+		case StmtType::CONTINUE: emitJump('c', I, out, "", s->line, s->col); return;
 		case StmtType::SWITCH: switchStmt(static_cast<SwitchStmt *>(s), out, d); return;
 		case StmtType::SKIP: {
 			auto *sk = static_cast<SkipStmt *>(s);
@@ -1919,30 +2074,58 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return r;
 	}
 
+	// a return (kind 'r', value expression rv or "" for none), break ('b') or continue ('c'): through the finally blocks it leaves, innermost first
+	void emitJump(char kind, const std::string &I, std::string &out, const std::string &rv, int line, int col) {
+		size_t t = 0, j = loops.size();
+		if (kind == 'b') t = loops.empty() ? 0 : loops.size() - 1;
+		if (kind == 'c') {
+			while (j > 0 && loops[j - 1].isSwitch) j--;
+			if (j == 0) unsup("continue outside a loop", line, col);
+			t = j - 1;
+		}
+		for (size_t m = fins.size(); m-- > 0;) {
+			FinCtx &f = fins[m];
+			if (kind != 'r' && t >= f.depth) continue; // the target loop is inside this try
+			if (kind == 'r') { f.ret = true; out += I + (rv.empty() ? "" : "_rv" + f.id + " = " + rv + "; ") + "_j" + f.id + " = 1; goto _fin" + f.id + ";\n"; }
+			else if (kind == 'b') { f.brk = true; out += I + "_j" + f.id + " = 2; goto _fin" + f.id + ";\n"; }
+			else { f.cnt = true; out += I + "_j" + f.id + " = 3; goto _fin" + f.id + ";\n"; }
+			return;
+		}
+		if (kind == 'r') out += I + (rv.empty() ? "return;\n" : "return " + rv + ";\n");
+		else if (kind == 'b') out += I + "break;\n";
+		else if (j == loops.size()) out += I + "continue;\n";
+		else { // `continue` in a switch continues the enclosing loop: jump to the end of its body
+			if (loops[j - 1].label.empty()) loops[j - 1].label = "cont_" + std::to_string(++uniq);
+			out += I + "goto " + loops[j - 1].label + ";\n";
+		}
+	}
+
 	void tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
-		if (fin) {
-			bool j = hasJump(t->tryBlock) || hasJump(t->elseBlock);
-			for (auto &c : t->catches) j = j || hasJump(c.body);
-			if (j) unsup("return/break/continue inside try with finally", t->line, t->col);
-		}
+		if (fin && hasJump(t->finallyBlock)) unsup("return/break/continue inside a finally block", t->line, t->col);
 		std::string finBody;
 		if (fin) {
 			push();
 			block(t->finallyBlock, finBody, d + 2);
 			pop();
 		}
-		out += I + "{\n";
 		const std::string okv = "_ok" + std::to_string(++uniq); // `else` runs only when the try block finished without an error
-		if (!t->elseBlock.empty()) out += I + "    bool " + okv + " = false;\n";
-		if (fin) out += I + "    try {\n";
-		out += I + "    try {\n";
-		scoped(t->tryBlock, out, d + 2);
-		if (!t->elseBlock.empty()) out += I + "        " + okv + " = true;\n";
-		out += I + "    }";
+		std::string pre, o;
+		if (fin) {
+			FinCtx fc;
+			fc.id = std::to_string(++uniq);
+			fc.depth = loops.size();
+			fins.push_back(fc);
+		}
+		if (!t->elseBlock.empty()) pre += I + "    bool " + okv + " = false;\n";
+		if (fin) o += I + "    try {\n";
+		o += I + "    try {\n";
+		scoped(t->tryBlock, o, d + 2);
+		if (!t->elseBlock.empty()) o += I + "        " + okv + " = true;\n";
+		o += I + "    }";
 		if (!t->catches.empty()) {
-			out += " catch (ys::Error &_e) {\n";
+			o += " catch (ys::Error &_e) {\n";
 			bool first = true;
 			for (auto &c : t->catches) {
 				std::string cond;
@@ -1951,40 +2134,52 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					cond += (cond.empty() ? "" : " || ") + std::string("_e.is(") + quote(n) + ")";
 				}
 				if (cond.empty()) cond = "true";
-				out += I + "        " + (first ? "if" : "else if") + " (" + cond + ") {\n";
+				o += I + "        " + (first ? "if" : "else if") + " (" + cond + ") {\n";
 				first = false;
 				push();
 				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
 					// the bound value is the thrown instance itself
 					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
-					out += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
+					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
 				} else if (!c.binding.empty()) {
 					VarInfo v;
 					v.cpp = "v_" + c.binding;
 					v.k = K::X;
 					scopes.back()[c.binding] = v;
 					errVars.insert(c.binding);
-					out += I + "            ys::Error " + v.cpp + " = _e;\n";
+					o += I + "            ys::Error " + v.cpp + " = _e;\n";
 				}
-				block(c.body, out, d + 3);
+				block(c.body, o, d + 3);
 				errVars.erase(c.binding);
 				pop();
-				out += I + "        }\n";
+				o += I + "        }\n";
 			}
-			out += I + "        else throw;\n";
-			out += I + "    }\n";
+			o += I + "        else throw;\n";
+			o += I + "    }\n";
 		} else
-			out += " catch (ys::Error &) { throw; }\n";
+			o += " catch (ys::Error &) { throw; }\n";
 		if (!t->elseBlock.empty()) {
-			out += I + "    if (" + okv + ") {\n";
-			scoped(t->elseBlock, out, d + 2);
-			out += I + "    }\n";
+			o += I + "    if (" + okv + ") {\n";
+			scoped(t->elseBlock, o, d + 2);
+			o += I + "    }\n";
 		}
+		std::string post;
 		if (fin) {
-			out += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
-			out += I + "    {\n" + finBody + I + "    }\n";
+			FinCtx fc = fins.back();
+			fins.pop_back();
+			const std::string &id = fc.id;
+			if (fc.ret || fc.brk || fc.cnt) {
+				pre += I + "    int _j" + id + " = 0;\n";
+				if (fc.ret && cur->ret != K::N) pre += I + "    " + cppK(cur->ret, cur->retTy) + " _rv" + id + "{};\n";
+				o += I + "    _fin" + id + ": ;\n";
+			}
+			o += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
+			o += I + "    {\n" + finBody + I + "    }\n";
+			if (fc.ret) { post += I + "    if (_j" + id + " == 1) {\n"; emitJump('r', I + "        ", post, cur->ret == K::N ? "" : "std::move(_rv" + id + ")", t->line, t->col); post += I + "    }\n"; }
+			if (fc.brk) { post += I + "    if (_j" + id + " == 2) {\n"; emitJump('b', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
+			if (fc.cnt) { post += I + "    if (_j" + id + " == 3) {\n"; emitJump('c', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
 		}
-		out += I + "}\n";
+		out += I + "{\n" + pre + o + post + I + "}\n";
 	}
 	std::set<std::string> errVars;
 	bool isBuiltinErr(const std::string &n) {
@@ -2028,6 +2223,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 
 	// `i++` / `i--` as a statement: the same as `i += 1`
+	// `xs[i]++` raises "List index out of bounds" (the VM's own text for ++, a store says "out of range"): a check of the index first. The index is evaluated twice, so it must be pure.
+	std::string incCheck(IncDecExpr *inc, const std::string &I) {
+		if (inc->expr->type != ExprType::INDEX) return "";
+		auto *ix = static_cast<IndexExpr *>(inc->expr);
+		if (!ix->base->sty || kindOf(ix->base->sty) != K::LI) return "";
+		bool pure = true;
+		visit(ix, [&](Expr *x) {
+			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS) pure = false; }
+			else if (!(x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::INDEX)) pure = false;
+		});
+		if (!pure) unsup("++/-- on a list element whose index has side effects", inc->line, inc->col);
+		Em b = ex(ix->base), i = ex(ix->index);
+		if (i.k != K::I) unsup("++/-- index of this type", inc->line, inc->col);
+		return I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
+	}
 	AssignStmt *incToAssign(IncDecExpr *inc) {
 		if (kindOf(inc->expr->sty) != K::I) unsup("++ on this type", inc->line, inc->col);
 		auto *one = new NumberExpr(1, false, "1");
@@ -2113,6 +2323,30 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		if (tg->type == ExprType::GET) {
 			auto *g = static_cast<GetExpr *>(tg);
+			StaticRef sr;
+			if (staticRefOf(g, sr)) {
+				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
+				if (sr.mode == 2) unsup("assignment to a static field through an instance", a->line, a->col);
+				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
+				if (sr.mode == 0 && (!cur || !cur->cls)) unsup("obj.field outside a method", a->line, a->col);
+				K fk = kindOf(sr.decl->sty);
+				if (fk != kindOf(tg->sty)) unsup("static field assigned at another type", a->line, a->col);
+				std::string rd = sr.mode == 0 ? "this->ys_sget_" + g->name + "()" : "sget_" + sr.cls->name + "_" + g->name + "()";
+				std::string wr = sr.mode == 0 ? "this->ys_sset_" + g->name : "sset_" + sr.cls->name + "_" + g->name;
+				// the VM names the class that is written: the run-time class for `obj`, the named class for `Class.f`
+				Sink sk{"ys::S_FIELD", sr.mode == 0 ? "(std::string(this->ys_cname()) + " + quote("." + g->name) + ").c_str()" : sr.cls->name + "." + g->name, a->line, a->col};
+				sk.raw = sr.mode == 0;
+				if (a->op == TokenType::ASSIGN && fk == K::S && a->value->type != ExprType::STRING) unsup("assignment of a non-literal string to a static field (is it the program's constant or a new string?)", a->line, a->col);
+				if (a->op == TokenType::ASSIGN) out += I + wr + "(" + convE(a->value, fk, sk, tg->sty) + ");\n";
+				else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + (sr.mode == 0 ? "this->ys_sapp_" + g->name : "sapp_" + sr.cls->name + "_" + g->name) + "(" + fmtAny(ex(a->value), a->line, a->col) + ");\n";
+				else if (fk == K::S) unsup("compound assignment other than += on a static string field", a->line, a->col);
+				else {
+					Em cur2{rd, fk, false, tg->sty};
+					Em res = compound(a, cur2);
+					out += I + wr + "(" + conv(res, fk, sk, a->line, a->col) + ");\n";
+				}
+				return;
+			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
@@ -2738,6 +2972,25 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		s += rev;
 		return Em{s + " " + r + "; })", K::D, false, e->sty};
 	}
+	case ExprType::INC_DEC: { // `x++` / `++xs[i]` as a value (S13): the old / the new value of an int variable or list element; the target is read twice, so it must be pure
+		auto *inc = static_cast<IncDecExpr *>(e);
+		Expr *t = inc->expr;
+		if (!t->sty || kindOf(t->sty) != K::I || bigT(t->sty) || !(t->type == ExprType::VAR || t->type == ExprType::INDEX)) unsup("++/-- as a value on this target", e->line, e->col);
+		bool pure = true;
+		visit(t, [&](Expr *x) {
+			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS) pure = false; }
+			else if (!(x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::INDEX)) pure = false;
+		});
+		if (!pure) unsup("++/-- as a value on a target with side effects", e->line, e->col);
+		Em rd = ex(t);
+		if (rd.k != K::I || rd.big) unsup("++/-- as a value on this target", e->line, e->col);
+		std::string st, o = tmp();
+		st += incCheck(inc, "");
+		assign(incToAssign(inc), st, 0);
+		if (inc->isPrefix) return Em{"({ " + st + " long long " + o + " = " + rd.c + "; " + o + "; })", K::I, false, t->sty};
+		// the store runs first so a bad index raises the store's error text (the VM's ++ says "out of bounds", a plain read "out of range"); the old value is the new one -/+ 1
+		return Em{"({ " + st + " long long " + o + " = " + rd.c + (inc->isIncrement ? " - 1" : " + 1") + "; " + o + "; })", K::I, false, t->sty};
+	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
 		if (g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) {
@@ -2772,6 +3025,19 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x->name) + ")";
 				}
 				return Em{"std::vector<std::shared_ptr<std::string>>{" + r + "}", K::G, false, e->sty};
+			}
+			{
+				StaticRef sr;
+				if (staticRefOf(g, sr)) {
+					K fk = kindOf(e->sty);
+					if (fk != kindOf(sr.decl->sty)) unsup("static field read at another type", e->line, e->col);
+					if (sr.mode == 0) {
+						if (!cur || !cur->cls) unsup("obj.field outside a method", e->line, e->col);
+						return Em{"this->ys_sget_" + g->name + "()", fk, false, e->sty};
+					}
+					if (sr.mode == 1) return Em{"sget_" + sr.cls->name + "_" + g->name + "()", fk, false, e->sty};
+					return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_sget_" + g->name + "()", fk, false, e->sty};
+				}
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
@@ -3163,6 +3429,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}), K::B};
 	}
 	if ((L.k == K::T || R.k == K::T) && (op == TokenType::IS_IN || op == TokenType::IS_NOT_IN)) {
+		if (R.k == K::T && L.k != K::T && R.ty && (L.k == K::I || L.k == K::F || L.k == K::S || L.k == K::B) && !L.big) { // `x is in (a, b, c)`: an element of the same type with an equal value (probed: 2.0 is not in (1, 2), true is not in (1, 2))
+			for (TypeP a : R.ty->args) if (bigT(a) || !(kindOf(a) == K::I || kindOf(a) == K::F || kindOf(a) == K::S || kindOf(a) == K::B)) unsup("`is in` with a tuple of these element types", line, col);
+			std::string r = R.ty->args.empty() ? seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "((void)(" + a + "), (void)(" + b + "), false)"; })
+				: seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "ys::tup_has(" + a + ", " + b + ")"; });
+			return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
+		}
 		if (!(R.k == K::G && L.k == K::T && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0]))) unsup("`is in` with a tuple on these types", line, col);
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "ys::dhas(" + a + ", " + b + ")"; });
 		return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
@@ -3517,6 +3789,58 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
 		out += I + "        " + cppT(want) + " " + vi.cpp + " = " + cc + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (f->collections.size() >= 2) {
+		// `for a, b in xs, ys`: by index; the lengths of all collections are tested at EVERY step, so a body that changes one of them changes the count
+		// of rounds (probed: docs/strict-mode-log-s13.md). Lists of scalars / strings / objects and strings; a list the body reassigns is refused.
+		if (f->loopVars.size() != f->collections.size() || f->varStys.size() != f->loopVars.size()) unsup("for over several collections with another number of variables", f->line, f->col);
+		for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) unsup("for with a reference variable", f->line, f->col);
+		if (compBodies.count(f)) unsup("comprehension over several collections", f->line, f->col);
+		std::string ii = tmp();
+		out += I + "{\n";
+		std::vector<std::string> refs, elems;
+		std::vector<K> ks;
+		std::string cond;
+		std::vector<TypeP> ets;
+		for (size_t i = 0; i < f->collections.size(); i++) {
+			Expr *col = f->collections[i];
+			Em c = ex(col);
+			bool plainVar = col->type == ExprType::VAR;
+			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+			if (c.k == K::S) {
+				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
+				plainVar = false;
+			} else if (!(c.k == K::LI || c.k == K::LF || c.k == K::LB || c.k == K::LO || (c.k == K::G && !bigT(c.ty->args[0])))) unsup("for over several collections of this type", f->line, f->col);
+			std::string ref = c.c;
+			if (!plainVar) {
+				ref = tmp();
+				out += I + "    " + (c.k == K::S ? std::string("const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
+			}
+			refs.push_back(ref);
+			ks.push_back(c.k);
+			ets.push_back(c.k == K::G ? c.ty->args[0] : nullptr);
+			cond += (i ? " && " : "") + ii + " < " + ref + ".size()";
+		}
+		out += I + "    for (size_t " + ii + " = 0; " + cond + "; ++" + ii + ") {\n";
+		push();
+		for (size_t i = 0; i < f->loopVars.size(); i++) {
+			K vk = kindOf(f->varStys[i]);
+			const std::string ref = refs[i], at = ref + "[" + ii + "]";
+			K want = ks[i] == K::S ? K::S : ks[i] == K::LO ? K::O : ks[i] == K::G ? kindOf(ets[i]) : elemOf(ks[i]);
+			if (vk != want) unsup("list loop variable type", f->line, f->col);
+			VarInfo &vi = declare(f->loopVars[i], vk, false, f->line, f->col, ks[i] == K::G ? ets[i] : ks[i] == K::LO ? f->varStys[i] : nullptr);
+			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+			if (ks[i] == K::S) out += I + "        std::string " + vi.cpp + "(1, " + at + ");\n";
+			else if (ks[i] == K::G) out += I + "        " + cppT(ets[i]) + " " + vi.cpp + " = ys::dr(" + at + ");\n";
+			else if (ks[i] == K::LO) out += I + "        " + cppT(f->varStys[i]) + " " + vi.cpp + " = " + at + ";\n";
+			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
+		}
+		loops.push_back({});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
@@ -4017,6 +4341,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	FnInfo *savedCur = cur;
 	size_t savedLo = hideLo, savedHi = hideHi;
 	auto savedLoops = loops;
+	auto savedFins = fins;
 	auto savedRef = refNames;
 	auto savedErr = errVars;
 	int savedZero = zeroSign, savedTry = tryDepth;
@@ -4025,6 +4350,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	hideLo = 1;
 	hideHi = scopes.size();
 	loops.clear();
+	fins.clear();
 	errVars.clear();
 	refNames.clear();
 	guard = Guard();
@@ -4083,6 +4409,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	hideLo = savedLo;
 	hideHi = savedHi;
 	loops = savedLoops;
+	fins = savedFins;
 	refNames = savedRef;
 	errVars = savedErr;
 	zeroSign = savedZero;
@@ -4186,6 +4513,12 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
+		}
+		if ((n == "isConst" || n == "isLocked") && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) {
+			const std::string &vn = static_cast<VarExpr *>(c->args[0])->name;
+			auto it = binds.find(vn);
+			if (anyLambda || it == binds.end() || it->second.n != 1 || it->second.odd) unsup(n + " of a name that is not bound exactly once by a let, a parameter or a loop variable", c->line, c->col);
+			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
 		}
 		static const std::set<std::string> banned = {"input", "exit", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);

@@ -1,0 +1,9 @@
+param false true false true
+false false false true true false true true false false false true
+loop false false
+loopx false false
+glob false false false true true false true true
+false false
+true true true false
+Program finished successfully in X seconds with code 0
+rc=0

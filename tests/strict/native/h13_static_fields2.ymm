@@ -1,0 +1,47 @@
+#mode=strict
+define class Counter: {
+   #public:
+      let obj.total: int = 0
+      let obj.ratio: float = 0.5
+      let obj.label: str = "c"
+      let obj.on: bool = false
+      let const obj.LIMIT: int = 3
+      let self.id: int = 0
+      define function __construct__() -> object: {
+         obj.total += 1
+         self.id = obj.total
+         obj.label += "+"
+         obj.ratio *= 2.0
+         obj.on = !obj.on
+      }
+      define function info() -> str: { return f"{self.id} {obj.total} {obj.label} {obj.ratio} {obj.on} {obj.LIMIT}" }
+      define function over() -> bool: { return obj.total > obj.LIMIT }
+   #protected:
+   #private:
+}
+define class Special: inherits Counter: {
+   #public:
+      let obj.label: str = "sp"
+      define function describe() -> str: { return self.info() + " " + obj.label }
+   #protected:
+   #private:
+}
+define function total_of(c: Counter) -> int: { return c.total }
+define function main() -> None: {
+   println(Counter.total, Counter.ratio, Counter.label, Counter.on, Counter.LIMIT, Special.label)
+   let xs: list[Counter] = []
+   for i in range(4) do: {
+      xs.append(Counter())
+   }
+   for x in xs do: { println(x.info(), x.over()) }
+   let s := Special()
+   let t := Special()
+   println(s.describe(), t.describe())
+   println(Counter.total, Special.total, Counter.label, Special.label, Counter.ratio, Special.ratio)
+   Special.total = 100
+   Counter.label = "L"
+   let u := Special()
+   println(u.describe(), total_of(xs[0]), total_of(u), Counter.total, Special.total)
+   Counter.ratio += 0.25
+   println(Counter.ratio, Special.ratio, s.ratio, xs[1].ratio)
+}

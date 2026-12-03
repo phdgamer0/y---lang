@@ -1,0 +1,11 @@
+open 90
+w 90
+close 90
+open 91
+close 91
+open 92
+w 92
+close 92
+done
+Program finished successfully in X seconds with code 0
+rc=0

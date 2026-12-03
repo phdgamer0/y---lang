@@ -1,0 +1,18 @@
+[1, 2, 4]
+[0, 2, 4]
+2 [0, 3, 4]
+4 [0, 4, 4]
+0 2 2 0 0
+4 [1, 4, 3]
+caught Cannot put bigint() into list()[int()]
+[9223372036854775807]
+caught List index out of bounds
+error[E0031 IndexError]: List index out of bounds
+  --> h13_inc_value.Y:36:22  in main()
+   |
+36 |    let w: int = xs[n]++
+   |                      ^^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

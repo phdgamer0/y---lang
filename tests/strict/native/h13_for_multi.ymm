@@ -1,0 +1,60 @@
+#mode=strict
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define function pair_sum(xs: list[int], ys: list[int]) -> int: {
+   let t: int = 0
+   for a, b in xs, ys do: { t += a * b }
+   return t
+}
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   let ys: list[str] = ["a", "b", "c", "d"]
+   let n: int = 0
+   for a, b in xs, ys do: {
+      println(a, b)
+      n += 1
+      if n < 3: { xs.append(10 + n) }
+   }
+   println(xs, ys, n)
+   let zs: list[int] = [1, 2, 3, 4, 5]
+   for a, b in zs, "xyz" do: {
+      println(a, b)
+      if a === 1: {
+         zs.pop()
+         zs.pop()
+         zs.pop()
+      }
+   }
+   println(zs)
+   for a, b in zs, zs do: {
+      println(a, b)
+      if length(zs) < 6: { zs.append(length(zs)) }
+   }
+   let none: list[int] = []
+   for a, b in none, [1] do: { println("never") }
+   for a, b, c in [1, 2], [3, 4], [5] do: { println(a, b, c) }
+   let p: list[float] = [1.5, 2.5]
+   let q: list[bool] = [true, false, true]
+   for a, b in p, q do: { println(a, b) }
+   let pts: list[Pt] = [Pt(1), Pt(2)]
+   for pt, k in pts, [10, 20, 30] do: {
+      pt.x += k
+      println(pt.x, k)
+   }
+   println(pts[0].x, pts[1].x)
+   println(pair_sum([1, 2, 3], [4, 5, 6, 7]))
+   let words: list[list[int]] = [[1], [2, 3]]
+   for w, name in words, ["one", "two"] do: { println(name, w) }
+   for i, ch in [0, 1, 2], "hey" do: { println(i, ch) }
+   let big: list[int] = [9, 8, 7, 6]
+   for a, b in big, big do: {
+      if a === 8: { continue }
+      if a === 6: { break }
+      println(a + b)
+   }
+}

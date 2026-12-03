@@ -1,0 +1,50 @@
+warning[W0001 unused-variable]: 'x' is never read
+  --> h13_try_finally_jumps.Y:56:26
+   |
+56 |    } catch ValueError as x do: {
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_x`
+56 ~    } catch ValueError as _x do: {
+
+warning: h13_try_finally_jumps.Y (1 warning)
+fin a 100
+2
+body 0
+fin 0
+fin 1
+body 2
+fin 2
+fin 3
+after
+inner fin
+outer fin
+zero
+inner fin
+caught boom
+outer fin
+caught
+d fin 1
+d fin 2
+d fin 3
+3
+e body
+e fin
+7
+g 0 0
+g fin 0 0
+g fin 0 1
+g2 0
+g2 fin 0
+g 1 0
+g fin 1 0
+g fin 1 1
+g2 fin 1
+g 2 0
+g fin 2 0
+g fin 2 1
+g2 2
+g2 fin 2
+0
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1575,6 +1575,223 @@ class GM:
         return "\n".join(out) + "\n"
 
 
+class GX:
+    """stage S13: static fields (obj / Class reads and writes through a class chain), return / break / continue inside try with finally, `for a, b in xs, ys`,
+    `x++` as a value, `is in` over a tuple"""
+    def __init__(self, rng):
+        self.r = rng
+
+    def statics(self, out):
+        r = self.r
+        depth = r.randint(1, 3)
+        names = []
+        for k in range(r.randint(1, 3)):
+            t = r.choice(["int", "int", "float", "str"])
+            names.append((f"f{k}", t))
+        classes = [f"K{i}" for i in range(depth)]
+        lit = {"int": lambda: str(r.choice([0, 1, 5, 100, -3])), "float": lambda: r.choice(["0.5", "1.0", "2.25"]), "str": lambda: '"%s"' % r.choice(["a", "b", "xy"])}
+        step = {"int": lambda: r.choice(["+= 1", "+= 10", "*= 2", "-= 3"]), "float": lambda: r.choice(["+= 0.5", "*= 2.0"]), "str": lambda: r.choice(['+= "!"', '+= "?"'])}
+        for i, c in enumerate(classes):
+            out.append(f"define class {c}: inherits {classes[i - 1]}: {{" if i else f"define class {c}: {{")
+            out.append("   #public:")
+            for n, t in names:
+                if i == 0 or r.random() < 0.3:
+                    out.append(f"      let obj.{n}: {t} = {lit[t]()}")
+            out.append("      let self.id: int = 0" if i == 0 else "")
+            if i == 0:
+                out.append("      define function __construct__() -> object: {")
+            else:
+                out.append("      define function __construct__() -> object: {")
+                out.append("         super().__construct__()")
+            for n, t in names:
+                if r.random() < 0.6:
+                    out.append(f"         obj.{n} {step[t]()}")
+            out.append("      }")
+            for n, t in names:
+                out.append(f"      define function get_{n}{i}() -> {t}: {{ return obj.{n} }}")
+                out.append(f"      define function set_{n}{i}() -> None: {{ obj.{n} {step[t]()} }}")
+            out.append("   #protected:")
+            out.append("   #private:")
+            out.append("}")
+        out.append("define function main() -> None: {")
+        objs = []
+        for k in range(r.randint(3, 8)):
+            a = r.randint(0, 5)
+            c = r.choice(classes)
+            op = r.random()
+            if op < 0.4:
+                out.append(f"   let o{k} := {c}()")
+                objs.append((f"o{k}", c))
+            elif op < 0.6 and objs:
+                o, oc = r.choice(objs)
+                n, t = r.choice(names)
+                ci = classes.index(oc)
+                out.append(f"   {o}.set_{n}{ci}()")
+            elif op < 0.8:
+                n, t = r.choice(names)
+                cc = r.choice(classes)
+                out.append(f"   {cc}.{n} {step[t]()}")
+            if r.random() < 0.15:
+                n, t = r.choice(names)
+                cc = r.choice(classes)
+                out.append(f"   {cc}.{n} = {lit[t]()}")
+            if r.random() < 0.15:
+                n, t = r.choice(names)
+                cc = r.choice(classes)
+                out.append(f"   let al{k} := {cc}.{n}")
+                out.append(f"   al{k} {step[t]()}")
+                out.append(f"   println(al{k}, {cc}.{n})")
+            if objs and r.random() < 0.5:
+                o, oc = r.choice(objs)
+                n, t = r.choice(names)
+                out.append(f"   println({o}.get_{n}{classes.index(oc)}(), {o}.{n})")
+            out.append("   println(" + ", ".join(f"{cc}.{n}" for cc in classes for n, t in names[:2]) + ")")
+        out.append("}")
+
+    def tryfin(self, out):
+        r = self.r
+        out.append("define function work(n: int) -> int: {")
+        out.append("   let acc: int = 0")
+        out.append(f"   for i in range({r.randint(3, 6)}) do: {{")
+        out.append("      acc += 1")
+        def jump(ind, loop=True):
+            ch = r.choice(["return acc + i", "break", "continue", "return -i"] if loop else ["return acc"])
+            return ind + ch
+        def inner(ind, d):
+            lines = []
+            lines.append(f"{ind}if i === {r.randint(0, 4)}: {{")
+            lines.append(jump(ind + "   "))
+            lines.append(f"{ind}}}")
+            lines.append(f'{ind}println("body", i, acc)')
+            if d > 0 and r.random() < 0.6:
+                lines.append(f"{ind}try: {{")
+                lines += inner(ind + "   ", d - 1)
+                lines.append(f"{ind}}} finally do: {{")
+                lines.append(f'{ind}   println("inner fin", i)')
+                lines.append(f"{ind}   acc += 10")
+                lines.append(f"{ind}}}")
+            if r.random() < 0.3:
+                lines.append(f"{ind}if n === {r.randint(0, 3)}: {{ throw ValueError, \"boom\" }}")
+            return lines
+        out.append("      try: {")
+        out += inner("         ", 1)
+        if r.random() < 0.5:
+            out.append("      } catch ValueError as e do: {")
+            out.append('         println("caught", e.message)')
+            if r.random() < 0.5:
+                out.append("         continue")
+        out.append("      } finally do: {")
+        out.append('         println("fin", i)')
+        out.append("         acc += 100")
+        out.append("      }")
+        out.append("   }")
+        out.append("   return acc")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   for n in range(4) do: { println(work(n)) }")
+        out.append("}")
+
+    def multi(self, out):
+        r = self.r
+        out.append("define function main() -> None: {")
+        for k in range(r.randint(2, 4)):
+            ta = r.choice(["int", "float", "str", "bool"])
+            tb = r.choice(["int", "float", "str", "bool"])
+            def lst(t):
+                lit = {"int": lambda: str(r.randint(-5, 50)), "float": lambda: r.choice(["0.5", "1.5", "2.0"]), "str": lambda: '"%s"' % r.choice(["a", "bb", "c"]), "bool": lambda: r.choice(["true", "false"])}[t]
+                return "[" + ", ".join(lit() for _ in range(r.randint(0, 5))) + "]"
+            out.append(f"   let a{k}: list[{ta}] = {lst(ta)}")
+            out.append(f"   let b{k}: list[{tb}] = {lst(tb)}")
+            out.append(f"   let n{k}: int = 0")
+            out.append(f"   for x, y in a{k}, b{k} do: {{")
+            out.append(f"      n{k} += 1")
+            out.append(f"      println(x, y, n{k})")
+            m = r.choice(["none", "app", "pop", "same"])
+            if m == "app" and ta == "int":
+                out.append(f"      if n{k} < 4: {{ a{k}.append(n{k}) }}")
+            elif m == "pop":
+                out.append(f"      if n{k} === 1 and length(b{k}) > 1: {{ b{k}.pop() }}")
+            if r.random() < 0.3:
+                out.append(f"      if n{k} === 3: {{ break }}")
+            out.append("   }")
+            out.append(f"   println(a{k}, b{k}, n{k})")
+        out.append("   let s: list[int] = [1, 2, 3, 4]")
+        out.append("   for p, q, w in s, s, [9, 8, 7] do: { println(p + q + w) }")
+        out.append("}")
+
+    def misc(self, out):
+        r = self.r
+        out.append("define function main() -> None: {")
+        out.append(f"   let xs: list[int] = [{', '.join(str(r.randint(-3, 9)) for _ in range(5))}]")
+        out.append("   let i: int = 0")
+        for k in range(r.randint(4, 9)):
+            c = r.random()
+            ix = r.randint(0, 4)
+            if c < 0.3:
+                out.append(f"   let v{k}: int = {r.choice(['xs[%d]++' % ix, '++xs[%d]' % ix, 'xs[%d]--' % ix, '--xs[%d]' % ix])}")
+                out.append(f"   println(v{k}, xs)")
+            elif c < 0.5:
+                out.append(f"   let w{k}: int = {r.choice(['i++', '++i', 'i--', '--i'])}")
+                out.append(f"   println(w{k}, i)")
+            elif c < 0.8:
+                items = ", ".join(str(r.randint(0, 6)) for _ in range(r.randint(2, 4)))
+                out.append(f"   println({r.randint(0, 6)} is {r.choice(['in', 'not in'])} ({items}), \"b\" is in (\"a\", \"b\"), {r.choice(['1.0', '2'])} is in (1, 2.0))")
+            else:
+                out.append(f"   println(xs[{ix}] is in ({r.randint(0, 5)}, {r.randint(0, 5)}))")
+        out.append("}")
+
+    def destruct(self, out):
+        """one class with __destruct__, ONE construction (a `let` in some block of some function), calls, loops, caught and uncaught errors"""
+        r = self.r
+        out += ["define class R: {", "   #public:", "      define function __construct__(n: int) -> object: {", "         let self.n: int = n", '         println("open", n)', "      }",
+                '      define function __destruct__() -> None: { println("close", self.n) }', "      define function get() -> int: { return self.n }", "   #private:", "   #protected:", "}"]
+        out.append("define function leaf(n: int) -> int: {")
+        out.append(f"   if n === {r.randint(0, 4)}: {{ throw ValueError, \"leaf\" }}")
+        out.append("   return n + 1")
+        out.append("}")
+        out.append("define function mk(n: int) -> int: {")
+        out.append("   let t: int = 0")
+        out.append(f"   for i in range({r.randint(1, 4)}) do: {{")
+        out.append("      t += leaf(i + n)")
+        pos = r.choice(["loop", "func", "if"])
+        if pos == "loop":
+            out.append("      let o := R(i + n)")
+            out.append(f"      if i === {r.randint(0, 3)}: {{ {r.choice(['continue', 'break'])} }}")
+            out.append("      t += o.get()")
+        out.append("   }")
+        if pos == "func":
+            out.append("   let o := R(n)")
+            out.append(f"   if n === {r.randint(0, 3)}: {{ return o.get() + t }}")
+            out.append("   t += leaf(n)")
+            out.append("   t += o.get()")
+        if pos == "if":
+            out.append("   if t > 0: {")
+            out.append("      let o := R(t)")
+            out.append("      t += leaf(t % 5)")
+            out.append(f"      if t === {r.randint(0, 6)}: {{ return o.get() }}")
+            out.append("   }")
+        out.append("   return t")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   for n in range(4) do: {")
+        out.append("      try: {")
+        out.append("         println(mk(n))")
+        out.append("      } catch ValueError as e do: {")
+        out.append('         println("caught", e.message)')
+        out.append("      }")
+        out.append("   }")
+        if r.random() < 0.4:
+            out.append("   println(mk(0))")
+        out.append("}")
+
+    def program(self):
+        out = ["#mode=strict"]
+        r = self.r
+        kind = r.choice(["static", "static", "try", "try", "multi", "misc", "destruct", "destruct"])
+        getattr(self, {"static": "statics", "try": "tryfin", "multi": "multi", "misc": "misc", "destruct": "destruct"}[kind])(out)
+        return "\n".join(l for l in out if l != "") + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1589,6 +1806,7 @@ def main():
     ap.add_argument("--s10", action="store_true", help="generate stage S10 programs: variadic / keyword parameters, tuple +, set operators, list ordering, and/or operands, __to_bool__ / __lacks__")
     ap.add_argument("--s11", action="store_true", help="generate stage S11 programs: unions of scalars, __traverse__")
     ap.add_argument("--s12", action="store_true", help="generate stage S12 programs: set methods")
+    ap.add_argument("--s13", action="store_true", help="generate stage S13 programs: static fields, try / finally with jumps, for over several collections, ++ as a value, is in a tuple")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1599,8 +1817,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:
