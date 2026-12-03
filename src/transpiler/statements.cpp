@@ -439,6 +439,22 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						break;
 					}
 				}
+					if (!nv->si.spec.empty() && !nv->isParam && !nv->isRef && (nv->cppType == "long long" || nv->cppType == "double" || nv->cppType == "bool") && (assign->op == TokenType::ASSIGN || !compoundCall(assign->op, "x", "y").empty())) {
+						// a typed local (`let s: int`) kept native; this right side is not statically typed: the Env path's checks at run time
+						const std::string kind = nv->cppType == "long long" ? "int" : nv->cppType == "double" ? "float" : "bool";
+						const std::string nm = cppStr(nv->si.owner.empty() ? v->name : nv->si.owner);
+						std::string rv = "__y_val(" + transpileExpr(assign->value) + ")";
+						if (assign->op == TokenType::ASSIGN) {
+							output += "    " + cpp + " = __y_st_" + kind + "(" + rv + ", " + nm + ");\n";
+						} else if (kind != "bool" && (assign->op == TokenType::PLUS_EQ || assign->op == TokenType::MINUS_EQ || assign->op == TokenType::STAR_EQ)) {
+							const char *o = assign->op == TokenType::PLUS_EQ ? "add" : assign->op == TokenType::MINUS_EQ ? "sub" : "mul";
+							output += "    " + cpp + " = __y_st_" + kind + "_" + o + "(" + cpp + ", " + rv + ", " + nm + ");\n";
+						} else {
+							const std::string cur = kind == "int" ? "Value::Int(" + cpp + ")" : kind == "float" ? "Value::Float(" + cpp + ")" : "Value::Bool(" + cpp + ")";
+							output += "    " + cpp + " = __y_st_" + kind + "(" + compoundCall(assign->op, cur, rv) + ", " + nm + ");\n";
+						}
+						break;
+					}
 					if (assign->op != TokenType::ASSIGN && (nv->cppType == "long long" || nv->cppType == "long long&") && !compoundCall(assign->op, "x", "y").empty()) {
 						// a right side that is not statically an int: the VM's arithmetic (BigInt, float), then the type lock decides (a raw C++ operator would wrap)
 						output += "    " + cpp + " = " + (nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + compoundCall(assign->op, "__y_val(" + cpp + ")", "__y_val(" + transpileExpr(assign->value) + ")") + ");\n";

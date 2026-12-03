@@ -801,6 +801,13 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 	for (auto &d : decls)
 		if (!d.fixed && !d.escapes)
 			d.type = "?";
+	std::set<const LocalDecl *> poisoned; // once a typed local went to Value it stays there (the analysis must converge)
+	auto isSpecNative = [&](const LocalDecl *d) {
+		for (auto &sn : specNatives)
+			if (&decls[sn.first] == d)
+				return true;
+		return false;
+	};
 	for (bool changed = true; changed;) {
 		changed = false;
 		for (auto &d : decls) {
@@ -818,6 +825,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 					st = exprType(&bin, d.locked);
 					bin.left = bin.right = nullptr;
 				}
+				if (st.empty() && d.locked && !poisoned.count(&d) && isSpecNative(&d))
+					continue; // a store the transpiler cannot type into a typed local: checked at run time by the store helper (__y_st_int...), the local stays native
 				t = joinType(t, st.empty() ? "Value" : st);
 			}
 			// shortcut: x++ on an untyped int is treated as non-overflowing (2^63 steps), so it stays native
@@ -830,6 +839,8 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			// any other init (a variable, a parameter, a field, a call) may hold a value at the limit as well: only a small literal (or a typed int, whose overflow is an error) stays native
 			if (d.incDec && t == "long long" && !d.locked && d.init && !(d.init->type == ExprType::NUMBER && std::fabs(static_cast<NumberExpr *>(d.init)->val) < 4e18))
 				t = "Value";
+			if (t == "Value")
+				poisoned.insert(&d);
 			if (t != d.type) {
 				d.type = t;
 				changed = true;

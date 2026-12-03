@@ -2591,6 +2591,37 @@ inline Value __y_imul(const Value &a, const Value &b) {
     return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b);
 }
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
+// a store into a native typed local (`let s: int`) of a value the transpiler cannot type: the Env path's checks in its order (the declared type,
+// then the lock), so the errors are the VM's
+inline long long __y_store_int(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("int()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::INT) return v.iVal;
+    throw TypeError("Cannot change type of locked variable: it holds int(), got " + typeSpecName(v.type), 0, 0);
+}
+inline double __y_store_float(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("float()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    throw TypeError("Cannot change type of locked variable: it holds float(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_store_bool(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("bool()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::BOOL) return v.bVal;
+    throw TypeError("Cannot change type of locked variable: it holds bool(), got " + typeSpecName(v.type), 0, 0);
+}
+inline long long __y_st_int(const Value &v, const char *n) { return v.type == ValueType::INT ? v.iVal : __y_store_int(v, n); }
+inline double __y_st_float(const Value &v, const char *n) { return v.type == ValueType::FLOAT ? v.fVal : __y_store_float(v, n); }
+inline bool __y_st_bool(const Value &v, const char *n) { return v.type == ValueType::BOOL ? v.bVal : __y_store_bool(v, n); }
+// `s op= v` on such a local: int / int and float / float inline, anything else the VM's arithmetic then the store checks
+#define __Y_ST_OPS(NAME, BI, OPC, TOK, FOP) \
+    inline long long __y_st_int_##NAME(long long c, const Value &r, const char *n) { long long x; if (r.type == ValueType::INT && !BI(c, r.iVal, &x)) return x; return __y_st_int(__y_iop(OpCode::OPC, TokenType::TOK, Value::Int(c), r), n); } \
+    inline double __y_st_float_##NAME(double c, const Value &r, const char *n) { if (r.type == ValueType::FLOAT) return c FOP r.fVal; return __y_st_float(__y_iop(OpCode::OPC, TokenType::TOK, Value::Float(c), r), n); }
+__Y_ST_OPS(add, __builtin_add_overflow, OP_IADD, PLUS, +)
+__Y_ST_OPS(sub, __builtin_sub_overflow, OP_ISUB, MINUS, -)
+__Y_ST_OPS(mul, __builtin_mul_overflow, OP_IMUL, STAR, *)
+#undef __Y_ST_OPS
 inline Value __y_shallow_copy(const Value &v) {
     if (v.type == ValueType::INSTANCE) {
         if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
