@@ -86,8 +86,11 @@ K kindOf(TypeP t) {
 		return K::T;
 	}
 	case TK::Dict:
-		if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) &&
-			(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str)) return K::D;
+		{
+			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
+			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0])) &&
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]))) return K::D;
+		}
 		return K::X;
 	case TK::List:
 		if (t->args.size() == 1) {
