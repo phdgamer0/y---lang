@@ -34,6 +34,59 @@ The goal of 80 was NOT reached. What remains (first checker error of each failin
 (Raylib, FileStream, Regex, Serial, OpenNN ... 21 programs), tests of dynamic behaviour (a name rebound to another type, a deliberate `ConstError`, `delete x`, access violations,
 methods used as values, `omit`), functions that are polymorphic (`lookup(items, key)` with a list and a dict) or never return (recursion-limit probes) so that no single type exists.
 
+### Checker errors after the last conversion (219 programs, 170 fail the checker; `to_strict.py --check`)
+```
+  219  total
+   49  pass checker
+   44  same output on the VM
+    0  converter crash
+checker errors by kind (all errors, all failing files):
+     285  S0004 untyped-parameter
+     264  S0005 missing-return-type
+     139  S0017 type-mismatch
+      96  S0023 cannot-infer-type
+      89  S0027 no-signature
+      45  S0019 bad-call
+      45  S0007 bare-collection-type
+      32  S0020 no-such-member
+      19  S0026 const-write
+      19  S0022 operator-type
+      16  S0028 overload-resolution
+      15  S0031 unsupported-in-strict
+      13  S0009 undeclared-field-assignment
+      12  S0011 delete-variable
+      12  S0024 possibly-none
+      11  S0032 bad-subscript
+       8  S0021 access-violation
+       6  S0001 untyped-declaration
+       2  S0033 not-callable
+       2  S0006 notype-written
+       2  S0010 method-assignment
+       2  S0012 delete-field
+       1  S0002 untyped-field
+       1  S0013 cpp-compile
+       1  S0025 missing-return-value
+first error of each failing file:
+      40  S0005 missing-return-type
+      28  S0004 untyped-parameter
+      24  S0027 no-signature
+      21  S0017 type-mismatch
+       7  S0019 bad-call
+       7  (other: syntax or compile)
+       5  S0032 bad-subscript
+       5  S0026 const-write
+       5  S0023 cannot-infer-type
+       4  S0031 unsupported-in-strict
+       3  S0011 delete-variable
+       3  S0022 operator-type
+       2  S0021 access-violation
+       2  S0028 overload-resolution
+       2  S0020 no-such-member
+       2  S0007 bare-collection-type
+       2  S0024 possibly-none
+```
+(The `S0018 unknown-name` count, 446 errors, is mostly the `cannot find the module` and library names of programs that import files and is left out of the first-error list when it is not the first error.)
+
 ## 2. Hardening: the 44 converted programs, native against the VM
 
 26 of the 44 go native (`--strict-report`); 21 are kept as `tests/strict/native/h12_*` (the 5 others: 4 are the same program under the same name in the two folders, and `r9_depth_search_by_name`, which probes the VM's stack depth and prints a number that differs by nature). VM against native: 1 difference found and fixed:
