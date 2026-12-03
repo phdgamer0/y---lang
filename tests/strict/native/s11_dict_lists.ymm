@@ -1,0 +1,70 @@
+#mode=strict
+~ dict values that are lists: place use, copy on let / argument, fresh stores, live iteration, pop(i) on strings
+define function addto(d: dict[str, list[int]], k: str) -> None: {
+   d[k].append(99)
+}
+define function repl(d: dict[str, list[int]], k: str) -> None: {
+   d[k] = [7]
+}
+define function newkey(d: dict[str, list[int]]) -> None: {
+   d["fresh"] = [1]
+}
+define function grow(xs: list[int]) -> None: { xs.append(42) }
+define function first(xs: list[int]) -> int: { return xs[0] }
+define function walk(graph: dict[str, list[str]], start: str) -> list[str]: {
+   let seen: list[str] = [start]
+   let queue: list[str] = [start]
+   while length(queue) > 0 do: {
+      let node := queue.pop(0)
+      for nxt in graph[node] do: {
+         if nxt is not in seen: { seen.append(nxt) queue.append(nxt) }
+      }
+   }
+   return seen
+}
+define function main() -> None: {
+   let d: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   addto(d, "a")
+   println(d)
+   repl(d, "b")
+   newkey(d)
+   println(d, length(d), "a" is in d, "q" is in d)
+   let l: list[int] = d["a"]
+   l.append(5)
+   l = d["b"]
+   l.append(6)
+   println(d, l)
+   grow(d["b"])
+   println(d, first(d["b"]), length(d["b"]), d["b"][0], d["a"] + [1])
+   d["c"] = [3, 4]
+   d["c"].append(5)
+   d["c"].extend([6])
+   d["a"][0] = 10
+   println(d)
+   for x in d["a"] do: { print(x, " ") }
+   println()
+   for k in d do: { print(k, length(d[k]), " ") }
+   println()
+   println(d.keys().sorted())
+   let e := d
+   e["z"] = []
+   e["a"].append(0)
+   println(d, e)
+   let g: dict[str, list[str]] = {"A": ["B", "C"], "B": ["D"], "C": ["D", "E"], "D": [], "E": []}
+   println(walk(g, "A"), g)
+   g["F"] = []
+   g["F"].append("x")
+   println(g["F"], g)
+   delete g["F"]
+   println(length(g))
+   let fl: dict[str, list[float]] = {"x": [1.5, 2.0]}
+   fl["x"].append(0.5)
+   let bl: dict[int, list[bool]] = {1: [true, false]}
+   bl[1].append(true)
+   println(fl, bl)
+   try: { println(d["nope"]) } catch Error as err do: { println(err.message) }
+   try: { d["nope"].append(1) } catch Error as err do: { println(err.message) }
+   let qs: list[str] = ["p", "q", "r"]
+   println(qs.pop(1), qs.pop(-1), qs)
+   try: { qs.pop(4) } catch Error as err do: { println(err.message) }
+}

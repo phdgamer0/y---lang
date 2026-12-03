@@ -10,6 +10,8 @@
 #include <iostream>
 #if !defined(_WIN32)
 #include <pthread.h>
+#include <sys/mman.h>
+#include <ucontext.h>
 #endif
 
 namespace ys {
@@ -22,7 +24,7 @@ struct Err {
 };
 static Error wrap(const LangError &e) {
 	Error r;
-	r.p = std::make_shared<LangError>(e);
+	r.p = mksp<LangError>(e);
 	return r;
 }
 static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
@@ -49,7 +51,7 @@ long long err_code(const char *type) {
 	return i ? i->code : -1000000;
 }
 // the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
-[[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col) {
+[[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col) {
 	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
 	if (o->f_line <= 0) o->f_line = line;
 	if (o->f_col <= 0) o->f_col = col;
@@ -58,7 +60,7 @@ long long err_code(const char *type) {
 	e.lineage = lin;
 	if (gCurFile) e.file = gCurFile;
 	Error r;
-	r.p = std::make_shared<LangError>(e);
+	r.p = mksp<LangError>(e);
 	r.obj = o;
 	throw r;
 }
@@ -721,11 +723,27 @@ static void *mainThread(void *p) {
 	a->rc = runBody(a->body);
 	return nullptr;
 }
+// The body runs on a big stack of its own WITHOUT a second thread: a process that never starts a thread keeps libstdc++'s shared_ptr
+// reference counts non-atomic (__libc_single_threaded), which is most of the cost of an object call. A program that starts a thread
+// later (a library) flips the flag and the counts become atomic again by themselves.
+static ucontext_t gMainCtx, gBodyCtx;
+static MainArgs *gArgs;
+static void bodyEntry() { gArgs->rc = runBody(gArgs->body); }
 #endif
 int run_main(const char *script, void (*body)()) {
 	gScript = script;
 	MainArgs a{body, 1};
 #if !defined(_WIN32)
+	const size_t sz = (size_t)1 << 30;
+	void *stk = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
+	if (stk != MAP_FAILED && getcontext(&gBodyCtx) == 0) {
+		gBodyCtx.uc_stack.ss_sp = stk;
+		gBodyCtx.uc_stack.ss_size = sz;
+		gBodyCtx.uc_link = &gMainCtx;
+		gArgs = &a;
+		makecontext(&gBodyCtx, bodyEntry, 0);
+		if (swapcontext(&gMainCtx, &gBodyCtx) == 0) return a.rc;
+	}
 	pthread_attr_t attr;
 	pthread_t th;
 	if (pthread_attr_init(&attr) == 0 && pthread_attr_setstacksize(&attr, (size_t)1 << 30) == 0 && pthread_create(&th, &attr, mainThread, &a) == 0) {

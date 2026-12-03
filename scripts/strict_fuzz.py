@@ -1416,6 +1416,85 @@ class GS:
         return "\n".join(out) + "\n"
 
 
+class GU:
+    """Stage S11 programs: unions of scalars (int | str, int | bool, int | float | str ...) as variables, parameters, results, fields and list
+    elements; `and` / `or` yielding a union; ===, !==, typeof, string() on them; for-in over an object whose __traverse__ returns a list field."""
+    UN = [("int | str", ["int", "str"]), ("int | bool", ["int", "bool"]), ("str | bool", ["str", "bool"]), ("int | float | str", ["int", "float", "str"]), ("float | str", ["float", "str"])]
+    LITS = {"int": ["0", "1", "-1", "7", "42", "100"], "str": ['""', '"a"', '"bb"', '"zed"', '"7"'], "bool": ["true", "false"], "float": ["0.0", "1.5", "-2.5", "10.25"]}
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def lit(self, members):
+        m = self.r.choice(members)
+        return self.r.choice(self.LITS[m])
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S11"]
+        L = out.append
+        ut, members = r.choice(self.UN)
+        L(f"define function ident(x: {ut}) -> {ut}: {{ return x }}")
+        L(f"define function pick(a: {ut}, b: {ut}, first: bool) -> {ut}: {{")
+        L("   if first: { return a }")
+        L("   return b")
+        L("}")
+        L(f"define function same(a: {ut}, b: {ut}) -> bool: {{ return a === b }}")
+        L("define class Holder: {")
+        L("   #public:")
+        L(f"      let self.v: {ut} = {self.lit(members)}")
+        L(f"      let self.items: list[{ut}] = []")
+        L(f"      define function __construct__(v: {ut}) -> object: {{ self.v = v }}")
+        L(f"      define function add(x: {ut}) -> Holder: {{ self.items.append(x) return self }}")
+        L(f"      define function get() -> {ut}: {{ return self.v }}")
+        L(f"      define function __traverse__() -> list[{ut}]: {{ return self.items }}")
+        L("   #protected:")
+        L("   #private:")
+        L("}")
+        L("define function main() -> None: {")
+        L(f"   let a: {ut} = {self.lit(members)}")
+        L(f"   let b: {ut} = {self.lit(members)}")
+        L(f"   let xs: list[{ut}] = [{', '.join(self.lit(members) for _ in range(r.randint(1, 4)))}]")
+        L("   println(a, b, typeof(a), typeof(b), a === b, a !== b, string(a), xs, length(xs))")
+        L("   if a: { println(\"a true\") } else: { println(\"a false\") }")
+        for _ in range(r.randint(4, 9)):
+            k = r.randint(0, 9)
+            if k == 0:
+                L(f"   a = {self.lit(members)}")
+            elif k == 1:
+                L(f"   b = ident({self.lit(members)})")
+            elif k == 2:
+                L(f"   xs.append({self.lit(members)})")
+            elif k == 3:
+                L("   println(pick(a, b, a === b), same(a, b), same(ident(a), b))")
+            elif k == 4:
+                L("   println(xs[0], typeof(xs[0]), xs[-1], xs.last(), xs.pop(), length(xs))")
+                L(f"   xs.append({self.lit(members)})")
+            elif k == 5:
+                L(f"   let h{self.n} := Holder({self.lit(members)}).add({self.lit(members)}).add(a)")
+                L(f"   println(h{self.n}.get(), h{self.n}.v, typeof(h{self.n}.v), h{self.n}.items)")
+                L(f"   for e in h{self.n} do: {{ println(e, typeof(e), e === a) }}")
+                self.n += 1
+            elif k == 6:
+                L(f"   let c{self.n}: {ut} = a and b")
+                L(f"   let d{self.n}: {ut} = a or b")
+                L(f"   println(c{self.n}, d{self.n}, typeof(c{self.n}), typeof(d{self.n}))")
+                self.n += 1
+            elif k == 7:
+                L("   for e in xs do: { print(e, typeof(e), \" \") }")
+                L("   println()")
+            elif k == 8:
+                L(f"   let t{self.n}: {ut} = ({self.lit(members)} if a === b else {self.lit(members)})")
+                L(f"   println(t{self.n}, xs[0] === t{self.n})")
+                self.n += 1
+            else:
+                L("   println(a == b, xs[0] == xs[-1], !a, bool(a))")
+        L("   println(a, b, xs)")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1428,6 +1507,7 @@ def main():
     ap.add_argument("--s8", action="store_true", help="generate stage S8 programs: lists of tuples, lambdas, int | float, comprehensions, sets")
     ap.add_argument("--s9", action="store_true", help="generate stage S9 programs: bigint, cached, slices, imports (writes mod_s9_fz.ymm into the output folder)")
     ap.add_argument("--s10", action="store_true", help="generate stage S10 programs: variadic / keyword parameters, tuple +, set operators, list ordering, and/or operands, __to_bool__ / __lacks__")
+    ap.add_argument("--s11", action="store_true", help="generate stage S11 programs: unions of scalars, __traverse__")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1438,8 +1518,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

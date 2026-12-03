@@ -42,6 +42,13 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 K kindOf(TypeP t);
+// a dict value that is a list of ints, floats, bools or strings is held as a shared cell (std::shared_ptr to the vector): `d[k].append(x)` changes the list the dict holds,
+// `let l: list[int] = d[k]` and a list argument copy it, a list literal or a store into a dict keeps the very list (probed: docs/strict-mode-log-s11.md)
+bool dictCell(TypeP vt) {
+	if (!vt || vt->k != TK::List || vt->args.size() != 1) return false;
+	TK e = vt->args[0]->k;
+	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
+}
 bool isScalarUnion(TypeP t) { // int, float, bool, str only, two or more of them
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
 	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) return false;
@@ -95,7 +102,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]))) return K::D;
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]))) return K::D;
 		}
 		return K::X;
 	case TK::List:
@@ -123,7 +130,7 @@ bool isCellKind(K k) { return k == K::S || k == K::LI || k == K::LF || k == K::L
 std::string cppT(TypeP t) {
 	switch (kindOf(t)) {
 	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
-	case K::D: return "ys::Dict<" + cppT(t->args[0]) + ", " + cppT(t->args[1]) + ">";
+	case K::D: return "ys::Dict<" + cppT(t->args[0]) + ", " + (dictCell(t->args[1]) ? "std::shared_ptr<" + cppT(t->args[1]) + ">" : cppT(t->args[1])) + ">";
 	case K::SE: return "ys::Set<" + cppT(t->args[0]) + ">";
 	case K::T: {
 		std::string r = "std::tuple<";
@@ -140,8 +147,8 @@ std::string cppT(TypeP t) {
 		}
 		return r + ")>";
 	}
-	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
-	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
+	case K::O: return "ys::sp<C_" + classOfType(t)->name + ">";
+	case K::LO: return "std::vector<ys::sp<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";
@@ -174,7 +181,7 @@ std::string quote(const std::string &s) {
 	char buf[8];
 	for (unsigned char c : s) {
 		if (c == '"' || c == '\\') { r += '\\'; r += (char)c; }
-		else if (c == '\n') r += "\n";
+		else if (c == '\n') r += "\\n";
 		else if (c == '\r') r += "\\r";
 		else if (c == '\t') r += "\\t";
 		else if (c < 32 || c >= 127 || c == '?') { snprintf(buf, sizeof buf, "\\%03o", c); r += buf; }
@@ -839,7 +846,58 @@ public:
 	}
 	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
 	// (it runs user code, or stores into an object or object-list place)
+	// A method needs no guard when every call of its name has a receiver that something else holds for the whole call: a local variable that is never
+	// passed as `@name` (the callee cannot reassign it), `self` (alive by the same argument one frame up), a super call, a fresh constructor result.
+	// docs/strict-mode-log-s11.md. Off when the file imports strict modules (their calls were not scanned).
+	bool keepOpt = false;
+	std::set<std::string> unsafeKeep;
+	void computeKeepOpt(const std::vector<Stmt *> &program) {
+		keepOpt = mods.empty();
+		if (!keepOpt) return;
+		std::set<std::string> globalNames, refVars;
+		std::vector<FuncStmt *> all;
+		for (Stmt *st : program) {
+			if (st->type == StmtType::LET) globalNames.insert(static_cast<LetStmt *>(st)->name);
+			else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) globalNames.insert(n);
+			else if (st->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(st));
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(ms));
+			}
+		}
+		for (FuncStmt *f : all) {
+			for (auto &p : f->params) if (p.mode == CopyMode::REF) refVars.insert(p.name);
+			visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->value && static_cast<LetStmt *>(st)->value->type == ExprType::OWNERSHIP) refVars.insert(static_cast<LetStmt *>(st)->name); }, [&](Expr *x) {
+				auto name = [&](Expr *e) {
+					if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
+					if (e && e->type == ExprType::VAR) refVars.insert(static_cast<VarExpr *>(e)->name);
+				};
+				if (x->type == ExprType::OWNERSHIP) name(x);
+				const std::vector<Expr *> *args = nullptr;
+				if (x->type == ExprType::CALL && x->res && x->res->decl) args = &static_cast<CallExpr *>(x)->args;
+				else if (x->type == ExprType::METHOD_CALL && x->res && x->res->decl) args = &static_cast<MethodCallExpr *>(x)->args;
+				if (args)
+					for (size_t i = 0; i < args->size() && i < x->res->decl->params.size(); i++)
+						if (x->res->decl->params[i].mode == CopyMode::REF) name((*args)[i]);
+			});
+		}
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::FOR_EACH) for (bool b : static_cast<ForEachStmt *>(st)->isRef) if (b) keepOpt = false; }, [&](Expr *x) {
+				if (x->type == ExprType::METHOD_CALL) {
+					auto *m = static_cast<MethodCallExpr *>(x);
+					bool safe = false;
+					if (m->res && m->res->kind == Resolved::SuperCall) safe = true;
+					else if (m->res && m->res->kind == Resolved::Method && m->object->type == ExprType::VAR) {
+						const std::string &n = static_cast<VarExpr *>(m->object)->name;
+						safe = n == "self" || (!globalNames.count(n) && !refVars.count(n));
+					}
+					if (!safe) unsafeKeep.insert(m->method);
+				}
+			});
+	}
 	bool needsKeep(FuncStmt *f) {
+		if (keepOpt && f->name.compare(0, 2, "__") != 0 && !unsafeKeep.count(f->name)) return false;
 		bool r = false;
 		auto objPlace = [&](Expr *t) { return t && t->sty && (kindOf(t->sty) == K::O || kindOf(t->sty) == K::LO); };
 		visitStmts(f->body, [&](Stmt *st) {
@@ -900,6 +958,7 @@ public:
 		}
 		collectClasses(program);
 		computeBoxed(program);
+		computeKeepOpt(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
@@ -1110,7 +1169,7 @@ public:
 			if (f->name == "__destruct__") st += "    ~" + C + "() { " + fns[f].cpp + "(); }\n"; // checkDestructors: the one matched shape
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
-		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -1171,7 +1230,7 @@ public:
 		}
 		// `$x`: a copy of the object whose object fields are copied too
 		{
-			d += "std::shared_ptr<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = std::make_shared<" + C + ">(*this);\n    m.m[this] = o;\n";
+			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = ys::mksp<" + C + ">(*this);\n    m.m[this] = o;\n";
 			std::vector<CInfo *> chain;
 			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
@@ -1192,8 +1251,8 @@ public:
 			std::vector<CInfo *> chain;
 			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
 			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
-			d += "static std::shared_ptr<" + C + "> new_" + ci.name + "_0() {\n    auto o = std::make_shared<" + C + ">();\n" + inits + "    return o;\n}\n";
-			protos += "static std::shared_ptr<" + C + "> new_" + ci.name + "_0();\n";
+			d += "static ys::sp<" + C + "> new_" + ci.name + "_0() {\n    auto o = ys::mksp<" + C + ">();\n" + inits + "    return o;\n}\n";
+			protos += "static ys::sp<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
 			FnInfo &fi = fns[cts[i]];
@@ -1201,9 +1260,9 @@ public:
 			ci.factories[cts[i]] = nm;
 			std::string args;
 			for (size_t k = 0; k < fi.argNames.size(); k++) args += (k ? ", " : "") + fi.argNames[k];
-			std::string sig = "static std::shared_ptr<" + C + "> " + nm + "(" + fi.params + ")";
+			std::string sig = "static ys::sp<" + C + "> " + nm + "(" + fi.params + ")";
 			protos += sig + ";\n";
-			d += sig + " {\n    auto o = std::make_shared<" + C + ">();\n";
+			d += sig + " {\n    auto o = ys::mksp<" + C + ">();\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
 			else if (ci.par && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
 				std::vector<CInfo *> chain;
@@ -2022,7 +2081,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				Sink vsk{kk == K::S ? "ys::S_DVALS" : "ys::S_DVALI", "", a->line, a->col};
 				std::string key = tmp(), val = tmp();
 				out += I + "{\n" + I + "    " + cppT(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col) + ";\n";
-				if (a->op == TokenType::ASSIGN) {
+				if (dictCell(vt)) {
+					if (a->op != TokenType::ASSIGN || !(a->value->type == ExprType::LIST || a->value->type == ExprType::COMPREHENSION)) unsup("store into a dict of lists that is not a fresh list (the VM shares the list)", a->line, a->col);
+					out += I + "    std::shared_ptr<" + cppT(vt) + "> " + val + " = ys::mkc<" + cppT(vt) + ">(" + convE(a->value, vk, vsk, vt) + ");\n";
+				} else if (a->op == TokenType::ASSIGN) {
 					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
 				} else {
 					bool userCall = false;
@@ -2418,7 +2480,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
 			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
-			else if (v.k == K::D) v.c = "ys::dcopy(" + v.c + ")";
+			else if (v.k == K::D) { if (dictCell(v.ty->args[1])) unsup("$ copy of a dict of lists", e->line, e->col); v.c = "ys::dcopy(" + v.c + ")"; }
 			else if (v.k == K::SE) v.c = "ys::scopy(" + v.c + ")";
 			// a tuple is immutable: `$t` is the tuple
 			return v;
@@ -2595,6 +2657,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			Em k = ex(kv.first), v = ex(kv.second);
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
 			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
+			if (dictCell(e->sty->args[1])) {
+				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list value is not a fresh list (the VM shares the list)", e->line, e->col);
+				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; std::shared_ptr<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
+			} else
 			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col) + ";";
 			rev = " " + r + ".try_emplace(std::move(" + tk + "), std::move(" + tv + "));" + rev;
 			n++;
@@ -2655,6 +2721,7 @@ bool Emitter::isPlace(Expr *x) {
 	if (x->type == ExprType::INDEX) {
 		auto *ix = static_cast<IndexExpr *>(x);
 		if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) return false;
+		if (ix->base->sty && kindOf(ix->base->sty) == K::D && dictCell(ix->base->sty->args[1])) return isPlace(ix->base);
 		return ix->base->sty && kindOf(ix->base->sty) == K::G && isPlace(ix->base);
 	}
 	return false;
@@ -2690,6 +2757,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	}
 	case ExprType::INDEX: {
 		auto *ix = static_cast<IndexExpr *>(x);
+		if (ix->base->sty && kindOf(ix->base->sty) == K::D && dictCell(ix->base->sty->args[1])) unsup("a list held by a dict put in a list (the VM shares it)", x->line, x->col);
 		if (ix->index->type != ExprType::RANGE && ix->index->type != ExprType::SLICE && ix->base->sty && kindOf(ix->base->sty) == K::G) {
 			Em base = ex(ix->base), idx = ex(ix->index);
 			if (idx.k != K::I) unsup("index of this type", x->line, x->col);
@@ -2775,6 +2843,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
 		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
+		if (dictCell(vt)) return Em{"(*ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + "))", kindOf(vt), false, vt};
 		if (bigT(vt)) return Em{"ys::num_I(ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + "))", K::I, true, vt};
 		return Em{"ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + ")", kindOf(vt), false, vt};
 	}
@@ -3313,6 +3382,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	if (f->collections.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D) { // a loop runs over a snapshot of the pairs (probed: docs/strict-mode-log-s7.md)
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
 		if (bigT(f->collections[0]->sty->args[1])) unsup("loop over a dict with bigint values", f->line, f->col);
+		if (dictCell(f->collections[0]->sty->args[1]) && f->loopVars.size() != 1) unsup("loop over the lists of a dict (the VM shares them)", f->line, f->col);
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
@@ -3434,6 +3504,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	}
 	Em c = ex(col);
 	std::string ii = tmp(), cc = tmp();
+	std::string cellKeep;
 	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
 	if (c.k == K::O) {
 		// `for x in obj`: __traverse__ runs once; native only when its whole body is `return self.<field>` (a list field), with no effects and nobody overriding it
@@ -3452,6 +3523,13 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		std::string objv = tmp();
 		out += I + "auto " + objv + " = " + c.c + ";\n";
 		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
+		livePlain = true;
+	}
+	if (col->type == ExprType::INDEX && static_cast<IndexExpr *>(col)->base->sty && kindOf(static_cast<IndexExpr *>(col)->base->sty) == K::D && dictCell(static_cast<IndexExpr *>(col)->base->sty->args[1]) && c.c.size() > 3 && c.c.compare(0, 2, "(*") == 0) {
+		// the VM walks the very list the dict holds: keep the cell and read it live
+		cellKeep = tmp();
+		out += I + "auto " + cellKeep + " = " + c.c.substr(2, c.c.size() - 3) + ";\n";
+		c.c = "(*" + cellKeep + ")";
 		livePlain = true;
 	}
 	if (c.k == K::LO) {
@@ -3533,7 +3611,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
-		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && bigT(c->sty->args[1]))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1])))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
@@ -4170,6 +4248,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
+		if (dictCell(vt) && mn != "keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
 		if (mn == "keys" && m->args.empty()) {
 			K rk = kindOf(m->sty);
@@ -4238,6 +4317,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"(ys::list_extend_c(" + recv.c + ", " + o.c + "), 0)", K::N};
 		}
 		if (lvalue && mn == "pop" && m->args.empty() && bigT(et)) return Em{"ys::num_I(ys::dr(ys::list_pop(" + recv.c + ", " + where + ")))", K::I, true, et};
+		if (lvalue && mn == "pop" && m->args.size() == 1 && !bigT(et) && (ek == K::S || ek == K::T || ek == K::NM || ek == K::U)) {
+			Em i = ex(m->args[0]);
+			if (i.k != K::I || i.big) unsup("pop index", m->line, m->col);
+			return Em{"ys::dr(ys::list_pop_at(" + recv.c + ", " + i.c + ", " + where + "))", ek, false, et}; // a copy, as pop() returns
+		}
 		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
