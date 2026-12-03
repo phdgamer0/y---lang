@@ -161,6 +161,10 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 					auto idx = static_cast<IndexExpr *>(argExpr); // @l[i] to a typed `@x: int` parameter: the element itself, type-checked
 					return std::string(paramType == "long long&" ? "__y_ref_int" : paramType == "double&" ? "__y_ref_float" : "__y_ref_bool") + "(__y_index_ref(__y_val(" + transpileExpr(idx->base) + "), __y_val(" + transpileExpr(idx->index) + ")), " + cppStr(curParamName) + ")";
 				}
+				if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::GET && (paramType == "long long&" || paramType == "double&" || paramType == "bool&")) {
+					auto g = static_cast<GetExpr *>(argExpr); // @obj.f to a typed `@x: int` parameter: the field itself, type-checked
+					return std::string(paramType == "long long&" ? "__y_ref_int" : paramType == "double&" ? "__y_ref_float" : "__y_ref_bool") + "(__y_get_prop(" + newOp("OP_REF_PROPERTY", 1, g->name, "", argExpr->line, argExpr->col) + ", __y_val(" + transpileExpr(g->object) + ")), " + cppStr(curParamName) + ")";
+				}
 				if (paramType == "long long&" || paramType == "const long long&") {
 					if (auto v = dynamic_cast<VarExpr *>(argExpr)) {
 						if (auto *nv = lookupNativeVar(v->name)) {

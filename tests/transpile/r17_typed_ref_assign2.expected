@@ -1,0 +1,9 @@
+5
+7
+9 9
+9
+4 4
+E Type mismatch for 'q': expected string(), got int()
+q
+Program finished successfully in X seconds with code 0
+rc=0

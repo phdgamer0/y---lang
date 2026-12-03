@@ -1,0 +1,20 @@
+define function main(): {
+   let y = 5
+   let x: int = 0
+   x = @y
+   println(x)
+   y = 7
+   println(x)
+   x = 9
+   println(x, y)
+   println(x)
+   let z: int = 1
+   let w = @z
+   w = 4
+   println(z, w)
+   let q: string = "q"
+   try: {
+      q = 5
+   } catch Error as e do: { println("E", e.message) }
+   println(q)
+}
