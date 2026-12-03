@@ -1,0 +1,36 @@
+~ a typed scalar parameter that the body stores to keeps the caller's const flag and type lock (the VM binds the argument value itself)
+define function wi(a: int): { a = a % 3 return a }
+define function wf(a: float): { a += 1.5 return a }
+define function ws(a: string): { a = a + "x" return a }
+define function wb(a: bool): { a = not a return a }
+define function inc(a: int): { a++ return a }
+define function grow(a: int): { a = a * 4611686018427387904 return a }
+define function ro(a: int): { return a + 1 }
+define function pass_on(a: int): { return wi(a) }
+define class K: {
+   #public:
+      define function __construct__(): { let self.n = 1 }
+      define function m(a: int, b: float): { a = a + 2 b = b * 2.0 return a + b }
+   #private:
+   #protected:
+}
+
+define function main(): {
+   let const ci = 8
+   let const cf = 2.5
+   let const cs = "s"
+   let const cb = true
+   let k = K()
+   for t in [1, 2] do: {
+      println(wi(t), wf(t), wf(2.5), ws("a"), wb(false), inc(5), ro(ci), k.m(t, 1.5))
+      try: { println(wi(ci)) } catch Error as e do: { println("wi", e.message) }
+      try: { println(wf(cf)) } catch Error as e do: { println("wf", e.message) }
+      try: { println(ws(cs)) } catch Error as e do: { println("ws", e.message) }
+      try: { println(wb(cb)) } catch Error as e do: { println("wb", e.message) }
+      try: { println(inc(ci)) } catch Error as e do: { println("inc", e.message) }
+      try: { println(pass_on(ci)) } catch Error as e do: { println("pass_on", e.message) }
+      try: { println(k.m(ci, 1.0)) } catch Error as e do: { println("m", e.message) }
+      try: { println(grow(3)) } catch Error as e do: { println("grow", e.message) }
+      try: { println(wi("x")) } catch Error as e do: { println("wi str", e.message) }
+   }
+}

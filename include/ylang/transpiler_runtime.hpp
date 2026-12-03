@@ -369,12 +369,20 @@ inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name,
 // a parameter's value arrived with the const / lock flags of the argument (the VM's binder keeps them): a store honours them
 inline void __y_assign_param(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
-    const bool none = var.type == ValueType::NONE; // `None` read from the global carries that constant's flags; the VM's None literal has none
-    __y_store_val(var, var.isConst && !none, var.isLocked && !none, v);
+    __y_store_val(var, var.isConst, var.isLocked, v);
 }
 // binds a parameter in the Env: the flags of the argument join those of the parameter
-inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { const bool none = v.type == ValueType::NONE; env->set(name, v, locked || (v.isLocked && !none), isConst || (v.isConst && !none)); }
+inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || v.isConst); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
+inline void __y_plain(Value &v) {
+    static_assert(offsetof(Value, isLocked) == offsetof(Value, isConst) + 1, "the two flags are tested with one load");
+    unsigned short both; __builtin_memcpy(&both, &v.isConst, 2); // one load for const and lock: this runs at every return of a variable
+    if (__builtin_expect(both != 0, 0) &&(v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
+}
+inline Value __y_plain_r(Value v) { __y_plain(v); return v; }
+inline Value __y_flagged_const(Value v) {
+    switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
+}
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
     __y_store_val(var, var.type == ValueType::REFERENCE && var.isConst, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
@@ -608,6 +616,7 @@ inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char 
 inline Value __y_sc(Value &&v) {
     switch (v.type) {
     case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: case ValueType::STRING: case ValueType::INSTANCE: return shallowCopy(v); // (an object may define __copy__)
+    case ValueType::INT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::NONE: case ValueType::BIGINT: v.isConst = v.isLocked = false; return std::move(v); // OP_SHALLOW_COPY clears the flags of a number
     default: return std::move(v);
     }
 }
@@ -624,6 +633,8 @@ inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None(
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) return v; // a scalar keeps the const / lock flags of its variable, as the VM's binder leaves it
+    // only a value that shallowCopy really copies (string, collections) comes out without the flags: a BigInt, a function ... is passed on as it is
+    if (v.type != ValueType::STRING && v.type != ValueType::LIST && v.type != ValueType::SET && v.type != ValueType::TUPLE && v.type != ValueType::DICT && v.type != ValueType::VECTOR) return v;
     Value r = shallowCopy(v);
     r.isConst = r.isLocked = false;
     return r;
@@ -2821,10 +2832,11 @@ struct __YTryReg {
     ~__YTryReg() { transpiled_vm.frames.pop_back(); }
 };
 // a typed parameter that the C++ signature does not carry (object(), list(), string(), ...): the binder's check
-inline void __y_check_param(const Value &v, ValueType want, const char *name) {
+inline void __y_check_param(Value &v, ValueType want, const char *name) {
     Value c = v;
     if (!coerceToType(c, want))
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+    if (v.type != ValueType::REFERENCE && c.type != ValueType::REFERENCE) v = c; // an int argument of a float parameter arrives as a float
 }
 // `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does
 inline void __y_check_pack(const Value &pack, ValueType want, const char *specText, const char *name) {

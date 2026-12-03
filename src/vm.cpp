@@ -4938,6 +4938,8 @@ void VM::run(Chunk &chunk) {
 								}
 								if (func->returnsConst)
 									result.isConst = true;
+								else if (result.type == ValueType::BIGINT || (!result.ref && (result.type == ValueType::INT || result.type == ValueType::FLOAT || result.type == ValueType::BOOL)))
+									result.isConst = result.isLocked = false; // `return k` of a `let const k` hands out a plain number: the flags belong to the local, not to the value (`f(g())` could not assign its parameter)
 								if (func->isCached) {
 									if (frame->singleCacheKey.type != ValueType::NOTYPE) {
 										func->singleArgCache[frame->singleCacheKey] = result;

@@ -1,0 +1,22 @@
+1 2.5 4.0 ax true 6 9 6.0
+wi Cannot assign to const variable
+wf Cannot assign to const variable
+sx
+wb Cannot assign to const variable
+inc Cannot assign to const variable
+pass_on Cannot assign to const variable
+m Cannot assign to const variable
+grow Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+wi str Type mismatch for 'a': expected int(), got string()
+2 3.5 4.0 ax true 6 9 7.0
+wi Cannot assign to const variable
+wf Cannot assign to const variable
+sx
+wb Cannot assign to const variable
+inc Cannot assign to const variable
+pass_on Cannot assign to const variable
+m Cannot assign to const variable
+grow Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+wi str Type mismatch for 'a': expected int(), got string()
+Program finished successfully in X seconds with code 0
+rc=0

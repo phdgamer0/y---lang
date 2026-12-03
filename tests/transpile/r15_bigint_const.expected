@@ -1,0 +1,22 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> r15_bigint_const.Y:1:21
+  |
+1 | define function pf1(a): {
+  |                     ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> r15_bigint_const.Y:4:20
+  |
+4 | define function w2(a, b): { b = 5 return b }
+  |                    ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r15_bigint_const.Y (2 warnings)
+9223372036854775808 2 integer
+E1 Cannot assign to const variable
+E2 Cannot assign to const variable
+E3 Cannot assign to const variable
+5
+Program finished successfully in X seconds with code 0
+rc=0

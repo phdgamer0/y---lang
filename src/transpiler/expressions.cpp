@@ -47,6 +47,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 			return cs->cppName;
 		}
+		if (v->name == "None" && !g_globalNames.count("None") && !g_fnNames.count("None"))
+			return "Value::None()"; // the VM's None literal carries no const flag (the global does)
 		// Dynamic variable lookup
 		return "__y_get_site(__y_site<__COUNTER__>(), current_env, \"" + v->name + "\")";
 	}
@@ -121,6 +123,20 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
 					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
 					mode = CopyMode::REF;
+				// a typed scalar parameter kept as a Value (the body stores to it): an arithmetic argument is still computed natively, its overflow is the type error naming the parameter
+				if (paramType == "Value" && mode == CopyMode::SHALLOW && curParamMode == CopyMode::SHALLOW && argExpr) {
+					for (const auto &pp : info.params)
+						if (pp.name == curParamName && !pp.isVariadic && !pp.isKwargs && (pp.type == ValueType::INT || pp.type == ValueType::FLOAT || pp.type == ValueType::BOOL)) {
+							const std::string nt = getCppType(pp.type, CopyMode::SHALLOW, false, false, false);
+							if (exprType(argExpr, true) == nt) {
+								if (nt == "long long")
+									g_ckName = curParamName;
+								std::string nat = emitNative(argExpr, true);
+								g_ckName.clear();
+								return "__y_val(" + nat + ")";
+							}
+						}
+				}
 				// `f(x)` to an @ param passes a copy (only `f(@x)` aliases); bind a temporary that lives for the call
 				if (mode != CopyMode::REF && paramType.back() == '&' && paramType.rfind("const ", 0) != 0) {
 					if (paramType == "Value&") // a variable that itself is a reference (`for @v`, `let r = @x`) passes that reference on

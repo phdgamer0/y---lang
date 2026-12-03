@@ -1,0 +1,12 @@
+define function pf74(a): { a -= 1 return a }
+define function f1(const b): { return pf74(a = b) }
+define function f2(const b): { return pf74(b) }
+define function f3(const b): { let x = b return pf74(a = x) }
+define function main(): {
+   try: { println(f1(5)) } catch Error as e do: { println("named", e.message) }
+   try: { println(f2(5)) } catch Error as e do: { println("pos", e.message) }
+   try: { println(f3(5)) } catch Error as e do: { println("copy", e.message) }
+   let const c = 8
+   try: { println(pf74(a = c)) } catch Error as e do: { println("named local", e.message) }
+   try: { println(pf74(c)) } catch Error as e do: { println("pos local", e.message) }
+}

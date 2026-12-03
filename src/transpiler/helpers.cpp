@@ -531,7 +531,7 @@ std::string CppTranspiler::flagArg(Expr *arg, const std::string &code) {
 		c = nv->isConst;
 		l = nv->isLocked;
 	} else if (lookupConst(name))
-		c = true;
+		return std::string("__y_flagged_const(__y_val(") + code + "))"; // scalars and objects keep const; a string / collection is copied by the binder
 	if (!c && !l)
 		return code;
 	return std::string("__y_flagged(__y_val(") + code + "), " + (c ? "true" : "false") + ", " + (l ? "true" : "false") + ")";

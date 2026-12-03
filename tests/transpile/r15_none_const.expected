@@ -1,0 +1,16 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> r15_none_const.Y:3:20
+  |
+3 | define function w2(a, b): { b = 5 return b }
+  |                    ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r15_none_const.Y (1 warning)
+tuple none Cannot assign to const variable
+tuple None Cannot assign to const variable
+5
+5
+swap tuple none Cannot assign to const variable
+1
+Program finished successfully in X seconds with code 0
+rc=0

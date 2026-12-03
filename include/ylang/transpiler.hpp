@@ -44,6 +44,7 @@ struct UserFunctionInfo {
 	int kwargsIdx = -1;
 	std::vector<bool> roParam;   // per parameter: the body only reads it as `p[i]` (see roParamWalk): a call may pass the caller's list without the copy
 	std::set<std::string> roCalls; // the built-ins such a body calls (the call site checks they are still the built-ins)
+	std::vector<bool> paramWrites; // per parameter: the body stores to it, or passes it on to a parameter that is stored to (see demoteWrittenParams)
 	bool ntThrow = false; // a `throw Type, msg` outside any try: the function is a template on NT; yf_f<true> returns with the error in __y_nt_slot instead of throwing (see NtTry)
 };
 
@@ -70,6 +71,7 @@ struct LocalDecl {
 	bool locked = false, escapes = false, fixed = false, incDec = false, refParam = false;
 	Expr *init = nullptr;
 	std::vector<struct AssignStmt *> stores;
+	std::vector<std::pair<std::string, int>> passed; // `f(x)`: x is the argument at that position of a call by name (not a method call)
 };
 
 struct CppTranspiler {
@@ -177,6 +179,8 @@ struct CppTranspiler {
 	std::unordered_map<const Expr *, int> varDecl;
 	std::vector<int> paramDecl;
 	void analyzeFunction(struct FuncStmt *func);
+	void demoteWrittenParams(struct FuncStmt *func, struct UserFunctionInfo &info, size_t first);
+	void paramUses(struct FuncStmt *func, const struct UserFunctionInfo &info, std::vector<bool> &direct, std::vector<std::vector<std::pair<std::string, int>>> &passed);
 	std::string exprType(Expr *e, bool checked);
 	std::string emitNative(Expr *e, bool checked);
 std::string emitNativeRaw(Expr *e, bool checked);

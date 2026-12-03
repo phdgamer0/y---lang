@@ -1,0 +1,14 @@
+define function nothing(a): { }
+define function w(a, b): { b, a = a, b return b }
+define function w2(a, b): { b = 5 return b }
+define function main(): {
+   let t = (nothing(1), 2)
+   let t2 = (None, 2)
+   let n = nothing(3)
+   try: { println(w2(1, t[0])) } catch Error as e do: { println("tuple none", e.message) }
+   try: { println(w2(1, t2[0])) } catch Error as e do: { println("tuple None", e.message) }
+   try: { println(w2(1, n)) } catch Error as e do: { println("None var", e.message) }
+   try: { println(w2(1, nothing(2))) } catch Error as e do: { println("None call", e.message) }
+   try: { println(w(1, t[0])) } catch Error as e do: { println("swap tuple none", e.message) }
+   try: { println(w(1, None)) } catch Error as e do: { println("swap None literal", e.message) }
+}

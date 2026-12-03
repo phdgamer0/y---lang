@@ -1,0 +1,138 @@
+define class ItStep: {
+   #public:
+   #private:
+   #protected:
+}
+define function pf1(a): {
+}
+define function pf3(a, b, const c): {
+   if (b === pf1(c) & 10 + c == (10 if true else b)): {
+      try: {
+      } catch Error as err5 do: {
+      }
+      for e7 in [_c8 for _c8 in a] do: {
+         switch b % 3: {
+            case 0 then do: {
+            }
+            default do: {
+            }
+         }
+         for e13, e14 in {"a": 1, "b": 2} do: {
+         }
+      }
+   } else: {
+      let s17: string = f"<{b:x}"
+   }
+   return c // 7
+}
+define function pf19(a): {
+   if pf3([], a, a) - length([100]) > (a if 5 <= 10 else a): {
+   } else: {
+      for e24 in {"a": 1, "b": 2} do: {
+         a = pf3([_c25 for _c25 in (range(1))], a, 3 % 7)
+      }
+   }
+   let b26 = length("ab" + "ab") !== a
+   switch length(("x y" if b26 else "ab")) % 3: {
+      case 0 then do: {
+         if f"v={a:x},{[1]},{1}" + "A1" < ("a" if (b26 & false) else ("x y" if true else "x y")): {
+         }
+      break
+      }
+      default do: {
+      }
+   }
+   return a
+}
+define function pf35(a) -> int: {
+   let w36 = 0
+   while w36 < 3 do: {
+      let w37 = 0
+      while w37 < 4 do: {
+         let i38 = length(f"<{a}") * pf3($a, (0 << 4), 9223372036854775807)
+         let i39, i40 = 100 // 3, pf3([i38], (i38 << 4), (i38) ** 2)
+      }
+   }
+}
+define function pf42(a): {
+   try: {
+   } finally do: {
+      for e51 in (5, -24 + -4 * -4 % 3) do: {
+         if 1 * 3 + (e51 if false else e51) >= (pf19(e51)) ** 3: {
+         }
+      }
+   }
+   if a[0] is in a: {
+      a.append(7)
+      switch pf3(a[:2], 2, a.max()) % 3: {
+         case 1 then do: {
+            let l53 = a.reject(pf19)
+         break
+         }
+         default do: {
+         }
+      }
+      if (not pf3(a, 7, 4611686018427387904) >= (5)): {
+         if false: {
+         }
+      }
+   }
+   try: {
+   } catch TypeError as err66 do: {
+   }
+}
+define function ef68(a: int, b): {
+   for k69 in range(4, 0, -4) do: {
+   }
+}
+define function pf71($a): {
+   if a === int(pf35([])): {
+      for k75 in range(4, 0, -2) do: {
+      }
+   }
+}
+define function main(): {
+   try: {
+      let i78 := (9223372036854775807)
+      if ("é").upper() === "é": {
+         try: {
+         } finally do: {
+            let s87: string = "é" + string(pf35([4611686018427387904, 100]))
+         }
+         try: {
+         } catch Error as err92 do: {
+         }
+      }
+      try: {
+         for e95 in (length(pf71(a = i78)), i78) do: {
+         }
+         for e97 in f"{0.1},{i78},{i78:05}" do: {
+         }
+         switch pf35([_c100 for _c100 in (range(4))]) % 3: {
+            case 0 then do: {
+            }
+            default do: {
+            }
+         }
+      } catch Error as err103 do: {
+         for k104 in range(2, 1 // 2 % 5) do: {
+         }
+         try: {
+         } catch ValueError as err110 do: {
+         }
+         let w112 = 0
+         while w112 < 2 do: {
+         }
+      }
+      try: {
+      } catch KeyError as err114 do: {
+         try: {
+         } catch RuntimeError as err117 do: {
+         }
+      }
+   } catch Error as err118 do: { println("E", err118.message) }
+   let const i120 = 5
+   try: {
+      let i130 = pf42([i120 for _c129 in (range(2))])
+   } catch Error as err131 do: { println("E", err131.message) }
+}
