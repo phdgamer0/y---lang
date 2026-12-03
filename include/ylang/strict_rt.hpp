@@ -544,6 +544,8 @@ template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line
 }
 // `$d`: the VM's deepCopy fills a fresh map in the iteration order of the old one (so the copy can print in another order than the original)
 template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { Dict<K, V> r; for (auto &kv : d) r[kv.first] = kv.second; return r; }
+// `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
+template <class K, class V> inline void dclear(Dict<K, V> &d) { Dict<K, V> dying(std::move(d)); d.clear(); }
 template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
 template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
 template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }

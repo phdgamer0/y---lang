@@ -3037,7 +3037,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB)) unsup("dict values() of this type", m->line, m->col);
 			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
-		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(ys::dclear(" + recv.c + "), 0)", K::N};
 		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
 			Em k = ex(m->args[0]);
 			if (k.k != kk || k.big) unsup("dict get() with this key", m->line, m->col);
