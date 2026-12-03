@@ -87,7 +87,7 @@ DYNAMIC = {"S0011": "deletes a variable", "S0012": "deletes a field", "S0018": "
            "S0006": "writes a type where none is allowed", "S0009": "assigns an undeclared field", "S0010": "assigns a method",
            "S0013": "has a C++ compile error", "S0025": "reaches the end of a typed function", "S0029": "uses a bad conversion"}
 
-def classify(reason, o, text):
+def classify(reason, o, text, later=()):
     """(status, reason) for a conversion that failed the checker. Rules are by the first checker error and what the ORIGINAL does."""
     m = re.match(r"checker: error\[(\w+) ([\w-]+)\]: (.*)", reason)
     if not m:
@@ -114,6 +114,10 @@ def classify(reason, o, text):
     if deliberate and code in DYNAMIC and not (name == "type-mismatch" and not re.search(r"cannot assign|cannot initialise", msg)):
         extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else " (the original catches an error and prints it)"
         return "dynamic-by-purpose", "the program %s: %s%s" % (DYNAMIC[code], msg[:100], extra)
+    for e, msg2 in later:      # the first error is a missing annotation, a later one is a violation the program commits on purpose
+        st2 = classify("checker: error[%s]: %s" % (e, msg2), o, text)
+        if st2[0] == "dynamic-by-purpose":
+            return st2[0], st2[1] + " [after a missing annotation the checker also reports it]"
     return "failed", reason
 
 def diff_status(r):
@@ -168,7 +172,7 @@ def one(task):
         os.makedirs(os.path.dirname(os.path.join(FAIL, rel)), exist_ok=True)
         shutil.move(sf, os.path.join(FAIL, rel))
     if r["checker"] is not None:
-        st, why = classify("checker: " + r["checker"][:300], o, text)
+        st, why = classify("checker: " + r["checker"][:300], o, text, r.get("all_errors", [])[1:] if re.match(r"error\[S000[145] ", r["checker"]) else ())
         mo = re.search(r"S000[45] [\w-]+\]: (?:parameter '(\w+)' of )?'(\w+)'", r["checker"])
         if mo and st == "failed":
             seen = (T.LAST_HINTS.get(threading.get_ident()) or {}).get((mo.group(2), mo.group(1) or "->"))

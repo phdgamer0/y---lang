@@ -112,6 +112,7 @@ def verify(ymm, rel, strict_file, orig_cache=None):
         res["o_rc"] = o1[2]
         c = run(ymm, ["-c", base], b)
         res["checker"] = None if c[2] == 0 else (re.search(r"^error.*", c[1], re.M) or re.search(r".+", c[1] or "rc %d" % c[2])).group(0)
+        res["all_errors"] = re.findall(r"^error\[(\w+ [\w-]+|[\w-]+)\]: (.*)", c[1], re.M)
         res["checker_code"] = (re.findall(r"^error\[(S\d+ [\w-]+)\]", c[1], re.M) or [None])[0]
         if res["checker"] is None:
             o2 = run(ymm, [base], b)
