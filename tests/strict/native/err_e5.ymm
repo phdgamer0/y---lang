@@ -1,0 +1,31 @@
+#mode=strict
+define class D1: inherits Error: {
+   #public:
+      define function __display__() -> str: { return "disp1" }
+   #protected:
+   #private:
+}
+define class D2: inherits Error: {
+   #public:
+      define function __to_string__() -> str: { return "tos2" }
+   #protected:
+   #private:
+}
+define class D3: {
+   #public:
+      define function __display__() -> str: { return "plain3" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := D1("m1")
+   let b := D2("m2")
+   let c := D3()
+   println(a, b, c)
+   println(string(a), string(b), string(c))
+   println(f"{a} {b} {c}")
+   println([a], [b], [c])
+   let la: list[D1] = [a]
+   println(la)
+   println(a.__display__())
+}

@@ -572,12 +572,176 @@ class GC:
         return "\n".join(l for l in out if l != "") + "\n"
 
 
+class GE:
+    """Programs with custom error classes, `T | None` scalars, enum helpers, fields made by constructors and list[str] fields (docs/strict-mode-log-s6.md)."""
+    BUILTIN = ["Error", "ValueError", "KeyError", "RuntimeError"]
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def ilit(self):
+        r = self.r
+        v = r.choice([0, 1, 2, 3, 7, 100, 2**31, -5, -1]) if r.random() < 0.7 else r.randint(-9, 9)
+        return f"({v})" if v < 0 else str(v)
+
+    def slit(self):
+        return '"' + self.r.choice(["", "a", "xy", "héllo", "A b", "it"]) + '"'
+
+    def handler(self, t, names, errs):
+        r = self.r
+        h = r.choice(['println("h", e.message, e.code)', 'println("h", e.message)', 'println("h", e.code, e.line > 0, e.col > 0)'])
+        if t in names and r.random() < 0.4:
+            c = next(x for x in errs if x[0] == t)
+            if c[2] == "extra":
+                h = f'println("x", e.extra{t[2:]}, e.notes{t[2:]}, e.message)'
+        return h
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict"]
+        nerr = r.randint(1, 3)
+        base = r.choice(self.BUILTIN)
+        errs = []  # (name, parent, kind)
+        withctor = r.random() < 0.7  # a chain either has a constructor in every class or in none
+        for i in range(nerr):
+            par = errs[-1] if i > 0 and r.random() < 0.75 else None
+            if not withctor:
+                kind = "plain"
+            else:
+                kind = r.choice(["msg", "msgcode", "extra"]) if par is None else r.choice(["msg", "extra"])
+            errs.append((f"Er{i}", par[0] if par else None, kind))
+        for name, par, kind in errs:
+            out.append(f"define class {name}: inherits {par if par else base}: {{")
+            out.append("   #public:")
+            if kind == "extra":
+                out.append(f"      let self.extra{name[2:]}: int = 3")
+                out.append(f"      let self.notes{name[2:]}: list[str] = []")
+            if kind != "plain":
+                if par is None:
+                    if kind == "msgcode":
+                        out.append('      define function __construct__(m: str, c: int = 9) -> object: { super().__construct__(m + "!", c) }')
+                    elif kind == "extra":
+                        out.append("      define function __construct__(m: str) -> object: { super().__construct__(m)  self.extra" + name[2:] + " += length(m) }")
+                    else:
+                        out.append('      define function __construct__(m: str) -> object: { super().__construct__("<" + m + ">") }')
+                else:
+                    out.append('      define function __construct__(m: str) -> object: { super().__construct__(m + "/' + name + '") }')
+            if r.random() < 0.4:
+                out.append('      define function who() -> str: { return "' + name + ':" + self.message }')
+            if r.random() < 0.25:
+                out.append('      define function __display__() -> str: { return "[' + name + ']" }')
+            out.append("   #protected:")
+            out.append("   #private:")
+            out.append("}")
+        out += ["define class Cell: {", "   #public:",
+                "      let self.items: list[str] = []",
+                "      define function __construct__(tag: str) -> object: {",
+                "         let self.tag: str = tag",
+                "         let self.n: int = 0",
+                "         let self.opt: int | None = None",
+                "      }",
+                "      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }",
+                "      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }",
+                "   #protected:", "   #private:", "}"]
+        tone = r.random() < 0.5
+        if tone:
+            out += ["define class Tone: inherits Enum: {", "   #public:", "      let LOW", "      let MID = 5", "      let HIGH", "   #protected:", "   #private:", "}"]
+        out.append("define function risky(n: int) -> int: {")
+        for i, (name, par, kind) in enumerate(errs):
+            out.append(f'   if n === {i}: {{ throw {name}("m{i}") }}')
+        out.append('   if n === 90: { throw ValueError, "plainvalue" }')
+        out.append('   if n === 91: { throw ' + errs[0][0] + ', "comma" }')
+        out.append("   return n * 3")
+        out.append("}")
+        out.append("define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }")
+        out.append('define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }')
+        out.append("define function main() -> None: {")
+        names = [e[0] for e in errs]
+
+        def T(code, catches=None):
+            c = catches or ["Error"]
+            parts = []
+            for i, t in enumerate(c):
+                last = i == len(c) - 1
+                parts.append(f"catch {t} as e{'' if last else ' then'} do: {{ {self.handler(t, names, errs)} }}")
+            out.append("   try: { " + code + " } " + " ".join(parts))
+
+        for _ in range(r.randint(8, 16)):
+            k = r.randint(0, 12)
+            v = r.choice([0, 1, 2, 3, 4, 90, 91, -1])
+            if k == 0:
+                T(f"println(risky({v}))", [r.choice(names), "Error"])
+            elif k == 1:
+                T(f"println(risky({v}))", [r.choice(names + ["ValueError", "Error"])])
+            elif k == 2:
+                T(f"println(risky({v}), risky({r.choice([0, 5])}))", ["ValueError", r.choice(names), "Error"])
+            elif k == 3:
+                out.append("   try: {")
+                out.append(f"      println(risky({v}))")
+                out.append("   } catch " + r.choice(names) + " as e then do: {")
+                out.append('      println("caught", e.message, e.code)')
+                out.append('   } catch Error as e2 do: { println("outer", e2.message) }')
+            elif k == 4:
+                out.append("   try: {")
+                out.append(f'      try: {{ println(risky({v})) }} catch {r.choice(names)} as e do: {{ println("inner", e.message) throw e }}')
+                out.append('   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }')
+            elif k == 5:
+                w = f"c{self.n}"; self.n += 1
+                out.append(f"   let {w} := Cell({self.slit()})")
+                out.append(f"   {w}.add({self.slit()})")
+                out.append(f"   {w}.add({self.slit()})")
+                out.append(f"   println({w}.items, {w}.tag, {w}.n, {w}.opt, {w}.find({r.randint(0, 3)}), {w}.find(-1))")
+                out.append(f"   {w}.opt = {self.ilit()}")
+                out.append(f"   println({w}.opt, {w}.opt === {self.ilit()}, {w}.opt is None)")
+            elif k == 6:
+                x = f"o{self.n}"; self.n += 1
+                out.append(f"   let {x}: int | None = maybe({self.ilit()})")
+                out.append(f'   if {x} is not None: {{ println({x} + 1, {x} * 2) }} else: {{ println("none", {x}) }}')
+                out.append(f"   {x} = {r.choice(['None', self.ilit()])}")
+                out.append(f'   println({x}, {x} === None, {x} !== None, {x} is None, f"v={{{x}}}", bool({x}))')
+            elif k == 7:
+                x = f"s{self.n}"; self.n += 1
+                out.append(f"   let {x}: str | None = {r.choice(['None', self.slit()])}")
+                out.append(f"   println({x}, lab({x}), lab(None), lab({x}, {self.slit()}))")
+                out.append(f'   if {x} is not None: {{ println(length({x}), {x} + "?") }}')
+            elif k == 8:
+                x = f"f{self.n}"; self.n += 1
+                out.append(f"   let {x}: float | None = {r.choice(['None', '1.5', '0.0', '2'])}")
+                out.append(f"   println({x}, {x} === 2.0, {x} === None)")
+                out.append(f"   let b{x}: bool | None = {r.choice(['None', 'true', 'false'])}")
+                out.append(f"   println(b{x}, b{x} === true, b{x} is None)")
+            elif k == 9 and tone:
+                m = r.choice(["Tone.LOW", "Tone.MID", "Tone.HIGH"])
+                out.append(f'   println(Tone.name({m}), Tone.names(), Tone.values(), Tone.has({r.choice([0, 1, 5, 6])}), Tone.count(), Tone.value({r.choice(chr(34) + "LOW" + chr(34) + "," + chr(34) + "HIGH" + chr(34))}))'.replace('Tone.value(L', 'Tone.value("L').replace('Tone.value(H', 'Tone.value("H') if False else f'   println(Tone.name({m}), Tone.names(), Tone.values(), Tone.has({r.choice([0, 1, 5, 6])}), Tone.count(), Tone.value({r.choice(["\"LOW\"", "\"HIGH\""])}))')
+                T(f"println(Tone.name({r.choice([0, 3, 5, 7])}))")
+                T(f"println(Tone.value({r.choice(['\"MID\"', '\"NO\"'])}))")
+            elif k == 10:
+                n = r.choice(names)
+                T(f'let q := {n}("qq") q.message = "edited" println(q.message, q.code, q.line) throw q')
+            elif k == 11:
+                n = r.choice(names)
+                out.append(f'   let er{self.n} := {n}("obj")')
+                T(f'println(er{self.n}, er{self.n} === {n}("obj"), er{self.n} is {n}, er{self.n}.message, er{self.n}.code, er{self.n}.line, er{self.n}.col)')
+                self.n += 1
+            elif k == 12:
+                n = r.choice(names)
+                out.append(f'   let el{self.n}: list[{n}] = [{n}("l1"), {n}("l2")]')
+                out.append(f"   println(el{self.n}, length(el{self.n}))")
+                self.n += 1
+        if r.random() < 0.5:
+            out.append("   println(risky(" + str(r.choice([0, 1, 90])) + "))")
+        out.append("}")
+        return "\n".join(l for l in out if l != "") + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--count", type=int, default=100)
     ap.add_argument("--out", required=True)
     ap.add_argument("--classes", action="store_true", help="generate class programs (stage S5)")
+    ap.add_argument("--errors", action="store_true", help="generate error-class / optional / enum-helper programs (stage S6)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -585,8 +749,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, f"{'fc' if a.classes else 'fz'}_{a.seed}_{i}.ymm")
+        src = (GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, f"{'fe' if a.errors else 'fc' if a.classes else 'fz'}_{a.seed}_{i}.ymm")
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

@@ -597,6 +597,11 @@ public:
 						unsup("class member", m->line, m->col);
 				}
 		}
+		for (auto &kv : classes) // a field the parent already has would be a second C++ member that hides it (the VM has one field)
+			for (LetStmt *l : allFields(kv.second))
+				for (CInfo *x = kv.second.par; x; x = x->par)
+					for (LetStmt *o : allFields(*x))
+						if (o->name == l->name) unsup("field " + l->name.substr(5) + " redeclared in a derived class", l->line, l->col);
 		for (auto &kv : classes) { // depth, order
 			int d = 0;
 			for (CInfo *x = kv.second.par; x; x = x->par) d++;
@@ -850,7 +855,7 @@ public:
 				for (FuncStmt *f : x->methods) if (f->name == "__display__" && f->params.empty()) { disp = f; break; }
 			for (CInfo *x = &ci; x && !tos; x = x->par)
 				for (FuncStmt *f : x->methods) if (f->name == "__to_string__" && f->params.empty()) { tos = f; break; }
-			FuncStmt *use = disp ? disp : tos;
+			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
 			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
 			d += "std::string " + C + "::ys_str() const {\n";
 			if (use) d += "    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
@@ -1862,7 +1867,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (vi->boxed) return Em{"(*" + vi->cpp + ")", vi->k};
 		if (vi->k == K::P) { // the checker narrowed the name: the node has the plain type
 			K want = kindOf(e->sty);
-			if (want == K::NL) return Em{"nullptr", K::NL};
+			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
 		return Em{vi->cpp, vi->k};

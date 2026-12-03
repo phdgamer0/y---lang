@@ -1,0 +1,31 @@
+None - - 
+["xy", "a"]  2 None None -2
+-3 false false
+edited -1000000 0
+h -1000000 true true
+edited -1000000 0
+h edited -1000000
+h <m1/Er1> -1000000
+edited -1000000 0
+h edited
+caught <m1/Er1> -1000000
+a a! - a!
+1 a?
+["A b", "A b"] xy 2 None 0 -2
+2147483648 false false
+none None
+None true false true v=None false
+h -1000000 true true
+A b A b! - A b!
+3 A b?
+error[Er1]: <m1/Er1>
+  --> fuzzerr_fe154.Y:31:18  in risky()
+   |
+31 |    if n === 1: { throw Er1("m1") }
+   |                  ^^^^^
+   = note: Er1 (code -1000000) inherits Er0 -> Error
+   = called from:
+       main() at fuzzerr_fe154.Y:74:12
+
+Program crashed: error code -1000000, process exit status 1
+rc=1

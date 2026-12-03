@@ -1,0 +1,68 @@
+#mode=strict
+define class Er0: inherits ValueError: {
+   #public:
+      define function who() -> str: { return "Er0:" + self.message }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   let o0: int | None = maybe(2147483648)
+   if o0 is not None: { println(o0 + 1, o0 * 2) } else: { println("none", o0) }
+   o0 = None
+   println(o0, o0 === None, o0 !== None, o0 is None, f"v={o0}", bool(o0))
+   let o1: int | None = maybe((-5))
+   if o1 is not None: { println(o1 + 1, o1 * 2) } else: { println("none", o1) }
+   o1 = None
+   println(o1, o1 === None, o1 !== None, o1 is None, f"v={o1}", bool(o1))
+   let f2: float | None = None
+   println(f2, f2 === 2.0, f2 === None)
+   let bf2: bool | None = None
+   println(bf2, bf2 === true, bf2 is None)
+   try: { println(risky(3), risky(5)) } catch ValueError as e then do: { println("h", e.message, e.code) } catch Er0 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message) }
+   let f3: float | None = 0.0
+   println(f3, f3 === 2.0, f3 === None)
+   let bf3: bool | None = true
+   println(bf3, bf3 === true, bf3 is None)
+   let o4: int | None = maybe(0)
+   if o4 is not None: { println(o4 + 1, o4 * 2) } else: { println("none", o4) }
+   o4 = None
+   println(o4, o4 === None, o4 !== None, o4 is None, f"v={o4}", bool(o4))
+   try: {
+      try: { println(risky(90)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   try: {
+      try: { println(risky(-1)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   let c5 := Cell("héllo")
+   c5.add("a")
+   c5.add("a")
+   println(c5.items, c5.tag, c5.n, c5.opt, c5.find(3), c5.find(-1))
+   c5.opt = (-8)
+   println(c5.opt, c5.opt === 3, c5.opt is None)
+   try: { println(risky(90), risky(5)) } catch ValueError as e then do: { println("h", e.message, e.code) } catch Er0 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message) }
+   let s6: str | None = "A b"
+   println(s6, lab(s6), lab(None), lab(s6, "A b"))
+   if s6 is not None: { println(length(s6), s6 + "?") }
+   println(risky(90))
+}

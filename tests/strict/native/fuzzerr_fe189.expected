@@ -1,0 +1,30 @@
+warning[W0014 unreachable-catch]: 'catch Er2' can never run
+  --> fuzzerr_fe189.Y:89:127
+   |
+89 |    try: { println(risky(90), risky(0)) } catch ValueError as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Er2 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message, e.code) }
+   |                                                                                                                               ^^^
+   = help: an earlier 'catch ValueError' already takes every Er2; move this catch above it
+
+warning: fuzzerr_fe189.Y (1 warning)
+inner m0
+outer m0 true
+["héllo", "A b"]  2 None 2 -2
+100 true false
+1.5 false false
+true true false
+9
+-3
+none None
+3 false true false v=3 true
+edited -3050000 0
+h edited -3050000
+0.0 false false
+true true false
+none None
+100 false true false v=100 true
+[Er1: l1, Er1: l2] 2
+h -3050000 true true
+edited 9 0
+h edited
+Program finished successfully in X seconds with code 0
+rc=0

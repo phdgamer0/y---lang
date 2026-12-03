@@ -446,6 +446,7 @@ struct Memo { std::unordered_map<const Obj *, std::shared_ptr<Obj>> m; }; // one
 struct Obj : std::enable_shared_from_this<Obj> {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
+	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual std::shared_ptr<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
@@ -454,6 +455,7 @@ struct ErrObj : Obj {
 	std::string f_message;
 	long long f_code = 0, f_line = 0, f_col = 0;
 	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
+	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
 inline std::string fmt_err(const ErrObj &e, const char *cls) { return std::string(cls) + ": " + e.f_message; }
@@ -482,7 +484,7 @@ template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool
 template <class T> inline std::string fmt_o(const std::shared_ptr<T> &p) { return p ? p->ys_str() : std::string("None"); }
 template <class T> inline std::string fmt_lo(const std::vector<std::shared_ptr<T>> &v) {
 	std::string r = "[";
-	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_o(v[i]); }
+	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
 }
 template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p, Memo &m) {

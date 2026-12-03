@@ -1,0 +1,81 @@
+#mode=strict
+define class Er0: inherits KeyError: {
+   #public:
+      define function __construct__(m: str, c: int = 9) -> object: { super().__construct__(m + "!", c) }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define class Tone: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   try: {
+      try: { println(risky(90)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   let er0 := Er0("obj")
+   try: { println(er0, er0 === Er0("obj"), er0 is Er0, er0.message, er0.code, er0.line, er0.col) } catch Error as e do: { println("h", e.message, e.code) }
+   try: {
+      try: { println(risky(0)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   let o1: int | None = maybe(2147483648)
+   if o1 is not None: { println(o1 + 1, o1 * 2) } else: { println("none", o1) }
+   o1 = (-1)
+   println(o1, o1 === None, o1 !== None, o1 is None, f"v={o1}", bool(o1))
+   try: {
+      try: { println(risky(1)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   let s2: str | None = "it"
+   println(s2, lab(s2), lab(None), lab(s2, "xy"))
+   if s2 is not None: { println(length(s2), s2 + "?") }
+   let el3: list[Er0] = [Er0("l1"), Er0("l2")]
+   println(el3, length(el3))
+   try: {
+      println(risky(4))
+   } catch Er0 as e then do: {
+      println("caught", e.message, e.code)
+   } catch Error as e2 do: { println("outer", e2.message) }
+   let er4 := Er0("obj")
+   try: { println(er4, er4 === Er0("obj"), er4 is Er0, er4.message, er4.code, er4.line, er4.col) } catch Error as e do: { println("h", e.message, e.code) }
+   try: { println(risky(91)) } catch Er0 as e then do: { println("h", e.message) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   let er5 := Er0("obj")
+   try: { println(er5, er5 === Er0("obj"), er5 is Er0, er5.message, er5.code, er5.line, er5.col) } catch Error as e do: { println("h", e.message) }
+   let o6: int | None = maybe((-5))
+   if o6 is not None: { println(o6 + 1, o6 * 2) } else: { println("none", o6) }
+   o6 = (-3)
+   println(o6, o6 === None, o6 !== None, o6 is None, f"v={o6}", bool(o6))
+   try: { let q := Er0("qq") q.message = "edited" println(q.message, q.code, q.line) throw q } catch Error as e do: { println("h", e.message) }
+   let c7 := Cell("A b")
+   c7.add("xy")
+   c7.add("A b")
+   println(c7.items, c7.tag, c7.n, c7.opt, c7.find(1), c7.find(-1))
+   c7.opt = (-5)
+   println(c7.opt, c7.opt === 2, c7.opt is None)
+   try: { let q := Er0("qq") q.message = "edited" println(q.message, q.code, q.line) throw q } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   println(risky(1))
+}

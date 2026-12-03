@@ -1,0 +1,25 @@
+h m1/Er1 -3090000
+[Er1: l1/Er1, Er1: l2/Er1] 2
+["xy", ""] xy 2 None 2 -2
+-6 false false
+[Er1] true true obj/Er1 -3090000 0 0
+outer comma
+outer plainvalue true
+edited -3090000 0
+h edited
+none None
+None true false true v=None false
+1 0
+None true false true v=None false
+outer plainvalue
+error[Er0]: m0
+  --> fuzzerr_fe0.Y:40:18  in risky()
+   |
+40 |    if n === 0: { throw Er0("m0") }
+   |                  ^^^^^
+   = note: Er0 (code -3090000) inherits KeyError -> LookupError -> RuntimeError -> Error
+   = called from:
+       main() at fuzzerr_fe0.Y:82:12
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

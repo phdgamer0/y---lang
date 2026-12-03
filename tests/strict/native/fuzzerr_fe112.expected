@@ -1,0 +1,9 @@
+error[Er0]: m0!
+  --> fuzzerr_fe112.Y:38:18  in main()
+   |
+38 |    if n === 0: { throw Er0("m0") }
+   |                  ^^^^^
+   = note: Er0 (code 9) inherits Error
+
+Program crashed: error code 9, process exit status 1
+rc=1
