@@ -1,0 +1,14 @@
+#mode=strict
+~ tuples passed to and returned from a function (native since stage S7)
+define function step(p: tuple[float, float]) -> tuple[float, float]: {
+   return (p[1], p[0] * 0.5 + p[1] * 0.25)
+}
+define function main() -> None: {
+   let p := (1.0, 2.0)
+   let n := 0
+   for i in 0..3000000 do: {
+      p = step(p)
+      n += 1
+   }
+   println(p, n)
+}

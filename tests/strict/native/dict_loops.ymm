@@ -1,0 +1,36 @@
+#mode=strict
+~ a loop over a dict runs over a snapshot of the pairs: inserts and deletes in the body do not change it
+define function main() -> None: {
+   let d: dict[str, int] = {"a": 1, "b": 2, "c": 3}
+   for k in d do: {
+      d[k + "!"] = 0
+      if length(d) > 12: { break }
+   }
+   println(d, length(d))
+   let e: dict[str, int] = {"a": 1, "b": 2, "c": 3}
+   for k, v in e do: {
+      if "c" is in e: { delete e["c"] }
+      println(k, v)
+   }
+   println(e)
+   let gd: dict[str, float] = {"x": 1.5, "y": 2}
+   let bd: dict[int, bool] = {1: true, 2: false, -5: true}
+   let q: dict[str, str] = {"k\"q": "v\n", "": ""}
+   println(gd, bd, q)
+   if bd: { println("truthy") }
+   let emp: dict[str, int] = {}
+   if emp: { println("no") } else: { println("empty falsy") }
+   println(emp, bd.keys(), bd.values(), emp.keys(), gd.values(), q.keys())
+   println(gd["x"], bd[-5], q[""])
+   println(string(bd), f"{emp}", typeof(emp), length(string(gd)))
+   let sq := [length(string(n)) for n in bd]
+   println(sq)
+   emp["x"] = 1
+   emp.clear()
+   for i in 0..40 do: { emp["k" + string(i)] = i }
+   println(emp)
+   emp.clear()
+   emp["b"] = 1
+   emp["a"] = 2
+   println(emp)
+}

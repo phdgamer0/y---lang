@@ -1,0 +1,36 @@
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> dict_basic.Y:34:39
+   |
+34 |    let dup: dict[str, int] = {"a": 1, "a": 2, "b": 3}
+   |                                       ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: dict_basic.Y (1 warning)
+{"c" : 3, "b" : 2, "a" : 1}
+{"c" : 3, "b" : 2, "a" : 1} {"q" : 1, "c" : 3, "b" : 2, "a" : 1}
+{"c" : 3, "b" : 2, "a" : 1}
+{"r" : 7, "c" : 3, "b" : 2, "a" : 1} 13 4
+{133 : "19", 126 : "18", 119 : "17", 112 : "16", 105 : "15", 98 : "14", 91 : "13", 0 : "0", 7 : "1", 14 : "2", 21 : "3", 28 : "4", 35 : "5", 42 : "6", 49 : "7", 56 : "8", 63 : "9", 70 : "10", 77 : "11", 84 : "12"}
+{133 : "19", 126 : "18", 119 : "17", 112 : "16", 105 : "15", 98 : "14", 91 : "13", 0 : "0", 7 : "1", 21 : "3", 28 : "4", 35 : "5", 42 : "6", 49 : "7", 56 : "8", 63 : "9", 70 : "10", 77 : "11", 84 : "12"} 19
+r
+c
+b
+a
+r 7
+c 3
+b 2
+a 1
+["r", "c", "b", "a"] [7, 3, 2, 1]
+true false true
+1 None 4
+11 9
+{"a" : 2, "b" : 3} 2
+error[E0032 KeyError]: Key not found: zz
+  --> dict_basic.Y:36:13  in main()
+   |
+36 |    println(d["zz"])
+   |             ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

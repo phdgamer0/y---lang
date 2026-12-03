@@ -14,9 +14,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <typeinfo>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace ys {
@@ -518,6 +520,16 @@ inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
+template <class K> using Set = std::unordered_set<K, DH<K>>;
+template <class K> inline std::string fmt_set(const Set<K> &s) {
+	if (s.empty()) return "{,}";
+	std::string r = "{";
+	bool first = true;
+	for (auto &e : s) { if (!first) r += ", "; first = false; r += dfmt(e); }
+	return r + "}";
+}
+template <class K> inline Set<K> scopy(const Set<K> &s) { Set<K> r; for (auto &e : s) r.insert(e); return r; } // `$s`: the VM's deepCopy re-inserts in iteration order
+template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
 	std::string r = "{";
@@ -525,6 +537,15 @@ template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
 	return r + "}";
 }
+template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a tuple prints (a, b); one element (a,)
+	std::string r = "(";
+	size_t i = 0;
+	std::apply([&](const auto &...e) { ((r += (i++ ? ", " : "") + dfmt(e)), ...); }, t);
+	if (sizeof...(T) == 1) r += ",";
+	return r + ")";
+}
+template <class... T> inline long long tlen(const std::tuple<T...> &) { return (long long)sizeof...(T); }
+template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
 inline std::string dkey_str(const std::string &k) { return k; }
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"

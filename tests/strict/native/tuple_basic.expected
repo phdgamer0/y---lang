@@ -1,0 +1,24 @@
+warning[W0003 shadowed-builtin]: 'swap' hides the built-in of the same name
+ --> tuple_basic.Y:6:17
+  |
+6 | define function swap(t: tuple[int, str]) -> tuple[str, int]: {
+  |                 ^^^^
+  = help: rename it; while it exists, calls to the built-in 'swap' reach this variable instead
+
+warning: tuple_basic.Y (1 warning)
+(1, "one") 1 one one 1
+7 seven
+(1, 2.0, true, "x") 4 tuple (1, 2.0, true, "x") (1, 2.0, true, "x")
+false true true true false
+false true true true true false false
+true true 2.5
+("one", 1)
+(5,) 1 5
+20 10
+((1, 2), "n") 2 (1, 2)
+(1.5, 2) 2.5
+(9, "nine")
+truthy
+true true
+Program finished successfully in X seconds with code 0
+rc=0
