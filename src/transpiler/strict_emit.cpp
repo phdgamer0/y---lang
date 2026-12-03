@@ -603,7 +603,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -2071,6 +2071,15 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *ix = static_cast<IndexExpr *>(tg);
 			Em base = ex(ix->base);
 			if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("slice assignment", a->line, a->col);
+			if (base.k == K::O) { // `obj[i] = v` runs __put__(i, v): the object, the index, then the value (probed: docs/strict-mode-log-s11.md)
+				const SType *ct = classOfType(ix->base->sty);
+				FuncStmt *pf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__put__") : nullptr;
+				if (!pf || !fns.count(pf) || a->op != TokenType::ASSIGN || mayBeNull(ix->base)) unsup("store into an element of an object (no __put__, a compound store, or an object that may be None)", a->line, a->col);
+				FnInfo &pfi = fns[pf];
+				Em call = bindCall(pfi, {ix->index, a->value}, a->line, a->col, objRef(ix->base), pfi.cpp, pfi.ret);
+				out += I + dropOf(call) + ";\n";
+				return;
+			}
 			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
 				if (ix->base->type != ExprType::VAR) unsup("store into a dict that is not a variable", a->line, a->col);
 				TypeP kt = base.ty->args[0], vt = base.ty->args[1];

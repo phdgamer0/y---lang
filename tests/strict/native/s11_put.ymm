@@ -1,0 +1,29 @@
+#mode=strict
+~ __put__ and __at__ on an object
+define class Grid: {
+   #public:
+      let self.cells: list[int] = [0, 0, 0]
+      let self.writes: int = 0
+      define function __construct__() -> object: { }
+      define function __at__(i: int) -> int: { return self.cells[i] }
+      define function __put__(i: int, v: int) -> None: {
+         self.writes += 1
+         println("put", i, v)
+         self.cells[i] = v
+      }
+   #protected:
+   #private:
+}
+define function idx(i: int) -> int: { println("idx", i) return i }
+define function val(i: int) -> int: { println("val", i) return i }
+define function main() -> None: {
+   let g := Grid()
+   g[1] = 5
+   g[2] = g[1] + 1
+   println(g[0], g[1], g[2], g.writes)
+   try: { g[7] = 1 } catch Error as e do: { println(e.message, e.line) }
+   try: { println(g[9]) } catch Error as e do: { println(e.message, e.line) }
+   g[idx(0)] = val(4)
+   g[idx(1)] = g[idx(2)] + val(1)
+   println(g.cells, g.writes)
+}
