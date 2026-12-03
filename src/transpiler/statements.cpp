@@ -20,7 +20,9 @@ std::string CppTranspiler::unwindTries(size_t, bool (*go)(const TryCtx &, size_t
 	for (size_t k = tryStack.size(); k-- > 0 && go(savedTries[k], a, b);) {
 		output += "    " + savedTries[k].flag + " = true;\n";
 		tryStack.resize(k);
+		ntTryStack.push_back(NtTry{"", "", "", funcDepth, true, 0}); // an error from the finally code must not jump to a handler of an open try
 		emitFinallyBlock(*savedTries[k].finallyBody);
+		ntTryStack.pop_back();
 	}
 	code = output;
 	output = saved;
@@ -1073,15 +1075,17 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			ntTryStack.push_back(NtTry{"", "", "", funcDepth, true, 0});
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
+		// the finally code of a return / break / continue in the body runs inside the body: its error leaves this try, the catches do not see it
+		const std::string finGuard = hasFinally ? "        if (" + finFlag + ") throw;\n" : "";
 		if (!tstmt->catches.empty()) {
 			if (viaJump) {
-				output += "    catch (...) {\n        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
+				output += "    catch (...) {\n" + finGuard + "        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
 				output += "    " + nt.label + ": ;\n    if (" + nt.pe + ") {\n";
 				if (hasElse)
 					output += "        " + okVar + " = false;\n";
 				output += "        LangError _err = *" + nt.pe + ";\n";
 			} else {
-				output += "    catch (...) {\n";
+				output += "    catch (...) {\n" + finGuard;
 				if (hasElse)
 					output += "        " + okVar + " = false;\n";
 				output += "        LangError _err = __y_current_error();\n";

@@ -1,0 +1,34 @@
+define function mk(m): { return m + "!" }
+define function f(): {
+   try: {
+      return 5
+   } catch RuntimeError as e do: {
+      println("inner", e.message)
+   } finally do: {
+      throw RuntimeError, "x"
+   }
+}
+define function g(): {
+   for i in range(3) do: {
+      try: {
+         if i === 1: { continue }
+         println("body", i)
+      } catch RuntimeError as e do: {
+         println("inner g", e.message)
+      } finally do: {
+         if i === 1: { throw RuntimeError, mk("y") }
+      }
+   }
+}
+define function main(): {
+   try: {
+      println(f())
+   } catch Error as e do: {
+      println("outer", e.message)
+   }
+   try: {
+      g()
+   } catch Error as e do: {
+      println("outer g", e.message)
+   }
+}
