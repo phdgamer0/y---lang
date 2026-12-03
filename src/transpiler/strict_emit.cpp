@@ -2356,6 +2356,20 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				if (!caught) unsup("rethrow of a caught error in a file that throws Warnings (a Warning is not rethrown by the VM)", t->line, t->col);
 			}
 		}
+		if (t->errorType.empty() && t->message && t->message->type == ExprType::CALL) { // `throw ValueError("m")` of a built-in error: the same as `throw ValueError, "m"` (error position probed: the throw)
+			auto *ce = static_cast<CallExpr *>(t->message);
+			if (!ce->callee && !classes.count(ce->name) && isBuiltinErr(ce->name) && !isWarnName(ce->name) && ce->args.size() <= 1) {
+				std::string msg = "std::string()";
+				if (!ce->args.empty()) {
+					if (ce->args[0]->type == ExprType::BINARY && static_cast<BinExpr *>(ce->args[0])->op == TokenType::COLON) unsup("named argument to an error constructor", t->line, t->col);
+					Em m = ex(ce->args[0]);
+					if (m.k != K::S) unsup("error message that is not a string", t->line, t->col);
+					msg = fmtAny(m, t->line, t->col);
+				}
+				out += I + "ys::raise(" + quote(ce->name) + ", " + msg + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				return;
+			}
+		}
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
@@ -4723,7 +4737,14 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (anyLambda || it == binds.end() || it->second.n != 1 || it->second.odd) unsup(n + " of a name that is not bound exactly once by a let, a parameter or a loop variable", c->line, c->col);
 			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
 		}
-		static const std::set<std::string> banned = {"input", "exit", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
+		if (n == "exit") { // the VM leaves at once: no finally block runs, the status is the argument (0..255, else ValueError); an object with __destruct__ keeps the file refused (checkDestructors)
+			if (c->args.size() > 1) unsup("exit with several arguments", c->line, c->col);
+			if (c->args.empty()) return Em{"ys::exit_program(0, " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+			Em v = ex(c->args[0]);
+			if (v.k != K::I || v.big) unsup("exit with a status of this type", c->line, c->col);
+			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+		}
+		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) list += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);

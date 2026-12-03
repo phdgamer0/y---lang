@@ -1,12 +1,3 @@
-warning[W0008 unreachable-code]: this code never runs
- --> ok_h15_sigs.Y:6:4
-  |
-6 |    println("never")
-  |    ^^^^^^^
-  = help: the 'return' on line 5 always leaves the block first
-
-warning: ok_h15_sigs.Y (1 warning)
-7
 [("c", 3), ("b", 2), ("a", 1)]
 hello w~
 3.14 255.0

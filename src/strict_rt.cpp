@@ -1,6 +1,7 @@
 // Out-of-line half of include/ylang/strict_rt.hpp: the slow paths of the native backend for strict files. Everything here
 // goes through the VM's own library (values, operators, built-in functions and methods, error types, number formatting),
 // so a native program prints what the VM prints. Generated code never sees a VM type.
+#include <unistd.h>
 #include "ylang/strict_rt.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/errors.hpp"
@@ -45,7 +46,7 @@ bool Error::is(const char *type) const {
 }
 std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
-std::string Error::str() const { return obj ? obj->ys_str() : le(*this).type + ": " + le(*this).message; }
+std::string Error::str() const { return obj ? obj->ys_str() : le(*this).message.empty() ? le(*this).type : le(*this).type + ": " + le(*this).message; } // an empty message prints the type alone (S15)
 long long Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
 int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
 int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }
@@ -697,6 +698,12 @@ bool ustrict(const Un &a, const Un &b) { return ucmp((int)TokenType::STRICT_EQ, 
 
 // ------------------------------------------------------------------------------------------------ the program
 thread_local int disp_depth = 0;
+void exit_program(i64 code, int line, int col) {
+	if (code < 0 || code > 255) raise("ValueError", "exit() status must be between 0 and 255, got " + std::to_string(code), line, col);
+	std::cout.flush();
+	fflush(nullptr);
+	_exit((int)code);
+}
 // an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
 void dtor_failed(const char *cls, const Error &e) {
 	const LangError &l = le(e);

@@ -1792,6 +1792,180 @@ class GX:
         return "\n".join(l for l in out if l != "") + "\n"
 
 
+class GY:
+    """stage S15: the general shapes behind the native_diffs of S14: reference loop variables over dicts and lists, `throw` of Warnings / non-Error
+    classes, const and plain arguments to `@` parameters, `$` of aliased and nested elements, self-referencing initialisers, argument evaluation order,
+    errors without a message, __display__ that prints self, errors inside __destruct__"""
+    def __init__(self, rng):
+        self.r = rng
+
+    def dictref(self, out):
+        r = self.r
+        keys = r.sample(["a", "b", "c", "d"], r.randint(1, 3))
+        vals = [r.randint(-5, 9) for _ in keys]
+        body = r.choice(["v = v * 10", "v += 1", "v = 0 - v"])
+        out.append("define function main() -> None: {")
+        out.append("   let d: dict[str, int] = {" + ", ".join(f'"{k}": {v}' for k, v in zip(keys, vals)) + "}")
+        out.append(f"   for k, @v in d do: {{ {body} }}")
+        out.append("   println(d)")
+        out.append("   let l: list[int] = [" + ", ".join(str(v) for v in vals) + "]")
+        out.append(f"   for @x in l do: {{ {body.replace('v', 'x')} }}")
+        out.append("   println(l)")
+        out.append("   let t: list[str] = [\"p\", \"q\"]")
+        out.append("   for @s in t do: { s += \"!\" }")
+        out.append("   println(t)")
+        out.append("}")
+
+    def warn(self, out):
+        r = self.r
+        out.append("define class Mine: inherits Warning: { #public: #protected: #private: }")
+        out.append("define class MyErr: inherits ValueError: { #public: #protected: #private: }")
+        out.append("define function f(n: int) -> int: {")
+        for k in range(r.randint(1, 3)):
+            t = r.choice(["Warning", "Mine", "DeprecationWarning", "MyErr", "ValueError"])
+            c = r.choice(["Warning", "Error", "Mine", "ValueError", "RuntimeError", "MyErr", "DeprecationWarning"])
+            out.append(f"   try: {{ throw {t}, \"m{k}\"")
+            out.append(f"      println(\"after {k}\") }} catch {c} as e{k} do: {{ println(\"caught\", e{k}.message) }}")
+        if r.random() < 0.5:
+            t = r.choice(["Warning", "Mine", "ValueError"])
+            out.append(f"   throw {t}, \"top\"")
+            out.append("   println(\"after top\")")
+        out.append("   return n")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   try: { println(f(1)) } catch Error as e do: { println(\"outer\", e) }")
+        out.append("}")
+
+    def refargs(self, out):
+        r = self.r
+        out.append("define class K: {")
+        out.append("   #public:")
+        out.append("      define function addi(@v: int) -> None: { v += 1 }")
+        out.append("      define function adds(@v: str) -> None: { v += \"x\" }")
+        out.append("      define function addl(@v: list[int]) -> None: { v.append(1) }")
+        out.append("      define function setl(@v: list[int]) -> None: { v = [7, 7] }")
+        out.append("   #private:")
+        out.append("   #protected:")
+        out.append("}")
+        out.append("define function bump(@n: int) -> None: { n += 1 }")
+        out.append("define function bumpl(@v: list[int]) -> None: { v = v + [9] }")
+        out.append("define function main() -> None: {")
+        out.append("   let k: K = K()")
+        kind = r.choice(["const", "plain"])
+        out.append("   let %s a: int = 2" % ("const" if kind == "const" else ""))
+        out.append("   let s: str = \"s\"")
+        out.append("   let l: list[int] = [1]")
+        out.append("   let l2: list[int] = [5]")
+        calls = [("   k.addi(%s)", "a"), ("   k.adds(%s)", "s"), ("   k.addl(%s)", "l"), ("   k.setl(%s)", "l2"), ("   bump(%s)", "a"), ("   bumpl(%s)", "l")]
+        for _ in range(r.randint(1, 4)):
+            c, v = r.choice(calls)
+            if kind == "const" and v == "a":
+                out.append("   try: {" + (c % ("@" + v)).strip() + "} catch Error as e do: { println(e.message) }")
+            elif r.random() < 0.5:
+                out.append(c % ("@" + v))
+            else:
+                out.append(c % v)
+        out.append("   println(a, s, l, l2)")
+        out.append("}")
+
+    def copies(self, out):
+        r = self.r
+        out.append("define function main() -> None: {")
+        out.append("   let x: list[int] = [1]")
+        out.append("   let z: list[int] = [2, 3]")
+        out.append("   let y: list[list[int]] = [x, " + r.choice(["x", "z", "x"]) + "]")
+        out.append("   let w: list[list[int]] = $y")
+        out.append("   w[0].append(%d)" % r.randint(4, 9))
+        if r.random() < 0.5:
+            out.append("   w[1].append(%d)" % r.randint(4, 9))
+        out.append("   println(x, z, y, w)")
+        out.append("   let a: list[int] = [1]")
+        out.append("   let c: list[list[list[int]]] = [[a]]")
+        out.append("   let e: list[list[list[int]]] = $c")
+        out.append("   e[0][0].append(7)")
+        out.append("   println(a, c, e)")
+        out.append("   let const q: list[list[int]] = [[1]]")
+        out.append("   let d: list[list[int]] = " + r.choice(["q", "$q"]))
+        out.append("   try: { d[0].append(2) } catch Error as er do: { println(er.message) }")
+        out.append("   println(q, d)")
+        out.append("}")
+
+    def shadow(self, out):
+        r = self.r
+        out.append("define function f(factor: int) -> list[int]: {")
+        out.append("   let r: list[int] = []")
+        out.append("   for v in [1, 2, 3] do: {")
+        out.append(f"      let factor: int = factor * {r.randint(2, 4)} + {r.randint(0, 2)}")
+        out.append("      if v === 2: {")
+        out.append("         let factor: int = factor - 1")
+        out.append("         r.append(factor)")
+        out.append("      }")
+        out.append("      r.append(v * factor)")
+        out.append("   }")
+        out.append("   return r")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   println(f(%d))" % r.randint(1, 5))
+        out.append("}")
+
+    def order(self, out):
+        r = self.r
+        out.append("define class C: {")
+        out.append("   #public:")
+        out.append("      define function __construct__() -> object: { let self.n: int = 0")
+        out.append("let self.s: str = \"\" }")
+        out.append("      define function tick() -> C: { self.n += 1  self.s += \"t\"  return self }")
+        out.append("      define function val() -> int: { self.n += 10  return self.n }")
+        out.append("   #protected:")
+        out.append("   #private:")
+        out.append("}")
+        out.append("define function pair(a: int, b: int) -> int: { return a * 100 + b }")
+        out.append("define function main() -> None: {")
+        out.append("   let c: C = C()")
+        shapes = ["   println(c.tick().n, c.tick().n)", "   println(c.val(), c.val(), c.n)", "   println(pair(c.val(), c.val()))", "   println(c.tick().s, c.tick().s)",
+                  "   println(c.val() + c.val() * 2)", "   println(c.n, c.val(), c.n)"]
+        for _ in range(r.randint(2, 4)):
+            out.append(r.choice(shapes))
+        out.append("}")
+
+    def errtext(self, out):
+        r = self.r
+        out.append("define class E1: inherits ValueError: { #public: #protected: #private: }")
+        out.append("define class E2: inherits E1: {")
+        out.append("   #public:")
+        out.append("   #protected:")
+        out.append("   #private:")
+        out.append("}")
+        out.append("define class Loop: {")
+        out.append("   #public:")
+        out.append("      define function __display__() -> str: { return f\"Loop {self}\" }")
+        out.append("   #private:")
+        out.append("   #protected:")
+        out.append("}")
+        out.append("define class Res: {")
+        out.append("   #public:")
+        out.append("      define function __construct__() -> object: { let self.n: int = 0 }")
+        out.append("      define function __destruct__() -> None: { println(%s) }" % r.choice(["1 / self.n", "\"bye\"", "10 % self.n"]))
+        out.append("   #private:")
+        out.append("   #protected:")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   try: { throw E1() } catch E1 as e do: { println(e) }")
+        out.append("   try: { throw E1, \"%s\" } catch Error as e do: { println(e) }" % r.choice(["", "x"]))
+        out.append("   try: { throw E2, \"%s\" } catch E1 as e do: { println(e, e.message) }" % r.choice(["", "y"]))
+        out.append("   try: { println(Loop()) } catch Error as e do: { println(e) }")
+        if r.random() < 0.7:
+            out.append("   let _r: Res = Res()")
+        out.append("   println(\"done\")")
+        out.append("}")
+
+    def program(self):
+        out = ["#mode=strict"]
+        kind = self.r.choice(["dictref", "warn", "refargs", "refargs", "copies", "copies", "shadow", "order", "order", "errtext"])
+        getattr(self, kind)(out)
+        return "\n".join(l for l in out if l != "") + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1807,6 +1981,7 @@ def main():
     ap.add_argument("--s11", action="store_true", help="generate stage S11 programs: unions of scalars, __traverse__")
     ap.add_argument("--s12", action="store_true", help="generate stage S12 programs: set methods")
     ap.add_argument("--s13", action="store_true", help="generate stage S13 programs: static fields, try / finally with jumps, for over several collections, ++ as a value, is in a tuple")
+    ap.add_argument("--s15", action="store_true", help="generate stage S15 programs: reference loops, throw of Warnings, @ arguments, $ of aliased lists, shadowing initialisers, evaluation order, error texts")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1817,8 +1992,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

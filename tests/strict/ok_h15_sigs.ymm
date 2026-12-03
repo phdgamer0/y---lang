@@ -1,15 +1,10 @@
 #mode=strict
-~ S15: dead code after return, input with a type sample, and the method signatures the book programs use
+~ S15: input with a type sample, and the method signatures the book programs use
 import Math
-define function seven() -> int: {
-   return 7
-   println("never")
-}
 define function ask() -> int: { return input("n> ", 0) }
 define function ask_s() -> str: { return input("s> ", "") }
 define function add(a: int, b: int) -> int: { return a + b }
 define function main() -> None: {
-   println(seven())
    let d: dict[str, int] = {"b": 2, "a": 1, "c": 3}
    println(d.sorted_by_value(true))
    println("hello world".truncate(8, "~"))

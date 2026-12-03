@@ -1,0 +1,20 @@
+#mode=strict
+~ S15: exit leaves at once (no finally block runs), throw of a built-in error value
+define function leave(n: int) -> None: {
+   try: {
+      println("in", n)
+      if n > 1: { exit(n) }
+   } finally do: { println("fin", n) }
+}
+define function main() -> None: {
+   try: { throw ValueError("a") } catch ValueError as e do: { println(e.message, e.line, e.col) }
+   try: { throw KeyError() } catch Error as e do: { println(e) }
+   try: { throw IndexError("x" + "y") } catch IndexError as e do: { println(e.code, e.message) }
+   try: { exit(300) } catch ValueError as e do: { println(e.message) }
+   leave(1)
+   for i in 0..5 do: {
+      print(i, "")
+      if i === 3: { leave(i + 1) }
+   }
+   println("not reached")
+}

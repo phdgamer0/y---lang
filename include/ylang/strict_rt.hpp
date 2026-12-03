@@ -83,6 +83,7 @@ long long err_code(const char *type); // the default code of a built-in error ty
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
 int run_main(const char *script, void (*body)()); // runs on a big stack; prints an uncaught error like the VM; returns the exit status
 void flush();
+[[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
 extern long depth; // starts at 1: the VM counts the frame of the script itself
