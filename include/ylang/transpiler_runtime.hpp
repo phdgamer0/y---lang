@@ -614,6 +614,7 @@ inline Value __y_typed(Value v, const std::shared_ptr<TypeSpec> &sp, const char 
 inline Value __y_sc(Value &&v) {
     switch (v.type) {
     case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: case ValueType::STRING: case ValueType::INSTANCE: return shallowCopy(v); // (an object may define __copy__)
+    case ValueType::INT: case ValueType::FLOAT: case ValueType::BOOL: case ValueType::NONE: case ValueType::BIGINT: v.isConst = v.isLocked = false; return std::move(v); // OP_SHALLOW_COPY clears the flags of a number
     default: return std::move(v);
     }
 }
