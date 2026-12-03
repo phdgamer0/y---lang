@@ -1177,7 +1177,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		}
 
 		// a `cached` function: the definition becomes <name>__impl, <name> is a memo wrapper (results are kept per argument list, errors are not)
-		const bool memoized = func->isCached && info.returnTypeStr != "void" && info.returnTypeStr.find('&') == std::string::npos;
+		const bool memoized = func->isCached && info.returnTypeStr.find('&') == std::string::npos;
 		funcDef += std::string(info.ntThrow ? "template <bool NT> " : "") + "inline auto " + info.cppName + (memoized ? "__impl" : "") + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __YFrame __y_frame;\n";
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // object(), list(), string(), ...: a type the C++ signature does not carry
@@ -1375,10 +1375,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			funcDef += "    static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> memo;\n";
 			funcDef += "    std::vector<Value> key{" + keys + "};\n";
 			funcDef += "    auto hit = memo.find(key);\n";
-			funcDef += "    if (hit != memo.end()) return __y_as<" + info.returnTypeStr + ">(hit->second);\n";
-			funcDef += "    " + info.returnTypeStr + " r = " + info.cppName + "__impl(" + names + ");\n";
-			funcDef += "    memo[key] = __y_val(r);\n";
-			funcDef += "    return r;\n}\n\n";
+			if (info.returnTypeStr == "void") { // a None result is kept too: the body runs once per argument list
+				funcDef += "    if (hit != memo.end()) return;\n    " + info.cppName + "__impl(" + names + ");\n    memo[key] = Value::None();\n}\n\n";
+			} else {
+				funcDef += "    if (hit != memo.end()) return __y_as<" + info.returnTypeStr + ">(hit->second);\n";
+				funcDef += "    " + info.returnTypeStr + " r = " + info.cppName + "__impl(" + names + ");\n";
+				funcDef += "    memo[key] = __y_val(r);\n";
+				funcDef += "    return r;\n}\n\n";
+			}
 		}
 
 		userFunctionDefs += funcDef;

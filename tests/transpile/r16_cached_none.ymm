@@ -1,0 +1,17 @@
+define cached function nn(x): {
+   println("body", x)
+}
+define cached function nm(x): {
+   println("body m", x)
+   if x > 5: { return }
+}
+define function main(): {
+   nn(1)
+   nn(1)
+   nn(2)
+   println(nn(1))
+   nm(9)
+   nm(9)
+   nm(1)
+   nm(1)
+}

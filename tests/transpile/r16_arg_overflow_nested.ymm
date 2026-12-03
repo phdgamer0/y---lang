@@ -1,0 +1,17 @@
+define function pf1(a, b: int) -> int: {
+   return b
+}
+define function main(): {
+   try: {
+      let i84 := pf1(7, 9223372036854775807 + pf1(10, 2))
+   } catch Error as e do: { println("E1", e.message) }
+   try: {
+      let i85 = pf1(7, 9223372036854775807 + pf1(10, 2))
+   } catch Error as e do: { println("E2", e.message) }
+   try: {
+      let i86 := pf1(7, 9223372036854775807 + 2)
+   } catch Error as e do: { println("E3", e.message) }
+   try: {
+      let i87 := pf1(7, 9223372036854775807 + 5 + pf1(10, 2))
+   } catch Error as e do: { println("E4", e.message) }
+}

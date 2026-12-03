@@ -119,6 +119,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			std::string curParamName;
 			CopyMode curParamMode = CopyMode::SHALLOW;
 			auto formatArg0 = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
+				// an outer typed store's overflow name (g_ckName) belongs to the outer operator: this argument has its own, the outer one is back after it
+				struct CkSave {
+					std::string s;
+					~CkSave() { g_ckName = s; }
+				} ckSave{g_ckName};
+				g_ckName.clear();
 				// the callee declared the parameter `@x`: a variable / element argument binds a reference even without `@` at the call site
 				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
 					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
@@ -1027,7 +1033,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		else if (isSet)
 			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else
-			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.push_back(" + flagArg(c->expression, "__y_val(" + transpileExpr(c->expression) + ")") + ");\n";
 		endScope(false);
 		if (!isDict && !isSet && c->typeToken != TokenType::LPAREN && c->typeToken != TokenType::LT) { // a list: filled in place (no vector copied into the list), reserved when the count is known
 			std::string res;
