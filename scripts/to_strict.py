@@ -851,7 +851,10 @@ def main():
                 rows.append((f, "same", ""))
                 if a.keep:
                     os.makedirs(a.keep, exist_ok=True)
-                    open(os.path.join(a.keep, os.path.basename(f)), "w", encoding="utf-8").write(conv)
+                    nm = "h12_" + os.path.basename(f)
+                    while os.path.exists(os.path.join(a.keep, nm)):
+                        nm = nm[:-4] + "_b.ymm"
+                    open(os.path.join(a.keep, nm), "w", encoding="utf-8").write(conv)
             else:
                 rows.append((f, "differs", ""))
     for k in ("total", "pass checker", "same output on the VM", "converter crash"):
