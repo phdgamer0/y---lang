@@ -4698,7 +4698,11 @@ Em Emitter::callExpr(CallExpr *c) {
 				Em v = ex(c->args[i]);
 				std::string t = tmp();
 				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
-				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
+				// a string is copied too unless a later argument calls a method on a string (an in-place change shows in the earlier argument: `fuzz_regress`); `s += x` makes a new string (fuzz --s15)
+				bool strShared = false;
+				if (v.k == K::S) for (size_t j = i + 1; j < c->args.size(); j++)
+					visit(c->args[j], [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->object->sty && static_cast<MethodCallExpr *>(x)->object->sty->k == TK::Str) strShared = true; });
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || (v.k == K::S && !strShared)) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big}, c->line, c->col) + "); ";
 			}
 			s += post;
@@ -4784,6 +4788,9 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
 	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
 	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
+	// float.clamp(lo, hi) with an int bound: the VM returns the bound itself (an int) when it clamps, the checker says float (S15, found by the manifest rerun)
+	if (m->method == "clamp" && m->res->kind == Resolved::BuiltinMethod && m->object->sty && m->object->sty->k == TK::Float)
+		for (auto *a : m->args) if (a->sty && a->sty->k != TK::Float) unsup("float.clamp with a bound that is not a float (the VM returns the bound as it is)", m->line, m->col);
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
