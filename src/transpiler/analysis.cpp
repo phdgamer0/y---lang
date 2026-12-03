@@ -59,6 +59,8 @@ return "";
 				return "";
 			return r == "?" ? "?" : "bool";
 		}
+		if (!checked && optCompare(e))
+			return "bool";
 		std::string l = exprType(b->left, checked);
 		if (l.empty() || r.empty())
 			return "";
@@ -124,6 +126,112 @@ std::string ckCall(const char *op, const std::string &L, const std::string &R) {
 	return std::string("__y_ckn_") + op + "(" + L + ", " + R + ", " + cppStr(g_ckName) + ")";
 }
 
+// --- optimistic int trees (+ - * may overflow into a BigInt in the VM) ---
+// Every leaf is a native int (typed local / parameter, literal, const, loop counter), so the whole expression can be evaluated again
+// by the boxed code. The native steps run in the VM's order; the first overflow abandons them and the boxed code gives the VM's value.
+int CppTranspiler::optOps(Expr *e, bool &ovf) {
+	if (!e || g_usesPos)
+		return -1;
+	if (e->type == ExprType::NUMBER || e->type == ExprType::VAR)
+		return exprType(e, false) == "long long" ? 0 : -1;
+	if (e->type != ExprType::BINARY)
+		return -1;
+	auto b = static_cast<BinExpr *>(e);
+	if (!b->left || !b->right || needsOrder(b))
+		return -1;
+	switch (b->op) {
+	case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR:
+		ovf = true;
+		break;
+	case TokenType::MOD: case TokenType::BITWISE_AND: case TokenType::BITWISE_OR: case TokenType::BITWISE_XOR: case TokenType::BITWISE_SHR:
+		break;
+	default:
+		return -1;
+	}
+	int l = optOps(b->left, ovf), r = l < 0 ? -1 : optOps(b->right, ovf);
+	return r < 0 ? -1 : 1 + l + r;
+}
+
+static bool isCmp(TokenType t) {
+	return t == TokenType::LT || t == TokenType::LTE || t == TokenType::GT || t == TokenType::GTE || t == TokenType::EQ || t == TokenType::NEQ || t == TokenType::STRICT_EQ || t == TokenType::STRICT_NEQ;
+}
+
+// a comparison of two optimistic int trees, at least one of which can overflow (or `===` / `!==` of two native ints)
+bool CppTranspiler::optCompare(Expr *e) {
+	auto b = static_cast<BinExpr *>(e);
+	if (!b->left || !b->right || !isCmp(b->op) || needsOrder(b))
+		return false;
+	bool ovf = false;
+	if (optOps(b->left, ovf) < 0 || optOps(b->right, ovf) < 0)
+		return false;
+	bool strict = b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ;
+	return ovf ? !noOpt : strict;
+}
+
+std::string CppTranspiler::optEmit(Expr *e, std::string &steps, int &n, const std::string &slow) {
+	if (e->type != ExprType::BINARY)
+		return emitNative(e, false);
+	auto b = static_cast<BinExpr *>(e);
+	std::string L = optEmit(b->left, steps, n, slow), R = optEmit(b->right, steps, n, slow);
+	std::string t = "_o" + std::to_string(n++);
+	switch (b->op) {
+	case TokenType::PLUS: case TokenType::MINUS: case TokenType::STAR: {
+		const char *nm = b->op == TokenType::PLUS ? "add" : b->op == TokenType::MINUS ? "sub" : "mul";
+		steps += "long long " + t + "; if (__builtin_expect(__builtin_" + nm + "_overflow(" + L + ", " + R + ", &" + t + "), 0)) " + slow + " ";
+		return t;
+	}
+	case TokenType::MOD: steps += "long long " + t + " = __y_imod(" + L + ", " + R + "); "; return t; // a step: errors are raised in the VM's order
+	case TokenType::BITWISE_SHR: steps += "long long " + t + " = __y_shr(" + L + ", " + R + "); "; return t;
+	case TokenType::BITWISE_AND: return "(" + L + " & " + R + ")";
+	case TokenType::BITWISE_OR: return "(" + L + " | " + R + ")";
+	default: return "(" + L + " ^ " + R + ")";
+	}
+}
+
+// rtype "bool": a comparison; "Value": the value of an int tree
+std::string CppTranspiler::optLambda(Expr *e, const char *rtype) {
+	auto b = static_cast<BinExpr *>(e);
+	std::string slow;
+	bool anyOvf = false;
+	if (std::string(rtype) == "bool") {
+		optOps(b->left, anyOvf);
+		optOps(b->right, anyOvf);
+	} else
+		optOps(e, anyOvf);
+	if (anyOvf) {
+		bool old = noOpt;
+		noOpt = true;
+		slow = transpileExpr(e);
+		noOpt = old;
+	}
+	const bool isBool = std::string(rtype) == "bool";
+	std::string steps;
+	int n = 0;
+	std::string sl = std::string("return ") + (isBool ? "__y_is_truthy(" + slow + ")" : "__y_val(" + slow + ")") + ";";
+	if (isBool) {
+		std::string L = optEmit(b->left, steps, n, sl), R = optEmit(b->right, steps, n, sl);
+		const char *op = "==";
+		switch (b->op) {
+		case TokenType::LT: op = "<"; break;
+		case TokenType::LTE: op = "<="; break;
+		case TokenType::GT: op = ">"; break;
+		case TokenType::GTE: op = ">="; break;
+		case TokenType::NEQ: case TokenType::STRICT_NEQ: op = "!="; break;
+		default: break;
+		}
+		std::string body;
+		if (b->op == TokenType::EQ || b->op == TokenType::NEQ) // truthiness, like OP_EQ
+			body = "(__y_is_truthy(" + L + ") " + op + " __y_is_truthy(" + R + "))";
+		else
+			body = "(" + L + " " + op + " " + R + ")";
+		if (steps.empty())
+			return body;
+		return "[&]() -> bool { " + steps + "return " + body + "; }()";
+	}
+	std::string r = optEmit(e, steps, n, sl);
+	return "[&]() -> Value { " + steps + "return Value::Int(" + r + "); }()";
+}
+
 // C++ for an expression whose exprType is native
 std::string CppTranspiler::emitNativeRaw(Expr *e, bool checked) {
 	const bool inner = ckInner; // set by a +, -, * of a checked store for its operands only
@@ -147,6 +255,8 @@ std::string CppTranspiler::emitNativeRaw(Expr *e, bool checked) {
 			std::string conv = t == "long long" ? "__y_to_int" : t == "double" ? "__y_to_float" : "__y_to_bool";
 			return conv + "(" + transpileExpr(e) + ")";
 		}
+		if (!checked && optCompare(e))
+			return optLambda(e, "bool");
 		std::string lt = exprType(b->left, checked), rt = exprType(b->right, checked);
 bool ints = lt == "long long" && rt == "long long";
 			// a checked store into an int lets the operands of + - * grow past 64 bits (the VM computes them as BigInts and checks the final value only)
