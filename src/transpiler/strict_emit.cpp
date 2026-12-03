@@ -1949,6 +1949,7 @@ public:
 					out += I + dropOf(call) + ";\n";
 					return;
 				}
+				out += incCheck(inc, I);
 				assign(incToAssign(inc), out, d);
 				return;
 			}
@@ -2220,6 +2221,21 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 
 	// `i++` / `i--` as a statement: the same as `i += 1`
+	// `xs[i]++` raises "List index out of bounds" (the VM's own text for ++, a store says "out of range"): a check of the index first. The index is evaluated twice, so it must be pure.
+	std::string incCheck(IncDecExpr *inc, const std::string &I) {
+		if (inc->expr->type != ExprType::INDEX) return "";
+		auto *ix = static_cast<IndexExpr *>(inc->expr);
+		if (!ix->base->sty || kindOf(ix->base->sty) != K::LI) return "";
+		bool pure = true;
+		visit(ix, [&](Expr *x) {
+			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS) pure = false; }
+			else if (!(x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::INDEX)) pure = false;
+		});
+		if (!pure) unsup("++/-- on a list element whose index has side effects", inc->line, inc->col);
+		Em b = ex(ix->base), i = ex(ix->index);
+		if (i.k != K::I || i.big) unsup("++/-- index of this type", inc->line, inc->col);
+		return I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
+	}
 	AssignStmt *incToAssign(IncDecExpr *inc) {
 		if (kindOf(inc->expr->sty) != K::I) unsup("++ on this type", inc->line, inc->col);
 		auto *one = new NumberExpr(1, false, "1");
@@ -2967,9 +2983,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		Em rd = ex(t);
 		if (rd.k != K::I || rd.big) unsup("++/-- as a value on this target", e->line, e->col);
 		std::string st, o = tmp();
+		st += incCheck(inc, "");
 		assign(incToAssign(inc), st, 0);
 		if (inc->isPrefix) return Em{"({ " + st + " long long " + o + " = " + rd.c + "; " + o + "; })", K::I, false, t->sty};
-		return Em{"({ long long " + o + " = " + rd.c + "; " + st + " " + o + "; })", K::I, false, t->sty};
+		// the store runs first so a bad index raises the store's error text (the VM's ++ says "out of bounds", a plain read "out of range"); the old value is the new one -/+ 1
+		return Em{"({ " + st + " long long " + o + " = " + rd.c + (inc->isIncrement ? " - 1" : " + 1") + "; " + o + "; })", K::I, false, t->sty};
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
