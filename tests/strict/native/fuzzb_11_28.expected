@@ -1,0 +1,81 @@
+warning[W0005 self-comparison]: 'b6' is compared with itself
+  --> fuzzb_11_28.Y:87:78
+   |
+87 |    try: { println(b6, string(b6), f"{b6}", b6 === (-9223372036854775807), b6 !== b6) } catch Error as e20 do: { println("E", e20.message) }
+   |                                                                              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b12' is compared with itself
+   --> fuzzb_11_28.Y:117:80
+    |
+117 |    try: { println(b12, string(b12), f"{b12}", b12 === 9223372036854775806, b12 !== b12) } catch Error as e44 do: { println("E", e44.message) }
+    |                                                                                ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+   --> fuzzb_11_28.Y:118:86
+    |
+118 |    try: { println(bint(-6) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e45 do: { println("E", e45.message) }
+    |                                                                                      ^^
+    = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+    = suggestion: compare the values with `===`
+118 ~    try: { println(bint(-6) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e45 do: { println("E", e45.message) }
+
+warning[W0006 self-assignment]: 'b15' is assigned to itself
+   --> fuzzb_11_28.Y:124:17
+    |
+124 |    try: { b15 = b15 } catch Error as e50 do: { println("E", e50.message) }
+    |                 ^^^
+    = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b15' is compared with itself
+   --> fuzzb_11_28.Y:125:80
+    |
+125 |    try: { println(b15, string(b15), f"{b15}", b15 === 9223372036854775807, b15 !== b15) } catch Error as e51 do: { println("E", e51.message) }
+    |                                                                                ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_28.Y (5 warnings)
+1307674368000 false false
+9 x yx yx y 2
+6  4
+14  6
+9 kiwikiwikiwi 7
+[6, 9, 6, 9] 8
+24 x yx yx y 10
+17 x yx yx y 11
+12 x y 13
+9  15
+[9, 12, 9, 12] 15
+960385918742867831203228025121 -39614081257132168796771974879000000000000000000000000000000 false false true false 1000000000000000000000000000000000000000000000000000000000000
+5 a 17
+6  19
+[6, 9, 6, 9] 21
+258254417031933722625 258254417031933722624 false false true false 1
+-38685626227668133590597632 false true
+-16615349947311453945320810366369792 false true
+-128674275067729 -128674275067729 -128674275067729 false false
+-128674275067730
+[128674275067730, 6] 2 128674275067730 6 false true [6, 128674275067730]
+386022825203208 true
+E List index out of range
+6 [128674275067730]
+362880 false false
+[[5934053552611302726547194452040550, 14, 35212991565258822936003018891015872747735550723422557774058844302500], [-4611686018427387904, -9223372036854775807, 3], [-4611686018427387905, 9223372036854775808, 0]] [[5934053552611302726547194452040550, -4611686018427387904, -4611686018427387905], [14, -9223372036854775807, 9223372036854775808], [35212991565258822936003018891015872747735550723422557774058844302500, 3, 0]] false 3 3
+false [[1, 14, 35212991565258822936003018891015872747735550723422557774058844302500], [-4611686018427387904, -9223372036854775807, 3], [-4611686018427387905, 9223372036854775808, 0]] [[5934053552611302726547194452040550, 14, 35212991565258822936003018891015872747735550723422557774058844302500], [-4611686018427387904, -9223372036854775807, 3], [-4611686018427387905, 9223372036854775808, 0]]
+5934053552611302726547194452040550  14  35212991565258822936003018891015872747735550723422557774058844302500  -4611686018427387904  -9223372036854775807  3  -4611686018427387905  9223372036854775808  0  
+E List index out of range
+-257348550135501 10551290555553860 false false true false 1681
+-794739315081874253846989688160 false true
+-3 false true
+-1 false true
+7 7 7 false false
+-5.5 0.75 3 5.0 true false
+-71679.5 1.0
+11 7 3 5
+0 false false
+-128674275067730 false true
+-30 -30 -30 false false
+-900719925474140
+Program finished successfully in X seconds with code 0
+rc=0

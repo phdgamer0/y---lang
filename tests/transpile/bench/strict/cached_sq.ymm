@@ -1,0 +1,8 @@
+#mode=strict
+~ a cached function called 3 million times with 5000 different arguments (native since stage S9)
+define cached function slow_sq(n: int) -> int: { return n * n % 1000003 }
+define function main() -> None: {
+   let acc := 0
+   for i in 0..3000000 do: { acc = (acc + slow_sq(i % 5000)) % 1000000007 }
+   println(acc)
+}

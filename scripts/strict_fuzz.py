@@ -1036,6 +1036,194 @@ class GN:
         return "\n".join(out) + "\n"
 
 
+MOD_S9 = """#mode=strict
+~ module imported by the S9 fuzz programs
+let const MSTEP: int = 3
+let mstate: int = 0
+define function mbump(n: int) -> int: {
+   mstate += MSTEP
+   return n + mstate
+}
+define function mfact(n: int) -> bigint: {
+   let r: bigint = 1
+   for i in 1..(n + 1) do: { r = r * i }
+   return r
+}
+define class MBox: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function get() -> int: { return self.v + MSTEP }
+   #protected:
+   #private:
+}
+"""
+
+
+class GB:
+    """Stage S9 programs: `bigint` parameters, results, variables and lists / dicts of them (values at the int64 edge), `x[a:b:c]` slices,
+    `cached` functions and lambdas, imports of a strict module."""
+    EDGES = [0, 1, -1, 2, 3, 7, 10, 2**31, 2**32, 2**53, 2**62, 2**62 + 1, 2**63 - 1, 2**63 - 2, -(2**63 - 1), 2**63, -(2**63), 2**64, 10**20, 10**30]
+    STRS = ['"a"', '"bb"', '"zed"', '"x y"', '"kiwi"', '"apple"', '""']
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def lit(self):
+        v = self.r.choice(self.EDGES) if self.r.random() < 0.75 else self.r.randint(-50, 50)
+        if self.r.random() < 0.3:
+            v = -v
+        return f"({v})" if v < 0 else str(v)
+
+    def small(self):
+        v = self.r.choice([0, 1, -1, 2, 3, 5, 7, 63, 64, 70])
+        return f"({v})" if v < 0 else str(v)
+
+    def bexpr(self, d, names):
+        r = self.r
+        if d <= 0 or r.random() < 0.3:
+            return r.choice(names) if names and r.random() < 0.7 else self.lit()
+        a, b = self.bexpr(d - 1, names), self.bexpr(d - 1, names)
+        k = r.choice(["+", "-", "*", "neg", "abs", "fdiv", "mod", "shl", "pow", "bsum", "bmul", "bint", "bid", "ternary", "band"])
+        if k in ("+", "-", "*"): return f"({a} {k} {b})"
+        if k == "neg": return f"(-{a})"
+        if k == "abs": return f"abs({a})"
+        if k == "fdiv": return f"({a} // {self.small() if r.random() < 0.8 else b})"
+        if k == "mod": return f"({a} % {self.small() if r.random() < 0.8 else b})"
+        if k == "shl": return f"({a} << {r.choice(['0', '1', '3', '31', '62', '63', '64'])})"
+        if k == "pow": return f"({a} ** {r.choice(['0', '1', '2', '3'])})"
+        if k == "bsum": return f"bsum({a}, {b})"
+        if k == "bmul": return f"bmul({a}, {b})"
+        if k == "bint": return f"bint({r.randint(-5, 9)})"
+        if k == "bid": return f"bid({a})"
+        if k == "band": return f"({a} && {b})"
+        return f"({a} if {a} > {b} else {b})"
+
+    def T(self, L, code):
+        self.n += 1
+        L(f"   try: {{ {code} }} catch Error as e{self.n} do: {{ println(\"E\", e{self.n}.message) }}")
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S9", "import mbump, mfact, MBox, MSTEP from \"mod_s9_fz.ymm\"", "let calls: int = 0"]
+        out += [
+            "define function bint(i: int) -> bigint: { return i }",
+            "define function bid(b: bigint) -> bigint: { return b }",
+            "define function bsum(a: bigint, b: bigint) -> bigint: { return a + b }",
+            "define function bmul(a: bigint, b: bigint) -> bigint: {",
+            "   let r: bigint = a * b",
+            "   return r",
+            "}",
+            "define function bpow2(b: bigint, k: int) -> bigint: {",
+            "   let r: bigint = 1",
+            "   for i in 0..k do: { r = r * b }",
+            "   return r",
+            "}",
+            "define cached function cint(n: int) -> int: {\n   calls += 1\n   return n * 3\n}",
+            "define cached function cbig(n: int) -> bigint: {\n   calls += 1\n   if n < 2: { return n }\n   return cbig(n - 1) + cbig(n - 2)\n}",
+            "define cached function cflt(x: float, k: int) -> float: {\n   calls += 1\n   return x * k\n}",
+            "define cached function cstr(s: str, n: int) -> str: {\n   calls += 1\n   return s * n\n}",
+            "define cached function cnone(n: int) -> None: {\n   calls += 1\n   println(\"cnone\", n)\n}",
+            "define cached function cbool(a: bool, b: int) -> bool: {\n   calls += 1\n   return a and b > 2\n}",
+            "define function main() -> None: {",
+        ]
+        L = out.append
+        T = lambda code: self.T(L, code)
+        names = []
+        for step in range(r.randint(6, 16)):
+            k = r.choice(["bg", "bg", "bgp", "fn", "bl", "bd", "ca", "ca2", "sl", "sl", "mm", "imp", "idx", "cast"])
+            s = str(step)
+            if k == "bg":
+                nm = f"b{s}"
+                L(f"   let {nm}: bigint = {self.lit()}")
+                names.append(nm)
+                for _ in range(r.randint(2, 5)):
+                    e = self.bexpr(3, names)
+                    T(f"println({e}, {e} === {self.lit()}, {e} < {self.lit()})")
+                T(f"{nm} = {self.bexpr(2, names)}")
+                T(f"println({nm}, string({nm}), f\"{{{nm}}}\", {nm} === {self.lit()}, {nm} !== {nm})")
+                if r.random() < 0.5:
+                    T(f"{nm} += {self.bexpr(2, names)}")
+                    T(f"println({nm})")
+                if r.random() < 0.4:
+                    L(f"   let inf{s} := {self.bexpr(3, names)}")
+                    T(f"println(inf{s}, inf{s} === 0)")
+            elif k == "bgp":
+                a, b = self.bexpr(2, names), self.bexpr(2, names)
+                T(f"println(bsum({a}, {b}), bmul({a}, {b}), bid({a}) === {self.small()}, bint({r.randint(-3, 3)}) === {r.randint(-3, 3)}, bint(2) === bint(2), bsum(1, 2) === 3, bpow2({a}, {r.randint(0, 4)}))")
+            elif k == "fn":
+                T(f"println(mfact({r.randint(0, 30)}), mfact({r.randint(0, 25)}) === mfact(5), bint(0) === 0)")
+            elif k == "bl":
+                nm = f"bl{s}"
+                items = ", ".join(self.lit() for _ in range(r.randint(1, 5)))
+                L(f"   let {nm}: list[bigint] = [{items}]")
+                T(f"{nm}.append({self.bexpr(2, names)})")
+                T(f"{nm}[0] = {self.bexpr(2, names)}")
+                T(f"println({nm}, length({nm}), {nm}[0], {nm}[-1], {nm}[0] === {self.lit()}, {nm} === {nm}.copy(), {nm}.reversed())")
+                L(f"   let acc{s}: bigint = 0")
+                T(f"for x{s} in {nm} do: {{ acc{s} = acc{s} + x{s} * 3 }}")
+                T(f"println(acc{s}, acc{s} > {self.lit()})")
+                T(f"println({nm}[{r.randint(-2, 2)}], {nm}[int(bint({r.randint(0, 2)}))])")
+                T(f"println({nm}.pop(), {nm})")
+            elif k == "bd":
+                nm = f"bd{s}"
+                L(f"   let {nm}: dict[int, bigint] = {{}}")
+                for _ in range(r.randint(1, 6)):
+                    key = r.randint(-3, 8)
+                    T(f"{nm}[{key}] = {self.bexpr(2, names)}")
+                    if r.random() < 0.4:
+                        T(f"{nm}[{key}] += {self.lit()}")
+                T(f"println({nm}, length({nm}), {r.randint(-3, 8)} is in {nm}, {nm}[{r.randint(-3, 8)}])")
+                T(f"println({nm}[{r.randint(-3, 8)}] === {self.lit()})")
+            elif k == "ca":
+                for _ in range(r.randint(2, 6)):
+                    T(f"println(cint({r.randint(-3, 5)}), cbig({r.randint(0, 120)}), cflt({r.choice(['0.0', '(-0.0)', '1.5', '2.0'])}, {r.randint(0, 3)}), cstr({r.choice(self.STRS)}, {r.randint(0, 3)}), cbool({r.choice(['true', 'false'])}, {r.randint(1, 4)}), calls)")
+                T(f"cnone({r.randint(0, 3)})")
+                T(f"cnone({r.randint(0, 3)})")
+                T("println(calls)")
+            elif k == "ca2":
+                L(f"   let la{s} := define cached lambda function(a: int) -> int: {{\n      calls += 1\n      return a * a + {r.randint(0, 9)}\n   }}")
+                L(f"   let lb{s} := define cached lambda function(a: int, b: str) -> str: {{\n      calls += 1\n      return b * a\n   }}")
+                for _ in range(r.randint(2, 5)):
+                    T(f"println(la{s}({r.randint(-3, 4)}), lb{s}({r.randint(0, 3)}, {r.choice(self.STRS)}), calls)")
+                T(f"println([1, 2, 1, 2].map(la{s}), calls)")
+            elif k == "sl":
+                base = r.choice(['"abcdefghij"', '"héllo wörld"', '""', '"x"'])
+                items = ", ".join(str(r.randint(-9, 9)) for _ in range(r.randint(0, 9)))
+                L(f"   let sx{s} := {base}")
+                L(f"   let lx{s}: list[int] = [{items}]")
+                def b():
+                    return r.choice(["", self.small(), str(r.randint(-12, 12)), "length(sx%s)" % s, "int(bint(%d))" % r.randint(-2, 3)])
+                for _ in range(r.randint(2, 5)):
+                    a, e, st = b(), b(), r.choice(["", "", "1", "2", "-1", "-2", "3", "0", str(r.randint(-4, 4))])
+                    spec = f"{a}:{e}" + (f":{st}" if st != "" or r.random() < 0.2 else "")
+                    T(f"println(sx{s}[{spec}], lx{s}[{spec}], length(lx{s}[{spec}]))")
+            elif k == "mm":
+                n, m = r.randint(1, 3), r.randint(1, 3)
+                rows = ", ".join("[" + ", ".join(self.lit() for _ in range(m)) + "]" for _ in range(n))
+                nm = f"mm{s}"
+                L(f"   let {nm}: list[list[bigint]] = [{rows}]")
+                T(f"{nm}[0][0] = {self.bexpr(2, names)}")
+                T(f"{nm}[0][{m - 1}] = {nm}[0][0] * {nm}[0][0]")
+                T(f"println({nm}, {nm}.transpose(), {nm}[0][0] === {self.lit()}, length({nm}), length({nm}[0]))")
+                L(f"   let cp{s} := ${nm}")
+                T(f"cp{s}[0][0] = bint(1)")
+                T(f"println(cp{s} === {nm}, cp{s}, {nm})")
+                T(f"for row{s} in {nm} do: {{ for c{s} in row{s} do: {{ print(c{s}, \" \") }} }}")
+                T("println()")
+            elif k == "imp":
+                T(f"println(mbump({r.randint(0, 9)}), mbump(1), MSTEP, MBox({r.randint(0, 5)}).get())")
+            elif k == "idx":
+                L(f"   let ix{s}: list[int] = [10, 20, 30]")
+                T(f"println(ix{s}[int(bint({r.randint(0, 2)}))], int(bint({r.randint(0, 2)}) - bint(0)), int({self.bexpr(2, names)}))")
+            elif k == "cast":
+                T(f"println(bint({r.randint(-9, 9)}) + 0.5, bint({r.randint(1, 9)}) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0))")
+                T(f"println({self.bexpr(2, names)} + 0.5, {self.bexpr(2, names)} / {r.choice(['3', '7', '2.5'])})")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1046,15 +1234,19 @@ def main():
     ap.add_argument("--dicts", action="store_true", help="generate dict programs (stage S7)")
     ap.add_argument("--tuples", action="store_true", help="generate tuple and set programs (stage S7)")
     ap.add_argument("--s8", action="store_true", help="generate stage S8 programs: lists of tuples, lambdas, int | float, comprehensions, sets")
+    ap.add_argument("--s9", action="store_true", help="generate stage S9 programs: bigint, cached, slices, imports (writes mod_s9_fz.ymm into the output folder)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if a.s9:
+        with open(os.path.join(a.out, "mod_s9_fz.ymm"), "w") as f:
+            f.write(MOD_S9)
     kept = dropped = 0
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

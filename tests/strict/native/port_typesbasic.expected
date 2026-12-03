@@ -1,0 +1,11 @@
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+ --> port_typesbasic.Y:4:8
+  |
+4 |    let sum := a + b
+  |        ^^^
+  = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning: port_typesbasic.Y (1 warning)
+1.75 a1 [1, 2, 3] {"k" : 1} (1, "x") 1180591620717411303424
+Program finished successfully in X seconds with code 0
+rc=0

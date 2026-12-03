@@ -1,0 +1,6 @@
+#mode=strict
+~ a strict module
+let const BASE := 100
+define function bump(n: int) -> int: {
+   return n + BASE
+}

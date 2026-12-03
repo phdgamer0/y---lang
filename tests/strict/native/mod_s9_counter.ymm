@@ -1,0 +1,38 @@
+#mode=strict
+~ module with private mutable state, a constant, a class and a nested import
+import helper_twice from "mod_s9_nested.ymm"
+let counter: int = 0
+let const STEP: int = 5
+let const NAME: str = "counter"
+define function bump() -> int: {
+   counter += STEP
+   return counter
+}
+define function bump_twice() -> int: {
+   bump()
+   return helper_twice(bump())
+}
+define function fail(n: int) -> int: {
+   if n > 2: { throw ValueError, f"too big: {n}" }
+   return n
+}
+define class Acc: {
+   #public:
+      let self.total: int = 0
+      define function __construct__(start: int) -> object: { self.total = start }
+      define function add(n: int) -> int: {
+         self.total += n * STEP
+         return self.total
+      }
+   #protected:
+   #private:
+}
+define class Sub: inherits Acc: {
+   #public:
+      define function add(n: int) -> int: {
+         self.total += n
+         return self.total
+      }
+   #protected:
+   #private:
+}

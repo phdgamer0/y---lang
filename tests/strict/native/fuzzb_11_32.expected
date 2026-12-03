@@ -1,0 +1,59 @@
+warning[W0006 self-assignment]: 'b0' is assigned to itself
+  --> fuzzb_11_32.Y:47:16
+   |
+47 |    try: { b0 = b0 } catch Error as e4 do: { println("E", e4.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b0' is compared with itself
+  --> fuzzb_11_32.Y:48:61
+   |
+48 |    try: { println(b0, string(b0), f"{b0}", b0 === (-17), b0 !== b0) } catch Error as e5 do: { println("E", e5.message) }
+   |                                                             ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b6' is compared with itself
+  --> fuzzb_11_32.Y:86:75
+   |
+86 |    try: { println(b6, string(b6), f"{b6}", b6 === 4611686018427387905, b6 !== b6) } catch Error as e24 do: { println("E", e24.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_32.Y (3 warnings)
+10 false false
+1 false true
+40 false false
+10 10 10 false false
+30
+7 x y 2
+4 kiwikiwi 4
+[4, 7, 4, 7] 6
+2432902008176640000 false false
+18  8
+18  10
+18 kiwikiwi 11
+10 bb 13
+[10, 13, 10, 13] 14
+ [9, 6, 0, 0, 3, -6, 5] 7
+ [0, 0, 3] 3
+8 7 3 4
+9223372036854775808 false false
+-30 false true
+0 false true
+30 30 30 false false
+30
+[30, 10, 100000000000000000000, 60] 4 30 60 false true [60, 100000000000000000000, 10, 30]
+300000000000000000300 true
+E List index out of range
+60 [30, 10, 100000000000000000000]
+[[0], [18446744073709551616], [9223372036854775808]] [[0, 18446744073709551616, 9223372036854775808]] false 3 1
+false [[1], [18446744073709551616], [9223372036854775808]] [[0], [18446744073709551616], [9223372036854775808]]
+0  18446744073709551616  9223372036854775808  
+-6 102334155 0.0 bbbb true 59
+-9 1500520536206896083277 4.5 zed false 126
+-6 2971215073 2.0  true 128
+cnone 0
+cnone 2
+130
+Program finished successfully in X seconds with code 0
+rc=0

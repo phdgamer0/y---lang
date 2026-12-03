@@ -1,0 +1,8 @@
+#mode=strict
+let const FACTOR: int = 2
+let calls: int = 0
+define function helper_twice(n: int) -> int: {
+   calls += 1
+   return n * FACTOR
+}
+define function helper_calls() -> int: { return calls }

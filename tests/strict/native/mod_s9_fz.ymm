@@ -1,0 +1,21 @@
+#mode=strict
+~ module imported by the S9 fuzz programs
+let const MSTEP: int = 3
+let mstate: int = 0
+define function mbump(n: int) -> int: {
+   mstate += MSTEP
+   return n + mstate
+}
+define function mfact(n: int) -> bigint: {
+   let r: bigint = 1
+   for i in 1..(n + 1) do: { r = r * i }
+   return r
+}
+define class MBox: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function get() -> int: { return self.v + MSTEP }
+   #protected:
+   #private:
+}

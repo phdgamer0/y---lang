@@ -1,0 +1,70 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_43.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_43.Y:52:60
+   |
+52 |    try: { println(b2, string(b2), f"{b2}", b2 === (-1), b2 !== b2) } catch Error as e8 do: { println("E", e8.message) }
+   |                                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0006 self-assignment]: 'b3' is assigned to itself
+  --> fuzzb_11_43.Y:56:16
+   |
+56 |    try: { b3 = b3 } catch Error as e11 do: { println("E", e11.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_43.Y:57:58
+   |
+57 |    try: { println(b3, string(b3), f"{b3}", b3 === 10, b3 !== b3) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b8' is compared with itself
+  --> fuzzb_11_43.Y:80:60
+   |
+80 |    try: { println(b8, string(b8), f"{b8}", b8 === (-3), b8 !== b8) } catch Error as e30 do: { println("E", e30.message) }
+   |                                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_43.Y (5 warnings)
+11 7 3 7
+E List index out of range
+2147483648 false false
+2147483648 false false
+2147483648 false false
+2147483648 false false
+2147483648 2147483648 2147483648 false false
+39614081257132168796771975168 false false
+30 false false
+30 30 30 false false
+-16 false
+E List index out of range
+[[900]] [[900]] false 1 1
+false [[1]] [[900]]
+900  
+77 930 false false true false 14776336
+17 13 3 3
+0 false true
+41538374868278621037251169888501760 false false
+4294967296 false false
+-24 false false
+0 false true
+729000000 729000000 729000000 false false
+2876483648 false
+12 102334155 0.0  false 45
+-3 10946 4.0  false 49
+9 6557470319842 0.0 x y false 76
+3 1597 0.0 zedzed false 80
+-9 377 4.5  false 83
+cnone 3
+cnone 1
+85
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,67 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_34.Y:43:86
+   |
+43 |    try: { println(bint(-9) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                                      ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+43 ~    try: { println(bint(-9) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_34.Y:59:86
+   |
+59 |    try: { println(bint(-6) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e13 do: { println("E", e13.message) }
+   |                                                                                      ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+59 ~    try: { println(bint(-6) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e13 do: { println("E", e13.message) }
+
+warning[W0005 self-comparison]: 'b11' is compared with itself
+  --> fuzzb_11_34.Y:99:80
+   |
+99 |    try: { println(b11, string(b11), f"{b11}", b11 === 9223372036854775808, b11 !== b11) } catch Error as e46 do: { println("E", e46.message) }
+   |                                                                                ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_34.Y (3 warnings)
+-8.5 0.25 3 5.0 true false
+0.5 -5.770237022568448e+16
+wörld [-9, -7, 2, -5] 4
+hl �d [-9, -5] 2
+h�l [-9, 2] 2
+ [] 0
+héllo wörld [-9, -7, 2, -5] 4
+E List index out of range
+{-1 : -170141183460469231727075617697456717824} 1 false -170141183460469231727075617697456717824
+E Key not found: 5
+-5.5 1.0 3 5.0 true false
+1.5692754338466702e+57 -1.5372286728091292e+18
+[[53687091200, 2882303761517117440000]] [[53687091200], [2882303761517117440000]] false 1 2
+false [[1, 2882303761517117440000]] [[53687091200, 2882303761517117440000]]
+53687091200  2882303761517117440000  
+E List index out of range
+24 false false
+[[21778071482940061656933608392763520319744]] [[21778071482940061656933608392763520319744]] false 1 1
+false [[1]] [[21778071482940061656933608392763520319744]]
+21778071482940061656933608392763520319744  
+8 7 3 7
+E Key not found: 2
+false
+0 false false
+85070591730234615856620279821087277056 false false
+9223372036854775808 false false
+1 false true
+18446744073709551616 18446744073709551616 18446744073709551616 false false
+265252859812191058636308480000000 false false
+11 zed 2
+6 aa 4
+3 appleapple 6
+3  8
+11 appleapple 8
+[3, 6, 3, 6] 9
+[0, 5, 18446744073709551616, 9223372036854775808, 0] 5 0 0 false true [0, 9223372036854775808, 18446744073709551616, 5, 0]
+83010348331692982287 true
+E List index out of range
+0 [0, 5, 18446744073709551616, 9223372036854775808]
+Program finished successfully in X seconds with code 0
+rc=0

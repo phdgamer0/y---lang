@@ -159,14 +159,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
 	if (v.type == ValueType::INT) return I{v.iVal, nullptr};
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
-	if (v.type == ValueType::BIGINT) {
-		std::string s = valueToString(v);
-		errno = 0;
-		char *end = nullptr;
-		long long x = strtoll(s.c_str(), &end, 10);
-		if (errno == 0 && end && *end == 0) return I{x, nullptr};
-		return I{0, mkbig(v)};
-	}
+	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
 		return I{(long long)v.fVal, nullptr};
 	}
@@ -231,6 +224,8 @@ std::string slow_str(I a) {
 	if (a.b) big_free(a.b);
 	return s;
 }
+I big_lit(const char *dec) { return fromValue(Value::BigInt(std::string(dec))); }
+I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((long long)x.v))}; }
 I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();
@@ -402,6 +397,35 @@ std::string str_slice(const std::string &s, I a, I b, bool inclusive, I c, int l
 	for (long long i = lo; i < hi; i += step) r += s[(size_t)i];
 	return r;
 }
+std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	// the VM's getSliceIndices (vm_ops.cpp indexValue); a BigInt (boxed) bound or step is not an INT, so it counts as missing
+	bool sa = ha && !a.b, sb = hb && !b.b;
+	long long len = (long long)n, step = (hc && !c.b) ? c.v : 1;
+	if (a.b) big_free(a.b);
+	if (b.b) big_free(b.b);
+	if (c.b) big_free(c.b);
+	if (step == 0) raise("ValueError", "Slice step cannot be zero", line, col);
+	long long start, end;
+	if (step > 0) { start = sa ? a.v : 0; end = sb ? b.v : len; }
+	else { start = sa ? a.v : len - 1; end = sb ? b.v : -1; }
+	if (sa && start < 0) start += len;
+	if (sb && end < 0) end += len;
+	if (step > 0) {
+		if (start < 0) start = 0;
+		if (end < 0) end = 0;
+		if (start > len) start = len;
+		if (end > len) end = len;
+	} else {
+		if (start > len - 1) start = len - 1;
+		if (end > len - 1) end = len - 1;
+		if (start < -1) start = -1;
+		if (end < -1) end = -1;
+	}
+	std::vector<long long> r;
+	if (step > 0) { for (long long i = start; i < end; i += step) if (i >= 0 && i < len) r.push_back(i); }
+	else { for (long long i = start; i > end; i += step) if (i >= 0 && i < len) r.push_back(i); }
+	return r;
+}
 int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a == b ? 0 : 1); }
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
@@ -505,7 +529,7 @@ static V mk(const Value &x) {
 	return v;
 }
 V V::i(i64 x) { return mk(Value::Int(x)); }
-V V::I_(I x) { return mk(toValue(x)); }
+V V::I_(I x) { V r = mk(toValue(x)); if (x.b) big_free(x.b); return r; } // consumes the box of x
 V V::f(double x) { return mk(Value::Float(x)); }
 V V::b(bool x) { return mk(Value::Bool(x)); }
 V V::s(const std::string &x) { return mk(Value::String(x)); }

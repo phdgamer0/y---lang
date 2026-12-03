@@ -1,0 +1,141 @@
+#mode=strict
+~ generated: stage S9
+import mbump, mfact, MBox, MSTEP from "mod_s9_fz.ymm"
+let calls: int = 0
+define function bint(i: int) -> bigint: { return i }
+define function bid(b: bigint) -> bigint: { return b }
+define function bsum(a: bigint, b: bigint) -> bigint: { return a + b }
+define function bmul(a: bigint, b: bigint) -> bigint: {
+   let r: bigint = a * b
+   return r
+}
+define function bpow2(b: bigint, k: int) -> bigint: {
+   let r: bigint = 1
+   for i in 0..k do: { r = r * b }
+   return r
+}
+define cached function cint(n: int) -> int: {
+   calls += 1
+   return n * 3
+}
+define cached function cbig(n: int) -> bigint: {
+   calls += 1
+   if n < 2: { return n }
+   return cbig(n - 1) + cbig(n - 2)
+}
+define cached function cflt(x: float, k: int) -> float: {
+   calls += 1
+   return x * k
+}
+define cached function cstr(s: str, n: int) -> str: {
+   calls += 1
+   return s * n
+}
+define cached function cnone(n: int) -> None: {
+   calls += 1
+   println("cnone", n)
+}
+define cached function cbool(a: bool, b: int) -> bool: {
+   calls += 1
+   return a and b > 2
+}
+define function main() -> None: {
+   let mm0: list[list[bigint]] = [[4611686018427387905, 9223372036854775806]]
+   try: { mm0[0][0] = (0 ** 0) } catch Error as e1 do: { println("E", e1.message) }
+   try: { mm0[0][1] = mm0[0][0] * mm0[0][0] } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(mm0, mm0.transpose(), mm0[0][0] === (-41), length(mm0), length(mm0[0])) } catch Error as e3 do: { println("E", e3.message) }
+   let cp0 := $mm0
+   try: { cp0[0][0] = bint(1) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(cp0 === mm0, cp0, mm0) } catch Error as e5 do: { println("E", e5.message) }
+   try: { for row0 in mm0 do: { for c0 in row0 do: { print(c0, " ") } } } catch Error as e6 do: { println("E", e6.message) }
+   try: { println() } catch Error as e7 do: { println("E", e7.message) }
+   let la1 := define cached lambda function(a: int) -> int: {
+      calls += 1
+      return a * a + 2
+   }
+   let lb1 := define cached lambda function(a: int, b: str) -> str: {
+      calls += 1
+      return b * a
+   }
+   try: { println(la1(-2), lb1(2, "zed"), calls) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(la1(4), lb1(2, "x y"), calls) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(la1(1), lb1(2, "kiwi"), calls) } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(la1(4), lb1(0, ""), calls) } catch Error as e11 do: { println("E", e11.message) }
+   try: { println(la1(2), lb1(0, "apple"), calls) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println([1, 2, 1, 2].map(la1), calls) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(bsum(4611686018427387904, (bint(8) // 0)), bmul(4611686018427387904, (bint(8) // 0)), bid(4611686018427387904) === 70, bint(1) === -2, bint(2) === bint(2), bsum(1, 2) === 3, bpow2(4611686018427387904, 2)) } catch Error as e14 do: { println("E", e14.message) }
+   try: { println(mbump(5), mbump(1), MSTEP, MBox(0).get()) } catch Error as e15 do: { println("E", e15.message) }
+   try: { println(mfact(27), mfact(4) === mfact(5), bint(0) === 0) } catch Error as e16 do: { println("E", e16.message) }
+   let mm5: list[list[bigint]] = [[(-18), (-4611686018427387904), (-12)], [4294967296, 2, (-34)], [(-19), (-9223372036854775807), 4611686018427387904]]
+   try: { mm5[0][0] = (((-9223372036854775806) << 31) << 0) } catch Error as e17 do: { println("E", e17.message) }
+   try: { mm5[0][2] = mm5[0][0] * mm5[0][0] } catch Error as e18 do: { println("E", e18.message) }
+   try: { println(mm5, mm5.transpose(), mm5[0][0] === (-2147483648), length(mm5), length(mm5[0])) } catch Error as e19 do: { println("E", e19.message) }
+   let cp5 := $mm5
+   try: { cp5[0][0] = bint(1) } catch Error as e20 do: { println("E", e20.message) }
+   try: { println(cp5 === mm5, cp5, mm5) } catch Error as e21 do: { println("E", e21.message) }
+   try: { for row5 in mm5 do: { for c5 in row5 do: { print(c5, " ") } } } catch Error as e22 do: { println("E", e22.message) }
+   try: { println() } catch Error as e23 do: { println("E", e23.message) }
+   let sx6 := ""
+   let lx6: list[int] = [-9, 5, -4, 3, 9, -7, -8]
+   try: { println(sx6[-5:], lx6[-5:], length(lx6[-5:])) } catch Error as e24 do: { println("E", e24.message) }
+   try: { println(sx6[int(bint(-2)):70:-1], lx6[int(bint(-2)):70:-1], length(lx6[int(bint(-2)):70:-1])) } catch Error as e25 do: { println("E", e25.message) }
+   try: { println(sx6[5:length(sx6):2], lx6[5:length(sx6):2], length(lx6[5:length(sx6):2])) } catch Error as e26 do: { println("E", e26.message) }
+   try: { println(sx6[:7:1], lx6[:7:1], length(lx6[:7:1])) } catch Error as e27 do: { println("E", e27.message) }
+   let sx7 := "abcdefghij"
+   let lx7: list[int] = [2, -2]
+   try: { println(sx7[int(bint(0)):64:2], lx7[int(bint(0)):64:2], length(lx7[int(bint(0)):64:2])) } catch Error as e28 do: { println("E", e28.message) }
+   try: { println(sx7[64:int(bint(2)):], lx7[64:int(bint(2)):], length(lx7[64:int(bint(2)):])) } catch Error as e29 do: { println("E", e29.message) }
+   try: { println(sx7[-12:int(bint(1)):4], lx7[-12:int(bint(1)):4], length(lx7[-12:int(bint(1)):4])) } catch Error as e30 do: { println("E", e30.message) }
+   let b8: bigint = (-1000000000000000000000000000000)
+   try: { println(((bid(0) << 64) % 64), ((bid(0) << 64) % 64) === 3, ((bid(0) << 64) % 64) < 3) } catch Error as e31 do: { println("E", e31.message) }
+   try: { println(b8, b8 === 18446744073709551616, b8 < (-9223372036854775808)) } catch Error as e32 do: { println("E", e32.message) }
+   try: { println(((-(b8 % 63)) ** 0), ((-(b8 % 63)) ** 0) === 18446744073709551616, ((-(b8 % 63)) ** 0) < 2) } catch Error as e33 do: { println("E", e33.message) }
+   try: { b8 = b8 } catch Error as e34 do: { println("E", e34.message) }
+   try: { println(b8, string(b8), f"{b8}", b8 === 7, b8 !== b8) } catch Error as e35 do: { println("E", e35.message) }
+   try: { b8 += bsum(b8, b8) } catch Error as e36 do: { println("E", e36.message) }
+   try: { println(b8) } catch Error as e37 do: { println("E", e37.message) }
+   let b9: bigint = (-26)
+   try: { println(b9, b9 === 40, b9 < 36) } catch Error as e38 do: { println("E", e38.message) }
+   try: { println((((b9 * b8) if (b9 * b8) > b8 else b8) - (bsum(9223372036854775807, b8) // (b9 + b8))), (((b9 * b8) if (b9 * b8) > b8 else b8) - (bsum(9223372036854775807, b8) // (b9 + b8))) === 10, (((b9 * b8) if (b9 * b8) > b8 else b8) - (bsum(9223372036854775807, b8) // (b9 + b8))) < (-9223372036854775807)) } catch Error as e39 do: { println("E", e39.message) }
+   try: { println(b8, b8 === (-10), b8 < 9223372036854775807) } catch Error as e40 do: { println("E", e40.message) }
+   try: { b9 = (bmul(b9, b8) << 64) } catch Error as e41 do: { println("E", e41.message) }
+   try: { println(b9, string(b9), f"{b9}", b9 === 11, b9 !== b9) } catch Error as e42 do: { println("E", e42.message) }
+   try: { b9 += ((b8 && (-10)) - b8) } catch Error as e43 do: { println("E", e43.message) }
+   try: { println(b9) } catch Error as e44 do: { println("E", e44.message) }
+   let inf9 := (-bmul(b9, b9))
+   try: { println(inf9, inf9 === 0) } catch Error as e45 do: { println("E", e45.message) }
+   let bd10: dict[int, bigint] = {}
+   try: { bd10[1] = ((b9 - b9) << 62) } catch Error as e46 do: { println("E", e46.message) }
+   try: { bd10[1] += (-9223372036854775806) } catch Error as e47 do: { println("E", e47.message) }
+   try: { bd10[4] = b9 } catch Error as e48 do: { println("E", e48.message) }
+   try: { bd10[4] += (-31) } catch Error as e49 do: { println("E", e49.message) }
+   try: { bd10[-1] = bid((-(-1000000000000000000000000000000))) } catch Error as e50 do: { println("E", e50.message) }
+   try: { bd10[-1] += (-20) } catch Error as e51 do: { println("E", e51.message) }
+   try: { bd10[5] = (abs((-100000000000000000000)) << 62) } catch Error as e52 do: { println("E", e52.message) }
+   try: { bd10[6] = b8 } catch Error as e53 do: { println("E", e53.message) }
+   try: { println(bd10, length(bd10), -3 is in bd10, bd10[7]) } catch Error as e54 do: { println("E", e54.message) }
+   try: { println(bd10[-3] === 9223372036854775808) } catch Error as e55 do: { println("E", e55.message) }
+   try: { println(bint(8) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e56 do: { println("E", e56.message) }
+   try: { println(b9 + 0.5, b8 / 7) } catch Error as e57 do: { println("E", e57.message) }
+   let mm12: list[list[bigint]] = [[(-26), 23], [(-4294967296), 11], [1000000000000000000000000000000, 47]]
+   try: { mm12[0][0] = (abs(1) * (1000000000000000000000000000000 // 3)) } catch Error as e58 do: { println("E", e58.message) }
+   try: { mm12[0][1] = mm12[0][0] * mm12[0][0] } catch Error as e59 do: { println("E", e59.message) }
+   try: { println(mm12, mm12.transpose(), mm12[0][0] === 1000000000000000000000000000000, length(mm12), length(mm12[0])) } catch Error as e60 do: { println("E", e60.message) }
+   let cp12 := $mm12
+   try: { cp12[0][0] = bint(1) } catch Error as e61 do: { println("E", e61.message) }
+   try: { println(cp12 === mm12, cp12, mm12) } catch Error as e62 do: { println("E", e62.message) }
+   try: { for row12 in mm12 do: { for c12 in row12 do: { print(c12, " ") } } } catch Error as e63 do: { println("E", e63.message) }
+   try: { println() } catch Error as e64 do: { println("E", e64.message) }
+   let sx13 := "x"
+   let lx13: list[int] = [-3, -4, -3, 4, 6]
+   try: { println(sx13[-3:int(bint(0)):-2], lx13[-3:int(bint(0)):-2], length(lx13[-3:int(bint(0)):-2])) } catch Error as e65 do: { println("E", e65.message) }
+   try: { println(sx13[8:length(sx13):-2], lx13[8:length(sx13):-2], length(lx13[8:length(sx13):-2])) } catch Error as e66 do: { println("E", e66.message) }
+   try: { println(sx13[:-5:0], lx13[:-5:0], length(lx13[:-5:0])) } catch Error as e67 do: { println("E", e67.message) }
+   try: { println(sx13[:3:0], lx13[:3:0], length(lx13[:3:0])) } catch Error as e68 do: { println("E", e68.message) }
+   try: { println(cint(1), cbig(40), cflt(2.0, 3), cstr("x y", 0), cbool(true, 3), calls) } catch Error as e69 do: { println("E", e69.message) }
+   try: { println(cint(3), cbig(37), cflt((-0.0), 3), cstr("zed", 1), cbool(true, 1), calls) } catch Error as e70 do: { println("E", e70.message) }
+   try: { println(cint(4), cbig(111), cflt(0.0, 0), cstr("a", 3), cbool(true, 2), calls) } catch Error as e71 do: { println("E", e71.message) }
+   try: { cnone(2) } catch Error as e72 do: { println("E", e72.message) }
+   try: { cnone(2) } catch Error as e73 do: { println("E", e73.message) }
+   try: { println(calls) } catch Error as e74 do: { println("E", e74.message) }
+}

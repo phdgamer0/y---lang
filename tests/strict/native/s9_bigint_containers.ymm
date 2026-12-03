@@ -1,0 +1,33 @@
+#mode=strict
+~ list[bigint], list[list[bigint]] and dict[int, bigint]: elements are stored as they are (an int stays an int), reads give ints or BigInts
+define function mk(n: int) -> list[bigint]: {
+   let r: list[bigint] = []
+   for i in 0..n do: { r.append(i * 4611686018427387904) }
+   return r
+}
+define function total(xs: list[bigint]) -> bigint: {
+   let t: bigint = 0
+   for x in xs do: { t += x }
+   return t
+}
+define function main() -> None: {
+   let xs := mk(6)
+   println(xs, length(xs), total(xs), xs[0] === 0, xs[3], xs[-1], xs.reversed(), xs.copy() === xs)
+   xs[0] = 2 ** 80
+   xs.append(-5)
+   println(xs.pop(), xs[0], total(xs) > 0, xs.first(), xs.last())
+   let grid: list[list[bigint]] = [[1, 2], [3, 4]]
+   grid[0][1] = grid[1][0] * 9223372036854775807
+   println(grid, grid.transpose(), grid[0][1] === 27670116110564327421, grid[1][1] === 4)
+   let cp := $grid
+   cp[1][1] = 100
+   println(cp, grid, cp === grid)
+   let d: dict[int, bigint] = {}
+   d[1] = 2 ** 64
+   d[2] = 7
+   d[1] += 1
+   println(d, length(d), 2 is in d, 3 is in d, d[1] - 2 ** 64, d[2] === 7)
+   try: { println(d[5]) } catch KeyError as e do: { println("KeyError", e.message) }
+   let e: dict[int, bigint] = {}
+   println(e, length(e))
+}

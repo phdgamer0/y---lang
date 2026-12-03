@@ -1,0 +1,31 @@
+#mode=strict
+~ named imports, constants, classes, a function that raises, module state shared by every importer
+import bump, bump_twice, fail, Acc, Sub, STEP, NAME from "mod_s9_counter.ymm"
+import helper_calls from "mod_s9_nested.ymm"
+
+define function local_use() -> int: {
+   import bump from "mod_s9_counter.ymm"
+   return bump()
+}
+define function never() -> int: {
+   import bump from "mod_s9_counter.ymm"
+   return bump() * 100
+}
+define function main() -> None: {
+   println(bump(), bump(), STEP, NAME)
+   println(bump_twice(), helper_calls())
+   println(local_use(), local_use())
+   let a := Acc(1)
+   println(a.add(2), a.total)
+   let s := Sub(1)
+   println(s.add(2), s.total)
+   println(Sub(10).add(1))
+   try: { println(fail(1), fail(5)) } catch ValueError as e do: { println("caught", e.message) }
+   for i in 0..3 do: {
+      import bump from "mod_s9_counter.ymm"
+      println(i, bump())
+   }
+   if STEP > 100: { println(never()) }
+   println(helper_calls())
+   println(fail(9))
+}

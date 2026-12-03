@@ -85,6 +85,8 @@ inline double fneg(double x) {
 	return z - x;
 }
 I slow_clone(I a);
+I big_lit(const char *dec); // an integer literal that does not fit 64 bits
+I to_bg(I x); // a value entering a `bigint` parameter or result: a small int becomes a (small) BigInt, as the VM's coercion does
 inline I clone(I a) { return a.b ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b
@@ -96,6 +98,17 @@ double slow_tof(I a);
 std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
+// a temporary that holds an I while the rest of an expression is evaluated: freed if that raises; converting it to an I (the argument of the operation that
+// consumes it) hands the box over
+struct IT {
+	I i;
+	IT(I x) : i(x) {}
+	IT(const IT &) = delete;
+	IT &operator=(const IT &) = delete;
+	operator I() { I r = i; i.b = nullptr; return r; }
+	~IT() { if (i.b) big_free(i.b); }
+};
+inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
 enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
@@ -248,6 +261,18 @@ template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a
 	std::vector<T> r;
 	if (!slice_bounds(a, b, inclusive, c, v.size(), lo, hi, step, line, col)) return r;
 	for (long long i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
+	return r;
+}
+// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices. Only an int that is not a BigInt counts as given; a missing (or BigInt) bound takes the default of the step's direction.
+std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
+template <class T> inline std::vector<T> list_pslice(const std::vector<T> &v, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	std::vector<T> r;
+	for (long long i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
+	return r;
+}
+inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	std::string r;
+	for (long long i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
 	return r;
 }
 int str_cmp(const std::string &a, const std::string &b);
@@ -439,6 +464,21 @@ template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
+// ---------------------------------------------------------------------------------------------------- cached functions (docs/strict-mode-log-s9.md)
+// The VM's memo table of a `cached` function: the key is the tuple of the coerced arguments, equal by type and value (a float key compares with ==, so 0.0 and -0.0 are one key, NaN never matches).
+template <class V, class... A> struct CallMemo {
+	struct H {
+		size_t operator()(const std::tuple<A...> &t) const {
+			size_t h = 0;
+			std::apply([&](const auto &...x) { ((h ^= std::hash<std::decay_t<decltype(x)>>{}(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
+			return h;
+		}
+	};
+	std::unordered_map<std::tuple<A...>, V, H> m;
+	const V *find(const std::tuple<A...> &k) const { auto it = m.find(k); return it == m.end() ? nullptr : &it->second; }
+	template <class X> void put(const std::tuple<A...> &k, X &&v) { m.insert_or_assign(k, V(std::forward<X>(v))); }
+};
+
 // ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
 // A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the
 // name the VM prints: `<function name>` for a named function, `<function>` for a lambda.
@@ -588,6 +628,7 @@ inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
+inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
 template <class K> using Set = std::unordered_set<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";

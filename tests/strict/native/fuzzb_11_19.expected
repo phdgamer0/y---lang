@@ -1,0 +1,101 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_19.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_19.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_19.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_19.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b0' is compared with itself
+  --> fuzzb_11_19.Y:49:77
+   |
+49 |    try: { println(b0, string(b0), f"{b0}", b0 === 100000000000000000000, b0 !== b0) } catch Error as e6 do: { println("E", e6.message) }
+   |                                                                             ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b1' is compared with itself
+  --> fuzzb_11_19.Y:55:76
+   |
+55 |    try: { println(b1, string(b1), f"{b1}", b1 === 18446744073709551616, b1 !== b1) } catch Error as e11 do: { println("E", e11.message) }
+   |                                                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_19.Y:68:58
+   |
+68 |    try: { println(b3, string(b3), f"{b3}", b3 === 10, b3 !== b3) } catch Error as e23 do: { println("E", e23.message) }
+   |                                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_19.Y:84:57
+   |
+84 |    try: { println(b5, string(b5), f"{b5}", b5 === 1, b5 !== b5) } catch Error as e36 do: { println("E", e36.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_19.Y (8 warnings)
+2 false false
+9223372036854775808 false false
+0 false false
+9223372036854775808 false false
+1171221845949812801 1171221845949812801 1171221845949812801 false false
+1171221845949812801 false true
+-1171221845949812800 false true
+-1171221845949812801 false true
+48 48 48 false false
+3 3416454622906707 0.0 kiwikiwi false 81
+6 5 0.0 bbbbbb true 85
+3 498454011879264 0.0  false 88
+6 55 0.0 appleappleapple false 90
+cnone 1
+cnone 3
+92
+48 false false
+48 false false
+-4 false false
+48 48 48 false false
+885443715538058477664
+[[0, -33, 0], [-7, 10, 2]] [[0, -7], [-33, 10], [0, 2]] false 2 3
+false [[1, -33, 0], [-7, 10, 2]] [[0, -33, 0], [-7, 10, 2]]
+0  -33  0  -7  10  2  
+48 false false
+1171221845949812801 false true
+-2 -2 -2 false false
+1171221845949812797
+5 false
+[885443715538058477664, 7, 3, 2, 781937843100460358496701610845981320127689] 5 885443715538058477664 781937843100460358496701610845981320127689 false true [781937843100460358496701610845981320127689, 2, 3, 7, 885443715538058477664]
+2345813529301381075492761163684558135816095 true
+E List index out of range
+781937843100460358496701610845981320127689 [885443715538058477664, 7, 3, 2]
+ [] 0
+ [] 0
+hj [7] 1
+db [-8, -9] 2
+E List index out of range
+[1171221845949812801, -9223372036854775807, 4294967296, 4294967296, 34, 48] 6 1171221845949812801 48 false true [48, 34, 4294967296, 4294967296, -9223372036854775807, 1171221845949812801]
+-24156450546945084996 false
+E List index out of range
+48 [1171221845949812801, -9223372036854775807, 4294967296, 4294967296, 34]
+Program finished successfully in X seconds with code 0
+rc=0

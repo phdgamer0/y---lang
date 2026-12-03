@@ -1,0 +1,83 @@
+warning[W0005 self-comparison]: 'b0' is compared with itself
+  --> fuzzb_11_14.Y:47:57
+   |
+47 |    try: { println(b0, string(b0), f"{b0}", b0 === 9, b0 !== b0) } catch Error as e4 do: { println("E", e4.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_14.Y:68:49
+   |
+68 |    try: { println(((((-2) % (-1)) - 4294967296) // 0), ((((-2) % (-1)) - 4294967296) // 0) === (-1), ((((-2) % (-1)) - 4294967296) // 0) < (-15)) } catch Error as e19 do: { println("E", e19.message) }
+   |                                                 ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_14.Y:68:86
+   |
+68 |    try: { println(((((-2) % (-1)) - 4294967296) // 0), ((((-2) % (-1)) - 4294967296) // 0) === (-1), ((((-2) % (-1)) - 4294967296) // 0) < (-15)) } catch Error as e19 do: { println("E", e19.message) }
+   |                                                                                      ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_14.Y:68:132
+   |
+68 |    try: { println(((((-2) % (-1)) - 4294967296) // 0), ((((-2) % (-1)) - 4294967296) // 0) === (-1), ((((-2) % (-1)) - 4294967296) // 0) < (-15)) } catch Error as e19 do: { println("E", e19.message) }
+   |                                                                                                                                    ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'b4' is compared with itself
+  --> fuzzb_11_14.Y:74:69
+   |
+74 |    try: { println(b4, string(b4), f"{b4}", b4 === (-2147483648), b4 !== b4) } catch Error as e25 do: { println("E", e25.message) }
+   |                                                                     ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_14.Y (5 warnings)
+748288838313422294120286634350736906063837462003712 false false
+-10 false true
+9007199254740992 9007199254740992 9007199254740992 false false
+18014398509481984
+0 true
+ [] 0
+ [1] 1
+ [] 0
+9 225851433717 3.0  false 61
+9 3928413764606871165730 0.0 x yx yx y false 113
+9 99194853094755497 0.0 bbbbbb false 115
+cnone 0
+cnone 1
+117
+ [] 0
+b [-4] 1
+E Division by zero
+128674275067728 false true
+2296905976716334628377778600164435427328 false false
+4 false false
+-12 true false
+3 3 3 false false
+-36028797018963965
+8 7 3 6
+20922789888000 false false
+[[36028797018963954, 18446744073709551616, 1298074214633705898326307551314116], [-9223372036854775808, -40, -9223372036854775808], [0, -9007199254740992, 4611686018427387905]] [[36028797018963954, -9223372036854775808, 0], [18446744073709551616, -40, -9007199254740992], [1298074214633705898326307551314116, -9223372036854775808, 4611686018427387905]] false 3 3
+false [[1, 18446744073709551616, 1298074214633705898326307551314116], [-9223372036854775808, -40, -9223372036854775808], [0, -9007199254740992, 4611686018427387905]] [[36028797018963954, 18446744073709551616, 1298074214633705898326307551314116], [-9223372036854775808, -40, -9223372036854775808], [0, -9007199254740992, 4611686018427387905]]
+36028797018963954  18446744073709551616  1298074214633705898326307551314116  -9223372036854775808  -40  -9223372036854775808  0  -9007199254740992  4611686018427387905  
+38685626263696930609561597 696898287778600526831417868760221789192192 false false true false 105312291668557186697918027683670432318895095400549111254310977536
+ [-9, 0] 2
+x [0, -1] 2
+ [-9, -1, 8] 3
+3628800 false false
+[-1298074214633706799046233025413120, 20, -1, -324518553658426699761558256353289] 4 -1298074214633706799046233025413120 -324518553658426699761558256353289 false true [-324518553658426699761558256353289, -1, 20, -1298074214633706799046233025413120]
+-4867778304876400496423373845299170 false
+E List index out of range
+-324518553658426699761558256353289 [-1298074214633706799046233025413120, 20, -1]
+355687428096000 false false
+720 false false
+-9 114059301025943970552219 0.0 kiwi false 126
+15 12200160415121876738 2.0 bbbbbb false 129
+15 196418 0.0  true 132
+cnone 2
+133
+E List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,105 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_16.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_16.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_16.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_16.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b1' is compared with itself
+  --> fuzzb_11_16.Y:56:58
+   |
+56 |    try: { println(b1, string(b1), f"{b1}", b1 === 15, b1 !== b1) } catch Error as e13 do: { println("E", e13.message) }
+   |                                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_16.Y:68:78
+   |
+68 |    try: { println(b2, string(b2), f"{b2}", b2 === (-9223372036854775807), b2 !== b2) } catch Error as e23 do: { println("E", e23.message) }
+   |                                                                              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_16.Y:69:85
+   |
+69 |    try: { println(bint(1) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e24 do: { println("E", e24.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+69 ~    try: { println(bint(1) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e24 do: { println("E", e24.message) }
+
+warning[W0006 self-assignment]: 'b5' is assigned to itself
+  --> fuzzb_11_16.Y:84:16
+   |
+84 |    try: { b5 = b5 } catch Error as e36 do: { println("E", e36.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_16.Y:85:60
+   |
+85 |    try: { println(b5, string(b5), f"{b5}", b5 === (-1), b5 !== b5) } catch Error as e37 do: { println("E", e37.message) }
+   |                                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_16.Y (9 warnings)
+12 10284720757613717413913 4.0 bb false 112
+9 2046711111473984623691759 0.0 x yx y false 127
+-9 832040 6.0  false 130
+9 37889062373143906 0.0 kiwi false 132
+15 32951280099 4.5  false 135
+-9 2046711111473984623691759 0.0 apple true 137
+cnone 1
+cnone 3
+139
+8 false true
+4096 false true
+5 5 5 false false
+10
+10 false
+1 false false
+1 false false
+0 false true
+118446744073709551616 false false
+10 false true
+-10 -10 -10 false false
+1.5 1.25 3 5.0 true false
+9.007199254740992e+16 -3.3333333333333335
+[[10, 100], [-45, 9223372036854775808], [-38, 4294967296]] [[10, -45, -38], [100, 9223372036854775808, 4294967296]] false 3 2
+false [[1, 100], [-45, 9223372036854775808], [-38, 4294967296]] [[10, 100], [-45, 9223372036854775808], [-38, 4294967296]]
+10  100  -45  9223372036854775808  -38  4294967296  
+10 false false
+-1 false false
+9223372036854775807 false false
+9223372036854775807 9223372036854775807 9223372036854775807 false false
+18446744073709551621
+12 20 false false true false 10
+E Slice step cannot be zero
+ [] 0
+9 zedzedzed 141
+6  143
+6 kiwikiwi 145
+[6, 9, 6, 9] 145
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,96 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_39.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_39.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_39.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_39.Y:79:57
+   |
+79 |    try: { println(b3, string(b3), f"{b3}", b3 === 2, b3 !== b3) } catch Error as e24 do: { println("E", e24.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_39.Y:83:86
+   |
+83 |    try: { println(bint(-9) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e28 do: { println("E", e28.message) }
+   |                                                                                      ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+83 ~    try: { println(bint(-9) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e28 do: { println("E", e28.message) }
+
+warning[W0005 self-comparison]: 'b7' is compared with itself
+  --> fuzzb_11_39.Y:93:75
+   |
+93 |    try: { println(b7, string(b7), f"{b7}", b7 === 9223372036854775807, b7 !== b7) } catch Error as e37 do: { println("E", e37.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_39.Y:96:28
+   |
+96 |    let inf7 := ((-bid(b7)) // 0)
+   |                            ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'b8' is compared with itself
+   --> fuzzb_11_39.Y:104:78
+    |
+104 |    try: { println(b8, string(b8), f"{b8}", b8 === (-9223372036854775808), b8 !== b8) } catch Error as e46 do: { println("E", e46.message) }
+    |                                                                              ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_39.Y (8 warnings)
+9 aaa 2
+9  4
+[9, 12, 9, 12] 5
+[[-1140, 1299600], [4611686018427387904, 9223372036854775806], [44, 4611686018427387905]] [[-1140, 4611686018427387904, 44], [1299600, 9223372036854775806, 4611686018427387905]] false 3 2
+false [[1, 1299600], [4611686018427387904, 9223372036854775806], [44, 4611686018427387905]] [[-1140, 1299600], [4611686018427387904, 9223372036854775806], [44, 4611686018427387905]]
+-1140  1299600  4611686018427387904  9223372036854775806  44  4611686018427387905  
+[365375409332725729550921208179070754913983135744, 1, -9223372036854775808, 4611686018427387905, -4294967296, 44] 6 365375409332725729550921208179070754913983135744 44 false true [44, -4294967296, 4611686018427387905, -9223372036854775808, 1, 365375409332725729550921208179070754913983135744]
+1096126227998177188652763624523377206673782341770 true
+E List index out of range
+44 [365375409332725729550921208179070754913983135744, 1, -9223372036854775808, 4611686018427387905, -4294967296]
+92233720368547758080 false false
+2147483648 false false
+65 false false
+1 false false
+1 false true
+-23058430092136939520000000000000000000000000000000 -23058430092136939520000000000000000000000000000000 -23058430092136939520000000000000000000000000000000 false false
+-46116860184273879040000000000000000000000000000000
+355687428096000 false false
+-8.5 2.0 3 5.0 true false
+5.5 0.0
+2432902008176640000 true false
+-46116860184273879039999999999990776627963145224192 false true
+-46116860184273879040000000000000000000000000000000 false true
+-425352958651173079283101399105436385280000000000000000000000000000000 false true
+-10 false true
+10 true true
+-46116860184273879040000000000000000000000000000000 -46116860184273879040000000000000000000000000000000 -46116860184273879040000000000000000000000000000000 false false
+-46116860184273879039999999999999999999995705032704
+error[E0050 DivisionByZeroError]: Division by zero
+  --> fuzzb_11_39.Y:96:28  in main()
+   |
+96 |    let inf7 := ((-bid(b7)) // 0)
+   |                            ^^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

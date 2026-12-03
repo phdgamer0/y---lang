@@ -1,0 +1,51 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_1.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_1.Y:48:85
+   |
+48 |    try: { println(bint(1) + 0.5, bint(2) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e5 do: { println("E", e5.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+48 ~    try: { println(bint(1) + 0.5, bint(2) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e5 do: { println("E", e5.message) }
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_1.Y:56:72
+   |
+56 |    try: { println(b5, string(b5), f"{b5}", b5 === 9007199254740992, b5 !== b5) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                        ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_1.Y (3 warnings)
+8 7 3 6
+13 13 3 8
+E List index out of range
+-214748364700000000000000000072 14173392070200000000000000000396 false false true false -214748364700000000000000000006
+1.5 0.5 3 5.0 true false
+-1.5 -4.285714285714286
+0 false false
+64 false false
+25 false false
+8 false false
+3 3 3 false false
+30
+-6 4052739537881 4.0  true 67
+-9 317811 0.0  false 71
+cnone 3
+cnone 1
+73
+-6 956722026041 0.0  false 76
+-9 43566776258854844738105 2.0  false 127
+-3 63245986 0.0 zedzedzed false 130
+-9 6356306993006846248183 3.0  false 131
+9 1134903170 4.5 aaa false 135
+135
+E Key not found: 1
+E Key not found: 4
+Program finished successfully in X seconds with code 0
+rc=0

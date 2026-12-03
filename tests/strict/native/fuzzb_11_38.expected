@@ -1,0 +1,92 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_38.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_38.Y:47:85
+   |
+47 |    try: { println(bint(9) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+47 ~    try: { println(bint(9) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e3 do: { println("E", e3.message) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_38.Y:49:85
+   |
+49 |    try: { println(bint(4) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e5 do: { println("E", e5.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+49 ~    try: { println(bint(4) + 0.5, bint(8) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e5 do: { println("E", e5.message) }
+
+warning[W0006 self-assignment]: 'b4' is assigned to itself
+  --> fuzzb_11_38.Y:64:16
+   |
+64 |    try: { b4 = b4 } catch Error as e17 do: { println("E", e17.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b4' is compared with itself
+  --> fuzzb_11_38.Y:65:61
+   |
+65 |    try: { println(b4, string(b4), f"{b4}", b4 === (-31), b4 !== b4) } catch Error as e18 do: { println("E", e18.message) }
+   |                                                             ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_38.Y:68:33
+   |
+68 |    let inf4 := ((b4 if b4 > (b4 // 0) else (b4 // 0)) << 64)
+   |                                 ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_38.Y:68:48
+   |
+68 |    let inf4 := ((b4 if b4 > (b4 // 0) else (b4 // 0)) << 64)
+   |                                                ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzb_11_38.Y:92:29
+   |
+92 |    try: { bd10[5] = bid((b4 if b4 > b4 else b4)) } catch Error as e34 do: { println("E", e34.message) }
+   |                             ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b4' is compared with itself
+  --> fuzzb_11_38.Y:92:35
+   |
+92 |    try: { bd10[5] = bid((b4 if b4 > b4 else b4)) } catch Error as e34 do: { println("E", e34.message) }
+   |                                   ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_38.Y (9 warnings)
+ [] 0
+h�l �rd [7, 3, 9, 1] 4
+9.5 2.0 3 5.0 true false
+1e+20 3.6893488147419105e+18
+4.5 2.0 3 5.0 true false
+10.5 0.0
+[-45, 32, 18446744073709551616, -1] 4 -45 -1 false true [-1, 18446744073709551616, 32, -45]
+55340232221128654806 true
+E List index out of range
+-1 [-45, 32, 18446744073709551616]
+0 false true
+0 false false
+0 false true
+0 0 0 false false
+0
+error[E0050 DivisionByZeroError]: Division by zero
+  --> fuzzb_11_38.Y:68:33  in main()
+   |
+68 |    let inf4 := ((b4 if b4 > (b4 // 0) else (b4 // 0)) << 64)
+   |                                 ^^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+rc=1
