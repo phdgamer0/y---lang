@@ -725,9 +725,38 @@ public:
 		return {};
 	}
 
+	// `cached` (measured in docs/strict-mode-log-s9.md): the key is the list of coerced arguments, equal by type and value (1 and 1.0 differ, -0.0 and 0.0 do not); a hit runs
+	// nothing (no frame, no side effects) and returns the stored result; an error is not stored; a lambda keeps one cache per source site. Native only for scalar
+	// parameters and scalar (or None) results: a stored list would be returned as the very object.
+	void checkCached(const std::vector<ParamSpec> &ps, TypeP ret, bool method, int line, int col) {
+		if (method) unsup("cached method", line, col);
+		for (auto &p : ps) {
+			K k = kindOf(p.sty);
+			if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || bigT(p.sty) || !(k == K::I || k == K::F || k == K::B || k == K::S)) unsup("cached function with a parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
+		}
+		K r = kindOf(ret);
+		if (!(r == K::I || r == K::F || r == K::B || r == K::S || r == K::N)) unsup("cached function returning " + (ret ? ret->str() : std::string("?")), line, col);
+	}
+	// the memo table type for these parameters and result, and the code that wraps an already emitted body `inner` (the text of a function that returns R)
+	std::string memoWrap(const std::vector<ParamSpec> &ps, K ret, TypeP retTy, const std::string &inner, const std::string &I, bool lam) {
+		std::string keyT, key, R = ret == K::N ? "void" : cppK(ret, retTy), V = ret == K::N ? "char" : bigT(retTy) ? "ys::Num" : R;
+		for (size_t i = 0; i < ps.size(); i++) {
+			K k = kindOf(ps[i].sty);
+			bool boxedP = k == K::S && (lam || boxedNames.count(ps[i].name));
+			keyT += (i ? ", " : "") + std::string(k == K::I ? "long long" : k == K::F ? "double" : k == K::B ? "bool" : "std::string");
+			key += (i ? ", " : "") + std::string(boxedP ? "pi_" : "v_") + ps[i].name;
+		}
+		std::string o = I + "static ys::CallMemo<" + V + (keyT.empty() ? "" : ", ") + keyT + "> _memo;\n";
+		o += I + "auto _key = std::make_tuple(" + key + ");\n";
+		o += I + "if (const " + V + " *_hit = _memo.find(_key)) return " + (ret == K::N ? std::string() : bigT(retTy) ? "ys::num_I(*_hit)" : "*_hit") + ";\n";
+		if (ret == K::N) return o + I + "[&]() -> void {\n" + inner + I + "}();\n" + I + "_memo.put(_key, 0);\n";
+		o += I + R + " _r = [&]() -> " + R + " {\n" + inner + I + "}();\n";
+		o += I + "_memo.put(_key, " + (bigT(retTy) ? "ys::Num(ys::clone(_r))" : "_r") + ");\n" + I + "return _r;\n";
+		return o;
+	}
 	void prepFn(FnInfo &fi) {
 		FuncStmt *f = fi.f;
-		if (f->isCached) unsup("cached function", f->line, f->col);
+		if (f->isCached) checkCached(f->params, f->retSty, !!fi.cls, f->line, f->col);
 		if (f->returnsRef) unsup("function returning a reference", f->line, f->col);
 		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
 			bool b = bigT(f->retSty);
@@ -1119,19 +1148,20 @@ public:
 		std::string body;
 		block(f->body, body, 1);
 		pop();
-		defs += sig + " {\n";
-		defs += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
-		if (fi.isCtor) defs += "    ys_init_" + fi.cls->name + "();\n";
-		else if (fi.cls && needsKeep(f)) defs += "    auto _keep = shared_from_this();\n";
-		defs += prologue + body;
-		if (fi.ret == K::P) defs += "    return std::nullopt;\n";
-		else if (fi.ret != K::N) defs += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
-		defs += "}\n";
+		std::string inner;
+		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
+		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
+		else if (fi.cls && needsKeep(f)) inner += "    auto _keep = shared_from_this();\n";
+		inner += prologue + body;
+		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
+		else if (fi.ret != K::N) inner += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
+		if (f->isCached) defs += sig + " {\n" + memoWrap(f->params, fi.ret, fi.retTy, inner, "    ", false) + "}\n";
+		else defs += sig + " {\n" + inner + "}\n";
 		cur = nullptr;
 	}
-	std::string typeWord(K k) {
+	std::string typeWord(K k, TypeP t = nullptr) {
 		switch (k) {
-		case K::I: return "int()";
+		case K::I: return bigT(t) ? "bigint()" : "int()";
 		case K::F: return "float()";
 		case K::B: return "bool()";
 		case K::S: return "string()";
@@ -3332,7 +3362,7 @@ Em Emitter::namedFnValue(const std::string &name, Expr *e) {
 Em Emitter::lambdaExpr(LambdaExpr *l) {
 	TypeP ft = l->sty;
 	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
-	if (l->isCached) unsup("cached lambda", l->line, l->col);
+	if (l->isCached) checkCached(l->params, l->retSty, false, l->line, l->col);
 	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
 	for (auto &p : l->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a reference, variadic or default parameter", l->line, l->col);
 	auto *fs = new FuncStmt("", l->params, {}, l->body, ValueType::NOTYPE, false, false);
@@ -3403,10 +3433,12 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	pop();
 	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
 	std::string code = cppT(ft) + "{[](" + ps + ") -> " + R + " {\n";
-	code += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
-	code += prologue + body;
-	if (fi.ret == K::P) code += "        return std::nullopt;\n";
-	else if (fi.ret != K::N) code += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
+	std::string inner;
+	inner += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
+	inner += prologue + body;
+	if (fi.ret == K::P) inner += "        return std::nullopt;\n";
+	else if (fi.ret != K::N) inner += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
+	code += l->isCached ? memoWrap(l->params, fi.ret, fi.retTy, inner, "        ", true) : inner;
 	code += "    }, \"\"}";
 	cur = savedCur;
 	hideLo = savedLo;

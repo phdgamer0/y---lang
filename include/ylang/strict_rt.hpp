@@ -440,6 +440,21 @@ template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
+// ---------------------------------------------------------------------------------------------------- cached functions (docs/strict-mode-log-s9.md)
+// The VM's memo table of a `cached` function: the key is the tuple of the coerced arguments, equal by type and value (a float key compares with ==, so 0.0 and -0.0 are one key, NaN never matches).
+template <class V, class... A> struct CallMemo {
+	struct H {
+		size_t operator()(const std::tuple<A...> &t) const {
+			size_t h = 0;
+			std::apply([&](const auto &...x) { ((h ^= std::hash<std::decay_t<decltype(x)>>{}(x) + 0x9e3779b9 + (h << 6) + (h >> 2)), ...); }, t);
+			return h;
+		}
+	};
+	std::unordered_map<std::tuple<A...>, V, H> m;
+	const V *find(const std::tuple<A...> &k) const { auto it = m.find(k); return it == m.end() ? nullptr : &it->second; }
+	template <class X> void put(const std::tuple<A...> &k, X &&v) { m.insert_or_assign(k, V(std::forward<X>(v))); }
+};
+
 // ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
 // A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the
 // name the VM prints: `<function name>` for a named function, `<function>` for a lambda.
