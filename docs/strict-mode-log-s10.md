@@ -71,3 +71,52 @@ no `exit`, no lambda, no imports of strict modules, and a constructor and destru
 `Shape.count` stays 1; `a.bump()` and `r.bump()` then change `Shape.count` and `Rect.count` separately. Not modelled: static fields stay a fallback.
 
 ## Coverage
+
+**27 of the 31 strict programs are native** (S9: 25; the S9 count of 31 excludes the two dynamic files and my new `tests/strict/ok_variadic_use`, a checker test that is not native because it returns a string element of a variadic).
+The target of 29 was NOT reached. New native: `ok_functions`, `ok_modules`. First blocker of the 4 still on the old backend (`scratch/cov.sh`, `--emit-cpp --strict-report`):
+
+| program | first blocker | what is behind it |
+|---|---|---|
+| `ok_operators` | `variable type int \| bool` (`let c2: int \| bool = flag or a`) | nothing else in the file is refused (every other line of the table is native: probed one line at a time) |
+| `ok_classes_typed` | static field `obj.count` (`let obj.count`, `let const obj.SIDES`, `Shape.count`) | the destructor is native when it is the only object; here it is (one `Resource` in `main`), so after static fields the rest is unprobed |
+| `stack_and_queue` | magic method `__traverse__` | `list[int \| str]` fields (no kind for `int \| str`), `dict[str, list[str]]` parameters |
+| `ok_collections` | `dict[str, list[int]]` | then `list[int \| str]`, and an unknown number of method / function calls after it |
+
+## Results (final binary, run after the last code change `Random, Time, Os imports ...`)
+
+* `bash tests/run.sh build/release/ymm`: 229 passed, 0 failed.
+* `bash tests/strict/run.sh build/release/ymm`: 125 passed, 0 failed (123 + 2 new: `bad_variadic_mutate`, `ok_variadic_use`). It includes the native folder.
+* `bash tests/strict/native/run.sh build/release/ymm`: all programs pass, each asserted to report `strict-native: yes`. 421 `.ymm` files (S9: 366); **54 new programs** with an `.expected` file:
+  9 hand-written (`s10_variadic`, `s10_variadic_use`, `s10_kwargs`, `s10_kwargs_spread`, `s10_operators`, `s10_destruct_one`, `s10_magic_bool`, `s10_module_error` (+ helper `mod_s10_err`), `s10_stdlib`) and 45 `fuzzs_11_*` kept from the fuzzer.
+  One of the runs of this folder (the first, machine busy) reported 1 `timeout`; the two runs after it passed 421 of 421 (a load flake of the build, not a difference).
+* Fuzz (`scripts/strict_fuzz.py --s10`, VM against native through `scripts/transpile_check.py --strict --native`, all programs on the new backend, 0 differences): seeds 2 to 5 = 4 x 260 = **1,040 programs** (0 dropped), plus seed 1 (40) and the 45 kept ones (seed 11) on earlier binaries.
+  The `--s10` programs mix variadic / keyword calls (spread, omit, named, `**{literal}`, keyword order), tuple `+`, set operators and inclusion on `set[int]` / `set[str]`, list ordering, `and` / `or` operands, and classes with `__to_bool__` (also overridden in a subclass), `__has__`, `__lacks__`.
+  Regression, older generators on the final binary, seed 71: `--s9` 99 (1 refused by the checker), `--s8` 100, `--classes` 100, `--errors` 100, `--dicts` 100, `--tuples` 100, plain 98 (2 refused): all equal to the VM.
+* `-O0` against `-O3` (`scripts/transpile_opt_check.sh`), ALL 421 native test files in 4 chunks: 109 + 106 + 105 + 101 = 421 same, 0 different.
+* Sanitizers (`YS_LEAKS=1 scripts/strict_sanitize.py`), ALL 421 files: clean 420, 1 report: `obj_mutual` (a reference cycle, by decision, older test).
+* `ymm --emit-cpp` of the 242 non-strict programs of `example programs` and `tests/transpile`: byte-identical (exit status and C++ text) to a build of 3162cae (`scratch/emitcmp.py`, 242 same, 0 different; the 27 strict ones skipped). I did not touch the old backend files.
+
+### Speed (`scripts/strict_bench.py --runs 3`, machine shared, wall times noisy; instructions in millions)
+
+| program | VM | old backend | new backend | hand C++ | new / hand |
+|---|---|---|---|---|---|
+| variadic_calls (2M calls of `total(i, 1, 2, 3)` and 2M of `weighted(i, a=1, b=2)`) | 3.883s 43180Mi | 3.476s 36667Mi | 0.246s 2586Mi | 0.175s 1746Mi | 1.40x time, 1.48x ins |
+
+Compile time of the generated C++: new backend 0.58s at -O0 / 0.65s at -O3, old backend 4.29s / 7.10s. There is no benchmark for dict-of-lists (not native) and none for a destructor-heavy program: the only native destructor shape is a single object, so a destructor-heavy program stays on the old backend.
+
+## Bugs found
+1. (checker, FIXED) a variadic parameter `*xs: int` was typed `list[int]` but is a tuple at run time: `xs.append(1)` passed the checker and raised `append() not supported on this type`. Now `tuple[int, ...]`; unpacking a variadic, a constant index, iteration, `length` are still accepted, `+` with another tuple and slicing are refused (no static length).
+2. (checker, FIXED) `set && set` and `set ^^ set` (intersection, symmetric difference, accepted by the VM) were refused as "bit operations need ints".
+3. (old backend, NOT touched) as in S9: a `cached` function returning `None` runs its body on every call.
+4. (native, FIXED during the work) the first draft of `s10_variadic` used `str.join` that does not exist; the checker found it, but `scratch/chk.sh` printed "pass" for a program both sides refuse. Every new test is now also asserted to say `strict-native: yes`.
+5. (VM quirk, matched) `x == y` between two objects never calls `__to_bool__`, and `a == z` of an object with `n = 0` against one with `n = 1` prints `true`.
+
+## What I did NOT do / did NOT verify
+* Item 3 (dict values that are lists, dicts in fields / lists / results, `list | None`, bigint fields / methods / lambdas): not started. The S9 note on a dict returned from a function still stands: the folding rule of the compiler was not found, the fallback stays.
+* Item 4: `__traverse__`, `__put__`, `__clone__` (measured: `obj[i] = v` calls `__put__`; `$obj`, a `$` parameter and each element of `$list` call `__clone__`), `__copy__` are not emitted.
+* Item 5: only the single-object destructor shape is native. Nothing else was measured beyond the table above (objects in dict values, in fields, closures, recursion, `finally`, `switch`, a destructor that raises or that revives `self` were not probed).
+* A native uncaught error still prints no source excerpt, no `in f()` and no `called from` lines (older limitation; the tests compare the header line and the `-->` position). Only the file name in the header was fixed. A module in another directory is named by its file name, as `yrun.cpp` names files; a path that differs from the importer's directory was not probed.
+* `**dict` spread of a non-literal, `*tuple` spread, a spread mixed with plain extra arguments, `*xs` used as a whole (print, `to_list`, pass on): fall back, were not run natively.
+* `import Random` calls are nondeterministic by nature: only properties that hold on every run (length, range, single-element choice) are compared; seeded sequences were not compared (the signature table has no `Seed`).
+* The sanitizers do not instrument the VM library (so the library bridge itself was not checked).
+* One timeout was seen in one native test run under load (see above); it did not repeat in two further runs.
