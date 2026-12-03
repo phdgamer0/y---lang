@@ -689,7 +689,7 @@ public:
 					} else if (m->type == StmtType::FUNC) {
 						auto *f = static_cast<FuncStmt *>(m);
 						const std::string &n = f->name;
-						if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && !allowedMagic(n))
+						if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && !allowedMagic(n) && n != "__destruct__") // __destruct__: checkDestructors
 							unsup("magic method " + n, f->line, f->col);
 						ci.methods.push_back(f);
 						if (n == "__construct__") {
@@ -889,6 +889,7 @@ public:
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
 		}
+		checkDestructors(program, funcs);
 		std::map<std::string, int> counts;
 		for (FuncStmt *f : funcs) {
 			FnInfo fi;
@@ -984,6 +985,94 @@ public:
 		return true;
 	}
 
+	// __destruct__: the VM destroys the locals of a frame in declaration order when it returns, in reverse order when an exception unwinds
+	// and when a block ends, an object that nothing refers to any more at once, a temporary in the middle of an expression, and at
+	// `exit` / an uncaught error forward again (docs/strict-mode-log-s10.md). Only the shape where all of that is one and the same
+	// event is native: ONE class, never inherited, ONE object in the whole program, created by a `let x := C(...)` that is a top-level
+	// statement of `main`, never reassigned, aliased, passed or returned (x only as the receiver of a field or method),
+	// and a destructor and constructor that call nothing but println / print.
+	void checkDestructors(const std::vector<Stmt *> &program, const std::vector<FuncStmt *> &funcs) {
+		std::vector<CInfo *> ds;
+		for (CInfo *ci : classOrder)
+			for (FuncStmt *f : ci->methods)
+				if (f->name == "__destruct__") ds.push_back(ci);
+		if (ds.empty()) return;
+		CInfo *d = ds[0];
+		auto bad = [&](const std::string &why, int line, int col) { unsup("__destruct__ outside the one matched shape: " + why, line, col); };
+		FuncStmt *dt = nullptr;
+		for (FuncStmt *f : d->methods) if (f->name == "__destruct__") dt = f;
+		if (ds.size() > 1) bad("two classes with a destructor", dt->line, dt->col);
+		if (!mods.empty()) bad("a file with imports of strict modules", dt->line, dt->col);
+		if (d->par || !d->errRoot.empty()) bad("a derived class", dt->line, dt->col);
+		for (CInfo *ci : classOrder) if (ci->par == d) bad("a class with a derived class", dt->line, dt->col);
+		if (!dt->params.empty()) bad("destructor with parameters", dt->line, dt->col);
+		std::vector<FuncStmt *> all = funcs;
+		for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) all.push_back(f);
+		// `self` only as the object of a field or a method call
+		auto selfOnly = [&](FuncStmt *f) {
+			std::set<Expr *> okv;
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
+				else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
+			});
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && !okv.count(x)) bad("self used as a value", x->line, x->col);
+			});
+		};
+		for (FuncStmt *f : d->methods) selfOnly(f);
+		for (FuncStmt *f : d->methods) {
+			if (f->name != "__destruct__" && f->name != "__construct__") continue;
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::EXPR && st->type != StmtType::ASSIGN && st->type != StmtType::LET) bad("statement kind in the constructor / destructor", st->line, st->col);
+			}, [&](Expr *x) {
+				if (x->type == ExprType::CALL) {
+					const std::string &n = static_cast<CallExpr *>(x)->name;
+					if (n != "println" && n != "print") bad("call in the constructor / destructor", x->line, x->col);
+				} else if (x->type == ExprType::METHOD_CALL || x->type == ExprType::LAMBDA)
+					bad("method call or lambda in the constructor / destructor", x->line, x->col);
+			});
+		}
+		int sites = 0;
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col);
+				if (x->type == ExprType::CALL) {
+					const std::string &n = static_cast<CallExpr *>(x)->name;
+					if (n == d->name) sites++;
+					if (n == "exit" || n == "main") bad("exit() or a call of main", x->line, x->col);
+				}
+			});
+		for (Stmt *st : program)
+			if (st->type == StmtType::LET || st->type == StmtType::MULTI_LET) {
+				if (st->type == StmtType::LET) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
+			}
+		FuncStmt *mainF = nullptr;
+		for (FuncStmt *f : funcs) if (f->name == "main") mainF = f;
+		if (!mainF || sites != 1) bad("not exactly one construction, in main", dt->line, dt->col);
+		LetStmt *site = nullptr;
+		for (Stmt *st : mainF->body)
+			if (st->type == StmtType::LET) {
+				auto *l = static_cast<LetStmt *>(st);
+				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) site = l;
+			}
+		if (!site) bad("the construction is not a top-level `let` of main", dt->line, dt->col);
+		std::set<Expr *> okv;
+		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
+			else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
+		});
+		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == site->name && !okv.count(x)) bad("the object is used as a value", x->line, x->col);
+		});
+		// a second variable of that name in main (a loop variable, a nested let) would hide the check above
+		int decl = 0;
+		visitStmts(mainF->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == site->name) decl++;
+			if (st->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == site->name) decl++;
+		}, [](Expr *) {});
+		if (decl != 1) bad("the name of the object is declared twice", site->line, site->col);
+	}
+
 	// ---------------------------------------------------------------------------------------------- classes
 	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
 		const std::string C = "C_" + ci.name;
@@ -1002,6 +1091,8 @@ public:
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
 		}
+		for (FuncStmt *f : ci.methods)
+			if (f->name == "__destruct__") st += "    ~" + C + "() { " + fns[f].cpp + "(); }\n"; // checkDestructors: the one matched shape
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";

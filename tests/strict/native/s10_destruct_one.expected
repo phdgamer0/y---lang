@@ -1,0 +1,9 @@
+start
+open 7
+6 21 7
+caught List index out of range
+big
+end 7
+close 7
+Program finished successfully in X seconds with code 0
+rc=0
