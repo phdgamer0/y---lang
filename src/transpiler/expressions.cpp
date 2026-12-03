@@ -426,19 +426,70 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						const bool mutableRef = !pt.empty() && pt.back() == '&' && pt.rfind("const ", 0) != 0;
 						if (!mutableRef && k < info.params.size() && !info.params[k].isVariadic && !info.params[k].isKwargs && code.rfind("__y_tmp_lvalue(", 0) != 0) {
 							// The check must be this argument's own: an error raised while the argument's own calls run is not held back (the VM raises it at once).
-							// A conversion `__y_arg_int(INNER, "a")` is split: INNER runs first, outside the guard. An overflow check inside arithmetic is held back only when the
-							// expression calls nothing (a nested call's own argument checks raise at the same depth and could not be told apart).
+							// So the operands of the outermost check (`__y_arg_int(X, "a")`, `__y_ckn_add(L, R, "a")`) are evaluated first into temporaries, in order, outside the
+							// guard; only the check itself (conversion or overflow naming the parameter) is held back. (A check nested in an operand is not held back.)
 							bool guarded = false;
-							if (code.rfind("__y_arg_", 0) == 0 || code.rfind("__y_pre_", 0) == 0) {
-								const size_t open = code.find('('), comma = code.rfind(", \"");
-								if (open != std::string::npos && comma != std::string::npos && comma > open && code.back() == ')') {
-									ord += "auto &&_i" + std::to_string(k) + " = " + code.substr(open + 1, comma - open - 1) + "; ";
-									code = code.substr(0, open + 1) + "_i" + std::to_string(k) + code.substr(comma);
+							std::string wl, wr, c = code;
+							while (c.rfind("__y_val(", 0) == 0 && c.back() == ')') {
+								wl += "__y_val(";
+								wr += ")";
+								c = c.substr(8, c.size() - 9);
+							}
+							bool known = false;
+							for (const char *pre : {"__y_arg_", "__y_pre_", "__y_ckn_", "__y_wf_", "__y_to_int_n("})
+								known |= c.rfind(pre, 0) == 0;
+							const size_t open = c.find('(');
+							if (known && open != std::string::npos && c.back() == ')') {
+								std::vector<std::string> args; // split at the commas of the outermost parentheses
+								int depth = 0;
+								char quote = 0;
+								std::string cur;
+								bool ok = true;
+								for (size_t i = open + 1; i + 1 < c.size() && ok; i++) {
+									const char ch = c[i];
+									if (quote) {
+										cur += ch;
+										if (ch == '\\' && i + 2 < c.size()) cur += c[++i];
+										else if (ch == quote) quote = 0;
+										continue;
+									}
+									if (ch == '"' || ch == '\'') quote = ch;
+									else if (ch == '(' || ch == '[' || ch == '{') depth++;
+									else if (ch == ')' || ch == ']' || ch == '}') { if (--depth < 0) ok = false; }
+									if (ch == ',' && depth == 0 && !quote) {
+										args.push_back(cur);
+										cur.clear();
+										continue;
+									}
+									cur += ch;
+								}
+								args.push_back(cur);
+								if (ok && depth == 0 && !quote && args.size() >= 2) {
+									std::string newArgs;
+									for (size_t j = 0; j + 1 < args.size(); j++) {
+										const std::string tmp = "_i" + std::to_string(k) + "_" + std::to_string(j);
+										// an operand that is itself a check over calls-free operands (`__y_wf_sub(..., "a")` inside `__y_pre_int(...)`) is held back too
+										bool inner = false;
+										{
+											std::string t = args[j];
+											const size_t b0 = t.find_first_not_of(' ');
+											t = b0 == std::string::npos ? "" : t.substr(b0);
+											while (t.rfind("__y_val(", 0) == 0 && t.back() == ')') t = t.substr(8, t.size() - 9);
+											for (const char *pre : {"__y_ckn_", "__y_wf_", "__y_to_int_n("})
+												inner |= t.rfind(pre, 0) == 0;
+											inner = inner && t.find("yf_") == std::string::npos && t.find("__y_call") == std::string::npos && t.find("__y_invoke") == std::string::npos && t.find("__y_pend(") == std::string::npos;
+										}
+										if (inner) {
+											ord += "auto &&" + tmp + " = _df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + args[j] + "; }); ";
+											anyDefer = true;
+										} else
+											ord += "auto &&" + tmp + " = " + args[j] + "; ";
+										newArgs += tmp + ",";
+									}
+									code = wl + c.substr(0, open + 1) + newArgs + args.back() + ")" + wr;
 									guarded = true;
 								}
-							} else if ((code.find("__y_ckn_") != std::string::npos || code.find("__y_wf_") != std::string::npos || code.find("__y_to_int_n(") != std::string::npos) &&
-										  code.find("yf_") == std::string::npos && code.find("__y_call") == std::string::npos && code.find("__y_invoke") == std::string::npos && code.find("__y_pend(") == std::string::npos)
-								guarded = true;
+							}
 							if (guarded) {
 								code = "_df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + code + "; })";
 								anyDefer = true;

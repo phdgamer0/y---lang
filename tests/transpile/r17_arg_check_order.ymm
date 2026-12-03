@@ -5,6 +5,7 @@ define function p4(a: int, b: int): { return a + b }
 define function bad(x): { let l = [1] return l[x] }
 define function t(tag: string, v): { trace += tag return v }
 define function sum3(a: int, b: int, c: int): { return a * 100 + b * 10 + c }
+define function ti(tag: string, v: int) -> int: { trace += tag return v }
 define function main(): {
    try: {
       let i = wr(big(0), bad(5))
@@ -30,5 +31,15 @@ define function main(): {
    try: {
       sum3(t("a", 9223372036854775807) + t("a2", 1), t("b", 1), t("c", 1))
    } catch Error as e do: { println("E", e.message, trace) }
+   trace = ""
+   try: {
+      sum3(ti("a", 9223372036854775807) + ti("a2", 1), ti("b", 1), ti("c", 1))
+   } catch Error as e do: { println("E", e.message, trace) }
+   try: {
+      let i = p4(9223372036854775807 - -16, p4(1, big(0)))
+   } catch Error as e do: { println("E", e.message) }
+   try: {
+      let i = p4(9223372036854775807 - -16, 3 + big(1) - 1)
+   } catch Error as e do: { println("E", e.message) }
    println(wr(1, 2), p4(3, 4))
 }
