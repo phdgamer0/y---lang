@@ -119,6 +119,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			std::string curParamName;
 			CopyMode curParamMode = CopyMode::SHALLOW;
 			auto formatArg0 = [&](const std::string &paramType, CopyMode mode, Expr *argExpr) -> std::string {
+				// an outer typed store's overflow name (g_ckName) belongs to the outer operator: this argument has its own, the outer one is back after it
+				struct CkSave {
+					std::string s;
+					~CkSave() { g_ckName = s; }
+				} ckSave{g_ckName};
+				g_ckName.clear();
 				// the callee declared the parameter `@x`: a variable / element argument binds a reference even without `@` at the call site
 				if (mode == CopyMode::SHALLOW && curParamMode == CopyMode::REF && argExpr &&
 					 (argExpr->type == ExprType::VAR || argExpr->type == ExprType::INDEX))
@@ -372,7 +378,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				return "(" + ev + over + ", " + targetFunc + "(" + argsStr + "))";
 			}
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
-				if (seqCall) {
+				// two typed arguments that can fail (a conversion or an overflow that names its parameter): the first parameter's error is the VM's
+				size_t fallible = 0;
+				for (const auto &pc : pieces)
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos)
+						fallible++;
+				if (seqCall || fallible >= 2) {
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
@@ -760,7 +771,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			VarExpr phl("\x01L"), phr("\x01R");
 			BinExpr tmp(&phl, &phr, bin->op);
 			std::string lt = exprType(bin->left, false), rt = exprType(bin->right, false);
-			if ((lt == "long long" || lt == "double") && (rt == "long long" || rt == "double") && !nativeScopes.empty()) {
+			auto orderedBin = [&](Expr *x) { return x && x->type == ExprType::BINARY && needsOrder(static_cast<BinExpr *>(x)); }; // emitted as a lambda that returns a Value
+			if ((lt == "long long" || lt == "double") && (rt == "long long" || rt == "double") && !nativeScopes.empty() && !orderedBin(bin->left) && !orderedBin(bin->right)) {
 				// both operands are native (calls of typed functions): keep the temporaries unboxed
 				auto &top = nativeScopes.back();
 				auto oldL = top.find("\x01L"), oldR = top.find("\x01R");
@@ -800,6 +812,26 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		}
 		string left = operand(bin->left);
 		string right = operand(bin->right);
+		{ // a typed string operand is a std::string: the helpers take Values
+			auto strNative = [&](Expr *x) {
+				if (!x)
+					return false;
+				if (exprType(x, false) == "std::string")
+					return true;
+				if (x->type == ExprType::VAR) {
+					if (auto *nv = lookupNativeVar(static_cast<VarExpr *>(x)->name))
+						return baseCppType(nv->cppType) == "std::string";
+				} else if (x->type == ExprType::CALL) {
+					auto it = findUserFn(static_cast<CallExpr *>(x)->name);
+					return it != userFunctions.end() && !it->second.returnsRef && it->second.returnTypeStr == "std::string";
+				}
+				return false;
+			};
+			if (strNative(bin->left))
+				left = "__y_val(" + left + ")";
+			if (strNative(bin->right))
+				right = "__y_val(" + right + ")";
+		}
 		switch (bin->op) {
 		case TokenType::PLUS:
 			return "__y_add(" + left + ", " + right + ")";
@@ -1027,7 +1059,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		else if (isSet)
 			code += "        _out.insert(__y_val(" + transpileExpr(c->expression) + "));\n";
 		else
-			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
+			code += "        _out.push_back(" + flagArg(c->expression, "__y_val(" + transpileExpr(c->expression) + ")") + ");\n";
 		endScope(false);
 		if (!isDict && !isSet && c->typeToken != TokenType::LPAREN && c->typeToken != TokenType::LT) { // a list: filled in place (no vector copied into the list), reserved when the count is known
 			std::string res;
@@ -1131,7 +1163,7 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 // each operator, call and assignment is wrapped by __Y_AT / __Y_AT_STMT (defined in the generated file), and the innermost wrapper
 // fills in a position that is still 0. Other programs are emitted without wrappers (the text must stay identical for repeated statements).
 bool wantsPosExpr(Expr *e) {
-	if (e->type == ExprType::CALL)
+	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)
 		return true;
 	if (e->type != ExprType::BINARY)
 		return false;
@@ -1144,7 +1176,7 @@ bool wantsPosExpr(Expr *e) {
 }
 std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 	std::string code = emitNativeRaw(e, checked);
-	if (!g_usesPos || !wantsPosExpr(e) || e->type == ExprType::CALL)
+	if (!g_usesPos || !wantsPosExpr(e) || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)
 		return code;
 	if (!g_ckName.empty()) { // an overflow of a store into a typed int is the store's error (its position), not the operator's
 		TokenType op = static_cast<BinExpr *>(e)->op;

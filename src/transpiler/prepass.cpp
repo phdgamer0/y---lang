@@ -26,8 +26,7 @@ std::string CppTranspiler::getCppType(ValueType type, CopyMode mode, bool isCons
 			return isConst ? "const double&" : "double&";
 		if (type == ValueType::BOOL)
 			return isConst ? "const bool&" : "bool&";
-		if (type == ValueType::STRING)
-			return isConst ? "const std::string&" : "std::string&";
+		// a `@s: string` parameter is a Value&: the caller's variable lives in an Env slot (a Value), which a std::string& cannot alias
 		return isConst ? "const Value&" : "Value&";
 	}
 

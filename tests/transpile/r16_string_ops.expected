@@ -1,0 +1,26 @@
+ababab
+E2 Unsupported operand types for *: int() and string()
+E3 Unsupported operand types for -: string() and string()
+E4 Unsupported operand types for /: string() and int()
+E5 Unsupported operand types for %: string() and int()
+E6 Unsupported operand types for //: string() and int()
+E7 Unsupported operand types for **: string() and int()
+ab3
+E9 Cannot order string() and int()
+E10 Unsupported operand types for *: string() and float()
+E11 Unsupported operand types for <<: string() and int()
+3
+E13 Unsupported operand type for unary -: string()
+E14 Unsupported operand types for *: string() and string()
+false true false false
+error[E0017 TypeError]: Unsupported operand types for *: int() and string()
+  --> r16_string_ops.Y:17:21  in f()
+   |
+17 |    println(s * 2, 2 * s, s + t, s * 0)
+   |                     ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+   = called from:
+       main() at r16_string_ops.Y:20:4
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

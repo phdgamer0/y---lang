@@ -1,0 +1,21 @@
+define function w(a): {
+   a = 7
+   return a === 7
+}
+define function main(): {
+   let const k = 5
+   let l = [k, k]
+   try: { println(w(l[0])) } catch Error as err do: { println("E1", err.message) }
+   let l2 = []
+   l2.append(k)
+   try: { println(w(l2[0])) } catch Error as err do: { println("E2", err.message) }
+   let l3 = [k for _ in range(2)]
+   try: { println(w(l3[0])) } catch Error as err do: { println("E3", err.message) }
+   let l4 = [k + 0 for _ in range(2)]
+   try: { println(w(l4[0])) } catch Error as err do: { println("E4", err.message) }
+   try: { println(w(k)) } catch Error as err do: { println("E5", err.message) }
+   let l5 = [k] * 2
+   try: { println(w(l5[0])) } catch Error as err do: { println("E6", err.message) }
+   try: { println(l5.map(w)) } catch Error as err do: { println("E7", err.message) }
+   try: { for e in l5 do: { println(w(e)) } } catch Error as err do: { println("E8", err.message) }
+}

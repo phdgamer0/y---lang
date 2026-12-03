@@ -1,0 +1,19 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> r16_return_check_try.Y:22:21
+   |
+22 |    } catch Error as e do: {
+   |                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+22 ~    } catch Error as _e do: {
+
+warning: r16_return_check_try.Y (1 warning)
+6
+outer Return type mismatch in 'f': expected int(), got bigint()
+finally
+outer g Return type mismatch in 'g': expected int(), got bigint()
+7686143364045646506
+outer s Return type mismatch in 'f': expected int(), got string()
+9
+Program finished successfully in X seconds with code 0
+rc=0

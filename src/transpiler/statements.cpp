@@ -20,7 +20,9 @@ std::string CppTranspiler::unwindTries(size_t, bool (*go)(const TryCtx &, size_t
 	for (size_t k = tryStack.size(); k-- > 0 && go(savedTries[k], a, b);) {
 		output += "    " + savedTries[k].flag + " = true;\n";
 		tryStack.resize(k);
+		ntTryStack.push_back(NtTry{"", "", "", funcDepth, true, 0}); // an error from the finally code must not jump to a handler of an open try
 		emitFinallyBlock(*savedTries[k].finallyBody);
+		ntTryStack.pop_back();
 	}
 	code = output;
 	output = saved;
@@ -114,7 +116,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 }
 
 void CppTranspiler::transpileStmtAt(Stmt *s) {
-	if (!g_usesPos || !s || s->type != StmtType::ASSIGN) {
+	if (!g_usesPos || !s || (s->type != StmtType::ASSIGN && s->type != StmtType::DELETE)) {
 		transpileStmtRaw(s);
 		return;
 	}
@@ -927,7 +929,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (programHasDelete) // a read of a deleted variable is NoType; the VM's OP_RETURN hands the caller None
 				retVal = "__y_nt(" + retVal + ")";
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
-				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
+				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ", " + std::to_string(ret->line) + ", " + std::to_string(ret->col) + ")";
+			// the VM converts a result of another type, but `return`, `return None` (the literal) and falling off the end stay None
+			const bool noneLit = !retExpr || (retExpr->type == ExprType::VAR && static_cast<VarExpr *>(retExpr)->name == "None");
+			if (funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !noneLit && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
+				retVal = "__y_ret_vt(" + retVal + ", " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
 			if (plainRet)
 				retVal = "__y_plain_r(" + retVal + ")"; // the VM's OP_RETURN hands out a plain number: const / lock belong to the local
@@ -1073,15 +1079,17 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			ntTryStack.push_back(NtTry{"", "", "", funcDepth, true, 0});
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
+		// the finally code of a return / break / continue in the body runs inside the body: its error leaves this try, the catches do not see it
+		const std::string finGuard = std::string(hasFinally ? "        if (" + finFlag + ") throw;\n" : "") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
 		if (!tstmt->catches.empty()) {
 			if (viaJump) {
-				output += "    catch (...) {\n        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
+				output += "    catch (...) {\n" + finGuard + "        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
 				output += "    " + nt.label + ": ;\n    if (" + nt.pe + ") {\n";
 				if (hasElse)
 					output += "        " + okVar + " = false;\n";
 				output += "        LangError _err = *" + nt.pe + ";\n";
 			} else {
-				output += "    catch (...) {\n";
+				output += "    catch (...) {\n" + finGuard;
 				if (hasElse)
 					output += "        " + okVar + " = false;\n";
 				output += "        LangError _err = __y_current_error();\n";
@@ -1173,7 +1181,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		}
 
 		// a `cached` function: the definition becomes <name>__impl, <name> is a memo wrapper (results are kept per argument list, errors are not)
-		const bool memoized = func->isCached && info.returnTypeStr != "void" && info.returnTypeStr.find('&') == std::string::npos;
+		const bool memoized = func->isCached && info.returnTypeStr.find('&') == std::string::npos;
 		funcDef += std::string(info.ntThrow ? "template <bool NT> " : "") + "inline auto " + info.cppName + (memoized ? "__impl" : "") + "(" + paramsStr + ") -> " + info.returnTypeStr + " {\n";
 		funcDef += "    __YFrame __y_frame;\n";
 		for (size_t pi = 0; pi < info.params.size(); pi++) { // object(), list(), string(), ...: a type the C++ signature does not carry
@@ -1188,7 +1196,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
-				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + cppParam(p) + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); " + (std::string(getCppType(p.type, p.mode, p.isConst, false, false)) == "Value" && p.mode != CopyMode::REF ? "Value &_c = " + cppParam(p) : "Value _c = " + cppParam(p)) + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
 		for (const auto &p : info.params) // typed `*args` / `**kwargs`: every element is checked
 			if ((p.isVariadic || p.isKwargs) && (p.type != ValueType::NOTYPE || p.spec))
 				funcDef += "    __y_check_pack(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";
@@ -1258,6 +1266,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
 		std::string oldRetSpec = currentFuncRetSpec, oldRetName = currentFuncNameForSpec;
 		int oldRetDepth = retSpecDepth;
+		ValueType oldRetVT = currentFuncRetVT;
+		currentFuncRetVT = func->returnType;
 		currentFuncRetSpec = func->returnSpec ? func->returnSpec->str() : "";
 		currentFuncNameForSpec = func->name;
 		retSpecDepth = funcDepth;
@@ -1371,10 +1381,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			funcDef += "    static std::unordered_map<std::vector<Value>, Value, VectorHash, VectorEqual> memo;\n";
 			funcDef += "    std::vector<Value> key{" + keys + "};\n";
 			funcDef += "    auto hit = memo.find(key);\n";
-			funcDef += "    if (hit != memo.end()) return __y_as<" + info.returnTypeStr + ">(hit->second);\n";
-			funcDef += "    " + info.returnTypeStr + " r = " + info.cppName + "__impl(" + names + ");\n";
-			funcDef += "    memo[key] = __y_val(r);\n";
-			funcDef += "    return r;\n}\n\n";
+			if (info.returnTypeStr == "void") { // a None result is kept too: the body runs once per argument list
+				funcDef += "    if (hit != memo.end()) return;\n    " + info.cppName + "__impl(" + names + ");\n    memo[key] = Value::None();\n}\n\n";
+			} else {
+				funcDef += "    if (hit != memo.end()) return __y_as<" + info.returnTypeStr + ">(hit->second);\n";
+				funcDef += "    " + info.returnTypeStr + " r = " + info.cppName + "__impl(" + names + ");\n";
+				funcDef += "    memo[key] = __y_val(r);\n";
+				funcDef += "    return r;\n}\n\n";
+			}
 		}
 
 		userFunctionDefs += funcDef;
@@ -1386,6 +1400,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncRetSpec = oldRetSpec;
 		currentFuncNameForSpec = oldRetName;
 		retSpecDepth = oldRetDepth;
+		currentFuncRetVT = oldRetVT;
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
 		tryStack = std::move(oldTries);

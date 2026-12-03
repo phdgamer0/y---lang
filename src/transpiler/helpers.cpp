@@ -521,6 +521,13 @@ bool genericUserCall(CppTranspiler *t, const CallExpr *call) {
 
 // an argument that is a const or type-locked variable: the value keeps those flags into the callee (VM: the binder only adds flags)
 std::string CppTranspiler::flagArg(Expr *arg, const std::string &code) {
+	if (arg && arg->type == ExprType::TERNARY) { // `c if t else k`: the branch taken is the variable's value, flags included
+		auto t = static_cast<TernaryExpr *>(arg);
+		const std::string a = flagArg(t->trueBranch, "__y_val(" + transpileExpr(t->trueBranch) + ")"), b = flagArg(t->falseBranch, "__y_val(" + transpileExpr(t->falseBranch) + ")");
+		if (a.rfind("__y_flagged", 0) != 0 && b.rfind("__y_flagged", 0) != 0)
+			return code;
+		return "(" + transpileCond(t->condition) + " ? " + a + " : " + b + ")";
+	}
 	if (!arg || arg->type != ExprType::VAR)
 		return code;
 	const std::string &name = static_cast<VarExpr *>(arg)->name;

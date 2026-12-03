@@ -1,0 +1,50 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> r16_arg_overflow_nested.Y:1:21
+  |
+1 | define function pf1(a, b: int) -> int: {
+  |                     ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0001 unused-variable]: 'i84' is never read
+ --> r16_arg_overflow_nested.Y:6:11
+  |
+6 |       let i84 := pf1(7, 9223372036854775807 + pf1(10, 2))
+  |           ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_i84`
+6 ~       let _i84 := pf1(7, 9223372036854775807 + pf1(10, 2))
+
+warning[W0001 unused-variable]: 'i85' is never read
+ --> r16_arg_overflow_nested.Y:9:11
+  |
+9 |       let i85 = pf1(7, 9223372036854775807 + pf1(10, 2))
+  |           ^^^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_i85`
+9 ~       let _i85 = pf1(7, 9223372036854775807 + pf1(10, 2))
+
+warning[W0001 unused-variable]: 'i86' is never read
+  --> r16_arg_overflow_nested.Y:12:11
+   |
+12 |       let i86 := pf1(7, 9223372036854775807 + 2)
+   |           ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_i86`
+12 ~       let _i86 := pf1(7, 9223372036854775807 + 2)
+
+warning[W0001 unused-variable]: 'i87' is never read
+  --> r16_arg_overflow_nested.Y:15:11
+   |
+15 |       let i87 := pf1(7, 9223372036854775807 + 5 + pf1(10, 2))
+   |           ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_i87`
+15 ~       let _i87 := pf1(7, 9223372036854775807 + 5 + pf1(10, 2))
+
+warning: r16_arg_overflow_nested.Y (5 warnings)
+E1 Type mismatch for 'b': expected int(), got bigint()
+E2 Type mismatch for 'b': expected int(), got bigint()
+E3 Type mismatch for 'b': expected int(), got bigint()
+E4 Type mismatch for 'b': expected int(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,8 @@
+define function a() -> list: { return None }
+define function b() -> list: { return }
+define function c() -> dict: { }
+define function d() -> bigint: { return None }
+define function e(x) -> set: { return x }
+define function main(): {
+   println(a(), b(), c(), d(), e(None))
+}

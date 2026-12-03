@@ -1,0 +1,17 @@
+define function w(a, b): {
+   b++
+   return a
+}
+define cached function wc(a, b): {
+   b++
+   return a
+}
+define function main(): {
+   let const k = 2
+   for i in range(2) do: {
+      try: { println(w(1, (i if false else k))) } catch Error as e do: { println("E1", e.message) }
+      try: { println(wc(1, (i if false else k))) } catch Error as e do: { println("E2", e.message) }
+      try: { println(wc(1, k)) } catch Error as e do: { println("E3", e.message) }
+      try: { println(wc(1, i)) } catch Error as e do: { println("E4", e.message) }
+   }
+}

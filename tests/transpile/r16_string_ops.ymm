@@ -1,0 +1,21 @@
+define function f(s: string, n: int, t: string, d: float) -> None: {
+   try: { println(s * n) } catch Error as e do: { println("E1", e.message) }
+   try: { println(n * s) } catch Error as e do: { println("E2", e.message) }
+   try: { println(s - t) } catch Error as e do: { println("E3", e.message) }
+   try: { println(s / n) } catch Error as e do: { println("E4", e.message) }
+   try: { println(s % n) } catch Error as e do: { println("E5", e.message) }
+   try: { println(s // n) } catch Error as e do: { println("E6", e.message) }
+   try: { println(s ** n) } catch Error as e do: { println("E7", e.message) }
+   try: { println(s + n) } catch Error as e do: { println("E8", e.message) }
+   try: { println(s < n) } catch Error as e do: { println("E9", e.message) }
+   try: { println(s * d) } catch Error as e do: { println("E10", e.message) }
+   try: { println(s << n) } catch Error as e do: { println("E11", e.message) }
+   try: { println(s & n) } catch Error as e do: { println("E12", e.message) }
+   try: { println(-s) } catch Error as e do: { println("E13", e.message) }
+   try: { println(s * t) } catch Error as e do: { println("E14", e.message) }
+   try: { println(s is in t, s == t, s === t, s != n) } catch Error as e do: { println("E15", e.message) }
+   println(s * 2, 2 * s, s + t, s * 0)
+}
+define function main(): {
+   f("ab", 3, "c", 1.5)
+}

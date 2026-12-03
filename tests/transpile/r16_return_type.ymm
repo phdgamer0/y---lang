@@ -1,0 +1,12 @@
+define function f() -> list: { return 5 }
+define function g() -> string: { return 5 }
+define function h(x) -> bigint: { return x }
+define function k() -> dict: { return [1] }
+define function main(): {
+   try: { println(f()) } catch Error as e do: { println("E", e.message) }
+   try: { println(g()) } catch Error as e do: { println("E", e.message) }
+   try: { println(h(2.5)) } catch Error as e do: { println("E", e.message) }
+   try: { println(h("a")) } catch Error as e do: { println("E", e.message) }
+   try: { println(h(2) === 2) } catch Error as e do: { println("E", e.message) }
+   try: { println(k()) } catch Error as e do: { println("E", e.message) }
+}

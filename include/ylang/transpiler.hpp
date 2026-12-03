@@ -252,6 +252,7 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	int opCounter = 0;
 	bool programHasDelete = false; // a `delete` or `__destruct__` somewhere: every local lives in an Env (see __y_delete, __y_release_env)
 	std::string currentFuncRetSpec, currentFuncNameForSpec; // `-> Point` of the function being transpiled
+	ValueType currentFuncRetVT = ValueType::NOTYPE; // `-> list` / `-> bigint` ...: a result of another type is converted or refused (the VM's OP_RETURN)
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
 	std::string pendingLambdaEnv; // the C++ Env a nested function definition's body starts in ("": a fresh one)
 	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
