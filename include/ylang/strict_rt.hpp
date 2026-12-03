@@ -13,6 +13,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <typeinfo>
 #include <vector>
 
 namespace ys {
@@ -412,7 +413,21 @@ struct Obj : std::enable_shared_from_this<Obj> {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
 	virtual std::shared_ptr<Obj> ys_clone() const { return nullptr; }
+	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// `a === b` on objects: the same object, or the same class with equal fields (deeply)
+template <class T, class U> inline bool oeq(const std::shared_ptr<T> &a, const std::shared_ptr<U> &b) {
+	if (!a || !b) return !a && !b;
+	if ((const void *)a.get() == (const void *)b.get()) return true;
+	return typeid(*a) == typeid(*b) && a->ys_ideq(*b);
+}
+template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
+template <class T> inline bool feq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return oeq(a, b); }
+template <class T> inline bool feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
+	return true;
+}
 template <class T> inline std::string fmt_o(const std::shared_ptr<T> &p) { return p ? p->ys_str() : std::string("None"); }
 template <class T> inline std::string fmt_lo(const std::vector<std::shared_ptr<T>> &v) {
 	std::string r = "[";

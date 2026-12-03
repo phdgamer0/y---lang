@@ -1,0 +1,60 @@
+#mode=strict
+define class Tree: {
+   #public:
+      let self.key: int = 0
+      let self.left: Tree | None = None
+      let self.right: Tree | None = None
+      define function __construct__(key: int) -> object: { self.key = key }
+      define function insert(k: int) -> None: {
+         if k < self.key: {
+            let l: Tree | None = self.left
+            if l is None: { self.left = Tree(k) } else: { l.insert(k) }
+         } else: {
+            let r: Tree | None = self.right
+            if r is None: { self.right = Tree(k) } else: { r.insert(k) }
+         }
+      }
+      define function inorder(@out: list[int]) -> None: {
+         let l: Tree | None = self.left
+         if l is not None: { l.inorder(out) }
+         out.append(self.key)
+         let r: Tree | None = self.right
+         if r is not None: { r.inorder(out) }
+      }
+      define function height() -> int: {
+         let hl := 0
+         let hr := 0
+         let l: Tree | None = self.left
+         let r: Tree | None = self.right
+         if l is not None: { hl = l.height() }
+         if r is not None: { hr = r.height() }
+         return 1 + (hl if hl > hr else hr)
+      }
+      define function contains(k: int) -> bool: {
+         if k === self.key: { return true }
+         let nxt: Tree | None = self.left if k < self.key else self.right
+         if nxt is None: { return false }
+         return nxt.contains(k)
+      }
+   #protected:
+   #private:
+}
+define function build(n: int) -> Tree: {
+   let t := Tree(n // 2)
+   let x := 7
+   for i in 1..n do: {
+      x = (x * 31 + 17) % 1009
+      t.insert(x)
+   }
+   return t
+}
+define function main() -> None: {
+   let t := build(200)
+   let out: list[int] = []
+   t.inorder(out)
+   println(length(out), out[0], out[length(out) - 1], t.height())
+   println(t.contains(100), t.contains(5000))
+   let chain := Tree(0)
+   for i in 1..3000 do: { chain.insert(i) }
+   println(chain.height())
+}

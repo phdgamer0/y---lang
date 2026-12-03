@@ -451,6 +451,33 @@ public:
 			}
 		return false;
 	}
+	static bool allowedMagic(const std::string &n) {
+		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
+			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
+			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
+			"__has__", "__call__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
+		return ok.count(n) > 0;
+	}
+	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
+		for (const CInfo *x = c; x; x = x->par)
+			for (FuncStmt *f : x->methods) if (f->name == n) return f;
+		return nullptr;
+	}
+	bool descDefines(const CInfo *c, const std::string &n) { // a subclass of c (not c) defines n
+		for (auto &kv : classes)
+			if (&kv.second != c && isAncestor(c, &kv.second))
+				for (FuncStmt *f : kv.second.methods) if (f->name == n) return true;
+		return false;
+	}
+	// the method `n` the VM would run on an operand of static class c: found on c's chain, and no subclass may add it (else the run-time class decides differently)
+	FnInfo *dunderOn(TypeP t, const std::string &n) {
+		const SType *ct = classOfType(t);
+		if (!ct) return nullptr;
+		CInfo *c = &classes[ct->name];
+		FuncStmt *f = findDunder(c, n);
+		if (!f) { if (descDefines(c, n)) unsup("operator method " + n + " defined only in a subclass", 0, 0); return nullptr; }
+		return &fns[f];
+	}
 	void collectClasses(const std::vector<Stmt *> &program) {
 		for (Stmt *s : program)
 			if (s->type == StmtType::CLASS) {
@@ -479,7 +506,7 @@ public:
 					} else if (m->type == StmtType::FUNC) {
 						auto *f = static_cast<FuncStmt *>(m);
 						const std::string &n = f->name;
-						if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && n != "__construct__" && n != "__display__" && n != "__to_string__")
+						if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && !allowedMagic(n))
 							unsup("magic method " + n, f->line, f->col);
 						ci.methods.push_back(f);
 						if (n == "__construct__") ci.ctors.push_back(f);
@@ -633,7 +660,7 @@ public:
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
 		}
-		st += "    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone() const override;\n    void ys_deepen_" + ci.name + "();\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone() const override;\n    void ys_deepen_" + ci.name + "();\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -666,6 +693,15 @@ public:
 			if (use) d += "    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
+		}
+		// `===` on objects compares the class and every field, deeply (the VM's strictEquals; probed in docs/strict-mode-log-s5.md)
+		{
+			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = static_cast<const " + C + " &>(o);\n    return true";
+			std::vector<CInfo *> chain;
+			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			for (CInfo *x : chain)
+				for (LetStmt *l : x->fields) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
+			d += ";\n}\n";
 		}
 		// `$x`: a copy of the object whose object fields are copied too
 		{
@@ -972,7 +1008,19 @@ public:
 		}
 		case StmtType::EXPR: {
 			auto *x = static_cast<ExprStmt *>(s)->expr;
-			if (x->type == ExprType::INC_DEC) { assign(incToAssign(static_cast<IncDecExpr *>(x)), out, d); return; }
+			if (x->type == ExprType::INC_DEC) {
+				auto *inc = static_cast<IncDecExpr *>(x);
+				if (inc->expr->sty && kindOf(inc->expr->sty) == K::O) {
+					FnInfo *fi = dunderOn(inc->expr->sty, inc->isIncrement ? "__increment__" : "__decrement__");
+					if (!fi) unsup("++/-- on an object whose class has no __increment__/__decrement__", inc->line, inc->col);
+					if (!simpleObj(inc->expr)) unsup("++ through a computed object", inc->line, inc->col);
+					Em call = bindCall(*fi, {}, inc->line, inc->col, objRef(inc->expr), fi->cpp, fi->ret);
+					out += I + "(void)(" + call.c + ");\n";
+					return;
+				}
+				assign(incToAssign(inc), out, d);
+				return;
+			}
 			discardExpr = x;
 			Em e = ex(x, true);
 			out += I + "(void)(" + e.c + ");\n";
@@ -1209,8 +1257,28 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		std::string I = ind(d);
 		if (a->lockType) unsup("typed field assignment", a->line, a->col);
 		Expr *tg = a->target;
-		if (tg->type == ExprType::VAR) {
+		if (tg->type == ExprType::VAR && !(a->op != TokenType::ASSIGN && tg->sty && kindOf(tg->sty) == K::O)) {
 			out += I + varAssignExpr(a) + ";\n";
+			return;
+		}
+		if (a->op != TokenType::ASSIGN && tg->sty && kindOf(tg->sty) == K::O) {
+			const char *nm = nullptr;
+			switch (a->op) {
+			case TokenType::PLUS_EQ: nm = "__plus_eq__"; break;
+			case TokenType::MINUS_EQ: nm = "__minus_eq__"; break;
+			case TokenType::STAR_EQ: nm = "__times_eq__"; break;
+			case TokenType::DIV_EQ: nm = "__divide_eq__"; break;
+			case TokenType::FLOOR_DIV_EQ: nm = "__int_divide_eq__"; break;
+			case TokenType::MOD_EQ: nm = "__modulo_eq__"; break;
+			case TokenType::POW_EQ: nm = "__power_eq__"; break;
+			default: break;
+			}
+			if (!nm) unsup("compound assignment on an object", a->line, a->col);
+			FnInfo *fi = dunderOn(tg->sty, nm);
+			if (!fi) unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
+			if (!simpleObj(tg)) unsup("compound assignment through a computed object", a->line, a->col);
+			Em call = bindCall(*fi, {a->value}, a->line, a->col, objRef(tg), fi->cpp, fi->ret);
+			out += I + "(void)(" + call.c + ");\n";
 			return;
 		}
 		if (tg->type == ExprType::GET) {
@@ -1667,6 +1735,11 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 
 Em Emitter::indexExpr(IndexExpr *ix) {
 	std::string where = loc(ix);
+	if (ix->res && ix->res->kind == Resolved::Magic) {
+		auto it = fns.find(ix->res->decl);
+		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
+		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
+	}
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
 		Em base = ex(ix->base);
@@ -1704,6 +1777,42 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 }
 
 Em Emitter::binExpr(BinExpr *b) {
+	if ((!b->left || b->unary) && b->res && b->res->kind == Resolved::Magic) {
+		auto it = fns.find(b->res->decl);
+		if (it == fns.end() || !it->second.cls || !classOfType(b->right->sty)) unsup("operator method outside the file", b->line, b->col);
+		return bindCall(it->second, {}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
+	}
+	if (b->left && !b->unary && b->res && (b->res->kind == Resolved::Magic || b->res->kind == Resolved::MagicReverse)) {
+		auto it = fns.find(b->res->decl);
+		if (it == fns.end() && !b->res->decl && (b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && classOfType(b->right->sty)) {
+			FnInfo *h = dunderOn(b->right->sty, "__has__");
+			if (h) it = fns.find(h->f);
+			if (findDunder(&classes[classOfType(b->right->sty)->name], "__lacks__")) unsup("__lacks__", b->line, b->col);
+		}
+		if (it == fns.end() || !it->second.cls) unsup("operator method outside the file", b->line, b->col);
+		const std::string &mn = b->res->name;
+		bool direct = true;
+		switch (b->op) {
+		case TokenType::LT: direct = mn == "__less__"; break;
+		case TokenType::GT: direct = mn == "__greater__"; break;
+		case TokenType::LTE: direct = mn == "__less_eq__"; break;
+		case TokenType::GTE: direct = mn == "__greater_eq__"; break;
+		default: break;
+		}
+		if (!direct) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
+		bool neg = false;
+		if (b->op == TokenType::IS_NOT_IN) neg = true;
+		if (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) {
+			// the receiver is the right operand; the left one is evaluated first in the VM
+			if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
+			if (!classOfType(b->right->sty)) unsup("operator receiver", b->line, b->col);
+			Em r = bindCall(it->second, {b->left}, b->line, b->col, objRef(b->right), it->second.cpp, it->second.ret);
+			if (neg) { r.c = "(!" + r.c + ")"; }
+			return r;
+		}
+		if (!classOfType(b->left->sty)) unsup("operator receiver", b->line, b->col);
+		return bindCall(it->second, {b->right}, b->line, b->col, objRef(b->left), it->second.cpp, it->second.ret);
+	}
 	if (!b->left) { // unary ! and !!
 		Em v = ex(b->right);
 		if (b->op == TokenType::NOT) return Em{"(!" + truthy(v) + ")", K::B};
@@ -1901,9 +2010,13 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::STRICT_EQ: case TokenType::STRICT_NEQ: {
 		bool neq = op == TokenType::STRICT_NEQ;
 			if ((L.k == K::O || L.k == K::NL) && (R.k == K::O || R.k == K::NL)) {
-				auto raw = [](const std::string &c, const Em &v) { return v.k == K::NL ? std::string("nullptr") : "(" + c + ").get()"; };
-				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + raw(a, L) + (neq ? " != " : " == ") + raw(c, R) + ")"; }), K::B};
+				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
+					std::string r = L.k == K::NL && R.k == K::NL ? "true" : L.k == K::NL ? "((" + c + ") == nullptr)" : R.k == K::NL ? "((" + a + ") == nullptr)" : "ys::oeq(" + a + ", " + c + ")";
+					return neq ? "(!" + r + ")" : r;
+				}), K::B};
 			}
+			if (L.k == K::LO && R.k == K::LO)
+				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
 			return Em{"({ (void)(" + L.c + "); (void)(" + R.c + "); " + (neq ? "true" : "false") + "; })", K::B};
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
@@ -2256,6 +2369,20 @@ Em Emitter::callExpr(CallExpr *c) {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
 		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
+	}
+	case Resolved::Magic: {
+		auto it = fns.find(c->res->decl);
+		if (it == fns.end() || !it->second.cls) unsup("__call__ outside the file", c->line, c->col);
+		std::string recv;
+		if (c->callee) {
+			if (!classOfType(c->callee->sty)) unsup("call of this value", c->line, c->col);
+			recv = objRef(c->callee);
+		} else {
+			VarInfo *vi = find(c->name);
+			if (!vi || vi->k != K::O) unsup("call of this name", c->line, c->col);
+			recv = vi->cpp;
+		}
+		return bindCall(it->second, c->args, c->line, c->col, recv, it->second.cpp, it->second.ret);
 	}
 	case Resolved::Constructor: {
 		auto ci = classes.find(c->res->owner);

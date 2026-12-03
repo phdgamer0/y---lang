@@ -1,0 +1,51 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      let self.l: list[int] = []
+      let self.n: P | None = None
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define class Q: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define class R: inherits P: {
+   #public:
+      define function __construct__(x: int) -> object: { super().__construct__(x) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := P(1)
+   let b := P(1)
+   let c := P(2)
+   println(a === b, a === c, a !== b, a !== c)
+   println(a == b, a == c, a != b, a != c)
+   a.l.append(1)
+   println(a === b)
+   b.l.append(1)
+   println(a === b)
+   a.n = P(5)
+   println(a === b)
+   b.n = P(5)
+   println(a === b)
+   let q := Q(1)
+   let p1 := P(1)
+   println(q === p1)
+   let r := R(1)
+   println(r === p1, p1 === r)
+   let x: list[P] = [P(1), P(2)]
+   let y: list[P] = [P(1), P(2)]
+   println(x === y, x == y)
+   let n1: P | None = None
+   println(n1 === a, a === n1, n1 == a, a == n1)
+   if a: { println("truthy") }
+   if n1: { println("n1 truthy") }
+   println(bool(a), bool(n1), !a)
+}
