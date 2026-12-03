@@ -375,6 +375,9 @@ inline void __y_assign_param(Value &var, Value v) {
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { const bool none = v.type == ValueType::NONE; env->set(name, v, locked || (v.isLocked && !none), isConst || (v.isConst && !none)); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
+inline Value __y_flagged_const(Value v) {
+    switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
+}
 inline void __y_assign_local(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
     __y_store_val(var, var.type == ValueType::REFERENCE && var.isConst, false, v); // a local kept as a C++ Value is never const or locked (those stay in the Env)
@@ -2821,10 +2824,11 @@ struct __YTryReg {
     ~__YTryReg() { transpiled_vm.frames.pop_back(); }
 };
 // a typed parameter that the C++ signature does not carry (object(), list(), string(), ...): the binder's check
-inline void __y_check_param(const Value &v, ValueType want, const char *name) {
+inline void __y_check_param(Value &v, ValueType want, const char *name) {
     Value c = v;
     if (!coerceToType(c, want))
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
+    if (v.type != ValueType::REFERENCE && c.type != ValueType::REFERENCE) v = c; // an int argument of a float parameter arrives as a float
 }
 // `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does
 inline void __y_check_pack(const Value &pack, ValueType want, const char *specText, const char *name) {

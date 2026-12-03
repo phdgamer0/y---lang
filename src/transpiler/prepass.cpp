@@ -449,6 +449,56 @@ struct RoWalk {
 	}
 };
 
+// A typed scalar parameter (`a: int`) is a C++ `long long`, which cannot carry the const flag or the lock of the caller's value: a VM callee that
+// stores to it raises `Cannot assign to const variable` / the lock error. A parameter that the body stores to (assignment, `++`, aliased), or passes
+// on by name to a parameter that is stored to, therefore stays a Value (bound in the Env, locked), like every other typed parameter that the C++
+// signature does not carry. Not covered: a parameter passed on to a method, a lambda or a function value.
+void CppTranspiler::paramUses(FuncStmt *func, const UserFunctionInfo &info, std::vector<bool> &direct, std::vector<std::vector<std::pair<std::string, int>>> &passed) {
+	auto savedDecls = decls;
+	auto savedFnNames = g_fnNames;
+	auto savedLetDecl = letDecl;
+	auto savedVarDecl = varDecl;
+	auto savedParamDecl = paramDecl;
+	(void)info;
+	analyzeFunction(func);
+	direct.assign(func->params.size(), false);
+	passed.assign(func->params.size(), {});
+	for (size_t i = 0; i < func->params.size(); i++) {
+		const LocalDecl &d = decls[paramDecl[i]];
+		direct[i] = !d.stores.empty() || d.incDec || d.escapes;
+		passed[i] = d.passed;
+	}
+	decls = std::move(savedDecls);
+	g_fnNames = std::move(savedFnNames);
+	letDecl = std::move(savedLetDecl);
+	varDecl = std::move(savedVarDecl);
+	paramDecl = std::move(savedParamDecl);
+}
+
+static bool isScalarParamType(const std::string &t) { return t == "long long" || t == "double" || t == "bool" || t == "std::string"; }
+
+void CppTranspiler::demoteWrittenParams(FuncStmt *func, UserFunctionInfo &info, size_t first) {
+	bool any = false;
+	for (size_t i = first; i < info.params.size(); i++)
+		any = any || isScalarParamType(info.paramTypeStrs[i]);
+	std::vector<bool> direct;
+	std::vector<std::vector<std::pair<std::string, int>>> passed;
+	if (any)
+		paramUses(func, info, direct, passed);
+	info.paramWrites.assign(info.params.size(), false);
+	for (size_t i = first; any && i < info.params.size(); i++) {
+		bool w = direct[i];
+		for (auto &pr : passed[i]) {
+			auto callee = findUserFn(pr.first);
+			if (callee != userFunctions.end() && pr.second < (int)callee->second.paramWrites.size() && callee->second.paramWrites[pr.second])
+				w = true;
+		}
+		info.paramWrites[i] = w;
+		if (w && isScalarParamType(info.paramTypeStrs[i]))
+			info.paramTypeStrs[i] = "Value";
+	}
+}
+
 void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 	programHasDelete = containsDelete(program);
 	// every per-program static starts empty: `-t` may transpile twice in one process (g_funcKey is keyed by AST pointers a new program can reuse)
@@ -564,5 +614,55 @@ void CppTranspiler::prePass(const std::vector<Stmt *> &program) {
 		userFunctions[fkey] = info;
 
 		userFunctionDecls += std::string(info.ntThrow ? "template <bool NT = false> " : "") + "inline auto " + info.cppName + "(" + paramsStr + ") -> " + info.returnTypeStr + ";\n";
+	}
+	// the analysis reads every function's signature (call modes), so it runs once all are known; `paramWrites` of a callee decides for its callers
+	std::vector<std::pair<FuncStmt *, std::string>> fns;
+	for (Stmt *s : program)
+		if (s && s->type == StmtType::FUNC)
+			fns.push_back({static_cast<FuncStmt *>(s), g_funcKey[s]});
+	std::vector<std::vector<bool>> direct(fns.size());
+	std::vector<std::vector<std::vector<std::pair<std::string, int>>>> passed(fns.size());
+	std::vector<std::vector<std::string>> before(fns.size());
+	for (size_t k = 0; k < fns.size(); k++) {
+		auto &info = userFunctions[fns[k].second];
+		before[k] = info.paramTypeStrs;
+		paramUses(fns[k].first, info, direct[k], passed[k]);
+		info.paramWrites = direct[k];
+	}
+	for (bool changed = true; changed;) {
+		changed = false;
+		for (size_t k = 0; k < fns.size(); k++) {
+			auto &info = userFunctions[fns[k].second];
+			for (size_t i = 0; i < info.params.size(); i++) {
+				if (info.paramWrites[i])
+					continue;
+				for (auto &pr : passed[k][i]) {
+					auto callee = findUserFn(pr.first);
+					if (callee != userFunctions.end() && pr.second < (int)callee->second.paramWrites.size() && callee->second.paramWrites[pr.second]) {
+						info.paramWrites[i] = changed = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+	for (size_t k = 0; k < fns.size(); k++) {
+		auto &info = userFunctions[fns[k].second];
+		FuncStmt *func = fns[k].first;
+		for (size_t i = 0; i < info.params.size(); i++)
+			if (info.paramWrites[i] && isScalarParamType(info.paramTypeStrs[i]))
+				info.paramTypeStrs[i] = "Value";
+		if (before[k] == info.paramTypeStrs)
+			continue;
+		auto declOf = [&](const std::vector<std::string> &ts) {
+			std::string ps;
+			for (size_t i = 0; i < ts.size(); i++)
+				ps += (i ? ", " : "") + ts[i] + " " + cppParam(func->params[i]) + (func->params[i].isVariadic ? " = Value::Tuple({})" : func->params[i].isKwargs ? " = Value::Dict({})" : "");
+			return std::string(info.ntThrow ? "template <bool NT = false> " : "") + "inline auto " + info.cppName + "(" + ps + ") -> " + info.returnTypeStr + ";\n";
+		};
+		const std::string oldDecl = declOf(before[k]);
+		size_t at = userFunctionDecls.find(oldDecl);
+		if (at != std::string::npos)
+			userFunctionDecls.replace(at, oldDecl.size(), declOf(info.paramTypeStrs));
 	}
 }

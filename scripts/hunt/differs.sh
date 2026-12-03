@@ -10,7 +10,7 @@ f="$(realpath "$1")"; d="$(dirname "$f")"; b="$(basename "$f" .ymm)"
 cd "$d" || exit 1
 vm="$(timeout ${VMT:-6} "$REPO/build/release/ymm" "$b.ymm" 2>"$d/$b.vmerr" | grep -av '^Program finished'; echo "rc=${PIPESTATUS[0]}")"
 if [ -n "$pat" ]; then grep -q -- "$pat" "$d/$b.vmerr"; exit $?; fi
-grep -q "could not compile\|SyntaxError" "$d/$b.vmerr" && exit 1
+grep -q "could not compile\|SyntaxError\|undefined-name" "$d/$b.vmerr" && exit 1 # an undefined name is an artifact of the reduction
 [ "${vm##*rc=}" = "124" ] && exit 1
 [ -n "${VMPAT:-}" ] && { printf '%s\n' "$vm" | grep -aq -- "$VMPAT" || exit 1; }
 [ -n "${VMONLY:-}" ] && exit 0   # VMONLY=1: reduce on the VM's symptom alone (fast), check the native side afterwards
@@ -21,4 +21,5 @@ timeout 300 c++ $F -I"$S/pch/_O0" -include pch.hpp "$d/$b.cpp" -o "$d/$b.bin" -n
 [ -n "${CPPONLY:-}" ] && exit 1   # CPPONLY=1: only a C++ compile error counts
 nat="$(timeout 20 "$d/$b.bin" 2>/dev/null; echo "rc=$?")"
 [ -n "${NATPAT:-}" ] && { printf '%s\n' "$nat" | grep -aq -- "$NATPAT" || exit 1; }
+[ -n "${NATNOT:-}" ] && { printf "%s\n" "$nat" | grep -aq -- "$NATNOT" && exit 1; }
 [ "$vm" != "$nat" ]

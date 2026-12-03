@@ -485,6 +485,11 @@ void CppTranspiler::analyzeFunction(FuncStmt *func) {
 			escape(c->name); // a local called by name (a lambda) is looked up in current_env
 			for (size_t i = 0; i < c->args.size(); i++) {
 				walkE(c->args[i]);
+				if (!c->callee && c->args[i] && c->args[i]->type == ExprType::VAR) {
+					int pd = resolve(static_cast<VarExpr *>(c->args[i])->name);
+					if (pd >= 0)
+						decls[pd].passed.push_back({c->name, (int)i});
+				}
 				CopyMode m = i < c->modes.size() ? c->modes[i] : CopyMode::SHALLOW;
 				auto callee = findUserFn(c->name); // a parameter declared `@x` binds a reference without an `@` at the call
 				if (m == CopyMode::SHALLOW && callee != userFunctions.end() && i < callee->second.params.size() && callee->second.params[i].mode == CopyMode::REF)

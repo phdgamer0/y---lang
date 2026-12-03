@@ -59,6 +59,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 		info.paramTypeStrs.push_back((p.isVariadic || p.isKwargs) ? "Value" : getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF));
 	}
 	userFunctions[key] = info;
+	demoteWrittenParams(&syn, userFunctions[key], 2);
+	info = userFunctions[key];
 
 	// C++ names of the parameters: a user name may be a C++ keyword (`short`, `new`)
 	auto cp = [](const ParamSpec &p) { return cppParam(p); };

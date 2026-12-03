@@ -1,0 +1,17 @@
+define function w1(a): { a = "q" return a }
+define function w2(a): { a = [9] return a }
+define function w4(a): { a.append(1) return a }
+define function w5(a): { a[0] = 5 return a }
+define function w6(a): { a = 5 return a }
+define function main(): {
+   let const cs = "s"
+   let const cl = [1]
+   let const ci = 3
+   try: { println(w1(cs)) } catch Error as e do: { println("w1", e.message) }
+   try: { println(w2(cl)) } catch Error as e do: { println("w2", e.message) }
+   try: { println(w4(cl)) } catch Error as e do: { println("w4", e.message) }
+   try: { println(w5(cl)) } catch Error as e do: { println("w5", e.message) }
+   try: { println(w6(ci)) } catch Error as e do: { println("w6", e.message) }
+   try: { println(w6(cs)) } catch Error as e do: { println("w6s", e.message) }
+   try: { println(w6(cl)) } catch Error as e do: { println("w6l", e.message) }
+}
