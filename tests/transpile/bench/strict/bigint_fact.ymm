@@ -1,0 +1,17 @@
+#mode=strict
+~ BigInt arithmetic: 3000! by a loop of multiplications, then its length and leading characters (native since stage S9)
+define function fact(n: int) -> bigint: {
+   let r: bigint = 1
+   for i in 1..(n + 1) do: { r = r * i }
+   return r
+}
+define function main() -> None: {
+   let total := 0
+   for rep in 0..3 do: {
+      let f := fact(3000)
+      let s := string(f)
+      total += length(s)
+      println(length(s), s[0:12])
+   }
+   println(total)
+}
