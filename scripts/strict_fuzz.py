@@ -1570,7 +1570,7 @@ class GM:
             if r.random() < 0.3:
                 out.append(f"   let c{k} := {a[0]}.copy()")
                 out.append(f"   c{k}.add({'1' if a[1] == 'int' else chr(34) + 'k' + chr(34)})")
-                out.append(f"   println(length(c{k}), length({a[0]}), c{k}.to_list())")
+                out.append(f"   println(length(c{k}), length({a[0]}), c{k}.to_list(), c{k}, {a[0]}.copy())")
         out.append("}")
         return "\n".join(out) + "\n"
 

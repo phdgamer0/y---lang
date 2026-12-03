@@ -4334,7 +4334,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"ys::set_to_list<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
 		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
-		if (mn == "copy" && m->args.empty()) return Em{"ys::scopy(" + recv.c + ")", K::SE, false, recv.ty};
+		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::SE, false, recv.ty}; // the VM copies the hash table itself (same order); `$s` re-inserts (scopy)
 		unsup("set method " + mn, m->line, m->col);
 	}
 	if (recv.k == K::D) {
