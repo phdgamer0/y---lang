@@ -1002,3 +1002,31 @@ Decision D65: with 9 of the 13 remaining programs blocked only by my own "fallba
 strict agent (`strict/s9`) lifts that list in the order bigint (5 programs), imports of strict modules (3),
 destructors (1, only where C++ scope order can be made to match the VM's declaration order, otherwise fallback),
 then the 4 open ones and `cached` functions. The `Native` library comes after that.
+
+## Strict mode stage S9: bigint, strict imports, cached functions: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s9`. My checks: `tests/run.sh` 229 passed, 0 failed; `tests/strict/run.sh` 123 passed; native
+tests pass (366 files). The stage also changed the checker's type code (`src/strict_types.cpp`) and
+`scripts/transpile_check.py`.
+Now native: `bigint` scalars, `list[bigint]`, `dict[K, bigint]` (the VM's own BigInt class is reused); named
+imports of strict `.ymm` modules, nested, inside functions and loops, with shared module state; `cached`
+functions and lambdas with scalar or str parameters; enum members as dict keys and values; `x[a:b:c]` slices.
+`transpile_check.py` now records the backend of each strict program and has `--native` to demand the new one.
+Coverage: 25 of 31 strict programs native (18 before; target 26 missed by one). Left: `ok_operators` (tuple `+`,
+set difference, `str + int`), `ok_classes_typed` (`__destruct__`), `stack_and_queue` (`__traverse__`),
+`ok_collections` (`dict[str, list[int]]`), `ok_functions` (variadic parameter), `ok_modules` (`import Random`).
+Speed (agent): bigint_fact 1.08 times hand C++ in instructions (both use the same BigInt class); cached_sq 1.36
+times; wall time VM / old / new for cached_sq 0.566 s / 0.168 s / 0.038 s.
+Proof by the agent on its final binary: 1,036 new fuzzed programs equal to the VM (with values at the int64
+boundary); about 595 regression fuzz programs equal; -O0 against -O3 equal on all 366; sanitizers clean on 365 of
+366 (the object cycle); the old BigInt box leak is fixed.
+Found, not fixed (outside the agent's files):
+- old backend: a `cached` function returning None runs its body on every call (the VM runs it once); and it
+  prints wrong output for some bigint programs it accepts. Given to round 16.
+- strict checker: a variadic `*xs: int` is typed `list[int]` but is a tuple in the VM, so `xs.append(1)` passes
+  the checker and raises at run time. Given to S10.
+- natively an uncaught error inside an imported module names the importer's file, the VM names the module's.
+Checker rule noted: a whole-module `import "x.ymm"` is refused in strict files; only named imports pass.
+Decision D66: the next strict agent (`strict/s10`) closes the six remaining programs (destructors with measured
+order or a reasoned refusal, `__traverse__`, variadics with the checker fix, dicts of lists, tuple `+` and the
+other operators of `ok_operators`, stdlib imports through the VM bridge), then starts the `Native` library with
+its first slice only: sized integers `int8`..`uint64`, `float32`/`float64`, per `docs/strict-native-types-design.md`.
