@@ -2766,7 +2766,20 @@ Em Emitter::binExpr(BinExpr *b) {
 		unsup("unary minus on this type", b->line, b->col);
 	}
 	if (b->op == TokenType::AND || b->op == TokenType::OR) {
-		if (kindOf(b->sty) != K::B) unsup("`and`/`or` that yields an operand", b->line, b->col);
+		K rk = kindOf(b->sty);
+		if (rk != K::B) {
+			// `x and y` is y when x is truthy, else x; `x or y` the other way round (probed): the result is one of the operands, not a bool
+			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S; };
+			Em l = ex(b->left), r = ex(b->right);
+			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
+			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
+			auto wrap = [&](const Em &e) { return nm ? (e.k == K::F ? "ys::Num(" + e.c + ")" : "ys::Num((long long)(" + e.c + "))") : e.c; };
+			std::string t = tmp();
+			std::string ty = l.k == K::I ? "long long" : l.k == K::F ? "double" : l.k == K::B ? "bool" : "std::string";
+			Em lt{t, l.k};
+			bool isAnd = b->op == TokenType::AND;
+			return Em{"({ " + ty + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? wrap(r) : wrap(lt)) + " : " + (isAnd ? wrap(lt) : wrap(r)) + "; })", rk, false, b->sty};
+		}
 		return Em{condOf(b), K::B};
 	}
 	Em L = ex(b->left), R = ex(b->right);
@@ -2783,7 +2796,8 @@ Em Emitter::binExpr(BinExpr *b) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
-	if ((L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
+	bool setOp = L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty) && (op == TokenType::PLUS || op == TokenType::MINUS || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_AND || op == TokenType::BITWISE_XOR || op == TokenType::LT || op == TokenType::LTE || op == TokenType::GT || op == TokenType::GTE);
+	if (!setOp && (L.k == K::D || R.k == K::D || L.k == K::SE || R.k == K::SE) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
 	auto readsVars = [&](Expr *x) { if (!x) return true; bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) r = true; }); return r; };
@@ -2797,6 +2811,15 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		return "({ " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
 auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::IT" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
+	if (L.k == K::SE && R.k == K::SE && cppT(L.ty) == cppT(R.ty)) {
+		// sets: + and | union, - difference, & ^ the VM's own loops (EvaluateConstBinary), < <= > >= inclusion (setOrder)
+		const char *fn = op == TokenType::PLUS || op == TokenType::BITWISE_OR ? "ys::set_union" : op == TokenType::MINUS ? "ys::set_diff" : op == TokenType::BITWISE_AND ? "ys::set_inter" : op == TokenType::BITWISE_XOR ? "ys::set_symdiff" : nullptr;
+		int mode = op == TokenType::LT ? 0 : op == TokenType::LTE ? 1 : op == TokenType::GT ? 2 : op == TokenType::GTE ? 3 : -1;
+		if (fn || mode >= 0) {
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return fn ? std::string(fn) + "(" + a + ", " + b + ")" : "ys::set_ord(" + std::to_string(mode) + ", " + a + ", " + b + ")"; });
+			return fn ? Em{r, K::SE, false, L.ty} : Em{r, K::B};
+		}
+	}
 	if (L.k == K::NM || R.k == K::NM) { // `int | float`: the VM's rule for the pair of kinds that meet (ys::nbin)
 		auto num = [&](const Em &v) -> std::string { // an operand, not a store: a BigInt stays one
 			if (v.k == K::NM) return v.c;
@@ -2856,6 +2879,14 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return binary(op, l0, r0, false, false, nullptr, nullptr, line, col, t0, t1).c;
 			});
 			return Em{r, K::B};
+		}
+		if (op == TokenType::PLUS && L.k == K::T && R.k == K::T && lt && rt && lt->k == TK::Tuple && rt->k == TK::Tuple) {
+			std::vector<TypeP> el = lt->args;
+			el.insert(el.end(), rt->args.begin(), rt->args.end());
+			TypeP rty = tTuple(el);
+			if (kindOf(rty) != K::T) unsup("tuple + tuple of this type", line, col);
+			std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "std::tuple_cat(" + a + ", " + b + ")"; });
+			return Em{r, K::T, false, rty};
 		}
 		unsup("operator on tuples", line, col);
 	}
@@ -2984,6 +3015,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		static const char *ifn[4] = {"ys::lt", "ys::gt", "ys::le", "ys::ge"};
 		const char *fn = op == TokenType::LT ? ifn[0] : op == TokenType::GT ? ifn[1] : op == TokenType::LTE ? ifn[2] : ifn[3];
 		if (L.k == K::S && R.k == K::S) return Em{seq(L.c, "std::string", R.c, "std::string", [&](std::string a, std::string c) { return "(ys::str_cmp(" + a + ", " + c + ")" + s + "0)"; }), K::B};
+		if (L.k == R.k && (L.k == K::LI || L.k == K::LF || L.k == K::LB)) // lessSeq of the VM: element by element, then the length
+			return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
+				return op == TokenType::LT ? "ys::lseq(" + a + ", " + c + ")" : op == TokenType::GT ? "ys::lseq(" + c + ", " + a + ")" : op == TokenType::LTE ? "(!ys::lseq(" + c + ", " + a + "))" : "(!ys::lseq(" + a + ", " + c + "))";
+			}), K::B};
 		if (!lnum || !rnum) unsup("comparison of these types", line, col);
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			Em la{a, L.k, L.big}, ra{c, R.k, R.big};

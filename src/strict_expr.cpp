@@ -1071,6 +1071,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	case TokenType::BITWISE_AND:
 	case TokenType::BITWISE_OR:
 	case TokenType::BITWISE_XOR:
+		if ((op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR) && L->k == TK::Set && R->k == TK::Set) // `||` union, `&&` intersection, `^^` symmetric difference
+			return L == R ? L : bad("the sets have different element types");
 		if (L->k != TK::Float && R->k != TK::Float && ln && rn)
 			return numRank(L) == 2 || numRank(R) == 2 ? tBigInt() : tInt();
 		return bad("bit operations need ints");

@@ -1,0 +1,30 @@
+warning[W0005 self-comparison]: 'xs' is compared with itself
+  --> s10_operators.Y:18:75
+   |
+18 |    println(xs < [1, 2, 3], xs > [1, 2, 3], xs <= [1, 2], xs >= [1, 3], xs < xs)
+   |                                                                           ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> s10_operators.Y:35:14
+   |
+35 |    println(w == "", z or 3.5)
+   |              ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+35 ~    println(w === "", z or 3.5)
+
+warning: s10_operators.Y (2 warnings)
+(1, "a", 2.5) (1, 2, 3, "x") (1, "a", 2.5, 1, 2, 3, "x")
+{50, 1, 2} {7} {7, 2, 3, 1, 40, 50} {7, 2, 3, 1, 40, 50} {40, 3} {7, 50, 1, 2}
+false false false false true true true false
+{"r", "p"} {"zz", "p", "q", "r"} {"zz", "r", "p"} {"q"}
+true false true false false
+true true true
+true true
+2.5 0 7 0.0 float integer integer float
+0 7 0 b  b a 2.5
+2.5 0 integer
+true 3.5
+Program finished successfully in X seconds with code 0
+rc=0
