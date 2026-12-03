@@ -1,0 +1,14 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function __increment__() -> None: { self.items.append(len_of(self.items)) }
+   #private:
+   #protected:
+}
+define function len_of(l: list[int]) -> int: { return length(l) }
+define function main() -> None: {
+   let c : C = C()
+   let old : C = c++
+   println(old.items, c.items)
+}

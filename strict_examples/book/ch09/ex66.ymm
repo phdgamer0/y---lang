@@ -1,0 +1,14 @@
+#mode=strict
+define class Roster: {
+   #public:
+      define function __construct__(*names: str) -> object: {
+         let self.names : list[str] = []
+         for n in names do: { self.names.append(n) }
+      }
+      define function size() -> int: { return length(self.names) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Roster().size(), Roster("a").size(), Roster("a", "b", "c").size())
+}

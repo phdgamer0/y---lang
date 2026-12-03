@@ -1,0 +1,10 @@
+#mode=strict
+define function depth(n: int) -> int: { return depth(n + 1) }
+define function main() -> None: {
+   try: {
+      depth(0)
+   } catch RecursionError as e do: {
+      println("caught a RecursionError")
+      println(e.code)
+   }
+}

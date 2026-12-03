@@ -1,0 +1,3 @@
+#mode=strict
+define function g(n: int) -> int: { if n === 0: { return 1 // n } return g(n - 1) }
+define function main() -> None: { println(g(50)) }

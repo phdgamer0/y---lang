@@ -1,0 +1,20 @@
+#mode=strict
+define function bump(@x: int) -> None: {
+   x += 1
+}
+
+define function main() -> None: {
+   let v : int = 1
+   bump(v)
+   println("by name, plain argument:", v)
+   let b := bump
+   b(v)
+   println("through a variable, plain argument:", v)
+   b(@v)
+   println("through a variable, @ argument:", v)
+   let step := define lambda function(@x: int) -> None: { x += 1 }
+   step(v)
+   println("lambda, plain argument:", v)
+   step(@v)
+   println("lambda, @ argument:", v)
+}

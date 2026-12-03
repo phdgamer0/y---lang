@@ -1,0 +1,12 @@
+#mode=strict
+define function down(n: int) -> int: {
+   return down(n + 1)
+}
+
+define function main() -> None: {
+   try: {
+      down(0)
+   } catch RecursionError as e do: {
+      println("caught:", e.message)
+   }
+}

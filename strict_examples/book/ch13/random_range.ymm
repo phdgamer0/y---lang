@@ -1,0 +1,12 @@
+#mode=strict
+import Random
+
+define function main() -> None: {
+   let seen : set[int] = set()
+   for i in 0..500 do: {
+      seen.add(Random.RandChoice(1..4))
+   }
+   println(seen)
+   let r : float = Random.RandChoice(0.0..1.0)
+   println(typeof(r))
+}

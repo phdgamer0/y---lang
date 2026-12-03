@@ -1,0 +1,14 @@
+#mode=strict
+define function inner(n: int) -> float: {
+   return 10 / n
+}
+define function middle(n: int) -> float: {
+   return inner(n - 1) + 1
+}
+define function outer() -> float: {
+   return middle(1)
+}
+define function main() -> None: {
+   println("start")
+   println(outer())
+}

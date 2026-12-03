@@ -1,0 +1,4 @@
+#mode=strict
+define function main(args: int) -> None: {
+ main(args)
+}

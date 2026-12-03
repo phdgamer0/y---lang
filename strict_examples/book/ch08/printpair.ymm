@@ -1,0 +1,15 @@
+#mode=strict
+define function row(n: int) -> None: {
+   for i in 1...n do: {
+      print(i * i, "")
+   }
+   println()
+}
+
+define function main() -> None: {
+   print("squares: ")
+   row(5)
+   println("a", "b", 3)
+   println()
+   println("after a blank line")
+}

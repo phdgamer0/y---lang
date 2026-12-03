@@ -452,8 +452,25 @@ class Unify:
                     return (x, [])
         return None
 
+    def simp(self, t):
+        """a union written by the tracer (`list[str] | list[?]`): merge the members that unify"""
+        h, a = t
+        if h == "union":
+            ms = []
+            for x in map(self.simp, a):
+                for i, y in enumerate(ms):
+                    u = self.two(y, x) if "None" not in (y[0], x[0]) else None
+                    if u is not None:
+                        ms[i] = u
+                        break
+                else:
+                    ms.append(x)
+            return ms[0] if len(ms) == 1 else ("union", ms)
+        return (h, [self.simp(x) for x in a]) if a else t
+
     def many(self, tys):
         """one type from several observations or None"""
+        tys = [self.simp(x) for x in tys]
         none = any(x == ("None", []) for x in tys)
         rest = [x for x in tys if x != ("None", [])]
         cur = None
@@ -742,19 +759,23 @@ def convert(ymm, t, src_dir=None):
                 if rs:
                     PT[(f.id, name)] = rs
     # edits
+    hints = {}
     for f in funcs:
         if not f.hasret and f.id in RT:
             edits.append((f.pc + 1, f.pc + 1, " -> " + RT[f.id]))
         elif f.hasret and f.ret and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()) and f.id in RT:
             mo = re.search(r"->\s*(list|dict|set|tuple|function)(\(\))?", m[f.pc:f.bo])
             edits.append((f.pc + mo.start() + 2, f.pc + mo.end(), " " + RT[f.id]))
-        elif os.environ.get("TS_DEBUG") and not f.hasret:
-            print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
+        elif not f.hasret:
+            hints[(f.name, "->")] = sorted(obs.get("d%d:ret" % f.id, []))
+            if os.environ.get("TS_DEBUG"):
+              print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
         for (s_, e_, kind, name, ty, dflt) in f.params:
             bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip())
             if name is None or (ty and not bare):
                 continue
             if (f.id, name) not in PT:
+                hints[(f.name, name)] = sorted(obs.get("d%d:p:%s" % (f.id, name), []))
                 if os.environ.get("TS_DEBUG"):
                     print("  unresolved param d%d %s.%s obs=%s" % (f.id, f.name, name, sorted(obs.get("d%d:p:%s" % (f.id, name), []))), file=sys.stderr)
                 continue
@@ -775,7 +796,7 @@ def convert(ymm, t, src_dir=None):
     lines.insert(at, "#mode=strict")
     text = "\n".join(lines)
     if src_dir and not os.environ.get("TS_NOREPAIR"):
-        text = repair(ymm, text, src_dir, t)
+        text = repair(ymm, text, src_dir, t, hints)
     return text
 
 # ---------------------------------------------------------------- S14: repair loop driven by the checker
@@ -804,7 +825,50 @@ def offset(text, line, col):
         i = text.index("\n", i) + 1
     return i + col - 1
 
-def repair(ymm, text, d, orig, rounds=80):
+def hint_types(hints, fname, pname):
+    """what the traced run saw at that place: each type, and the union of several"""
+    seen = [x for x in (hints or {}).get((fname, pname), []) if "?" not in x and x not in ("function", "instance")]
+    out = list(seen)
+    if len(seen) > 1:
+        out.append(" | ".join(seen))
+    return out
+
+def from_calls(text, at, msg):
+    """candidate types of a parameter: the declared types of the variables the calls pass at that position (`f(1, @memo)` with `let memo: dict[int, bigint]`)"""
+    mo = re.search(r"of '(\w+)'", msg)
+    if not mo or mo.group(1) == "lambda":
+        return []
+    m = mask(text)
+    d, i = 0, at
+    while i > 0:                       # back to the "(" of the header
+        i -= 1
+        if m[i] == ")":
+            d += 1
+        elif m[i] == "(":
+            if d == 0:
+                break
+            d -= 1
+    dd, idx = 0, 0
+    for ch in m[i + 1:at]:
+        dd += ch in "([{"
+        dd -= ch in ")]}"
+        idx += ch == "," and dd == 0
+    out = []
+    for c in re.finditer(r"\b%s\s*\(" % re.escape(mo.group(1)), m):
+        po = c.end() - 1
+        if m[max(0, c.start() - 9):c.start()].rstrip().endswith("function") or po == i:
+            continue
+        pc = match(m, po, "(", ")")
+        args = split_top(m, po + 1, pc) if pc > 0 else []
+        if idx < len(args):
+            a_, b_ = args[idx]
+            nm = text[a_:b_].strip().lstrip("@$").strip()
+            if re.fullmatch(r"\w+", nm):
+                for dm in re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*([^=\n]+?)\s*=" % re.escape(nm), text):
+                    out.append(dm.group(1).strip())
+    return list(dict.fromkeys(out))
+
+def repair(ymm, text, d, orig, hints=None, rounds=80):
     """A missing parameter / return type that the traced run could not give (function never called, never returned, a lambda that was never
     called): try the candidate types at that place and keep the one after which the checker has fewer errors. Generic: no knowledge of the program."""
     classes = re.findall(r"^\s*define\s+class\s+(\w+)", text, re.M)[:6]
@@ -829,6 +893,33 @@ def repair(ymm, text, d, orig, rounds=80):
                         break
         if tgt is None:
             tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)
+        if tgt is None:
+            # an empty `[]` / `{}` stored with `:=`: the type goes where it is stored; try the element types
+            for e in errs:
+                if e[0] == "S0023" and "`[]`" in e[2] or "`{}`" in e[2]:
+                    try:
+                        at = offset(text, e[3], e[4])
+                    except ValueError:
+                        break
+                    ls = text.rfind("\n", 0, at) + 1
+                    k = text.rfind(":=", ls, at)
+                    if k < 0:
+                        continue
+                    if "`{}`" in e[2]:
+                        ts = ["dict[%s, %s]" % (a_, b_) for a_ in ("str", "int") for b_ in ("int", "str", "float", "bool", "list[int]", "list[str]", "list[float]")]
+                    else:
+                        ts = ["list[%s]" % x for x in BASIC + classes]
+                    best = None
+                    for T in ts:
+                        t2 = text[:k] + ": %s =" % T + text[k + 2:]
+                        e2, n2 = check_text(ymm, t2, d)
+                        if n2 < n and (best is None or n2 < best[0]) and same_out(t2):
+                            best = (n2, t2)
+                    if best:
+                        text, tgt = best[1], "done"
+                        break
+            if tgt == "done":
+                continue
         if tgt is None or n >= 99999:
             break
         c, k, msg, line, col = tgt
@@ -854,13 +945,15 @@ def repair(ymm, text, d, orig, rounds=80):
             if pc < 0:
                 break
             ins_at, mk = pc + 1, (lambda T: " -> " + T)
-            cs = cands + ["None"]
+            fn = re.match(r"'(\w+)'", msg)
+            cs = hint_types(hints, fn.group(1) if fn else "", "->") + cands + ["None"]
         else:
             mo = re.search(r"parameter '(.+?)' of", msg)
             if not mo or not text.startswith(mo.group(1).lstrip("*@"), at):
                 break
             ins_at, mk = at + len(mo.group(1).lstrip("*@")), (lambda T: ": " + T)
-            cs = cands
+            fn = re.search(r"of '(\w+)'", msg)
+            cs = hint_types(hints, fn.group(1) if fn else "", mo.group(1).lstrip("*@")) + from_calls(text, at, msg) + cands
         same = sum(1 for e in errs if e[:3] == tgt[:3])
         best = fallback = None
         for T in cs:

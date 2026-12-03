@@ -1,0 +1,17 @@
+#mode=strict
+define function risky(n: int) -> int: {
+    if n > 1: throw ValueError, "too big"
+    return n
+}
+
+define function main() -> None: {
+    try: {
+        risky(5)
+    } catch ValueError as e do: {
+        println("caught:", e.message)
+    } finally do: {
+        println("cleanup")
+    }
+    risky(9)
+    println("not reached")
+}

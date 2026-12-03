@@ -1,0 +1,6 @@
+#mode=strict
+define function show(@l: list[int]) -> None: { l.append(length(l)) }
+define function main(args: list[int]) -> None: {
+ show(@args)
+ show(@args)
+ println(args) }

@@ -1,0 +1,12 @@
+#mode=strict
+define function show(a: int, b: int = 2, *rest: int) -> None: {
+    println(a, b, rest)
+}
+
+define function main() -> None: {
+    show(1)
+    show(1, 5, 6, 7)
+    show(b = 9, a = 8)
+    let xs : list[int] = [1, 2]
+    show(*xs)
+}

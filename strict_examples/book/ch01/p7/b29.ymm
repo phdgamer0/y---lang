@@ -1,0 +1,5 @@
+#mode=strict
+define function main(args: list[str]) -> None: {
+ let r : list[str] = @args
+ r.append("z")
+ println(args) }

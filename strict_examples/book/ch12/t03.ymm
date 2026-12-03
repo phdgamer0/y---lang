@@ -1,0 +1,11 @@
+#mode=strict
+define function even(n: int) -> float: {
+   if n === 0: { return 1 / n }
+   return odd(n - 1)
+}
+define function odd(n: int) -> float: {
+   return even(n - 1)
+}
+define function main() -> None: {
+   println(even(4))
+}

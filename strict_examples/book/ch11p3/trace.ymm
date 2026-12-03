@@ -1,0 +1,9 @@
+#mode=strict
+define function a() -> int: { return b() }
+define function b() -> int: { return c() }
+define function c() -> int: { return [1, 2][9] }
+define function main() -> None: {
+   println("start")
+   a()
+   println("unreachable")
+}

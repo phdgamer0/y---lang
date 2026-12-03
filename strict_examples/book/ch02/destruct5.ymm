@@ -1,0 +1,19 @@
+#mode=strict
+define class Fragile: {
+   #public:
+      define function __destruct__() -> None: {
+         throw ValueError, "cannot clean up"
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   try: {
+      let _f : Fragile | None = Fragile()
+      _f = None
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   println("main goes on")
+}

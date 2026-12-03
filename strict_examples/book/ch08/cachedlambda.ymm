@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let f := define cached lambda function(x: int) -> int: {
+      println("lam", x)
+      return x * 2
+   }
+   println(f(2), f(2))
+}

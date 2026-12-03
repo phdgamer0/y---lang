@@ -1,0 +1,15 @@
+#mode=strict
+define class T: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __and_equals__(o: int) -> T: { println("and_equals") return self }
+      define function __bit_and__(o: T) -> T: { return T(self.v && o.v) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : T = T(6)
+   let b : T = T(3)
+   a &&= b
+   println(a.v)
+}

@@ -1,0 +1,4 @@
+#mode=strict
+define function main(args: list[int]) -> None: {
+   println("hi", args)
+}

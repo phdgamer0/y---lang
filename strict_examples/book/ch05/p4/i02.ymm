@@ -1,0 +1,10 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> None: { let _u : int = 1 }
+   #private:
+   #protected:
+}
+define function f($b: Box) -> None: { println(b.n) }
+define function main() -> None: { try: { f(Box(1)) } catch TypeError as e do: { println(e.message) } }

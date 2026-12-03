@@ -1,0 +1,10 @@
+#mode=strict
+define class T: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __equal__(o: T) -> bool: { return self.v === o.v }
+   #private:
+   #protected:
+}
+define function main() -> None: { switch T(1): { case T(1) do: { println("m") break }
+ default do: { println("no") break } } }

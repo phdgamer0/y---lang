@@ -92,9 +92,10 @@ def classify(reason, o, text):
         return "failed", reason
     if code == "S0023" and "`[]`" in msg:
         return "dynamic-by-purpose", "an empty collection literal with no static element type: " + msg[:100]
-    if code in DYNAMIC and name != "type-mismatch" or (code == "S0017" and re.search(r"cannot assign|cannot use|cannot initialise", msg) and "default" not in msg):
-        extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else ""
-        return "dynamic-by-purpose", "the program %s: %s%s" % (DYNAMIC.get(code, "breaks a rule of strict"), msg[:100], extra)
+    deliberate = o[2] != 0 or "catch" in text or (code in ("S0011", "S0012") and "delete" in text)
+    if deliberate and code in DYNAMIC and not (name == "type-mismatch" and not re.search(r"cannot assign|cannot initialise", msg)):
+        extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else " (the original catches an error)"
+        return "dynamic-by-purpose", "the program %s: %s%s" % (DYNAMIC[code], msg[:100], extra)
     return "failed", reason
 
 def one(task):

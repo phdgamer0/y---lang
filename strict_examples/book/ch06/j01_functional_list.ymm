@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let nums : list[int] = [1, 2, 3, 4, 5, 6]
+   let big := define lambda function(x: int) -> bool: { return x > 3 }
+   println(nums.All_Of(big), nums.Any_Of(big), nums.None_Of(big))
+   println(nums.One_Of(define lambda function(x: int) -> bool: { return x > 5 }))
+   println(nums.find(big), nums.find(define lambda function(x: int) -> bool: { return x > 100 }))
+   println(nums.select(big), nums.reject(big))
+   println(nums.partition(big))
+   println(nums.map(define lambda function(x: int) -> int: { return x * x }))
+   println(nums)
+}

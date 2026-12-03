@@ -1,0 +1,19 @@
+#mode=strict
+define class Zombie: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: {
+         println("destruct", self.n)
+         saved.append(self)
+      }
+   #private:
+   #protected:
+}
+let saved : list[Zombie] = []
+define function main() -> None: {
+   let _z : Zombie | None = Zombie(1)
+   _z = None
+   println("saved", length(saved), saved[0].n)
+   saved.clear()
+   println("cleared: the destructor does not run again")
+}

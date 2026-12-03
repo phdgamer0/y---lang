@@ -1,0 +1,3 @@
+#mode=strict
+define function main() -> None: { println(h2()) }
+define function h2() -> int: { return h2() }

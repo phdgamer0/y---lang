@@ -1,0 +1,171 @@
+#mode=strict
+~ tally: exact fraction calculator
+
+define function gcd(a: int, b: int) -> int: {
+    while b !== 0 do: {
+        let t := a % b
+        a = b
+        b = t
+    }
+    return a
+}
+
+define class Fraction: {
+    #public:
+        define function __construct__(num: int, den: int = 1) -> object: {
+            if den === 0: throw DivisionByZeroError, "fraction with denominator 0"
+            if den < 0: {
+                num = -num
+                den = -den
+            }
+            let g := gcd(-num if num < 0 else num, den)
+            let self.num := num // g
+            let self.den := den // g
+        }
+
+        define function __plus__(other: Fraction) -> Fraction: {
+            return Fraction(self.num * other.den + other.num * self.den, self.den * other.den)
+        }
+
+        define function __minus__(other: Fraction) -> Fraction: {
+            return Fraction(self.num * other.den - other.num * self.den, self.den * other.den)
+        }
+
+        define function __times__(other: Fraction) -> Fraction: {
+            return Fraction(self.num * other.num, self.den * other.den)
+        }
+
+        define function __divide__(other: Fraction) -> Fraction: {
+            return Fraction(self.num * other.den, self.den * other.num)
+        }
+
+        define function __equals__(other: Fraction) -> int: {
+            return self.num === other.num and self.den === other.den
+        }
+
+        define function __less__(other: Fraction) -> int: {
+            return self.num * other.den < other.num * self.den
+        }
+
+        define function __display__() -> str: {
+            if self.den === 1: return f"{self.num}"
+            return f"{self.num}/{self.den}"
+        }
+    #private:
+    #protected:
+}
+
+
+~ ---- errors ----
+
+define class TallyError: inherits Error: {
+    #public:
+        define function __construct__(msg: str, pos: int) -> object: {
+            super().__construct__(msg, 7001)
+            let self.pos : int = pos
+        }
+    #private:
+    #protected:
+}
+
+define class LexError: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+define class EvalError: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+define class ParseFailure: inherits TallyError: {
+    #public:
+    #private:
+    #protected:
+}
+
+~ ---- tokens ----
+
+define class TokenKind: inherits Enum: {
+    #public:
+        let NUM
+        let IDENT
+        let PLUS
+        let MINUS
+        let STAR
+        let SLASH
+        let CARET
+        let LPAREN
+        let RPAREN
+        let COMMA
+        let ASSIGN
+        let END
+    #private:
+    #protected:
+}
+
+define class Token: {
+    #public:
+        define function __construct__(kind: int, text: str, pos: int) -> object: {
+            let self.kind : int = kind
+            let self.text : str = text
+            let self.pos : int = pos
+        }
+
+        define function __display__() -> str: {
+            return f"{TokenKind.name(self.kind)}({self.text})"
+        }
+    #private:
+    #protected:
+}
+
+define function tokenize(src: string) -> list[Token]: {
+    let tokens : list[Token] = []
+    let n : int = length(src)
+    let i : int = 0
+    let symbols : dict[str, int] = {
+        "+": TokenKind.PLUS, "-": TokenKind.MINUS, "*": TokenKind.STAR,
+        "/": TokenKind.SLASH, "^": TokenKind.CARET, "(": TokenKind.LPAREN,
+        ")": TokenKind.RPAREN, ",": TokenKind.COMMA, "=": TokenKind.ASSIGN
+    }
+    while i < n do: {
+        let ch : str = src[i]
+        if ch === " ": {
+            i += 1
+            continue
+        }
+        if ch.isdecimal(): {
+            let j : int = i
+            while j < n and (src[j].isdecimal() or src[j] === ".") do: { j += 1 }
+            tokens.append(Token(TokenKind.NUM, src[i:j], i))
+            i = j
+            continue
+        }
+        if ch.isalpha() or ch === "_": {
+            let j : int = i
+            while j < n and (src[j].isalpha() or src[j].isdecimal() or src[j] === "_") do: { j += 1 }
+            tokens.append(Token(TokenKind.IDENT, src[i:j], i))
+            i = j
+            continue
+        }
+        if ch is in symbols: {
+            tokens.append(Token(symbols[ch], ch, i))
+            i += 1
+            continue
+        }
+        throw LexError(f"unexpected character '{ch}'", i)
+    }
+    tokens.append(Token(TokenKind.END, "", n))
+    return tokens
+}
+
+define function main() -> None: {
+    println(tokenize("x = 3/4 + (2 - y) ^ 2"))
+    try: {
+        tokenize("1 + $")
+    } catch LexError as e do: {
+        println(e.message, "at", e.pos, "code", e.code)
+    }
+}
