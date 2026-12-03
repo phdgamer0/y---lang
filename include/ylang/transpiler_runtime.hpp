@@ -379,6 +379,7 @@ inline void __y_plain(Value &v) {
     unsigned short both; __builtin_memcpy(&both, &v.isConst, 2); // one load for const and lock: this runs at every return of a variable
     if (__builtin_expect(both != 0, 0) &&(v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
 }
+inline Value __y_plain_r(Value v) { __y_plain(v); return v; }
 inline Value __y_flagged_const(Value v) {
     switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
 }

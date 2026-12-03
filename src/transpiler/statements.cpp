@@ -929,9 +929,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
 				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
-			if (plainRet) { // the VM's OP_RETURN hands out a plain number: const / lock belong to the local
-				output += "    { Value _rv = " + retVal + "; __y_plain(_rv); return _rv; }\n";
-			} else if (currentFuncReturnsConst) {
+			if (plainRet)
+				retVal = "__y_plain_r(" + retVal + ")"; // the VM's OP_RETURN hands out a plain number: const / lock belong to the local
+			if (currentFuncReturnsConst) {
 				output += "    { Value _retVal = " + retVal + "; _retVal.isConst = true; return _retVal; }\n";
 				lastRetKind = 'C';
 			} else {
