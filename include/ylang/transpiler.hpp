@@ -249,6 +249,11 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
 	std::string pendingLambdaEnv; // the C++ Env a nested function definition's body starts in ("": a fresh one)
 	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
+	// enums of the main file defined at top level (the VM compiler's noteEnum): their public int members are compile-time constants for `switch`
+	struct EnumT { std::map<std::string, long long> members; long long last = 0; bool hasLast = false, foldable = true; };
+	std::map<std::string, EnumT> foldEnums;
+	void noteEnumT(ClassStmt *c);
+	bool switchKeyT(Expr *e, long long &out);
 	bool stmtCall = false; // transpiling `o.m(...);` as a statement: its value is unused
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in

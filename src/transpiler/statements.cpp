@@ -946,14 +946,37 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    { bool __swc_" + std::to_string(swId) + " = false;\n";
 		output += "    for (;;) {\n";
 		output += "        Value __switch_target = __y_val(" + targetStr + ");\n";
+		// every case value an int the compiler is certain of (a literal, a member of an enum defined earlier): the compare is native for an int target, the
+		// `===` chain (objects with __identical__, floats, references, BigInts) for any other
+		std::vector<long long> swKeys;
+		bool swFold = !sw->cases.empty();
+		for (const auto &c : sw->cases) {
+			long long k = 0;
+			if (!swFold || !switchKeyT(c.value, k)) {
+				swFold = false;
+				break;
+			}
+			swKeys.push_back(k);
+		}
+		if (swFold && (unsigned long long)*std::max_element(swKeys.begin(), swKeys.end()) - (unsigned long long)*std::min_element(swKeys.begin(), swKeys.end()) > 254)
+			swFold = false;
+		if (swFold)
+			output += "        const bool __swi = __switch_target.type == ValueType::INT; const long long __swv = __swi ? __switch_target.iVal : 0;\n";
 		bool firstCase = true;
+		size_t swIdx = 0;
 		for (const auto &c : sw->cases) {
 			string caseValStr = transpileExpr(c.value);
+			std::string eqCode = "__y_strict_eq(__switch_target, " + caseValStr + ")";
+			if (swFold) {
+				const std::string k = std::to_string(swKeys[swIdx]) + "LL";
+				eqCode = "(__swi ? __swv == " + k + " : __y_strict_eq(__switch_target, Value::Int(" + k + ")))";
+			}
+			swIdx++;
 			if (firstCase) {
-				output += "        if (__y_strict_eq(__switch_target, " + caseValStr + ")) {\n";
+				output += "        if (" + eqCode + ") {\n";
 				firstCase = false;
 			} else {
-				output += "        else if (__y_strict_eq(__switch_target, " + caseValStr + ")) {\n";
+				output += "        else if (" + eqCode + ") {\n";
 			}
 			output += beginScope("env_restorer");
 			for (auto stmt : c.body)
