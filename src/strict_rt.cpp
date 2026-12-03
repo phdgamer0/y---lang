@@ -426,6 +426,66 @@ std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
 	return r;
 }
 
+// ------------------------------------------------------------------------------------------------ int | float
+static Num numOf(const Value &v0) {
+	Value v = v0;
+	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
+	if (v.type == ValueType::FLOAT) return Num(v.fVal);
+	return Num(fromValue(v));
+}
+Num nbin(int op, const Num &a, const Num &b, int line, int col) {
+	if (!a.isF && !b.isF) {
+		I x = clone(a.i), y = clone(b.i);
+		switch (op) {
+		case ADD: return Num(add(x, y));
+		case SUB: return Num(sub(x, y));
+		case MUL: return Num(mul(x, y));
+		case FDIV: return Num(fdiv(x, y, line, col));
+		case MOD: return Num(mod(x, y, line, col));
+		case DIV: return Num(divi(x, y, line, col));
+		default: { // POW: the VM's operator (a negative exponent gives a float)
+			Value p = valBin(TokenType::POW, toValue(x), toValue(y), line, col);
+			if (x.b) big_free(x.b);
+			if (y.b) big_free(y.b);
+			return numOf(p);
+		}
+		}
+	}
+	if (a.isF && b.isF) {
+		switch (op) {
+		case ADD: return Num(a.f + b.f);
+		case SUB: return Num(a.f - b.f);
+		case MUL: return Num(a.f * b.f);
+		case DIV: return Num(divf(a.f, b.f, line, col));
+		case MOD: return Num(fmodf_(a.f, b.f, line, col));
+		case FDIV: return Num(ffloor(a.f, b.f, line, col));
+		default: return Num(powf_(a.f, b.f, line, col));
+		}
+	}
+	bool flip = a.isF; // the int operand is the right one
+	I iv = clone(flip ? b.i : a.i);
+	double fv = flip ? a.f : b.f;
+	if (op == FDIV) return Num(mixfloor(iv, fv, flip, line, col));
+	return Num(mixd(op, iv, fv, flip, line, col));
+}
+bool ncmp(int op, const Num &a, const Num &b) {
+	if (!a.isF && !b.isF) {
+		I x = clone(a.i), y = clone(b.i);
+		return op == 0 ? lt(x, y) : op == 1 ? le(x, y) : op == 2 ? gt(x, y) : ge(x, y);
+	}
+	if (a.isF && b.isF) return op == 0 ? a.f < b.f : op == 1 ? a.f <= b.f : op == 2 ? a.f > b.f : a.f >= b.f;
+	if (a.isF) return cmp_fi(op, a.f, clone(b.i));
+	return cmp_if(op, clone(a.i), b.f);
+}
+bool nstrict(const Num &a, const Num &b) {
+	if (a.isF != b.isF) return false;
+	if (a.isF) return a.f == b.f;
+	return ieq(clone(a.i), clone(b.i));
+}
+bool ntruthy(const Num &a) { return a.isF ? a.f != 0.0 : itruthy(clone(a.i)); }
+Num nneg(const Num &a) { return a.isF ? Num(fneg(a.f)) : Num(neg(clone(a.i))); }
+std::string fmt_num(const Num &a) { return a.isF ? fmt_f(a.f) : fmt_i(clone(a.i)); }
+
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
 V::V() : p(new Value(Value::None())) {}
@@ -468,6 +528,7 @@ V V::lb(const std::vector<B8> &x) {
 	return mk(Value::List(e));
 }
 V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+bool V::is_float(const V &v) { const Value *x = vp(v); if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe(); return x->type == ValueType::FLOAT; }
 V V::native(std::function<V(const std::vector<V> &)> f) {
 	return mk(Value::Native([f](const std::vector<Value> &a, int, int) -> Value {
 		std::vector<V> v;

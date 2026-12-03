@@ -1,0 +1,14 @@
+3 4 2 * 1 5 - 2 3 ^ ^ / +
+1 + 2 * 3            = 7
+(1 + 2) * 3          = 9
+10 / 4               = 2.5
+2 ^ 3 ^ 2            = 512
+100 - 5 * (2 + 3)    = 75
+2.5 * 4              = 10.0
+1 +                  error: missing operand
+(1 + 2               error: unbalanced (
+1 + 2)               error: unbalanced )
+2 $ 3                error: unknown symbol '$'
+1 / 0                error: Division by zero
+Program finished successfully in X seconds with code 0
+rc=0

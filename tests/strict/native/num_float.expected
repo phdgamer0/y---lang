@@ -1,0 +1,70 @@
+warning[W0005 self-comparison]: 'big' is compared with itself
+  --> num_float.Y:20:64
+   |
+20 |    println(big + 1, big * 2, -big - 2, big / 2, big + 0.5, big === big, big == 0)
+   |                                                                ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> num_float.Y:20:77
+   |
+20 |    println(big + 1, big * 2, -big - 2, big / 2, big + 0.5, big === big, big == 0)
+   |                                                                             ^^
+   = help: `x == 0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+20 ~    println(big + 1, big * 2, -big - 2, big / 2, big + 0.5, big === big, big === 0)
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+  --> num_float.Y:29:50
+   |
+29 |    for x in xs do: { println(x * 2, x ** -1 if x != 0 else 0) }
+   |                                                  ^^
+   = help: `x != 0` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+   = suggestion: compare the values with `!==`
+29 ~    for x in xs do: { println(x * 2, x ** -1 if x !== 0 else 0) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> num_float.Y:31:17
+   |
+31 |    println(z, z == 0.0, z === 0.0, 0.0 === z, -z, !z)
+   |                 ^^
+   = help: `x == 0.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+31 ~    println(z, z === 0.0, z === 0.0, 0.0 === z, -z, !z)
+
+warning: num_float.Y (4 warnings)
+9 5 14 3.5
+3 1 false false true true true false false true
+-7 -2 49 49
+9.5 5.5 15.0 3.75
+3 1.5 false false true true true false false true
+-7.5 -2 56.25 56.25
+9.5 4.5 17.5 2.8
+2 2.0 false false true true true false false true
+-7 -2.5 49 129.64181424216494
+-5.0 -10.0 -18.75 -3.0
+-3 -0.0 true true false false true false false true
+7.5 -2.5 56.25 nan
+5 -1 6 0.6666666666666666
+0 2 true true false false true false false true
+-2 -3 4 8
+9223372036854775808 18446744073709551614 -9223372036854775809 4.611686018427388e+18 9.223372036854776e+18 true false
+[1, 2.5, 3, 1.5] 12.0 5 2.5 4 4
+2.5 float 2.5      2.5
+2 1.0
+5.0 0.4
+6 0.3333333333333333
+3.0 0.6666666666666666
+0 true false false 0 true
+falsy
+error[E0050 DivisionByZeroError]: Division by zero
+ --> num_float.Y:4:35  in ops()
+  |
+4 |    println(a + b, a - b, a * b, a / b)
+  |                                   ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      main() at num_float.Y:33:4
+
+Program crashed: error code -3400100, process exit status 1
+rc=1
