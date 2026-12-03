@@ -1084,3 +1084,38 @@ list elements), dict values that are lists and dicts in fields/lists/results, `_
 destructors for the general case using the measured order table; then the two speed misses (`object_tree`,
 `linked_list`) with a profile. After that the strict backend is feature-complete for the test programs and the
 remaining work is hardening (a larger strict corpus made with `scripts/to_strict.py`).
+
+## Strict mode stage S11: scalar unions, dicts of lists, speed of objects: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s11`. My checks: `tests/run.sh` 231 passed, 0 failed; `tests/strict/run.sh` 125 passed; native
+tests pass (487 files).
+Coverage counted by me with `--strict-report` over `tests/strict/{ported/*,ok_*,types_*}.ymm`: 34 programs now
+(S10 added tests), 29 native, 2 dynamic by design, 3 on the old backend: `ok_classes_typed` (static field
+`obj.count`), `ok_collections` (`st.union(...)`), `ok_variadic_use` (return of a string or list shared with a
+list). So 29 of 32 possible.
+Now native: unions of scalars (`int | bool`, `int | str`, as variables, parameters, results, fields and list
+elements; held as the VM's own value; no arithmetic on a union); `dict[K, list[scalar]]` with the sharing the VM
+shows; `__traverse__` for the body `return self.<list field>`; `__put__` for a plain `obj[i] = v`.
+Speed (agent, with a profile): the cost was reference counting. Fixes: `main` runs on a 1 GB `makecontext` stack
+in the main thread instead of a second thread; objects use libstdc++'s single-thread count policy; the keep-alive
+of `self` is dropped where every call of that method name has a stable receiver. object_tree 219 to 142 Mi (3.75
+to 2.44 times hand C++), linked_list 714 to 606 Mi (3.53 to 2.96). No benchmark got more instructions. Still
+slightly over 3 times: fib 3.13, prime_sieve 3.15, string_build 3.15.
+Portability of that, read by me in the code: the stack switch is inside `#if !defined(_WIN32)`, the count policy
+inside `#if defined(__GLIBCXX__) && !defined(YS_ATOMIC_RC)`, with the old paths as fallback. Neither fallback was
+tested. Sanitizer runs use `YS_THREAD_MAIN=1` (ASan cannot follow the switched stack through a throw), so the
+sanitizer checks the thread path, not the default one.
+Hardening finding: `scripts/to_strict.py` adds no types it cannot see, so all 207 converted dynamic programs fail
+the checker (131 for a missing return type, 28 for an untyped parameter). With `-> None` added mechanically, 14
+pass, 11 go native; 2 of those differed from the VM and are fixed (an in-place string method on a `let const`
+string; the error text of an overflowing store into an `@a: int` parameter). 10 kept as tests.
+Proof by the agent: 1,210 new fuzzed programs on the final binary and about 800 regression programs equal to the
+VM; sanitizers clean on 486 of 487; -O0 against -O3 equal on 487 but run before its last change.
+Not started: static fields, general destructors, `__clone__`, dicts in fields/lists/results, `list | None`,
+bigint fields. The VM's constant-folding rule for calls is now written down (`tryExtractConstant`: a top-level
+function already compiled, all arguments constant; methods never) but not used.
+Decision D70: the weak point is no longer features of the 34 test programs but breadth: only 11 of 207 real
+programs reach the native backend, because they cannot be typed automatically. Next strict agent (`strict/s12`):
+(1) type inference in `scripts/to_strict.py` (return types, parameter types from call sites and use), measured as
+"how many of the 207 pass the checker"; (2) every converted program that goes native is compared with the VM and
+differences fixed; (3) the three remaining test programs, general destructors and static fields; (4) the two
+untested fallbacks (`YS_ATOMIC_RC`, `YS_THREAD_MAIN`) run over the native tests.
