@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int] = {"x": 1, "y": 2}
+    for k in d.keys() do: println(k)
+    for v in d.values() do: println(v)
+}

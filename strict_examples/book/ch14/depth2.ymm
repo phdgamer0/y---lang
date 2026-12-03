@@ -1,0 +1,15 @@
+#mode=strict
+define function count(n: int) -> int: {
+    if n === 0: return 0
+    return 1 + count(n - 1)
+}
+
+define function main() -> None: {
+    println(count(5000))
+    println(count(19990))
+    try: {
+        count(30000)
+    } catch RecursionError as e do: {
+        println("30000 is too deep:", e.code)
+    }
+}

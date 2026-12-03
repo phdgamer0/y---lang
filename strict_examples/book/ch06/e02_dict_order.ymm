@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[int, int] = {}
+   for i in 1...6 do: { d[i * 7] = i }
+   println(d)
+   let names : dict[str, int] = {}
+   for w in ["pear", "apple", "fig", "kiwi", "plum"] do: { names[w] = length(w) }
+   println(names)
+}

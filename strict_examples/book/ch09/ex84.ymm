@@ -1,0 +1,28 @@
+#mode=strict
+define class Cart: {
+   #public:
+      let self.items : list[str] = []
+      let self.count : int = 0
+      define function __construct__(owner: str) -> object: { let self.owner : str = owner }
+      define function add(x: str) -> None: {
+         self.items.append(x)
+         self.count += 1
+      }
+   #protected:
+   #private:
+}
+define class NoCtor: {
+   #public:
+      let self.items : list[int] = []
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Cart = Cart("ann")
+   let b : Cart = Cart("bob")
+   a.add("x")
+   println(a.items, a.count, a.owner)
+   println(b.items, b.count, b.owner)
+   let n : NoCtor = NoCtor()
+   println(n.items)
+}

@@ -1,0 +1,15 @@
+#mode=strict
+let counter : int = 0
+
+define function bump() -> None: {
+   counter += 1
+}
+
+define function main() -> None: {
+   bump()
+   bump()
+   println(counter)
+   let counter : int = 100
+   bump()
+   println(counter)
+}

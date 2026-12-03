@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2,3]  let m : list[int] = [$v for v in l]  m[0] = 9  println(l, m) }

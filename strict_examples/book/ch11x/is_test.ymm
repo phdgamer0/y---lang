@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw IndexError, "position 9"
+   } catch Error as e do: {
+      println(e is IndexError)
+      println(e is LookupError)
+      println(e is Error)
+      println(e is KeyError)
+      println(e is not KeyError)
+      println(e.__class_name__)
+   }
+}

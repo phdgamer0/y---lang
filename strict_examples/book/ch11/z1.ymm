@@ -1,0 +1,17 @@
+#mode=strict
+define class TimeoutFailure: inherits TimeoutError: {
+   #public:
+      define function __construct__(secs: int) -> object: {
+         super().__construct__("gave up after " + string(secs) + "s", 8001)
+         let self.secs : int = secs
+      }
+      define function __display__() -> str: { return "timeout(" + string(self.secs) + ")" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { throw TimeoutFailure(30) } catch TimeoutError as e do: {
+      println(e)
+      println(e.message)
+   }
+}

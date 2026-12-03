@@ -1,0 +1,11 @@
+#mode=strict
+define function hanoi(n: int, src: str, dst: str, via: str) -> int: {
+   if n === 0: { return 0 }
+   let before : int = hanoi(n - 1, src, via, dst)
+   println("move disk", n, "from", src, "to", dst)
+   return before + 1 + hanoi(n - 1, via, dst, src)
+}
+
+define function main() -> None: {
+   println(hanoi(3, "A", "C", "B"), "moves")
+}

@@ -1,0 +1,12 @@
+#mode=strict
+let mode : str = "fast"
+
+define function describe() -> str: {
+   return mode
+}
+
+define function main() -> None: {
+   println(describe())
+   mode = "slow"
+   println(describe())
+}

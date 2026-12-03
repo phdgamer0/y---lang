@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let flags : int = 0
+   let READ : int = 1
+   let WRITE : int = 2
+   let EXEC : int = 4
+   flags ||= READ
+   flags ||= EXEC
+   println(flags)
+   println((flags && WRITE) !== 0, (flags && EXEC) !== 0)
+   println(flags && WRITE, flags && EXEC)
+   flags ^^= READ
+   println(flags)
+   flags <<= 1
+   flags >>= 2
+   println(flags)
+}

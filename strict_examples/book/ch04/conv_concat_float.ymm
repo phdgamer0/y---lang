@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let x : float = 1.5
+   println(string(x), "x is " + x, f"x is {x}")
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 1  let self.items : list[int] = [1] }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C()
+   let r : int = @c.n
+   r = 50
+   println(c.n)
+   let it : list[int] = @c.items
+   it.append(2)
+   println(c.items)
+}

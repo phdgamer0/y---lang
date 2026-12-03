@@ -1,0 +1,15 @@
+#mode=strict
+define function early() -> int: {
+   try: {
+      return 1
+   } catch ValueError do: { println("handler of early() ran") }
+   return 2
+}
+define function main() -> None: {
+   println(early())
+   try: {
+      let r : int = early()
+      throw KeyError, "after early"
+   } catch ValueError do: { println("WRONG handler") }
+   println("not reached")
+}

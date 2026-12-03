@@ -1,0 +1,24 @@
+#mode=strict
+define class Point: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: {
+         let self.x : int = x
+         let self.y : int = y
+      }
+      define function __display__() -> str: {
+         return "(" + string(self.x) + ", " + string(self.y) + ")"
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let p : Point = Point(3, 4)
+   println(p)
+   println(string(p))
+   println([p, Point(1, 2)])
+   println("p is", p)
+   println(f"p = {p}")
+   println("p: " + string(p))
+   let d : dict[str, Point] = {"a": p}
+   println(d)
+}

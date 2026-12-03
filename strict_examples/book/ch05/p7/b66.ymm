@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a":1}
+   let k : list[str] = d.keys()
+   d["b"] = 2
+   println(k)
+}

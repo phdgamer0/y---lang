@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+    assert 1 === 2, "boom"
+}

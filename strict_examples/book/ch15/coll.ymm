@@ -1,0 +1,8 @@
+#mode=strict
+define function f(a: list[int] = [1, 2], b: tuple[int, int] = (3, 4), c: dict[str, int] = {"k": 5}, d: set[int] = {7, 8}, e: None = None, g: float = 2.5, h: bool = true) -> None: {
+    println(a, b, c, d, e, g, h)
+}
+
+define function main() -> None: {
+    f()
+}

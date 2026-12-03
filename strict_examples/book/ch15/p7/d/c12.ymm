@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let xs : list[int] = [1, 2, 3, 4, 5]
+    let sl : list[int] = xs[1..4]
+    sl[0] = 99
+    println(xs, sl, xs[3...4])
+    xs[1...2] = []
+    println(xs)
+}

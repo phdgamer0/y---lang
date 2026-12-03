@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let big : int = 9223372036854775807
+   println(big + 1)
+   println(big * big)
+   println(-big - 2)
+   println(2 ** 100)
+   println(typeof(big), typeof(big + 1))
+}

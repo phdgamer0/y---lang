@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let data : list[int] = [0, 1, 2, 3, 4]
+    let i : int = 0
+    let after : str = "x"
+    while i < length(data) do: {
+        if data[i] === 2: break
+        println(data[i])
+        i += 1
+    }
+    after = "after"
+    println(i, after)
+}

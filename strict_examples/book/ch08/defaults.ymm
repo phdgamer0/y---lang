@@ -1,0 +1,10 @@
+#mode=strict
+define function greet(name: str, greeting: str = "hello", punctuation: str = ".") -> None: {
+   println(greeting + ", " + name + punctuation)
+}
+
+define function main() -> None: {
+   greet("ana")
+   greet("bo", "good morning")
+   greet("cy", "hi", " :)")
+}

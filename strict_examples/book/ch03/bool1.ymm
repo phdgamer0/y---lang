@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let t : bool = true
+   let f : bool = false
+   println(t, f, None)
+   println(typeof(t), typeof(None))
+   println(true + 1, false + 1)
+   println(t and f, t or f)
+}

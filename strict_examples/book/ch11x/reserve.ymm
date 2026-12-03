@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let v : list[int] = [1, 2, 3]
+   v.reserve(100)
+   v.reserve(100)
+   println("done")
+}

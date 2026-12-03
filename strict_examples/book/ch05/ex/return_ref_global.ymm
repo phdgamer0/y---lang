@@ -1,0 +1,10 @@
+#mode=strict
+let table : list[int] = [1, 2, 3]
+
+define function slot(i: int) -> int: { return @table[i] }
+
+define function main() -> None: {
+   let s : int = slot(1)
+   s = 200
+   println(table, s)
+}

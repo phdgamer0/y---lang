@@ -1,0 +1,2 @@
+#mode=strict
+define function m() -> int: { return 1 }

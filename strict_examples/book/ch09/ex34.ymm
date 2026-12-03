@@ -1,0 +1,22 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #protected:
+   #private:
+}
+define class Q: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : P = P(1)
+   let b : P = P(1)
+   let c : P = P(2)
+   let d : Q = Q(1)
+   println("identity:", a is a, a is b)
+   println("strict:", a === b, a === c, a === d)
+   println("negated:", a !== c, a !== b)
+}

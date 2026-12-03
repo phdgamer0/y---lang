@@ -1,0 +1,25 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__() -> object: { let self.kind : str = "shape" }
+      define function area() -> None: { throw NotImplementedError, "area() must be overridden" }
+      define function report() -> str: { return "area = " + string(self.area()) }
+   #protected:
+   #private:
+}
+define class Sq: inherits Shape: {
+   #public:
+      define function __construct__(s: int) -> object: { super().__construct__()  let self.s : int = s }
+      define function area() -> int: { return self.s * self.s }
+   #protected:
+   #private:
+}
+define class Blob: inherits Shape: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Sq(3).report())
+   try: { println(Blob().report()) } catch NotImplementedError as e do: { println(e.message) }
+}

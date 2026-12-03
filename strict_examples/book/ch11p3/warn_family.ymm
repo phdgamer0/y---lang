@@ -1,0 +1,23 @@
+#mode=strict
+define class StaleCache: inherits Warning: {
+   #public:
+   #private:
+   #protected:
+}
+define function refresh() -> str: {
+   throw StaleCache("cache is older than an hour", 17)
+   return "refreshed"
+}
+define function main() -> None: {
+   try: {
+      println(refresh())
+   } catch Warning as w do: {
+      println(w.__class_name__, w.code, w.message)
+   }
+   println(refresh())
+   try: {
+      throw DeprecationWarning, "seen as an Error"
+   } catch Error as e do: {
+      println(e is Warning, e is Error)
+   }
+}

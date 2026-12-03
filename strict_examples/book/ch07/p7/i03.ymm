@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+println(5, 1 if true else 2)
+}

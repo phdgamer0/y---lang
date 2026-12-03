@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+for i in range(9007199254740990, 9007199254740994) do: println(i)
+}

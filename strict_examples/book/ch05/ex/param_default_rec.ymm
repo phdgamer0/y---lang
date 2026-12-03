@@ -1,0 +1,20 @@
+#mode=strict
+define function add(@x: int, y: int = 5) -> None: { x = x + y }
+
+define function total(@n: int, k: int) -> int: {
+   if k === 0: return n
+   n = n + k
+   return total(@n, k - 1)
+}
+
+define function main() -> None: {
+   let a : int = 1
+   add(@a)
+   println(a)
+   add(@a, 10)
+   println(a)
+
+   let n : int = 0
+   println(total(@n, 10))
+   println(n)
+}

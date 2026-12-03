@@ -1,0 +1,6 @@
+#mode=strict
+let g : int = 5
+define function main() -> None: {
+   let l : int = 1
+   println(g + l)
+}

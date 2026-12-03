@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let inner : list[int] = [1, 2]
+   let outer : list[list[int] | int] = [inner, 3]
+   let shallow : list[list[int] | int] = outer
+   let deep : list[list[int] | int] = $outer
+
+   inner.append(99)
+
+   println("inner  ", inner)
+   println("outer  ", outer)
+   println("shallow", shallow)
+   println("deep   ", deep)
+}

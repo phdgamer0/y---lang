@@ -1,0 +1,21 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n : int = 0
+      }
+      define function __destruct__() -> None: {
+         println(1 / self.n)
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: {
+      let _r : Res = Res()
+      println("working")
+   } catch Warning as _w do: {
+      println("caught a warning")
+   }
+   println("done")
+}

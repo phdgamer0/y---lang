@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "banana"
+   println(s[0], s[-1], s[1:4], s[:3], s[3:], s[::2], s[::-1])
+   try: { println(s[10]) } catch IndexError as e do: { println(e.message) }
+   for c in "abc" do: { println(c) }
+}

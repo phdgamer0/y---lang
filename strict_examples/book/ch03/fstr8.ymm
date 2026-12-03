@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 42
+   let m : int = -42
+   println(f"[{n:+}] [{m:+}] [{n: }] [{m: }] [{n:-}]")
+   println(f"[{n:+8}] [{n:=+8}] [{m:08}] [{m:*=8}] [{m:*>8}]")
+   println(f"[{n:+08d}] [{m:<+8}] [{0:+}]")
+}

@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [3,1,2]
+   let r : int = @l[0]
+   l.sort()
+   println(r)
+   let d : dict[str, list[int]] = {"a":[1]}
+   for k, @v in d do: { v.append(2) }
+   println(d)
+   let t : tuple[list[int], list[int]] = ([1],[2])
+   let c : tuple[list[int], list[int]] = $t
+   c[0].append(5)
+   println(t, c)
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let x:list[float]=[1.5]
+let r: float =@x[0]
+r=2
+println(x,typeof(x[0]))
+}

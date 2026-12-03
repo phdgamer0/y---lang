@@ -1,0 +1,26 @@
+#mode=strict
+define class Num: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __plus__(o: Num) -> Num: { return Num(self.v + o.v) }
+      define function __display__() -> str: { return "Num(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define class Big: inherits Num: {
+   #public:
+      define function __display__() -> str: { return "Big(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Num = Num(1)
+   let b : Num = Num(2)
+   println(a + b)
+   println(a.__plus__(b))
+   println(a.__display__())
+   let c : Big = Big(10)
+   println(c + a)
+   println(a + c)
+   println(c)
+}

@@ -1,0 +1,15 @@
+#mode=strict
+define class Util: {
+   #public:
+      let PI : int = 3
+      define function area(r: int) -> int: { return obj.PI * r * r }
+      define function twice(x: int) -> int: { return x * 2 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Util.area(2))
+   println(Util.twice(21))
+   let u : Util = Util()
+   println(u.area(3))
+}

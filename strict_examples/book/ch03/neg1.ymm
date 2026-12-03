@@ -1,0 +1,20 @@
+#mode=strict
+define class V: {
+   #public:
+      define function __construct__(x: int) -> object: {
+         let self.x : int = x
+      }
+      define function __negative__() -> V: {
+         return V(-self.x)
+      }
+      define function __display__() -> str: {
+         return f"V({self.x})"
+      }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let v : V = V(3)
+   println(-v, - -v)
+}

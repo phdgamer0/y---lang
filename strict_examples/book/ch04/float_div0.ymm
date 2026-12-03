@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let zero : int = 0
+   try: { println(1.0 / zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println(5 % zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   try: { println(5 // zero) } catch DivisionByZeroError as e do: { println(e.message) }
+   println(1 / zero)
+}

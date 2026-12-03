@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [3,1,2]
+for x in xs do: { xs.sort()
+ println(x) }
+}

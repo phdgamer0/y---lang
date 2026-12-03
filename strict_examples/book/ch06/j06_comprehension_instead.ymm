@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let limit : int = 3
+   let nums : list[int] = [1, 2, 3, 4, 5]
+   println([x for x in nums if x > limit])
+}

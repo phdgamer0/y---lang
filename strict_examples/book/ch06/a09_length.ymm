@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(length([1, 2, 3]), length((1, 2)), length({1, 2}), length({"a": 1}), length(<4, 5>))
+   println(length(0...5), length(0..5), length(0...10..2), length(range(5, 1, -1)))
+   println(length("hello"), length(""))
+}

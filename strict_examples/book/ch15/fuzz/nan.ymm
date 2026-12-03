@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    let nan := 0.0 / 0.0
+    println(nan, 1 <= nan, 1 < nan, 1 > nan, 1 >= nan, nan === nan)
+}

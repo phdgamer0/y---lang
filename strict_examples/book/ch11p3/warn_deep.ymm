@@ -1,0 +1,8 @@
+#mode=strict
+define function legacy() -> int: {
+   throw DeprecationWarning, "legacy() will be removed"
+   return 42
+}
+define function main() -> None: {
+   println(legacy())
+}

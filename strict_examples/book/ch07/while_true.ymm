@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 1
+    while true do: {
+        n = n * 2
+        if n > 1000: break
+    }
+    println("first power of two above 1000:", n)
+}

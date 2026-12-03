@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   println(early(3))
+   define function f(n: int) -> int: {
+      if n <= 0: { return 0 }
+      return 1 + f(n - 1)
+   }
+   println(f(3))
+}
+
+define function early(x: int) -> int: { return x + 100 }

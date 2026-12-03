@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let fl: list[float] = [1.5, 2.5]
+   fl.append(3)
+   println(fl, typeof(fl[2]))
+   let single: float = 1
+   println(single, typeof(single))
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[1,2,3]
+for v in l do: { v=0 }
+println(l)
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let x : float = 1.0 / 3.0
+   println(string(x), string(100.0), string(1000000.0 * 3))
+   println(f"{x:.2f} {x:8.3f} {100.0:.1f} {0.256:.1%}")
+}

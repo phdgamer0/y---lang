@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    for i in 0..3 do: { println(i) }
+    println([i for i in 0...3], [i for i in range(0, 3)])
+}

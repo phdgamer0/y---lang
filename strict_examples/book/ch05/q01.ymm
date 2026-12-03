@@ -1,0 +1,11 @@
+#mode=strict
+let counter : int = 0
+define function bump(@n: int) -> None: { n = n + 1 }
+define function main() -> None: {
+   bump(@counter)
+   bump(@counter)
+   println(counter)
+   let r : int = @counter
+   r = 40
+   println(counter)
+}

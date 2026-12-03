@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let name := input("Name? ")
+   println("Hi,", name)
+}

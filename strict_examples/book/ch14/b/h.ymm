@@ -1,0 +1,11 @@
+#mode=strict
+define function f(b: int) -> str: {
+    if b == 1: return "one"
+    return "other"
+}
+define function main() -> None: {
+    println(f(6), f(1), f(2), f(0))
+    println(6 == 1, 6 == 2)
+    let x : int = 6
+    println(x == 1)
+}

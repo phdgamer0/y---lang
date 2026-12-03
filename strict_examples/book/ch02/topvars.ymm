@@ -1,0 +1,8 @@
+#mode=strict
+let greeting : str = "hi"
+let const LIMIT : int = 3
+let items : list[int] = [1, 2, 3]
+
+define function main() -> None: {
+   println(greeting, LIMIT, items)
+}

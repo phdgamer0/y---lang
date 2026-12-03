@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let x : float = 1.5
+   println(x === 1.0)
+   println(x === 2.5)
+   println(2.5 !== x)
+   println(abs(x - 2.5) < 0.000001)
+}

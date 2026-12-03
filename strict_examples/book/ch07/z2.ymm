@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let count : int = 0
+    for i in range(3) do: count += 1
+    println(count)
+}

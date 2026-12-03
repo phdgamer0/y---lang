@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   println(not 1 + 1)
+}

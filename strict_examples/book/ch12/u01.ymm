@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let unused : int = 1
+   let _quiet : int = 2
+   let used : int = 3
+   println(used)
+}

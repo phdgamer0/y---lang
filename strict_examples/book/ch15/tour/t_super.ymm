@@ -1,0 +1,30 @@
+#mode=strict
+define class Base: {
+    #public:
+        define function __construct__(n: int) -> object: {
+            let self.n : int = n
+        }
+        define function show() -> int: {
+            return self.n
+        }
+    #private:
+    #protected:
+}
+
+define class Kid: inherits Base: {
+    #public:
+        let KIND : str = "kid"
+        define function __construct__(n: int) -> object: {
+            super().__construct__(n + 1)
+        }
+    #private:
+        define function secret() -> int: {
+            return 1
+        }
+    #protected:
+}
+
+define function main() -> None: {
+    let k : Kid = Kid(1)
+    println(k.show(), Kid.KIND)
+}

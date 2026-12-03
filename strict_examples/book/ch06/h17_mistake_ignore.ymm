@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let name : str = "ada"
+   name.capitalize(false)
+   println(name)
+}

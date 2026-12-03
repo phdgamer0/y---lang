@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let d: dict[int, int] ={}
+for i in range(100000) do: { d[i]=i }
+let r: int =@d[500]
+r=-5
+println(d[500],length(d))
+}

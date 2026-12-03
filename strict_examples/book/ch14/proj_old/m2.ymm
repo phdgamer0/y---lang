@@ -1,0 +1,10 @@
+#mode=strict
+define function check(line: str) -> None: {
+    if length(line) === 0: return
+    println("checking", line)
+}
+
+define function main() -> None: {
+    check("")
+    check("x")
+}

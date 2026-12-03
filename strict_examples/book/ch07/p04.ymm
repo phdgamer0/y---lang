@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let calls : int = 0
+    let items : list[int] = [1, 2, 3]
+    while calls < length(items) do: {
+        calls += 1
+    }
+    println(calls)
+    let data : list[int] = [3, 1, 2]
+    while length(data) > 0 do: {
+        println(data.pop())
+    }
+}

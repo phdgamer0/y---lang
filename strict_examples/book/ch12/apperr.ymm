@@ -1,0 +1,10 @@
+#mode=strict
+define class AppError: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define function boom() -> None: {
+   throw AppError("from the module", 7)
+}
+define function helper() -> int: { return 5 }

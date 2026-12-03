@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [3, 1, 2]
+   let t : tuple[int, int] = (1, 2)
+   let s : set[int] = {1, 2}
+   let d : dict[str, int] = {"a": 1}
+   let v := <1, 2, 3>
+   let r := 0...5
+   println(l, t, s, d, v, r)
+   println(typeof(l), typeof(t), typeof(s), typeof(d), typeof(v), typeof(r), typeof("x"))
+}

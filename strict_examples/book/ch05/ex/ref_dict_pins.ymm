@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"count": 2}
+   let r : int = @d["count"]
+   d = {"count": 50}
+   println(r, d)
+
+   try: { let z := @d["missing"] println(z) } catch KeyError as e do: { println(e.message) }
+}

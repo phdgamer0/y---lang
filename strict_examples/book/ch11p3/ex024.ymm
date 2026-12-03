@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 5
+   try: {
+      println("one")
+      if n > 3: { throw ValueError, "boom" }
+      println("two")
+   } catch ValueError as e do: {
+      println("handler:", e.message)
+   } finally do: {
+      println("finally")
+   }
+   println("after the whole statement")
+}

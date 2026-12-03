@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 7
+   println("odd" if n % 2 === 1 else "even")
+   let label : str = "big" if n > 5 else "small"
+   println(label)
+   println(1 if 0 else 2, 1 if [0] else 2, "y" if "" else "n")
+   println((10 if n > 5 else 20) + 1)
+   println(10 if n > 5 else 20 + 1)
+}

@@ -1,0 +1,32 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__(start: int) -> object: {
+         let self.n : int = start
+      }
+      define function __call__() -> int: {
+         self.n += 1
+         return self.n
+      }
+   #private:
+   #protected:
+}
+
+define class Adder: {
+   #public:
+      define function __construct__(amount: int) -> object: {
+         let self.amount : int = amount
+      }
+      define function __call__(x: int) -> int: {
+         return x + self.amount
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let c : Counter = Counter(10)
+   println(c(), c(), c())
+   let add5 : Adder = Adder(5)
+   println(add5(10), add5(20))
+}

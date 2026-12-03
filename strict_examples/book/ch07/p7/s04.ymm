@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [i for i in 0..100000]
+let s : int = 0
+for x in xs do: { skip 1
+ s += x }
+println(s)
+}

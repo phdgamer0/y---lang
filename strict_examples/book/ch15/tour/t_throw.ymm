@@ -1,0 +1,25 @@
+#mode=strict
+define class MyError: inherits Error: {
+    #public:
+    #private:
+    #protected:
+}
+
+define function risky(n: int) -> int: {
+    if n > 1: {
+        throw MyError("too big", 7)
+    }
+    return n
+}
+
+define function main() -> None: {
+    try: {
+        println(risky(1))
+        println(risky(2))
+    } catch MyError as e do: {
+        println(e.message, e.code)
+    } finally do: {
+        println("cleanup")
+    }
+    assert 1 < 2, "never fails"
+}

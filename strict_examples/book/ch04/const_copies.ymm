@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let const original : list[int] = [1, 2, 3]
+   let copy : list[int] = original
+   copy.append(4)
+   println(original, copy)
+   let deep : list[int] = $original
+   deep[0] = 100
+   println(original, deep)
+   let ref : list[int] = @original
+   try: { ref.append(5) } catch ConstError as e do: { println("through a reference:", e.message) }
+   let first : int = original[0]
+   first = 50
+   println(first, original)
+}

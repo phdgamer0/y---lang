@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int] = {"a": 1, "b": 2}
+    for k, @v in d do: {
+        v = v * 10
+    }
+    println(d)
+}

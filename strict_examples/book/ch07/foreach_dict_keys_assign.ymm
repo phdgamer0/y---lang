@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int] = {"a": 1, "b": 2}
+    for k in d.keys() do: d[k] = d[k] * 10
+    println(d)
+}

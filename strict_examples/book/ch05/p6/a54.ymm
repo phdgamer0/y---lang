@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let x: bigint =2**100
+let r: bigint =@x
+r+=1
+println(x)
+}

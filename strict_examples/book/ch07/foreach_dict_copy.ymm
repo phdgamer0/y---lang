@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let stock : dict[str, int] = {"apple": 3, "pear": 0, "plum": 7}
+    for k, v in stock do: v = 0
+    println(stock)
+    for k, @const v in stock do: println(k, v)
+}

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+if 1 < 2 < 3: println("a")
+if 3 > 2 > 1: println("b") else: println("c")
+}

@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let pi : float = 3.14159265
+   let width : int = 10
+   let digits : int = 3
+   println(f"[{pi:{width}.{digits}f}]")
+   println(f"[{pi:<{width}.2f}]")
+   println(f"[{"ab":*^{width}}]")
+   for w in 4..8 do: {
+      println(f"{w:{w}}|")
+   }
+   let fill : str = "-"
+   println(f"{42:{fill}>8}")
+}

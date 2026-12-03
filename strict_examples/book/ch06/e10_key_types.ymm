@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[int | bool | str | tuple[int, int] | float, str] = {1: "int", true: "bool", "s": "string", (1, 2): "tuple", 2.5: "float"}
+   println(d[1], d[true], d["s"], d[(1, 2)], d[2.5])
+   println(length(d))
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function outer() -> int: {
+   define function helper(x: int) -> int: { return x * 10 }
+   return helper(4)
+}
+
+define function main() -> None: {
+   println(outer())
+   println(helper(1))
+}

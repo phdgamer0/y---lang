@@ -1,0 +1,19 @@
+#mode=strict
+define function greet() -> str: {
+   return "hello"
+}
+
+define function shout() -> str: {
+   return "HELLO"
+}
+
+define function show() -> None: {
+   println(greet())
+}
+
+define function main() -> None: {
+   greet = shout
+   println(greet)
+   show()
+   println(greet())
+}

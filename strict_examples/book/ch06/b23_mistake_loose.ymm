@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2, 3]
+   let b : list[int] = [9, 9]
+   if a == b: { println("equal?") }
+   if a === b: { println("really equal") } else: { println("different") }
+}

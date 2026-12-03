@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let const cl : list[int] = [1, 2, 3]
+   let m : list[int] = list(cl)
+   m.append(4)
+   println(cl, m)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2,3]
+   for @x in l do: { x *= 2 }
+   println(l)
+   for @x in l do: { l.append(1)
+   break }
+   println(l)
+}

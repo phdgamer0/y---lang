@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let keep : list[list[int | list[int]]] = []
+   for i in 0..200000 do: {
+      let tmp : list[int | list[int]] = [i, [i, i]]
+      if i % 50000 === 0: keep.append(tmp)
+   }
+   println(length(keep), keep)
+}

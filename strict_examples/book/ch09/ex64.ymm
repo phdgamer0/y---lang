@@ -1,0 +1,16 @@
+#mode=strict
+define class A: {
+   #public:
+      define function __construct__(x: int) -> object: {
+         let self.x : int = x
+         return 5
+      }
+      define function show() -> None: { println("x is", self.x) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : A = A(3)
+   a.show()
+   println(typeof(a))
+}

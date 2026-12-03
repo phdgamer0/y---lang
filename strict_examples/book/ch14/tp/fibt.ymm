@@ -1,0 +1,14 @@
+#mode=strict
+define function fib(n: int()) -> int(): {
+    if n < 2: return n
+    return fib(n - 1) + fib(n - 2)
+}
+
+define function main() -> None: {
+    let total := 0
+    for i in 0...20 do: {
+        total += fib(i)
+    }
+    println("sum of fib(0..20) =", total)
+    println(fib(32))
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let stock : dict[str, int] = {"pear": 4, "apple": 7, "fig": 2}
+   let ks : list[str] = stock.keys()
+   ks.sort()
+   for k in ks do: { println(k, stock[k]) }
+}

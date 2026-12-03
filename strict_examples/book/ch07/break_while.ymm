@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 0
+    while true do: {
+        i += 1
+        if i * i > 50: break
+    }
+    println("first i with i squared above 50:", i)
+}

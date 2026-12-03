@@ -1,0 +1,11 @@
+#mode=strict
+define function box(width: int, height: int, depth: int = 1) -> int: {
+   return width * height * depth
+}
+
+define function main() -> None: {
+   println(box(2, 3))
+   println(box(height = 3, width = 2))
+   println(box(2, 3, depth = 4))
+   println(box(2, depth = 4, height = 3))
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function fib(n: int) -> int: { if n < 2: return n
+ return fib(n-1) + fib(n-2) }
+define function main() -> None: {
+    println(fib(18))
+    let m : dict[int, int] = {}
+    for i in 0..1000 do: { m[i] = i * i }
+    println(length(m), sum(m.values()))
+    println(1.5e300 * 1e10, -0.0, 7.5 // 2)
+}

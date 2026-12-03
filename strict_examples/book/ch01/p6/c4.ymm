@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let i : int = 0 while i < 1000000 do: { i += 1 } println(i) }

@@ -1,0 +1,11 @@
+#mode=strict
+define function inner() -> None: { throw ValueError, "inner" }
+define function middle() -> None: {
+   inner()
+   println("middle: not reached")
+}
+define function main() -> None: {
+   try: { middle() } catch ValueError do: { println("caught two frames up") }
+   try: { middle() } catch TypeError then do: { println("wrong") } catch ValueError do: { println("second catch") }
+   println("end")
+}

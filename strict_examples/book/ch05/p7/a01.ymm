@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   for c in s do: { println(c) }
+   try: { for @c in range(3) do: { println(c) } } catch TypeError as e do: { println("range", e.message) }
+   try: { for @c in {1,2} do: { println(c) } } catch TypeError as e do: { println("set", e.message) }
+}

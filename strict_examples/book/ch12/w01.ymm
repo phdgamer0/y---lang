@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println("before")
+   throw Warning, "careful"
+   println("after")
+}

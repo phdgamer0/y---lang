@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : str = "a"  s.append("x")  println(s) }

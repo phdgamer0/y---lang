@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2, 3] do: {
+      if v == 2: continue
+      println("v", v)
+   }
+   println("---")
+   for v in [1, 2, 3] do: {
+      if v == 2: {
+         continue
+      }
+      println("w", v)
+   }
+   println("---")
+   for v in [1, 2, 3] do: {
+      if v == 2: { println("two") }
+      println("x", v)
+   }
+}

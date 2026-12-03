@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 3
+   println(-x ** 2, (-x) ** 2, not x ** 2, !!x ** 2)
+   println(2 ** 3 * 2, 2 * 3 ** 2, 10 - 2 ** 2 * 2, 2 * 3 ** 2 ** 2)
+   println(8 // 2 ** 2, 7 % 2 ** 2, 6 / 2 ** 2, 2 ** -1, -2 ** -2)
+   println(-2 ** 2 ** 2, (-2) ** 2 ** 2, 2 ** 3 ** 2, (2 ** 3) ** 2)
+}

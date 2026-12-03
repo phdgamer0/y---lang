@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+println(1 if true else 2)
+let t : tuple[int, int] = (1 if true else 2, 3)
+println(t)
+println(f(1 if false else 5))
+println([1 if true else 2, 3])
+}
+define function f(x: int) -> int: { return x }

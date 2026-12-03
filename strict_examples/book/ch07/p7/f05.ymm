@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1 if x % 2 === 0 else -1 for x in 0..6]
+println(xs)
+}

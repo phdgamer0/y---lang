@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    println(7 // 2, -7 // 2, 7 % -3, 2 ** -1, 10 / 4)
+    println(0.1 + 0.2, 1e21, 123456789012345678)
+    println(int("42") + 1, float("2.5"), string(7) + "x")
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class Money: {
+   #public:
+      define function __construct__(cents: int) -> object: { let protected self.cents : int = cents }
+      define function plus(other: Money) -> Money: { return Money(self.cents + other.cents) }
+      define function bigger_than(other: Money) -> bool: { return self.cents > other.cents }
+      define function text() -> str: { return f"{self.cents // 100}.{self.cents % 100}" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Money = Money(250)
+   let b : Money = Money(199)
+   println(a.plus(b).text())
+   println(a.bigger_than(b), b.bigger_than(a))
+}

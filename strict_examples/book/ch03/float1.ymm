@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println(3.14, 2.0, 0.5, 100.25)
+   println(5., 007.5)
+   println(typeof(3.14), typeof(2.0), typeof(5.))
+   println(1.5f, 3f, 2F, 0.25f)
+   println(typeof(3f), typeof(3))
+}

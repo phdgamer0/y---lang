@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println(42, 007, 1000000)
+   println(0xFF, 0xff, 0XfF, 0x10)
+   println(0b1010, 0B11, 0b11111111)
+   println(0o17, 0O7, 0o777, 0o10)
+   println(0xFF + 1, 0b101 * 2, 0o17 + 0x1)
+   println(typeof(42), typeof(0xFF), typeof(0b1), typeof(0o7))
+}

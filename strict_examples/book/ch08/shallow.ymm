@@ -1,0 +1,26 @@
+#mode=strict
+define function add_one(n: int) -> int: {
+   n += 1
+   return n
+}
+
+define function push(items: list[int]) -> None: {
+   items.append(99)
+}
+
+define function touch_inner(rows: list[list[int]]) -> None: {
+   rows[0].append(99)
+}
+
+define function main() -> None: {
+   let n : int = 5
+   println(add_one(n), n)
+
+   let a : list[int] = [1, 2]
+   push(a)
+   println(a)
+
+   let grid : list[list[int]] = [[1], [2]]
+   touch_inner(grid)
+   println(grid)
+}

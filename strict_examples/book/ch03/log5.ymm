@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   println(true or false and false)
+   println((true or false) and false)
+   println(true xor true and false)
+   println(true xor (true and false))
+   println(false and true xor true)
+   println(true or true xor true)
+   println(not false and false)
+   println(not (false and false))
+   println(1 + 1 === 2 and 2 + 2 === 4 or false)
+}

@@ -1,0 +1,25 @@
+#mode=strict
+define class Level: inherits Enum: {
+   #public:
+      let LOW : int = 10
+      let MID
+      let HIGH
+      let CRITICAL : int = 100
+      let AFTER
+   #private:
+   #protected:
+}
+define class Mode: inherits Enum: {
+   #public:
+      let READ : str = "r"
+      let WRITE : str = "w"
+      let APPEND
+      let PI : float = 3.14
+      let NEXT
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(Level.items())
+   println(Mode.items())
+}

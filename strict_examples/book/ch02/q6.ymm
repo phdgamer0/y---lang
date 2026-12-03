@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let big := 9223372036854775807
+   big += 1
+   println(big)
+}

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2,3]  let r : int = @l[0]  l.clear()  println(r)  l.append(4)  println(r) }

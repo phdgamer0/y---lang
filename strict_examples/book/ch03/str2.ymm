@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println("tab:\tend")
+   println("two\nlines")
+   println("back\\slash")
+   println("quote \" and apostrophe \'")
+   println(length("a\nb"), length("a\\nb"))
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let big : int = 9223372036854775807
+   let small : int = -9223372036854775807
+   println(big + 1)
+   println(small - 2)
+   println(big * 3)
+   println(2 ** 62, 2 ** 63, 2 ** 64)
+   println(3 ** 39, 3 ** 40, 3 ** 41)
+   println(99999999999 * 99999999999)
+   println(100 ** 20)
+}

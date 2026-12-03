@@ -1,0 +1,18 @@
+#mode=strict
+define function area(w: int(), h: int()) -> int(): {
+   return w * h
+}
+
+define function perimeter(w: int, h: int) -> int: {
+   return 2 * (w + h)
+}
+
+define function scale(x: float(), factor: float()) -> float: {
+   return x * factor
+}
+
+define function main() -> None: {
+   println(area(3, 4), perimeter(3, 4))
+   println(scale(5, 2))
+   println(scale(1.5, 2.0))
+}

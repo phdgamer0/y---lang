@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(f"{10**30:,}", f"{2**64:x}", f"{-2**64:b}"[:10]) }

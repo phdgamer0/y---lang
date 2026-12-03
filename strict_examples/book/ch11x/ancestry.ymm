@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   try: { throw IndexError, "a" } catch LookupError as e do: { println("LookupError caught", e) }
+   try: { throw IndexError, "b" } catch RuntimeError as e do: { println("RuntimeError caught", e) }
+   try: { throw IndexError, "c" } catch Error as e do: { println("Error caught", e) }
+   try: { throw IndexError, "d" } catch KeyError, ValueError, IndexError as e do: { println("list caught", e) }
+}

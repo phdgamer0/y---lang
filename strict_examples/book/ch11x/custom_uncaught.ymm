@@ -1,0 +1,14 @@
+#mode=strict
+define class ParserFailure: inherits ParseError: {
+   #public:
+   #private:
+   #protected:
+}
+define function parse(text: str) -> str: {
+   if text === "": { throw ParserFailure("empty input", 3001) }
+   return text
+}
+define function main() -> None: {
+   println(parse("ok"))
+   println(parse(""))
+}

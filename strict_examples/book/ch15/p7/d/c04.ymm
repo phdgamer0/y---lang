@@ -1,0 +1,8 @@
+#mode=strict
+define function f(a: int, b: int = 2, c: int = 3) -> int: { return a + b + c }
+define function main() -> None: {
+    println(f(1), f(1, 5), f(1, c = 0))
+    let d : dict[str, list[int] | tuple[int, int]] = {"k": [1, 2], "z": (3, 4)}
+    for k, v in d do: { println(k, v) }
+    println([x * x for x in 0..6 if x % 2 == 0])
+}

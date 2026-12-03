@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println("a,b,c".split(","), "a b c".split(), "a--b".split("--"))
+   println("a,b,,c".split(","))
+   println("a  b".split(), "a  b".split(" "), " a b ".split())
+   println("abc".split(""), "".split(","))
+   println("the quick brown fox".split(), length("the quick brown fox".split()))
+}

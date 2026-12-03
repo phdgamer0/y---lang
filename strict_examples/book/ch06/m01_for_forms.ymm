@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let names : list[str] = ["a", "b", "c"]
+   let nums : list[int] = [1, 2, 3, 4]
+   for n, x in names, nums do: { println(n, x) }
+   for k, v in {"x": 1} do: { println(k, v) }
+   for i, x in enumerate(names) do: { println(i, x) }
+   for a, b in [(1, 2), (3, 4)] do: { println(a + b) }
+   for ch in "hi" do: { println(ch) }
+}

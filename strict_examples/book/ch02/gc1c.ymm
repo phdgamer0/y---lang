@@ -1,0 +1,16 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__() -> object: {
+         let self.other : Node | None = None
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for i in 0..100000 do: {
+      let a : Node = Node()
+      a.other = a
+   }
+   println("done")
+}

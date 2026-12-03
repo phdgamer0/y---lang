@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   if true: { println("t") } elif false: { println("f") }
+   if 0: { println("zero") }
+   if 1: { println("one") }
+   while false do: { println("never") }
+   while true do: { break }
+   while 1 do: { break }
+   let x : int = 1 if true else 2
+   do: { println("once") } while false
+   println(x)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2, "c": 3}
+   delete d["a"]
+   println(d, length(d))
+   try: { delete d["zz"] } catch KeyError as e do: { println(e.message) }
+   let xs : list[int] = [1, 2, 3]
+   try: { delete xs[10] } catch IndexError as e do: { println(e.message) }
+}

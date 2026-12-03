@@ -1,0 +1,23 @@
+#mode=strict
+define function push(@lst: list[int], v: int) -> None: { lst.append(v) }
+define function clear_to(@lst: list[int], v: int) -> None: {
+   lst = [v]
+   println(lst)
+}
+define function plain_clear_to(lst: list[int], v: int) -> None: {
+   lst = [v]
+   println(lst)
+}
+
+define function main() -> None: {
+   let l : list[int] = []
+   push(@l, 1)
+   push(@l, 2)
+   println(l)
+
+   plain_clear_to(l, 9)
+   println(l)
+
+   clear_to(@l, 9)
+   println(l)
+}

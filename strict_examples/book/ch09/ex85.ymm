@@ -1,0 +1,33 @@
+#mode=strict
+define class Base: {
+   #public:
+      let self.base_tag : str = "b"
+      define function __construct__() -> object: {
+         println("Base constructor sees", self.base_tag)
+         let self.made : bool = true
+      }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      let self.kid_tag : str = "k"
+   #protected:
+   #private:
+}
+define class Kid2: inherits Base: {
+   #public:
+      let self.kid2_tag : str = "k2"
+      define function __construct__() -> object: {
+         println("Kid2 constructor start", self.kid2_tag)
+         super().__construct__()
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let k : Kid = Kid()
+   println(k.made, k.base_tag, k.kid_tag)
+   let k2 : Kid2 = Kid2()
+   println(k2.made, k2.base_tag, k2.kid2_tag)
+}

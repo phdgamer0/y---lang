@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    if true: println("always")
+    let n : int = 3
+    if n === n: println("same")
+    while false do: println("never")
+    for i in range(2) do: {
+        break
+        println("unreachable")
+    }
+}

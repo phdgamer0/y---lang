@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3, 4]
+   l[0] = 0
+   l[-1] = 99
+   println(l)
+   try: { l[10] = 1 } catch IndexError as e do: { println(e.message) }
+   l += [5]
+   println(l)
+}

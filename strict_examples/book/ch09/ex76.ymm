@@ -1,0 +1,19 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function greet(greeting: str = "hello") -> str: { return f"{greeting}, {self.name}" }
+   #protected:
+   #private:
+}
+define class Polite: inherits Base: {
+   #public:
+      define function greet(greeting: str = "good day") -> str: { return super().greet(greeting) + ", pleased to meet you" }
+   #protected:
+   #private:
+}
+define function welcome(person: Base) -> str: { return person.greet() }
+define function main() -> None: {
+   println(welcome(Base("ann")))
+   println(welcome(Polite("bob")))
+}

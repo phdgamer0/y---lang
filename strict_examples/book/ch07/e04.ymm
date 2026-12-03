@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    for let i := 5 if i > 0 do: {
+        println(i)
+        i -= 2
+    }
+    let a : int = 0
+    let b : int = 0
+    for a = 1, b = 2 if a < 3 then a++ do: println(a, b)
+}

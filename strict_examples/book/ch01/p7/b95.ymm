@@ -1,0 +1,3 @@
+#mode=strict
+define function main() -> None: {
+ try: { throw ValueError("a") } catch ValueError as e do: { throw TypeError("b") } }

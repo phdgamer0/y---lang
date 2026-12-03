@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let words : list[str] = ["a", "b", "c", "d", "e", "f"]
+    for w in words do: {
+        if w === "b": {
+            skip 1
+            continue
+        }
+        println(w)
+    }
+}

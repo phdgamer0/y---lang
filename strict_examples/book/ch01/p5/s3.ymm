@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let _a : int = 1 let _b : int = 2 let _c : int = 3 }

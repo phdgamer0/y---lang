@@ -1,0 +1,20 @@
+#mode=strict
+import Time
+
+define function slow_sum(n: int) -> int: {
+   let total : int = 0
+   for i in 0..n do: total += i
+   return total
+}
+
+define function main() -> None: {
+   let start : float = Time.Clock()
+   let r : int = slow_sum(100000)
+   let elapsed : float = Time.Clock() - start
+   println(r)
+   println(elapsed >= 0.0)
+   let before : float = Time.Now()
+   Time.Sleep(200)
+   let gap : float = Time.Now() - before
+   println(gap >= 0.19, gap < 1.0)
+}

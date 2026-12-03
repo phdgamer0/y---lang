@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let s : str = ""
+    for i in 0..2000 do: { s += "ab" }
+    println(length(s), s[3999])
+}

@@ -1,0 +1,67 @@
+#mode=strict
+~ A small batch processor: parse "name:amount" lines, apply them to a ledger,
+~ and report every failure at the end instead of stopping at the first one.
+
+define class LedgerError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, code: int) -> object: {
+         super().__construct__(msg, code)
+      }
+   #private:
+   #protected:
+}
+define class BadLine: inherits LedgerError: {
+   #public:
+      define function __construct__(line: str, why: str) -> object: {
+         super().__construct__("bad line '" + line + "': " + why, 9001)
+         let self.line_text : str = line
+      }
+   #private:
+   #protected:
+}
+define class Overdrawn: inherits LedgerError: {
+   #public:
+      define function __construct__(name: str, short: int) -> object: {
+         super().__construct__(name + " would be overdrawn by " + string(short), 9002)
+         let self.short : int = short
+      }
+   #private:
+   #protected:
+}
+
+define function parseLine(line: str) -> tuple[str, int]: {
+   let parts : list[str] = line.split(":")
+   if length(parts) !== 2: { throw BadLine(line, "expected name:amount") }
+   try: {
+      return (parts[0], int(parts[1]))
+   } catch ValueError do: {
+      throw BadLine(line, "amount is not a number")
+   }
+}
+
+define function apply(current: int, name: str, amount: int) -> int: {
+   if current + amount < 0: { throw Overdrawn(name, -(current + amount)) }
+   return current + amount
+}
+
+define function main() -> None: {
+   let lines : list[str] = ["ann:100", "bob:50", "ann:-30", "bob:-80", "carol", "dave:x", "ann:-70"]
+   let ledger : dict[str, int] = {}
+   let failures : list[LedgerError] = []
+   for line in lines do: {
+      try: {
+         let entry : tuple[str, int] = parseLine(line)
+         let name : str = entry[0]
+         let current : int = 0
+         if name is in ledger: { current = ledger[name] }
+         ledger[name] = apply(current, name, entry[1])
+      } catch LedgerError as e do: {
+         failures.append(e)
+      }
+   }
+   println("balances:", ledger)
+   println(length(failures), "failures")
+   for f in failures do: {
+      println(" ", f.code, f.message)
+   }
+}

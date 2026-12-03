@@ -1,0 +1,41 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __display__() -> str: { return "Shape " + self.name }
+      define function __less__(o: Shape) -> bool: { return self.area() < o.area() }
+      define function area() -> int: { return 0 }
+   #private:
+   #protected:
+}
+define class Square: inherits Shape: {
+   #public:
+      define function __construct__(s: int) -> object: {
+         super().__construct__("square")
+         let self.s : int = s
+      }
+      define function __display__() -> str: { return super().__display__() + " side " + string(self.s) }
+      define function area() -> int: { return self.s * self.s }
+   #private:
+   #protected:
+}
+define class Circle: inherits Shape: {
+   #public:
+      define function __construct__(r: int) -> object: {
+         super().__construct__("circle")
+         let self.r : int = r
+      }
+      define function area() -> int: { return 3 * self.r * self.r }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Square = Square(2)
+   let b : Circle = Circle(1)
+   println(a)
+   println(b)
+   println(a < b, b < a, a > b)
+   let l : list[Square | Circle] = [Square(3), Circle(1), Square(1)]
+   l.sort()
+   println(l)
+}

@@ -1,0 +1,28 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 300
+    switch n: {
+        case 1 then do: { println("one") 
+            break }
+        case 300 then do: { println("three hundred")
+            break }
+        case 1000 do: { println("a thousand")
+            break }
+        default do: { println("other")
+            break }
+    }
+    switch n: {
+        case 0 then do: {
+            println("sparse zero")
+            break
+        }
+        case 1000 do: {
+            println("sparse thousand")
+            break
+        }
+        default do: {
+            println("sparse default")
+            break
+        }
+    }
+}

@@ -1,0 +1,15 @@
+#mode=strict
+define class K: {
+   #public:
+      define function m(o: int()) -> str: { return "int" }
+      define function m(o: object()) -> str: { return "object" }
+      define function m(o: str) -> str: { return "any" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let k : K = K()
+   println(k.m(1))
+   println(k.m(K()))
+   println(k.m("x"))
+}

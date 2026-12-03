@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 0
+    while i < 3 do: {
+        i += 1
+    }
+}

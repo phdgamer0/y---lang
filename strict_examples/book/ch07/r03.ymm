@@ -1,0 +1,26 @@
+#mode=strict
+define function main() -> None: {
+    let light : str = "red"
+    let ticks : int = 0
+    switch light: {
+        case "red" then do: {
+            println("stop")
+            light = "green"
+        }
+        case "green" then do: {
+            println("go")
+            light = "yellow"
+        }
+        case "yellow" do: {
+            println("slow down")
+            ticks += 1
+            light = "red"
+            if ticks === 2: break
+        }
+        default do: {
+            println("broken light")
+            break
+        }
+    }
+    println("finished after", ticks, "cycles, light is", light)
+}

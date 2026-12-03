@@ -1,0 +1,11 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.Gcd(12, 18), Math.Lcm(4, 6), Math.IsPrime(97), Math.IsPrime(1))
+   println(Math.Factorial(5), Math.Factorial(25))
+   println(Math.Fib(10), Math.Fib(100))
+   println(Math.Comb(52, 5), Math.Perm(5, 2), Math.Comb(3, 5))
+   println(Math.Clamp(15, 0, 10), Math.Lerp(0, 10, 0.5), Math.Lerp(0, 10, 1.5))
+   println(Math.Hypot(3, 4), Math.Exp(0), Math.Trunc(-2.9), Math.Sign(-9))
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    for v in [1, 2, 3] do: println(v)
+    for ch in "abc" do: println(ch)
+    for t in (7, 8) do: println(t)
+}

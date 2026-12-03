@@ -1,0 +1,27 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __destruct__() -> None: { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function work() -> None: {
+   let _first : Res = Res("first")
+   let _second : Res = Res("second")
+   let _third : Res = Res("third")
+   println("work body done")
+}
+define function main() -> None: {
+   work()
+   println("back in main")
+   if length("x") === 1: {
+      let _scoped : Res = Res("in-if")
+      println("inside if")
+   }
+   println("after if")
+   for i in 0...2 do: {
+      let _t : Res = Res("loop " + string(i))
+   }
+   println("after loop")
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let names : list[str] = ["ann", "bob"]
+    for n in names do: {
+        println(n)
+    }
+}

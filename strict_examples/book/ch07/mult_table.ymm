@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for let a := 1 if a <= 3 then a++ do: {
+        let line : str = ""
+        for let b := 1 if b <= 3 then b++ do: line += f"{a * b}\t"
+        println(line)
+    }
+}

@@ -1,0 +1,24 @@
+#mode=strict
+define class Sig: {
+   #public:
+      define function __construct__(on: bool) -> object: { let self.on : bool = on }
+      define function __r_nand__(o: int) -> str: { return "r_nand " + string(o) }
+      define function __r_nor__(o: int) -> str: { return "r_nor " + string(o) }
+   #private:
+   #protected:
+}
+define class Plain: {
+   #public:
+      define function __construct__() -> object: { let self.x : int = 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Sig = Sig(true)
+   println(1 nand s)
+   println(0 nor s)
+   println(true nand true, false nor false)
+   let p : Plain = Plain()
+   println(p nand p, p nor 0)
+   println(s nand 1)
+}

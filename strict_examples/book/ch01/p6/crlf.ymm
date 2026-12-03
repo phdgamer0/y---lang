@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+  println("crlf")
+  let x : int = 1
+  println(x)
+}

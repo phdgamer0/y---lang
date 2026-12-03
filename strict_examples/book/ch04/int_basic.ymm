@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 17
+   let b : int = 5
+   println(a + b, a - b, a * b)
+   println(a / b, a // b, a % b)
+   println(-a // b, -a % b)
+   println(a ** 2, 2 ** 10)
+   println(6 / 2, typeof(6 / 2))
+   println(typeof(a // b))
+}

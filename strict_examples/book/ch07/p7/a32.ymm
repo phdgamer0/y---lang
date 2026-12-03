@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3,4]
+let ys : list[int] = [x*2 for x in xs if x % 2 === 0]
+println(ys)
+}

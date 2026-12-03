@@ -1,0 +1,11 @@
+#mode=strict
+define function twice(@a: int, @b: int) -> None: {
+   a = a + 1
+   b = b + 10
+}
+
+define function main() -> None: {
+   let x : int = 1
+   twice(@x, @x)
+   println(x)
+}

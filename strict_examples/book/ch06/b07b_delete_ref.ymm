@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let q : int = @l[1]
+   println(q)
+   delete l[1]
+   println(q, l)
+   let d : dict[str, int] = {"a": 1}
+   let r : int = @d["a"]
+   delete d["a"]
+   println(r)
+}

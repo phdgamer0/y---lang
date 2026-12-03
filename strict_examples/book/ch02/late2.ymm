@@ -1,0 +1,10 @@
+#mode=strict
+define function helper() -> str: {
+   return "first"
+}
+
+define function main() -> None: {
+   println(helper())
+   let helper : int = 5
+   println(helper)
+}

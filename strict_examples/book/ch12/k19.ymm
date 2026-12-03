@@ -1,0 +1,19 @@
+#mode=strict
+define function scale(values: list[int], factor: int) -> list[int]: {
+   let result : list[int] = []
+   for v in values do: {
+      let factor : int = factor * 2
+      result.append(v * factor)
+   }
+   return result
+}
+
+define function main() -> None: {
+   let n : int = 10
+   for n in [1, 2] do: { println(n) }
+   if n > 5: {
+      let n : int = 0
+      println(n)
+   }
+   println(n, scale([1, 2], 3))
+}

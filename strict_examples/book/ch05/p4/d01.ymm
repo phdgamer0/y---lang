@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[str] = ["a","b"]  let r : str = @l[0]  r.upper()  println(l, r)  for @v in l do: { v.upper() }  println(l)  for @v in l do: { v = v + "!" }  println(l) }

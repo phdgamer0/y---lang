@@ -1,0 +1,30 @@
+#mode=strict
+define class Vehicle: {
+   #public:
+      define function __construct__(wheels: int) -> object: { let self.wheels : int = wheels }
+      define function info() -> str: { return f"{self.wheels} wheels" }
+   #protected:
+   #private:
+}
+define class Car: inherits Vehicle: {
+   #public:
+      define function __construct__(brand: str) -> object: {
+         super().__construct__(4)
+         let self.brand : str = brand
+      }
+      define function info() -> str: { return self.brand + ", " + super().info() }
+   #protected:
+   #private:
+}
+define class SportsCar: inherits Car: {
+   #public:
+      define function info() -> str: { return "fast " + super().info() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Vehicle(2).info())
+   println(Car("Fiat").info())
+   println(SportsCar("Ferrari").info())
+   println(SportsCar.__mro__)
+}

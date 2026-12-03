@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let s : set[int] = {1,2,3}
+for x in s do: { s.remove(x)
+ println(x) }
+println(s)
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let y : int = 1 if 2**70 else 0
+println(y)
+let z : int = 1 if 2**70 - 2**70 else 0
+println(z)
+}

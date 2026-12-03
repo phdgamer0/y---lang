@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let a: int() = 1
+   let const b : int = 2
+   let c := 3
+   let a2 : int = 1
+   let a2 : int = 2
+   println(f"{c}")
+}

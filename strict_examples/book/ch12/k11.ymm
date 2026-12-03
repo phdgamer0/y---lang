@@ -1,0 +1,13 @@
+#mode=strict
+import Math
+import Os
+
+define function area(w: int, h: int, unit: str) -> int: {
+   let unit : str = "cm"
+   return w * h
+}
+
+define function main() -> None: {
+   println(Math.Sqrt(16))
+   println(area(2, 3, "m"))
+}

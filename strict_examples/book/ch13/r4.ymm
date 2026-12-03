@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println("start")
+   exit(2)
+}

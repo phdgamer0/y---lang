@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let vowels : list[str] = ["a", "e", "i", "o", "u"]
+    for ch in "education" do: {
+        if ch is in vowels: println(ch, "vowel")
+    }
+    let age : int = 20
+    let ok : bool = age >= 18 and age < 65
+    if ok: println("working age")
+    let x : int = 7
+    if x % 2 !== 0 and x > 5: println("odd and big")
+    if x < 5 or x > 6: println("outside five to six")
+}

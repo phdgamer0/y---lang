@@ -1,0 +1,10 @@
+#mode=strict
+define function leak() -> @int(): {
+   let x : int = 5
+   return @x
+}
+
+define function main() -> None: {
+   try: { leak() } catch OwnershipError as e do: { println(e.message) }
+   leak()
+}

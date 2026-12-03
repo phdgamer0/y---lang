@@ -1,0 +1,25 @@
+#mode=strict
+define function main() -> None: {
+    let text : str = "the quick  brown fox"
+    let state : str = "between"
+    let words : int = 0
+    for ch in text do: {
+        switch state: {
+            case "between" then do: {
+                if ch !== " ": {
+                    state = "inside"
+                    words += 1
+                }
+                break
+            }
+            case "inside" do: {
+                if ch === " ": state = "between"
+                break
+            }
+            default do: {
+                break
+            }
+        }
+    }
+    println("words:", words)
+}

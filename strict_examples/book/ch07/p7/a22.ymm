@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+for i in 0..3 do: { try: { throw ValueError("x") } catch ValueError as e do: { if i === 1: continue
+ println(i) } }
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __destruct__() -> None: { println("close", self.name) }
+   #private:
+   #protected:
+}
+let g1 : Res = Res("global 1")
+let g2 : Res = Res("global 2")
+define function main() -> None: {
+   let _x : Res = Res("x")
+   let _y : Res = Res("y")
+   let _items : list[Res] = [Res("item 0"), Res("item 1")]
+   println("end of main")
+}

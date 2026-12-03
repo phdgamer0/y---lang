@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 2
+   if n == 5: println("five")
+   println(10 / 0)
+}

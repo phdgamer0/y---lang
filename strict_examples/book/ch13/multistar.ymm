@@ -1,0 +1,8 @@
+#mode=strict
+import * from Math
+import * from Random
+import * from Time
+
+define function main() -> None: {
+   println(Sqrt(4) + 1, Now() > 0)
+}

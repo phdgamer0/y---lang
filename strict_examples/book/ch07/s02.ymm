@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    let steps : int = 0
+    switch steps: {
+        case 5 do: {
+            println("reached 5")
+            break
+        }
+        default do: {
+            steps += 1
+        }
+    }
+    println("steps", steps)
+}

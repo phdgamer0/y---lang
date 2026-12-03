@@ -1,0 +1,12 @@
+#mode=strict
+define function risky() -> None: {
+   throw ValueError, "inner"
+}
+define function main() -> None: {
+   try: {
+      risky()
+   } catch ValueError as e do: {
+      println("log:", e.message)
+      throw e
+   }
+}

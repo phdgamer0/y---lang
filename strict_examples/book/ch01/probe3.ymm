@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 0
+   while n < 5 do: {
+      let line := input()
+      println("got [" + line + "]", typeof(line))
+      n++
+   }
+   let s : str = "7"
+   println(s.rjust(4, "0"), s.isdecimal(), "  hi ".strip())
+   println(7 // 2, 7 % 2, 72 // 60, 72 % 60, 5 / 2)
+   println("1:" + string(5).rjust(2, "0"))
+}

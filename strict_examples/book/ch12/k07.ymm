@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let color : str = "red"
+   switch color: {
+      case "red" then do: { println("stop") break }
+      case "green" then do: { println("go") break }
+      case "red" then do: { println("also stop") break }
+      default do: { println("unknown") break }
+   }
+}

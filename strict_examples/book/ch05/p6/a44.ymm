@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let x: int =1
+let r: int =@x
+let x: int =2
+r=3
+println(x)
+}

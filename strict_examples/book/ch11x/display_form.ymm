@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      let d : dict[str, int] = {"a": 1}
+      println(d["b"])
+   } catch KeyError as e do: {
+      println(e)
+      println("[" + e.message + "]")
+   }
+}

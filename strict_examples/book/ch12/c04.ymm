@@ -1,0 +1,20 @@
+#mode=strict
+define class AppError: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class DbError: inherits AppError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: {
+      throw DbError, "db"
+   } catch AppError then do: {
+      println("app")
+   } catch DbError do: {
+      println("db")
+   }
+}

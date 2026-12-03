@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 4
+   if n > 1: { } else: { println("small") }
+   while n > 5 do: { }
+   for i in 10...1 do: { println(i) }
+   for i in 1..1 do: { println(i) }
+   for i in range(5, 1) do: { println(i) }
+   println("done")
+}

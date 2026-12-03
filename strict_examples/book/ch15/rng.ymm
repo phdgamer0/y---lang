@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let a := 0...5
+    println(a)
+    for i in 1...3 do: {
+        println(i)
+    }
+}

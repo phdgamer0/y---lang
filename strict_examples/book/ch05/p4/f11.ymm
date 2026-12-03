@@ -1,0 +1,3 @@
+#mode=strict
+define class C: { #public: define function __construct__() -> object: { let self.o : list[int] = [1] let self.me : C = self } #private: #protected: }
+define function main() -> None: { let c : C = C()  let d : C = $c  d.o.append(2)  println(c.o, d.o, d.me.o) }

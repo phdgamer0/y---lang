@@ -1,0 +1,24 @@
+#mode=strict
+define function main() -> None: {
+    let limit : int = 2
+    let n : int = 2
+    switch n: {
+        case limit do: {
+            println("matches the variable limit")
+            break
+        }
+        default do: {
+            println("no match")
+            break
+        }
+    }
+    switch n + 1: {
+        case limit + 1 do: {
+            println("expression case")
+            break
+        }
+        default do: {
+            break
+        }
+    }
+}

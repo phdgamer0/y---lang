@@ -1,0 +1,14 @@
+#mode=strict
+define class Order: {
+   #private:
+      define function secret() -> int: { return 1 }
+   #public:
+      define function open() -> int: { return self.secret() + 1 }
+   #protected:
+   #public:
+      define function open2() -> int: { return 3 }
+}
+define function main() -> None: {
+   let o : Order = Order()
+   println(o.open(), o.open2())
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println("caf\xc3\xa9", length("caf\xc3\xa9"))
+   println("\xe2\x82\xac", length("\xe2\x82\xac"))
+   println("\1012", length("\1012"), "\18" === "\x018")
+}

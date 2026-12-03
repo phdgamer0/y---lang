@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[bigint | int] = [2**70, 1]
+   let r : bigint = @l[0]
+   r += 1
+   println(l)
+}

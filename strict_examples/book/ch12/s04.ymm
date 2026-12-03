@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let list : list[int] = [1]
+   let print2 : int = 2
+   let length : int = 3
+   let type : str = "t"
+   let range : int = 1
+   println(list, print2, length, type, range)
+}

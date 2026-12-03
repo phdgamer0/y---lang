@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let a : list[int] = [1, 2, 3, 4, 5, 6]
+    let b : list[str] = ["x", "y", "z", "w", "v", "u"]
+    for p, q in a, b do: {
+        println(p, q)
+        skip 1
+    }
+}

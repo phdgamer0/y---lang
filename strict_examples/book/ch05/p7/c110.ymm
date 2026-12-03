@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1}
+   let r : int = @d["a"]
+   d["b"] = 5
+   println(r)
+   r = 9
+   println(d)
+}

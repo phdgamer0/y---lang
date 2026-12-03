@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+   let t : tuple[list[int], int] = ([1, 2], 3)
+   let u : tuple[list[int], int] = $t
+   u[0].append(9)
+   println(t, u)
+   let c := ([1], 2)
+   let k := c
+   println(typeof(k))
+   let const cl := [1, 2, 3]
+   let m := list(cl)
+   m.append(4)
+   println(cl, m)
+   let s := "abc"
+   let up := s.upper()
+   println(s, up)
+   let s2 := "abc"
+   let up2 := ($s2).upper()
+   println(s2, up2)
+}

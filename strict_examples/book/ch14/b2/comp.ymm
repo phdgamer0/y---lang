@@ -1,0 +1,8 @@
+#mode=strict
+define function pairs(a: list[int], b: list[int]) -> list[int]: {
+    return [x * y for x in a for y in b if x !== y]
+}
+
+define function main() -> None: {
+    println(pairs([1, 2, 3], [2, 3]))
+}

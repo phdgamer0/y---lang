@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    try: {
+        try: { throw ValueError("in") } finally do: { println("f1") }
+    } catch ValueError as e do: {
+        println("outer", e.message)
+    } finally do: { println("f2") }
+}

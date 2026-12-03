@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 5
+   let flag : int = 0
+   if count == 5: { println("five") }
+   if count == 7: { println("seven") }
+   if count != 0: { println("nonzero") }
+   if flag === 0: { println("flag is zero") }
+   println(2 == 5)
+   println(2 === 5)
+}

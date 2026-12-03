@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw IndexError, "narrow first"
+   } catch IndexError then do: {
+      println("IndexError handler")
+   } catch LookupError then do: {
+      println("LookupError handler")
+   } catch Error do: {
+      println("Error handler")
+   }
+}

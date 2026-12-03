@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "Hello, World"
+   println(s.upper(false), s.lower(false), s.capitalize(false), s.casefold(false))
+   println("hELLO".capitalize(false))
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let total : float = 0.1 + 0.2
+   if total === 0.3: { println("equal") } else: { println("different") }
+   println(total)
+   if abs(total - 0.3) < 0.000001: { println("close enough") }
+   if total !== 0.5: { println("not half") }
+}

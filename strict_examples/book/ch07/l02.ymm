@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(3) do: {
+        for let j := 0 if j < 3 then j++ do: {
+            if j === 1: break
+            println(i, j)
+        }
+    }
+}

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [[1],[2]]  for @v in l do: { v.append(0) }  println(l)  for v in l do: { v.append(7) }  println(l) }

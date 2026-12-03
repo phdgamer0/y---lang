@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println("é", length("é")) } ~ trailing

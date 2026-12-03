@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = a
+   b = 2
+   println(a, b)
+
+   let big : bigint = 2 ** 70
+   let big2 : bigint = big
+   big2 += 1
+   println(big)
+   println(big2)
+
+   let flag : bool = true
+   let other : bool = flag
+   other = false
+   println(flag, other)
+}

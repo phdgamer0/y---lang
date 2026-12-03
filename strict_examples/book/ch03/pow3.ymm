@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 2
+   let b : int = 3
+   println(a * (b ** 2))
+   println(b ** 2 * a)
+   println(a + b ** 2)
+   println(10 - b ** 2)
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println(true * 3, true + true, typeof(true + true))
+   println(true / 2, true ** 3, -true)
+   println(true * 1.5, typeof(true * 1.5))
+   let t : bool = true
+   println(t === 1, t === true)
+}

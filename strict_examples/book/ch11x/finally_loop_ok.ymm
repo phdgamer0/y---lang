@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   for n in [1, 2, 3] do: {
+      try: {
+         println("work on", n)
+      } finally do: {
+         println("done with", n)
+      }
+   }
+}

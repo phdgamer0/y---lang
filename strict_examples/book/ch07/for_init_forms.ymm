@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for let z if z < 2 then z++ do: println("z", z)
+    for let q := 0 if q < 2 then q++ do: println("q", q)
+    for let i := 0, j = 10 if i < j then i += 3, j -= 3 do: {
+        println(i, j)
+    }
+}

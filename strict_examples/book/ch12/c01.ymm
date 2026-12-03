@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw ValueError, "x"
+   } catch RuntimeError then do: {
+      println("runtime")
+   } catch ValueError do: {
+      println("value")
+   }
+}

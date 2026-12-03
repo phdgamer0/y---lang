@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let x : int = 5  let r : int = @x  let y : int = r + 1  println(y, r === x, r == 5) }

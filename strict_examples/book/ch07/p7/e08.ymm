@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: { let n : int = 0
+ for i in 0..3 do: { try: { try: { throw ValueError("a") } finally do: { n += 1 } } catch ValueError as e do: { n += 10 } }
+ println(n) }

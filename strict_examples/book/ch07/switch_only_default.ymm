@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 3
+    switch n: {
+        default do: {
+            println("only default")
+            break
+        }
+    }
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 5
+   println("n = " + string(n))
+   println(f"n = {n}")
+   println("n =", n)
+}

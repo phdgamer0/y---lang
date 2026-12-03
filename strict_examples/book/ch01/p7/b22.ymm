@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+ let x := input("n? ")
+ println(length(x)) }

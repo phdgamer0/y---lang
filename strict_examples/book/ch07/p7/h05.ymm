@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+for i in 0..length(xs) do: { xs[i] = xs[i] * 2 }
+println(xs)
+}

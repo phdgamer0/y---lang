@@ -1,0 +1,3 @@
+#mode=strict
+define function main() -> None: { println("a") exit(0) }
+define function f() -> None: { println("never") }

@@ -1,0 +1,3 @@
+#mode=strict
+define function f() -> None: { exit(5) }
+define function main() -> None: { try: { f() } finally do: { println("fin") } println("after") }

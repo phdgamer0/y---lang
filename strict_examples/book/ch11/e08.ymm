@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   for let i := 1 if i <= 4 then i++ do: {
+      try: {
+         if i === 2: continue
+         if i === 4: break
+         println("body", i)
+      } finally do: {
+         println("finally", i)
+      }
+   }
+   println("done")
+}

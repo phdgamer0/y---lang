@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let n : bigint = 10 ** 30  let r : bigint = @n  r = r + 1  println(n)  let l : list[bigint] = [n]  let c : list[bigint] = $l  c[0] = 0 println(l) }

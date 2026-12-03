@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println(1 < 2, 2 < 1, 2 <= 2, 3 >= 4, 5 > 4)
+   println(1 < 1.5, 2.5 >= 2, 1 <= 1.0)
+   println("apple" < "banana", "b" < "a", "abc" < "abd", "abc" < "ab")
+   println("Z" < "a", "a" < "B", "" < "a", "10" < "9")
+   println([1, 2] < [1, 3], [1, 2] < [1, 2, 3])
+}

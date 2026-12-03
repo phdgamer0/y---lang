@@ -1,0 +1,16 @@
+#mode=strict
+define function make(n: int) -> list[int]: {
+    let r : list[int] = []
+    for x in range(n) do: r.append(x)
+    return r
+}
+define function main() -> None: {
+    let before : str = "before"
+    let data : list[int] = make(5)
+    for j in data do: {
+        if j === 2: break
+        println(j)
+    }
+    let after : str = "after"
+    println(before, after)
+}

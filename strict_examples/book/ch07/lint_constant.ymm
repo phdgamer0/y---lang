@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    if true: println("always")
+    while false do: println("never")
+}

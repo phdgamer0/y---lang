@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(round(2.5), round(3.5), round(-2.5), round(2.675, 2)) }

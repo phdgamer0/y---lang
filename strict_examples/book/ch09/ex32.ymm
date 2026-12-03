@@ -1,0 +1,22 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n  let self.items : list[int] = [] }
+   #protected:
+   #private:
+}
+define function bump(b: Box) -> None: { b.n += 1 }
+define function replace(_b: Box) -> None: { _b = Box(100) }
+define function main() -> None: {
+   let a : Box = Box(1)
+   let b : Box = a
+   b.n = 2
+   println(a.n, b.n, a is b)
+   bump(a)
+   println(a.n)
+   replace(a)
+   println(a.n)
+   let c : Box = $a
+   c.n = 50
+   println(a.n, c.n, a is c)
+}

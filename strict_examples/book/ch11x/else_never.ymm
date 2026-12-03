@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      println("the try body")
+   } catch ValueError do: {
+      println("catch")
+   } else do: {
+      println("else")
+   }
+   println("after")
+}

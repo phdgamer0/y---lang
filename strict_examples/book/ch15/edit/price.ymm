@@ -1,0 +1,9 @@
+#mode=strict
+define function total(price: int, qty: int) -> int: {
+    return price * qty + 5
+}
+
+define function main() -> None: {
+    println("total:", total(12, 3))
+    println(10 / 0)
+}

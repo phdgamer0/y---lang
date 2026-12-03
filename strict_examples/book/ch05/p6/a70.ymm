@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let s: tuple[int, int] =(1,2)
+let r:=@s[0]
+r=5
+println(s)
+}

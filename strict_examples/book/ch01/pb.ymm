@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let a := input("a> ")
+   let b := input("b> ")
+   println([a, b])
+   let l : list[float] = [72.5, 70.1, 69.8]
+   println(min(l), max(l), sum(l), f"{sum(l) / 3:.2f}", f"{7:3}|{'ab':>5}|{1234567:,}|{255:x}|{0.256:.1%}")
+   println(float("2.5") * 2, typeof(float("2.5")))
+}

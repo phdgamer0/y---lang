@@ -1,0 +1,25 @@
+#mode=strict
+define class Vec: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: {
+         let self.x : int = x
+         let self.y : int = y
+      }
+      define function __display__() -> str: { return "Vec(" + string(self.x) + ", " + string(self.y) + ")" }
+      define function __times__(k: int()) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __times__(o: object()) -> int: { return self.x * o.x + self.y * o.y }
+      define function __plus__(o: object()) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __plus__(n: int()) -> Vec: { return Vec(self.x + n, self.y + n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Vec = Vec(1, 2)
+   let b : Vec = Vec(3, 4)
+   println(a * 3)
+   println(a * b)
+   println(a + b)
+   println(a + 10)
+   try: { println(a + "x") } catch Error as e do: { println(e) }
+   try: { println(a * 1.5) } catch Error as e do: { println(e) }
+}

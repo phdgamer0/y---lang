@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let text : str = "x1"
+   println(int(text))
+}

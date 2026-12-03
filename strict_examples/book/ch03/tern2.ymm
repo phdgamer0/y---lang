@@ -1,0 +1,11 @@
+#mode=strict
+define function grade(score: int) -> str: {
+   return "A" if score >= 90 else "B" if score >= 80 else "C" if score >= 70 else "F"
+}
+
+define function main() -> None: {
+   println(grade(95), grade(85), grade(72), grade(10))
+   let n : int = 5
+   println(1 + 2 if n else 0)
+   println([k * 2 if k % 2 === 0 else k for k in [1, 2, 3, 4]])
+}

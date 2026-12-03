@@ -1,0 +1,7 @@
+#mode=strict
+define class E2: inherits Error: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: { throw E2("boom") }

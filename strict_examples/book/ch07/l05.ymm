@@ -1,0 +1,10 @@
+#mode=strict
+define function inner(i: int) -> None: {
+    for j in range(3) do: {
+        if j === 1: break
+        println(i, j)
+    }
+}
+define function main() -> None: {
+    for i in range(3) do: inner(i)
+}

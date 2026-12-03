@@ -1,0 +1,19 @@
+#mode=strict
+define function classify(n: int) -> None: {
+   try: {
+      if n === 0: { throw ValueError, "zero" }
+      if n === 1: { throw KeyError, "one" }
+      if n === 2: { throw IOError, "two" }
+      println("n =", n, "fine")
+   } catch ValueError then do: {
+      println("n =", n, "value problem")
+   } catch KeyError, IOError as e do: {
+      println("n =", n, "key or io problem:", e.message)
+   }
+}
+define function main() -> None: {
+   classify(0)
+   classify(1)
+   classify(2)
+   classify(3)
+}

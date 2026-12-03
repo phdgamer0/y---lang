@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   println(2 is in xs and 5 is not in xs)
+   println(5 is not in xs)
+   println(not 5 is in xs)
+   println(not (5 is in xs))
+   println(1 + 1 is in xs)
+}

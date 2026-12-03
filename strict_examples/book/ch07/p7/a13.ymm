@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let d : dict[str, int] = {"a":1}
+for k in d do: { d[k+"x"] = 1
+ if length(d) > 50: break }
+println(length(d))
+}

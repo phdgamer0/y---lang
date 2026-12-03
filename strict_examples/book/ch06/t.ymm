@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   for v in l do: { if v < 3: { l.append(v + 10) } }
+   println(l)
+   let m : list[int] = [1, 2, 3, 4]
+   for v in m do: { if v === 2: { m.remove(2) } println(v) }
+   println(m)
+   let words : list[str] = ["a", "bb", "ccc"]
+   let lens : list[int] = [length(w) for w in words]
+   let i : int = 0
+   while i < length(words) do: { println(i, words[i], lens[i]) i += 1 }
+   for i in 0..length(words) do: { println(i, words[i]) }
+   for i in length(words) - 1...0..-1 do: { println(words[i]) }
+   for @const w in words do: { println(w) }
+   for a, b in [1, 2, 3], ["x", "y"] do: { println(a, b) }
+   let mat : list[list[int]] = [[1, 2], [3, 4]]
+   for row in mat do: { for cell in row do: { println(cell) } }
+   for p in [(1, "a"), (2, "b")] do: { println(p[0], p[1]) }
+}

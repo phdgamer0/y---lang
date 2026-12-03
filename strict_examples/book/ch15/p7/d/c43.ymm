@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+    println(f"{3.14159:.2f} {255:x} {7:05d} {'a':>3}")
+}

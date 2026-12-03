@@ -1,0 +1,18 @@
+#mode=strict
+define class P: {
+    #public:
+        define function __construct__(x: int) -> object: { let self.x : int = x }
+        define function __display__() -> str: { return f"P({self.x})" }
+        define function __negative__() -> P: { return P(-self.x) }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    let p : P = P(3)
+    println(-p, p)
+    let q: P = P(4)
+    println(q)
+    let s : P = $p
+    s.x = 9
+    println(p, s)
+}

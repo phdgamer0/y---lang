@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let mask : int = 1
+   println(mask < 1 << 2)
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function smallest_divisor(n: int) -> int: {
+    let d : int = 2
+    while d * d <= n do: {
+        if n % d === 0: return d
+        d += 1
+    }
+    return n
+}
+define function main() -> None: {
+    for n in [15, 49, 97, 100, 1001] do: println(n, smallest_divisor(n))
+}

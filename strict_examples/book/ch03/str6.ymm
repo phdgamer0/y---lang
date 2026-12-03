@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let word : str = "héllo"
+   println(length(word))
+   println(word[0], word[1])
+   println(length("naive"), length("日本"))
+}

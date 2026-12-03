@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [10, 20, 30]
+   let i : int = l.index(99)
+   println(i)
+   println(l[i])
+}

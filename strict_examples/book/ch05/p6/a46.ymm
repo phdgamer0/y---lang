@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let r: int =0
+if true: { let y: int =3
+let q: int =@y
+r=@y }
+println(r)
+}

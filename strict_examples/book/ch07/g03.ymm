@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    for w in ["a", "b"] do: {
+        println(w, w == "b", w === "b", w == "a")
+    }
+}

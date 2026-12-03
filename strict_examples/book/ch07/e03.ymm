@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    for let i := 0, j = 10 if i < j then i += 3, j -= 3 do: {
+        println(i, j)
+    }
+    let n : int = 0
+    for omit if n < 3 then n++ do: println("n", n)
+    let m : int = 0
+    for omit if omit then omit do: {
+        m++
+        if m > 2: break
+    }
+    println("m", m)
+    for let q := 0 if q < 2 then q++ do: println("q", q)
+    for let z if z < 2 then z++ do: println("z", z)
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function g(a: int, b: int = a) -> int: { return a + b }
+define function main() -> None: {
+    println(g(1), g(1, 5), g(b = 3, a = 1))
+    let n : int = 0
+    while n < 3 do: {
+        n += 1
+        if n === 2: { continue }
+        println(n)
+    }
+    println(1 nand 0, 1 nor 0)
+}

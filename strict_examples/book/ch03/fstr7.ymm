@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 42
+   let s : str = "ab"
+   println(f"[{n:5}] [{n:<5}] [{n:>5}] [{n:^5}]")
+   println(f"[{s:5}] [{s:>5}] [{s:^5}] [{s:<5}]")
+   println(f"[{n:*>7}] [{n:*<7}] [{n:*^7}] [{s:->7}] [{s:.^7}]")
+   println(f"[{n:0>7}] [{n:07}] [{n:#<7}]")
+}

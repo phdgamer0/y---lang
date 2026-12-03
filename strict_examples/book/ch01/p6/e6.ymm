@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(2**64, -2**63, 9223372036854775807 + 1) }

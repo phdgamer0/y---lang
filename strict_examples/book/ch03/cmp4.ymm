@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a : bigint = 2 ** 70
+   let b : bigint = 2 ** 71
+   println(a < b, a > b, a <= b, a >= b)
+   println(a > 5, 5 < a, a < 5, -a < 5)
+   println(a > 1.5, 1.5 > a, a < 2.0 ** 80, a >= 1e21, a >= 1e22)
+   println(2 ** 70 < 2 ** 71, a === 2 ** 70, a == b)
+   println(float(a), typeof(float(a)))
+}

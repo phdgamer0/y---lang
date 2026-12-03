@@ -1,0 +1,15 @@
+#mode=strict
+define class Temp: {
+   #public:
+      define function __construct__(deg: int) -> object: { let self.deg : int = deg }
+      define function __to_string__() -> str: { return string(self.deg) + " C" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let t : Temp = Temp(21)
+   println(string(t))
+   println(t)
+   println(f"now: {t}")
+   println("now: " + string(t))
+}

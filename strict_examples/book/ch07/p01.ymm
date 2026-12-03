@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(0) do: println("never")
+    for i in range(5, 0, -2) do: println("down", i)
+    for i in range(3, 0) do: println("empty", i)
+    println(list(range(4)), list(range(1, 4)), list(range(10, 0, -3)))
+    for i in 5..0 do: println("rev?", i)
+}

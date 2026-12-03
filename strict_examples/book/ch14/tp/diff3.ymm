@@ -1,0 +1,15 @@
+#mode=strict
+define function inner() -> None: {
+    try: {
+        throw ValueError, "boom"
+    } finally do: {
+        println("inner cleanup")
+    }
+}
+define function main() -> None: {
+    try: {
+        inner()
+    } catch ValueError do: {
+        println("outer caught")
+    }
+}

@@ -1,0 +1,9 @@
+#mode=strict
+let base : int = 10
+define function compute() -> int: {
+   return base * 2
+}
+let limit : int = compute()
+define function main() -> None: {
+   println(limit)
+}

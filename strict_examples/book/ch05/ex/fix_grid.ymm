@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let grid : list[list[int]] = [[0, 0], [0, 0]]
+   let saved : list[list[int]] = $grid
+
+   grid[0][0] = 1
+
+   println("grid ", grid)
+   println("saved", saved)
+}

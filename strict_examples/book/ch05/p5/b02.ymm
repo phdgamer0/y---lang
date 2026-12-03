@@ -1,0 +1,9 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x : int = 1 }
+      define function __copy__() -> P: { let q : P = P()  q.x = 7  return q }
+   #private:
+   #protected:
+}
+define function main() -> None: { let a : P = P()  let b : P = a  println(b.x)  let l : list[P] = [a]  let m : list[P] = l  println(m[0].x) }

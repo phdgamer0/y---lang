@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let first := input("first> ")
+   let second := input("second> ")
+   println(first === "", second)
+   let third := input("third> ")
+   println(third)
+}

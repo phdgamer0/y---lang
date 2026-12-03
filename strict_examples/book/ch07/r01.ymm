@@ -1,0 +1,16 @@
+#mode=strict
+define function day_name(d: int) -> str: {
+    switch d: {
+        case 1 then do: { return "Monday" }
+        case 2 then do: { return "Tuesday" }
+        case 3 then do: { return "Wednesday" }
+        case 4 then do: { return "Thursday" }
+        case 5 then do: { return "Friday" }
+        case 6 then do: { return "Saturday" }
+        case 7 do: { return "Sunday" }
+        default do: { return "unknown" }
+    }
+}
+define function main() -> None: {
+    for d in range(0, 9) do: println(d, day_name(d))
+}

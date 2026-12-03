@@ -1,0 +1,3 @@
+#mode=strict
+define function f(@l: list[int]) -> int: { return @l[0] }
+define function main() -> None: { let l : list[int] = [1]  let r : int = f(@l)  r = 5  println(l) }

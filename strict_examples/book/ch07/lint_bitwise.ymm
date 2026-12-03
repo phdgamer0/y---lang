@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 3
+    let b : int = 1
+    if a > 1 && b < 2: println("both")
+}

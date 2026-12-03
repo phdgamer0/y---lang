@@ -1,0 +1,28 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function add(x: int) -> None: { self.items.append(x) }
+   #protected:
+   #private:
+}
+define class Limited: inherits Base: {
+   #public:
+      define function __construct__(cap: int) -> object: {
+         super().__construct__()
+         let self.cap : int = cap
+      }
+      define function add(x: int) -> None: {
+         if length(self.items) >= self.cap: { throw ValueError, "full" }
+         super().add(x)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let l : Limited = Limited(2)
+   l.add(1)
+   l.add(2)
+   try: { l.add(3) } catch ValueError as e do: { println("error:", e.message) }
+   println(l.items)
+}

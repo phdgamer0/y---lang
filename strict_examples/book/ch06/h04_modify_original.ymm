@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let word : str = "xyz"
+   word.upper()
+   println(word)
+   let again : str = "hello"
+   println(again.upper(false), again)
+}

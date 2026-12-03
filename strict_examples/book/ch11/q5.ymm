@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2, 3, 4] do: {
+      try: {
+         if v == 3: { break }
+         println("body", v)
+      } catch Error do: { println("never") }
+   }
+   println("after B")
+}

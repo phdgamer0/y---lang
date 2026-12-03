@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let words : list[str] = ["apple", "", "pear", "", "fig"]
+    let total : int = 0
+    for w in words do: {
+        if w === "": continue
+        total += length(w)
+        println(w, length(w))
+    }
+    println("total letters:", total)
+}

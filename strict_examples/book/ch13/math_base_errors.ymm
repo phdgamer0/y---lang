@@ -1,0 +1,7 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   try: { Math.ConvertToBase("12", 2, 10) } catch ValueError as e do: { println(e.message) }
+   try: { Math.ConvertToBase("12", 1, 10) } catch ValueError as e do: { println(e.message) }
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let ages : dict[str, int] = {"ann": 31, "bob": 27}
+   println(ages["ann"], ages["bob"])
+   println(ages.get("cy"), ages.get("cy", 0), ages.get("ann", 0))
+   try: { println(ages["cy"]) } catch KeyError as e do: { println(e.message) }
+   ages["cy"] = 45
+   ages["ann"] = 32
+   println(length(ages), ages["cy"], ages["ann"])
+   println("ann" is in ages, "dan" is in ages)
+}

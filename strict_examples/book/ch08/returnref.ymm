@@ -1,0 +1,13 @@
+#mode=strict
+let store : list[int] = [10, 20, 30]
+
+define function first() -> @int(): {
+   return @store[0]
+}
+
+define function main() -> None: {
+   let r : int = first()
+   r = 99
+   println(r)
+   println(store)
+}

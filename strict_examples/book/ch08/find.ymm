@@ -1,0 +1,14 @@
+#mode=strict
+define function find(items: list[str], target: str) -> int: {
+   let i : int = 0
+   for it in items do: {
+      if it === target: { return i }
+      i += 1
+   }
+   return -1
+}
+
+define function main() -> None: {
+   println(find(["a", "b", "c"], "b"))
+   println(find(["a"], "z"))
+}

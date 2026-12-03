@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+let ys : list[int] = [4,5]
+for x, y in xs, ys do: { xs.append(9)
+ println(x, y) }
+println(xs)
+}

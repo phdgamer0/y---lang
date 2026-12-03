@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+for c in "héy" do: println(c)
+}

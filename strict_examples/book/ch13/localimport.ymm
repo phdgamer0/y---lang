@@ -1,0 +1,10 @@
+#mode=strict
+define function hyp(a: int, b: int) -> float: {
+   import Sqrt from Math
+   return Sqrt(a * a + b * b)
+}
+
+define function main() -> None: {
+   println(hyp(3, 4))
+   println(hyp(6, 8))
+}

@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let word : str = "cab"
+    for i, c in range(length(word)), word do: println(i, c)
+    let xs : list[int] = [10, 20, 30]
+    for i in range(length(xs) - 1, -1, -1) do: println(i, xs[i])
+    for a, b in xs, xs do: println(a + b)
+    let d : dict[str, int] = {"x": 1, "y": 2}
+    for k in d.keys() do: println(k)
+    for v in d.values() do: println(v)
+    if length(xs) > 0: { }
+    for a, b, c, d2, e, f, g in xs, xs, xs, xs, xs, xs, xs do: println(a + g)
+}

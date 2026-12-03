@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let a : str = "ab"
+   let b : str = a
+   b.append("!")
+   b[0] = "x"
+   println(a, b)
+   let c : str = @a
+   c.append("?")
+   println(a, c)
+   a = a + "!"
+   println(a, "ab")
+}

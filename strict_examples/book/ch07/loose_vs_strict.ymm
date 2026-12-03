@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let w : str = "a"
+    println(w == "b", w === "b")
+    println("abc" == "xyz", "" == "a", "a" != "b")
+    println("1" == 1, "a" == 1, None == 0)
+    println([1] == [2], 1 == 1.0, 1 === 1.0)
+    println("a" === "a", "a" !== "b")
+}

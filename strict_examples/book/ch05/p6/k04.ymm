@@ -1,0 +1,4 @@
+#mode=strict
+let g : int = 1
+define function main() -> None: { g = @g
+println(g) }

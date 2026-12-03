@@ -1,0 +1,16 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define function f() -> None: {
+   for i in 0..3 do: { let r : R = R(i)
+      if i === 1: throw ValueError("x") }
+}
+define function main() -> None: {
+   try: { f() } catch ValueError as e do: { println("caught") }
+   println("end")
+}

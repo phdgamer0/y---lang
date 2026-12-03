@@ -1,0 +1,12 @@
+#mode=strict
+import Time
+
+define function main() -> None: {
+   let a : float = Time.Clock()
+   Time.Sleep(1.5)
+   let b : float = Time.Clock()
+   Time.Sleep(250.5)
+   let c : float = Time.Clock()
+   println(b - a >= 1.5, b - a < 50.0)
+   println(c - b >= 250.5, c - b < 300.0)
+}

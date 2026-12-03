@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1]
+   let t : tuple[list[int], int] = (a, 2)
+   let copy : tuple[list[int], int] = $t
+
+   a.append(2)
+   println(t)
+   println(copy)
+}

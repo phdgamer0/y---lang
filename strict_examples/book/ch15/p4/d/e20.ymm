@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let x : int = 5
+    let y : int = x if x > 3 else 0
+    println(y, x is in [1,5], not x)
+}

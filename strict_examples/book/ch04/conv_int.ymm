@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println(int(3.99), int(-3.99), int(0.5))
+   println(int("42"), int("-7"), int("  12"))
+   println(int(true), int(false))
+   println(int(2 ** 80), int("123456789012345678901234567890"))
+   println(int(7), typeof(int("8")))
+   println(int())
+}

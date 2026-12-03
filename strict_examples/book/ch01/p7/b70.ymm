@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(sum(1...100000), max([3, 1, 2]), min(3, 1)) }

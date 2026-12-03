@@ -1,0 +1,9 @@
+#mode=strict
+define class T: {
+  #public:
+    define function __construct__() -> object: { }
+    define function __destruct__() -> None: { println("bye")  }
+  #private:
+  #protected:
+}
+define function main() -> None: { let t : T = T() let u : T = T() let l : list[T] = [T(), T()] exit(0) }

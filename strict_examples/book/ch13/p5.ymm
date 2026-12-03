@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 2
+   swap(@a, @b)
+   println(a, b)
+   let l : list[int] = [1, 2, 3]
+   swap(@l[0], @l[2])
+   println(l)
+}

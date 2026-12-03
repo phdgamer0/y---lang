@@ -1,0 +1,19 @@
+#mode=strict
+let calls : int = 0
+define function next_value() -> int: {
+    calls += 1
+    println("evaluating, call", calls)
+    return calls
+}
+define function main() -> None: {
+    switch next_value(): {
+        case 1 then do: { println("saw 1") }
+        case 2 then do: { println("saw 2") }
+        case 3 do: {
+            println("saw 3")
+            break
+        }
+        default do: { println("other") 
+            break }
+    }
+}

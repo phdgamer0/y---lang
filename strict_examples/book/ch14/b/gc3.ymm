@@ -1,0 +1,19 @@
+#mode=strict
+define class Node: {
+    #public:
+        define function __construct__() -> object: { let self.other : int | None = None }
+    #private:
+    #protected:
+}
+define function make() -> int: {
+    let a : Node = Node()
+    let b : Node = Node()
+    a.other = 5
+    b.other = 6
+    return 1
+}
+define function main() -> None: {
+    let t : int = 0
+    for let i := 0 if i < 100000 then i++ do: { t += make() }
+    println(t)
+}

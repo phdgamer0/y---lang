@@ -1,0 +1,11 @@
+#mode=strict
+define cached function fib(n: int) -> int() | bigint(): {
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+
+define function main() -> None: {
+   println(fib(40))
+   println(fib(90))
+   println(fib(150))
+}

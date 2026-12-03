@@ -1,0 +1,14 @@
+#mode=strict
+define function flaky(attempt: int) -> bool: {
+    return attempt >= 3
+}
+define function main() -> None: {
+    let attempt : int = 0
+    let ok : bool = false
+    while not ok and attempt < 5 do: {
+        attempt += 1
+        ok = flaky(attempt)
+        println("attempt", attempt, "ok" if ok else "failed")
+    }
+    println("succeeded" if ok else "gave up", "after", attempt, "attempts")
+}

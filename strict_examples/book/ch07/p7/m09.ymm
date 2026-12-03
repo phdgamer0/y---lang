@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+for i, x in enumerate(xs) do: { xs[i] = x * 2
+ if i === 1: xs.append(0) }
+println(xs)
+}

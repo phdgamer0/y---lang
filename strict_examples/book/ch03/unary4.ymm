@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 3
+   println(--x)
+   println(x--)
+   println(x)
+}

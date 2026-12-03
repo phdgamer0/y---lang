@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let total : int = 5
+   let name : str = "ann"
+   let loud : str = ($name).upper()
+   if total === 5: { println(loud, name) }
+   println("done")
+   println(total)
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let t : tuple[int, list[int]] = (1, [2])
+   let s : tuple[int, list[int]] = $t
+   s[1].append(3)
+   println(s, t)
+   try: { s[0] = 9 } catch MutationError as e do: { println(e.message) }
+}

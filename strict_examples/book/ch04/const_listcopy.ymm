@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let const grid : list[list[int]] = [[1, 2], [3]]
+   let plain : list[list[int]] = grid
+   let made : list[list[int]] = list(grid)
+   try: { plain[0].append(9) } catch ConstError as e do: { println("plain:", e.message) }
+   made[0].append(9)
+   println(made, grid)
+   println(isConst(plain[0]), isConst(made[0]))
+   let const duo : tuple[list[int], int] = ([1], 2)
+   let t : tuple[list[int], int] = $duo
+   t[0].append(5)
+   println(t, duo)
+}

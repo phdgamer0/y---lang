@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : dict[str, dict[str, list[int]]] = {"x": {"y": [1]}}
+   let b : dict[str, dict[str, list[int]]] = $a
+   b["x"]["y"].append(2)
+   println(a, b)
+}

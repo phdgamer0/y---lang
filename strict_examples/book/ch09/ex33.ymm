@@ -1,0 +1,22 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n  let self.items : list[str] = [] }
+      define function copy() -> Box: {
+         let b : Box = Box(self.n)
+         b.items = $self.items
+         return b
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Box = Box(1)
+   a.items.append("x")
+   let c : Box = a.copy()
+   c.n = 2
+   c.items.append("y")
+   println(a.n, a.items)
+   println(c.n, c.items)
+   println(a is c)
+}

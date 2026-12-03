@@ -1,0 +1,17 @@
+#mode=strict
+define class K: {
+   #public:
+      define function m(o: int()) -> str: { return "int" }
+      define function m(o: float()) -> str: { return "float" }
+      define function m(o: object()) -> str: { return "object" }
+      define function __plus__(o: int()) -> str: { return "p int" }
+      define function __plus__(o: object()) -> str: { return "p object" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let k : K = K()
+   println(k.m(1), k.m(1.5), k.m(K()))
+   println(k + 1)
+   println(k + k)
+}

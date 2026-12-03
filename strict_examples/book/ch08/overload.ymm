@@ -1,0 +1,13 @@
+#mode=strict
+define function describe(_x: int()) -> str: { return "int" }
+define function describe(_x: float()) -> str: { return "float" }
+define function describe(_x: string()) -> str: { return "string" }
+define function describe(_x: list[int] | None) -> str: { return "anything" }
+
+define function main() -> None: {
+   println(describe(1))
+   println(describe(1.5))
+   println(describe("s"))
+   println(describe([1]))
+   println(describe(None))
+}

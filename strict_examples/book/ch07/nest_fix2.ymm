@@ -1,0 +1,10 @@
+#mode=strict
+define function first_two(row: list[int], i: int) -> None: {
+    for x in row do: {
+        if x === 2: break
+        println(i, x)
+    }
+}
+define function main() -> None: {
+    for i in [0, 1, 2] do: first_two([0, 1, 2], i)
+}

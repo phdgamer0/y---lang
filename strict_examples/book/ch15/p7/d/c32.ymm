@@ -1,0 +1,7 @@
+#mode=strict
+define function f() -> None: { throw KeyError("k") }
+define function main() -> None: {
+    try: { f() } catch ValueError do: { println("no") }
+    try: { f() } catch KeyError as e do: { println("key", e.message) }
+    println("after")
+}

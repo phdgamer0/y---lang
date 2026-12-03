@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None:{
+    println("Hello, Ymm! Welcome to demo")
+}

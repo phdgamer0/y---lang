@@ -1,0 +1,10 @@
+#mode=strict
+let limit : int = 10
+
+define function over(n: int) -> bool: { return n > limit }
+
+define function main() -> None: {
+   println(over(11))
+   limit = 100
+   println(over(11))
+}

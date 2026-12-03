@@ -1,0 +1,3 @@
+#mode=strict
+define function swap(@a: int, @b: int) -> None: { let t : int = a  a = b  b = t }
+define function main() -> None: { let l : list[int] = [1,2]  swap(l[0], l[1])  println(l)  swap(@l[0], @l[1])  println(l) }

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let a : bigint = -(2 ** 70)
+   println(a >> 69, a >> 71, -(3 << 90) >> 90)
+   println(a || 1, a ^^ 0xFF, a && -(2 ** 65))
+   println(!!(2 ** 64), !!(-(2 ** 64)), -1 && 2 ** 64)
+   println(int(2.0 ** 63), int(-(2.0 ** 63)), int(2.0 ** 64))
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    let scores : list[int] = [72, 95, 88, 61, 79]
+    let total : int = 0
+    let best : int = scores[0]
+    let worst : int = scores[0]
+    let passed : int = 0
+    for s in scores do: {
+        total += s
+        if s > best: best = s
+        if s < worst: worst = s
+        if s >= 70: passed += 1
+    }
+    println("average", total / length(scores))
+    println("best", best, "worst", worst, "passed", passed)
+}

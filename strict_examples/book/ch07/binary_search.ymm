@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    let lo : int = 0
+    let hi : int = 99
+    let target : int = 37
+    let guesses : int = 0
+    while lo <= hi do: {
+        let mid : int = (lo + hi) // 2
+        guesses += 1
+        if mid === target: {
+            println("found", mid, "in", guesses, "guesses")
+            break
+        } elif mid < target: lo = mid + 1
+        else: hi = mid - 1
+    }
+}

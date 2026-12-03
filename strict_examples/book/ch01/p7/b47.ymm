@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(7 // -2, -7 % 3, 7 % -3, divmod(-7, 2)) }

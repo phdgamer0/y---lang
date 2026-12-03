@@ -1,0 +1,63 @@
+#mode=strict
+define class State: inherits Enum: {
+   #public:
+      let IDLE
+      let RUNNING
+      let PAUSED
+      let STOPPED
+   #private:
+   #protected:
+}
+define class Event: inherits Enum: {
+   #public:
+      let START
+      let PAUSE
+      let RESUME
+      let STOP
+   #private:
+   #protected:
+}
+define class Machine: {
+   #public:
+      define function __construct__() -> object: {
+         let self.state : int = State.IDLE
+         let self.log : list[str] = []
+      }
+      define function fire(ev: int) -> None: {
+         let old : int = self.state
+         switch ev: {
+            case Event.START then do: {
+               if old === State.IDLE: { self.state = State.RUNNING }
+               break
+            }
+            case Event.PAUSE then do: {
+               if old === State.RUNNING: { self.state = State.PAUSED }
+               break
+            }
+            case Event.RESUME then do: {
+               if old === State.PAUSED: { self.state = State.RUNNING }
+               break
+            }
+            case Event.STOP then do: {
+               if old !== State.STOPPED: { self.state = State.STOPPED }
+               break
+            }
+            default do: { break }
+         }
+         let note : str = State.name(old) + " --" + Event.name(ev) + "--> " + State.name(self.state)
+         self.log.append(note)
+      }
+      define function __display__() -> str: { return "Machine<" + State.name(self.state) + ">" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let m : Machine = Machine()
+   println(m)
+   for ev in [Event.START, Event.PAUSE, Event.PAUSE, Event.RESUME, Event.STOP, Event.START] do: {
+      m.fire(ev)
+   }
+   for line in m.log do: { println(line) }
+   println(m)
+   println("states:", State.names())
+}

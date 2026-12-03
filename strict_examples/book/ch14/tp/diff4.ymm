@@ -1,0 +1,22 @@
+#mode=strict
+define function inner() -> None: {
+    try: {
+        throw ValueError, "boom"
+    } catch TypeError do: {
+        println("wrong")
+    } finally do: {
+        println("inner cleanup")
+    }
+}
+define function main() -> None: {
+    try: {
+        inner()
+    } catch ValueError do: {
+        println("outer caught")
+    }
+    try: {
+        println("body")
+    } finally do: {
+        println("normal finally")
+    }
+}

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [1,2]  for @v in l do: { println(typeof(v)) }  let r := @l[0]  println(typeof(r), r is None) }

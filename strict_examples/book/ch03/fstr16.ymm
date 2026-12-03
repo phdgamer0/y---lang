@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+   println(f"{42:q}")
+}

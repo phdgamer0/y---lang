@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let s : dict[str, int] = {"a": 1}
+    for k, v in s do: { s[k] = v + 1 }
+    println(s)
+    let e : list[int] = []
+    for x in e do: { println("never") }
+    println("done")
+}

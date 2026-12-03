@@ -1,0 +1,8 @@
+#mode=strict
+define function add(a: int, b: int) -> int: {
+    return a + b
+}
+
+define function main() -> None: {
+    println(add(3, 4))
+}

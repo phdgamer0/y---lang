@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   define function f(@l: list[int]) -> None: { l = [9] }
+   let x : list[int] = [1]
+   f(@x)
+   println(x)
+}

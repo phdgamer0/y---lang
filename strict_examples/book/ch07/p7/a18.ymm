@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let big : bigint = 2**70
+for i in big..(big+3) do: println(i)
+}

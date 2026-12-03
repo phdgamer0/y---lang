@@ -1,0 +1,3 @@
+#mode=strict
+define function Main() -> None: { println(1) }
+define function main() -> None: { println(2) }

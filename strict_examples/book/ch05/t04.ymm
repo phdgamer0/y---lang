@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   for @v in l do: { v = v + 1 }
+   println(l)
+   for i in range(0, 3) do: { l[i] = l[i] * 2 }
+   println(l)
+   let rows : list[list[int]] = [[1, 2], [3, 4]]
+   for @row in rows do: { for @cell in row do: { cell = cell * cell } }
+   println(rows)
+   for row in rows do: { for @cell in row do: { cell = 0 } }
+   println(rows)
+}

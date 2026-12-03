@@ -1,0 +1,20 @@
+#mode=strict
+define function sum_to(n: int, acc: int) -> int: {
+   if n === 0: { return acc }
+   return sum_to(n - 1, acc + n)
+}
+
+define function sum_loop(n: int) -> int: {
+   let acc : int = 0
+   while n > 0 do: {
+      acc += n
+      n -= 1
+   }
+   return acc
+}
+
+define function main() -> None: {
+   println(sum_to(1000, 0))
+   try: { sum_to(50000, 0) } catch RecursionError do: { println("the stack ran out") }
+   println(sum_loop(50000))
+}

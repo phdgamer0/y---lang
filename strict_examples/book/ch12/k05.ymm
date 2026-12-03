@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let ready : bool = true
+   if ready === true: { println("yes") }
+   if ready !== false: { println("still yes") }
+   if ready: { println("plain") }
+   if ready == false: { println("never") }
+}

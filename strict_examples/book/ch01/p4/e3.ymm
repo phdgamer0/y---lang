@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println("ab".rjust(-3,"0"), "ab".ljust(0)) }

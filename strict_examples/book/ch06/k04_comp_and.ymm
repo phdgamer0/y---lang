@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println([i for i in 1...20 if i > 5 and i % 3 === 0])
+   println([i for i in 1...20 if i > 5 if i % 3 === 0])
+}

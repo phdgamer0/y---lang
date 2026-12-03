@@ -1,0 +1,7 @@
+#mode=strict
+let A : int = 2
+define function double(n: int) -> int: { return n * 2 }
+let B : int = double(A)
+define function main() -> None: {
+   println(A, B)
+}

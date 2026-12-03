@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      try: {
+         println("body")
+      } catch KeyError do: {
+         println("inner catch")
+      } else do: {
+         throw KeyError, "raised by else"
+      } finally do: {
+         println("inner finally")
+      }
+   } catch KeyError as e do: {
+      println("outer caught:", e.message)
+   }
+}

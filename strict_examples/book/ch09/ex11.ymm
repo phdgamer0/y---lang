@@ -1,0 +1,28 @@
+#mode=strict
+define class Registry: {
+   #public:
+      let items : list[str] = []
+      let created : int = 0
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         obj.items.append(name)
+         obj.created += 1
+      }
+   #protected:
+   #private:
+}
+define class Special: inherits Registry: {
+   #public:
+      define function mark() -> None: { obj.created += 100 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Registry = Registry("a")
+   println(a.name)
+   let s : Special = Special("s")
+   println(Registry.items, Special.items)
+   println(Registry.created, Special.created)
+   s.mark()
+   println(Registry.created, Special.created)
+}

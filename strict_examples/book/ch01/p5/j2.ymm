@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { for i in 0..3 do: { try: { println(10 // (i-1)) } catch DivisionByZeroError do: { println("z") } } }

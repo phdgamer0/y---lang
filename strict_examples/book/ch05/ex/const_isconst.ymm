@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let const k : int = 2
+   let r : int = @a
+   let cr : int = @k
+   println(isConst(a), isConst(k), isConst(r), isConst(cr))
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define function sign(n: int) -> str: {
+    if n > 0: {
+        return "positive"
+    } elif n < 0: {
+        return "negative"
+    } else: {
+        return "zero"
+    }
+}
+
+define function main() -> None: {
+    println(sign(5))
+    println(sign(-2))
+    println(sign(0))
+}

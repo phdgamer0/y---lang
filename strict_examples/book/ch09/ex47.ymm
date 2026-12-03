@@ -1,0 +1,14 @@
+#mode=strict
+define class Child: inherits Parent: {
+   #public:
+   #protected:
+   #private:
+}
+define class Parent: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let _c := Child()
+}

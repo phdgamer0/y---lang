@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(1.7976931348623157e308)
+   println(5e-324, 1e-320, 2.5e-3, .5, 1e3)
+   println(1e-320 * 2, 1e-320 > 0)
+}

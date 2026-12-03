@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let scores : dict[str, int] = {"ann": 70, "bob": 55, "cy": 90}
+    for name, @s in scores do: {
+        if s < 60: s = 60
+        else: s += 5
+    }
+    println(scores)
+}

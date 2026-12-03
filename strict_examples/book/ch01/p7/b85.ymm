@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+ let big : bigint = 2**64
+ println(big > 1e19, big === 18446744073709551616, big % 7, (big >> 3)) }

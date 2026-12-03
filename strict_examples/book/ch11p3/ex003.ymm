@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   print("loading... ")
+   println("done")
+   println("a", "b")
+   print("a", "b")
+   println()
+}

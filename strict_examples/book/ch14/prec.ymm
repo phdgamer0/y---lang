@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    println(-2 ** 2)
+    println(2 ** 3 ** 2)
+    println(1 + 2 << 1)
+    println(6 & 3 == 2)
+    println(not 1 == 2)
+    println(not (1 == 2))
+    println(true or false and false)
+    println(true xor true and false)
+    println(1 | 2 ^ 3 & 4)
+    println(2 is in [1, 2])
+    println(1 < 2 == true)
+    let t : int = 5 if 1 > 2 else 7
+    println(t)
+}

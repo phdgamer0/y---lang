@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = (5)
+   let b : tuple[int] = (5,)
+   println(typeof(a), typeof(b))
+   println(length(b))
+}

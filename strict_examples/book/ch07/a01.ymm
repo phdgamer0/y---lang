@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 7
+    if n > 10: {
+        println("big")
+    } elif n > 5: {
+        println("medium")
+    } else: {
+        println("small")
+    }
+    if n < 10: println("under ten")
+    if n == 7: println("seven") else: println("not seven")
+}

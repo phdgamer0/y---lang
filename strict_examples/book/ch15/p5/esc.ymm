@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+  let a : str = "x\0y\x01z\033[0m\a\b\f\v\r\t\n\\\"é"
+  println(length(a), repr(a))
+}

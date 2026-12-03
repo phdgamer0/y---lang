@@ -1,0 +1,12 @@
+#mode=strict
+define class N: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __invert__() -> N: { return N(0 - self.v - 1) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let n : N = N(5)
+   println(!!n)
+}

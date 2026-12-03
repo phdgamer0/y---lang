@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let x := 5
+   let y := x
+      + 1
+   println(y)
+   let z := x +
+      1
+   println(z)
+}

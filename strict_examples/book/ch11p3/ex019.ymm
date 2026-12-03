@@ -1,0 +1,12 @@
+#mode=strict
+define function category(code: int) -> str: {
+   if code <= -7000000: { return "warning" }
+   if code <= -3000000: { return "runtime" }
+   if code <= -2000000: { return "parse" }
+   return "other"
+}
+define function main() -> None: {
+   try: { println([1][4]) } catch Error as e do: { println(e.code, category(e.code)) }
+   try: { throw ParseError, "p" } catch Error as e do: { println(e.code, category(e.code)) }
+   try: { throw InternalError, "i" } catch Error as e do: { println(e.code, category(e.code)) }
+}

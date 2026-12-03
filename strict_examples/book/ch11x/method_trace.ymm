@@ -1,0 +1,15 @@
+#mode=strict
+define class Sensor: {
+   #public:
+      define function read(n: int) -> int: {
+         if n > 3: { throw RangeError, "channel " + string(n) + " out of range" }
+         return n * 10
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Sensor = Sensor()
+   println(s.read(2))
+   println(s.read(7))
+}

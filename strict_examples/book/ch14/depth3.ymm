@@ -1,0 +1,32 @@
+#mode=strict
+define function fat(n: int) -> int: {
+    let a : int = 1
+    let b : int = 2
+    let c : int = 3
+    let d : int = 4
+    let e : int = 5
+    let f : int = 6
+    let g : int = 7
+    let h : int = 8
+    if n === 0: return a + b + c + d + e + f + g + h
+    return fat(n - 1) + a
+}
+
+define function find_limit() -> int: {
+    let lo : int = 1
+    let hi : int = 30000
+    while lo < hi do: {
+        let mid : int = (lo + hi + 1) // 2
+        try: {
+            fat(mid)
+            lo = mid
+        } catch RecursionError do: {
+            hi = mid - 1
+        }
+    }
+    return lo
+}
+
+define function main() -> None: {
+    println("deepest working call with 8 locals:", find_limit())
+}

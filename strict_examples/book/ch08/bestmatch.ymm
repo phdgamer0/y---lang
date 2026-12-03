@@ -1,0 +1,12 @@
+#mode=strict
+define function f(_x: float()) -> str: { return "float" }
+define function f(_x: str) -> str: { return "any" }
+
+define function g(_x: float()) -> str: { return "float" }
+define function g(_x: string()) -> str: { return "string" }
+
+define function main() -> None: {
+   println(f(1))
+   println(f("s"))
+   println(g(1))
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 5
+   if n == 5: println("five")
+   let s : str = "abc"
+   let t : str = s.upper()
+   println(s, t)
+}

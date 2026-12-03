@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let vowels : list[str] = ["a", "e"]
+    let ch : str = "a"
+    println(ch is in vowels, "z" is in vowels, 3 is not in vowels)
+}

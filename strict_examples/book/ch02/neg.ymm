@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let items : list[int] = [1, 2, 3]
+   println(items[-1])
+   println(items[3])
+}

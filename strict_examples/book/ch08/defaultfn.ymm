@@ -1,0 +1,9 @@
+#mode=strict
+define function apply(x: int, f: function[(int) -> int] = define lambda function(v: int) -> int: { return v }) -> int: {
+   return f(x)
+}
+
+define function main() -> None: {
+   println(apply(5))
+   println(apply(5, define lambda function(v: int) -> int: { return v * 100 }))
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(range(5), list(range(2, 8)), list(range(0, 10, 3)))
+   println(list(range(0.0, 1.0, 0.25)))
+   println(list(range(5, 0, -2)))
+   println(length(1..10), sum(1..5))
+}

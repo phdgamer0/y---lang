@@ -1,0 +1,20 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: { let self.x : int = x  let self.y : int = y }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let pts : list[Pt] = [Pt(1, 2), Pt(3, 4)]
+   println(pts.index(Pt(3, 4)), pts.count(Pt(1, 2)), Pt(9, 9) is in pts)
+   let seen : set[Pt] = {Pt(1, 2), Pt(1, 2), Pt(5, 5)}
+   println(length(seen))
+   let names : dict[Pt, str] = {}
+   names[Pt(0, 0)] = "origin"
+   names[Pt(0, 0)] = "zero"
+   println(length(names), names[Pt(0, 0)])
+   let row : list[Pt] = [Pt(0, 0)] * 3
+   row[0].x = 7
+   println([p.x for p in row])
+}

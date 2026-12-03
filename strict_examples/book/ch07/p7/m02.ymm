@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs: list[bigint] = [1, 2]
+for @x in xs do: { x = x ** 70 }
+println(xs)
+}

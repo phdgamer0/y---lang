@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let s : set[int] = {3, 1, 2}
+   s.add(5)
+   s.add(3)
+   println(length(s))
+   s.remove(5)
+   println(length(s))
+   try: { s.remove(99) } catch KeyError as e do: { println(e.message) }
+   s.discard(99)
+   s.discard(1)
+   println(length(s), 1 is in s, 2 is in s)
+   let one : int = s.pop()
+   println(typeof(one), length(s))
+   s.clear()
+   println(s, length(s))
+   try: { s.pop() } catch EmptyContainerError as e do: { println(e.message) }
+}

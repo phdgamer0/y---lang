@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let nums : list[int] = [1, 2, 3]
+    for n in nums do: {
+        n = n * 10
+    }
+    println(nums)
+    for @n in nums do: {
+        n = n * 10
+    }
+    println(nums)
+    for @const n in nums do: println(n)
+}

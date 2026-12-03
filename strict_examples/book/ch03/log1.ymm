@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println("A     B     and   or    xor   nand  nor   nxor")
+   for a in [false, true] do: {
+      for b in [false, true] do: {
+         println(a, b, a and b, a or b, a xor b, a nand b, a nor b, a nxor b)
+      }
+   }
+}

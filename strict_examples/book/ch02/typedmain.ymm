@@ -1,0 +1,4 @@
+#mode=strict
+define function main(a: int) -> None: {
+   println(a)
+}

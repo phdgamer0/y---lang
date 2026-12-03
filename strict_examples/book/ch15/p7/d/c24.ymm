@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let s : str = "a,b,,c"
+    println(s.split(","), s.replace(",", ";"), s.find("b"))
+    println("x" * 3, "abc"[::-1] if false else "abc")
+}

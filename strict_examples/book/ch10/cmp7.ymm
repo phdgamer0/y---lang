@@ -1,0 +1,26 @@
+#mode=strict
+define class E: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __equals__(o: E) -> bool: { println("  __equals__") return self.n === o.n }
+   #private:
+   #protected:
+}
+define class I: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __identical__(o: I) -> bool: { println("  __identical__") return self.n === o.n }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : E = E(1)
+   let b : E = E(1)
+   println(a == b)
+   println(a != b)
+   let c : I = I(1)
+   let d : I = I(2)
+   println(c === d)
+   println(c !== d)
+   println(c == d, c != d)
+}

@@ -1,0 +1,13 @@
+#mode=strict
+define class ConfigError: inherits ValueError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { throw ConfigError, "via the comma form" } catch ConfigError as e do: { println(e, e.code) }
+   try: { throw ConfigError() } catch ConfigError as e do: { println(e, "[" + e.message + "]", e.code) }
+   try: { throw ConfigError("with text") } catch ConfigError as e do: { println(e) }
+   try: { throw ConfigError("with code", 12) } catch ConfigError as e do: { println(e.code) }
+   try: { throw ConfigError("also a ValueError") } catch ValueError as e do: { println(e) }
+}

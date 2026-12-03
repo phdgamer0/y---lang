@@ -1,0 +1,9 @@
+#mode=strict
+define class K: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(typeof(1), typeof(1.5), typeof("x"), typeof(K()), typeof([1]), typeof(None))
+}

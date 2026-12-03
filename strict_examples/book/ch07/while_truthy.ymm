@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    let data : list[int] = [3, 1, 2]
+    while data do: {
+        println(data.pop())
+    }
+    println("empty now:", data)
+    let x : int = 5
+    while x do: {
+        x -= 2
+        if x < 0: break
+    }
+    println("x is", x)
+}

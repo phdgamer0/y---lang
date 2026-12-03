@@ -1,0 +1,10 @@
+#mode=strict
+define function soft() -> None: {
+   throw Warning, "careful"
+   println("this still runs")
+}
+define function main() -> None: {
+   println("start")
+   soft()
+   println("end")
+}

@@ -1,0 +1,14 @@
+#mode=strict
+define function change(xs: list[int]) -> None: {
+   xs.append(99)
+}
+define function change_ref(@xs: list[int]) -> None: {
+   xs.append(99)
+}
+define function main() -> None: {
+   let a : list[int] = [1, 2]
+   change(a)
+   println("plain:", a)
+   change_ref(a)
+   println("with @:", a)
+}

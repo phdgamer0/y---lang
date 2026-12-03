@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { print(1, 2.5, true, None, [1], (1,), {1}, {1:2}) println() }

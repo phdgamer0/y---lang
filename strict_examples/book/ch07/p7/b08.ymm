@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+for i in 0..4 do: { switch i: { case 2 do: { break }
+ default do: { println(i) break } } }
+}

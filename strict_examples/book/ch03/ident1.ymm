@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 1
+   let _hidden : int = 2
+   let camelCase : int = 3
+   let snake_case : int = 4
+   let x2 : int = 5
+   let _ : int = 6
+   let Count : int = 7
+   println(count, _hidden, camelCase, snake_case, x2, _, Count)
+   println(count == Count, count === Count)
+}

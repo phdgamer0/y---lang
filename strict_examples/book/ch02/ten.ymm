@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let total : int = 0
+   for i in 0..5 do: {
+      total += i
+   }
+   println(total)
+}

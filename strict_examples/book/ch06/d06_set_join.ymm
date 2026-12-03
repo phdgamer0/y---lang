@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s : set[str] = {"b"}
+   println(s.join("-"))
+   let t : set[str] = {"x", "y"}
+   println(length(t.join("")))
+}

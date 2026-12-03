@@ -1,0 +1,13 @@
+#mode=strict
+define function find_pair(xs: list[int], ys: list[int], target: int) -> list[int] | None: {
+    for x in xs do: {
+        for y in ys do: {
+            if x + y === target: return [x, y]
+        }
+    }
+    return None
+}
+define function main() -> None: {
+    println(find_pair([1, 2, 3], [10, 20, 30], 23))
+    println(find_pair([1, 2, 3], [10, 20, 30], 5))
+}

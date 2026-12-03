@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s : set[int] = {30, 10, 20}
+   let ordered : list[int] = list(s)
+   ordered.sort()
+   println(ordered)
+}

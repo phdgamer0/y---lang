@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   println(2 is in [1, 2], 7 is in [1, 2])
+   println("an" is in "banana", "xx" is in "banana")
+   println(1 is in {1, 2}, 3 is in {1, 2})
+   println("z" is in {"z": 26}, 26 is in {"z": 26})
+   let r := 0...10..2
+   println(4 is in r, 5 is in r, 12 is in r)
+   println(3 is not in [1, 2])
+}

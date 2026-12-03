@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [10, 20, 30]
+   for i in 0...length(l) do: { println(l[i]) }
+}

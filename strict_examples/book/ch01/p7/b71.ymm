@@ -1,0 +1,14 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("free", self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+ let l : list[R] = [R(1), R(2), R(3)]
+ delete l[1]
+ println("mid")
+ l = []
+ println("end") }

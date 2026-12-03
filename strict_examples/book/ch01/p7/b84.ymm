@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+ let r := 1...5
+ println(r, r[1], length(r), 3 is in r, [x*x for x in r]) }

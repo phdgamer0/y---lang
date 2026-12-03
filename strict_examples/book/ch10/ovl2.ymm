@@ -1,0 +1,17 @@
+#mode=strict
+define class Vec: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function dot(o: object()) -> int: { return self.x * o.x }
+      define function __times__(o: object()) -> int: { return self.x * o.x }
+   #private:
+   #protected:
+}
+define function f(o: object()) -> int: { return o.x }
+define function main() -> None: {
+   let a : Vec = Vec(2)
+   let b : Vec = Vec(3)
+   println(f(b))
+   println(a.dot(b))
+   println(a * b)
+}

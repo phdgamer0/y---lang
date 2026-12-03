@@ -1,0 +1,9 @@
+#mode=strict
+define class T: {
+  #public:
+    define function __construct__() -> object: { }
+    define function __destruct__() -> None: { println("bye") println(1/0) }
+  #private:
+  #protected:
+}
+define function main() -> None: { let t : T = T() println("x") throw KeyError("k") }

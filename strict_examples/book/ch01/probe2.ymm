@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(float("2.5"), float("3"), float(4), int(2.9), int("2.5"))
+   println(2.5, 10/4, 10/5, 1.0, 100.0/3)
+   let x := float("2.5")
+   println(x, typeof(x))
+}

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(99999999999999999999999) }

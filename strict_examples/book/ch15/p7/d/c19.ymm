@@ -1,0 +1,11 @@
+#mode=strict
+define function g(@x: int) -> None: { x += 1 }
+define function main() -> None: {
+    let n : int = 1
+    g(@n)
+    g(@n)
+    println(n)
+    let l : list[int] = [1]
+    g(@l[0])
+    println(l)
+}

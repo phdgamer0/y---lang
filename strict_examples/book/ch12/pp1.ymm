@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   print("loading")
+   print(".")
+   print(".")
+   println(" done")
+   println("a", "b", 3)
+   println()
+   println("last line")
+}

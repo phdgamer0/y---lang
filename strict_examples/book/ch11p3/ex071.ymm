@@ -1,0 +1,18 @@
+#mode=strict
+define function attempt(n: int) -> str: {
+   if n < 3: { throw IOError, "flaky " + string(n) }
+   return "ok on attempt " + string(n)
+}
+define function main() -> None: {
+   let n : int = 0
+   let result : str | None = None
+   while result === None do: {
+      n += 1
+      try: {
+         result = attempt(n)
+      } catch IOError as e do: {
+         println("retry after:", e.message)
+      }
+   }
+   println(result)
+}

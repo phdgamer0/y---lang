@@ -1,0 +1,11 @@
+#mode=strict
+define function make() -> list[int]: {
+   let items : list[int] = [1, 2, 3]
+   println("inside make:", length(items))
+   return items
+}
+define function main() -> None: {
+   let kept : list[int] = make()
+   kept.append(4)
+   println(kept)
+}

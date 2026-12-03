@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : list[int] = [1, 2]
+   a = a
+   a += a
+   b[0] = b[0]
+   println(a, b)
+}

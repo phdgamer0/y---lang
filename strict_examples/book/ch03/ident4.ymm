@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 2
+   let a_b : int = 10
+   println(a-b, a - b, a_b)
+}

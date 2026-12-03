@@ -1,0 +1,23 @@
+#mode=strict
+define function main() -> None: {
+    let v : int = 1
+    switch v: {
+        case 1 do: {
+            let local : str = "inner"
+            println(local)
+            break
+        }
+        default do: { break }
+    }
+    switch -1 + v: {
+        case -1 then do: {
+            println("negative one")
+            break
+        }
+        case 0 do: {
+            println("zero")
+            break
+        }
+        default do: { break }
+    }
+}

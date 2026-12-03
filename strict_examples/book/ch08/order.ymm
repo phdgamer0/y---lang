@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println(first(3))
+}
+
+define function first(x: int) -> int: { return second(x) + 1 }
+
+define function second(x: int) -> int: { return x * 10 }

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let a : int = 1 if true else 2 if false else 3
+println(a)
+}

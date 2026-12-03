@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println(int(" 5"), int("-7"), int("0042"))
+   println(int("12abc"))
+}

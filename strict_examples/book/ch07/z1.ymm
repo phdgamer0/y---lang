@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    println("a" < "b", "b" < "a", "apple" < "apricot")
+    let s : set[int] = set()
+    if s: println("set truthy") else: println("set falsy")
+    println("a" if 0 else "b", "a" if "0" else "b")
+}

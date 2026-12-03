@@ -1,0 +1,17 @@
+#mode=strict
+let total : int = 100
+let const NAME : str = "global"
+define function show() -> None: { println("show sees", total, NAME) }
+define function bump() -> None: { total += 1 }
+define function shadow() -> None: {
+   let total : int = 5
+   total += 1
+   println("local total", total)
+}
+define function main() -> None: {
+   show()
+   bump()
+   show()
+   shadow()
+   println("global total", total)
+}

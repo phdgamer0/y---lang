@@ -1,0 +1,6 @@
+#mode=strict
+let greeting : str = "hello"
+let limit : int = 3 * 4
+define function main() -> None: {
+   println(greeting, limit)
+}

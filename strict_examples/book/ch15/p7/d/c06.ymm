@@ -1,0 +1,18 @@
+#mode=strict
+define class P: {
+    #public:
+        define function __construct__(x: int) -> object: { let self.x : int = x }
+        define function __less__(o: P) -> bool: { return self.x < o.x }
+        define function __display__() -> str: { return f"P{self.x}" }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    let ps : list[P] = [P(5), P(2), P(9)]
+    ps.sort()
+    println(ps)
+    let t : tuple[int, list[int]] = (1, [2, 3])
+    let tl := @t[1]
+    tl.append(4)
+    println(t)
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let first : int = @l[0]
+   let last : int = @l[-1]
+
+   first = 7
+   last = 9
+   println(l)
+}

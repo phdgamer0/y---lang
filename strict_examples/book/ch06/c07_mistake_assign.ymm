@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let point : tuple[int, int] = (1, 2)
+   point[0] = 10
+   println(point)
+}

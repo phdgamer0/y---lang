@@ -1,0 +1,3 @@
+#mode=strict
+define function f(@a: list[int]) -> None: { a = a.copy() }
+define function main() -> None: { let x : list[int] = [1]  f(@x)  println(x) }

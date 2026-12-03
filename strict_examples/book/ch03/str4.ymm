@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let poem := "roses are red
+violets are blue"
+   println(poem)
+   println(length(poem))
+}

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let a : int = 1  let t := (@a, 2)  println(t) }

@@ -1,0 +1,10 @@
+#mode=strict
+let const LIMIT : int = 3
+
+define function over_limit(n: int) -> bool: {
+   return n > LIMIT
+}
+
+define function main() -> None: {
+   println(over_limit(2), over_limit(5))
+}

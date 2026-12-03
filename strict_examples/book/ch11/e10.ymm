@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      try: {
+         throw ValueError, "first"
+      } catch ValueError as e do: {
+         println("handling", e.message)
+         throw KeyError, "second, raised while handling"
+      }
+   } catch KeyError as e2 do: {
+      println("outer got", e2)
+   }
+   try: {
+      try: {
+         throw ValueError, "body"
+      } finally do: {
+         throw KeyError, "from finally"
+      }
+   } catch Error as e do: {
+      println("which one:", e)
+   }
+}

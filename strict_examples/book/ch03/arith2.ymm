@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   println(typeof(6 / 2), 6 / 2)
+   println(typeof(6 // 2), 6 // 2)
+   println(typeof(6.0 // 2), 6.0 // 2)
+   println(typeof(2 ** 3), typeof(2 ** 0.5), typeof(2.0 ** 3))
+   println(typeof(7 % 2), typeof(7.5 % 2))
+   println(typeof(1 + 1.0), typeof(1 + true))
+   println(7.5 // 2, -7.5 // 2, 7.5 % 2, -7.5 % 2)
+}

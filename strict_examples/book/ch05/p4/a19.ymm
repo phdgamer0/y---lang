@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+let l : list[int] = [1,2]  let c : list[int] = $l  let d : list[int] = $$l  println(c, d)
+}

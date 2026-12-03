@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println([1, 2] * 2)
+   println("ab" * 3)
+   println([1,2] + [3])
+   println("a" + "b")
+}

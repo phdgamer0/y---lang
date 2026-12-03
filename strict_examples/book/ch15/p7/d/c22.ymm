@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let r := 1..10
+    println(length(r), r[3], list(r)[2..4])
+    println(sum(0...100), max([1, 5, 2]), min(3, 4))
+}

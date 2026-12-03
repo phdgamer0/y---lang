@@ -1,0 +1,29 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function show() -> str: { return f"x={self.x}" }
+   #protected:
+   #private:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: {
+         let self.y : int = y
+         super().__construct__(x)
+      }
+      define function show() -> str: { return super().show() + f" y={self.y}" }
+   #protected:
+   #private:
+}
+define class NoSuper: inherits Base: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: { let self.y : int = y }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Kid(1, 2).show())
+   let n : NoSuper = NoSuper(1, 2)
+   try: { println(n.show()) } catch AttributeError as e do: { println(e.message) }
+}

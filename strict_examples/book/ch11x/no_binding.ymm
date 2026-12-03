@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw ValueError, "details we do not need"
+   } catch ValueError do: {
+      println("recovered without looking at the error")
+   }
+}

@@ -1,0 +1,3 @@
+#mode=strict
+define function h(n: int) -> int: { if n === 0: { return 0 } return h(n - 1) + 1 }
+define function main() -> None: { println(h(15000)) }

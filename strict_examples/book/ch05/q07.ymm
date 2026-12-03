@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, list[int]] = {"k": [1]}
+   let inner : list[int] = @d["k"]
+}

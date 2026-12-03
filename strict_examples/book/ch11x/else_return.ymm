@@ -1,0 +1,29 @@
+#mode=strict
+define function f() -> str: {
+   try: {
+      println("body")
+      return "from try"
+   } catch ValueError do: {
+      println("catch")
+   } else do: {
+      println("else")
+   } finally do: {
+      println("finally")
+   }
+}
+define function g() -> str: {
+   try: {
+      println("body")
+   } catch ValueError do: {
+      println("catch")
+   } else do: {
+      return "from else"
+   } finally do: {
+      println("finally")
+   }
+   return "after"
+}
+define function main() -> None: {
+   println(f())
+   println(g())
+}

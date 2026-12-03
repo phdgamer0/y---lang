@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(3) do: {
+        let skip_rest : bool = false
+        switch i: {
+            case 1 do: {
+                skip_rest = true
+                break
+            }
+            default do: {
+                println("default for", i)
+                break
+            }
+        }
+        if skip_rest: continue
+        println("end", i)
+    }
+}

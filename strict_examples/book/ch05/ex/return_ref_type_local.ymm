@@ -1,0 +1,10 @@
+#mode=strict
+define function f() -> @int(): {
+   let z : int = 5
+   return z
+}
+
+define function main() -> None: {
+   let r : int = f()
+   println(r)
+}

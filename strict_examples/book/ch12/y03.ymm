@@ -1,0 +1,13 @@
+#mode=strict
+define function area(w: int, h: int) -> int: {
+   return w * h
+}
+define function area(w: int) -> int: {
+   return w * w
+}
+define function area(w: int, h: int, d: int) -> int: {
+   return w * h * d
+}
+define function main() -> None: {
+   println(area(2, 3), area(4), area(1, 2, 3))
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"x": 10}
+   for k in d do: { println(k) }
+   for k, v in d do: { println(k, v) }
+   let total : int = 0
+   let prices : dict[str, int] = {"a": 3, "b": 4, "c": 5}
+   for k, v in prices do: { total += v }
+   println(total)
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   println(count_up(3))
+}
+
+let step : int = 2
+
+define function count_up(n: int) -> int: {
+   return n + step
+}

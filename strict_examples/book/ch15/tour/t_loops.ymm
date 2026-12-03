@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    for let k := 0 if k < 3 then k++ do: {
+        println(k)
+    }
+    let n : int = 3
+    do: {
+        n -= 1
+    } while n > 0
+    println(n)
+    for i in 1...2 do: {
+        println(i)
+    }
+}

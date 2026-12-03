@@ -1,0 +1,12 @@
+#mode=strict
+define function fib(n: int) -> int: {
+   if n < 2: return n
+   return fib(n - 1) + fib(n - 2)
+}
+
+define function main() -> None: {
+   let squares : list[int] = [i * i for i in range(10)]
+   println(squares)
+   try: { println(squares[20]) } catch IndexError as e do: { println("caught:", e.message) }
+   println(fib(20))
+}

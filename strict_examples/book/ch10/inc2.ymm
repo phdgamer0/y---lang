@@ -1,0 +1,35 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __increment__() -> C: { self.n += 1 return self }
+      define function __display__() -> str: { return f"C({self.n})" }
+   #private:
+   #protected:
+}
+define class D: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __increment__() -> D: { return D(self.n + 10) }
+      define function __display__() -> str: { return f"D({self.n})" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C(1)
+   let a : C = c++
+   println(a, c, a is c, a === c)
+   let b : C = ++c
+   println(b, c)
+   let d : D = D(1)
+   let x : D = d++
+   println(x, d)
+   let y : D = ++d
+   println(y, d)
+   let l : list[C] = [C(1)]
+   l[0]++
+   println(l[0])
+   let o : C = C(7)
+   o.n++
+   println(o)
+}

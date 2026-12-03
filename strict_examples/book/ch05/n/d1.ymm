@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let r : int = @l[2]
+   l.insert(0, 9)
+   println(r, l)
+   let q : int = @l[0]
+   l.append(5)
+   println(q)
+   l.reverse()
+   println(q, l)
+   l.sort()
+   println(q, l)
+}

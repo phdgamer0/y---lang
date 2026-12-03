@@ -1,0 +1,19 @@
+#mode=strict
+define function yes(tag: str) -> bool: {
+   println("  evaluated", tag)
+   return true
+}
+
+define function no(tag: str) -> bool: {
+   println("  evaluated", tag)
+   return false
+}
+
+define function main() -> None: {
+   println("and:", no("a1") and yes("a2"))
+   println("or:", yes("o1") or no("o2"))
+   println("nand:", no("n1") nand yes("n2"))
+   println("nor:", yes("r1") nor no("r2"))
+   println("xor:", no("x1") xor yes("x2"))
+   println("nxor:", no("y1") nxor yes("y2"))
+}

@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   let r := Math.Sqrt(-1.0)
+   println(r)
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let x : float = float("nan")
+if x: println("t") else: println("f")
+if x === x: println("eq") else: println("ne")
+}

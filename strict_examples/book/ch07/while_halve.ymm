@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 100
+    let steps : int = 0
+    while n > 0 do: {
+        n = n // 2
+        steps += 1
+    }
+    println("steps:", steps)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2,3]
+   let r : int = @l[1]
+   r = 10
+   let q : int = @r
+   q = 20
+   println(l)
+}

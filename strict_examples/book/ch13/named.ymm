@@ -1,0 +1,6 @@
+#mode=strict
+import Sqrt, Abs from Math
+
+define function main() -> None: {
+   println(Sqrt(16), Abs(-3))
+}

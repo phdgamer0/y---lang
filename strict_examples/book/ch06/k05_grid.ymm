@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 4
+   let identity : list[list[int]] = [[1 if r === c else 0 for c in 0..n] for r in 0..n]
+   for row in identity do: { println(row) }
+}

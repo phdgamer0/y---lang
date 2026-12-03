@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let const k : int = 2
+   let r : int = @a
+   let cr : int = @k
+   println(isConst(a), isConst(k), isConst(r), isConst(cr))
+   let l : list[int] = [1]
+   let tup : tuple[int, int] = (1, 2)
+   println(isConst(l), isConst(tup))
+   println(isLocked(a))
+   let q := 1
+   println(isLocked(q))
+}

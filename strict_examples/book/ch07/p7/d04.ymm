@@ -1,0 +1,12 @@
+#mode=strict
+define class It: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [1,2,3] }
+      define function __traverse__() -> list[int]: { return self.items }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for x in It() do: { skip 1
+      println(x) }
+}

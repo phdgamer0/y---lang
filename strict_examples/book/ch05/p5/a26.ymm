@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let t : tuple[int, list[int]] = (1,[2])  let c : tuple[int, list[int]] = $t  c[1].append(3)  println(t, c) }

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : str = "abc" try: { println(s[10]) } finally do: { println("cleanup") } println("not reached") }

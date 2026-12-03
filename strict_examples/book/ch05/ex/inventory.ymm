@@ -1,0 +1,41 @@
+#mode=strict
+define function report(@const stock: dict[str, int]) -> None: {
+   let names : list[str] = ["apple", "pear", "plum"]
+   for n in names do: {
+      println(n, stock[n])
+   }
+}
+
+define function restock(@stock: dict[str, int], name: str, amount: int) -> None: {
+   stock[name] = stock[name] + amount
+}
+
+define function count_low(@const stock: dict[str, int], limit: int, @total: int) -> None: {
+   let names : list[str] = ["apple", "pear", "plum"]
+   for n in names do: {
+      if stock[n] < limit: { total += 1 }
+   }
+}
+
+define function main() -> None: {
+   let stock : dict[str, int] = {"apple": 5, "pear": 2, "plum": 9}
+
+   let snapshot : dict[str, int] = $stock
+
+   restock(@stock, "pear", 10)
+   restock(@stock, "plum", -8)
+
+   println("-- now")
+   report(@stock)
+
+   let low : int = 0
+   count_low(@stock, 3, @low)
+   println("low items:", low)
+
+   println("-- before")
+   report(@snapshot)
+
+   stock = $snapshot
+   println("-- restored")
+   report(@stock)
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 3
+   let name : str = "Ada"
+   let ratio : float = 0.75
+   let done : bool = false
+   println(count, name, ratio, done)
+}

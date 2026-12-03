@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   println("1 == 1.0       ", 1 == 1.0, 1 === 1.0)
+   println("1 == \"1\"       ", 1 == "1", 1 === "1")
+   println("2 == 3         ", 2 == 3, 2 === 3)
+   println("\"abc\" == \"xyz\"", "abc" == "xyz", "abc" === "xyz")
+   println("\"/y\" == \"/x\"  ", "/y" == "/x", "/y" === "/x")
+   println("0 == false     ", 0 == false, 0 === false)
+   println("1 == true      ", 1 == true, 1 === true)
+   println("5 == true      ", 5 == true, 5 === true)
+   println("None == 0      ", None == 0, None === 0)
+   println("None == \"\"     ", None == "", None === "")
+   println("\"\" == 0        ", "" == 0, "" === 0)
+   println("\"0\" == 0       ", "0" == 0, "0" === 0)
+   println("\"a\" == 0       ", "a" == 0, "a" === 0)
+}

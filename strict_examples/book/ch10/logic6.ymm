@@ -1,0 +1,14 @@
+#mode=strict
+define class F: {
+   #public:
+      define function __to_bool__() -> bool: { return false }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let v : F = F()
+   println(bool(v), not v, !v, v xor true, v nxor false, v and 1, v or 5, v & 1, v | 5)
+   println(v nand true, v nor false)
+   if v: { println("yes") } else: { println("no") }
+   println(true xor v, 1 nxor v)
+}

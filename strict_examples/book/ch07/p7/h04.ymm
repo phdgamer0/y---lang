@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+for i in range(3, 0) do: println(i)
+println("x")
+}

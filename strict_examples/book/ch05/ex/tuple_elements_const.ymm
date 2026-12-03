@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1]
+   let t : tuple[list[int], int] = (a, 2)
+   try: { t[0].append(5) } catch ConstError as e do: { println(e.message) }
+
+   let c : tuple[list[int], int] = $t
+   println(c)
+   c[0].append(7)
+   println(c, a)
+}

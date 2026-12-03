@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+for @const x in xs do: { xs.append(x)
+ if length(xs) > 8: break }
+println(xs)
+}

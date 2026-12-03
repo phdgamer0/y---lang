@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   println(f"no fields here")
+   let n : int = 3
+   println(f"n is {n}")
+   assert true
+   assert 1
+   assert n > 0
+   for i in 5..1 do: { println(i) }
+   println("big" if n > 2 else "big")
+}

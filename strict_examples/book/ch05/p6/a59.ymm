@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[1,2,3]
+let r: int =@l[0]
+l.insert(0,9)
+println(r)
+}

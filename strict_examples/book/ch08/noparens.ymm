@@ -1,0 +1,8 @@
+#mode=strict
+define function tick() -> str: { return "tick" }
+
+define function main() -> None: {
+   let t : function[() -> str] = tick
+   println(typeof(t))
+   println(t + "!")
+}

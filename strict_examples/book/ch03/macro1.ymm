@@ -1,0 +1,15 @@
+#mode=strict
+<<replace>> "PI" with "3.14159"
+<<replace>> "AREA" with "PI * 2"
+<<replace>> "begin" with "{"
+<<replace>> "end" with "}"
+<<replace>> "SHOW" with "println('macro says hi')"
+
+define function main() -> None: begin
+   println(PI)
+   println(AREA)
+   SHOW
+   println("PI inside a string stays PI")
+   let PIE : int = 3
+   println(PIE)
+end

@@ -1,0 +1,18 @@
+#mode=strict
+import * from Math
+
+let xs : list[int] = [1, 2]
+let e : int = @xs[0]
+
+define function main() -> None: {
+    let a : list[int] = [1, 2]
+    let b : list[int] = [3, 4]
+    let d : dict[str, int] = {"k": 1}
+    for x, y in a, b do: {
+        println(x, y)
+    }
+    for k, @v in d do: {
+        v += 1
+    }
+    println(d, e, Sqrt(4))
+}

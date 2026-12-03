@@ -1,0 +1,26 @@
+#mode=strict
+define class Config: {
+   #public:
+      let defaults : list[str] = []
+      define function __construct__() -> object: { let self.mine : list[int] = [] }
+   #protected:
+   #private:
+}
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Config = Config()
+   let b : Config = Config()
+   a.mine.append(1)
+   a.defaults.append("oops")
+   println(a.mine, b.mine)
+   println(b.defaults, Config.defaults)
+   let x : Bag = Bag()
+   let y : Bag = Bag()
+   x.items.append(1)
+   println(x.items, y.items)
+}

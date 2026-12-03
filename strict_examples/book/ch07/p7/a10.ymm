@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+for x in xs do: { xs.pop() }
+println(xs)
+}

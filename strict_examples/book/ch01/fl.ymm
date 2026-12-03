@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(2.0, 1000.0, 0.1 + 0.2, 10 / 4, 10 / 5, 2.5 * 2, 1e3, .5)
+   println(string(2.5), float("2.5") + 1, int(7.9), 7 // 2, -7 // 2, 7 % 3)
+   println(f"{2.5:.2f} {42:5}| {'ab':>6}| {1234567:,} {255:x} {0.256:.1%}")
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let n : int = 0
+switch n: { case 0 then do: { n = 1 }
+ default do: { println("d", n) break } }
+}

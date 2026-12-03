@@ -1,0 +1,11 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("free", self.n) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+ try: { let a : R = R(1)
+ let b := 1 // 0 } catch DivisionByZeroError do: { println("c") } finally do: { println("f") } }

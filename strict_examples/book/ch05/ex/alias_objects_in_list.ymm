@@ -1,0 +1,22 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 0 }
+      define function tick() -> None: { self.n += 1 }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a : Counter = Counter()
+   let b : Counter = Counter()
+   let team1 : list[Counter] = [a, b]
+   let team2 : list[Counter] = team1
+
+   team2[0].tick()
+   team2[0].tick()
+   team2.append(Counter())
+
+   println(team1[0].n, team2[0].n)
+   println(length(team1), length(team2))
+}

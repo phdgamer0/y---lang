@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let o : list[list[int]] = [list(range(3)) for i in range(100000)]
+   let c : list[list[int]] = $o
+   c[5].append(1)
+   println(length(o[5]), length(c[5]))
+}

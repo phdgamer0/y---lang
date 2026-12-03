@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    for let k := 0 if k < 3 then k++ do: {
+        println("k", k)
+    }
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let s: str ="hello"
+let r:=@s[0]
+r="J"
+println(s)
+}

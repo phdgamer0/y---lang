@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [1,2,3]  for i in 0..3 do: { let r := @l[i]  r = r * 2 }  println(l) }

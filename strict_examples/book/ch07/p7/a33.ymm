@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let ys : list[int] = [x + y for x in 0..3 for y in 0..3 if x != y]
+println(ys)
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"k": 1}
+   for k, @v in d do: { v += 1
+   delete d[k] }
+   println(d)
+}

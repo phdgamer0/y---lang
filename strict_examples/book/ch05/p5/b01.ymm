@@ -1,0 +1,9 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__() -> object: { let self.x : int = 1 }
+      define function __clone__() -> P: { let q : P = P()  q.x = self.x + 100  return q }
+   #private:
+   #protected:
+}
+define function main() -> None: { let a : P = P()  let l : list[P] = [a, a]  let c : list[P] = $l  println(c[0].x, c[1].x, c[0] === c[1]) }

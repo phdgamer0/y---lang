@@ -1,0 +1,16 @@
+#mode=strict
+define class OnlyPlus: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __display__() -> str: { return "OnlyPlus(" + string(self.n) + ")" }
+      define function __plus__(k: int) -> OnlyPlus: { return OnlyPlus(self.n + k) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : OnlyPlus = OnlyPlus(1)
+   b += 2
+   println(b)
+   b += 10
+   println(b)
+}

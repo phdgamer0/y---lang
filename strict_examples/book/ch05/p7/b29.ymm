@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   let t : str = s
+   t.upper()
+   println(s, t)
+}

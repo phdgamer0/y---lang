@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println("ab".rjust(5,"xy")) }

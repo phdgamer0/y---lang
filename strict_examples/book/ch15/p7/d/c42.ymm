@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let l : list[list[int]] = [[1, 2], [3, 4]]
+    println(l[1][0], sum([sum(x) for x in l]))
+    println(l.reverse(), l)
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class K: {
+   #public:
+   #private:
+   #protected:
+}
+define function f(o: int()) -> str: { return "int" }
+define function f(o: float()) -> str: { return "float" }
+define function f(o: object()) -> str: { return "object" }
+define function g(o: float()) -> str: { return "float" }
+define function g(o: object()) -> str: { return "object" }
+define function main() -> None: {
+   println(f(1), f(1.5))
+   println(g(1.5), g(K()))
+   println(f(K()))
+}

@@ -1,0 +1,17 @@
+#mode=strict
+let calls : int = 0
+
+define cached function check(n: int) -> int: {
+   calls += 1
+   if n < 0: { throw ValueError, "negative" }
+   return n
+}
+
+define function main() -> None: {
+   try: { check(-1) } catch ValueError do: { println("first failure") }
+   try: { check(-1) } catch ValueError do: { println("second failure") }
+   println(calls)
+   check(5)
+   check(5)
+   println(calls)
+}

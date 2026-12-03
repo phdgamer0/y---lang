@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(0.1+0.2, 1e22, 1e-7, 123456789012345678) }

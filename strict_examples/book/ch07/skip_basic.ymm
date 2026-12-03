@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(10) do: {
+        println("at", i)
+        if i % 3 === 0: skip 2
+    }
+}

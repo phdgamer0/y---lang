@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    try: { exit(256) } catch ValueError as e do: { println("ve", e.message) }
+    println([x * 2 for x in 1...3 if x > 1])
+    let m : dict[int, int] = {1: 2}
+    m.update({3: 4})
+    println(m, m.keys(), length(m))
+}

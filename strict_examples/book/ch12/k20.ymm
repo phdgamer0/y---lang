@@ -1,0 +1,13 @@
+#mode=strict
+define function area(width: int, height: int, unit: str) -> int: {
+   return width * height
+}
+
+define function describe(_prefix: str, name: str) -> str: {
+   return f"item {name}"
+}
+
+define function main() -> None: {
+   println(area(2, 3, "cm"))
+   println(describe("x", "pen"))
+}

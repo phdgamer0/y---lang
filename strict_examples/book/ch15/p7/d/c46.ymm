@@ -1,0 +1,7 @@
+#mode=strict
+define function a(n: int) -> int: { if n == 0: return 0
+ return 1 + a(n - 1) }
+define function main() -> None: {
+    println(a(3000))
+    try: { a(10 ** 7) } catch RecursionError do: { println("deep") }
+}

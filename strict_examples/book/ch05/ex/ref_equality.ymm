@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "text"
+   let r : str = @s
+   println(r == s, r === s)
+   println(r)
+   println(typeof(s), typeof(r))
+   println(typeof(@s))
+}

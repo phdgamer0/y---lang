@@ -1,0 +1,19 @@
+#mode=strict
+define class Cell: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 1  let self.items : list[int] = [1] }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let c : Cell = Cell()
+
+   let n : int = @c.n
+   n = 50
+   println(c.n)
+
+   let items : list[int] = @c.items
+   items.append(2)
+   println(c.items)
+}

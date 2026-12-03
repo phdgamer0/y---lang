@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(range(1, 4), list(1...4), length(0..1000000)) }

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let w : str = "x"
+   try: {
+      println(f"{3.5:{w}.2f}")
+   } catch FormatError as e do: {
+      println(e.message)
+   }
+}

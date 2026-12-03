@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let x : int = 1
+switch x: { case 1 then do: { x = 2 }
+ case 2 do: { println("two") break }
+ default do: { println("d") break } }
+}

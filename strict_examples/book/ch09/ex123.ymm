@@ -1,0 +1,18 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 0 }
+      define function tick() -> Counter: { self.n += 1  return self }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c : Counter = Counter()
+   print("ticks:")
+   print(" ")
+   print(c.tick().n, c.tick().n)
+   println()
+   println("done", c.n)
+   println()
+   println("end")
+}

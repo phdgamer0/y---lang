@@ -1,0 +1,16 @@
+#mode=strict
+define function parse(text: str) -> int: {
+    try: {
+        return int(text)
+    } catch ValueError do: {
+        return -1
+    } else do: {
+        println("not reached after return")
+    } finally do: {
+        println("done", text)
+    }
+}
+
+define function main() -> None: {
+    println(parse("12"), parse("x"))
+}

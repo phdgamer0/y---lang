@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: { let n : int = 0
+ for x in [1,2,3] do: { n += 1
+  if n > 20: break
+  skip 9223372036854775807 }
+ println(n) }

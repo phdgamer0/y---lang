@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> int: {
+   try: {
+      return 1
+   } catch Error do: {
+      return 2
+      println("nope")
+   }
+}

@@ -1,0 +1,18 @@
+#mode=strict
+define function process(name: str, fail: bool) -> None: {
+   println("open", name)
+   try: {
+      if fail: { throw IOError, "read failed on " + name }
+      println("processing", name)
+   } finally do: {
+      println("close", name)
+   }
+}
+define function main() -> None: {
+   process("a.txt", false)
+   try: {
+      process("b.txt", true)
+   } catch IOError as e do: {
+      println("main saw:", e.message)
+   }
+}

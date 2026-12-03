@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let nan : float = 0.0/1
+switch float("nan"): { case float("nan") do: { println("nan") break }
+ default do: { println("def") break } }
+}

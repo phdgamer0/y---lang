@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 2
+    let b : int = 3
+    let c : int = 2
+    println(a * b ** c)
+    println(2 ** -1)
+    println(-b ** 2, (-b) ** 2)
+    println(1 < 2 << 3)
+    println(not a === b)
+    println(not (a === b))
+    println(3 is in (1...5), 7 is not in (1...5))
+    let ok : bool = true
+    ok &= false
+    println(ok)
+}

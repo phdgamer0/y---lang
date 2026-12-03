@@ -1,0 +1,18 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n : int = 0
+         let tmp : int = 5
+      }
+      define function bump() -> None: {
+         self.n += 1
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Counter = Counter()
+   c.bump()
+   println(c.n)
+}

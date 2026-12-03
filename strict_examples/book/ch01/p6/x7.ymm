@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let f : function[() -> None] = define lambda function() -> None: { exit(6) } f() println("no") }

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let j : int = 10
+    do: {
+        println("j is", j)
+        j += 1
+    } while j < 3
+    println("after the loop j is", j)
+}

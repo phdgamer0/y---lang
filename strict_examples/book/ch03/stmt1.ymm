@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let i : int = 5
+   let total : int = i
+   ++i
+   (define lambda function(x: int) -> None: { println("lambda", x) })(i)
+   --i
+   println(total, i)
+   let j : int = 1
+   println(j
+      + 1)
+}

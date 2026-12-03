@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let s: list[int] =[1,2,3]
+let r: int =@s[-3]
+r=0
+println(s)
+let q:=@s[-4]
+}

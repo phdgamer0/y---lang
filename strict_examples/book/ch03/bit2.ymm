@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println(-8 >> 1, -1 >> 70, 8 >> 70)
+   println(1 << 62, 1 << 63, 1 << 64, 1 << 100)
+   println(1 << 2 << 3, 256 >> 2 >> 1)
+   println(!!0, !!-1, !!255)
+   let big : bigint = 2 ** 70
+   println(big >> 60, big && 255, big || 1)
+}

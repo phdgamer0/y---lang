@@ -1,0 +1,10 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.Sqrt(2), Math.Cbrt(27), Math.Cbrt(-8))
+   println(Math.Abs(-5), Math.Abs(-3.5), Math.Abs(0))
+   println(Math.Floor(3.7), Math.Floor(-3.7), Math.Ceil(3.2), Math.Ceil(-3.2))
+   println(Math.Sgn(5.0), Math.Sgn(-3), Math.Sgn(0))
+   println(typeof(Math.Floor(3.7)), typeof(Math.Sqrt(4)), typeof(Math.Abs(-2)))
+}

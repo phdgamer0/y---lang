@@ -1,0 +1,11 @@
+#mode=strict
+define function tick() -> str: {
+   return "tick"
+}
+
+define function main() -> None: {
+   let a : str = tick()
+   let b : function[() -> str] = tick
+   println(a)
+   println(b())
+}

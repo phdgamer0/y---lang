@@ -1,0 +1,13 @@
+#mode=strict
+define function first_negative(rows: list[list[int]]) -> int | None: {
+    for r in rows do: {
+        for v in r do: {
+            if v < 0: return v
+        }
+    }
+    return None
+}
+define function main() -> None: {
+    println(first_negative([[1, 2], [3, -4], [5, 6]]))
+    println(first_negative([[1], [2]]))
+}

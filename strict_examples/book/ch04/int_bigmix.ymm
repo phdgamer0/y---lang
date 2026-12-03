@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let big : bigint = 2 ** 80
+   println(big + 0.5)
+   println(big / 3)
+   println(big / big, typeof(big / big))
+   println(big // big, typeof(big // big))
+   println(big > 1e20, big < 1e30, big == 2.0 ** 80)
+   println(float(big))
+   println(big * big)
+}

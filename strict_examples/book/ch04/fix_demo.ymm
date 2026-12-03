@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 3
+   println(count == 4)
+}

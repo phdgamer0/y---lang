@@ -1,0 +1,13 @@
+#mode=strict
+define function collect(item: int, bucket: list[int] = []) -> list[int]: {
+   bucket.append(item)
+   return bucket
+}
+
+define function main() -> None: {
+   println(collect(1))
+   println(collect(2))
+   let mine : list[int] = [7]
+   println(collect(3, mine))
+   println(mine)
+}

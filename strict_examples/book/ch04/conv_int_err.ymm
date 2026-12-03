@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   try: { println(int("abc")) } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { println(int([1, 2])) } catch TypeError as e do: { println("TypeError:", e.message) }
+   try: { println(int(None)) } catch TypeError as e do: { println("TypeError:", e.message) }
+   println(int("abc"))
+}

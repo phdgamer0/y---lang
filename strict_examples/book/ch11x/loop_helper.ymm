@@ -1,0 +1,18 @@
+#mode=strict
+define function tryOne(n: int) -> bool: {
+   try: {
+      if n === 2: { throw ValueError, "bad item" }
+      println("item", n, "ok")
+      return true
+   } catch ValueError as e do: {
+      println("item", n, "failed:", e.message)
+      return false
+   }
+}
+define function main() -> None: {
+   let good : int = 0
+   for n in [1, 2, 3] do: {
+      if tryOne(n): { good += 1 }
+   }
+   println(good, "of 3 items worked")
+}

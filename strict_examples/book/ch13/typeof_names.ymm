@@ -1,0 +1,8 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(typeof(1), typeof(1.0), typeof("s"), typeof(true), typeof(None))
+   println(typeof([1]), typeof((1,)), typeof({1}), typeof({"a": 1}), typeof(1..3))
+   println(typeof(main), typeof(Math))
+}

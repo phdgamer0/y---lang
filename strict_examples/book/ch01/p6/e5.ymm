@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let t := 0 for i in 0..1000 do: { for j in 0..1000 do: { t += i * j } } println(t) }

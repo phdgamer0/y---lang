@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let a : str = "again"
+   println(a)
+}

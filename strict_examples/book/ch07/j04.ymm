@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+    let found : bool = false
+    for i in range(5) do: {
+        for j in range(5) do: {
+            if i * j === 6: {
+                found = true
+                println("found", i, j)
+                break
+            }
+        }
+        if found: break
+    }
+    println("found is", found)
+}

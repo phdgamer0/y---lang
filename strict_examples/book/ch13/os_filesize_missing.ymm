@@ -1,0 +1,7 @@
+#mode=strict
+import Os
+
+define function main() -> None: {
+   Os.FileSize("/no/such/file")
+   println("after")
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 42
+   let pi : float = 3.14159265
+   let name : str = "Ada"
+   println(f"[{n}] [{n:6}] [{pi:.2f}] [{name:8}]")
+   println(f"[{n:>6}] [{n:<6}] [{n:^6}] [{n:06}]")
+   println(f"{name} is {n:03d} years and {pi:8.3f} wide")
+}

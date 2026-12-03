@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw KeyError, "k"
+   } catch IndexError then do: {
+      println("index")
+   } catch KeyError do: {
+      println("key: siblings do not catch each other")
+   }
+   try: {
+      throw ParseError, "p"
+   } catch RuntimeError then do: {
+      println("runtime")
+   } catch Error do: {
+      println("ParseError is under Error but not under RuntimeError")
+   }
+}

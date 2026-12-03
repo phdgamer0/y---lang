@@ -1,0 +1,5 @@
+#mode=strict
+define function mk() -> int: { let z : int = 5 return @z }
+define function main() -> None: {
+   let a : int = mk()
+}

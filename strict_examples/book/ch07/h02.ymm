@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let tries : int = 0
+    for w in ["a", "b", "c"] do: {
+        println(w)
+        tries += 1
+        if tries < 3: skip -1
+    }
+}

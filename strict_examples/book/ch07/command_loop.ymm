@@ -1,0 +1,36 @@
+#mode=strict
+define function main() -> None: {
+    let lines : list[str] = ["push 3", "push 4", "# add them", "", "add", "print", "mul", "push 10", "mul", "print"]
+    let stack : list[int] = []
+    for line in lines do: {
+        let parts : list[str] = line.split()
+        switch "" if length(parts) === 0 else parts[0]: {
+            case "" then do: { continue }
+            case "#" then do: { continue }
+            case "push" then do: {
+                stack.append(int(parts[1]))
+                break
+            }
+            case "add" then do: {
+                stack.append(stack.pop() + stack.pop())
+                break
+            }
+            case "mul" then do: {
+                if length(stack) < 2: {
+                    println("mul needs two values, stack is", stack)
+                    break
+                }
+                stack.append(stack.pop() * stack.pop())
+                break
+            }
+            case "print" do: {
+                println(stack)
+                break
+            }
+            default do: {
+                println("unknown command:", line)
+                break
+            }
+        }
+    }
+}

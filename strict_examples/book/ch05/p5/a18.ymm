@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2]  let r : list[int] = @l  r.append(3)  r = [9]  println(l) }

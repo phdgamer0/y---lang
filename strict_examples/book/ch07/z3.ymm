@@ -1,0 +1,11 @@
+#mode=strict
+define function f() -> None: {
+    for j in [1, 2, 3] do: {
+        if j === 2: break
+    }
+}
+define function main() -> None: {
+    f()
+    let x : str = "ok"
+    println(x)
+}

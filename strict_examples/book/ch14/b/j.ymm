@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let s : str = "12+34"
+    println(s[0:2], s[1].isdecimal(), s[2].isdecimal(), length(s))
+    let d : dict[str, int] = {"a": 1}
+    println("a" is in d, d.get("zz", 0))
+    let w : str = "1.25"
+    println(w.split("."), int("42") + 1)
+    let l : list[int] = [1,2]
+    println(l[-1], length(l))
+}

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "ab"
+   println(f"{s:07}")
+}

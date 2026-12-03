@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let b : bigint = 2 ** 70
+   println(b // 3, b % 1000)
+   println(-b // 3, -b % 1000)
+   println(b / 3, b / b, typeof(b / b))
+   println(b - b, typeof(b - b), b - (b - 5), typeof(b - (b - 5)))
+   println(b * 0, b // b, b % b)
+   println(float(b), int(float(b)))
+}

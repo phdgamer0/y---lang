@@ -1,0 +1,20 @@
+#mode=strict
+define class Sig: {
+   #public:
+      define function __construct__(on: bool) -> object: { let self.on : bool = on }
+      define function __xor__(o: Sig) -> Sig: { return Sig(self.on !== o.on) }
+      define function __nxor__(o: Sig) -> Sig: { return Sig(self.on === o.on) }
+      define function __nand__(o: Sig) -> str: { return "nand dunder" }
+      define function __nor__(o: Sig) -> str: { return "nor dunder" }
+      define function __display__() -> str: { return "Sig(" + string(self.on) + ")" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Sig = Sig(true)
+   let b : Sig = Sig(false)
+   println(a xor b, a xor a)
+   println(a nxor b, a nxor a)
+   println(a nand b, a nor b)
+   println(a.__nand__(b), a.__nor__(b))
+}

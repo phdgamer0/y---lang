@@ -1,0 +1,7 @@
+#mode=strict
+<<replace>> "SQUARE_LIMIT" with "100"
+
+define function main() -> None: {
+   println(SQUARE_LIMIT + 1)
+   println("SQUARE_LIMIT")
+}

@@ -1,0 +1,29 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> Acc: {
+         println("clone hook", self.n)
+         return Acc(self.n + 100)
+      }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(a: Acc) -> object: { let self.a : Acc = a }
+   #private:
+   #protected:
+}
+define function show($x: Acc) -> None: { println(x.n) }
+define function main() -> None: {
+   let a : Acc = Acc(1)
+   let l : list[Acc] = [a, Acc(2)]
+   let l2 : list[Acc] = $l
+   println(l2[0].n, l2[1].n)
+   let h : Holder = Holder(a)
+   let h2 : Holder = $h
+   println(h2.a.n)
+   show(a)
+   println(a.n)
+}

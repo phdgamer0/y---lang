@@ -1,0 +1,7 @@
+#mode=strict
+import Math
+import Math
+
+define function main() -> None: {
+   println(Math.Sqrt(16))
+}

@@ -1,0 +1,30 @@
+#mode=strict
+define class Wallet: {
+   #public:
+      define function __construct__(cash: int) -> object: { let self.cash : int = cash }
+      define function pay(n: int) -> None: {
+         if n > self.cash: { throw ValueError, f"need {n}, have {self.cash}" }
+         self.cash -= n
+      }
+   #protected:
+   #private:
+}
+define class Person: {
+   #public:
+      define function __construct__(name: str, cash: int) -> object: {
+         let self.name : str = name
+         let self.wallet : Wallet = Wallet(cash)
+      }
+      define function buy(item: str, price: int) -> None: {
+         self.wallet.pay(price)
+         println(self.name, "bought", item)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p : Person = Person("ann", 20)
+   p.buy("tea", 5)
+   try: { p.buy("laptop", 900) } catch ValueError as e do: { println("refused:", e.message) }
+   println(p.wallet.cash)
+}

@@ -1,0 +1,26 @@
+#mode=strict
+define class Bits: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+      define function __bit_and__(o: int) -> Bits: { return Bits(self.v && o) }
+      define function __bit_or__(o: int) -> Bits: { return Bits(self.v || o) }
+      define function __bit_xor__(o: int) -> Bits: { return Bits(self.v ^^ o) }
+      define function __bit_shl__(o: int) -> Bits: { return Bits(self.v << o) }
+      define function __bit_shr__(o: int) -> Bits: { return Bits(self.v >> o) }
+      define function __display__() -> str: { return "Bits(" + string(self.v) + ")" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let b : Bits = Bits(12)
+   b &&= 10
+   println(b)
+   b ||= 1
+   println(b)
+   b ^^= 3
+   println(b)
+   b <<= 2
+   println(b)
+   b >>= 1
+   println(b)
+}

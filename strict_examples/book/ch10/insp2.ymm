@@ -1,0 +1,24 @@
+#mode=strict
+define class OnlyInspect: {
+   #public:
+      define function __inspect__() -> str: { return "INSPECTED" }
+   #private:
+   #protected:
+}
+define class Bad: {
+   #public:
+      define function __display__() -> int: { return 42 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let o : OnlyInspect = OnlyInspect()
+   println(o)
+   println([o])
+   try: {
+      println(Bad())
+   } catch TypeError as e do: {
+      println(e.message)
+   }
+   println("after")
+}

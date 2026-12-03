@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "a"
+   let t : str = s
+   s += "b"
+   println(t)
+   println(s)
+
+   let l : list[str] = ["x"]
+   let m : str = l[0]
+   l[0] += "y"
+   println(m)
+   println(l)
+
+   let d : dict[str, str] = {"k": "v"}
+   let w : str = d["k"]
+   w += "z"
+   println(d)
+   println(w)
+}

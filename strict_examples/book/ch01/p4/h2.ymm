@@ -1,0 +1,5 @@
+#mode=strict
+let g : int = 5
+define function main() -> None: {
+   println(g)
+}

@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 0
+    switch n: {
+        case 0 then do: {
+            println("zero")
+            n = 1
+        }
+        case 1 do: {
+            println("one")
+            n = 2
+        }
+        default do: {
+            println("default, n is", n)
+            if n > 5: break
+            n += 1
+        }
+    }
+}

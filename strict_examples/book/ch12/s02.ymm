@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 5
+   let y : int = 5
+   if x == x: { println("a") }
+   if x != x: { println("b") }
+   if x < x: { println("c") }
+   if x === x: { println("d") }
+   if x == y: { println("e") }
+   println(x + 0 == x + 0)
+   let nan : float = 0.0 / 1
+   if nan != nan: { println("nan trick") }
+}

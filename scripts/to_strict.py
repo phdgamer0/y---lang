@@ -616,7 +616,7 @@ def convert(ymm, t, src_dir=None):
         raw = obs.get("s%d" % st.id)
         if raw is not None:
             alls = [parse_ty(x) for x in raw]
-            if "None" in raw:
+            if True:     # S14: every assignment too (`let r = 0` then bigint values: bigint)
                 if st.scope == "G":
                     ks = [k for k in obs if k.startswith("a:") and k.endswith(":" + st.name)]
                 else:
@@ -773,7 +773,112 @@ def convert(ymm, t, src_dir=None):
     lines = text.split("\n")
     at = 1 if lines and lines[0].startswith("#!") else 0
     lines.insert(at, "#mode=strict")
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    if src_dir and not os.environ.get("TS_NOREPAIR"):
+        text = repair(ymm, text, src_dir, t)
+    return text
+
+# ---------------------------------------------------------------- S14: repair loop driven by the checker
+ERR = re.compile(r"^error\[(S\d+) ([\w-]+)\]: (.*)\n\s*--> \S+?:(\d+):(\d+)", re.M)
+BASIC = ["int", "str", "float", "bool", "list[int]", "list[str]", "list[float]", "dict[str, int]", "dict[str, str]", "bigint"]
+
+def check_text(ymm, text, d):
+    p = os.path.join(d, "__repair_tmp.ymm")
+    try:
+        open(p, "w", encoding="utf-8").write(text)
+        try:
+            r = subprocess.run([ymm, "-c", "__repair_tmp.ymm"], cwd=d, capture_output=True, text=True, timeout=30, errors="replace", stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return [], 99999
+    finally:
+        for x in (p, p[:-4] + ".ymc"):
+            if os.path.exists(x):
+                os.remove(x)
+    errs = [(c, k, msg, int(l), int(col)) for c, k, msg, l, col in ERR.findall(r.stderr)]
+    mo = re.search(r"\((\d+) errors?\)", r.stderr)
+    return errs, (int(mo.group(1)) if mo else (0 if r.returncode == 0 else 99999))
+
+def offset(text, line, col):
+    i = 0
+    for _ in range(line - 1):
+        i = text.index("\n", i) + 1
+    return i + col - 1
+
+def repair(ymm, text, d, orig, rounds=80):
+    """A missing parameter / return type that the traced run could not give (function never called, never returned, a lambda that was never
+    called): try the candidate types at that place and keep the one after which the checker has fewer errors. Generic: no knowledge of the program."""
+    classes = re.findall(r"^\s*define\s+class\s+(\w+)", text, re.M)[:6]
+    cands = BASIC + classes
+    want = probe_base(orig, ymm, d)
+
+    def same_out(t2):
+        """the annotated program run WITHOUT the pragma (the VM then checks the annotations as it runs) prints what the original printed"""
+        return want is not None and probe_run(t2.replace("#mode=strict", "", 1), ymm, d) == want
+
+    for _ in range(rounds):
+        errs, n = check_text(ymm, text, d)
+        tgt = None
+        widen = None
+        if True:
+            for e in errs:
+                mo = re.fullmatch(r"cannot assign to '([\w.]+)': found (.+), expected (.+)", e[2])
+                if e[0] == "S0017" and mo:
+                    d_ = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(mo.group(1)), re.escape(mo.group(3))), text))
+                    if d_:
+                        widen, tgt = (d_[-1], mo.group(2), mo.group(3)), e
+                        break
+        if tgt is None:
+            tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)
+        if tgt is None or n >= 99999:
+            break
+        c, k, msg, line, col = tgt
+        if widen:
+            # a variable that got a value of a wider class than the one seen first (`saved = e` with e caught as Error): widen the declared type
+            dm, F, E = widen
+            T = F + " | None" if E.endswith("| None") and "None" not in F else F
+            st = text.index(E, dm.start() + dm.group(0).index(":")) 
+            t2 = text[:st] + T + text[st + len(E):]
+            e2, n2 = check_text(ymm, t2, d)
+            if n2 < n and same_out(t2):
+                text = t2
+                continue
+            break
+        try:
+            at = offset(text, line, col)
+        except ValueError:
+            break
+        if c == "S0005":
+            m = mask(text)
+            po = m.find("(", at)
+            pc = match(m, po, "(", ")") if po >= 0 else -1
+            if pc < 0:
+                break
+            ins_at, mk = pc + 1, (lambda T: " -> " + T)
+            cs = cands + ["None"]
+        else:
+            mo = re.search(r"parameter '(.+?)' of", msg)
+            if not mo or not text.startswith(mo.group(1).lstrip("*@"), at):
+                break
+            ins_at, mk = at + len(mo.group(1).lstrip("*@")), (lambda T: ": " + T)
+            cs = cands
+        same = sum(1 for e in errs if e[:3] == tgt[:3])
+        best = fallback = None
+        for T in cs:
+            t2 = text[:ins_at] + mk(T) + text[ins_at:]
+            e2, n2 = check_text(ymm, t2, d)
+            if sum(1 for e in e2 if e[:3] == tgt[:3]) >= same or n2 > n:
+                continue
+            if fallback is None or n2 < fallback[0]:
+                fallback = (n2, t2)
+            if (best is None or n2 < best[0]) and same_out(t2):
+                best = (n2, t2)
+                if n2 == 0:
+                    break
+        best = best or (fallback if want is None else None)
+        if best is None:
+            break
+        text = best[1]
+    return text
 
 # ---------------------------------------------------------------- driver
 def files(paths):
@@ -869,4 +974,5 @@ def main():
         for r in rows:
             print(*r)
 
-main()
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,26 @@
+#mode=strict
+define class A: {
+    #public:
+        define function __construct__() -> object: { println("A") }
+        define function __delete__() -> None: { println("~A") }
+    #private:
+    #protected:
+}
+define class C: inherits A: {
+    #public:
+        define function __construct__() -> object: {
+            super().__construct__()
+            throw ValueError("boom")
+        }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    try: {
+        let b := C()
+    } catch ValueError as e do: {
+        println(e.message)
+    } finally do: {
+        println("fin")
+    }
+}

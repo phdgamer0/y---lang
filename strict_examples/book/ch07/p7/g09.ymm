@@ -1,0 +1,4 @@
+#mode=strict
+define function f(x: bigint | None) -> str: { switch x: { case 1 do: { return "one" }
+ default do: { return "other" } } }
+define function main() -> None: { println(f(1), f(2), f(2**70), f(None)) }

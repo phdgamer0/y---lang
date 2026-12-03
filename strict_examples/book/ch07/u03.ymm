@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 1
+    let b : str = "x"
+    switch a: {
+        case 1 do: {
+            switch b: {
+                case "x" do: {
+                    println("a is 1 and b is x")
+                    break
+                }
+                default do: { break }
+            }
+            break
+        }
+        default do: { break }
+    }
+}

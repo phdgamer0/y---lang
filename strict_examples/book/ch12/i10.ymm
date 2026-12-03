@@ -1,0 +1,9 @@
+#mode=strict
+import AppError, boom from "apperr.ymm"
+define function main() -> None: {
+   try: {
+      boom()
+   } catch AppError as e do: {
+      println(e.message, e.code)
+   }
+}

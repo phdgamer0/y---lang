@@ -1,0 +1,24 @@
+#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let items : list[Item] = [Item(1), Item(2), Item(3)]
+   for it in items do: {
+      if it.n === 2: { break }
+      println("saw", it.n)
+   }
+   println("after loop", length(items))
+
+   let rows : list[list[int]] = [[1], [2]]
+   for @r in rows do: {
+      r.append(0)
+      if r[0] === 1: { break }
+   }
+   println(rows)
+}

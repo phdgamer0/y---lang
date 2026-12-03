@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println([1, 2] + [3], [0] * 3)
+   println([1, 2] + [3] === [1, 2, 3])
+   let xs : list[int] = [1, 2]
+   println(xs + [3], xs)
+}

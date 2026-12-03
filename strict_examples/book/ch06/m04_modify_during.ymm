@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let m : list[int] = [1, 2, 3, 4]
+   for v in m do: { if v === 2: { m.remove(2) } println(v) }
+   println(m)
+}

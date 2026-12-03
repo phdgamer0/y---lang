@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2]
+   for v in l do: { if length(l) > 3: break  l.append(v) }
+   println(l)
+   for a, b in [1, 2], [3, 4] do: { println(a, b) }
+}

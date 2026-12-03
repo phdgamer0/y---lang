@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    for w in ["a", "b", "c", "d", "e", "f", "g"] do: {
+        println("top", w)
+        if w === "b": {
+            skip 1
+            println("after skip, w is", w)
+        }
+        println("bottom", w)
+    }
+}

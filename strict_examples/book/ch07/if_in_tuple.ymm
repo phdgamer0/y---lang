@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let t : tuple[int, int, int] = (1, 2, 3)
+    println(2 is in t, 5 is in t, 5 is not in t, "x" is in ("x", "y"))
+    let n : int = 3
+    if n is in (1...5): println("n is between one and five")
+    if n is not in (10...20): println("n is not in ten to twenty")
+}

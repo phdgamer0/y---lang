@@ -1,0 +1,9 @@
+#mode=strict
+define function inc(@x: int) -> None: { x = x + 1 }
+
+define function main() -> None: {
+   let n : int = 1
+   inc(@n)
+   inc(@n)
+   println(n)
+}

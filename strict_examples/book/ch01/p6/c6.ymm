@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [i for i in 0..100000] println(length(l)) println(l[99999]) println(sum(l)) }

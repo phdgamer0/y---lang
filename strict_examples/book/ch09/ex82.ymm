@@ -1,0 +1,21 @@
+#mode=strict
+define class Point: {
+   #public:
+   #protected:
+   #private:
+}
+define class Pixel: inherits Point: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p : Point = Point()
+   let q : Pixel = Pixel()
+   println(p)
+   println(q)
+   println(string(p), f"{q}")
+   println(p.__class_name__, q.__class_name__, Point.__class_name__)
+   println(typeof(p))
+   println(Point)
+}

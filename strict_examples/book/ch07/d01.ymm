@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(3) do: {
+        switch i: {
+            case 1 do: {
+                continue
+            }
+            default do: {
+                println("default for", i)
+                break
+            }
+        }
+        println("end", i)
+    }
+}

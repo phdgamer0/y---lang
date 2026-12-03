@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    for let i := 0 if i <= 10 then i += 5 do: println("up", i)
+    for let i := 3 if i > 0 then i-- do: println("down", i)
+    for let p := 1 if p < 100 then p *= 4 do: println("power", p)
+}

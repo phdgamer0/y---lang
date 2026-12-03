@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 4
+   println(n if n > 1 else n)
+   println(1 if n > 1 else 2)
+   assert false, "never reached"
+   assert n > 0
+}

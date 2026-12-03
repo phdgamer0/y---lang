@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let big : bigint = 2 ** 70
+    for i in 0..3 do: {
+        println(big + i, big >> 60, big // 7)
+    }
+    println(range(1, 10, 3))
+    println(f"{big:>30}")
+}

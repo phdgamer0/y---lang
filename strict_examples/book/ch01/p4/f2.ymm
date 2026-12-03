@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(int("0x1f"), int("1_000"), int("+5"), int("--5")) }

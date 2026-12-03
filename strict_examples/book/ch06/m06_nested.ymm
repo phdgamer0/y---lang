@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let mat : list[list[int]] = [[1, 2], [3, 4]]
+   let total : int = 0
+   for row in mat do: { for cell in row do: { total += cell } }
+   println(total)
+   for p in [(1, "a"), (2, "b")] do: { println(p[0], p[1]) }
+}

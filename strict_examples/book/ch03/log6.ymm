@@ -1,0 +1,19 @@
+#mode=strict
+define function yes(tag: str) -> bool: {
+   println("  evaluated", tag)
+   return true
+}
+
+define function no(tag: str) -> bool: {
+   println("  evaluated", tag)
+   return false
+}
+
+define function main() -> None: {
+   println(no("s1") & yes("s2"))
+   println(yes("s3") | no("s4"))
+   println(yes("s5") ^ yes("s6"))
+   println(!yes("s7"))
+   println(true & false === (true and false))
+   println(1 | 0 & 0, 1 or 0 and 0)
+}

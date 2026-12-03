@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   println("one", "two", 3)
+   println()
+   print("loading")
+   for let i := 0 if i < 3 then i++ do: {
+      print(".")
+   }
+   println(" done")
+   let total : int = 0
+   for n in [4, 5, 6] do: {
+      print(n, "")
+      total += n
+   }
+   println("=", total)
+}

@@ -1,0 +1,14 @@
+#mode=strict
+import Random
+
+define function main() -> None: {
+   let counts : dict[int, int] = {}
+   for i in 0..2000 do: {
+      let d : int = Random.RandChoice(1..7)
+      if d is in counts: counts[d] += 1
+      else: counts[d] = 1
+   }
+   let total : int = 0
+   for k in counts.keys() do: total += counts[k]
+   println(total, length(counts))
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3, 4, 5]
+   l.resize(2)
+   println(l)
+   let m : str = "hello"
+   m.resize(3)
+   println(m, length(m))
+   m.resize(5)
+   println(length(m), m.char_codes())
+}

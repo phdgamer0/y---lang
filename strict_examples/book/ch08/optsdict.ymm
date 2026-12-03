@@ -1,0 +1,11 @@
+#mode=strict
+define function draw(shape: str, opts: dict[str, int] = {}) -> None: {
+   let width : int = 1
+   if "width" is in opts: { width = opts["width"] }
+   println(shape, "with width", width)
+}
+
+define function main() -> None: {
+   draw("line")
+   draw("line", {"width": 4})
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    let m : list[list[int]] = [[1, 2, 3], [4, 5, 6]]
+    for row in m do: {
+        let line : str = ""
+        for x in row do: line += f"{x} "
+        println(line)
+    }
+    let t : list[list[int]] = []
+    for c in range(3) do: {
+        let col : list[int] = []
+        for r in range(2) do: col.append(m[r][c])
+        t.append(col)
+    }
+    println(t)
+}
