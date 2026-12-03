@@ -36,8 +36,7 @@ methods used as values, `omit`), functions that are polymorphic (`lookup(items, 
 
 ## 2. Hardening: the 44 converted programs, native against the VM
 
-26 of the 44 go native (`--strict-report`); 21 are kept as `tests/strict/native/h12_*` (the 5 others: duplicates by name, one `by nature` program that probes the VM stack depth,
-and 2 whose fallback is the old backend, see "Bugs"). VM against native: 1 difference found and fixed:
+26 of the 44 go native (`--strict-report`); 21 are kept as `tests/strict/native/h12_*` (the 5 others: 4 are the same program under the same name in the two folders, and `r9_depth_search_by_name`, which probes the VM's stack depth and prints a number that differs by nature). VM against native: 1 difference found and fixed:
 * `count(*big)` with a list of more than 255 elements: the VM raises `TooManyArgumentsError: Too many arguments in a call with '*' / '**' (300; the limit is 255)`; native ran it. Now
   `ys::spread_check` raises the same error (`tail_spread_limit`).
 
@@ -66,8 +65,9 @@ So per class and field: an optional own slot; a read walks up; a write sets the 
 ### `for a, b in xs, ys do:` (several collections)
 The VM walks by index and tests the lengths of all collections at EVERY step (a body that appends to one of them changes the count of iterations: `for a, b in xs, xs` with an append in the body runs on), loop variables are the current elements. Not emitted.
 
-## 4. The two fallback paths of S11
-RESULTS BELOW (filled in by the final runs).
+## 4. The two fallback paths of S11 (all 504 programs of `tests/strict/native` + 6 modules, final binary)
+* `YS_THREAD_MAIN=1` at run time (main on a thread instead of the `makecontext` stack): 504 pass, 0 differences (a first run had one native timeout, `fuzzerr_fe196`, on a loaded machine; alone and in a full re-run it passes).
+* `-DYS_ATOMIC_RC` at compile time (`YMM_CHECK_CXXFLAGS=-DYS_ATOMIC_RC scripts/transpile_check.py ...`): FOUND A PROBLEM first. The library `libylang_core.so` is built without the macro, so its `ys::throw_obj(const sp<ErrObj> &, ...)` takes a `__shared_ptr<..., _S_single>` and a program built with the macro (`std::shared_ptr`) fails to link (48 undefined references, 24 programs: every program that throws an instance of an Error class). The macro has to be given to the library build too. The check script now compiles `src/strict_rt.cpp` again with the macro and links it before the library; with that, 504 pass, 0 differences. Nothing else in the program/library pair was exercised (the rest of the library is built without the macro: a mixed build, not a build of everything with it).
 
 ## Bugs found
 * Old backend (not touched): a `#mode=strict` file on the old backend where an `@` reference expression is passed as a value: `let ref: list[int] = @original` with `swap_values(@x, @y)` (`example programs/references_and_copies.ymm` converted) fails to compile its C++ (`invalid initialization of non-const reference ... from an rvalue of type 'Value'`).
@@ -76,3 +76,11 @@ RESULTS BELOW (filled in by the final runs).
 
 ## What I did NOT do / verify
 See the final report.
+
+## Results (final binary: HEAD `strict native: set.copy() copies the hash table`; the last code change; everything below ran after it)
+* `bash tests/run.sh build/release/ymm`: 231 passed, 0 failed (it runs `tests/strict/run.sh`, which runs `tests/strict/native/run.sh`). `bash tests/strict/run.sh`: 125 passed, 0 failed (the new programs are in `native/`, so the count is unchanged). `bash tests/strict/native/run.sh`: all programs pass, each asserted `strict-native: yes`: 510 `.ymm` files (S11: 487), 504 programs + 6 modules, new with an `.expected` file: 23 (`h12_*`: 21 converted programs, `h12_set_methods`, `h12_variadic_use`).
+* Fuzz, seed 72, VM against native, all on the new backend (`scripts/strict_fuzz.py`, `--ymm` drops what is refused): plain 125, `--classes` 130, `--errors` 130, `--dicts` 130, `--tuples` 130, `--s8` 130, `--s9` 129, `--s10` 130, `--s11` 120, `--s12` (new: set methods) 130: 1,284 programs, 0 differences. Seed 71 before the last fix (`.copy()` order; the fuzz then printed only sorted lists after a copy): same modes, 1,277 programs, 0 differences. The fuzz generator of `--s12` was changed after seed 71 to print the copy itself (that is how the `.copy()` order bug was found: by `h12_set_methods`, not by the fuzz).
+* `-O0` against `-O3` (`scripts/transpile_opt_check.sh`, 4 chunks): all 510 files of `tests/strict/native` in 132 + 132 + 122 + 124, 510 same, 0 different.
+* Sanitizers (`YS_LEAKS=1 scripts/strict_sanitize.py`), all 510 files: clean 509, 1 report (`obj_mutual`, a reference cycle, by decision as in S10).
+* `ymm --emit-cpp` of the 249 non-strict `.ymm` files of `example programs` and `tests/transpile` (subfolders included, `bench` included): exit status and C++ text identical to a build of `6a424bb` (`scratch/emitcmp.py`, 249 same, 0 different).
+* Instruction table (`scripts/strict_bench.py --runs 1 --no-vm --no-old --no-o0`, before = a build of `6a424bb` with its own copy of the script and headers, after = this branch): 28 programs, 27 identical to the million, `errors` 4410 -> 4425 Mi (+0.34%); none worse than 1%. The `.expected` of the benchmarks were not compared by this script (it prints the output, `output same` shows None).
