@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let s: set[int] ={1,2}
+let r: set[int] =@s
+r.add(3)
+println(s)
+}

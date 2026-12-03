@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let items : list[int] = [1, 2, 3]
+   println(items[10])
+   println("never printed")
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__() -> object: { let self.n: int = 0 }
+      define function tick() -> C: { self.n += 1  return self }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c: C = C()
+   println(c.tick().n, c.tick().n)
+}

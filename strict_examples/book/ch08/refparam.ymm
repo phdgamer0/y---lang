@@ -1,0 +1,22 @@
+#mode=strict
+define function inc(@x: int) -> None: {
+   x += 1
+}
+
+define function swap_values(@a: int, @b: int) -> None: {
+   let t : int = a
+   a = b
+   b = t
+}
+
+define function main() -> None: {
+   let n : int = 5
+   inc(@n)
+   inc(@n)
+   println(n)
+
+   let p : int = 1
+   let q : int = 2
+   swap_values(@p, @q)
+   println(p, q)
+}

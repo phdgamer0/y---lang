@@ -1,0 +1,8 @@
+#mode=strict
+define function typed(xs: list()[int()], n: int() = 3) -> int(): {
+    return length(xs) + n
+}
+
+define function main() -> None: {
+    println(typed([1, 2], 4), typed([5]))
+}

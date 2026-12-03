@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let q := @l[7]
+   println(q)
+}

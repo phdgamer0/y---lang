@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 1
+    do: n *= 3 while n < 100
+    println(n)
+}

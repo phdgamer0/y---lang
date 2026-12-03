@@ -1,0 +1,4 @@
+#mode=strict
+let g := h()
+define function h() -> int: { return 3 }
+define function main() -> None: { println(g) }

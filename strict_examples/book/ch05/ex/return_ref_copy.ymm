@@ -1,0 +1,13 @@
+#mode=strict
+define function larger(@a: int, @b: int) -> @int(): {
+   if a > b: return a
+   return b
+}
+
+define function main() -> None: {
+   let x : int = 3
+   let y : int = 8
+   let c : int = $larger(@x, @y)
+   c = 0
+   println(x, y, c)
+}

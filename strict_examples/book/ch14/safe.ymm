@@ -1,0 +1,17 @@
+#mode=strict
+define function ratio(a: int, b: int) -> int: {
+    try: {
+        return a // b
+    } catch DivisionByZeroError do: {
+        return -1
+    }
+}
+
+define function main() -> None: {
+    let total := 0
+    let items : list[int] = [4, 8, 15]
+    for v in items do: {
+        total += v
+    }
+    println(f"total={total}", ratio(total, 0))
+}

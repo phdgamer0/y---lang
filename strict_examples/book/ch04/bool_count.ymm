@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let scores : list[int] = [40, 75, 90, 55, 100]
+   let passed : int = 0
+   for s in scores do: {
+      passed += int(s >= 60)
+   }
+   println(passed, "of", length(scores), "passed")
+}

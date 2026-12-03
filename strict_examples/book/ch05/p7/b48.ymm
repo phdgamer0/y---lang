@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 0
+   let r : int = @n
+   for i in range(100000) do: { r += 1 }
+   println(n)
+}

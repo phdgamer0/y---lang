@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let words : list[str] = ["a", "bb", "ccc"]
+   for i in 0..length(words) do: { println(i, words[i]) }
+   for i in length(words) - 1...0..-1 do: { println(words[i]) }
+   for i, w in 0..length(words), words do: { println(i, w) }
+}

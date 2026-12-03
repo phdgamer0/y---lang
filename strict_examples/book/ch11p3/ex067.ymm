@@ -1,0 +1,30 @@
+#mode=strict
+define class StorageError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, cause: KeyError) -> object: {
+         super().__construct__(msg, 6001)
+         let self.cause : KeyError = cause
+      }
+   #private:
+   #protected:
+}
+define function readRecord(id: int) -> str: {
+   let table : dict[int, str] = {1: "alpha", 2: "beta"}
+   return table[id]
+}
+define function loadRecord(id: int) -> str: {
+   try: {
+      return readRecord(id)
+   } catch KeyError as e do: {
+      throw StorageError("record " + string(id) + " unavailable", e)
+   }
+}
+define function main() -> None: {
+   println(loadRecord(2))
+   try: {
+      loadRecord(9)
+   } catch StorageError as e do: {
+      println(e.message)
+      println("caused by:", e.cause)
+   }
+}

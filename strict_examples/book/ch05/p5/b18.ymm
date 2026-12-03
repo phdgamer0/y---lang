@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2,3]  let r : int = @l[0]  l.remove(3)  r = 5  println(l) }

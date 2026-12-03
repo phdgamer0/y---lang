@@ -1,0 +1,25 @@
+#mode=strict
+define class Perm: inherits Enum: {
+   #public:
+      let READ : int = 1
+      let WRITE : int = 2
+      let EXEC : int = 4
+   #private:
+      let HIDDEN : int = 8
+   #protected:
+}
+define function describe(mask: int) -> list[str]: {
+   let out : list[str] = []
+   for pair in Perm.items() do: {
+      if (mask && pair[1]) !== 0: { out.append(pair[0]) }
+   }
+   return out
+}
+define function main() -> None: {
+   let rw : int = Perm.READ || Perm.WRITE
+   println(rw, describe(rw))
+   println(describe(Perm.EXEC), describe(7))
+   println(Perm.names(), Perm.count())
+   println(Perm.has(rw), Perm.has(4))
+   println(rw is in Perm.values(), Perm.EXEC is in Perm.values())
+}

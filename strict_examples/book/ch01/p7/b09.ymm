@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+ let s : str = "héllo"
+ println(length(s), s.upper(), s[1..3]) }

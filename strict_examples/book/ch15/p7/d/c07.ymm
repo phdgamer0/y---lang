@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    let s : str = "hello"
+    println(length(s), s.upper(), s[1..3])
+    let st : set[int] = {1, 2, 3}
+    st.add(2)
+    println(length(st), 2 is in st)
+    let i : int = 0
+    while true do: {
+        i += 1
+        if i > 100000: break
+    }
+    println(i)
+}

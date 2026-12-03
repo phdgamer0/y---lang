@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   try: { l.resize(1) } catch Warning as w do: { println("caught:", w.message) }
+   println(l)
+   try: { l.reserve(2) } catch Warning as w do: { println("caught:", w.message) }
+}

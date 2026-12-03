@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let i : bigint = 2**63 - 3
+while i < 2**63 + 2 do: { i += 1
+ println(i) }
+}

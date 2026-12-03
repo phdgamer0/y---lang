@@ -1,0 +1,9 @@
+#mode=strict
+define function check(n: int) -> int: {
+   assert n > 0, "n must be positive"
+   return n
+}
+define function main() -> None: {
+   println(check(1))
+   println(check(-1))
+}

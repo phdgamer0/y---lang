@@ -1,0 +1,3 @@
+#mode=strict
+define function f() -> None: { throw ValueError("deep") }
+define function main() -> None: { try: { f() } catch ValueError as e do: { println("c") exit(9) } finally do: { println("f") } }

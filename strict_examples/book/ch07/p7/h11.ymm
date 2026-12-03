@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let n : int = 0
+for x in [1,2,3] do: { for y in [1,2,3] do: { skip 1
+ n += 1 }
+ n += 100 }
+println(n)
+}

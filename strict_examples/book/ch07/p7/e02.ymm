@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+for i in 0..3 do: { try: { if i === 1: continue
+ println(i) } finally do: { println("fin", i) } }
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let s : int = 0
+for i in 0..1000000 do: { s += i }
+println(s)
+}

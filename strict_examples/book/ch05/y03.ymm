@@ -1,0 +1,10 @@
+#mode=strict
+define function f(@a: int, @b: int) -> None: { a = a + 1  b = b + 10 }
+define function main() -> None: {
+   let x : int = 1
+   f(@x, @x)
+   println(x)
+   for let i := 0 if i < 3 then i++ do: { let k : int = i }
+   let keep : int = @x
+   println(keep)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println("a\nb\r\nc".lines(), " a  b ".words(), "AB".char_codes())
+   println("ff".to_int(16), "42".to_int(), "2.5".to_float(), "99999999999999999999".to_int())
+   try: { "x1".to_int() } catch ValueError as e do: { println(e.message) }
+   try: { "abc".replace("", "x") } catch ValueError as e do: { println(e.message) }
+   try: { "abc".remove("z") } catch ValueError as e do: { println(e.message) }
+   try: { "abc".insert(9, "z") } catch IndexError as e do: { println(e.message) }
+}

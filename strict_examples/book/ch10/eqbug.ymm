@@ -1,0 +1,22 @@
+#mode=strict
+define class M: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents : int = c }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : M = M(100)
+   let b : M = M(250)
+   let x : int = 100
+   let y : int = 250
+   println(x == y)
+   println(a.cents == b.cents)
+   println(a.cents == 250)
+   println(a.cents != b.cents)
+   println(a.cents < b.cents)
+   println(a.cents === b.cents)
+   let p : int = a.cents
+   let q : int = b.cents
+   println(p == q)
+}

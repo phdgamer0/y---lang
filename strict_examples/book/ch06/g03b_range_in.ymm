@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(3 is in (1...5))
+   println(9 is in (1...5))
+   println(9 is not in (1...5))
+}

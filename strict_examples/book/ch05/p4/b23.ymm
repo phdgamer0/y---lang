@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2,3]  let a, b := @l[0], @l[1]  a = 9  println(l) }

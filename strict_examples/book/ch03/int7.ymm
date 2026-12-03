@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let n := 9223372036854775807
+   println(n)
+   n += 1
+   println(n)
+}

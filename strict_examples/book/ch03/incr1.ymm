@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let i : int = 5
+   i++
+   println(i)
+   i--
+   i--
+   println(i)
+   println(i++, i)
+   println(++i, i)
+   println(i--, i)
+   println(--i, i)
+   let j : int = 1
+   let k : int = j++ + j++
+   println(j, k)
+}

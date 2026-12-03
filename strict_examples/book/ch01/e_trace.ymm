@@ -1,0 +1,11 @@
+#mode=strict
+define function third(l: list[int]) -> int: {
+   return l[10]
+}
+define function second(l: list[int]) -> int: {
+   return third(l)
+}
+define function main() -> None: {
+   println("start")
+   println(second([1, 2, 3]))
+}

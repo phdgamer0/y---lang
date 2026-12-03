@@ -1,0 +1,23 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__() -> object: {
+         let self.me : Node | None = None
+      }
+   #private:
+   #protected:
+}
+
+define function make(i: int) -> int: {
+   let n : Node = Node()
+   n.me = n
+   return i
+}
+
+define function main() -> None: {
+   let total : int = 0
+   for i in 0..1000000 do: {
+      total += make(i) % 2
+   }
+   println(total)
+}

@@ -1,0 +1,15 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+let b: Box =Box(1)
+let r: int =@b.v
+b.v=5
+println(r)
+b=Box(9)
+println(r)
+}

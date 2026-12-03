@@ -1,0 +1,15 @@
+#mode=strict
+define function parse(text: str) -> int: {
+   try: {
+      return int(text)
+   } catch ValueError do: {
+      return -1
+   }
+}
+define function main() -> None: {
+   let total : int = 0
+   for t in ["10", "x", "30"] do: {
+      total += parse(t)
+   }
+   println(total)
+}

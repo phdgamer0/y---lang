@@ -1,0 +1,9 @@
+#mode=strict
+define function max(a: int, b: int) -> int: {
+   if a > b: { return a }
+   return b
+}
+
+define function main() -> None: {
+   println(max(3, 9))
+}

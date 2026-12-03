@@ -1,0 +1,16 @@
+#mode=strict
+define function label(s: string("anon")) -> str: {
+   return "<" + s + ">"
+}
+
+define function ranged(lo: int(0), hi: int(10)) -> list[int]: {
+   return [lo, hi]
+}
+
+define function main() -> None: {
+   println(label())
+   println(label("bob"))
+   println(ranged())
+   println(ranged(5))
+   println(ranged(hi = 3))
+}

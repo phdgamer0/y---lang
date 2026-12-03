@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let d : dict[int, int] = {i: i*i for i in 0..100000}
+let s : int = 0
+for k, v in d do: { s += v - k*k }
+println(s, length(d))
+}

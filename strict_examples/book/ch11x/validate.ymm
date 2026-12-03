@@ -1,0 +1,22 @@
+#mode=strict
+define class AgeError: inherits ValueError: {
+   #public:
+   #private:
+   #protected:
+}
+define function parseAge(text: str) -> int: {
+   let n : int = int(text)
+   if n < 0 or n > 150: { throw AgeError("age out of range: " + string(n), 2001) }
+   return n
+}
+define function main() -> None: {
+   for text in ["42", "abc", "200"] do: {
+      try: {
+         println("age", parseAge(text))
+      } catch AgeError as e then do: {
+         println("bad age:", e.message, "code", e.code)
+      } catch ValueError as e do: {
+         println("not a number:", e.message)
+      }
+   }
+}

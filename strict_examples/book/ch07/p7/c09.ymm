@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+if 1: println("a") elif 2: println("b") else: println("c")
+println(1)
+}

@@ -1,0 +1,13 @@
+#mode=strict
+let counter : int = 0
+
+define function tick() -> int: {
+   counter += 1
+   return counter
+}
+
+define function main() -> None: {
+   tick()
+   tick()
+   println(tick(), counter)
+}

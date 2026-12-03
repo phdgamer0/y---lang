@@ -1,0 +1,9 @@
+#mode=strict
+define class Vec: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __plus__(o: Vec) -> int: { return 1 }
+   #private:
+   #protected:
+}
+define function main() -> None: { println(Vec(1) + Vec(2)) }

@@ -1,0 +1,14 @@
+#mode=strict
+define function collatz(start: int) -> int: {
+    let n : int = start
+    let steps : int = 0
+    while n !== 1 do: {
+        if n % 2 === 0: n = n // 2
+        else: n = 3 * n + 1
+        steps += 1
+    }
+    return steps
+}
+define function main() -> None: {
+    for s in [1, 6, 7, 27] do: println(s, "takes", collatz(s), "steps")
+}

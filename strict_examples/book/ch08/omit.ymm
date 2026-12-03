@@ -1,0 +1,11 @@
+#mode=strict
+define function connect(host: str = "localhost", port: int = 8080, secure: bool = false) -> None: {
+   println(host, port, secure)
+}
+
+define function main() -> None: {
+   connect()
+   connect("example.org")
+   connect(omit, omit, true)
+   connect("example.org", omit, true)
+}

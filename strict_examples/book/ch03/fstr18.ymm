@@ -1,0 +1,34 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      println(f"{7:.2f}")
+      println(f"{7:.2}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{42:5.2.1}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{"s":+}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{2 ** 70:x}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{1:10000000}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+   try: {
+      println(f"{1:.}")
+   } catch FormatError as e do: {
+      println("caught:", e.message)
+   }
+}

@@ -1,0 +1,19 @@
+#mode=strict
+define function swallow() -> str: {
+   try: {
+      throw ValueError, "lost"
+   } finally do: {
+      return "returned from finally"
+   }
+}
+define function override() -> str: {
+   try: {
+      return "from try"
+   } finally do: {
+      return "from finally"
+   }
+}
+define function main() -> None: {
+   println(swallow())
+   println(override())
+}

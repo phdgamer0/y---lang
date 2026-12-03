@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let u : set[int] = {1,2,3}
+   println({1, 2} === {2, 1}, 2 is in u)
+   for x in {7, 8, 9} do: { println(x) }
+   println(u | {9})
+}

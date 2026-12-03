@@ -1,0 +1,9 @@
+#mode=strict
+define function f(@a: list[int]) -> int: { return @a[1] }
+define function main() -> None: {
+let l: list[int] =[1,2,3]
+let r: int =f(@l)
+l.pop()
+l.pop()
+println(r)
+}

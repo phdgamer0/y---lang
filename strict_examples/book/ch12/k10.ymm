@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2, "a": 3}
+   let s : set[int] = {1, 2, 2}
+   println(length(d), length(s))
+}

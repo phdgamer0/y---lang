@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let count : int = 1 let cnt : int = 2 println(cnt) println(count) }

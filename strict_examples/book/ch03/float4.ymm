@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let avogadro : float = 6.02214076e23
+   let planck : float = 6.62607015e-34
+   println(avogadro)
+   println(planck)
+   println(avogadro * planck)
+   println(1e3 + 1, 2.5e-3 * 1000, 3e2 / 3e1)
+   println(0.5 + .25, 10 * .5)
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define class D: {
+   #public:
+      define function __parents__() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: { println(1) }

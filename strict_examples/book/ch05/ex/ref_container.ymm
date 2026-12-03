@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let r : list[int] = @l
+
+   r.append(4)
+   println(l)
+
+   r[0] = 100
+   println(l)
+
+   l.pop()
+   println(r)
+
+   r = [7, 8]
+   println(l)
+}

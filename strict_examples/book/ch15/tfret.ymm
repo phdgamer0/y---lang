@@ -1,0 +1,12 @@
+#mode=strict
+define function f() -> int: {
+    try: {
+        return 1
+    } finally do: {
+        println("cleanup")
+    }
+}
+
+define function main() -> None: {
+    println(f())
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class Pt: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+      define function __copy__() -> Pt: { return Pt(self.x) }
+   #private:
+   #protected:
+}
+
+define function reset(p: Pt) -> None: { p.x = 0 }
+
+define function main() -> None: {
+   let a : Pt = Pt(5)
+   reset(a)
+   println(a.x)
+}

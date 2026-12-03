@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    try: {
+        throw ValueError, "bad"
+    } catch TypeError as e do: {
+        println("caught", e.message)
+    } finally do: {
+        println("done")
+    }
+}

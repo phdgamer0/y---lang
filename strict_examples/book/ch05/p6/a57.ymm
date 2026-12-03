@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[1,2]
+let r: int =@l[0]
+delete l[0]
+println(r,l)
+}

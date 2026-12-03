@@ -1,0 +1,12 @@
+#mode=strict
+define class Base: {
+   #public:
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function make() -> Kid: { return Kid() }

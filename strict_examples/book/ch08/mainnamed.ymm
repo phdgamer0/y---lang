@@ -1,0 +1,4 @@
+#mode=strict
+define function main(script: list[int], name: str = "world", greeting: str = "hello") -> None: {
+   println(greeting, name, "from", script)
+}

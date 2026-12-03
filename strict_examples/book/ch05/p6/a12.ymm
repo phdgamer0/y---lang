@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[]
+for i in range(100000) do: { l.append(i) }
+let r: int =@l[99999]
+r=-1
+println(l[99999])
+l.sort()
+println(r)
+}

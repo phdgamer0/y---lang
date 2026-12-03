@@ -1,0 +1,20 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let ps : list[P] = [P(1), P(2)]
+
+   for p in ps do: { p.n = p.n * 10 }
+   for p in ps do: { println(p.n) }
+
+   for p in ps do: { p = P(0) }
+   for p in ps do: { println(p.n) }
+
+   for @p in ps do: { p = P(0) }
+   for p in ps do: { println(p.n) }
+}

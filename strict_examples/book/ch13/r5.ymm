@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   println(Math.Sqrt(2), Math.Sqrt(2) * 1000000, Math.Floor(Math.Sqrt(50)))
+   println(Math.Hypot(3, 4))
+}

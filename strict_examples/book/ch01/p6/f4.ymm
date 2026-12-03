@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(main) let m : function[() -> None] = main println(typeof(m)) }

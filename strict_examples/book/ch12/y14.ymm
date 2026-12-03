@@ -1,0 +1,6 @@
+#mode=strict
+define function hello() -> int: {
+   println("hello from a function")
+   return 1
+}
+let ran : int = hello()

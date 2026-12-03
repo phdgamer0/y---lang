@@ -1,0 +1,16 @@
+#mode=strict
+define function announce() -> bool: {
+   println("scope_mod loads")
+   return true
+}
+let loaded : bool = announce()
+let total : int = 10
+let const LIMIT : int = 99
+define function hello() -> str: { return "hi from scope_mod" }
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function get() -> int: { return self.n }
+   #private:
+   #protected:
+}

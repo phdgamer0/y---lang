@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let rows : list[list[str | int | float]] = [["apple", 3, 0.5], ["kiwi", 12, 0.25], ["watermelon", 1, 3.0]]
+   println(f"{"item":<12}{"qty":>5}{"price":>8}")
+   for r in rows do: {
+      println(f"{r[0]:<12}{r[1]:>5}{r[2]:>8.2f}")
+   }
+   let total : float = 3 * 0.5 + 12 * 0.25 + 1 * 3.0
+   println(f"{"total":<12}{"":>5}{total:>8.2f}")
+   println(f"{1234567.891:,.2f} | {0.256:.1%} | {255:#06x} | {42:+d}")
+}

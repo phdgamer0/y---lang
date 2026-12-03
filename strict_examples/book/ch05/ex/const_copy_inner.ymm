@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let const l : list[list[int]] = [[1], [2]]
+   let m : list[list[int]] = l
+   m.append([3])
+   println(m)
+   try: { m[0].append(9) } catch ConstError as e do: { println(e.message) }
+   println(isConst(m), isConst(m[0]))
+
+   let n : list[list[int]] = $l
+   n[0].append(9)
+   println(n, l)
+}

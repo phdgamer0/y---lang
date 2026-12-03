@@ -1,0 +1,11 @@
+#mode=strict
+define function average(items: list[int]) -> float: {
+   assert length(items) > 0, "average() needs at least one item"
+   let total : int = 0
+   for v in items do: { total += v }
+   return total / length(items)
+}
+define function main() -> None: {
+   println(average([2, 4, 6]))
+   println(average([]))
+}

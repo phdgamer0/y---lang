@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    let x : int = 1
+    for i in range(3) do: { }
+}

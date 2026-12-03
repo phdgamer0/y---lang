@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let ys := [x for x in range(0, 10, 0)]
+println(ys)
+}

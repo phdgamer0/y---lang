@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let r : int = @l[1]
+   let copy : int = r
+   copy = 99
+   println(l)
+   let lc : list[int] = $l
+   let rc : int = @lc[0]
+   rc = 0
+   println(l, lc)
+}

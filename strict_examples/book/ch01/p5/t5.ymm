@@ -1,0 +1,2 @@
+#mode=strict
+define function main(a: list[int], *rest: int) -> None: { println(a) println(rest) }

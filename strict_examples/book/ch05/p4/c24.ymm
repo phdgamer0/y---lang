@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let a : list[int] = [1,2,3]  let b : list[int] = $a[0..2]  println(b)  let c := @a[0..2]  println(c) }

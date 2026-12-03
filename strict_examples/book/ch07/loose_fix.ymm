@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    for w in ["a", "b", "c"] do: {
+        if w === "b": println("found b, looking at", w)
+    }
+}

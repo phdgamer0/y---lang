@@ -1,0 +1,14 @@
+#mode=strict
+define function grow(n: int()) -> int(): {
+    let x := 9223372036854775807
+    x += n
+    return x
+}
+define function main() -> None: {
+    let big : bigint = 3 ** 200
+    println(big)
+    let y : bigint = 9223372036854775807
+    y += 1
+    println(y, y * y)
+    try: { grow(1) } catch Error as e do: { println(e.message) }
+}

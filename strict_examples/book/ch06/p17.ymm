@@ -1,0 +1,29 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2,3,4]
+   l[0] = 0
+   l[-1] = 99
+   println(l)
+   try: { l[10] = 1 } catch IndexError as e do: { println(e.message) }
+   delete l[0]
+   println(l)
+   let g : list[list[int]] = [[0] * 3] * 2
+   g[0][0] = 5
+   println(g)
+   let h : list[list[int]] = [[0] * 3 for _ in 1...2]
+   h[0][0] = 5
+   println(h)
+   let s : str = "abc"
+   try: { s[0] = "z" } catch Error as e do: { println(e.message) }
+   println(s)
+   let x : list[int] = [1,2,3]
+   let y : list[int] = x
+   y.append(4)
+   println(x)
+   let z : list[int] = $x
+   z.append(5)
+   println(x, z)
+   let sl : list[int] = x[0:2]
+   sl.append(7)
+   println(x, sl)
+}

@@ -1,0 +1,5 @@
+#!/usr/bin/env ymm
+#mode=strict
+define function main(args: list[int]) -> None: {
+   println("hello", args)
+}

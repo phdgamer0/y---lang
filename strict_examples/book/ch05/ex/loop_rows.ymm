@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+   let rows : list[list[int]] = [[1], [2]]
+   for r in rows do: { r.append(0) }
+   println(rows)
+
+   for @r in rows do: { r.append(9) }
+   println(rows)
+
+   let grid : list[list[int]] = [[1, 2], [3, 4]]
+   for @row in grid do: {
+      for @cell in row do: { cell = cell * cell }
+   }
+   println(grid)
+
+   for row in grid do: {
+      for @cell in row do: { cell = 0 }
+   }
+   println(grid)
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2]
+   let m : list[list[int]] = [l, l]
+   m[0].append(3)
+   println(m)
+   let n : list[list[int]] = $m
+   n[0].append(4)
+   println(n)
+}

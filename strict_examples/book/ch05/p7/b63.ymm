@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2,3]
+   let s : int = sum(l)
+   let r : list[int] = @l
+   r.reverse()
+   println(l, s)
+}

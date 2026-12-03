@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let g : float = 72.5 - 69.8
+   println(g, string(g), f"{g}", "" + string(2.5), f"{2.5}", 2.5 * 2, string(2.5 * 2))
+   println(string(1/3), 0.1 + 0.2, f"{0.1 + 0.2}")
+   println(f"{g:.2f}")
+}

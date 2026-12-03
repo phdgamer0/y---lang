@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 0
+    while i < 3 do: {
+        println("i is", i)
+        i += 1
+    }
+    let j : int = 10
+    do: {
+        println("j is", j)
+        j += 1
+    } while j < 3
+    for let k := 0 if k < 3 then k++ do: {
+        println("k", k)
+    }
+    for x in [10, 20, 30] do: println(x)
+}

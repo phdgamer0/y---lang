@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let stock : dict[str, int] = {"apple": 3, "pear": 0, "plum": 7}
+    for name, @n in stock do: {
+        n += 1
+    }
+    println(stock)
+    let lists : dict[str, list[int]] = {"a": [1], "b": [2, 3]}
+    for k, @l in lists do: l.append(0)
+    println(lists)
+}

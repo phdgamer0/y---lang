@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+let l := [1,2,3]  for @v in l do: { v *= 2 }  println(l)  for @const v in l do: { println(v) }
+}

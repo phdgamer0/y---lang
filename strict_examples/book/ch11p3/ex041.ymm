@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      try: {
+         throw ValueError, "deep"
+      } finally do: {
+         println("inner finally")
+      }
+   } catch ValueError as e do: {
+      println("outer catch:", e.message)
+   } finally do: {
+      println("outer finally")
+   }
+}

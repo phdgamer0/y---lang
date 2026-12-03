@@ -1,0 +1,11 @@
+#mode=strict
+let total : int = 0
+let handler := later
+
+define function later() -> str: {
+   return "later"
+}
+
+define function main() -> None: {
+   println(total, handler())
+}

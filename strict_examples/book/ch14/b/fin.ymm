@@ -1,0 +1,23 @@
+#mode=strict
+define function f() -> int: {
+    try: {
+        throw ValueError, "x"
+    } catch ValueError do: {
+        println("caught")
+        return 2
+    } finally do: {
+        println("finally")
+    }
+    return 0
+}
+define function g() -> int: {
+    try: {
+        return 1
+    } finally do: {
+        println("finally g")
+    }
+}
+define function main() -> None: {
+    println(f())
+    println(g())
+}

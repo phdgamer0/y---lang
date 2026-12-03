@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let x : list[int] = [1]
+   try: { x = @x } catch RuntimeError as e do: { println("self", e.message) }
+   println(x)
+}

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 7
+   println(a == a)
+}

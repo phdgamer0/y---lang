@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+let ys : list[str] = ["a","b"]
+for x, y in xs, ys do: println(x, y)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function greet(name: str, greeting: str = "Hello") -> None: {
+    println(greeting, name)
+}
+
+define function main() -> None: {
+    greet("Ann")
+    greet("Bob", "Hi")
+}

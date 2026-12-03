@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[float] = [1.5]
+   let xs: list[float] = [1]
+   let r : float = @xs[0]
+   r = 2
+   println(xs)
+}

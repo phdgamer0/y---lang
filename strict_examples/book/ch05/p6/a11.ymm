@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let l: list[list[int]] =[]
+for i in range(100000) do: { l.append([i]) }
+let d: list[list[int]] =$l
+d[5][0]=-1
+println(l[5],d[5],length(d))
+}

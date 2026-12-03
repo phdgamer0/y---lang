@@ -1,0 +1,3 @@
+#mode=strict
+define class P: { #public: define function __construct__(n: int) -> object: { let self.n : int = n } define function me() -> int: { return @self.n } #private: #protected: }
+define function main() -> None: { let p : P = P(1)  let r : int = p.me()  r = 9  println(p.n) }

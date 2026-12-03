@@ -1,0 +1,16 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function size() -> int: { return 1 }
+   #private:
+   #protected:
+}
+define class Box: {
+   #public:
+      define function size() -> int: { return 2 }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(Box().size())
+}

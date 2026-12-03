@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(length("é"), "é"[0], "é"[1]) }

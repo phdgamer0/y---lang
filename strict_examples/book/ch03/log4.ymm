@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let name : str = ""
+   let shown : str = name or "anonymous"
+   println(shown)
+   let limit : int = 0
+   let chosen : int = limit or 10
+   println(chosen)
+   let items : list[int] = []
+   println(items and items[0])
+   items = [4, 5]
+   println(items and items[0])
+}

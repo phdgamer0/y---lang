@@ -1,0 +1,11 @@
+#mode=strict
+define function inner(d: int) -> float: {
+   return 10 / d
+}
+define function middle(d: int) -> float: {
+   return inner(d) + 1
+}
+define function main() -> None: {
+   println(middle(2))
+   println(middle(0))
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function helper() -> str: {
+   return "mine"
+}
+
+import * from "counter.ymm"
+
+define function main() -> None: {
+   println(helper())
+   println(twice())
+}

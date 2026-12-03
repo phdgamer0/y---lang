@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let x : bigint = 2**70
+switch x: { case 2**70 + 1 then do: { println("big") break }
+ default do: { println("no") break } }
+}

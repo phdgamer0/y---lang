@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let nums : list[int] = [1, 2, 3, 4]
+   for v in nums do: { v *= 10 }
+   println(nums)
+   for @v in nums do: { v *= 10 }
+   println(nums)
+   for i in 0..length(nums) do: { nums[i] += 1 }
+   println(nums)
+}

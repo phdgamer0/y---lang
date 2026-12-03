@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let items : list[int] = [10, 20, 30]
+   println("before")
+   println(items[7])
+   println("after")
+}

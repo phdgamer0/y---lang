@@ -1,0 +1,10 @@
+#mode=strict
+define class Odd: inherits ValueError: {
+   #public:
+      define function __display__() -> str: { return "ODD DISPLAY" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   throw Odd("real message", 1)
+}

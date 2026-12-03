@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let zero : int = 0
+   try: {
+      println(10 / zero)
+   } catch DivisionByZeroError do: { }
+   try: {
+      println(10 / zero)
+   } catch DivisionByZeroError as e do: {
+      ~ ignored on purpose
+   }
+   try: {
+      println(10 / zero)
+   } catch DivisionByZeroError as _e do: {
+      println("handled")
+   }
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 4
+    println(not n === 5, not (n === 5), (not n) === 5, not n)
+    if not (n === 5): println("not five")
+    if n !== 5: println("also not five")
+    if n > 3 and n < 10 and not (n === 5): println("chain")
+}

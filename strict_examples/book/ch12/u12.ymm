@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 2
+   let total : int = a + b
+   total = a * b
+}

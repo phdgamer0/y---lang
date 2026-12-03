@@ -1,0 +1,9 @@
+#mode=strict
+define function f(x: int) -> bigint: { return x }
+define function g(x: bigint) -> bigint: { return x }
+define function main() -> None: {
+   let a: int = 5
+   let b: bigint = 5
+   let c: bigint = a * 3
+   println(f(a) === a, f(a) === b, b === a, g(a) === a, g(a) === f(a), c === 15, c === f(15), g(15) === 15)
+}

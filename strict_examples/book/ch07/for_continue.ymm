@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for let i := 0 if i < 6 then i++ do: {
+        if i === 2: continue
+        if i === 4: break
+        println("i", i)
+    }
+}

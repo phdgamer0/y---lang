@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+  let _unused : int = 1
+  if 1 === 1: { println("é") }
+}

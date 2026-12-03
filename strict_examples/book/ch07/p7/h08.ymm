@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let r := 0..5
+for x in r do: { skip 2
+ println(x) }
+}

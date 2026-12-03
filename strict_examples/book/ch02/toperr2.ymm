@@ -1,0 +1,7 @@
+#mode=strict
+let a : int = 10
+let b := a / 0
+
+define function main() -> None: {
+   println("never")
+}

@@ -1,0 +1,27 @@
+#mode=strict
+define function f() -> str: {
+   try: {
+      return "from try"
+   } finally do: {
+      println("cleanup in f")
+   }
+}
+define function g() -> str: {
+   try: {
+      return "from try"
+   } finally do: {
+      return "from finally"
+   }
+}
+define function h() -> str: {
+   try: {
+      throw ValueError, "lost"
+   } finally do: {
+      return "finally swallowed the error"
+   }
+}
+define function main() -> None: {
+   println(f())
+   println(g())
+   println(h())
+}

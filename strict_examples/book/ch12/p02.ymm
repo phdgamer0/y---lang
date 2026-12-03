@@ -1,0 +1,23 @@
+#mode=strict
+define function average(values: list[int]) -> float: {
+   let total : int = 0
+   for v in values do: {
+      total += v
+   }
+   return total / length(values)
+}
+
+define function describe(scores: list[int]) -> str: {
+   if length(scores) === 0: { return "no scores" }
+   let best : int = scores[0]
+   for s in scores do: {
+      if s > best: { best = s }
+   }
+   let avg : float = average(scores)
+   return f"best {best}, average {avg}"
+}
+
+define function main() -> None: {
+   println(describe([4, 8, 6]))
+   println(describe([]))
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function depth(n: int) -> int: {
+   if n === 0: return 0
+   return 1 + depth(n - 1)
+}
+define function main() -> None: {
+   println(depth(19000))
+}

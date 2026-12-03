@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+    let rows : list[list[int]] = [[1, 2], [3, -4], [5, 6]]
+    let bad : int | None = None
+    for r in rows do: {
+        for v in r do: {
+            if v < 0: {
+                bad = v
+                break
+            }
+        }
+        if bad !== None: break
+    }
+    println("first negative:", bad)
+}

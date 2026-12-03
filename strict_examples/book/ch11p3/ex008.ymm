@@ -1,0 +1,16 @@
+#mode=strict
+define class DiskFull: inherits IOError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: {
+      throw DiskFull("no space left", 28)
+   } catch IOError as e do: {
+      println(e.__class_name__)
+      println(e.__class_name__ === "DiskFull")
+      println(e is DiskFull, e is IOError, e is RuntimeError)
+      println(DiskFull.__class_name__)
+   }
+}

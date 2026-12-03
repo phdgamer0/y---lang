@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let as : int = 1
+   let super : int = 2
+   println(as + super)
+}

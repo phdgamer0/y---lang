@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2, 3]
+   a.insert(-1, 99)
+   println(a)
+   a.append(100)
+   println(a)
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let pairs : list[list[int]] = []
+    for a in range(1, 5) do: {
+        for b in range(a, 5) do: {
+            if (a + b) % 2 === 0: pairs.append([a, b])
+        }
+    }
+    println(pairs)
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let s : str = "abc"
+for c in s do: { s += "d"
+ if length(s) > 10: break
+ println(c) }
+println(s)
+}

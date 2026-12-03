@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let w : str = "a"
+    println(w == "b", w === "b", "a" == "b", "ab" == "cd", "ab" == "abc")
+    if w == "b": println("equal?")
+    let x : str = "b"
+    println(x == "b", x == "a")
+}

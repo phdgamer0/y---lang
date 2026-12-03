@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(2**100, 2**100 // 3, f"{2**70:>30}") }

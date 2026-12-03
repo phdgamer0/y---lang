@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+  let xs : list[int] = [3, 1, 2]
+  xs.append(7)
+  xs.insert(0, 5)
+  let d : dict[int, int] = {1: 2}
+  d.get(1)
+  let s : str = "abc"
+  s.replace("a", "b")
+  println(xs, d, s)
+}

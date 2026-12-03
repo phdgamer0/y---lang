@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 7
+    let s : str = "x"
+    println(a - 2, a / 2, a // 2, a % 3, a ** 2, 2 + 3 * 4)
+    s += "y"
+    a -= 1
+    a *= 2
+    println(a, s, -a)
+}

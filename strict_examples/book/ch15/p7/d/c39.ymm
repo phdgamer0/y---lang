@@ -1,0 +1,6 @@
+#mode=strict
+define function p(x: int, y: list[int] = []) -> list[int]: { y.append(x)
+ return y }
+define function main() -> None: {
+    println(p(1), p(2), p(3, [9]))
+}

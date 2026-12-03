@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 1
+   if count > 0: {
+      let count : int = 5
+      println("inner:", count)
+   }
+   println("outer:", count)
+   if count > 0: {
+      count = 5
+   }
+   println("outer after assignment:", count)
+}

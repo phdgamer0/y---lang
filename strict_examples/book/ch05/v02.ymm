@@ -1,0 +1,15 @@
+#mode=strict
+define function app(s: str) -> str: { s += "!" return s }
+define function app_ref(@s: str) -> None: { s += "!" }
+define function main() -> None: {
+   let s : str = "hi"
+   let t : str = app(s)
+   println(s, t)
+   app_ref(@s)
+   println(s)
+   println(typeof(s), typeof(@s))
+   let big : bigint = 2 ** 70
+   let b2 : bigint = big
+   b2 += 1
+   println(big, b2)
+}

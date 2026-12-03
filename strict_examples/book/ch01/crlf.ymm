@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let s := input()
+   println(length(s), length(s.trim()))
+}

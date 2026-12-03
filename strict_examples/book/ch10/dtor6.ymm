@@ -1,0 +1,21 @@
+#mode=strict
+define class Boom: {
+   #public:
+      define function __construct__() -> object: { let self.id : int = 1 }
+      define function __destruct__() -> None: { throw ValueError, "cannot close" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let _b : Boom | None = Boom()
+   _b = None
+   println("still running")
+   try: {
+      let _c : Boom | None = Boom()
+      _c = None
+      println("after release")
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   println("done")
+}

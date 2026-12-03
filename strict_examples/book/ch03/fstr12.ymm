@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "hello"
+   println(f"[{s}] [{s:8}] [{s:>8}] [{s:^9}] [{s:*^9}]")
+   println(f"[{s:.3}] [{s:8.3}] [{s:>8.3}] [{s:s}] [{s:>8s}]")
+   println(f"[{true:6}] [{None:<6}] [{None:^8}]")
+   println(f"[{[1, 2]:10}] [{(1, 2):>10}] [{[1, 2]:.4}]")
+}

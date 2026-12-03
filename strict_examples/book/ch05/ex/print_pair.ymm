@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2]
+   print("a is ")
+   println(a)
+   print(1, 2)
+   print(3)
+   println()
+}

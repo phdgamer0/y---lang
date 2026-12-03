@@ -1,0 +1,33 @@
+#mode=strict
+define class Inner: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+   #private:
+   #protected:
+}
+define class Outer: {
+   #public:
+      define function __construct__() -> object: {
+         let self.items : list[int] = [1, 2]
+         let self.inner : Inner = Inner(10)
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Outer = Outer()
+   let b : Outer = a
+   let c : Outer = $a
+   a.items.append(3)
+   a.inner.v = 99
+   println(a.items, b.items, c.items)
+   println(a.inner.v, b.inner.v, c.inner.v)
+   println(a is b, a is c, a === c)
+   let objs : list[Inner] = [Inner(1), Inner(2)]
+   let copy : list[Inner] = $objs
+   copy[0].v = 100
+   println(objs[0].v, copy[0].v)
+   let shallow : list[Inner] = objs
+   shallow[1].v = 200
+   println(objs[1].v)
+}

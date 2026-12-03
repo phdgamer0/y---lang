@@ -1,0 +1,7 @@
+#mode=strict
+define function ap(x: list[int]) -> None: { x.append(0) }
+define function main() -> None: {
+   let l: list[int] = [1]
+   ap(@l)
+   println(l)
+}

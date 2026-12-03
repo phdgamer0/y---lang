@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println(later(2))
+}
+
+define function later(n: int) -> int: {
+   return n * 10
+}

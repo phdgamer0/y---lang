@@ -1,0 +1,13 @@
+#mode=strict
+let list : list[int] = [1, 2]
+define function sum(items: list[int]) -> int: {
+   let total : int = 0
+   for v in items do: { total += v }
+   return total
+}
+define function show(print: int, max: int) -> int: {
+   return print + max
+}
+define function main() -> None: {
+   println(sum([1, 2]), show(1, 2), list)
+}

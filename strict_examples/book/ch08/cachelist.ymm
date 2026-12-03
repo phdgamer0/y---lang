@@ -1,0 +1,17 @@
+#mode=strict
+let calls : int = 0
+
+define cached function size(items: list[int]) -> int: {
+   calls += 1
+   return length(items)
+}
+
+define function main() -> None: {
+   println(size([1, 2]))
+   println(size([1, 2]))
+   let m : list[int] = [1]
+   println(size(m))
+   m.append(2)
+   println(size(m))
+   println(calls)
+}

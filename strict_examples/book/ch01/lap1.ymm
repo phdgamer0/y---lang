@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let laps : list[float] = [72.5, 70.1, 69.8, 71.3]
+   println("Laps:", laps)
+   println("Count:", length(laps))
+}

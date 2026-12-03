@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let Name : str = "upper"
+   let name : str = "lower"
+   println(Name, name)
+}

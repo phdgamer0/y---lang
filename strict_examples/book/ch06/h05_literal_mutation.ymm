@@ -1,0 +1,13 @@
+#mode=strict
+define function shout() -> str: {
+   let t : str = "go"
+   t.append("!")
+   return t
+}
+
+define function main() -> None: {
+   println(shout())
+   println(shout())
+   println(shout())
+   println("lit".upper(), "lit".upper(false))
+}

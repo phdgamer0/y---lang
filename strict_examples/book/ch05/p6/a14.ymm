@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let t: tuple[list[int], list[int]] =([1],[2])
+let u: tuple[list[int], list[int]] =$t
+u[0].append(9)
+println(t,u)
+}

@@ -1,0 +1,6 @@
+#mode=strict
+import shout from "util.ymm"
+
+define function loud() -> str: {
+   return shout("x")
+}

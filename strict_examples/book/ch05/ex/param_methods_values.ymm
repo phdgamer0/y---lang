@@ -1,0 +1,28 @@
+#mode=strict
+define function marked(@x: int) -> None: { x = x + 1 }
+
+define class Acct: {
+   #public:
+      define function __construct__() -> object: { let self.balance : int = 100 }
+      define function adjust(@v: int, d: int) -> None: { v += d }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a : Acct = Acct()
+   marked(a.balance)
+   println(a.balance)
+
+   a.adjust(a.balance, 5)
+   println(a.balance)
+   a.adjust(@a.balance, 5)
+   println(a.balance)
+
+   let fn := marked
+   let n : int = 1
+   fn(n)
+   println(n)
+   fn(@n)
+   println(n)
+}

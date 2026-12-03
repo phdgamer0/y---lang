@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3, 4, 5]
+   delete l[0]
+   println(l, length(l))
+   delete l[-1]
+   println(l)
+   try: { delete l[10] } catch IndexError as e do: { println(e.message) }
+}

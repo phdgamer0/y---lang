@@ -1,0 +1,4 @@
+#mode=strict
+define function g(n: int) -> int: { try: { if n === 0: throw ValueError("bottom")
+   return g(n - 1) } finally do: { if n === 0: println("f0") } }
+define function main() -> None: { try: { g(500) } catch ValueError as e do: { println(e.message) } }

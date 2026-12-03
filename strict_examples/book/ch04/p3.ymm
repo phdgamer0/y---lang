@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 9223372036854775807
+   println(a, typeof(a), a + 1, typeof(a + 1), a * 2, a - a, typeof(a + 1 - 1))
+   let b := 9223372036854775807
+   b += 1
+   println(b)
+   let m := -9223372036854775807 - 1
+   println(m, m - 1, -m)
+   println(2 ** 62, 2 ** 63, 2 ** 64, 2 ** 100)
+   println(7 / 2, 7 // 2, -7 // 2, 7 % 3, -7 % 3, 6 / 2, typeof(6 / 2))
+   println(1.0, 2.50, 0.1 + 0.2, 1 / 3)
+   println(1 == 1.0, 1 === 1.0, typeof(1 + 1.0), 3 * 1.5)
+   let big := 10 ** 30
+   println(big, big // 7, big % 7, big == 10 ** 30, big > 1, big + 0.5)
+   let fact := 1
+   for let i := 1 if i <= 25 then i++ do: { fact *= i }
+   println(fact)
+}

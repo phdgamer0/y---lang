@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let word : str = "cab"
+    for i, c in range(length(word)), word do: println(i, c)
+    let xs : list[int] = [10, 20, 30]
+    for i in range(length(xs) - 1, -1, -1) do: println(i, xs[i])
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function pick(items: list[int], i: int) -> int: {
+    return items[i]
+}
+
+define function main() -> None: {
+    let data : list[int] = [1, 2, 3]
+    println(pick(data, 1))
+    println(pick(data, 7))
+}
+~ edited after compiling

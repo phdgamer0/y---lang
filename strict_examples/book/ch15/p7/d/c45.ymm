@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+    println(int(1e18), int(-2.9), int(2.0 ** 63), float(2 ** 80))
+}

@@ -1,0 +1,29 @@
+#mode=strict
+define class Counter: {
+    #public:
+        define function __construct__(start: int) -> object: { let self.n : int = start }
+        define function bump() -> int: { self.n += 1
+            return self.n }
+    #private:
+    #protected:
+}
+
+define function safe_div(a: int, b: int) -> int: {
+    try: {
+        return a // b
+    } catch DivisionByZeroError as e do: {
+        return -1
+    }
+}
+
+define function main() -> None: {
+    let words : list[str] = ["pear", "fig", "apple"]
+    let lens : dict[str, int] = {w: length(w) for w in words}
+    println(lens)
+    let c : Counter = Counter(10)
+    c.bump()
+    println(c.bump())
+    println(safe_div(7, 2), safe_div(1, 0))
+    let sq : list[int] = [x * x for x in 1...5]
+    println(sq)
+}

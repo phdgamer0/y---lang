@@ -1,0 +1,16 @@
+#mode=strict
+define function minmax(xs: list[int]) -> tuple[int, int]: {
+   let lo : int = xs[0]
+   let hi : int = xs[0]
+   for x in xs do: {
+      if x < lo: { lo = x }
+      if x > hi: { hi = x }
+   }
+   return (lo, hi)
+}
+
+define function main() -> None: {
+   let r : tuple[int, int] = minmax([3, 9, 1, 4])
+   println(r)
+   println(r[0], r[1])
+}

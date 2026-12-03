@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(string(5).rjust(5,"0"), "ab".ljust(5,"*")+"|", "ab".rjust(1)) }

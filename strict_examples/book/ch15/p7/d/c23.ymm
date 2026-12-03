@@ -1,0 +1,15 @@
+#mode=strict
+define class V: {
+    #public:
+        define function __construct__(a: int) -> object: { let self.a : int = a }
+        define function __plus__(o: V) -> V: { return V(self.a + o.a) }
+        define function __display__() -> str: { return f"V({self.a})" }
+        define function __equals__(o: V) -> bool: { return self.a == o.a }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    println(V(1) + V(2), V(1) === V(1))
+    let vs : list[V] = [V(i) for i in 0..3]
+    println(vs)
+}

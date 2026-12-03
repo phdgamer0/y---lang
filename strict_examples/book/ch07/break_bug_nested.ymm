@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    for i in [0, 1, 2] do: {
+        for j in [0, 1, 2] do: {
+            if j === 2: break
+            println(i, j)
+        }
+    }
+}

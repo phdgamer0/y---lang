@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [] for i in 0..100000 do: { l.append(i) } l.reverse() l.sort() println(l[0], l[99999]) }

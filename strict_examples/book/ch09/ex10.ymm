@@ -1,0 +1,17 @@
+#mode=strict
+define class C: {
+   #public:
+      let shared : int = 1
+      define function __construct__() -> object: { let self.mine : int = 2 }
+      define function setShared(v: int) -> None: { obj.shared = v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : C = C()
+   let b : C = C()
+   a.shared = 50
+   println(a.shared, b.shared, C.shared)
+   b.setShared(7)
+   println(a.shared, b.shared, C.shared)
+}

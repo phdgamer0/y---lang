@@ -1,0 +1,13 @@
+#mode=strict
+define class Q: {
+    #public:
+        let K : int = 7
+        define function __construct__() -> object: { let self.z : int = Q.K }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    println(Q().z, Q.K)
+    Q.K = 8
+    println(Q().z)
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let doubled : list[int] = [x * 2 for x in l]
+   println(l, doubled)
+}

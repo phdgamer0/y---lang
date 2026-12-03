@@ -1,0 +1,11 @@
+#mode=strict
+define function churn() -> int: {
+    let l : list[int] = [1, 2, 3, 4]
+    let m : list[list[int]] = [l, l]
+    return length(m)
+}
+define function main() -> None: {
+    let t : int = 0
+    for let i := 0 if i < 300000 then i++ do: { t += churn() }
+    println(t)
+}

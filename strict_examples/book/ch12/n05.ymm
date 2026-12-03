@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   println(helper(2))
+   println(LIMIT)
+   println(Box(3).v)
+}
+define function helper(n: int) -> int: {
+   return n * LIMIT
+}
+let LIMIT : int = 10
+define class Box: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v }
+   #private:
+   #protected:
+}

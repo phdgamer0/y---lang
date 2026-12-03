@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let x: int =1
+if true: { let r: int =@x
+r=5 }
+println(x)
+}

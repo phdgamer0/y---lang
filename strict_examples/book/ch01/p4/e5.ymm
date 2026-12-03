@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println(f"{7:5d}|{7:<5}|{7:^5}|{7:>5}|{255:x}|{255:08b}") }

@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let x : int = 1  try: { let r : int = @x  return } finally do: { println("fin", x) } }

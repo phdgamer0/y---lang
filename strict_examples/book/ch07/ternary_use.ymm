@@ -1,0 +1,11 @@
+#mode=strict
+define function plural(count: int, word: str) -> str: {
+    return word if count === 1 else word + "s"
+}
+define function limit(x: int, lo: int, hi: int) -> int: {
+    return lo if x < lo else hi if x > hi else x
+}
+define function main() -> None: {
+    for c in [0, 1, 2] do: println(c, plural(c, "apple"))
+    println(limit(5, 0, 10), limit(-3, 0, 10), limit(42, 0, 10))
+}

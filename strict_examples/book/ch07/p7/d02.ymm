@@ -1,0 +1,15 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("bye", self.n) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let xs : list[R] = [R(1), R(2), R(3)]
+   for x in xs do: { if x.n === 2: break }
+   println("after")
+   xs.pop()
+   println("popped")
+}

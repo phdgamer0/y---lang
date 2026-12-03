@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 1
+   let y : float = 1.0
+   println(x === y)
+   println(x <= y and x >= y)
+   println(x - y === 0.0)
+   println(x * 1.0 === y)
+   println(typeof(x), typeof(y))
+}

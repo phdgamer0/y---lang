@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(1 == 2, 100 == 250, 3 == 3, "a" == "b", 1.5 == 2.5, 100 === 250)
+   let x : int = 100
+   let y : int = 250
+   println(x == y, x != y, x === y)
+}

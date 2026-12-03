@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1]
+   for i in range(1000) do: { let c : list[int] = $l
+   c.append(i) }
+   println(l)
+}

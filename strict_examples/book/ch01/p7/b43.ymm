@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+ let t : tuple[int, list[int], dict[int, int]] = (1, [2, 3], {4: 5})
+ println(t, repr(t), string(t)) }

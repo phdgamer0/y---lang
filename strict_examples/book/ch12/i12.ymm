@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   import make from "errs.ymm"
+   import Sqrt from Math
+   println(typeof(make()), Sqrt(9))
+}

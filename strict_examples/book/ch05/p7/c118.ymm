@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1]
+   try: { let r : list[int] = @a
+   throw ValueError("e") } catch ValueError do: { println("c") }
+   println(a)
+}

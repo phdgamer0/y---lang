@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println("a" * 100000 == "a" * 100000) println(length("a" * 1000000)) }

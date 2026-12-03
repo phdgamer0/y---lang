@@ -1,0 +1,29 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __increment__() -> None: { self.n += 1 }
+      define function __decrement__() -> None: { self.n -= 1 }
+      define function __display__() -> str: { return f"C({self.n})" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C(5)
+   ++c
+   println(c)
+   --c
+   --c
+   println(c)
+   c++
+   println(c)
+   println(c)
+   let a : C = c++
+   println(a, c)
+   let b : C = ++c
+   println(b, c)
+   let d : C = c--
+   println(d, c)
+   let e : C = --c
+   println(e, c)
+}

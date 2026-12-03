@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   throw Warning, "careful now"
+   println("after the warning")
+   throw DeprecationWarning, "old"
+   throw RuntimeWarning, "odd"
+   try: { throw Warning, "w" } catch Warning do: { println("caught warning?") }
+   println("end")
+}

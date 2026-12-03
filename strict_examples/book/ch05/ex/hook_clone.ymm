@@ -1,0 +1,25 @@
+#mode=strict
+define class Account: {
+   #public:
+      define function __construct__(owner: str) -> object: {
+         let self.owner : str = owner
+         let self.history : list[int] = []
+      }
+      define function __clone__() -> Account: {
+         let c : Account = Account(self.owner + " (copy)")
+         return c
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a : Account = Account("Mira")
+   a.history.append(100)
+
+   let b : Account = $a
+   b.history.append(-30)
+
+   println(a.owner, a.history)
+   println(b.owner, b.history)
+}

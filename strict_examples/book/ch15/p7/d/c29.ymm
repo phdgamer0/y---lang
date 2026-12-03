@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let l : list[int] = []
+    for i in 0..50 do: { l.append(i * i) }
+    println(l[49], length(l), l[-50])
+    println(l[50])
+}

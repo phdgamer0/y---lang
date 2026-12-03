@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let n : int = 0
+while n < 5 do: { n += 1
+ try: { if n === 3: continue
+ if n === 4: break } finally do: { println("f", n) } }
+println(n)
+}

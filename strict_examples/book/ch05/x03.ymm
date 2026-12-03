@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let const k : int = 2
+   let r : int = @k
+   r = 3
+}

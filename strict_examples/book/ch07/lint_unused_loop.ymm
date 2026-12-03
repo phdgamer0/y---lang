@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let count : int = 0
+    for i in range(3) do: {
+        let scratch : int = i * 2
+        count += 1
+    }
+    println(count)
+}

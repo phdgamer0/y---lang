@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let keep: list[int] = []
+   let inner: int = 42
+   keep.append(@inner)
+   println(keep)
+}

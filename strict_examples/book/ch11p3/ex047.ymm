@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   for i in range(3) do: {
+      try: {
+         println("body", i)
+      } catch ValueError do: {
+         println("catch", i)
+      } else do: {
+         println("else", i)
+         if i === 1: { break }
+      } finally do: {
+         println("finally", i)
+      }
+   }
+   println("done")
+}

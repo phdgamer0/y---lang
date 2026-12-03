@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2] do: {
+      try: {
+         if v === 1: { break }
+      } catch ValueError do: { println("c") }
+   }
+   println("before")
+   throw ValueError, "outside any try"
+}

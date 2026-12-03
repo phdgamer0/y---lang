@@ -1,0 +1,10 @@
+#mode=strict
+define function f(a: int, b: int = a + 1, c: int = a + b) -> list[int]: {
+   return [a, b, c]
+}
+
+define function main() -> None: {
+   println(f(1))
+   println(f(1, 5))
+   println(f(1, c = 0))
+}

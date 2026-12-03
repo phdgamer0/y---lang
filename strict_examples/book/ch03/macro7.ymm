@@ -1,0 +1,11 @@
+#mode=strict
+<<replace>> "DEBUG" with "false"
+<<replace>> "LOG" with "println"
+
+define function main() -> None: {
+   LOG("value:", 42)
+   if DEBUG: {
+      LOG("debugging")
+   }
+   println(DEBUG)
+}

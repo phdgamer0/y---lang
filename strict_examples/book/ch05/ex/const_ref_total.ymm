@@ -1,0 +1,12 @@
+#mode=strict
+define function total(@const l: list[int]) -> int: {
+   let t : int = 0
+   for v in l do: { t += v }
+   return t
+}
+
+define function main() -> None: {
+   let nums : list[int] = [3, 4, 5]
+   println(total(@nums))
+   println(nums)
+}

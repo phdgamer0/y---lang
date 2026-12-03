@@ -1,0 +1,8 @@
+#mode=strict
+define function f(@a: int) -> int: { let y: int =a
+return @y }
+define function main() -> None: {
+let x: int =1
+let r: int =f(@x)
+println(r)
+}

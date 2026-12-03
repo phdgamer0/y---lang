@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 0
+    while n < 6 do: {
+        n += 1
+        if n % 2 === 0: continue
+        println("odd", n)
+    }
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   for @a in [1, 2] do: { a = a + 1 }
+   for a, b in [1, 2], [3, 4] do: { println(a, b) }
+   for a, @b in [1, 2], [3, 4] do: { b = 5 }
+}

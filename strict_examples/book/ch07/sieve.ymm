@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+    let limit : int = 30
+    let is_p : list[bool] = []
+    for i in range(limit + 1) do: is_p.append(true)
+    is_p[0] = false
+    is_p[1] = false
+    for let i := 2 if i * i <= limit then i++ do: {
+        if is_p[i]: {
+            for let j := i * i if j <= limit then j += i do: is_p[j] = false
+        }
+    }
+    let primes : list[int] = []
+    for i, flag in range(limit + 1), is_p do: {
+        if flag: primes.append(i)
+    }
+    println(primes)
+}

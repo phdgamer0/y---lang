@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   try: { l.remove(1000) } catch ValueError as e do: { println(e.message) }
+   try: { l.pop(9) } catch IndexError as e do: { println(e.message) }
+   try: { l.pop(-9) } catch IndexError as e do: { println(e.message) }
+   println(l.pop(-1), l)
+   l.clear()
+   try: { l.pop() } catch EmptyContainerError as e do: { println(e.message) }
+}

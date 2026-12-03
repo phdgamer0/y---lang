@@ -1,0 +1,11 @@
+#mode=strict
+define class Notice: inherits Warning: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println("start")
+   throw Notice("heads up")
+   println("this still runs")
+}

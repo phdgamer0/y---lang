@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(list(5...1), length(5...1))
+   println(list(5...1..-1))
+   let n : int = 5
+   println(list(0...n - 1), list(0..n))
+}

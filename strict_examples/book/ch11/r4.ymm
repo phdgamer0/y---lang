@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2, 3] do: {
+      if v === 2: { continue }
+      println("v", v)
+   }
+   for v in [1, 2, 3] do: {
+      try: {
+         if v === 2: { continue }
+      } catch Error do: { println("never") }
+      println("v2", v)
+   }
+}

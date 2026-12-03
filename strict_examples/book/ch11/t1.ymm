@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2] do: {
+      try: {
+         if v === 1: { continue }
+      } catch ValueError do: { println("leaked handler caught it") }
+   }
+   println("before")
+   throw ValueError, "outside any try"
+}

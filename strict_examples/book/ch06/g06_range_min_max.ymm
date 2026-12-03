@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let d := 10...0..-3
+   println(d.min(), d.max(), list(d))
+   let e := 0...10..3
+   println(e.min(), e.max(), list(e))
+   println(min(d), max(d), sum(d), length(d))
+}

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+let n : int = 0
+while length(xs) > 0 do: { xs.pop()
+ n += 1 }
+println(n)
+}

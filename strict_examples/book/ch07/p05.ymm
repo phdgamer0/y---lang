@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    for i in 0...3 do: println("incl", i)
+    let r := 1..4
+    println(r)
+    for i in range(0, 1, 0.25) do: println(i)
+}

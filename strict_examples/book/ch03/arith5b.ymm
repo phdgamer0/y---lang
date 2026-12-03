@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let zero : int = 0
+   println(zero ** -1)
+}

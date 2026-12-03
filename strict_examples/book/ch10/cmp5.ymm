@@ -1,0 +1,18 @@
+#mode=strict
+define class M: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents : int = c }
+      define function __equals__(o: M) -> bool: { return false }
+      define function __less__(o: M) -> bool: { return false }
+      define function eq(o: M) -> bool: { return self.cents == o.cents }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : M = M(100)
+   let b : M = M(250)
+   println(a == b)
+   println(a < b)
+   println(a.eq(b))
+   println(a.cents == b.cents)
+}

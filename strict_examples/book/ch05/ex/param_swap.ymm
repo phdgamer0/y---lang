@@ -1,0 +1,17 @@
+#mode=strict
+define function exchange(@a: int, @b: int) -> None: {
+   let t : int = a
+   a = b
+   b = t
+}
+
+define function main() -> None: {
+   let x : int = 1
+   let y : int = 2
+   exchange(@x, @y)
+   println(x, y)
+
+   let l : list[int] = [10, 20, 30]
+   exchange(@l[0], @l[2])
+   println(l)
+}

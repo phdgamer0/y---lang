@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   throw AppError2("x", 300)
+}
+define class AppError2: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}

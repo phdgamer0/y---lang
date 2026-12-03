@@ -1,0 +1,3 @@
+#mode=strict
+define function f() -> list[int]: { let l : list[int] = [1]  return @l }
+define function main() -> None: { try: { let r : list[int] = f() println(r) } catch Error as e do: { println(typeof(e)) } }

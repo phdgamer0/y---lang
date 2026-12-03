@@ -1,0 +1,25 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function __clone__() -> Acc: {
+         println("clone hook")
+         let c : Acc = Acc()
+         c.items = $self.items
+         return c
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a : Acc = Acc()
+   let b : Acc = $a
+   b.items.append(1)
+   println(a.items, b.items)
+
+   let l : list[Acc] = [a]
+   let l2 : list[Acc] = $l
+   l2[0].items.append(3)
+   println(a.items, l2[0].items)
+}

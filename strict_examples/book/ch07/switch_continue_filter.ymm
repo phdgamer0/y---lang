@@ -1,0 +1,21 @@
+#mode=strict
+define function main() -> None: {
+    let lines : list[str] = ["add 5", "# note", "", "add 7", "bad line", "add 1"]
+    let total : int = 0
+    for line in lines do: {
+        let parts : list[str] = line.split()
+        switch "" if length(parts) === 0 else parts[0]: {
+            case "" then do: { continue }
+            case "#" then do: { continue }
+            case "add" do: {
+                total += int(parts[1])
+                break
+            }
+            default do: {
+                println("unknown command:", line)
+                break
+            }
+        }
+    }
+    println("total", total)
+}

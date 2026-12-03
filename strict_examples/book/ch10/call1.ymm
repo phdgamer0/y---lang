@@ -1,0 +1,28 @@
+#mode=strict
+define class Adder: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __call__(x: int) -> int: { return x + self.n }
+   #private:
+   #protected:
+}
+define class Greeter: {
+   #public:
+      define function __call__(name: str, greeting: str = "Hello") -> str: { return greeting + ", " + name }
+   #private:
+   #protected:
+}
+define function apply(f: Adder, v: int) -> int: { return f(v) }
+define function main() -> None: {
+   let add5 : Adder = Adder(5)
+   println(add5(10))
+   println(apply(add5, 1))
+   let g : Greeter = Greeter()
+   println(g("Ann"), g("Bob", "Hi"))
+   println(map_all([Adder(1), Adder(10)], 7))
+}
+define function map_all(fs: list[Adder], v: int) -> list[int]: {
+   let out : list[int] = []
+   for f in fs do: { out.append(f(v)) }
+   return out
+}

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println(())
+   println(typeof(()), length(()), () === (,))
+}

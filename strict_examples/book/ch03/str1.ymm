@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let a : str = "double quotes"
+   let b : str = 'single quotes'
+   println(a, b)
+   println("it's fine", 'say "hi"')
+   println('it\'s', "say \"hi\"")
+   println("")
+   println(length(""), length("abc"))
+   println("abc" + 'def')
+   println(typeof("x"), typeof('x'), "x" === 'x')
+}

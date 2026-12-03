@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw Warning, "careful"
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   throw Warning, "uncaught"
+   println("continues")
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function tick(@c: int) -> None: { c = c + 1 }
+
+define function main() -> None: {
+   let clicks : int = 0
+   for i in range(0, 5) do: {
+      if i % 2 === 0: tick(@clicks)
+   }
+   println(clicks)
+}

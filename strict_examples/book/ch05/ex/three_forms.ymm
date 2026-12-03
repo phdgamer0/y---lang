@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2, 3]
+
+   let shallow : list[int] = a
+   let deep : list[int] = $a
+   let ref : list[int] = @a
+
+   a.append(4)
+
+   println("a      ", a)
+   println("shallow", shallow)
+   println("deep   ", deep)
+   println("ref    ", ref)
+}

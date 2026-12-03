@@ -1,0 +1,11 @@
+#mode=strict
+define function keep(@p: int) -> @int(): {
+   let z : int = p
+   return z
+}
+
+define function main() -> None: {
+   let n : int = 1
+   let a : int = keep(@n)
+   println(a)
+}

@@ -1,0 +1,5 @@
+#mode=strict
+import make from "errs.ymm"
+define function main() -> None: {
+   println(make())
+}

@@ -1,0 +1,10 @@
+source	status	reason
+example programs/base_conversion.ymm	failed	to_base indexes with `rest % base` (bigint when n is bigint: the checker wants an int index) and from_base returns a bigint that is not `===` to the same int (see log: bigint return representation)
+example programs/classes_inheritance_super.ymm	dynamic-by-purpose	deliberate TypeError by calling report("not a shape") on a typed parameter; also reads __parents__ (no static type)
+example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
+example programs/functions_overloads_typed.ymm	dynamic-by-purpose	deliberate TypeError tests of typed parameters and returns (label returns a str through `-> int`)
+example programs/functions_varargs_spread.ymm	dynamic-by-purpose	deliberate TypeError: mean_of(1, "x") on typed varargs
+example programs/dictionaries.ymm	failed	checker refuses dict.sorted_by_value() with 1 argument that the VM accepts (checker signature gap)
+example programs/errors_try_catch_finally.ymm	failed	lookup(items, key) is called with a list and with a dict: no single parameter type exists
+example programs/stack_and_queue.ymm	failed	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
+book/ch13/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)

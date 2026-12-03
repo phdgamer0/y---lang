@@ -1,0 +1,21 @@
+#mode=strict
+define function total(xs: list[int]) -> int: {
+   let sum_ : int = 0
+   for x in xs do: {
+      x = x * 2
+      sum_ += x
+   }
+   return sum_
+}
+
+define function main() -> None: {
+   const_demo()
+   println(total([1, 2, 3]))
+}
+
+define function const_demo() -> None: {
+   let const limit : int = 3
+   println(limit)
+   if limit > 1: { }
+   for i in [1, 2] do: { }
+}

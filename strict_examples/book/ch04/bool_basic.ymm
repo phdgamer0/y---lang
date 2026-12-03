@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let yes : bool = true
+   let no : bool = false
+   println(yes, no, typeof(yes))
+   println(3 > 2, 3 === 4, "a" < "b")
+   println(yes and no, yes or no, not yes)
+   println(1 + true)
+}

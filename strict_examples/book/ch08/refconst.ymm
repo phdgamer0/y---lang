@@ -1,0 +1,12 @@
+#mode=strict
+define function reset(@x: int) -> int: {
+   x = 100
+   return x
+}
+
+define function main() -> None: {
+   let const k : int = 1
+   try: { reset(@k) } catch ConstError as e do: { println(e.message) }
+   try: { reset(k) } catch ConstError as e do: { println(e.message) }
+   println(k)
+}

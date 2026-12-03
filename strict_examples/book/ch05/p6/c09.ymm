@@ -1,0 +1,14 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v
+let self.next : Node | None = None }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+let n: Node =Node(1)
+n.next=n
+let c: Node =$n
+println(c.next===c, c===n)
+}

@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let s1 : set[int] = {1, 2}
+   let s2 : set[int] = s1
+   s2.add(3)
+   println(length(s1), length(s2))
+
+   let d1 : dict[str, int] = {"one": 1}
+   let d2 : dict[str, int] = d1
+   d2["two"] = 2
+   println(length(d1), length(d2))
+   println(d1)
+}

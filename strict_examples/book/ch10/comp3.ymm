@@ -1,0 +1,27 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __plus_eq__(k: int) -> None: {
+         println("  plus_eq", k)
+         self.n = self.n + k
+      }
+   #private:
+   #protected:
+}
+define class OnlyPlus: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __plus__(k: int) -> OnlyPlus: { return OnlyPlus(self.n + k) }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Acc = Acc(1)
+   a += 1
+   println("a.n", a.n)
+   println(a)
+   let b : OnlyPlus = OnlyPlus(1)
+   b += 1
+   println("b.n", b.n)
+}

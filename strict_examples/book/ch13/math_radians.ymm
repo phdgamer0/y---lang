@@ -1,0 +1,7 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.Sin(30))
+   println(Math.Sin(Math.DegToRad(30.0)))
+}

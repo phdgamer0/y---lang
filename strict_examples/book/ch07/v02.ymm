@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let ys : list[int] = [1, 2, 3, 4]
+    let zs : list[int] = [5, 6, 7, 8]
+    for @a, @b in ys, zs do: {
+        a = a + b
+    }
+    println(ys, zs)
+    for a, @const b in ys, zs do: println(a, b)
+}

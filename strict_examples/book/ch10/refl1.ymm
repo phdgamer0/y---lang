@@ -1,0 +1,31 @@
+#mode=strict
+define class Account: {
+   #public:
+      let BANK : str = "y-bank"
+      define function __construct__(owner: str, balance: int) -> object: {
+         let self.owner : str = owner
+         let self.balance : int = balance
+         let private self.pin : int = 1234
+         let protected self.tag : str = "std"
+      }
+      define function deposit(n: int) -> None: { self.balance = self.balance + n }
+      define function show() -> str: { return self.owner }
+   #private:
+      let RATE : int = 3
+      define function audit() -> int: { return 1 }
+   #protected:
+      define function fee() -> int: { return 2 }
+}
+define function main() -> None: {
+   let a : Account = Account("ann", 10)
+   let f : dict[str, list[str]] = a.__function_names__
+   println("public:", f["public"])
+   println("private:", f["private"])
+   println("protected:", f["protected"])
+   let v : dict[str, dict[str, list[str]]] = a.__variable_names__
+   println(v["public"]["instance"], v["public"]["class"])
+   println(v["private"]["instance"], v["private"]["class"])
+   println(v["protected"]["instance"], v["protected"]["class"])
+   println(Account.__variable_names__["public"]["instance"])
+   println(Account.__function_names__["public"])
+}

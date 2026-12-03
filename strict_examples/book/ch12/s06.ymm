@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 3
+   println(length([1, 2]))
+   let length : int = 10
+   println(length)
+   println(n)
+}

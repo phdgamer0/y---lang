@@ -1,0 +1,7 @@
+#mode=strict
+define function f(_o: int()) -> str: { return "int" }
+define function f(_o: str) -> str: { return "any" }
+define function main() -> None: {
+   println(f(1))
+   println(f("s"))
+}

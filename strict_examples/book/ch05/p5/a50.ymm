@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : str = "héllo"  let r : str = @s  r.upper()  println(s)  let l : list[str] = [s]  let c : list[str] = $l  c[0].upper() println(l) }

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for row in range(1, 5) do: {
+        let line : str = ""
+        for col in range(row) do: line += "* "
+        println(line)
+    }
+}

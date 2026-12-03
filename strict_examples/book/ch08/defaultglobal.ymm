@@ -1,0 +1,11 @@
+#mode=strict
+let base : int = 10
+
+define function scaled(x: int = base * 2) -> int: { return x }
+
+define function main() -> None: {
+   println(scaled())
+   base = 50
+   println(scaled())
+   println(scaled(1))
+}

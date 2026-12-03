@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 0
+    for omit if n < 3 then n++ do: println("n", n)
+    let m : int = 0
+    for omit if omit then omit do: {
+        m++
+        if m > 2: break
+    }
+    println("m", m)
+}

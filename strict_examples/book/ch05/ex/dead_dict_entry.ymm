@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2}
+   let r : int = @d["a"]
+   delete d["a"]
+   println(r, d)
+   d["a"] = 3
+   println(r, d)
+}

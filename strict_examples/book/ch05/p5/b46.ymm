@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { for @v in (1,2) do: { v = 0 } }

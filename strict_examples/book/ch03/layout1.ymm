@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+   let a := 1
+   let b := 2 let c := 3
+   println(a, b, c)
+   let total := a +
+      b +
+      c
+   println(total)
+   let items := [
+      10,
+      20,
+      30
+   ]
+   println(items)
+   println("one",
+         "two",
+         "three")
+}

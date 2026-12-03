@@ -1,0 +1,4 @@
+#mode=strict
+define function main(*args: str) -> None: {
+   println(args)
+}

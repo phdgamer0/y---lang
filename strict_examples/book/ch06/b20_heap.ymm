@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let h : list[int] = [5, 1, 9, 3, 7]
+   h.MaxHeapify()
+   let top : int = h.MaxHeapPop()
+   println(top)
+   h.MaxHeapPush(10)
+   println(h.MaxHeapPop(), h.MaxHeapPop(), h.MaxHeapPop())
+   let q : list[int] = [8, 2, 6]
+   q.MinHeapify()
+   q.MinHeapPush(1)
+   println(q.MinHeapPop(), q.MinHeapPop(), q.MinHeapPop(), q.MinHeapPop())
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let t : tuple[int, list[int]] = (1,[2])
+   let r := @t[1]
+   r.append(3)
+   println(t)
+}

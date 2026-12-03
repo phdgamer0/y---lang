@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let grid : dict[tuple[int, int], str] = {(0, 0): "start", (2, 1): "wall"}
+   println(grid[(2, 1)])
+   let seen : set[tuple[int, int]] = {(1, 2), (1, 2), (2, 1)}
+   println(length(seen))
+   println((1, 2) === (1, 2), (1, 2) === (2, 1))
+   println((1, 2) == (9, 9))
+}

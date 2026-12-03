@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let x : bigint = 2**64
+if x > 2**63: println("yes") else: println("no")
+}

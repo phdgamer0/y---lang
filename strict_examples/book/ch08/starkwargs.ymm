@@ -1,0 +1,12 @@
+#mode=strict
+define function settings(**opts: bool | str | int) -> None: {
+   let names : list[str] = opts.keys()
+   names.sort()
+   for name in names do: {
+      println(name, "=", opts[name])
+   }
+}
+
+define function main() -> None: {
+   settings(width = 80, color = "red", bold = true)
+}

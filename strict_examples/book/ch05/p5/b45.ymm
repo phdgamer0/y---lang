@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [1,2,3]  for @v in 0..3 do: { v = 0 } println(l) }

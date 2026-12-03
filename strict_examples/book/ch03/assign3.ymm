@@ -1,0 +1,29 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n : int = 0
+      }
+      define function bump() -> None: {
+         self.n += 5
+         self.n++
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let xs : list[int] = [1, 2, 3]
+   xs[0] += 10
+   xs[1] *= 4
+   xs[2]++
+   println(xs)
+   let d : dict[str, int] = {"a": 1}
+   d["a"] += 41
+   d["a"]--
+   println(d)
+   let c : Counter = Counter()
+   c.bump()
+   c.n -= 2
+   println(c.n)
+}

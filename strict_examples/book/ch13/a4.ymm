@@ -1,0 +1,5 @@
+#mode=strict
+import * from Math
+define function main() -> None: {
+   println(Sqrt(81), Abs(-3), PI)
+}

@@ -1,0 +1,13 @@
+#mode=strict
+define function rect_area(width: int, height: int) -> int: {
+   return width * height
+}
+
+define function describe(name: str, age: int, city: str) -> None: {
+   println(name, "is", age, "and lives in", city)
+}
+
+define function main() -> None: {
+   println(rect_area(3, 4))
+   describe("Ada", 36, "London")
+}

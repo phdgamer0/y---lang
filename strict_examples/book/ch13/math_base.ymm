@@ -1,0 +1,7 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.ConvertToBase("ff", 16, 10), Math.ConvertToBase("255", 10, 2), Math.ConvertToBase("0", 10, 16))
+   println(Math.ConvertToBase("255", 10, 36), Math.ConvertToBase("FF", 16, 2), Math.ConvertToBase("zz", 36, 10))
+}

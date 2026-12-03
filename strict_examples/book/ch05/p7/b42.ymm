@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [3,1,2]
+   let m : list[int] = l.sort()
+   m.append(0)
+   println(l)
+}

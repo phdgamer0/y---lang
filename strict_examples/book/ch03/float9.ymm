@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let big : float = 1e308
+   println(big * 10, -big * 10, typeof(big * 10))
+   let inf : float = big * 10
+   println(inf - inf, inf - 1e308)
+   println(inf > big, -inf < -big)
+}

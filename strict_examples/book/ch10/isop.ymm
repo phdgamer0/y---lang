@@ -1,0 +1,17 @@
+#mode=strict
+define class Animal: {
+   #public:
+   #private:
+   #protected:
+}
+define class Dog: inherits Animal: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let d : Dog = Dog()
+   let e : Dog = d
+   println(d is Dog, d is Animal)
+   println(d is e, d is Dog())
+}

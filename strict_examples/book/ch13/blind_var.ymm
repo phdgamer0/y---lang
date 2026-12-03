@@ -1,0 +1,6 @@
+#mode=strict
+import peek from "counter.ymm"
+
+define function main() -> None: {
+   println(peek())
+}

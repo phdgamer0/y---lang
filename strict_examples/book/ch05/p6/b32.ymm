@@ -1,0 +1,7 @@
+#mode=strict
+define function f() -> int: { let x: int =1
+return @x }
+define function main() -> None: {
+let r: int =f()
+println(r)
+}

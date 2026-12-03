@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   define function f(@a: int, @b: int) -> None: { a += 1
+   b += 1 }
+   let x : int = 1
+   f(@x, @x)
+   println(x)
+}

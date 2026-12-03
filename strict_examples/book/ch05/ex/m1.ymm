@@ -1,0 +1,13 @@
+#mode=strict
+define function bad() -> @int(): { let z : int = 5 return z }
+define function setit(x: int) -> None: { x = 5 }
+define function main() -> None: {
+   try: { let r : int = bad() println(r) } catch OwnershipError as e do: { println("caught", e.code) }
+   let a : int = 1
+   setit(@a)
+   println(a)
+   let l : list[int] = [1]
+   let q : int = @l[0]
+   setit(q)
+   println(l)
+}

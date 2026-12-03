@@ -1,0 +1,19 @@
+#mode=strict
+define function main() -> None: {
+    let a : list[int] = [5, 2, 9, 1, 7]
+    let n : int = length(a)
+    let swapped : bool = true
+    while swapped do: {
+        swapped = false
+        for let i := 1 if i < n then i++ do: {
+            if a[i - 1] > a[i]: {
+                let t : int = a[i - 1]
+                a[i - 1] = a[i]
+                a[i] = t
+                swapped = true
+            }
+        }
+        n -= 1
+    }
+    println(a)
+}

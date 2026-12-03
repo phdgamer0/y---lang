@@ -1,0 +1,3 @@
+#mode=strict
+define function main() -> None: { println(1)~ no space
+ }

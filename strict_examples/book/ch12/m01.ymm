@@ -1,0 +1,6 @@
+#mode=strict
+import safe_div from "mathx.ymm"
+define function main() -> None: {
+   println(safe_div(4, 2))
+   println(safe_div(1, 0))
+}

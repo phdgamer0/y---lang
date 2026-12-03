@@ -1,0 +1,10 @@
+#mode=strict
+define function make_table() -> list[int]: {
+   println("building table")
+   return [1, 2]
+}
+let table : list[int] = make_table()
+
+define function main() -> None: {
+   println("main starts", table)
+}

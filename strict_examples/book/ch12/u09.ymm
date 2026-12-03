@@ -1,0 +1,8 @@
+#mode=strict
+let top : int = 5
+define function main() -> None: {
+   let x : int = 1
+   if true: {
+      let y : int = x
+   }
+}

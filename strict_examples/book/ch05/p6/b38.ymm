@@ -1,0 +1,10 @@
+#mode=strict
+define function f(@a: list[int],n: int) -> None: { if n==0: return None
+a.append(n)
+let y: list[int] =$a
+f(@y,n-1) }
+define function main() -> None: {
+let x: list[int] =[0]
+f(@x,3000)
+println(length(x))
+}

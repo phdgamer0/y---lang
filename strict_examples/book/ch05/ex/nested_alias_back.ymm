@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let original : list[list[int]] = [[1], [2]]
+   let copy : list[list[int]] = original
+
+   copy[0].append(10)
+   copy.append([3])
+
+   println("original", original)
+   println("copy    ", copy)
+}

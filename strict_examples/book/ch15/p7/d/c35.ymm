@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let u : int = 3
+    u++
+    u--
+    u += 2
+    println(u, -u, !u, u ^ 1, u && 6, u << 2)
+}

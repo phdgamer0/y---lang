@@ -1,0 +1,20 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(4) do: {
+        switch i: {
+            case 1 then do: {
+                println("skipping", i)
+                continue
+            }
+            case 2 do: {
+                println("two")
+                break
+            }
+            default do: {
+                println("default for", i)
+                break
+            }
+        }
+        println("end of iteration", i)
+    }
+}

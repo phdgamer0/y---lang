@@ -1,0 +1,19 @@
+#mode=strict
+define class T: {
+   #public:
+      define function __construct__() -> object: { let self.d : dict[str, int] = {"a": 1, "b": 2} }
+      define function __at__(k: str) -> int: { return self.d[k] }
+      define function __delete__(k: str) -> None: {
+         println("deleting", k)
+         delete self.d[k]
+      }
+      define function __has__(k: str) -> bool: { return k is in self.d }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let t : T = T()
+   println("a" is in t)
+   delete t["a"]
+   println("a" is in t, "b" is in t)
+}

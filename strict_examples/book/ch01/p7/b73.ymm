@@ -1,0 +1,11 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("free", self.n) }
+   #protected:
+   #private:
+}
+define function f() -> int: { let a : R = R(7)
+ return 5 }
+define function main() -> None: { println(f()) }

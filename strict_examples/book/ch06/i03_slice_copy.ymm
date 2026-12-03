@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2, 3]
+   let b : list[int] = a[:]
+   b.append(4)
+   b[0] = 99
+   println(a, b)
+   let nested : list[list[int]] = [[1, 2], [3]]
+   let shallow : list[list[int]] = nested[:]
+   shallow[0].append(9)
+   println(nested)
+   let deep : list[list[int]] = $nested
+   deep[1].append(7)
+   println(nested, deep)
+}

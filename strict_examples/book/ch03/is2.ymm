@@ -1,0 +1,26 @@
+#mode=strict
+define class Animal: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+      }
+   #private:
+   #protected:
+}
+
+define class Dog: inherits Animal: {
+   #public:
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let d : Dog = Dog("rex")
+   let a : Animal = Animal("generic")
+   println(d is Dog, d is Animal, a is Dog, a is Animal)
+   println(d is not Dog, a is not Dog)
+   println(1 is Dog, "text" is Animal, None is Animal, [d] is Animal)
+   println(d.__class_name__, a.__class_name__)
+   let same : Dog = d
+   println(same is d, d is a)
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main(args: list[int]) -> None: {
+   println(args)
+}
+define function Helper() -> int: {
+   return 1
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+let a: list[int] =[1]
+let b: list[list[int]] =[a]
+let c: list[list[list[int]]] =[b]
+let d: list[list[list[int]]] =c
+d[0][0].append(9)
+println(a)
+let e: list[list[list[int]]] =$c
+e[0][0].append(7)
+println(a,e)
+}

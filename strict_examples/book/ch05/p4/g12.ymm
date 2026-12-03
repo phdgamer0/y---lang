@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let d : dict[str, int] = {"a":1}  let r := @d["zz"]  println(r) }

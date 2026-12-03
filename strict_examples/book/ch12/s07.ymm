@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 5
+   if 1 === 1: { println("tautology") }
+   if x > 0 or true: { println("or true") }
+   if "text": { println("string") }
+   if not false: { println("not") }
+   if None: { println("none") }
+}

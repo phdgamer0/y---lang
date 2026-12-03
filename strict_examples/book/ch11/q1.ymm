@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   for let i := 1 if i <= 4 then i++ do: {
+      println("i", i)
+   }
+   for let i := 1 if i <= 3 then i++ do: {
+      try: { println("t", i) } finally do: { println("f", i) }
+   }
+   let k : int = 0
+   while k < 4 do: {
+      k++
+      try: {
+         if k == 2: continue
+         println("body", k)
+      } finally do: { println("fin", k) }
+   }
+   println(string(5), int("7"))
+}

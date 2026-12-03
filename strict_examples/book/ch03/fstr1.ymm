@@ -1,0 +1,24 @@
+#mode=strict
+define function square(x: int) -> int: {
+   return x * x
+}
+
+define function main() -> None: {
+   let name : str = "Ada"
+   let n : int = 7
+   let xs : list[int] = [1, 2, 3]
+   let d : dict[str, int] = {"k": 5}
+   println(f"hello {name}")
+   println(f'n = {n}, n + 1 = {n + 1}')
+   println(f"square: {square(n)}")
+   println(f"index: {xs[1]}, key: {d['k']}")
+   println(f"cond: {'big' if n > 5 else 'small'}")
+   println(f"list: {xs}, dict: {d}")
+   println(f"{n}{n}{n}")
+   println(f"{3.5} {true} {None}")
+   println(f"length: {length(xs)}")
+   println(f"slice: {xs[0:2]}")
+   println(f"tab\there {n}")
+   println(F"capital F {n}")
+   println(typeof(f"x"), f"no braces")
+}

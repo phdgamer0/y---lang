@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let a, b := 1, 2
+   println(a)
+   define function inner() -> int: {
+      return 1
+   }
+   let l : int = lambda_holder()
+}
+define function lambda_holder() -> int: {
+   return 1
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__() -> object: {
+         let self.n : int = 0
+      }
+      define function __destruct__() -> None: {
+         println(1 / self.n)
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let _r : Res = Res()
+   println("done")
+}

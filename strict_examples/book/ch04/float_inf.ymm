@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(1e308 * 10)
+   println(-1e308 * 10)
+   println(1e16, 1e15)
+   println(5 // 0.5, 7.5 // 2, 7.5 % 2)
+}

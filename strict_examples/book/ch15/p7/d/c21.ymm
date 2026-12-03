@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let m : dict[int, str] = {1: "a", 2: "b"}
+    delete m[1]
+    println(m, length(m))
+    let s : set[int] = {1, 2, 3}
+    s.remove(2)
+    println(s)
+    println(1 is in s, 2 is in s)
+}

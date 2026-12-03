@@ -1,0 +1,19 @@
+#mode=strict
+define function marked(@x: int) -> None: { x = x + 1 }
+define function unmarked(x: int) -> None: { x = x + 1 }
+
+define function main() -> None: {
+   let a : int = 1
+
+   marked(a)
+   println("marked, plain call:     ", a)
+
+   unmarked(a)
+   println("unmarked, plain call:   ", a)
+
+   unmarked(@a)
+   println("unmarked, @ at the call: ", a)
+
+   marked(@a)
+   println("marked, @ at the call:   ", a)
+}

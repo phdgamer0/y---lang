@@ -1,0 +1,23 @@
+#mode=strict
+define class C: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __increment__() -> None: { self.n += 1 }
+      define function __copy__() -> C: { println("  __copy__") return C(self.n) }
+      define function __clone__() -> C: { println("  __clone__") return C(self.n) }
+      define function __display__() -> str: { return f"C({self.n})" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : C = C(1)
+   println("postfix in expression")
+   let old : C = c++
+   println(old, c)
+   println("prefix in expression")
+   let new : C = ++c
+   println(new, c, new is c)
+   println("statement")
+   c++
+   println(c)
+}

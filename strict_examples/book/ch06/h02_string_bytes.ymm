@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println(length("hello"), length("héllo"), length("日本"))
+   println("héllo"[0:3])
+}

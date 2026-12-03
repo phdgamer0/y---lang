@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let seen : int = 0
+    for w in ["a", "b", "c", "d"] do: {
+        println(w)
+        seen += 1
+        if seen === 3: skip -10
+        if seen === 6: break
+    }
+    println("passes:", seen)
+}

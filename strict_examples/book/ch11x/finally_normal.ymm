@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      println("body runs")
+   } finally do: {
+      println("finally runs")
+   }
+   try: {
+      println("body runs")
+   } catch ValueError do: {
+      println("catch")
+   } finally do: {
+      println("finally runs")
+   }
+}

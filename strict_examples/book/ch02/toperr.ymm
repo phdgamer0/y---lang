@@ -1,0 +1,10 @@
+#mode=strict
+define function zero() -> int: {
+   return 0
+}
+let a : int = 10
+let b := a / zero()
+
+define function main() -> None: {
+   println("never")
+}

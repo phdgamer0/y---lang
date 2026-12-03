@@ -1,0 +1,10 @@
+#mode=strict
+define function a() -> str: {
+   return b()
+}
+define function main() -> None: {
+   println(a())
+}
+define function b() -> str: {
+   return "late"
+}

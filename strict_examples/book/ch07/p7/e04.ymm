@@ -1,0 +1,4 @@
+#mode=strict
+define function f() -> int: { for i in 0..5 do: { try: { break } finally do: { println("fin") } }
+ return 7 }
+define function main() -> None: { println(f()) }

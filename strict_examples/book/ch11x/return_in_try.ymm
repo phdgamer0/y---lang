@@ -1,0 +1,15 @@
+#mode=strict
+define function find(items: list[int], want: int) -> str: {
+   for v in items do: {
+      try: {
+         if v === want: { return "found " + string(v) }
+      } catch Error do: {
+         println("never")
+      }
+   }
+   return "missing"
+}
+define function main() -> None: {
+   println(find([1, 2, 3], 2))
+   println(find([1, 2, 3], 9))
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define class Builder: {
+   #public:
+      define function __construct__() -> object: { let self.parts : list[str] = [] }
+      define function add(p: str) -> Builder: { self.parts.append(p)  return self }
+      define function build(sep: str = " ") -> str: { return self.parts.join(sep) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b : Builder = Builder()
+   b.add("a").add("b").add("c")
+   println(b.build())
+   println(b.build("-"))
+   println(Builder().add("x").add("y").build(", "))
+}

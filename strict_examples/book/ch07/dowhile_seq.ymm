@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let seed : int = 11
+    let tries : int = 0
+    do: {
+        seed = (seed * 31 + 7) % 101
+        tries += 1
+        println("try", tries, "seed", seed)
+    } while seed % 7 !== 0
+    println("stopped after", tries, "tries")
+}

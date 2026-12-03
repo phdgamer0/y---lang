@@ -1,0 +1,14 @@
+#mode=strict
+define function fill(@xs: list()[int()], v: int()) -> None: {
+   let i : int = 0
+   while i < length(xs) do: {
+      xs[i] = v
+      i += 1
+   }
+}
+
+define function main() -> None: {
+   let a : list[int] = [1, 2, 3]
+   fill(a, 7)
+   println(a)
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define class Words: {
+   #public:
+      define function __construct__(text: str) -> object: { let self.text : str = text }
+      define function __traverse__() -> list[str]: { return self.text.split(" ") }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for i, w in range(10), Words("a b c") do: { println(i, w) }
+}

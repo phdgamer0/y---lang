@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let words : list[str] = ["a", "b", "c", "d", "e", "f"]
+    for w in words do: {
+        skip 0
+        println("zero", w)
+    }
+    println("--")
+    for w in words do: {
+        println("big", w)
+        skip 100
+    }
+}

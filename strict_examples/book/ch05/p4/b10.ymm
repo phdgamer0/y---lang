@@ -1,0 +1,4 @@
+#mode=strict
+let g : list[int] = [1,2]
+define function f() -> list[int]: { return @g }
+define function main() -> None: { let r : list[int] = f()  r.append(3)  println(g)  g = [7]  println(r) }

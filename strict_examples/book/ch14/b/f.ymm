@@ -1,0 +1,23 @@
+#mode=strict
+define class P: {
+    #public:
+        define function __construct__() -> object: { let self.a : int = 5
+            let self.b : int = 6 }
+        define function __display__() -> str: {
+            if self.b == 1: return f"{self.a}"
+            return f"{self.a}/{self.b}"
+        }
+        define function s2() -> str: {
+            return f"{self.a}/{self.b}"
+        }
+    #private:
+    #protected:
+}
+define function main() -> None: {
+    let p : P = P()
+    println(p)
+    println(p.s2())
+    let x : int = 5
+    let y : int = 6
+    println(f"{x}/{y}")
+}

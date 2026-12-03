@@ -1,0 +1,34 @@
+#mode=strict
+define class Account: {
+   #public:
+      define function __construct__(balance: int) -> object: {
+         let self.balance : int = balance
+      }
+      define function withdraw(amount: int) -> int: {
+         if amount <= 0: { throw ValueError, "amount must be positive" }
+         if amount > self.balance: { throw InsufficientFunds(self.balance, amount) }
+         self.balance -= amount
+         return self.balance
+      }
+   #private:
+   #protected:
+}
+define class InsufficientFunds: inherits RuntimeError: {
+   #public:
+      define function __construct__(have: int, want: int) -> object: {
+         super().__construct__("need " + string(want) + " but have " + string(have), 5001)
+         let self.have : int = have
+         let self.want : int = want
+      }
+      define function shortfall() -> int: { return self.want - self.have }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let acct : Account = Account(100)
+   println(acct.withdraw(30))
+   try: { acct.withdraw(500) } catch InsufficientFunds as e do: {
+      println(e.message, "| short by", e.shortfall())
+   }
+   try: { acct.withdraw(-5) } catch InsufficientFunds then do: { println("funds") } catch ValueError as e do: { println(e.message) }
+}

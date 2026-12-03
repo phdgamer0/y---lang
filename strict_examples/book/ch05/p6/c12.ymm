@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+let x: list[int] =[1]
+let y: dict[str, list[int]] ={"a":x,"b":x}
+let z: dict[str, list[int]] =$y
+z["a"].append(2)
+println(z)
+}

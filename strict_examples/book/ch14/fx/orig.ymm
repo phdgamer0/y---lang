@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let name : str = "yaz"
+    let count : int = 3
+    let s : str = "abc"
+    let t : str = s.upper()
+    if count == 3: { println(t, s) }
+    println(f"done")
+}

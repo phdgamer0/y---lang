@@ -1,0 +1,13 @@
+#mode=strict
+define class Thrower: {
+   #public:
+      define function __display__() -> None: { throw ValueError, "boom" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { println(Thrower()) } catch ValueError as e do: { println("caught:", e.message) }
+   try: { println(f"{Thrower()}") } catch ValueError as e do: { println("caught:", e.message) }
+   try: { println(string(Thrower())) } catch ValueError as e do: { println("caught:", e.message) }
+   println("after")
+}

@@ -1,0 +1,7 @@
+#mode=strict
+import area, circle_area from "geometry.ymm"
+
+define function main() -> None: {
+   println(area(3, 4))
+   println(circle_area(1))
+}

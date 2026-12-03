@@ -1,0 +1,30 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         println("open", name)
+      }
+      define function __destruct__() -> None: { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function make() -> None: {
+   let _r : Res = Res("inner")
+   println("leaving make")
+}
+define function main() -> None: {
+   make()
+   println("after make")
+   let _a : Res | None = Res("a")
+   _a = Res("b")
+   println("reassigned")
+   _a = None
+   println("set to None")
+   let b : Res | None = Res("c")
+   let _alias : Res | None = b
+   b = None
+   println("one reference left")
+   _alias = None
+   println("end of main")
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 3
+   println(-x ** 2)
+   println(-(x ** 2))
+   println(0 - x ** 2)
+   println(-2 ** 2, (-2) ** 2)
+   println(2 ** -x)
+   println(2.0 ** -x)
+}

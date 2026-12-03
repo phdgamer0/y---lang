@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let xs: list[int] = [2**62, 2**62]
+let s : int = 0
+for @x in xs do: { x *= 4 }
+println(xs)
+}

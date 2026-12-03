@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let temps: list[float] = [20.5, 21.0]
+   temps.append(22)
+   println(temps, typeof(temps[2]), typeof(temps[0]))
+   let f: float = 22
+   println(f, typeof(f))
+}

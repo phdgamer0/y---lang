@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw KeyError, "k"
+   } catch Error then do: {
+      println("any")
+   } catch KeyError, IndexError do: {
+      println("never")
+   }
+}

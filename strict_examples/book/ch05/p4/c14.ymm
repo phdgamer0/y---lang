@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := ["a","b"]  for @v in l do: { v.upper() }  println(l)  for v in l do: { v.lower() }  println(l) }

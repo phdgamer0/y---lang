@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   for @v in l do: { v = v * 10 }
+   println(l)
+
+   let vec := <1, 2>
+   for @e in vec do: { e = e + 100 }
+   println(vec)
+}

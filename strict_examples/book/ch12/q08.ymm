@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println(3 is in (1...5), 7 is in (1...5), "b" is not in ["a"])
+   println(3 is in [1, 2, 3])
+}

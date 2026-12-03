@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(length(string(Math.PI)), Math.PI * 2)
+}

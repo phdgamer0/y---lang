@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let i : int = 0
+do: { i += 1
+ if i === 2: continue } while i < 5
+println(i)
+}

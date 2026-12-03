@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println("\u0041", length("\u0041"))
+   println("\u00e9", length("\u00e9"))
+   println("\U0001F600", length("\U0001F600"))
+   println("caf\xc3\xa9" === "café")
+   println("€", length("€"), "\xe2\x82\xac" === "€")
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let f : float = float("2.5")
+   println(f, typeof(f))
+   println(float("  3"), float("-1e3"), float(".5"))
+   try: { println(float("1.5abc")) } catch ValueError as e do: { println(e.message) }
+   try: { println(float("")) } catch ValueError as e do: { println(e.message) }
+   println(float(2 ** 80))
+}

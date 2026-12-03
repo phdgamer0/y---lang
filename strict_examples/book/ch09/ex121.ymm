@@ -1,0 +1,70 @@
+#mode=strict
+define class Item: {
+   #public:
+      let next_id : int = 1
+      define function __construct__(name: str, price: int, qty: int = 0) -> object: {
+         let self.id : int = Item.next_id
+         Item.next_id += 1
+         let self.name : str = name
+         let self.price : int = price
+         let self.qty : int = qty
+      }
+      define function value() -> int: { return self.price * self.qty }
+      define function label() -> str: { return f"#{self.id} {self.name}" }
+      define function restock(n: int) -> Item: {
+         if n <= 0: { throw ValueError, "restock amount must be positive" }
+         self.qty += n
+         return self
+      }
+   #protected:
+   #private:
+}
+define class Perishable: inherits Item: {
+   #public:
+      define function __construct__(name: str, price: int, qty: int, days: int) -> object: {
+         super().__construct__(name, price, qty)
+         let self.days : int = days
+      }
+      define function value() -> int: {
+         if self.days <= 0: { return 0 }
+         return super().value()
+      }
+      define function label() -> str: { return super().label() + f" (expires in {self.days}d)" }
+   #protected:
+   #private:
+}
+define class Inventory: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[Item] = [] }
+      define function add(item: Item) -> Item: { self.items.append(item)  return item }
+      define function total() -> int: {
+         let t : int = 0
+         for it in self.items do: { t += it.value() }
+         return t
+      }
+      define function find(name: str) -> Item: {
+         for it in self.items do: {
+            if it.name === name: { return it }
+         }
+         throw KeyError, "no item named " + name
+      }
+      define function report() -> None: {
+         for it in self.items do: {
+            println(it.label(), "->", it.value())
+         }
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let inv : Inventory = Inventory()
+   inv.add(Item("hammer", 12, 5))
+   inv.add(Perishable("milk", 2, 10, 3))
+   inv.add(Perishable("yogurt", 3, 4, 0))
+   inv.report()
+   println("total:", inv.total())
+   inv.find("hammer").restock(5)
+   println("total:", inv.total())
+   try: { inv.find("saw") } catch KeyError as e do: { println("error:", e.message) }
+   try: { inv.find("milk").restock(0) } catch ValueError as e do: { println("error:", e.message) }
+}

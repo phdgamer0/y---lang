@@ -1,0 +1,19 @@
+#mode=strict
+define class Base: {
+   #public:
+   #protected:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+   #private:
+}
+define class Open: inherits Base: {
+   #public:
+      define function __construct__(name: str) -> object: { super().__construct__(name) }
+      define function label() -> str: { return self.name }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let o : Open = Open("ok")
+   println(o.label())
+   try: { let _b := Base("no") } catch AccessError as e do: { println(e.message) }
+}

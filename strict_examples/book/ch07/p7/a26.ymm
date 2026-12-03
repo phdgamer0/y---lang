@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let t : tuple[int, int, int] = (1,2,3)
+for @x in t do: { x = 5 }
+println(t)
+}

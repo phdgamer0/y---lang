@@ -1,0 +1,23 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(v: int) -> object: { let self.v : int = v  let self.items : list[int] = [1] }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a : Node = Node(1)
+   let b : Node = Node(2)
+   let nodes : list[Node] = [a, b]
+
+   let copy : list[Node] = $nodes
+   copy[0].v = -1
+   copy[0].items.append(2)
+
+   println(a.v, a.items)
+   println(copy[0].v, copy[0].items)
+   println(length(nodes), length(copy))
+   copy.append(Node(3))
+   println(length(nodes), length(copy))
+}

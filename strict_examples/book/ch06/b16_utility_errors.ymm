@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   try: { [1, 2].chunk(0) } catch ValueError as e do: { println(e.message) }
+   try: { [1, 2].sample(5) } catch ValueError as e do: { println(e.message) }
+}

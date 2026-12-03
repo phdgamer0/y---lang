@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let count : int = 0
+   count += 1
+   count++
+}

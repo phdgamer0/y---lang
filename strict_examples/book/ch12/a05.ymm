@@ -1,0 +1,7 @@
+#mode=strict
+define function down(n: int) -> int: {
+   return down(n + 1)
+}
+define function main() -> None: {
+   down(0)
+}

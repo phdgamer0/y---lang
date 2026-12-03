@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let e := ()
+   println(e, typeof(e), length(e), e === (,))
+}

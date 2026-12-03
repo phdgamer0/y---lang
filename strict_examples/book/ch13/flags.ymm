@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let const c : int = 2
+   let b := 5
+   println(isConst(a), isConst(c), isLocked(a), isLocked(b))
+}

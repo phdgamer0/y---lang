@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let words : list[str] = ["apple", "fig", "cherry", "kiwi"]
+    let vowels : list[str] = [f"{w}:{ch}" for w in words if length(w) > 3 for ch in w if ch is in "aeiou"]
+    println(vowels)
+}

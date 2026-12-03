@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let texts : list[str] = ["1.9", "12abc", "", "0x10", "1e3", "+5", " 42", "-7"]
+   for t in texts do: {
+      try: {
+         println("int(" + t + ") =", int(t))
+      } catch ValueError as e do: {
+         println("ValueError:", e.message)
+      }
+   }
+}

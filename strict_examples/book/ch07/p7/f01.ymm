@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let x : int = 5
+let y : str = "big" if x > 3 else "small"
+println(y)
+}

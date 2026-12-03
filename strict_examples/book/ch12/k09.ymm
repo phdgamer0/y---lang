@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [3, 1, 2]
+   sorted(xs)
+   xs.sorted()
+   xs.sort()
+   length(xs)
+   xs.append(4)
+   println(xs)
+}

@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 3
+    let b : int = 4
+    let l : list[int] = [3, 5]
+    println(a < b, a === b, a !== b, not true)
+    println(a < b and b < 9, a > b or b > 1)
+    println(a is in l, a is not in l)
+    println(a if a > b else b)
+}

@@ -1,0 +1,21 @@
+#mode=strict
+define class Counted: {
+   #public:
+      let all : int = 0
+      let mine : int = 0
+      define function __construct__() -> object: {
+         Counted.all += 1
+         obj.mine += 1
+      }
+   #protected:
+   #private:
+}
+define class Kid: inherits Counted: { #public: #protected: #private: }
+define class Kid2: inherits Counted: { #public: #protected: #private: }
+define function main() -> None: {
+   let _a : Counted = Counted()
+   let _b : Kid = Kid()
+   let _c : Kid = Kid()
+   let _d : Kid2 = Kid2()
+   println(Counted.all, Counted.mine, Kid.mine, Kid2.mine)
+}

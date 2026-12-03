@@ -1,0 +1,20 @@
+#mode=strict
+define class Bag: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[list[int]] = [[1], [2]] }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let bag : Bag = Bag()
+   let items : list[list[int]] = $bag.items
+   items[0].append(7)
+   println(bag.items)
+   println(items)
+
+   let rows : list[list[int]] = [[1], [2]]
+   let copies : list[list[int]] = [$rows[0], $rows[1]]
+   copies[0].append(5)
+   println(rows, copies)
+}

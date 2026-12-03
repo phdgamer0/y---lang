@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    try: {
+        throw ValueError, "bad"
+    } catch ValueError, TypeError then do: {
+        println("value or type")
+    } catch Error as e do: {
+        println("other", e.message)
+    }
+    println("after")
+}

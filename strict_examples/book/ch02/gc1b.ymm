@@ -1,0 +1,26 @@
+#mode=strict
+define class Node: {
+   #public:
+      define function __construct__(name: int) -> object: {
+         let self.name : int = name
+         let self.other : Node | None = None
+      }
+   #private:
+   #protected:
+}
+
+define function make_cycle(i: int) -> int: {
+   let a : Node = Node(i)
+   let b : Node = Node(i + 1)
+   a.other = b
+   ~ no back link
+   return i
+}
+
+define function main() -> None: {
+   let total : int = 0
+   for i in 0..200000 do: {
+      total += make_cycle(i) % 2
+   }
+   println(total)
+}

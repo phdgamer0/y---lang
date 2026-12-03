@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let i: int := 9223372036854775805
+while i < 9223372036854775807 do: { i += 1 }
+println(i)
+i += 1
+}

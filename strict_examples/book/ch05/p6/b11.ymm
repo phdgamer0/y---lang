@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let const l: list[int] =[1,2]
+let r: int =@l[0]
+r=5
+println(l)
+}

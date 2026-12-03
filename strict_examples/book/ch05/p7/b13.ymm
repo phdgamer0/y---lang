@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, list[int]] = {"a": [1,2]}
+   let r : list[int] = @d["a"]
+   r.append(3)
+   delete d["a"]
+   println(r)
+}

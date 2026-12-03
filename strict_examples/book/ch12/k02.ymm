@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 3
+   let b : int = 1
+   let both : int = a > 1 && b < 2
+   let ok : bool = a > 1 & b < 2
+   println(both)
+   println(ok)
+   println(a > 1 || b > 5)
+}

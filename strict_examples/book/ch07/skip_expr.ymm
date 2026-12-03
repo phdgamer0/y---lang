@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let items : list[str] = ["a", "b", "c", "d", "e", "f"]
+    let step : int = 2
+    for it in items do: {
+        println(it)
+        skip step - 1
+    }
+}

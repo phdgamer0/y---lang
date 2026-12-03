@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1, 2, 3]
+   let whole : list[int] = @l
+   let first : int = @l[0]
+
+   l = [100, 200]
+
+   println(whole)
+   println(first)
+   l.clear()
+   println(first)
+}

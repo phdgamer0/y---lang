@@ -1,0 +1,20 @@
+#mode=strict
+define class Node: {
+    #public:
+        define function __construct__(name: str) -> object: { let self.name : str = name
+          let self.other : Node | None = None }
+    #private:
+    #protected:
+}
+define function make() -> str: {
+    let a : Node = Node("a")
+    let b : Node = Node("b")
+    a.other = b
+    b.other = a
+    return a.name
+}
+define function main() -> None: {
+    let last : str = ""
+    for let i := 0 if i < 300000 then i++ do: { last = make() }
+    println("made 300000 cyclic pairs, last:", last)
+}

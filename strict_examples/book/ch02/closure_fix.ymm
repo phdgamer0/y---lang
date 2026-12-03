@@ -1,0 +1,9 @@
+#mode=strict
+define function peek(secret: int) -> int: {
+   return secret
+}
+
+define function main() -> None: {
+   let secret : int = 42
+   println(peek(secret))
+}

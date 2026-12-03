@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let teams : dict[str, list[str]] = {"red": ["a"], "blue": []}
+    for t, @members in teams do: {
+        if not members: members.append("(empty)")
+    }
+    println(teams)
+    let nested : dict[str, dict[str, int]] = {"x": {"n": 1}}
+    for k, @inner in nested do: inner["n"] += 10
+    println(nested)
+}

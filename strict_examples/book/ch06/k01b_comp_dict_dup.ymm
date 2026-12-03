@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println({i % 3: i for i in 1...9})
+   println([k for k in {"a": 1, "b": 2}])
+}

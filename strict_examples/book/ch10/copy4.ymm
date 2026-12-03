@@ -1,0 +1,22 @@
+#mode=strict
+define class P: {
+   #public:
+      define function __construct__(x: int) -> object: { let self.x : int = x }
+   #private:
+   #protected:
+}
+define function bump(p: P) -> None: { p.x += 1 }
+define function main() -> None: {
+   let a : P = P(1)
+   let b : P = a
+   b.x = 5
+   println(a.x, a is b)
+   let c : P = $a
+   c.x = 7
+   println(a.x, c.x, a is c)
+   bump(a)
+   println(a.x)
+   let l : list[P] = [a]
+   l[0].x = 50
+   println(a.x)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   try: { println(int(Math.INF)) } catch OverflowError as e do: { println("OverflowError:", e.message) }
+   try: { println(int(Math.NAN)) } catch ValueError as e do: { println("ValueError:", e.message) }
+   try: { println(0.0 ** -1) } catch DivisionByZeroError as e do: { println("DivisionByZeroError:", e.message) }
+   println(1e-320, 5e-324, Math.INF, -Math.INF)
+   println(bigint(7), bigint("123456789012345678901234567890"), bigint(1e20))
+}

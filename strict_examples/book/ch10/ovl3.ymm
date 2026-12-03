@@ -1,0 +1,14 @@
+#mode=strict
+define function f(o: int()) -> str: { return "int" }
+define function f(o: object()) -> str: { return "object" }
+define function f(o: string()) -> str: { return "string" }
+define class K: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(f(1))
+   println(f("s"))
+   println(f(K()))
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let counts : dict[str, int] = {}
+   let text : str = "the cat and the hat and the bat"
+   for w in text.split() do: {
+      counts[w] = counts.get(w, 0) + 1
+   }
+   let ks : list[str] = counts.keys()
+   ks.sort()
+   for k in ks do: { println(k, counts[k]) }
+}

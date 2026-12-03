@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 10
+   let r : int = @x
+   r = 20
+}

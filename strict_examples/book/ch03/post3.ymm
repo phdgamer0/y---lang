@@ -1,0 +1,9 @@
+#mode=strict
+define function twice(x: int) -> int: {
+   return x * 2
+}
+
+define function main() -> None: {
+   let f : function[(int) -> int] = twice
+   println(f(4), (twice)(5))
+}

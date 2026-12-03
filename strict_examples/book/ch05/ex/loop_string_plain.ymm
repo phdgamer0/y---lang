@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   for c in s do: { println(c) }
+}

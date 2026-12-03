@@ -1,0 +1,15 @@
+#mode=strict
+define class Position: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: { let self.x : int = x  let self.y : int = y }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let position : Position = Position(0, 0)
+   let saved : Position = position
+   position.x = 10
+   println("position", position.x, position.y)
+   println("saved   ", saved.x, saved.y)
+}

@@ -1,0 +1,17 @@
+#mode=strict
+define class Temp: {
+   #public:
+      define function __construct__(celsius: int) -> object: {
+         if celsius < -273.15: {
+            throw ValueError, "below absolute zero"
+         }
+         let self.c : int = celsius
+      }
+      define function fahrenheit() -> float: { return self.c * 9 / 5 + 32 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Temp(100).fahrenheit())
+   try: { let _t := Temp(-300) } catch ValueError as e do: { println("rejected:", e.message) }
+}

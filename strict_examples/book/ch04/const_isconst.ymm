@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let const xs : list[int] = [1]
+   let ys : list[int] = [1]
+   println(isConst(xs), isConst(ys))
+   let const n : int = 5
+   println(isConst(n))
+   let copy : list[int] = xs
+   println(isConst(copy), isConst(@xs))
+}

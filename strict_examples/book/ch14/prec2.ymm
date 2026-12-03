@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    println(2 ** 3 * 2)
+    println(3 * (2 ** 2))
+}

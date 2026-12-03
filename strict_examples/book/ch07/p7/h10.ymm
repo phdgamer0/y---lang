@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3,4,5]
+for x in xs do: { if x === 2: skip 2
+ println(x) }
+}

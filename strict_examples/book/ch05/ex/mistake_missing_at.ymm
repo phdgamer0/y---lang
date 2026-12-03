@@ -1,0 +1,17 @@
+#mode=strict
+define class Counter: {
+   #public:
+      define function __construct__() -> object: { let self.n : int = 0 }
+      define function add(@v: int) -> None: { v += 1 }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let c : Counter = Counter()
+   let n : int = 10
+   c.add(n)
+   println(n)
+   c.add(@n)
+   println(n)
+}

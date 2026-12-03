@@ -1,0 +1,18 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 1
+   let r : int = @x
+
+   let y : int = r
+   y = 9
+   println(x, y)
+
+   let z : int = r + 1
+   println(z)
+
+   let s : str = "str"
+   let rs : str = @s
+   rs += "ing"
+   println(s)
+   println(rs)
+}

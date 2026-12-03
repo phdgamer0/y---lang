@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   println(1 + 1 === 2, (1 + 1) === 2)
+   println(1 << 2 > 3, (1 << 2) > 3)
+   println(2 < 3 === true, (2 < 3) === true)
+   println(1 < 2 and 2 < 3 or false)
+   let n : int = 7
+   println(not n === 5, (not n) === 5, not (n === 5))
+   println(-n + 10, -(n + 10))
+   println(n - 1 is in [6], (n - 1) is in [6])
+}

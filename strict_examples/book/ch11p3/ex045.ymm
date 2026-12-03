@@ -1,0 +1,24 @@
+#mode=strict
+define function main() -> None: {
+   for i in range(4) do: {
+      try: {
+         if i === 1: { continue }
+         if i === 3: { break }
+         println("body", i)
+      } finally do: {
+         println("finally", i)
+      }
+   }
+   println("loop done")
+   for i in range(3) do: {
+      try: {
+         throw ValueError, "v"
+      } catch ValueError do: {
+         if i === 0: { continue }
+         if i === 1: { break }
+      } finally do: {
+         println("finally after the handler", i)
+      }
+   }
+   println("second loop done")
+}

@@ -1,0 +1,19 @@
+#mode=strict
+define function path(n: int) -> str: {
+   try: {
+      if n === 0: { return "try returned" }
+      if n === 1: { throw ValueError, "boom" }
+      println("body finished")
+   } catch ValueError as e do: {
+      println("caught", e.message)
+      if n === 1: { return "catch returned" }
+   } finally do: {
+      println("finally for", n)
+   }
+   return "fell off the end"
+}
+define function main() -> None: {
+   println(path(0))
+   println(path(1))
+   println(path(2))
+}

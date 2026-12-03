@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2]
+   let m := l
+   m.append(3)
+   println(l, m)
+   let c : list[int] = $l
+   println(c is l, c == l, c === l)
+   let k : list[int] = l
+   println(k is l, k == l, k === l)
+   let r : list[int] = @l
+   println(r is l)
+}

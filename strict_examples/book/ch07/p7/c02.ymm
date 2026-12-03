@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+let x : float = 0.1 + 0.2
+if x === 0.3: println("eq") else: println("ne")
+}

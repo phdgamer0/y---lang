@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let const s: str ="ab"
+let t: str =s
+t.upper()
+println(s,t)
+}

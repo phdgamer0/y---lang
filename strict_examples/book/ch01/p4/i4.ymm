@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { println("tab\there", "nl\\n", "q\"q", "\x41", "\u00e9") }

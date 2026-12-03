@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let n := int(input("n")) println(n * 2) }

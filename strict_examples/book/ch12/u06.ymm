@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let items : list[int] = [1, 2, 3]
+   for i in items do: {
+      println("tick")
+   }
+   for let k := 0 if k < 2 then k++ do: {
+      println("c-style")
+   }
+   let sq : list[int] = [n * n for n in items]
+}

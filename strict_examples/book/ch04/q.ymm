@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println("5" * 2)
+   let f : float = 10000000000.0 * 10000000000.0 * 10000000000.0
+   println(int(f), typeof(int(f)))
+}

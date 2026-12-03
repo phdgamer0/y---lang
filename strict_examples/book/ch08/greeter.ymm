@@ -1,0 +1,8 @@
+#mode=strict
+define function main(args: list[int]) -> None: {
+   if length(args) < 1: {
+      println("usage: greeter.ymm NAME")
+      exit(2)
+   }
+   println("hello", args[0])
+}

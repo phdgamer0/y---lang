@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println("before the crash")
+   let x : int = 1
+   println(x / 0)
+   println("after")
+}

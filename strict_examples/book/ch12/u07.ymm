@@ -1,0 +1,12 @@
+#mode=strict
+define function helper(a: int, b: int, c: int) -> int: {
+   return a + b + c
+}
+define function main() -> None: {
+   println(helper(1, 2, 3))
+   try: {
+      throw ValueError, "x"
+   } catch ValueError as e do: {
+      println("caught")
+   }
+}

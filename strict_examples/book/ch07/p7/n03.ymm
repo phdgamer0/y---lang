@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: { let n : int = 0
+ for x in 0..10 do: { n += 1
+  skip -9223372036854775807 - 1
+  if n > 5: break }
+ println(n)
+ for x, y in [1,2,3], [4,5,6] do: { skip 1 << 62
+  println(x, y) } }

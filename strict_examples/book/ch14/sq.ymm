@@ -1,0 +1,12 @@
+#mode=strict
+define function square(n: int) -> int(): {
+    return n * n
+}
+
+define function main() -> None: {
+    let total : int = 0
+    for i in range(1, 4) do: {
+        total += square(i)
+    }
+    println(total)
+}

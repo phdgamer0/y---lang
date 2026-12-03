@@ -1,0 +1,2 @@
+#mode=strict
+define function helper() -> None: { println(1) }

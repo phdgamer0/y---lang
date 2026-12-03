@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let n : int = 0
+for i in 0..3 do: { switch i: { case 1 do: { continue }
+ default do: { n += 1 break } } }
+println(n)
+}

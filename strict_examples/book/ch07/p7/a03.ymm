@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs: list[float] = [1,2,3]
+for @x in xs do: { x = x + 1 }
+println(xs)
+}

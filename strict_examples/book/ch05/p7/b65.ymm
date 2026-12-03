@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [1,2,3]
+   let m : list[int] = [x for x in l if x > 1]
+   m.append(0)
+   println(l, m)
+}

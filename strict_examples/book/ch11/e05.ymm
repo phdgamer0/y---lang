@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   try: { throw IndexError, "manual" } catch LookupError as e do: { println("lookup parent caught", e) }
+   try: { throw IndexError, "manual" } catch RuntimeError as e do: { println("runtime caught", e) }
+   try: { throw IndexError, "manual" } catch Error as e do: { println("root caught", e) }
+   try: { throw IndexError, "manual" } catch KeyError, ValueError, IndexError as e do: { println("list caught", e) }
+   try: { throw ParseError, "p" } catch RuntimeError then do: { println("no") } catch Error do: { println("parse is not runtime") }
+}

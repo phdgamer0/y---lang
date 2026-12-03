@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[1,2,3]
+let b: list[int] =$l
+println(l===b, l==b, l is b)
+}

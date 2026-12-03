@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   let up : str = ($s).upper()
+   println(s, up)
+
+   let t : str = "abc"
+   let up2 : str = t.upper()
+   println(t, up2)
+}

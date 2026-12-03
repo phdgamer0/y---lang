@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    for i in [1, 2, 3, 4, 5] do: {
+        println(i)
+        skip 1
+    }
+    println(true nand false, 1 xor 0)
+}

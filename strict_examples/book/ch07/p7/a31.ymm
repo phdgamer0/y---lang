@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let xs : list[int] = [1,2,3]
+for i, x in enumerate(xs) do: { skip 1
+ println(i, x) }
+}

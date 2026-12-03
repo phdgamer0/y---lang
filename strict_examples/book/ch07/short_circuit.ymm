@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let items : list[int] = []
+    if length(items) > 0 and items[0] > 5: println("first item is big")
+    else: println("nothing to look at")
+}

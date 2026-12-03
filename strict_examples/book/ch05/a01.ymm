@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = a
+   b = 2
+   println(a, b)
+   let l : list[int] = [1, 2, 3]
+   let m : list[int] = l
+   m.append(4)
+   println(l, m)
+   let n : list[int] = $l
+   n.append(5)
+   println(l, n)
+   let r : int = @a
+   r = 100
+   println(a, r)
+}

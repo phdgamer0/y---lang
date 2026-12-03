@@ -1,0 +1,12 @@
+#mode=strict
+~ A comment at the top of the file
+define function main() -> None: {  ~ a comment after code
+   let a : int = 1 ` an inline block comment ` + 2
+   println(a)
+   `
+   A block comment can span several lines.
+   println("this never runs")
+   `
+   println("a ~ inside a string is text")
+   println("a ` inside a string is text")
+}

@@ -1,0 +1,22 @@
+#mode=strict
+let freed : int = 0
+
+define class Node: {
+    #public:
+        define function __construct__() -> object: { let self.other : Node | None = None }
+        define function __destruct__() -> None: { freed += 1 }
+    #private:
+    #protected:
+}
+
+define function link() -> None: {
+    let a : Node = Node()
+    let b : Node = Node()
+    a.other = b
+    b.other = a
+}
+
+define function main() -> None: {
+    for let i := 0 if i < 100000 then i++ do: { link() }
+    println("destructors run before the loop ended:", freed > 0)
+}

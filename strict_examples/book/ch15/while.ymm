@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 0
+    let total : int = 0
+    while i < 5 do: {
+        total += i
+        i++
+    }
+    println(total)
+}

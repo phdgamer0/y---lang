@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let a: list[int] =[1,2]
+let b: list[int] =$a
+b.append(3)
+println(a,b)
+}

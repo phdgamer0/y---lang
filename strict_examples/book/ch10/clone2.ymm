@@ -1,0 +1,27 @@
+#mode=strict
+define class Conn: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __clone__() -> Conn: {
+         println("  __clone__", self.name)
+         return Conn(self.name + "-copy")
+      }
+   #private:
+   #protected:
+}
+define function take($c: Conn) -> str: { return c.name }
+define function main() -> None: {
+   let c : Conn = Conn("solo")
+   println("direct")
+   let d : Conn = $c
+   println(d.name)
+   println("by-value parameter")
+   println(take(c))
+   println("inside a list")
+   let l : list[Conn] = $[c]
+   println(l[0].name)
+   println("inside another object")
+   let h : dict[str, Conn] = {"conn": c}
+   let h2 : dict[str, Conn] = $h
+   println(h2["conn"].name)
+}

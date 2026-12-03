@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 5
+   println(1 < x < 10)
+   println(10 < x < 1)
+   println(1 < x & x < 10)
+}

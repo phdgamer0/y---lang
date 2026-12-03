@@ -1,0 +1,8 @@
+#mode=strict
+define function make() -> int: {
+   let local : int = 5
+   return @local
+}
+define function main() -> None: {
+   println(make())
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      try: { throw ValueError, "in try" } catch ValueError do: { println("catch") throw KeyError, "from catch" } finally do: { println("finally") }
+   } catch KeyError do: { println("outer") }
+}

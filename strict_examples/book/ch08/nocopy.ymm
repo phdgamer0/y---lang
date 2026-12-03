@@ -1,0 +1,10 @@
+#mode=strict
+define function fill(items: list[int]) -> None: {
+   items.append(1)
+}
+
+define function main() -> None: {
+   let data : list[int] = []
+   fill(data)
+   println(data)
+}

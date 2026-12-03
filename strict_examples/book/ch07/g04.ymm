@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    println("abc" == "xyz", "" == "a", "a" == "A", "a" != "b", "1" == 1, "a" == 1, 1 == 1.0, [1] == [1], [1] == [2], None == 0, None == None)
+    println("a" === "a", "a" !== "b", 1 === 1.0, [1] === [1])
+    println("apple" == "banana", "apple" == "zzzzzz")
+}

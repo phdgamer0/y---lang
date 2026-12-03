@@ -1,0 +1,19 @@
+#mode=strict
+define class Money: {
+   #public:
+      define function __construct__(c: int) -> object: { let self.cents : int = c }
+      define function __equals__(o: Money) -> bool: {
+         println("  __equals__ called", self.cents, o.cents)
+         return self.cents == o.cents
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Money = Money(100)
+   let b : Money = Money(250)
+   let r : bool = a == b
+   println(r)
+   println(a == b)
+   if a == b: { println("equal") } else: { println("different") }
+}

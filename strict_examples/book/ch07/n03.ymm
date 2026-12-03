@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 5
+    let kind : str = "big" if n > 3 else "small"
+    println(kind)
+    let sign : str = "neg" if n < 0 else "zero" if n === 0 else "pos"
+    println(sign)
+    println("even" if n % 2 === 0 else "odd")
+    let x : int = (n * 2 if n > 3 else n) + 1
+    println(x)
+    println(1 + 2 if n > 3 else 10)
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let m : dict[str, int] = {"a": 1}
+   m.merge({"a": 10, "b": 2})
+   println(m === {"a": 10, "b": 2})
+   m.merge_with({"a": 5}, define lambda function(old: int, new: int) -> int: { return old + new })
+   println(m["a"])
+   println(m.get_or_insert("z", 0), length(m))
+}

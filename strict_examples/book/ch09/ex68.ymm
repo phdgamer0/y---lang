@@ -1,0 +1,22 @@
+#mode=strict
+define class Dice: {
+   #public:
+      define function __construct__(seed: int) -> object: { let self.state : int = seed }
+      define function roll() -> int: {
+         self.state = (self.state * 1103515245 + 12345) % 2147483648
+         return self.state % 6 + 1
+      }
+      define function roll_many(n: int) -> list[int]: {
+         let out : list[int] = []
+         for let i := 0 if i < n then i++ do: { out.append(self.roll()) }
+         return out
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d : Dice = Dice(42)
+   println(d.roll_many(8))
+   let e : Dice = Dice(42)
+   println(e.roll_many(8))
+}

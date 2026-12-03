@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let v: list[int] =[1,2,3]
+let u: list[int] =$v
+u[0]=5
+println(v,u)
+}

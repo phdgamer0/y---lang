@@ -1,0 +1,29 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __destruct__() -> None: { println("Base cleanup", self.n) }
+   #private:
+   #protected:
+}
+define class Kid: inherits Base: {
+   #public:
+      define function __destruct__() -> None: {
+         println("Kid cleanup", self.n)
+         super().__destruct__()
+      }
+   #private:
+   #protected:
+}
+define class Quiet: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let _k : Kid | None = Kid(1)
+   let _q : Quiet | None = Quiet(2)
+   _k = None
+   _q = None
+   println("done")
+}

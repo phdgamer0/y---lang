@@ -1,0 +1,2 @@
+#mode=strict
+~~ block ~~ define function main(): { println(1) }

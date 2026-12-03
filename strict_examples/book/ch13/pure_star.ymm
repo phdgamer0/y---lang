@@ -1,0 +1,6 @@
+#mode=strict
+import * from "pure.ymm"
+
+define function main() -> None: {
+   println(describe(2, 3), square(9), cube(2))
+}

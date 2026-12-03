@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println(.5, 5., 1e3, 2.5e-3, 1E2, 1e+2, 6.02e23, 1e-7)
+   println(typeof(.5), typeof(5.), typeof(1e3), typeof(1E2))
+   println(1e3 === 1000.0, 2e0 === 2.0, 1e3f, 1.5e2f)
+}

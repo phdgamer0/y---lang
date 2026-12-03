@@ -1,0 +1,14 @@
+#mode=strict
+define class Both: {
+   #public:
+      define function __traverse__() -> list[int]: { return [1, 2, 3] }
+      define function __advance__(i: int) -> int: {
+         if i >= 2: { throw IteratorError, "end" }
+         return i * 100
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   for x in Both() do: { println(x) }
+}

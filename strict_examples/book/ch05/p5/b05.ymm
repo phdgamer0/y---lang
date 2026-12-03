@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [1,2]  for @v in l do: { if v === 1: { l.append(3) } v = v + 1 } println(l) }

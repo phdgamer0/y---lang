@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   println(0..5, 0...5, 5..0, 0..10..2)
+   println(typeof(0..5), length(0..5), length(0...5))
+   println(..3, ...3)
+   println(1 + 1 .. 2 * 3)
+   let lo : int = 2
+   let hi : int = 6
+   println(lo..hi, lo ... hi)
+   println(4 is in (lo..hi))
+   println(1.5..4)
+}

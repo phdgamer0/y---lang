@@ -1,0 +1,23 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __plus_eq__(k: int) -> None: { self.n += k }
+      define function __times_eq__(k: int) -> None: { self.n *= k }
+      define function __display__() -> str: { return f"Acc({self.n})" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Acc = Acc(2)
+   let alias : Acc = a
+   a += 5
+   a *= 3
+   println(a, alias, a is alias)
+   let l : list[Acc] = [Acc(1)]
+   l[0] += 4
+   println(l)
+   let o : Acc = Acc(10)
+   o.n += 1
+   println(o)
+}

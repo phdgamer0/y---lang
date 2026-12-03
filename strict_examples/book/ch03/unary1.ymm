@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 5
+   println(-n, - -n, -(-n), -(n - 10))
+   println(not true, not 0, not "", not [1])
+   println(!true, !0, ! 5)
+   println(!!5, !!-1, !!0)
+   println(not not 7, !!!!7)
+   println(5 - -5, 5 - - 5)
+}

@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+    while true do: {
+        println("once")
+        break
+    }
+    let x : int = 5
+    while x do: {
+        x -= 1
+    }
+    println("x", x)
+}

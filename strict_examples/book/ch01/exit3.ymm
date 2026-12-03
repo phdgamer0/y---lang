@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println("before")
+   exit(3)
+   println("after")
+}

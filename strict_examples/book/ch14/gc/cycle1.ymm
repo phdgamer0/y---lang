@@ -1,0 +1,25 @@
+#mode=strict
+define class Node: {
+    #public:
+        define function __construct__(name: str) -> object: {
+            let self.name : str = name
+            let self.other : Node | None = None
+            println("make", name)
+        }
+        define function __destruct__() -> None: { println("free", self.name) }
+    #private:
+    #protected:
+}
+
+define function link() -> None: {
+    let a : Node = Node("a")
+    let b : Node = Node("b")
+    a.other = b
+    b.other = a
+}
+
+define function main() -> None: {
+    link()
+    println("link returned")
+    println("end of main")
+}

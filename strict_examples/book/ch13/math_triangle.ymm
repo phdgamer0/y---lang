@@ -1,0 +1,11 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   let angle := Math.DegToRad(30.0)
+   let h := 10.0
+   println("rise:", h * Math.Sin(angle))
+   println("run:", h * Math.Cos(angle))
+   println("back:", Math.RadToDeg(Math.Atan2(5.0, 8.660254)))
+   println(Math.Log(1000) / Math.Log(10))
+}

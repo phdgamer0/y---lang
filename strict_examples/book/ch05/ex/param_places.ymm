@@ -1,0 +1,23 @@
+#mode=strict
+define class Account: {
+   #public:
+      define function __construct__() -> object: { let self.balance : int = 100 }
+      define function adjust(@amount: int, delta: int) -> None: { amount = amount + delta }
+   #private:
+   #protected:
+}
+
+define function add_ten(@x: int) -> None: { x = x + 10 }
+
+define function main() -> None: {
+   let scores : list[int] = [1, 2, 3]
+   add_ten(@scores[1])
+   println(scores)
+
+   let acct : Account = Account()
+   add_ten(@acct.balance)
+   println(acct.balance)
+
+   acct.adjust(@acct.balance, -30)
+   println(acct.balance)
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    for i in [1, 2] do: {
+        let a : int = i * 10
+        for j in [1, 2, 3] do: {
+            if j === 2: break
+        }
+        let b : int = a + 1
+        println(i, a, b)
+    }
+}

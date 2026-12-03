@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { try: { println(int("x")) } catch ValueError as e do: { println(e) } }

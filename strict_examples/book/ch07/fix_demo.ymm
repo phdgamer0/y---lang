@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let x : int = 3
+    if x == 5: println("five")
+    if x != 4: println("not four")
+}

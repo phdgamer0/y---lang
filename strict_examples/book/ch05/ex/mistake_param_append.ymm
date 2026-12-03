@@ -1,0 +1,8 @@
+#mode=strict
+define function add_item(lst: list[int], v: int) -> None: { lst.append(v) }
+
+define function main() -> None: {
+   let l : list[int] = []
+   add_item(l, 1)
+   println(l)
+}

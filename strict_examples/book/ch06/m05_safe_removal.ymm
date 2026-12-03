@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let m : list[int] = [1, 2, 3, 4]
+   for v in $m do: { if v % 2 === 0: { m.remove(v) } }
+   println(m)
+   let kept : list[int] = [v for v in [1, 2, 3, 4] if v % 2 !== 0]
+   println(kept)
+}

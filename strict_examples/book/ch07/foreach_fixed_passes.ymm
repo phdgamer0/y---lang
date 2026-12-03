@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let nums : list[int] = [1, 2, 3]
+    let count : int = 0
+    for n in $nums do: {
+        nums.append(n * 100)
+        count += 1
+    }
+    println(nums, count)
+    let xs : list[int] = [1, 2]
+    for i in range(length(xs)) do: xs.append(i)
+    println(xs)
+}

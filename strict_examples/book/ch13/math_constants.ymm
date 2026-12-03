@@ -1,0 +1,8 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.PI, Math.E, Math.PHI)
+   println(Math.G, Math.G_EARTH, Math.EPSILON_0, Math.PLANCK_H)
+   println(Math.TAU, Math.INF, Math.NAN, Math.INF > 1e308, Math.NAN === Math.NAN)
+}

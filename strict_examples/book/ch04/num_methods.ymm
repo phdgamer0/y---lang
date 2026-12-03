@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 12
+   println(n.is_prime(), n.digits(), n.to_hex(), n.gcd(18))
+   println(n.clamp(0, 10), n.factorial(), n.digit_sum(), n.bit_length())
+   let x : int = -7
+   println(x.abs(), abs(x), divmod(17, 5), clamp(x, 0, 5))
+   println(2.5.round(), round(3.14159, 2))
+}

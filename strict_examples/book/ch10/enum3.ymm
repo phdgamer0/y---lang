@@ -1,0 +1,31 @@
+#mode=strict
+define class Dir: inherits Enum: {
+   #public:
+      let NORTH
+      let EAST
+      let SOUTH
+      let WEST
+   #private:
+   #protected:
+}
+define function turn_right(d: int) -> int: {
+   return (d + 1) % Dir.count()
+}
+define function label(d: int) -> str: {
+   switch d: {
+      case Dir.NORTH then do: { return "up" }
+      case Dir.EAST then do: { return "right" }
+      case Dir.SOUTH then do: { return "down" }
+      default do: { return "left" }
+   }
+}
+define function main() -> None: {
+   let d : int = Dir.NORTH
+   for i in range(5) do: {
+      println(i, Dir.name(d), label(d))
+      d = turn_right(d)
+   }
+   let names : dict[int, str] = {}
+   for pair in Dir.items() do: { names[pair[1]] = pair[0] }
+   println(names)
+}

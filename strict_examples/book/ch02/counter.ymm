@@ -1,0 +1,12 @@
+#mode=strict
+let count : int = 0
+
+define function bump() -> int: {
+   count += 1
+   return count
+}
+
+define function twice() -> int: {
+   bump()
+   return bump()
+}

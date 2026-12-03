@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      try: {
+         throw ValueError, "first"
+      } catch ValueError do: {
+         println("inner handler")
+         throw KeyError, "raised by the handler"
+      } finally do: {
+         println("inner finally")
+      }
+   } catch KeyError as e do: {
+      println("outer:", e.message)
+   }
+}

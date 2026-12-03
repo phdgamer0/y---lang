@@ -1,0 +1,16 @@
+#mode=strict
+define function ticket_price(age: int, is_student: bool) -> int: {
+    if age < 5: {
+        return 0
+    } else: {
+        if age < 18: {
+            return 8
+        } else: {
+            if is_student: return 10
+            return 15
+        }
+    }
+}
+define function main() -> None: {
+    println(ticket_price(3, false), ticket_price(10, false), ticket_price(20, true), ticket_price(40, false))
+}

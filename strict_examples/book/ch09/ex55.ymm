@@ -1,0 +1,49 @@
+#mode=strict
+define class Shape: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function area() -> int: { return 0 }
+      define function describe() -> str: { return f"{self.name} with area {self.area()}" }
+   #protected:
+   #private:
+}
+define class Rect: inherits Shape: {
+   #public:
+      define function __construct__(w: int, h: int) -> object: {
+         super().__construct__("rectangle")
+         let self.w : int = w
+         let self.h : int = h
+      }
+      define function area() -> int: { return self.w * self.h }
+   #protected:
+   #private:
+}
+define class Square: inherits Rect: {
+   #public:
+      define function __construct__(s: int) -> object: {
+         super().__construct__(s, s)
+         self.name = "square"
+      }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      let PI : float = 3.14159
+      define function __construct__(r: int) -> object: {
+         super().__construct__("circle")
+         let self.r : int = r
+      }
+      define function area() -> float: { return obj.PI * self.r * self.r }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let shapes : list[Shape] = [Rect(2, 3), Square(4), Circle(1)]
+   let total : float = 0
+   for s in shapes do: {
+      println(s.describe())
+      total += s.area()
+   }
+   println("total area:", total)
+}

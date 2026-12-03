@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int] = {"a": 1, "b": 2, "c": 3, "d": 4}
+    for k, v in d do: println(k, v)
+    println("--")
+    let s : set[int] = {10, 20, 30}
+    for x in s do: println(x)
+    println("--")
+    let d2 : dict[int, str] = {1: "one", 2: "two", 3: "three"}
+    for k, v in d2 do: println(k, v)
+}

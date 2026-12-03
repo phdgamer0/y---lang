@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let a : list[int] = [1, 2]
+   let b : list[int] = a
+   let c : list[int] = $a
+   let d : list[int] = @a
+   println("a is b:", a is b)
+   println("a is c:", a is c)
+   println("a is d:", a is d)
+   println("a === c:", a === c)
+   println("a is not c:", a is not c)
+   println(1 is 1, 1 is 1.0, "ab" is "ab", None is None, true is 1)
+   println(1 is not 2, [1] is not [1])
+}

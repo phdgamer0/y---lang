@@ -1,0 +1,11 @@
+#mode=strict
+define function first_long(words: list[str], limit: int) -> str | None: {
+    for w in words do: {
+        if length(w) > limit: return w
+    }
+    return None
+}
+define function main() -> None: {
+    println(first_long(["a", "tree", "elephant", "ox"], 3))
+    println(first_long(["a", "ox"], 3))
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function f(_a: int, _b: int = 1) -> str: { return "a+default" }
+define function f(_a: int, _b: int, _c: int) -> str: { return "three" }
+
+define function main() -> None: {
+   println(f(1))
+   println(f(1, 2))
+   println(f(1, 2, 3))
+}

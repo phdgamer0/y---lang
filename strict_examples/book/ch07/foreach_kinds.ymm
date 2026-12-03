@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    for s in {5} do: println("set element", s)
+    for k in {"a": 1, "b": 2} do: println("dict key", k)
+    for i in range(3) do: println("range", i)
+    for i in range(2, 10, 3) do: println("range with step", i)
+    for i in 0..3 do: println("range literal", i)
+    for i in 0...3 do: println("closed range literal", i)
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 7
+   println(n / 0)
+   println(n % 0)
+   println(n // 0.0)
+}

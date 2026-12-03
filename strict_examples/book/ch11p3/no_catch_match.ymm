@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   println("start")
+   try: {
+      throw KeyError, "nobody wants me"
+   } catch ValueError do: {
+      println("not this one")
+   }
+   println("never printed")
+}

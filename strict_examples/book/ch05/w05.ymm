@@ -1,0 +1,6 @@
+#mode=strict
+define function mk(@p: int) -> @int(): { let z : int = p return z }
+define function main() -> None: {
+   let n : int = 1
+   let a : int = mk(@n)
+}

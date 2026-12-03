@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   try: { throw ValueError, "type and message" } catch Error as e do: { println(e) }
+   try: { throw ValueError("constructor form") } catch Error as e do: { println(e) }
+   try: { throw ValueError("with a code", 42) } catch Error as e do: { println(e.message, e.code) }
+   try: { throw ValueError, "built " + "from " + "an expression" } catch Error as e do: { println(e.message) }
+   let saved : ValueError = ValueError("made earlier")
+   try: { throw saved } catch Error as e do: { println(e) }
+}

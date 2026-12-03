@@ -1,0 +1,17 @@
+#mode=strict
+define function attempt(text: str) -> None: {
+   try: {
+      let n : int = int(text)
+      println("parsed", n)
+   } catch ValueError do: {
+      println("not a number:", text)
+   } else do: {
+      println("else: no error for", text)
+   } finally do: {
+      println("finally for", text)
+   }
+}
+define function main() -> None: {
+   attempt("7")
+   attempt("seven")
+}

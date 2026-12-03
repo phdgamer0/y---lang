@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : set[int] = {1,2}  let c : set[int] = $s  c.add(3)  println(s, c)  let r : set[int] = @s  r.add(5) println(s) }

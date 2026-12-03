@@ -1,0 +1,3 @@
+#mode=strict
+define function main() -> None: { println("ab
+cd") }

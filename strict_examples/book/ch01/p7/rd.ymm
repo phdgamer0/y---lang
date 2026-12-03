@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let x := input("a? ")
+   println(typeof(x), x)
+   let y := input("b? ")
+   println(typeof(y), y)
+}

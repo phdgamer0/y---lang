@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 5
+    if n > 3: { }
+    while n > 100 do: { }
+}

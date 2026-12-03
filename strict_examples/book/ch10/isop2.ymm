@@ -1,0 +1,30 @@
+#mode=strict
+define class Animal: {
+   #public:
+   #private:
+   #protected:
+}
+define class Dog: inherits Animal: {
+   #public:
+   #private:
+   #protected:
+}
+define class Cat: inherits Animal: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let d : Dog = Dog()
+   println(d is Dog, d is Animal, d is Cat)
+   println(d is not Cat, d is not Animal)
+   let a : Animal = Animal()
+   println(a is Dog, a is Animal)
+   println(Dog is Animal, Dog is Dog)
+   println(3 is Dog, None is Dog, [d] is Dog)
+   let e : Dog = d
+   println(d is e, d is Dog())
+   try: { throw ValueError, "x" } catch Error as err do: {
+      println(err is ValueError, err is Error, err is KeyError)
+   }
+}

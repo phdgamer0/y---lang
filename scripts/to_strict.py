@@ -12,7 +12,8 @@ usage: scripts/to_strict.py FILE.ymm [-o OUT.ymm]              convert one file 
        scripts/to_strict.py --check DIR_OR_FILE...             convert every file, report: checker, same output on the VM, histogram
 Both need a ymm binary (--ymm, default build/release/ymm). A program that needs input gets an empty stdin.
 """
-import argparse, collections, os, re, subprocess, sys, tempfile
+import argparse, collections, os, re, subprocess, sys, tempfile, threading
+LAST_HINTS = {}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACE_MARK = "\x01T|"
@@ -452,8 +453,25 @@ class Unify:
                     return (x, [])
         return None
 
+    def simp(self, t):
+        """a union written by the tracer (`list[str] | list[?]`): merge the members that unify"""
+        h, a = t
+        if h == "union":
+            ms = []
+            for x in map(self.simp, a):
+                for i, y in enumerate(ms):
+                    u = self.two(y, x) if "None" not in (y[0], x[0]) else None
+                    if u is not None:
+                        ms[i] = u
+                        break
+                else:
+                    ms.append(x)
+            return ms[0] if len(ms) == 1 else ("union", ms)
+        return (h, [self.simp(x) for x in a]) if a else t
+
     def many(self, tys):
         """one type from several observations or None"""
+        tys = [self.simp(x) for x in tys]
         none = any(x == ("None", []) for x in tys)
         rest = [x for x in tys if x != ("None", [])]
         cur = None
@@ -495,7 +513,7 @@ def run(ymm, path, timeout=60, cwd=None):
         return "", "timeout", 124
 
 def norm(out):
-    return re.sub(r"^Program finished successfully.*\n?", "", out, flags=re.M)
+    return re.sub(r"Program finished successfully in \S+ seconds with code -?\d+\n?", "", out)
 
 def observe(ymm, text, workdir, src_dir):
     """run the traced copy; returns dict key -> set of type strings; and the output of the run"""
@@ -541,12 +559,28 @@ def probe_base(t, ymm, src_dir):
         _base_cache[k] = probe_run(t, ymm, src_dir)
     return _base_cache[k]
 
-def convert(ymm, t, src_dir=None):
+def convert(ymm, t, src_dir=None, importers=None):
     """returns the strict text and a note"""
     t = t.replace("\r\n", "\n")
     traced, (m, classes, funcs, sites, retn) = instrument(t)
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
         obs, rc = observe(ymm, traced, d, src_dir)
+        # a module is never run on its own: run the programs that import it, with the traced copy laid over it (S14)
+        for root, imp_rel, mod_rel in (importers or []):
+            mp = os.path.join(root, mod_rel)
+            try:
+                bak = open(mp, "rb").read()
+            except OSError:
+                continue
+            try:
+                open(mp, "w", encoding="utf-8").write(traced)
+                o_, _, _ = run(ymm, os.path.basename(imp_rel), cwd=os.path.dirname(os.path.join(root, imp_rel)) or root)
+            finally:
+                open(mp, "wb").write(bak)
+            for line in o_.split("\n"):
+                if line.startswith(TRACE_MARK):
+                    k_, _, v_ = line[len(TRACE_MARK):].partition("|")
+                    obs[k_].add(v_)
         if os.environ.get("TS_DEBUG") and not obs:
             print("no trace:", src_dir, rc, file=sys.stderr)
     uni = Unify(class_parents(t, m))
@@ -616,7 +650,7 @@ def convert(ymm, t, src_dir=None):
         raw = obs.get("s%d" % st.id)
         if raw is not None:
             alls = [parse_ty(x) for x in raw]
-            if "None" in raw:
+            if True:     # S14: every assignment too (`let r = 0` then bigint values: bigint)
                 if st.scope == "G":
                     ks = [k for k in obs if k.startswith("a:") and k.endswith(":" + st.name)]
                 else:
@@ -742,19 +776,23 @@ def convert(ymm, t, src_dir=None):
                 if rs:
                     PT[(f.id, name)] = rs
     # edits
+    hints = {}
     for f in funcs:
         if not f.hasret and f.id in RT:
             edits.append((f.pc + 1, f.pc + 1, " -> " + RT[f.id]))
         elif f.hasret and f.ret and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()) and f.id in RT:
             mo = re.search(r"->\s*(list|dict|set|tuple|function)(\(\))?", m[f.pc:f.bo])
             edits.append((f.pc + mo.start() + 2, f.pc + mo.end(), " " + RT[f.id]))
-        elif os.environ.get("TS_DEBUG") and not f.hasret:
-            print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
+        elif not f.hasret:
+            hints[(f.name, "->")] = sorted(obs.get("d%d:ret" % f.id, []))
+            if os.environ.get("TS_DEBUG"):
+              print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
         for (s_, e_, kind, name, ty, dflt) in f.params:
             bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip())
             if name is None or (ty and not bare):
                 continue
             if (f.id, name) not in PT:
+                hints[(f.name, name)] = sorted(obs.get("d%d:p:%s" % (f.id, name), []))
                 if os.environ.get("TS_DEBUG"):
                     print("  unresolved param d%d %s.%s obs=%s" % (f.id, f.name, name, sorted(obs.get("d%d:p:%s" % (f.id, name), []))), file=sys.stderr)
                 continue
@@ -772,8 +810,227 @@ def convert(ymm, t, src_dir=None):
     text = apply(t, edits)
     lines = text.split("\n")
     at = 1 if lines and lines[0].startswith("#!") else 0
-    lines.insert(at, "#mode=strict")
+    if at == 0 and lines and (not lines[0].strip() or lines[0].lstrip().startswith("~")):
+        lines[0] = "#mode=strict"       # S14: a blank or `~` first line is replaced, so that line numbers stay the same
+    else:
+        lines.insert(at, "#mode=strict")
+    text = "\n".join(lines)
+    LAST_HINTS[threading.get_ident()] = hints
+    if src_dir and not os.environ.get("TS_NOREPAIR"):
+        text = repair(ymm, text, src_dir, t, hints)
+    return text
+
+# ---------------------------------------------------------------- S14: repair loop driven by the checker
+ERR = re.compile(r"^error\[(S\d+) ([\w-]+)\]: (.*)\n\s*--> \S+?:(\d+):(\d+)", re.M)
+BASIC = ["int", "str", "float", "bool", "list[int]", "list[str]", "list[float]", "dict[str, int]", "dict[str, str]", "bigint"]
+
+def check_text(ymm, text, d):
+    p = os.path.join(d, "__repair_tmp.ymm")
+    try:
+        open(p, "w", encoding="utf-8").write(text)
+        try:
+            r = subprocess.run([ymm, "-c", "__repair_tmp.ymm"], cwd=d, capture_output=True, text=True, timeout=30, errors="replace", stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return [], 99999
+    finally:
+        for x in (p, p[:-4] + ".ymc"):
+            if os.path.exists(x):
+                os.remove(x)
+    errs = [(c, k, msg, int(l), int(col)) for c, k, msg, l, col in ERR.findall(r.stderr)]
+    mo = re.search(r"\((\d+) errors?\)", r.stderr)
+    return errs, (int(mo.group(1)) if mo else (0 if r.returncode == 0 else 99999))
+
+def offset(text, line, col):
+    i = 0
+    for _ in range(line - 1):
+        i = text.index("\n", i) + 1
+    return i + col - 1
+
+def unpragma(text, orig):
+    """the program without its pragma, with the line numbers of the original"""
+    lines = text.split("\n")
+    if len(lines) == len(orig.replace("\r\n", "\n").split("\n")):
+        lines[0] = ""
+    else:
+        del lines[0]
     return "\n".join(lines)
+
+def hint_types(hints, fname, pname):
+    """what the traced run saw at that place: each type, and the union of several"""
+    seen = [x for x in (hints or {}).get((fname, pname), []) if "?" not in x and x not in ("function", "instance")]
+    out = list(seen)
+    if len(seen) > 1:
+        out.append(" | ".join(seen))
+    return out
+
+def from_calls(text, at, msg):
+    """candidate types of a parameter: the declared types of the variables the calls pass at that position (`f(1, @memo)` with `let memo: dict[int, bigint]`)"""
+    mo = re.search(r"of '(\w+)'", msg)
+    if not mo or mo.group(1) == "lambda":
+        return []
+    m = mask(text)
+    d, i = 0, at
+    while i > 0:                       # back to the "(" of the header
+        i -= 1
+        if m[i] == ")":
+            d += 1
+        elif m[i] == "(":
+            if d == 0:
+                break
+            d -= 1
+    dd, idx = 0, 0
+    for ch in m[i + 1:at]:
+        dd += ch in "([{"
+        dd -= ch in ")]}"
+        idx += ch == "," and dd == 0
+    out = []
+    for c in re.finditer(r"\b%s\s*\(" % re.escape(mo.group(1)), m):
+        po = c.end() - 1
+        if m[max(0, c.start() - 9):c.start()].rstrip().endswith("function") or po == i:
+            continue
+        pc = match(m, po, "(", ")")
+        args = split_top(m, po + 1, pc) if pc > 0 else []
+        if idx < len(args):
+            a_, b_ = args[idx]
+            nm = text[a_:b_].strip().lstrip("@$").strip()
+            if re.fullmatch(r"\w+", nm):
+                for dm in re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*([^=\n]+?)\s*=" % re.escape(nm), text):
+                    out.append(dm.group(1).strip())
+    return list(dict.fromkeys(out))
+
+def repair(ymm, text, d, orig, hints=None, rounds=80):
+    """A missing parameter / return type that the traced run could not give (function never called, never returned, a lambda that was never
+    called): try the candidate types at that place and keep the one after which the checker has fewer errors. Generic: no knowledge of the program."""
+    classes = re.findall(r"^\s*define\s+class\s+(\w+)", text, re.M)[:6]
+    cands = BASIC + classes
+    want = probe_base(orig, ymm, d)
+
+    def same_out(t2):
+        """the annotated program run WITHOUT the pragma (the VM then checks the annotations as it runs) prints what the original printed"""
+        return want is not None and probe_run(unpragma(t2, orig), ymm, d) == want
+
+    for _ in range(rounds):
+        errs, n = check_text(ymm, text, d)
+        tgt = None
+        widen = None
+        if True:
+            for e in errs:
+                mo = re.fullmatch(r"cannot assign to '([\w.]+)': found (.+), expected (.+)", e[2])
+                if e[0] == "S0017" and mo:
+                    d_ = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(mo.group(1)), re.escape(mo.group(3))), text))
+                    if d_:
+                        widen, tgt = (d_[-1], mo.group(2), mo.group(3)), e
+                        break
+        if tgt is None:
+            tgt = next((e for e in errs if e[0] == "S0004"), None) or next((e for e in errs if e[0] == "S0005"), None)
+        if tgt is None:
+            # an empty `[]` / `{}` stored with `:=`: the type goes where it is stored; try the element types
+            for e in errs:
+                if e[0] == "S0023" and "`[]`" in e[2] or "`{}`" in e[2]:
+                    try:
+                        at = offset(text, e[3], e[4])
+                    except ValueError:
+                        break
+                    ls = text.rfind("\n", 0, at) + 1
+                    k = text.rfind(":=", ls, at)
+                    if k < 0:
+                        continue
+                    if "`{}`" in e[2]:
+                        ts = ["dict[%s, %s]" % (a_, b_) for a_ in ("str", "int") for b_ in ("int", "str", "float", "bool", "list[int]", "list[str]", "list[float]")]
+                    else:
+                        ts = ["list[%s]" % x for x in BASIC + classes]
+                    best = None
+                    for T in ts:
+                        t2 = text[:k] + ": %s =" % T + text[k + 2:]
+                        e2, n2 = check_text(ymm, t2, d)
+                        if n2 < n and (best is None or n2 < best[0]) and same_out(t2):
+                            best = (n2, t2)
+                    if best:
+                        text, tgt = best[1], "done"
+                        break
+            if tgt == "done":
+                continue
+        if tgt is None or n >= 99999:
+            break
+        c, k, msg, line, col = tgt
+        if widen:
+            # a variable that got a value of a wider class than the one seen first (`saved = e` with e caught as Error): widen the declared type
+            dm, F, E = widen
+            T = F + " | None" if E.endswith("| None") and "None" not in F else F
+            st = text.index(E, dm.start() + dm.group(0).index(":")) 
+            t2 = text[:st] + T + text[st + len(E):]
+            e2, n2 = check_text(ymm, t2, d)
+            if n2 < n and same_out(t2):
+                text = t2
+                continue
+            break
+        try:
+            at = offset(text, line, col)
+        except ValueError:
+            break
+        if c == "S0005":
+            m = mask(text)
+            po = m.find("(", at)
+            pc = match(m, po, "(", ")") if po >= 0 else -1
+            if pc < 0:
+                break
+            ins_at, mk = pc + 1, (lambda T: " -> " + T)
+            fn = re.match(r"'(\w+)'", msg)
+            cs = hint_types(hints, fn.group(1) if fn else "", "->") + cands + ["None"]
+        else:
+            mo = re.search(r"parameter '(.+?)' of", msg)
+            if not mo or not text.startswith(mo.group(1).lstrip("*@"), at):
+                break
+            ins_at, mk = at + len(mo.group(1).lstrip("*@")), (lambda T: ": " + T)
+            fn = re.search(r"of '(\w+)'", msg)
+            cs = hint_types(hints, fn.group(1) if fn else "", mo.group(1).lstrip("*@")) + from_calls(text, at, msg) + cands
+        same = sum(1 for e in errs if e[:3] == tgt[:3])
+        best = fallback = None
+        for T in cs:
+            t2 = text[:ins_at] + mk(T) + text[ins_at:]
+            e2, n2 = check_text(ymm, t2, d)
+            if sum(1 for e in e2 if e[:3] == tgt[:3]) >= same:
+                continue
+            if fallback is None or n2 < fallback[0]:
+                fallback = (n2, t2)
+            if (best is None or n2 < best[0]) and same_out(t2):
+                best = (n2, t2)
+                if n2 == 0:
+                    break
+        best = best or (fallback if want is None else None)
+        if best is None:
+            break
+        text = best[1]
+    return runtime_widen(ymm, text, d, want, orig)
+
+def runtime_widen(ymm, text, d, want, orig):
+    """The annotated program, run without the pragma, stops with `Type mismatch for 'k': expected int(), got float()` where the original ran on
+    (a name that starts as an int and later gets a float / a BigInt: `k **= -1`, `big *= 4`): give that declaration the type of the new value."""
+    if want is None or want[1] != 0 and False:
+        return text
+    for _ in range(12):
+        t2 = unpragma(text, orig)
+        cp = os.path.join(d, "__probe_tmp.ymm")
+        try:
+            open(cp, "w", encoding="utf-8").write(t2)
+            o = run(ymm, cp, timeout=20, cwd=d)
+        finally:
+            if os.path.exists(cp):
+                os.remove(cp)
+        if (norm(o[0]), o[2]) == want:
+            break
+        mo = re.search(r"Type mismatch for '(\w+)': expected (int|float)\(\), got (float|bigint)\(\)", o[1])
+        if not mo or want[1] != 0:
+            break
+        name, old_t, new_t = mo.groups()
+        if (old_t, new_t) not in (("int", "float"), ("int", "bigint")):
+            break
+        dm = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(name), old_t), text))
+        if not dm:
+            break
+        a_ = dm[0].start() + dm[0].group(0).index(":")
+        text = text[:a_] + ": %s =" % new_t + text[dm[0].end():]
+    return text
 
 # ---------------------------------------------------------------- driver
 def files(paths):
@@ -869,4 +1126,5 @@ def main():
         for r in rows:
             print(*r)
 
-main()
+if __name__ == "__main__":
+    main()

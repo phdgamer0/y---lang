@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let a := 1...5
+   let b := 1..5
+   let c := 0...10..2
+   let d := 10...0..-3
+   let e := 0.0...1.0..0.25
+   let f := ..4
+   println(a, b, c, d)
+   println(e, f)
+   println(list(a), list(b), list(c), list(d))
+   println(list(e), list(f))
+}

@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+    let candidates : list[int] = [12, 17, 21, 23, 25, 29]
+    for n in candidates do: {
+        let composite : bool = false
+        for d in range(2, n) do: {
+            if n % d === 0: {
+                composite = true
+                break
+            }
+        }
+        if composite: continue
+        println(n, "is prime")
+    }
+}

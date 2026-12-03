@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = []  try: { let r := @l[0] } catch IndexError do: { println("ie") } }

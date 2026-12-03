@@ -1,0 +1,22 @@
+#mode=strict
+define function lookup(v: None | bigint | bool | float | int | list[int] | str) -> str: {
+    switch v: {
+        case 1 then do: {
+            return "one"
+        }
+        case 2 then do: {
+            return "two"
+        }
+        case 3 do: {
+            return "three"
+        }
+        default do: {
+            return "other"
+        }
+    }
+}
+define function main() -> None: {
+    println(lookup(1), lookup(3), lookup(4))
+    println(lookup(2.0), lookup("2"), lookup(true), lookup(None))
+    println(lookup([2]), lookup(2 ** 70))
+}

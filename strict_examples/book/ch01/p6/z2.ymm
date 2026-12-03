@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+  let z : float = 0.0
+  let n : float = -z
+  println(n, -0.0, z * -1, string(n), f"{n}", repr(n), n === 0.0, n === z)
+  println(1e-7, 5e-324, 1.7976931348623157e308, 0.000001, 123456789012345680000.0)
+}

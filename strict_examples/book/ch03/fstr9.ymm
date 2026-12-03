@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 255
+   println(f"{n:d} {n:x} {n:X} {n:o} {n:b}")
+   println(f"{n:#x} {n:#X} {n:#o} {n:#b}")
+   println(f"{n:08b} {n:#010x} {n:>#8x} {-n:x} {-n:#b}")
+   println(f"{n:f} {n:.1f} {n:e} {n:%}")
+}

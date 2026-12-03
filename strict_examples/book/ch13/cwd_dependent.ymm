@@ -1,0 +1,6 @@
+#mode=strict
+import Point from "geometry.ymm"
+
+define function main() -> None: {
+   println(Point(1, 2))
+}

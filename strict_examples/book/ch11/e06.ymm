@@ -1,0 +1,24 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      println("one")
+      let x := [1][3]
+      println("two")
+   } catch IndexError do: {
+      println("handler")
+   } else do: {
+      println("else")
+   } finally do: {
+      println("finally")
+   }
+   println("---")
+   try: {
+      println("fine")
+   } catch IndexError do: {
+      println("handler")
+   } else do: {
+      println("else")
+   } finally do: {
+      println("finally")
+   }
+}

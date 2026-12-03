@@ -1,0 +1,5 @@
+#mode=strict
+define function main(args: list[int]) -> None: {
+ let xs: list[int] = []
+ for a in args do: { xs.append(int(a)) }
+ println(sum(xs)) }

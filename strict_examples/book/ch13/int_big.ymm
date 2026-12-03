@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let big : bigint = int("99999999999999999999")
+   println(big, typeof(big), big + 1)
+}

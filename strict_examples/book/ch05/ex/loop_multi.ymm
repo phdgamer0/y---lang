@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let xs : list[int] = [1, 2]
+   let ys : list[int] = [3, 4]
+   for @a, b in xs, ys do: { a = a + b }
+   println(xs, ys)
+}

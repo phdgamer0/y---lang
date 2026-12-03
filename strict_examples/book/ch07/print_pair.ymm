@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    print("Counting: ")
+    for i in 1...5 do: print(f"{i} ")
+    println()
+    println("done", 5)
+    print("a", "b")
+    println("c")
+}

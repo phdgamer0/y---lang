@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   print("loading")
+   for i in 1..4 do: {
+      print(".")
+   }
+   println()
+   print("a", "b")
+   print("c")
+   println(" done", 42)
+}

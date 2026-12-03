@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println(int("12abc"))
+   println(int("3.7"))
+   println(int(" 5"))
+   println(float("x"))
+}

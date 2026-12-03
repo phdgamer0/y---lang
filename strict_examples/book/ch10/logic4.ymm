@@ -1,0 +1,18 @@
+#mode=strict
+define class Sig: {
+   #public:
+      define function __construct__(on: bool) -> object: { let self.on : bool = on }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a : Sig = Sig(true)
+   let b : Sig = Sig(false)
+   println(a and b)
+   println(a or b)
+   println(a xor b)
+   println(a nand b)
+   println(a nor b)
+   println(a nxor b)
+   println(not a)
+}

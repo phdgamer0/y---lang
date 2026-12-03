@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let e : IndexError = IndexError("made by hand")
+   println(e)
+   println(e.message, e.code)
+}

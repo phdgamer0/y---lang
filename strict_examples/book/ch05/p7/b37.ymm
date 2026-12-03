@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   define function f(l: list[int]) -> None: { l.append(1) }
+   let x : list[int] = [1]
+   f($x)
+   f(x)
+   println(x)
+}

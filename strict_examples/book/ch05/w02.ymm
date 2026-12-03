@@ -1,0 +1,23 @@
+#mode=strict
+define class Stack: {
+   #public:
+      define function __construct__() -> object: { let self.items : list[int] = [] }
+      define function top() -> @int(): { return self.items[length(self.items) - 1] }
+      define function view() -> list[int]: { return @self.items }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let s : Stack = Stack()
+   s.items.append(1)
+   s.items.append(2)
+   let t : int = s.top()
+   t = 50
+   println(s.items)
+   let v : list[int] = s.view()
+   v.append(3)
+   println(s.items)
+   let w : list[int] = s.items
+   w.append(4)
+   println(s.items, w)
+}

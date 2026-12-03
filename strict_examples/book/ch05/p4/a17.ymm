@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+let t := (1,2)  for @v in t do: { println(v) }
+}

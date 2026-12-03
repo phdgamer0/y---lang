@@ -1,0 +1,12 @@
+#mode=strict
+define function first_positive(items: list[int], index: int) -> str: {
+   if index < length(items) and items[index] > 0: {
+      return "positive"
+   }
+   return "no"
+}
+
+define function main() -> None: {
+   let items : list[int] = [4, -1]
+   println(first_positive(items, 0), first_positive(items, 1), first_positive(items, 7))
+}

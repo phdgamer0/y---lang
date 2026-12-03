@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 7
+   println(f"a{1}b" === "a1b")
+   println(f"{1 + 1}" === "2", f"{1 + 1}" === 2)
+   println(typeof(f"{n}"), length(f"{n}{n}"))
+}

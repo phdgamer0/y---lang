@@ -1,0 +1,20 @@
+#mode=strict
+define class Card: {
+   #public:
+      define function __construct__(rank: str, suit: str) -> object: {
+         let self.rank : str = rank
+         let self.suit : str = suit
+      }
+      define function __display__() -> str: { return self.rank + " of " + self.suit }
+      define function __inspect__() -> str: { return "Card<" + self.rank + "," + self.suit + ">" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c : Card = Card("Ace", "Spades")
+   println(c)
+   println([c])
+   println((c, c))
+   println({"k": c})
+   println({c})
+}

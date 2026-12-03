@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw Warning, "can I catch you?"
+      println("not reached")
+   } catch Warning as w do: {
+      println("caught:", w.message)
+   }
+   println("end")
+}

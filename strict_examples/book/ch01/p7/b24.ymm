@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+ while true do: { let x := input()
+ if x === "": { break }
+ println(x.upper()) } }

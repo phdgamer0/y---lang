@@ -1,0 +1,21 @@
+#mode=strict
+define class Res: {
+    #public:
+        define function __construct__(name: str) -> object: { let self.name : str = name
+            println("open", name) }
+        define function __destruct__() -> None: { println("close", self.name) }
+    #private:
+    #protected:
+}
+
+define function use() -> None: {
+    let r : Res = Res("temp")
+    println("using", r.name)
+}
+
+define function main() -> None: {
+    use()
+    println("after use")
+    let keep : Res = Res("kept")
+    println("end of main")
+}

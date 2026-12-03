@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1,2,3]  let r : int = @l[1]  l.remove(3)  println(r)  l.extend([4,5])  println(r)  l.sort() println(r) }

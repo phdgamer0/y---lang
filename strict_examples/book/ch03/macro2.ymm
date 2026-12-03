@@ -1,0 +1,10 @@
+#mode=strict
+<<replace>> "SQ" with "x * x"
+
+define function main() -> None: {
+   let x : int = 5
+   println(SQ)
+   println(10 - SQ)
+   println(2 * SQ)
+   println((SQ) ** 2)
+}

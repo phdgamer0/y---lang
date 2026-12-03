@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let d := {"a": 1}  for k, @v in d do: { v = v + 1 }  println(d)  for k, v in d do: { d[k] = 0 }  println(d) }

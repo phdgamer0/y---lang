@@ -1,0 +1,14 @@
+#mode=strict
+define function square(n: int) -> int: {
+   return n * n
+}
+
+define function cube(n: int) -> int: {
+   return n * square(n)
+}
+
+define function describe(n: int, m: int) -> list[int]: {
+   let a : int = square(n)
+   let b : int = cube(m)
+   return [a, b]
+}

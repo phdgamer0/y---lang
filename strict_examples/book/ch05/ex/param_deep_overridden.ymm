@@ -1,0 +1,13 @@
+#mode=strict
+define function reset($x: int) -> None: {
+   x = 5
+   println(x)
+}
+
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 1
+   reset(a)
+   reset(@b)
+   println(a, b)
+}

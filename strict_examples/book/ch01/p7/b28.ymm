@@ -1,0 +1,4 @@
+#mode=strict
+define function main(args: list[str]) -> None: {
+ for @a in args do: { a = "x" }
+ println(args) }

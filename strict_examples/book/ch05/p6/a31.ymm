@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+let d: dict[str, int] ={"a":1}
+let r: int =@d["a"]
+delete d["a"]
+println(r)
+d["a"]=3
+println(r)
+r=4
+println(d)
+}

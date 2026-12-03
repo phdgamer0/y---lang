@@ -1,0 +1,54 @@
+#mode=strict
+define function fat(n: int) -> int: {
+    let _v0 : int = 0
+    let _v1 : int = 1
+    let _v2 : int = 2
+    let _v3 : int = 3
+    let _v4 : int = 4
+    let _v5 : int = 5
+    let _v6 : int = 6
+    let _v7 : int = 7
+    let _v8 : int = 8
+    let _v9 : int = 9
+    let _v10 : int = 10
+    let _v11 : int = 11
+    let _v12 : int = 12
+    let _v13 : int = 13
+    let _v14 : int = 14
+    let _v15 : int = 15
+    let _v16 : int = 16
+    let _v17 : int = 17
+    let _v18 : int = 18
+    let _v19 : int = 19
+    let _v20 : int = 20
+    let _v21 : int = 21
+    let _v22 : int = 22
+    let _v23 : int = 23
+    let _v24 : int = 24
+    let _v25 : int = 25
+    let _v26 : int = 26
+    let _v27 : int = 27
+    let _v28 : int = 28
+    let _v29 : int = 29
+    let _v30 : int = 30
+    let _v31 : int = 31
+    let _v32 : int = 32
+    let _v33 : int = 33
+    let _v34 : int = 34
+    let _v35 : int = 35
+    let _v36 : int = 36
+    let _v37 : int = 37
+    let _v38 : int = 38
+    let _v39 : int = 39
+    if n === 0: return _v0 + _v39
+    return fat(n - 1) + _v1
+}
+
+define function main() -> None: {
+    try: {
+        println(fat(15000))
+    } catch RecursionError as e do: {
+        println(e.message)
+    }
+    println(fat(1000))
+}

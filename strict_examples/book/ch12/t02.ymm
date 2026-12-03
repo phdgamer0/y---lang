@@ -1,0 +1,17 @@
+#mode=strict
+define class AppError: inherits Error: {
+   #public:
+   #private:
+   #protected:
+}
+define class ConfigError: inherits AppError: {
+   #public:
+   #private:
+   #protected:
+}
+define function load(key: str) -> None: {
+   throw ConfigError("missing key " + key, 42)
+}
+define function main() -> None: {
+   load("port")
+}

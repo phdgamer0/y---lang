@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[]
+for i in range(100000) do: { l.append(i) }
+for @v in l do: { v=v*2 }
+println(l[99999], length(l))
+}

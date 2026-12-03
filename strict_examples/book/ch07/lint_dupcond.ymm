@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 5
+    if n > 3: println("big") elif n > 3: println("also big")
+}

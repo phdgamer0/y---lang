@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[list[int]] = [[1],[2]]  let r : list[int] = @l[0]  l[0] = [9]  println(r, l) }

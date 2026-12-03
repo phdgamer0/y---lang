@@ -1,0 +1,7 @@
+#mode=strict
+define cached function f(n: int) -> int: { if n < 2: return n
+ return f(n - 1) + f(n - 2) }
+define function main() -> None: {
+    println(f(80))
+    println(f(90))
+}

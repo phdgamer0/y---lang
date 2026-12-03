@@ -1,0 +1,32 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(items: list[int]) -> object: { let self.items : list[int] = items }
+      define function __copy__() -> Box: {
+         println("  __copy__ called")
+         return Box(self.items)
+      }
+      define function __clone__() -> Box: {
+         println("  __clone__ called")
+         return Box($self.items)
+      }
+   #private:
+   #protected:
+}
+define function show(x: Box) -> None: { println("  in show", x.items) }
+define function main() -> None: {
+   let a : Box = Box([1, 2])
+   println("let b = a")
+   let b : Box = a
+   println("let c = $a")
+   let c : Box = $a
+   println("let d = @a")
+   let d : Box = @a
+   println("show(a)")
+   show(a)
+   println("show(@a)")
+   show(@a)
+   println("show($a)")
+   show($a)
+   println(b.items, c.items, d.items)
+}

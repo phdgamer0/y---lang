@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 100
+    for i in range(3) do: println("loop", i)
+    println("after", i)
+    let total : int = 0
+    for let t := 0 if t < 3 then t++ do: total += t
+    println(total)
+}

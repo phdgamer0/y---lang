@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s := 0 for i in 0..1000000 do: { s += i % 7 } println(s) }

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let l: list[int] =[3,2,1]
+let r: int =@l[0]
+l.reverse()
+println(r)
+}

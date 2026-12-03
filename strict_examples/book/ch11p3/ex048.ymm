@@ -1,0 +1,21 @@
+#mode=strict
+define function handler_throws() -> None: {
+   try: {
+      throw ValueError, "first"
+   } catch ValueError do: {
+      throw KeyError, "second, from the handler"
+   } finally do: {
+      println("finally still runs")
+   }
+}
+define function finally_throws() -> None: {
+   try: {
+      throw ValueError, "pending"
+   } finally do: {
+      throw KeyError, "from the finally clause"
+   }
+}
+define function main() -> None: {
+   try: { handler_throws() } catch Error as e do: { println("caught", e.__class_name__ + ":", e.message) }
+   try: { finally_throws() } catch Error as e do: { println("caught", e.__class_name__ + ":", e.message) }
+}

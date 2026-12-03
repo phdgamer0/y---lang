@@ -1,0 +1,17 @@
+#mode=strict
+define function gen(n: int()) -> list()[int()]: {
+    let out: list()[int()] = []
+    for i in 0..n do: {
+        if i == 3: skip
+        out.append(i)
+    }
+    return out
+}
+define function main() -> None: {
+    let l := gen(6)
+    println(l, length(l))
+    switch l[0]: {
+        case 0 do: println("zero")
+        default do: println("other")
+    }
+}

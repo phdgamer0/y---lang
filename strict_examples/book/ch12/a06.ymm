@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw ValueError, "bad"
+   } catch ValueError as e do: {
+      throw e
+   }
+}

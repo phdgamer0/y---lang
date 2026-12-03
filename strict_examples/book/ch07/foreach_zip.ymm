@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let names : list[str] = ["ann", "bob", "cy"]
+    let ages : list[int] = [31, 25, 40]
+    let towns : list[str] = ["Oslo", "Rome"]
+    for n, a in names, ages do: println(n, a)
+    println("--")
+    for n, a, t in names, ages, towns do: println(n, a, t)
+}

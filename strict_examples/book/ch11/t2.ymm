@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   for v in [1, 2] do: {
+      try: {
+         if v === 1: { continue }
+      } catch ValueError do: { println("leaked handler caught it") }
+   }
+   println("before")
+   let x : int = 1
+   try: { println("ok") } catch Error do: { println("no") }
+   println(x)
+}

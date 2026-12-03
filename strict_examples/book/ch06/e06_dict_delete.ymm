@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let d : dict[str, int] = {"a": 1, "b": 2}
+   delete d["a"]
+   println(d, length(d))
+   try: { delete d["a"] } catch KeyError as e do: { println(e.message) }
+}

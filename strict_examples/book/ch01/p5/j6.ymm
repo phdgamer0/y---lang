@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let xs := [x for x in 0..5 if (x == 3 & exit(8))] println(xs) }

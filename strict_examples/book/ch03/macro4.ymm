@@ -1,0 +1,7 @@
+#mode=strict
+<<replace>> "SIZE" with "10"
+<<replace>> "SIZE" with "20"
+
+define function main() -> None: {
+   println(SIZE)
+}

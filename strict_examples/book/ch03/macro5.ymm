@@ -1,0 +1,6 @@
+#mode=strict
+<<replace>> "+" with "-"
+
+define function main() -> None: {
+   println(5 + 3)
+}

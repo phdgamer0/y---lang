@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 12
+    let b : int = 10
+    println(a && b, a || b, a ^^ b, !!a, a << 2, a >> 1)
+    println(a & b, a | b, a ^ b, !a)
+    println((1 || 2) ^^ (3 && 4))
+    println(1 || 2 ^^ 3 && 4)
+    println(6 && 3 == 2)
+    println(true | false & false)
+    let m : int = 12
+    m &&= 6
+    println(m)
+}

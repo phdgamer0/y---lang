@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : set[int] = {1,2}  let c : set[int] = $s  c.add(3)  println(s, c)  let d : dict[str, list[int]] = {"k":[1]}  let e : dict[str, list[int]] = $d  e["k"].append(2)  println(d, e) }

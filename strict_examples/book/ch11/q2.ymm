@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let k : int = 0
+   while k < 4 do: {
+      k++
+      println("k", k)
+   }
+   println("after")
+}

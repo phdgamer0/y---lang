@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   println("apple" < "banana", "b" > "a", "abc" === "abc")
+   println("x" * 3 + "y", "a" + "b")
+}

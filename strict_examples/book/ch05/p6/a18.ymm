@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+let s: str ="abc"
+let r: str =@s
+r.upper()
+println(s)
+r[0]="Z"
+println(s)
+}

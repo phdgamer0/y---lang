@@ -1,0 +1,10 @@
+#mode=strict
+define class E2: inherits Error: {
+   #public:
+      define function __destruct__() -> None: { println("d") }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+ try: { throw E2("boom") } catch E2 as e do: { println(e.message) }
+ println("after") }

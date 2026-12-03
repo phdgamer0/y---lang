@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+    let before : str = "before"
+    let data : list[int] = [0, 1, 2, 3, 4]
+    for j in data do: {
+        if j === 2: {
+            skip length(data)
+            continue
+        }
+        println(j)
+    }
+    let after : str = "after"
+    println(before, after)
+}

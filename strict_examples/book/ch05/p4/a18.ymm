@@ -1,0 +1,4 @@
+#mode=strict
+define function main() -> None: {
+for @v in range(3) do: { println(v) }
+}

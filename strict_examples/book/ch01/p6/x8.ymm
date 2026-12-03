@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { [1,2].map(define lambda function(x: int) -> None: { exit(x + 20) }) println("no") }

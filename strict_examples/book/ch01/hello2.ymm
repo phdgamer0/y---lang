@@ -1,0 +1,18 @@
+#mode=strict
+~ A greeting program with a global and a helper function.
+let const GREETING : str = "Hello"
+
+define function greet(name: str) -> None: {
+   println(GREETING + ", " + name)   ~ concatenation
+}
+
+define function main() -> None: {
+   greet("world")
+   greet('y--')
+   `
+     Block comments use backticks.
+   `
+   println("one", "two", 3, 4.5)
+   println()
+   println("done")
+}

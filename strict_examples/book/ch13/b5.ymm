@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+define function main() -> None: {
+   println(Math.Log(0.0))
+   println(Math.Log(-1.0))
+}

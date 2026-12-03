@@ -1,0 +1,40 @@
+#mode=strict
+define class Conn: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __clone__() -> Conn: {
+         println("  __clone__", self.name)
+         return Conn(self.name + "-copy")
+      }
+      define function __copy__() -> Conn: {
+         println("  __copy__", self.name)
+         return Conn(self.name + "-shallow")
+      }
+   #private:
+   #protected:
+}
+define class Pool: {
+   #public:
+      define function __construct__() -> object: {
+         let self.main : Conn = Conn("main")
+         let self.all : list[Conn] = [Conn("x"), Conn("y")]
+      }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let p : Pool = Pool()
+   println("deep copy of the pool")
+   let q : Pool = $p
+   println(q.main.name, q.all[0].name, q.all[1].name)
+   println("deep copy of a list")
+   let l : list[Conn] = $p.all
+   println(l[0].name)
+   let c : Conn = Conn("solo")
+   println("shallow")
+   let d : Conn = c
+   println(d.name, c.name, d is c)
+   println("shallow of a list")
+   let l2 : list[Conn] = p.all
+   println(l2[0].name, l2 is p.all)
+}

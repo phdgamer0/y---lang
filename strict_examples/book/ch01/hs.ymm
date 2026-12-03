@@ -1,0 +1,5 @@
+#!/usr/bin/env ymm
+#mode=strict
+define function main() -> None: {
+   println("Hello, world")
+}

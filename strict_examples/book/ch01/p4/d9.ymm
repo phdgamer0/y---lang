@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { for i in 1..4 do: println(i) }

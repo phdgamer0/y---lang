@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let ages : dict[str, int] = {"ann": 31, "bob": 25, "cy": 40}
+    for name, age in ages do: println(name, "is", age)
+    let letters : dict[str, int] = {"a": 1, "b": 2, "c": 3, "d": 4}
+    for k, v in letters do: println(k, v)
+}

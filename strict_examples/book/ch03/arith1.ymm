@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 17
+   let b : int = 5
+   println("a + b  =", a + b)
+   println("a - b  =", a - b)
+   println("a * b  =", a * b)
+   println("a / b  =", a / b)
+   println("a // b =", a // b)
+   println("a % b  =", a % b)
+   println("a ** b =", a ** b)
+}

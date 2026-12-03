@@ -1,0 +1,3 @@
+#mode=strict
+define function f(a: list[int] = []) -> list[int]: { a.append(1) return a }
+define function main() -> None: { println(f(), f()) }

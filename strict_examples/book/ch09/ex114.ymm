@@ -1,0 +1,22 @@
+#mode=strict
+define class Box: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let xs : list[Box] = [Box(1), Box(2)]
+   let deep : list[Box] = $xs
+   let same : list[Box] = xs
+   deep[0].n = 100
+   same[1].n = 200
+   println(xs[0].n, xs[1].n)
+   let tup : tuple[Box, int] = (Box(3), 4)
+   let tup_copy : tuple[Box, int] = $tup
+   println(tup_copy[0] is tup[0], tup_copy[0].n)
+   let table : dict[str, Box] = {"k": Box(5)}
+   let table_copy : dict[str, Box] = $table
+   table_copy["k"].n = 6
+   println(table["k"].n, table_copy["k"].n)
+}

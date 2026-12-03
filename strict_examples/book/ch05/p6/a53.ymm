@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let x:=range(5)
+let y:=$x
+println(y)
+}

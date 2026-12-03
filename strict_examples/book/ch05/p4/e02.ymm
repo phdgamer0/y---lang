@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[str] = ["ab"]  l[0].upper()  println(l)  let d : dict[str, str] = {"k":"ab"}  d["k"].upper()  println(d) }

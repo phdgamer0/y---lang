@@ -1,0 +1,25 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__() -> object: { let self.total : int = 0 }
+      define function add(*nums: int) -> int: {
+         for n in nums do: { self.total += n }
+         return self.total
+      }
+      define function fact(n: int) -> int: {
+         if n <= 1: return 1
+         return n * self.fact(n - 1)
+      }
+      define function describe(label: str, width: int = 6, **opts: bool) -> str: {
+         return f"{label}:{width}:{opts}"
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Acc = Acc()
+   println(a.add(1, 2, 3), a.add(10))
+   println(a.fact(10))
+   println(a.describe("x"))
+   println(a.describe("x", 3, bold = true))
+}

@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    let last : str | None = None
+    for w in ["x", "y", "z"] do: {
+        let upper : str = w + w
+        last = upper
+    }
+    println(last)
+}

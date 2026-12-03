@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let grow : list[int] = [1]
+   for @g in grow do: {
+      if g < 4: { grow.append(g + 1) }
+   }
+   println(grow)
+}

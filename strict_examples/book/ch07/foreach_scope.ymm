@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+    let i : int = 100
+    for i in range(3) do: println("loop", i)
+    println("after", i)
+}

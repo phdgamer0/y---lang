@@ -1,0 +1,26 @@
+#mode=strict
+let counter : int = 10
+let const LIMIT : int = 3
+let alias : int = @counter
+
+define class P: {
+    #public:
+        define function __construct__() -> object: {
+            let self.hits : int = 0
+        }
+    #private:
+    #protected:
+}
+
+define function main() -> None: {
+    counter += 1
+    alias += 1
+    let p : P = P()
+    p.hits += 1
+    p.hits++
+    let xs : list[int] = [1, 2]
+    xs[1]++
+    let n : int = 5
+    let old : int = n++
+    println(counter, LIMIT, p.hits, xs, old, n)
+}

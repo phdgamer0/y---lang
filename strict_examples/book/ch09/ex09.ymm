@@ -1,0 +1,32 @@
+#mode=strict
+define class Counter: {
+   #public:
+      let total : int = 0
+      define function __construct__(name: str) -> object: {
+         let self.name : str = name
+         let self.count : int = 0
+      }
+      define function hit() -> int: {
+         self.count += 1
+         obj.total += 1
+         return self.count
+      }
+      define function report() -> str: {
+         return f"{self.name}: {self.count} of {obj.total}"
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a : Counter = Counter("a")
+   let b : Counter = Counter("b")
+   a.hit()
+   a.hit()
+   b.hit()
+   println(a.report())
+   println(b.report())
+   println(Counter.total)
+   Counter.total = 100
+   println(a.report())
+   println(a.total)
+}

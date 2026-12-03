@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+    let total : int = 0
+    for i in 0...1000 do: { if i % 3 == 0 | i % 5 == 0: total += i }
+    println(total)
+    let b : bigint = 10 ** 30
+    println(b % 97, b // 10 ** 25, -b >> 3)
+}

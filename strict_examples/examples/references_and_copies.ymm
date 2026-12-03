@@ -1,0 +1,82 @@
+#mode=strict
+`
+  References (@) and copies ($).
+  Shows: that plain assignment of a list shares it, $x makes an independent deep
+  copy, @x makes an explicit reference, reference parameters (@p) that write
+  through to the caller, $p parameters that always copy, and for-each over
+  references (for @v in ...) that edits the elements in place.
+`
+
+~ A parameter declared @x is a reference: changes are visible to the caller.
+define function add_one(@n: int) -> None: { n += 1 }
+
+~ A $ parameter always receives a deep copy, so the caller never sees changes.
+define function scribble($items: list[str]) -> int: {
+   items.append("scribble")
+   return length(items)
+}
+
+define function swap_values(@a: str, @b: str) -> None: {
+   let tmp : str = a
+   a = b
+   b = tmp
+}
+
+define function main() -> None: {
+   let original : list[int] = [1, 2, 3]
+
+   ~ Plain assignment of a collection makes an independent copy ...
+   let shared : list[int] = original
+   shared.append(4)
+   println(original, shared)
+
+   ~ ... $ says so explicitly (and copies nested containers deeply) ...
+   let copy : list[int] = $original
+   copy.append(99)
+   println(original, copy)
+
+   ~ ... and @ is the way to get a second name for the SAME list.
+   let ref : list[int] = @original
+   ref.append(5)
+   println(original)
+
+   ~ Reference parameters change the caller's variable, even for numbers.
+   let counter : int = 10
+   add_one(counter)
+   add_one(@counter)
+   println(counter)
+   let x, y := "left", "right"
+   swap_values(@x, @y)
+   println(x, y)
+
+   ~ A reference to one list element.
+   add_one(@original[0])
+   println(original)
+
+   ~ A $ parameter protects the caller's data.
+   let names : list[str] = ["a", "b"]
+   println(scribble(names), names)
+
+   ~ Nested containers are copied deeply by $.
+   let grid : list[list[int]] = [[1, 2], [3, 4]]
+   let grid_copy : list[list[int]] = $grid
+   grid_copy[0][0] = 100
+   println(grid, grid_copy)
+
+   ~ for v in xs: v is only a copy (assigning to it changes nothing, and the
+   ~ linter warns about it).  for @v in xs: v is the element itself.
+   let nums : list[int] = [1, 2, 3]
+   for @v in nums do: { v = v * 10 }
+   println(nums)
+
+   ~ Dictionaries: for k, @v lets you update the values in place.
+   let prices : dict[str, int] = {"a": 1, "b": 2}
+   for k, @v in prices do: { v = v * 100 }
+   println(prices.sorted_by_value())
+
+   ~ Strings are values too: changing a copy leaves the original alone.
+   let word : str = "cat"
+   let word2 : str = word
+   word2[0] = "b"
+   println(word, word2)
+}

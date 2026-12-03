@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+   println(l[2:5], l[:3], l[7:], l[:])
+   println(l[::3], l[1::2], l[::-1], l[8:2:-2])
+   println(l[-3:], l[:-3], l[-5:-2])
+   println(l[5:2], l[100:200], l[-100:3], l[3:100])
+   try: { println(l[::0]) } catch ValueError as e do: { println(e.message) }
+}

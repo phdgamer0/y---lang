@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let x : bigint = 5
+    x = x ** 40
+    println(x, x % 1000, typeof(x))
+    println(x * x // x == x)
+}

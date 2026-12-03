@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+    let nums : list[int] = [4, 9, 2, 7, 5]
+    let total : int = 0
+    let largest : int = nums[0]
+    let evens : list[int] = []
+    for n in nums do: {
+        total += n
+        if n > largest: largest = n
+        if n % 2 === 0: evens.append(n)
+    }
+    println("total", total, "largest", largest, "evens", evens)
+    let words : list[str] = ["tea", "coffee", "milk"]
+    let lengths : list[int] = []
+    for w in words do: lengths.append(length(w))
+    println(lengths)
+}

@@ -1,0 +1,16 @@
+#mode=strict
+define function check(n: int) -> int: {
+   if n < 0: {
+      throw ValueError, "negative"
+      println("unreachable")
+   }
+   return n
+}
+define function soft() -> None: {
+   throw Warning, "careful"
+   println("this still runs")
+}
+define function main() -> None: {
+   println(check(1))
+   soft()
+}

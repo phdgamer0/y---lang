@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = @a + 1
+   println(b)
+   println(-@a)
+   let e : bool = @a === 1
+   let c : bool = @a < 2
+   println(e, c)
+}

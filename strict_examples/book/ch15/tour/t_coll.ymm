@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+    let v := <1, 2, 3>
+    let l : list[int] = [10, 20, 30]
+    l[1] = 99
+    let t : int = l[0]
+    let d : dict[str, int] = {"a": 1}
+    d["b"] = 2
+    println(v, l, t, d, l[1:3], "abc"[0])
+    let s : set[int] = {x * 2 for x in [1, 2]}
+    let m : dict[int, int] = {k: k + 1 for k in [1, 2]}
+    println(s, m)
+}

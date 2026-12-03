@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let n : int = 4
+    if n === 1: println("one")
+    else if n === 4: println("four")
+    else: println("other")
+}

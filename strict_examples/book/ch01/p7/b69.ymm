@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+ let d : dict[str, int] = {"a": 1}
+ delete d["a"]
+ println(d, length(d)) }

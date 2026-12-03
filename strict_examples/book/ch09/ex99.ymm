@@ -1,0 +1,19 @@
+#mode=strict
+define class Counted: {
+   #public:
+      let count : int = 0
+      define function __construct__() -> object: { obj.count += 1 }
+      define function kind() -> str: { return obj.__class_name__ }
+   #protected:
+   #private:
+}
+define class Kid: inherits Counted: { #public: #protected: #private: }
+define class Kid2: inherits Counted: { #public: #protected: #private: }
+define function main() -> None: {
+   let a : Counted = Counted()
+   let b : Kid = Kid()
+   let _c : Kid = Kid()
+   let d : Kid2 = Kid2()
+   println(a.kind(), b.kind(), d.kind())
+   println(Counted.count, Kid.count, Kid2.count)
+}

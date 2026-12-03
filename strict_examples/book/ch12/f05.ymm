@@ -1,0 +1,23 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED : int = 0
+      let GREEN : int = 0
+   #private:
+   #protected:
+}
+define class Tool: {
+   #public:
+      let COUNT : int = 0
+      define function __construct__() -> object: {
+         obj.COUNT += 1
+      }
+      define function who() -> int: { return self.COUNT }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   println(Color.RED, Color.names())
+   let t : Tool = Tool()
+   println(t.who(), Tool.COUNT)
+}

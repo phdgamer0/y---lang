@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "abc"
+   let t : str = s
+   t[0] = "x"
+   println(s, t)
+
+   let u : str = s
+   u.upper()
+   println(s, u)
+}

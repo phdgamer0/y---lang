@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let b : bigint = 2**70
+   let c : bigint = b
+   c += 1
+   println(b, c)
+}

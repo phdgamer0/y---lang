@@ -1,0 +1,27 @@
+#mode=strict
+define class Item: {
+   #public:
+      define function __construct__(name: str, price: int) -> object: { let self.name : str = name  let self.price : int = price }
+   #protected:
+   #private:
+}
+define function cheapest(items: list[Item]) -> Item: {
+   let best : Item = items[0]
+   for it in items do: {
+      if it.price < best.price: { best = it }
+   }
+   return best
+}
+define function main() -> None: {
+   let items : list[Item] = [Item("pen", 3), Item("book", 12), Item("cup", 5)]
+   for it in items do: { it.price += 1 }
+   for it in items do: { println(it.name, it.price) }
+   println(cheapest(items).name)
+   let by_name : dict[str, Item] = {}
+   for it in items do: { by_name[it.name] = it }
+   by_name["cup"].price = 0
+   println(items[2].price)
+   let total : int = 0
+   for it in items do: { total += it.price }
+   println(total)
+}

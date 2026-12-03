@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+let x: int =1
+let y: int =$x
+y=2
+println(x)
+}

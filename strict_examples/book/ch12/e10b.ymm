@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   if 1 < 2: {
+      println("x")
+   }
+   else: { println("y") }
+}

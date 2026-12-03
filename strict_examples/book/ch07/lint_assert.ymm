@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+    assert true
+    println("ok")
+}

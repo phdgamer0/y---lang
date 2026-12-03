@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+    for let n := 1 if n <= 15 then n++ do: {
+        if n % 15 === 0: println("FizzBuzz")
+        elif n % 3 === 0: println("Fizz")
+        elif n % 5 === 0: println("Buzz")
+        else: println(n)
+    }
+}

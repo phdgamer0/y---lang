@@ -1,0 +1,5 @@
+#mode=strict
+define function main(args: list[int]) -> None: {
+   println(args, length(args))
+   for a in args do: { println("arg:", a) }
+}

@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let a : int = 0
+    let b : int = 0
+    for a = 1, b = 2 if a < 3 then a++ do: println(a, b)
+    println("after the loop a is", a)
+}

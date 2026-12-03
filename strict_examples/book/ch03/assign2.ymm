@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "ab"
+   s += "cd"
+   s *= 2
+   println(s)
+   let xs : list[int] = [1]
+   xs += [2, 3]
+   xs *= 2
+   println(xs)
+   let f : float = 1.5
+   f += 1
+   f *= 2
+   println(f)
+}

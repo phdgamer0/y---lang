@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+    for i in range(3) do: {
+        let j : int = 0
+        while j < 3 do: {
+            if j === 1: break
+            println(i, j)
+            j += 1
+        }
+    }
+}

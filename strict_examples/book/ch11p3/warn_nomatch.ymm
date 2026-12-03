@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> None: {
+   try: {
+      throw DeprecationWarning, "no clause wants me"
+      println("the try block went on")
+   } catch ValueError do: {
+      println("not here")
+   } finally do: {
+      println("finally")
+   }
+   println("end")
+}

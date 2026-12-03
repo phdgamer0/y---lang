@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l := [3,1,2]  for @v in l do: { if v == 1: l.sort() println(v) } }

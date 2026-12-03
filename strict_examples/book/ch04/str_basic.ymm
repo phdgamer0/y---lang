@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let a : str = "double quotes"
+   let b : str = 'single quotes'
+   let c : str = "it's fine"
+   println(a, b, c)
+   let name : str = "y--"
+   println("Hello, " + name + "!")
+   println(name * 3)
+   println(length(name), length(""), name[0], name[2], name[-1])
+   println("abc" === "abc", "abc" < "abd", "Z" < "a", "10" < "9")
+   println(typeof(name), typeof(name[0]))
+   println(f"{name} has {length(name)} characters")
+}

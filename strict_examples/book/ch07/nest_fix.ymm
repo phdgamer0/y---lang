@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+    for i in [0, 1, 2] do: {
+        let j : int = 0
+        let row : list[int] = [0, 1, 2]
+        while j < length(row) do: {
+            if row[j] === 2: break
+            if i === 1: {
+                j += 1
+                continue
+            }
+            println(i, row[j])
+            j += 1
+        }
+    }
+}

@@ -1,0 +1,11 @@
+#mode=strict
+define function grade(score: int) -> str: {
+    if score >= 90: return "A"
+    elif score >= 80: return "B"
+    elif score >= 70: return "C"
+    elif score >= 60: return "D"
+    else: return "F"
+}
+define function main() -> None: {
+    for s in [95, 85, 72, 60, 12] do: println(s, grade(s))
+}

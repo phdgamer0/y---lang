@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+   let v1 := <1, 2>
+   let v2 := v1
+   v2[0] = 50
+   println(v1, v2)
+   let v3 := $v1
+   v3[0] = 7
+   println(v1, v3)
+   let t : tuple[list[int], int] = ([1], 2)
+   let t2 : tuple[list[int], int] = $t
+   println(t, t2)
+   let a : list[int] = [1]
+   let tt : tuple[list[int], int] = (a, 2)
+   a.append(2)
+   println(tt)
+   let tc : tuple[list[int], int] = $tt
+   a.append(3)
+   println(tt, tc)
+   let tp : tuple[list[int], int] = tt
+   println(tt === tp, tt == tp)
+}

@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+for x in 5...1 do: println(x)
+println("done")
+}

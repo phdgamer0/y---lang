@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let d : dict[str, int | list[int]] = {"a": 1, "b": [1, 2]}
+    for k, v in d do: { println(k, v) }
+    println([k + v for k, v in {1: 2, 3: 4}])
+    println(f"{3.14159:{8}.{2}}|")
+}

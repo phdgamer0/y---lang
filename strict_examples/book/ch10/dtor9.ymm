@@ -1,0 +1,24 @@
+#mode=strict
+define class Res: {
+   #public:
+      define function __construct__(name: str) -> object: { let self.name : str = name }
+      define function __destruct__() -> None: { println("close", self.name) }
+   #private:
+   #protected:
+}
+define function risky() -> None: {
+   let _r : Res = Res("risky")
+   throw ValueError, "failed"
+}
+define function main() -> None: {
+   try: { risky() } catch ValueError as e do: { println("caught", e.message) }
+   println("after")
+   let _o : Res = Res("outer")
+   let _l : list[Res] = [Res("a"), Res("b")]
+   _l.clear()
+   println("cleared")
+   let _t : Res = Res("t")
+   let _u : Res = Res("t2")
+   _t = _u
+   println("replaced")
+}

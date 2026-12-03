@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let s : str = "abc"  let r := @s[0]  println(r) }
