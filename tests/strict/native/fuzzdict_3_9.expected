@@ -1,0 +1,17 @@
+warning[W0001 unused-variable]: 'acc' is never read
+  --> fuzzdict_3_9.Y:17:8
+   |
+17 |    let acc := 0
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_acc`
+17 ~    let _acc := 0
+
+warning: fuzzdict_3_9.Y (1 warning)
+false true
+KeyError: Cannot delete key 667285892934: it is not in the dictionary
+{"d159" : "", "ba43" : "q"}
+{:}
+{565657 : 10000000000.0, 584322538768 : 1.5, 23 : 0.0, 16 : 0.0, 9 : 0.0, 2 : 0.0, -5 : 0.0}
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,25 @@
+0
+0
+KeyError: Cannot delete key key: it is not in the dictionary
+3
+None 
+2 {"a55" : "x y"}
+{"b" : "q", "a55" : "x y"}
+{"" : "", " " : "a"} None
+2 {"b" : "q", "a55" : "x y"}
+{"b" : "q", "a55" : "x y"}
+{"ba" : "q", "b" : "x y"} q
+KeyError: Key not found: world 37 21
+["b", "a55"] ["q", "x y"]
+{3 : "", 9 : "", 12 : "q"} {9 : "", 12 : "q"} 1
+{7 : "x y", 12 : "q", 9 : ""}
+KeyError: Key not found:  
+3 {"world" : "", "b" : "q", "a55" : "x y"}
+{"world" : "", "b" : "q", "a55" : "x y"}
+{"hello" : "a", "zz" : "a"} None
+[-2, 9, 12] ["x y", "a", "x y"]
+{"" : "x y", "world" : "", "b" : "q", "a55" : "x y"} 4
+{"" : "x y", "world" : "", "b" : "q", "a55" : "x y"}
+{-2 : "x y", 9 : "a", 12 : "x y"}
+Program finished successfully in X seconds with code 0
+rc=0

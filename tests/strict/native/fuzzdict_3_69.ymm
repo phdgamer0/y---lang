@@ -1,0 +1,38 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[0] = true
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[0] = true
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let acc := 0
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for i in 0..39 do: { d0[i * 8 - 22] = false }
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   let c1 := d0
+   c1[5] = false
+   println(c1, d0, length(c1) - length(d0))
+   let s1 := $d0
+   s1[4] = true
+   println(s1)
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   let c2 := d0
+   c2[6] = true
+   println(c2, d0, length(c2) - length(d0))
+   let s2 := $d0
+   s2[12] = false
+   println(s2)
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   try: { delete d0[8] } catch KeyError as e do: { println(e) }
+   d0[1] = false
+   println(d0)
+}

@@ -1,0 +1,35 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[str, float, bool]: {
+   return ("héllo", -0.0, false)
+}
+define function id0(t: tuple[str, float, bool]) -> tuple[str, float, bool]: {
+   return t
+}
+define function mk1() -> tuple[bool]: {
+   return (false,)
+}
+define function id1(t: tuple[bool]) -> tuple[bool]: {
+   return t
+}
+define function main() -> None: {
+   println((true,) > (false,), (true,) > (false,))
+   let a1: tuple[str, float, bool] = ("q\"z", -2.25, false)
+   println(a1[2])
+   let b2: tuple[str, float, bool] = mk0()
+   println(b2 === ("a", 1.5, true), b2 !== ("x y", 0.0, false), b2 == ("héllo", 3.0, false), b2 != ("q\"z", -0.0, true), b2 === id0(b2))
+   let u3_0, u3_1, u3_2 = mk0()
+   println(u3_0, u3_1, u3_2)
+   println((true,) > (false,), (true,) < (false,))
+   println((false,) >= (true,), (false,) < (true,))
+   let s6: set[int] = {25}
+   println(s6, length(s6), 12345 is in s6, 12345 is not in s6, $s6)
+   let t6 := s6
+   println(t6, typeof(t6))
+   println((false,) < (true,), (false,) < (true,))
+   let a8: tuple[str, float, bool] = ("x y", 0.1, true)
+   println(a8, typeof(a8))
+   println(string(("x y", 0.0, true)), f"{("", 0.0, false)}")
+   let a11: tuple[str, float, bool] = ("x y", 1.5, true)
+   println(a11[2])
+}

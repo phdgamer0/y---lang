@@ -1,0 +1,13 @@
+{"ab93" : true, "b" : true} 2
+KeyError: Cannot delete key x187: it is not in the dictionary
+KeyError: Key not found: key 21 21
+ab93 true
+b false
+0
+KeyError: Cannot delete key e80: it is not in the dictionary
+None false
+{"x2" : false, "d" : false, "ab93" : true, "b" : false} {"d" : false, "ab93" : true, "b" : false} 1
+{"b" : false, "ba" : true, "ab93" : true, "d" : false}
+{"d" : false, "ab93" : true, "b" : false}
+Program finished successfully in X seconds with code 0
+rc=0

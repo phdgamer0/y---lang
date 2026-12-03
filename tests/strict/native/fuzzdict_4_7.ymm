@@ -1,0 +1,29 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, float]) -> int: {
+   d["d"] = 0.0
+   return length(d)
+}
+define function byref(@d: dict[str, float]) -> None: {
+   d["d"] = 0.0
+}
+define function find(d: dict[str, float], k: str) -> float | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, float] = {}
+   let acc := 0
+   try: { d0["x1"] = 0.0 } catch Error as e do: { println(e) }
+   d0["c67"] = 1e10
+   d0["zz105"] = 1e10
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   d0["d0"] = 3.0
+   println(d0.keys(), d0.values())
+   try: { d0[""] = 1.5 } catch Error as e do: { println(e) }
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m8: dict[str, float] = {"c": -2.25, "world": -2.25}
+   println(m8, find(d0, ""))
+   println(d0)
+}

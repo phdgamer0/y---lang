@@ -1,0 +1,39 @@
+warning[W0029 duplicate-key]: element "x y" appears twice in this literal
+  --> fuzztup_2_25.Y:30:42
+   |
+30 |    let s13: set[str] = {"héllo", "x y", "x y", "a", "a", "x y"}
+   |                                          ^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "a" appears twice in this literal
+  --> fuzztup_2_25.Y:30:54
+   |
+30 |    let s13: set[str] = {"héllo", "x y", "x y", "a", "a", "x y"}
+   |                                                      ^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "x y" appears twice in this literal
+  --> fuzztup_2_25.Y:30:59
+   |
+30 |    let s13: set[str] = {"héllo", "x y", "x y", "a", "a", "x y"}
+   |                                                           ^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning: fuzztup_2_25.Y (3 warnings)
+true
+false
+(10000000000.0, 1, 10000000000.0, false)
+(0.1, 100, 10000000000.0, true) (0.0, 7, 0.0, true)
+(-2.25, -1, 10000000000.0, true) tuple
+t
+false false
+false false
+t
+true false
+t
+(1.5, 1099511627776, 1.5, false)
+(1.5, 100, 10000000000.0, false) 4
+{"héllo", "a", "x y"} 3 true false {"x y", "a", "héllo"}
+{"héllo", "a", "x y"} set
+Program finished successfully in X seconds with code 0
+rc=0

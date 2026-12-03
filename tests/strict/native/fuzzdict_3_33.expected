@@ -1,0 +1,17 @@
+KeyError: Cannot delete key 9: it is not in the dictionary
+KeyError: Cannot delete key 0: it is not in the dictionary
+{1858056633 : "a"} {:} 1
+{1025204232542 : "q"}
+[] []
+1 {:}
+{7 : 3.0}
+{4 : 10000000000.0, 10 : 10000000000.0} None
+KeyError: Cannot delete key 537510: it is not in the dictionary
+7 3.0
+0
+has 1
+{7 : 3.0} 1
+{7 : 3.0}
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

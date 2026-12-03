@@ -1,0 +1,50 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["b"] = "x y"
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["b"] = "x y"
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[str, str] = {}
+   let d2: dict[str, float] = {}
+   let acc := 0
+   println(d0.get(""), d0.get("", ""))
+   println(d2.keys(), d2.values())
+   println(d0.keys(), d0.values())
+   d0[" "] = "x y"
+   d0.clear()
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m5: dict[str, str] = {"zz": "", "d": "a"}
+   println(m5, find(d0, ""))
+   let c1 := d2
+   c1["key43"] = -2.25
+   println(c1, d2, length(c1) - length(d2))
+   let s1 := $d2
+   s1["ab42"] = 1.5
+   println(s1)
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   println("e" is in d0, "e" is not in d0)
+   d1["key167"] = "q"
+   d1["x1"] = ""
+   d0["e"] = "q"
+   println(d2.keys(), d2.values())
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for k, v in d2 do: { println(k, v) }
+   println(acc)
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   try: { delete d1["x192"] } catch KeyError as e do: { println(e) }
+   println(d0)
+   println(d1)
+   println(d2)
+}

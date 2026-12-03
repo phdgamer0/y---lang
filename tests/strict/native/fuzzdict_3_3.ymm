@@ -1,0 +1,52 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, int]) -> int: {
+   d["key"] = 1
+   return length(d)
+}
+define function byref(@d: dict[str, int]) -> None: {
+   d["key"] = 1
+}
+define function find(d: dict[str, int], k: str) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, int] = {}
+   let d1: dict[int, str] = {}
+   let d2: dict[int, str] = {}
+   let acc := 0
+   let c1 := d1
+   c1[583703] = "a"
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1[690802] = "x y"
+   println(s1)
+   try: { delete d0["ba"] } catch KeyError as e do: { println(e) }
+   d0["ba61"] = 7
+   for i in 0..8 do: { d0["k" + string(i * 1)] = 7 }
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   for i in 0..11 do: { d0["k" + string(i * 1)] = -1 }
+   try: { d0["zz"] += 1 } catch Error as e do: { println(e) }
+   println(d2.keys(), d2.values())
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   let c2 := d0
+   c2["b8"] = 1
+   println(c2, d0, length(c2) - length(d0))
+   let s2 := $d0
+   s2["world90"] = 7
+   println(s2)
+   for i in 0..48 do: { d0["k" + string(i * 7)] = 0 }
+   println(d1.keys(), d1.values())
+   for k, v in d2 do: { println(k, v) }
+   println(acc)
+   try: { println(d0["ab22"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for i in 0..9 do: { d0["k" + string(i * 3)] = -1099511627776 }
+   d0["a"] = -1
+   d2[1] = ""
+   println(d1.get(12), d1.get(12, "a"))
+   println(d0)
+   println(d1)
+   println(d2)
+}

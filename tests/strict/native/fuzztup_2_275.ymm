@@ -1,0 +1,45 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[str, int, float]: {
+   return ("héllo", -1099511627776, 0.0)
+}
+define function id0(t: tuple[str, int, float]) -> tuple[str, int, float]: {
+   return t
+}
+define function main() -> None: {
+   if mk0(): { println("t") } else: { println("f") }
+   println(id0(("q\"z", 4611686018427387904, -0.0)), length(mk0()))
+   let s2: set[str] = {"a", "q\"z", "héllo", "héllo", "a", "x y", "a", "héllo", "", "", "a", "héllo", "a", "a", "", "héllo", "q\"z", "", "q\"z", "x y", ""}
+   println(s2, length(s2), "a" is in s2, "a" is not in s2, $s2)
+   let t2 := s2
+   println(t2, typeof(t2))
+   let a3: tuple[str, int, float] = ("héllo", 0, -0.0)
+   println(a3[1])
+   println(("a", 1099511627776, 0.0) <= ("a", 7, 1e10), ("a", 1099511627776, 0.0) > ("a", 7, 1e10))
+   if mk0(): { println("t") } else: { println("f") }
+   let a6: tuple[str, int, float] = ("x y", 4611686018427387904, -2.25)
+   println(a6[0])
+   let c7 := mk0()
+   c7 = ("héllo", 4611686018427387904, -2.25)
+   println(c7)
+   println(string(("héllo", 5, 1.5)), f"{("", 4611686018427387904, 1e10)}")
+   if mk0(): { println("t") } else: { println("f") }
+   let u10_0, u10_1, u10_2 = mk0()
+   println(u10_0, u10_1, u10_2)
+   println(string(("x y", 5, 0.0)), f"{("", 1099511627776, 0.0)}")
+   let u12_0, u12_1, u12_2 = mk0()
+   println(u12_0, u12_1, u12_2)
+   let s13: set[int] = {69214, -627161575576, 82413, 11, -780218340085, 39081}
+   println(s13, length(s13), 12345 is in s13, 12345 is not in s13, $s13)
+   let t13 := s13
+   println(t13, typeof(t13))
+   println(id0(("a", 5, 0.1)), length(mk0()))
+   let a15: tuple[str, int, float] = ("héllo", 7, 0.0)
+   println(a15[-1])
+   let a16: tuple[str, int, float] = ("q\"z", 0, 0.0)
+   println(a16[2])
+   let s17: set[str] = {"a", "x y", "héllo", "x y", "q\"z"}
+   println(s17, length(s17), "a" is in s17, "a" is not in s17, $s17)
+   let t17 := s17
+   println(t17, typeof(t17))
+}

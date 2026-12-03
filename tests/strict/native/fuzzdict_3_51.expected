@@ -1,0 +1,9 @@
+false true
+KeyError: Cannot delete key 9: it is not in the dictionary
+2 false
+0
+{2 : false}
+{8 : 3.0, 2 : -2.25}
+{3 : 10000000000.0}
+Program finished successfully in X seconds with code 0
+rc=0

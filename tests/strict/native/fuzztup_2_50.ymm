@@ -1,0 +1,36 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[str]: {
+   return ("",)
+}
+define function id0(t: tuple[str]) -> tuple[str]: {
+   return t
+}
+define function mk1() -> tuple[float]: {
+   return (-0.0,)
+}
+define function id1(t: tuple[float]) -> tuple[float]: {
+   return t
+}
+define function mk2() -> tuple[bool]: {
+   return (false,)
+}
+define function id2(t: tuple[bool]) -> tuple[bool]: {
+   return t
+}
+define function main() -> None: {
+   let b0: tuple[bool] = mk2()
+   println(b0 === (true,), b0 !== (true,), b0 == (false,), b0 != (true,), b0 === id2(b0))
+   if mk2(): { println("t") } else: { println("f") }
+   println(id0(("",)), length(mk0()))
+   if mk0(): { println("t") } else: { println("f") }
+   println(string((-0.0,)), f"{(3.0,)}")
+   println(id1((0.1,)), length(mk1()))
+   let c6 := mk0()
+   c6 = ("héllo",)
+   println(c6)
+   let a7: tuple[bool] = (true,)
+   println(a7[0])
+   println(("q\"z",) >= ("a",), ("q\"z",) < ("a",))
+   println(id1((-0.0,)), length(mk1()))
+}

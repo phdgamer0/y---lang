@@ -1,0 +1,38 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, int]) -> int: {
+   d["ab"] = 1099511627776
+   return length(d)
+}
+define function byref(@d: dict[str, int]) -> None: {
+   d["ab"] = 1099511627776
+}
+define function find(d: dict[str, int], k: str) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, int] = {}
+   let d1: dict[int, bool] = {}
+   let d2: dict[str, int] = {}
+   let acc := 0
+   for i in 0..26 do: { d0["k" + string(i * 7)] = 4611686018427387904 }
+   try: { delete d0[" 186"] } catch KeyError as e do: { println(e) }
+   d0["b"] = -1099511627776
+   try: { delete d2["a"] } catch KeyError as e do: { println(e) }
+   println(d1.keys(), d1.values())
+   try: { println(d0["x166"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   try: { d1[8] = true } catch Error as e do: { println(e) }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   d1.clear()
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m11: dict[str, int] = {"d": 1, "x2": 1}
+   println(m11, find(d0, "a"))
+   println(d0)
+   println(d1)
+   println(d2)
+}

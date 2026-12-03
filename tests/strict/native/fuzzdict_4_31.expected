@@ -1,0 +1,25 @@
+warning[W0029 duplicate-key]: key "ba" appears twice in this literal
+  --> fuzzdict_4_31.Y:34:41
+   |
+34 |    let m9: dict[str, str] = {"ba": "q", "ba": "x y"}
+   |                                         ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzdict_4_31.Y (1 warning)
+None 7
+0
+{"d31" : "a"} {:} 1
+{"ba39" : "q"}
+KeyError: Key not found: x1
+false true
+{:} 0
+1 {:}
+{"x1" : "a"}
+{"ba" : "x y"} None
+[] []
+false true
+{"x2" : "x y", "x1" : "a"}
+{"hello" : "a"}
+{"k54" : 0, "k60" : 0, "k51" : 0, "k48" : 0, "k42" : 0, "k45" : 0, "k39" : 0, "k0" : 0, "k3" : 0, "k15" : 0, "k30" : 0, "k6" : 0, "k9" : 0, "k27" : 0, "k12" : 0, "k18" : 0, "k21" : 0, "k57" : 0, "k24" : 0, "k33" : 0, "k36" : 0}
+Program finished successfully in X seconds with code 0
+rc=0

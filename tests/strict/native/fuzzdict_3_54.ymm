@@ -1,0 +1,42 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, float]) -> int: {
+   d[0] = 1.5
+   return length(d)
+}
+define function byref(@d: dict[int, float]) -> None: {
+   d[0] = 1.5
+}
+define function find(d: dict[int, float], k: int) -> float | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, float] = {}
+   let acc := 0
+   d0[7] = 1e10
+   try: { d0[10] = -2.25 } catch Error as e do: { println(e) }
+   for i in 0..25 do: { d0[i * 12345 - 12] = 1.5 }
+   d0[4] = 1.5
+   println(d0.keys(), d0.values())
+   try: { delete d0[2] } catch KeyError as e do: { println(e) }
+   d0[7] = -2.25
+   d0[16] = 0.0
+   println(d0.keys(), d0.values())
+   println(d0, length(d0))
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m12: dict[int, float] = {7: 1.5, 9: 1e10}
+   println(m12, find(d0, 8))
+   d0[-1068675428707] = 1e10
+   println(d0, length(d0))
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   try: { delete d0[1] } catch KeyError as e do: { println(e) }
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   println(d0.keys(), d0.values())
+   println(d0, length(d0))
+   try: { println(d0[11]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   try: { println(d0[144557]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0)
+}

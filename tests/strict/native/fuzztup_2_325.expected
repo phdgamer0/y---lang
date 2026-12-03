@@ -1,0 +1,7 @@
+(true, false, false)
+false true true false true
+(-1, 0.0, "x y") tuple
+true false
+q"z
+Program finished successfully in X seconds with code 0
+rc=0

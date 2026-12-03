@@ -1,0 +1,33 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, bool]) -> int: {
+   d["c"] = true
+   return length(d)
+}
+define function byref(@d: dict[str, bool]) -> None: {
+   d["c"] = true
+}
+define function find(d: dict[str, bool], k: str) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, bool] = {}
+   let acc := 0
+   println("hello" is in d0, "hello" is not in d0)
+   println(d0.get("world171"), d0.get("world171", true))
+   println(d0.get("world"), d0.get("world", false))
+   println("ab" is in d0, "ab" is not in d0)
+   try: { println(d0["key42"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0.keys(), d0.values())
+   println(d0.keys(), d0.values())
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   for i in 0..10 do: { d0["k" + string(i * 3)] = true }
+   try: { println(d0["e136"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   d0["ba177"] = false
+   d0["ba120"] = true
+   println(d0)
+}

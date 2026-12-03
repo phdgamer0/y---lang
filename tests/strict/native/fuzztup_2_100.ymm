@@ -1,0 +1,32 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[bool, str, float]: {
+   return (true, "x y", -2.25)
+}
+define function id0(t: tuple[bool, str, float]) -> tuple[bool, str, float]: {
+   return t
+}
+define function main() -> None: {
+   let a0: tuple[bool, str, float] = (false, "x y", 1e10)
+   println(a0[0])
+   println(string((true, "", 0.1)), f"{(false, "héllo", 1.5)}")
+   let u2_0, u2_1, u2_2 = mk0()
+   println(u2_0, u2_1, u2_2)
+   let c3 := mk0()
+   c3 = (true, "", 0.1)
+   println(c3)
+   if mk0(): { println("t") } else: { println("f") }
+   let b5: tuple[bool, str, float] = mk0()
+   println(b5 === (false, "q\"z", 3.0), b5 !== (false, "x y", -2.25), b5 == (true, "héllo", 3.0), b5 != (true, "a", -0.0), b5 === id0(b5))
+   println(id0((false, "a", 0.1)), length(mk0()))
+   println(id0((false, "a", 0.1)), length(mk0()))
+   if mk0(): { println("t") } else: { println("f") }
+   let s9: set[int] = {29872, 48205, 36718, 28, -10613976931, 753605470694}
+   println(s9, length(s9), 29872 is in s9, 29872 is not in s9, $s9)
+   let t9 := s9
+   println(t9, typeof(t9))
+   let s10: set[int] = {161526286634, 7717, 1068738991858, 30, 63163, 0, 52458, 58813, 61585, 24, -895966561753, 91055, 26, 56476, -5, 78068, 95631, 402104310639, 32679, -781191537739, 85905, -5, 7014}
+   println(s10, length(s10), 12345 is in s10, 12345 is not in s10, $s10)
+   let t10 := s10
+   println(t10, typeof(t10))
+}

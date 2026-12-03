@@ -1,0 +1,34 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, int]) -> int: {
+   d[4] = 100
+   return length(d)
+}
+define function byref(@d: dict[int, int]) -> None: {
+   d[4] = 100
+}
+define function find(d: dict[int, int], k: int) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, int] = {}
+   let acc := 0
+   try: { println(d0[543289]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   try: { d0[0] += -3 } catch Error as e do: { println(e) }
+   println(d0.keys(), d0.values())
+   println(3 is in d0, 3 is not in d0)
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   let c1 := d0
+   c1[358556015120] = 1099511627776
+   println(c1, d0, length(c1) - length(d0))
+   let s1 := $d0
+   s1[8] = 7
+   println(s1)
+   d0[-992943041363] = -1099511627776
+   println(d0.get(7), d0.get(7, 100))
+   for i in 0..35 do: { d0[i * 1000 - 15] = 100 }
+   try: { delete d0[11] } catch KeyError as e do: { println(e) }
+   println(d0)
+}

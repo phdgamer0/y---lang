@@ -1,0 +1,44 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["hello"] = "a"
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["hello"] = "a"
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[str, str] = {}
+   let acc := 0
+   println(d1.get("ab147"), d1.get("ab147", ""))
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   println(d1, length(d1))
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m3: dict[str, str] = {"a": "q", "c": "x y"}
+   println(m3, find(d0, "ba93"))
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   if d1: { println("has", length(d1)) } else: { println("empty") }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   println(d1.keys(), d1.values())
+   println("ba186" is in d0, "ba186" is not in d0)
+   d0["b68"] = "x y"
+   println(d0.get("a181"), d0.get("a181", ""))
+   let c1 := d1
+   c1["c"] = ""
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1["a"] = "a"
+   println(s1)
+   d0["key44"] = "a"
+   println(d0)
+   println(d1)
+}

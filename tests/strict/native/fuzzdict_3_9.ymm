@@ -1,0 +1,28 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["ab"] = "a"
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["ab"] = "a"
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[int, bool] = {}
+   let d2: dict[int, float] = {}
+   let acc := 0
+   for i in 0..5 do: { d2[i * 7 - 5] = 0.0 }
+   d2[584322538768] = 1.5
+   d2[565657] = 1e10
+   d0["ba43"] = "q"
+   d0["d159"] = ""
+   println("" is in d0, "" is not in d0)
+   try: { delete d2[667285892934] } catch KeyError as e do: { println(e) }
+   println(d0)
+   println(d1)
+   println(d2)
+}

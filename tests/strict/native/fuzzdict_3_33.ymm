@@ -1,0 +1,38 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, float]) -> int: {
+   d[7] = 3.0
+   return length(d)
+}
+define function byref(@d: dict[int, float]) -> None: {
+   d[7] = 3.0
+}
+define function find(d: dict[int, float], k: int) -> float | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, float] = {}
+   let d1: dict[int, str] = {}
+   let acc := 0
+   try: { delete d0[9] } catch KeyError as e do: { println(e) }
+   try: { delete d0[0] } catch KeyError as e do: { println(e) }
+   let c1 := d1
+   c1[1858056633] = "a"
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1[1025204232542] = "q"
+   println(s1)
+   println(d0.keys(), d0.values())
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m4: dict[int, float] = {4: 1e10, 10: 1e10}
+   println(m4, find(d0, 97))
+   try: { delete d0[537510] } catch KeyError as e do: { println(e) }
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   println(d0, length(d0))
+   println(d0)
+   println(d1)
+}

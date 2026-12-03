@@ -1,0 +1,14 @@
+false true
+None true
+None false
+false true
+KeyError: Key not found: key42 20 21
+[] []
+[] []
+empty
+0
+0
+KeyError: Key not found: e136 29 21
+{"ba177" : false, "k24" : true, "k21" : true, "k18" : true, "k12" : true, "ba120" : true, "k27" : true, "k9" : true, "k6" : true, "k15" : true, "k3" : true, "k0" : true}
+Program finished successfully in X seconds with code 0
+rc=0

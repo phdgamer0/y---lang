@@ -1,0 +1,18 @@
+empty
+0
+1 {:}
+{"Key" : 1099511627776}
+{"hello" : -1, "" : -1} None
+{:} 0
+empty
+{"b" : true} {:} 1
+{"ba" : true}
+KeyError: Cannot delete key b45: it is not in the dictionary
+KeyError: Key not found: a
+2 {"b" : 0, "Key" : 1099511627776}
+{"b" : 0, "Key" : 1099511627776}
+{"key" : -1099511627776, "x2" : -1099511627776} None
+{"b" : 0, "Key" : 1099511627776}
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

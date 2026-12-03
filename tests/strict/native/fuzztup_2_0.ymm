@@ -1,0 +1,31 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[str, int, bool]: {
+   return ("", 1, true)
+}
+define function id0(t: tuple[str, int, bool]) -> tuple[str, int, bool]: {
+   return t
+}
+define function mk1() -> tuple[tuple[bool, float]]: {
+   return ((true, 3.0),)
+}
+define function id1(t: tuple[tuple[bool, float]]) -> tuple[tuple[bool, float]]: {
+   return t
+}
+define function main() -> None: {
+   let b0: tuple[tuple[bool, float]] = mk1()
+   println(b0 === ((false, 0.0),), b0 !== ((false, 1.5),), b0 == ((true, -0.0),), b0 != ((true, 0.0),), b0 === id1(b0))
+   println(id1(((false, 3.0),)), length(mk1()))
+   if mk1(): { println("t") } else: { println("f") }
+   if mk0(): { println("t") } else: { println("f") }
+   let b4: tuple[tuple[bool, float]] = mk1()
+   println(b4 === ((false, -2.25),), b4 !== ((true, 1e10),), b4 == ((false, -2.25),), b4 != ((false, -2.25),), b4 === id1(b4))
+   let a5: tuple[tuple[bool, float]] = ((true, -2.25),)
+   println(a5[0])
+   if mk0(): { println("t") } else: { println("f") }
+   let c7 := mk0()
+   c7 = ("", 7, false)
+   println(c7)
+   let a8: tuple[tuple[bool, float]] = ((false, -2.25),)
+   println(a8[0])
+}

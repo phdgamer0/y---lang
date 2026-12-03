@@ -1,0 +1,43 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["x1"] = "a"
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["x1"] = "a"
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[str, str] = {}
+   let d2: dict[str, int] = {}
+   let acc := 0
+   println(d2.get("Key163"), d2.get("Key163", 7))
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   for i in 0..21 do: { d2["k" + string(i * 3)] = 0 }
+   let c1 := d1
+   c1["d31"] = "a"
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1["ba39"] = "q"
+   println(s1)
+   try: { d1["x1"] += "z" } catch Error as e do: { println(e) }
+   println("b" is in d0, "b" is not in d0)
+   println(d1, length(d1))
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m9: dict[str, str] = {"ba": "q", "ba": "x y"}
+   println(m9, find(d0, " 186"))
+   println(d1.keys(), d1.values())
+   println("key" is in d1, "key" is not in d1)
+   d1["hello"] = "a"
+   d0["x2"] = "x y"
+   println(d0)
+   println(d1)
+   println(d2)
+}

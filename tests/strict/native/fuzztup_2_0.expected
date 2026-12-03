@@ -1,0 +1,11 @@
+false true true false true
+((false, 3.0),) 1
+t
+t
+false true true false true
+(true, -2.25)
+t
+("", 7, false)
+(false, -2.25)
+Program finished successfully in X seconds with code 0
+rc=0

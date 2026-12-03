@@ -1,0 +1,37 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, int]) -> int: {
+   d[10] = -1
+   return length(d)
+}
+define function byref(@d: dict[int, int]) -> None: {
+   d[10] = -1
+}
+define function find(d: dict[int, int], k: int) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, int] = {}
+   let d1: dict[int, int] = {}
+   let acc := 0
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   try: { println(d1[5]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0.keys(), d0.values())
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m3: dict[int, int] = {0: 4611686018427387904, 6: 1}
+   println(m3, find(d0, 472591))
+   d0[11] = -1
+   d0[319429] = 1099511627776
+   println(d1.get(2), d1.get(2, 1099511627776))
+   try: { delete d0[17] } catch KeyError as e do: { println(e) }
+   println(d0.keys(), d0.values())
+   try: { d0[11] += 2**20 } catch Error as e do: { println(e) }
+   try: { d0[12] += -3 } catch Error as e do: { println(e) }
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   println(d0)
+   println(d1)
+}

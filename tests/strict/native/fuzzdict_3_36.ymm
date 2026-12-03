@@ -1,0 +1,43 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, int]) -> int: {
+   d[8] = -1099511627776
+   return length(d)
+}
+define function byref(@d: dict[int, int]) -> None: {
+   d[8] = -1099511627776
+}
+define function find(d: dict[int, int], k: int) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, int] = {}
+   let d1: dict[str, str] = {}
+   let acc := 0
+   println(d1.get("key"), d1.get("key", "a"))
+   let c1 := d1
+   c1["zz"] = "a"
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1["hello"] = ""
+   println(s1)
+   d0[1] = 4611686018427387904
+   d0[9] = 0
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m4: dict[int, int] = {10: 4611686018427387904, 7: 100}
+   println(m4, find(d0, 12))
+   for i in 0..6 do: { d1["k" + string(i * 11)] = "x y" }
+   println("x191" is in d1, "x191" is not in d1)
+   try: { delete d1["e142"] } catch KeyError as e do: { println(e) }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   d1[""] = "q"
+   try: { d0[4] += 2**20 } catch Error as e do: { println(e) }
+   for i in 0..10 do: { d0[i * 7 - 36] = -1099511627776 }
+   for i in 0..24 do: { d0[i * 7 - 19] = 1 }
+   d1.clear()
+   println(d0)
+   println(d1)
+}
