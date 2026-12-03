@@ -735,6 +735,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				std::string nbody = transpileExpr(&tmp);
 				if (hadL) top["\x01L"] = sl; else top.erase("\x01L");
 				if (hadR) top["\x01R"] = sr; else top.erase("\x01R");
+				if (lt == "long long" && rt == "long long" && !g_usesPos && (bin->op == TokenType::PLUS || bin->op == TokenType::MINUS || bin->op == TokenType::STAR)) {
+					// native sum / difference / product of two ordered native operands: boxed code (the VM's BigInt, or the typed store's error) only on overflow
+					const char *nm = bin->op == TokenType::PLUS ? "add" : bin->op == TokenType::MINUS ? "sub" : "mul";
+					return "[&]() -> Value { long long _sl = " + transpileExpr(bin->left) + "; long long _sr = " + transpileExpr(bin->right) + "; long long _r; if (__builtin_expect(!__builtin_" + nm + "_overflow(_sl, _sr, &_r), 1)) return Value::Int(_r); return __y_val(" + nbody + "); }()";
+				}
 				return "[&]() -> Value { " + lt + " _sl = " + transpileExpr(bin->left) + "; " + rt + " _sr = " + transpileExpr(bin->right) + "; return __y_val(" + nbody + "); }()";
 			}
 			std::string body = transpileExpr(&tmp);

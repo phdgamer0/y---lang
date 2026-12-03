@@ -3097,6 +3097,11 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 [[noreturn]] inline void __y_int_overflow_n(const char *name) {
     if (name[0] == '^') throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
     throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
+inline long long __y_to_int_n(const Value &v0, const char *n) { // a checked store / return of an ordered int expression: a BigInt result is the store's error
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BIGINT) __y_int_overflow_n(n);
+    return __y_to_int(v0);
+}
 inline long long __y_ckn_add(long long a, long long b, const char *n) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }

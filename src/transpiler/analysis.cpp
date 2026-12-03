@@ -253,6 +253,10 @@ std::string CppTranspiler::emitNativeRaw(Expr *e, bool checked) {
 		if (needsOrder(b)) {
 			std::string t = exprType(e, checked);
 			std::string conv = t == "long long" ? "__y_to_int" : t == "double" ? "__y_to_float" : "__y_to_bool";
+			if (t == "long long" && !g_ckName.empty()) { // a BigInt result is the typed store's / return's error, with its text
+				const std::string nm = g_ckName;
+				return "__y_to_int_n(" + transpileExpr(e) + ", " + cppStr(nm) + ")";
+			}
 			return conv + "(" + transpileExpr(e) + ")";
 		}
 		if (!checked && optCompare(e))
