@@ -529,7 +529,7 @@ static V mk(const Value &x) {
 	return v;
 }
 V V::i(i64 x) { return mk(Value::Int(x)); }
-V V::I_(I x) { return mk(toValue(x)); }
+V V::I_(I x) { V r = mk(toValue(x)); if (x.b) big_free(x.b); return r; } // consumes the box of x
 V V::f(double x) { return mk(Value::Float(x)); }
 V V::b(bool x) { return mk(Value::Bool(x)); }
 V V::s(const std::string &x) { return mk(Value::String(x)); }

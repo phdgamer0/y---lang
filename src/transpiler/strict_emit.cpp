@@ -1470,7 +1470,7 @@ public:
 					if (!fi) unsup("++/-- on an object whose class has no __increment__/__decrement__", inc->line, inc->col);
 					if (!simpleObj(inc->expr)) unsup("++ through a computed object", inc->line, inc->col);
 					Em call = bindCall(*fi, {}, inc->line, inc->col, objRef(inc->expr), fi->cpp, fi->ret);
-					out += I + "(void)(" + call.c + ");\n";
+					out += I + dropOf(call) + ";\n";
 					return;
 				}
 				assign(incToAssign(inc), out, d);
@@ -1478,7 +1478,7 @@ public:
 			}
 			discardExpr = x;
 			Em e = ex(x, true);
-			out += I + "(void)(" + e.c + ");\n";
+			out += I + dropOf(e) + ";\n";
 			return;
 		}
 		case StmtType::DELETE: {
@@ -1793,7 +1793,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!fi) unsup("compound assignment on an object whose class has no " + std::string(nm), a->line, a->col);
 			if (!simpleObj(tg)) unsup("compound assignment through a computed object", a->line, a->col);
 			Em call = bindCall(*fi, {a->value}, a->line, a->col, objRef(tg), fi->cpp, fi->ret);
-			out += I + "(void)(" + call.c + ");\n";
+			out += I + dropOf(call) + ";\n";
 			return;
 		}
 		if (tg->type == ExprType::GET) {
@@ -2078,6 +2078,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
+	// evaluates v and throws the value away; a BigInt box it holds is freed
+	std::string dropOf(const Em &v) { return v.big ? "ys::drop(" + v.c + ")" : "(void)(" + v.c + ")"; }
 	std::string asI(const Em &v) { return v.big ? v.c : "ys::mk(" + v.c + ")"; }
 	std::string asIntLike(const Em &v) { // an int-like operand (int, bool) as ys::I
 		if (v.k == K::B) return "ys::mk((long long)(" + v.c + "))";
@@ -2519,10 +2521,10 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		Expr *parts[3] = {sl->start, sl->end, sl->step};
 		for (int i = 0; i < 3; i++) {
 			std::string t = tmp();
-			if (!parts[i]) { pre += "ys::I " + t + " = ys::mk(0); "; args += "false, " + t + ", "; continue; }
+			if (!parts[i]) { pre += "ys::IT " + t + " = ys::mk(0); "; args += "false, " + t + ", "; continue; }
 			Em v = ex(parts[i]);
 			if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
-			pre += "ys::I " + t + " = " + asI(v) + "; ";
+			pre += "ys::IT " + t + " = " + asI(v) + "; ";
 			args += "true, " + t + ", ";
 		}
 		std::string b = tmp();
@@ -2544,7 +2546,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 			hc = "true";
 		}
 		std::string sa = tmp(), sb = tmp(), sc = tmp();
-		std::string code = "({ ys::I " + sa + " = " + asI(a) + "; ys::I " + sb + " = " + asI(b) + "; ys::I " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
+		std::string code = "({ ys::IT " + sa + " = " + asI(a) + "; ys::IT " + sb + " = " + asI(b) + "; ys::IT " + sc + " = " + st + "; ys::" + std::string(base.k == K::S ? "str_slice" : "list_slice") + "(" + base.c + ", " + sa + ", " + sb + ", " + (r->endInclusive ? "true" : "false") + ", " + sc + ", " + where + "); })";
 		return Em{code, base.k, false, base.ty};
 	}
 	Em base = ex(ix->base);
@@ -2727,7 +2729,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		std::string a = lLate ? lc : tmp(), b2 = rLate ? rc : tmp();
 		return "({ " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
-auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::I" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
+auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::IT" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
 	if (L.k == K::NM || R.k == K::NM) { // `int | float`: the VM's rule for the pair of kinds that meet (ys::nbin)
 		auto num = [&](const Em &v) -> std::string { // an operand, not a store: a BigInt stays one
 			if (v.k == K::NM) return v.c;
@@ -2942,7 +2944,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				auto kd = [&](const Em &v) { return v.k == K::P ? kindOf(optInner(v.ty)) : v.k; };
 				if (L.k == K::NL || R.k == K::NL) {
 					const Em &o = L.k == K::P ? L : R;
-					return Em{"({ (void)(" + L.c + "); (void)(" + R.c + "); " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
+					return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
 				}
 				if (kd(L) != kd(R) || L.big || R.big || !(kd(L) == K::I || kd(L) == K::F || kd(L) == K::B || kd(L) == K::S)) unsup("=== of an optional against this operand", line, col);
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
@@ -2950,7 +2952,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 			if (L.k == K::LO && R.k == K::LO)
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
 			if (L.k != R.k) // different static types are never identical (`5 === 5.0` is false)
-			return Em{"({ (void)(" + L.c + "); (void)(" + R.c + "); " + (neq ? "true" : "false") + "; })", K::B};
+			return Em{"({ " + dropOf(L) + "; " + dropOf(R) + "; " + (neq ? "true" : "false") + "; })", K::B};
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) {
 			if (L.k == K::I && (L.big || R.big)) {
 				Em la{a, L.k, L.big}, ra{c, R.k, R.big};
@@ -3388,7 +3390,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (args[i].ref) continue;
 				Em &e = args[i].e;
 				std::string t = tmp();
-				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::I" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
+				std::string ty = e.k == K::NL ? "std::nullptr_t" : e.big ? "ys::IT" : e.k == K::B ? "bool" : e.k == K::I ? "long long" : e.k == K::F ? "double" : cppK(e.k, e.ty);
 				pre += ty + " " + t + " = " + e.c + "; ";
 				e.c = t;
 			}
@@ -3613,7 +3615,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			for (size_t i = 0; i < c->args.size(); i++) {
 				Em v = ex(c->args[i]);
 				std::string t = tmp();
-				s += "auto &&" + t + " = " + v.c + "; ";
+				s += (v.big ? "ys::IT " : "auto &&") + t + " = " + v.c + "; "; // ys::IT: a BigInt temporary is freed if a later argument raises
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big}, c->line, c->col) + "); ";
 			}
 			s += post;
