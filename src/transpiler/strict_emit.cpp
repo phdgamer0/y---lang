@@ -3012,27 +3012,45 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 }
 
 Em Emitter::compExpr(CompExpr *c) {
-	if (c->typeToken != TokenType::LBRACKET || c->valueExpr) unsup("comprehension that is not a list", c->line, c->col);
+	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
-	if (!(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
+		if (rk != (c->valueExpr ? K::D : K::SE)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
-	if (c->varName.find(',') != std::string::npos) unsup("comprehension with several variables", c->line, c->col);
+	auto names = [](const std::string &v) {
+		std::vector<std::string> r;
+		std::string cur;
+		for (char ch : v + ",") {
+			if (ch == ',') { if (!cur.empty()) r.push_back(cur); cur.clear(); }
+			else if (ch != ' ') cur += ch;
+		}
+		return r;
+	};
 	cls.push_back({c->varName, c->iterable, nullptr});
 	if (c->filter) cls.push_back({"", nullptr, c->filter});
-	for (auto &cl : c->rest) {
-		if (!cl.var.empty() && cl.var.find(',') != std::string::npos) unsup("comprehension with several variables", c->line, c->col);
-		cls.push_back({cl.var, cl.iterable, cl.cond});
-	}
+	for (auto &cl : c->rest) cls.push_back({cl.var, cl.iterable, cl.cond});
 	size_t nv = 0;
-	for (auto &cl : cls) if (!cl.var.empty()) nv++;
+	for (auto &cl : cls) if (!cl.var.empty()) nv += names(cl.var).size();
 	if (c->varStys.size() != nv) unsup("comprehension variable types", c->line, c->col);
 	std::string r = tmp();
 	std::string out = "({ " + cppK(rk, c->sty) + " " + r + ";\n";
+	Sink dsk{"ys::S_TYPED", "", c->line, c->col};
 	// the loops, from the outside in; the innermost body pushes the element
 	std::function<void(size_t, size_t, std::string &, int)> gen = [&](size_t i, size_t vi, std::string &o, int d) {
 		if (i == cls.size()) {
-			if (rk == K::LO) {
+			if (rk == K::D) { // the key is evaluated first, then the value; the store is `d[k] = v`
+				TypeP kt = c->sty->args[0], vt = c->sty->args[1];
+				Em k = ex(c->expression), v = ex(c->valueExpr);
+				if ((k.big && !safeInt(c->expression)) || (v.big && !safeInt(c->valueExpr))) unsup("dict comprehension with an int expression that can overflow", c->line, c->col);
+				std::string tk = tmp(), tv = tmp();
+				o += ind(d) + "{ " + cppT(kt) + " " + tk + " = " + conv(k, kindOf(kt), dsk, c->line, c->col) + "; " + cppT(vt) + " " + tv + " = " + conv(v, kindOf(vt), dsk, c->line, c->col) + "; " + r + "[std::move(" + tk + ")] = std::move(" + tv + "); }\n";
+			} else if (rk == K::SE) {
+				Em k = ex(c->expression);
+				if (k.big && !safeInt(c->expression)) unsup("set comprehension with an int expression that can overflow", c->line, c->col);
+				o += ind(d) + r + ".insert(" + conv(k, kindOf(c->sty->args[0]), dsk, c->line, c->col) + ");\n";
+			} else if (rk == K::LO) {
 				Sink sk{"ys::S_ELEM", "", c->line, c->col};
 				o += ind(d) + r + ".push_back(" + convE(c->expression, K::O, sk) + ");\n";
 			} else if (rk == K::G) {
@@ -3053,10 +3071,12 @@ Em Emitter::compExpr(CompExpr *c) {
 			o += ind(d) + "}\n";
 			return;
 		}
-		auto *f = new ForEachStmt({cls[i].var}, {cls[i].it}, {});
+		std::vector<std::string> vn = names(cls[i].var);
+		auto *f = new ForEachStmt(vn, {cls[i].it}, {});
 		f->line = c->line; f->col = c->col;
-		f->varStys = {c->varStys[vi]};
-		compBodies[f] = [&, i, vi](std::string &o2, int d2) { gen(i + 1, vi + 1, o2, d2); };
+		f->varStys.assign(c->varStys.begin() + vi, c->varStys.begin() + vi + vn.size());
+		size_t nvn = vn.size();
+		compBodies[f] = [&, i, vi, nvn](std::string &o2, int d2) { gen(i + 1, vi + nvn, o2, d2); };
 		forEach(f, o, d);
 		compBodies.erase(f);
 		delete f;
