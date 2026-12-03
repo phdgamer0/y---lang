@@ -5,6 +5,7 @@
 // It includes NO VM header: plain C++ types, inline fast paths, and declarations of out-of-line slow paths that
 // libylang_core.so implements (src/strict_rt.cpp). Generated code includes only this file.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -359,6 +360,9 @@ public:
 	static V of(const std::vector<double> &x) { return lf(x); }
 	static V of(const std::vector<B8> &x) { return lb(x); }
 	static V newlist();
+	static V tup(const std::vector<V> &e); // a tuple value
+	static size_t tlen(const V &t);
+	static V tat(const V &t, size_t i);
 	static void push(V &list, const V &e);
 	static size_t len(const V &list);
 	static V at(const V &list, size_t i);
@@ -384,8 +388,13 @@ void read_back(const V &v, std::vector<double> &dst);
 void read_back(const V &v, std::vector<B8> &dst);
 // lists of cells (strings and lists as elements) cross the boundary element by element
 template <class T> inline V vof(const T &x) { return V::of(x); }
+template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
+inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
+inline void read_back(const V &v, double &dst) { dst = as_f(v); }
+inline void read_back(const V &v, bool &dst) { dst = as_b(v); }
 template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr<S>> &dst) {
 	size_t n = V::len(v);
 	std::vector<std::shared_ptr<S>> r;
@@ -544,6 +553,7 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 	if (sizeof...(T) == 1) r += ",";
 	return r + ")";
 }
+template <class T0, class... T> inline std::array<T0, 1 + sizeof...(T)> tarr(const std::tuple<T0, T...> &t) { return std::apply([](const auto &...e) { return std::array<T0, 1 + sizeof...(T)>{e...}; }, t); }
 template <class... T> inline long long tlen(const std::tuple<T...> &) { return (long long)sizeof...(T); }
 template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
@@ -577,5 +587,6 @@ inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<std::shared_ptr<std::string>> &v, const std::string &x) { v.push_back(std::make_shared<std::string>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
+template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(std::make_shared<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 } // namespace ys
 #endif

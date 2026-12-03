@@ -1,0 +1,33 @@
+[("a", 1), ("b", 2), ("c", 3), ("dd", 4)] 4 list
+[(1, 2), (3, 4), (5, 6)] (3, 4) 5
+1 2 3
+3 4 7
+5 6 11
+1
+1
+1
+5
+6
+7
+p
+q
+(9, "z") [(3, "c"), (4, "d"), (9, "z")] [(4, "d"), (9, "z"), (3, "c")] [(3, "c"), (9, "z"), (4, "d")]
+[(4, "d"), (9, "z"), (3, "c")] false true 3
+[("RED", 1), ("GREEN", 2), ("BLUE", 10)] [("A", "a"), ("B", "b")]
+RED 1 false
+GREEN 2 true
+BLUE 10 true
+(1, "b") true b
+[(0, 0.0), (1, 0.5), (2, 1.0)] []
+[(3, 5), (5, 7)] [(1, 2), (2, 3)] [(1, 11), (2, 7), (3, 5), (5, 3), (7, 2), (11, 1)]
+[(1, "a"), (1, "b"), (2, "a"), (2, "b")]
+[(1, 2), (3, 4), (5, 6), (1, 2), (3, 4), (5, 6)] [(1, 2), (3, 4), (5, 6), (1, 2), (3, 4), (5, 6), (1, 2), (3, 4), (5, 6)] true false true
+error[E0031 IndexError]: List index out of range
+  --> tuple_list.Y:59:14  in main()
+   |
+59 |    println(ts[10])
+   |              ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

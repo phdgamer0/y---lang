@@ -460,6 +460,14 @@ V V::lb(const std::vector<B8> &x) {
 	return mk(Value::List(e));
 }
 V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+V V::tup(const std::vector<V> &e) {
+	std::vector<Value> x;
+	x.reserve(e.size());
+	for (auto &q : e) x.push_back(*vp(q));
+	return mk(Value::Tuple(x));
+}
+size_t V::tlen(const V &t) { return static_cast<TupleObject *>(vp(t)->ref.get())->elements.size(); }
+V V::tat(const V &t, size_t i) { return mk(static_cast<TupleObject *>(vp(t)->ref.get())->elements[i]); }
 void V::push(V &list, const V &e) { static_cast<ListObject *>(vp(list)->ref.get())->elements.push_back(*vp(e)); }
 size_t V::len(const V &list) { return static_cast<ListObject *>(vp(list)->ref.get())->elements.size(); }
 V V::at(const V &list, size_t i) { return mk(static_cast<ListObject *>(vp(list)->ref.get())->elements[i]); }

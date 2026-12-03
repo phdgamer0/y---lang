@@ -1,0 +1,38 @@
+#mode=strict
+~ Strict port of example programs/prime_sieve.ymm: same output.
+
+define function sieve(limit: int) -> list[int]: {
+   let is_prime: list[bool] = [true] * (limit + 1)
+   is_prime[0] = false
+   is_prime[1] = false
+   let p := 2
+   while p * p <= limit do: {
+      if is_prime[p]: {
+         for m in range(p * p, limit + 1, p) do: { is_prime[m] = false }
+      }
+      p++
+   }
+   return [n for n in 0...limit if is_prime[n]]
+}
+
+define function main() -> None: {
+   let primes := sieve(100)
+   println(primes)
+   println("count below 100:", length(primes), "| last:", primes.last())
+
+   let twins := [p for p in primes.pairs() if p[1] - p[0] === 2]
+   println("twin pairs:", twins)
+   println("largest gap below 100:", primes.diff().max())
+
+   let many := sieve(10000)
+   println("primes below 10000:", length(many))
+
+   let small := sieve(200)
+   let agree := true
+   for n in 0...200 do: {
+      let by_sieve := n is in small
+      let by_method := n.is_prime()
+      if by_sieve !== by_method: { agree = false }
+   }
+   println("sieve agrees with is_prime up to 200:", agree)
+}

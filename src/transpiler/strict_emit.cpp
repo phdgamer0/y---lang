@@ -70,7 +70,7 @@ K kindOf(TypeP t) {
 	case TK::Tuple: {
 		if (t->args.empty()) return K::X;
 		for (auto *a : t->args)
-			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
+			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
 	}
 	case TK::Dict:
@@ -85,6 +85,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Float) return K::LF;
 			if (t->args[0]->k == TK::Bool) return K::LB;
 			if (t->args[0]->k == TK::Str) return K::G;
+			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
 				if (e == K::LI || e == K::LF || e == K::LB || e == K::G) return K::G;
@@ -2174,6 +2175,11 @@ bool Emitter::isPlace(Expr *x) {
 // variable or an element, and a fresh object otherwise (probed in docs/strict-mode-log-s4.md)
 std::string Emitter::handle(Expr *x, TypeP et) {
 	std::string T = cppT(et);
+	if (kindOf(et) == K::T) {
+		Em v = ex(x);
+		if (v.k != K::T || !v.ty || cppT(v.ty) != T) unsup("list element tuple of another type", x->line, x->col);
+		return "ys::mkc<" + T + ">(" + v.c + ")";
+	}
 	switch (x->type) {
 	case ExprType::VAR: {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
@@ -2394,6 +2400,11 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 		return "({ " + (lLate ? std::string() : lty + " " + a + " = " + lc + "; ") + (rLate ? std::string() : rty + " " + b2 + " = " + rc + "; ") + mk(a, b2) + "; })";
 	};
 auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::I" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
+	if ((L.k == K::T || R.k == K::T) && (op == TokenType::IS_IN || op == TokenType::IS_NOT_IN)) {
+		if (!(R.k == K::G && L.k == K::T && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0]))) unsup("`is in` with a tuple on these types", line, col);
+		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "ys::dhas(" + a + ", " + b + ")"; });
+		return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
+	}
 	if (L.k == K::T || R.k == K::T) { // docs/strict-mode-log-s7.md: `===` is structural, `==` compares truthiness (a tuple is always truthy), `<` `>` `<=` `>=` look at the first element only
 		if (L.k != K::T || R.k != K::T) unsup("operator between a tuple and another value", line, col);
 		if (op == TokenType::EQ || op == TokenType::NEQ) {
@@ -2659,6 +2670,55 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			out += I + "        " + cppT(want) + " " + vi.cpp + " = " + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ";\n";
 		}
 		loops.push_back({});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (f->collections.size() == 1 && f->loopVars.size() >= 2 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::G && kindOf(f->collections[0]->sty->args[0]) == K::T) {
+		// `for a, b in list_of_tuples`: the variables are copies of the elements of the tuple
+		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		Expr *col = f->collections[0];
+		Em c = ex(col);
+		TypeP et = c.ty->args[0];
+		if (et->args.size() != f->loopVars.size() || f->varStys.size() != f->loopVars.size()) unsup("unpacking loop shape", f->line, f->col);
+		bool plainVar = col->type == ExprType::VAR;
+		if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		std::string ii = tmp(), cc = tmp(), tt = tmp();
+		out += I + "{\n";
+		std::string ref = plainVar ? c.c : cc;
+		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
+		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
+		out += I + "        " + cppT(et) + " " + tt + " = ys::dr(" + ref + "[" + ii + "]);\n";
+		push();
+		for (size_t i = 0; i < f->loopVars.size(); i++) {
+			TypeP want = et->args[i];
+			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("unpacking loop variable type", f->line, f->col);
+			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
+			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+			out += I + "        " + cppT(want) + " " + vi.cpp + " = std::get<" + std::to_string(i) + ">(" + tt + ");\n";
+		}
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
+	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::T) { // `for x in tuple`: the elements all have the loop variable's type
+		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		Em c = ex(f->collections[0]);
+		TypeP want = f->varStys.empty() ? nullptr : f->varStys[0];
+		for (auto *a : c.ty->args) if (!want || cppT(a) != cppT(want)) unsup("loop over a tuple with elements of different types", f->line, f->col);
+		std::string ii = tmp(), cc = tmp();
+		out += I + "{\n" + I + "    auto " + cc + " = ys::tarr(" + c.c + ");\n";
+		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + cc + ".size(); ++" + ii + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], kindOf(want), false, f->line, f->col, want);
+		if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+		out += I + "        " + cppT(want) + " " + vi.cpp + " = " + cc + "[" + ii + "];\n";
+		loops.push_back({ii + " += "});
 		bodyOf(f, out, d + 2);
 		loops.pop_back();
 		pop();
@@ -3071,6 +3131,11 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const std::string &mn = m->method;
 		auto arg1 = [&](K want) { if (m->args.size() != 1) unsup("enum helper arguments", m->line, m->col); Em a = ex(m->args[0]); if (a.k != want || a.big) unsup("enum helper argument", m->line, m->col); return a; };
 		if (mn == "count" && m->args.empty()) return Em{intLit((long long)mem.size()), K::I};
+		if (mn == "items" && m->args.empty()) {
+			std::string tt = "std::tuple<std::string, " + vt + ">", r;
+			for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<") + tt + ">(" + tt + "{" + strLit(x.first) + ", " + lit(x.second) + "})";
+			return Em{"std::vector<std::shared_ptr<" + tt + ">>{" + r + "}", K::G, false, m->sty};
+		}
 		if (mn == "names" && m->args.empty()) return Em{"std::vector<std::shared_ptr<std::string>>{" + names + "}", K::G, false, m->sty};
 		if (mn == "values" && m->args.empty()) {
 			if (isStr) return Em{"std::vector<std::shared_ptr<std::string>>{" + [&] { std::string r; for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + lit(x.second) + ")"; return r; }() + "}", K::G, false, m->sty};
@@ -3148,6 +3213,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB)) unsup("dict values() of this type", m->line, m->col);
 			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
 		}
+		if (mn == "items" && m->args.empty()) {
+			if (kindOf(m->sty) != K::G || m->sty->args.size() != 1 || kindOf(m->sty->args[0]) != K::T) unsup("dict items() of this type", m->line, m->col);
+			return Em{"ys::ditems<" + cppT(m->sty) + ">(" + recv.c + ")", K::G, false, m->sty};
+		}
 		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(ys::dclear(" + recv.c + "), 0)", K::N};
 		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
 			Em k = ex(m->args[0]);
@@ -3164,6 +3233,16 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"({ auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
 		}
 		unsup("dict method " + mn, m->line, m->col);
+	}
+	if (recv.k == K::I || recv.k == K::F || recv.k == K::B) { // a method of a number: the VM's own, on a copy (numbers are values)
+		bool mutating = m->res && !m->res->sig.empty() && m->res->sig[0] == '!';
+		if (mutating) unsup("in-place method on a number", m->line, m->col);
+		std::string list;
+		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
+		std::string rv = tmp();
+		std::string call = "({ ys::V " + rv + " = ys::V::of(" + recv.c + "); ys::call_method(" + rv + ", " + quote(m->method) + ", {" + list + "}, " + where + "); })";
+		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
+		return fromV(call, m->sty, m->line, m->col);
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	if (m->object->type == ExprType::GET && recv.k == K::S) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
@@ -3194,11 +3273,12 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
-		if (mutating) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
-		if (kindOf(m->sty) == K::G) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		if (mutating && ek != K::T) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
+		if (mutating && !lvalue) unsup("in-place list method on a temporary", m->line, m->col);
+		if (kindOf(m->sty) == K::G && !(ek == K::T && m->sty->args.size() == 1 && kindOf(m->sty->args[0]) == K::T)) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
-		std::string call = "ys::mcall(ys::cv(" + recv.c + "), " + quote(m->method) + ", {" + list + "}, " + where + ")";
+		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
 		if (m->sty && m->sty->k == TK::None) return Em{"((void)" + call + ")", K::N};
 		return fromV(call, m->sty, m->line, m->col);
 	}

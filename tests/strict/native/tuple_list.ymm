@@ -1,0 +1,60 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED = 1
+      let GREEN = 2
+      let BLUE = 10
+   #protected:
+   #private:
+}
+define class Tag: inherits Enum: {
+   #public:
+      let A = "a"
+      let B = "b"
+   #protected:
+   #private:
+}
+
+define function best(xs: list[tuple[int, str]]) -> tuple[int, str]: {
+   let top := xs[0]
+   for x in xs do: { if x[0] > top[0]: { top = x } }
+   return top
+}
+
+define function mk(n: int) -> list[tuple[int, float]]: {
+   let r: list[tuple[int, float]] = []
+   for i in range(n) do: { r.append((i, i * 0.5)) }
+   return r
+}
+
+define function main() -> None: {
+   let d: dict[str, int] = {"a": 1, "b": 2, "c": 3, "dd": 4}
+   let r := d.items()
+   println(r, length(r), typeof(r))
+   let ts: list[tuple[int, int]] = [(1, 2), (3, 4)]
+   ts.append((5, 6))
+   println(ts, ts[1], ts[-1][0])
+   for a, b in ts do: { println(a, b, a + b) }
+   for t in ts do: { println(t[1] - t[0]) }
+   for x in (5, 6, 7) do: { println(x) }
+   for s in ("p", "q") do: { println(s) }
+   let p: list[tuple[int, str]] = [(3, "c"), (9, "z"), (4, "d")]
+   println(best(p), p.sorted(), p.reversed(), p.copy())
+   let q := p.copy()
+   q.reverse()
+   println(q, p === q, p == q, length(q))
+   println(Color.items(), Tag.items())
+   let pairs: list[tuple[str, Color]] = Color.items()
+   for name, val in pairs do: { println(name, val, val > Color.RED) }
+   let tc: tuple[Color, Tag] = (Color.RED, Tag.B)
+   println(tc, tc[0] === Color.RED, tc[1])
+   println(mk(3), mk(0))
+   let lst := [1, 2, 3, 5, 7, 11]
+   let tw := [x for x in lst.pairs() if x[1] - x[0] === 2]
+   println(tw, lst.pairs().take(2), lst.zip(lst.reversed()))
+   let m := [(x, y) for x in [1, 2] for y in ["a", "b"]]
+   println(m)
+   let n: list[tuple[int, int]] = ts * 2
+   println(n, n + ts, ts[0] is in ts, (9, 9) is in ts, (1, 2) is in ts)
+   println(ts[10])
+}
