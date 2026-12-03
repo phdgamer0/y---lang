@@ -1,0 +1,44 @@
+#mode=strict
+define class N: {
+   #public:
+      let self.v: int = 0
+      let self.next: N | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function __display__() -> str: { return f"N({self.v})" }
+   #protected:
+   #private:
+}
+define class Q: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function boom(n: int) -> int: { return self.boom(n + 1) }
+      define function bad() -> int: { return 1 // 0 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let h: N | None = None
+   println(h)
+   println(h is None)
+   let n := N(1)
+   println(n, string(n), f"{n}", typeof(n), [n])
+   h = n
+   println(h)
+   try: { h = None } catch TypeError as e do: { println("A", e.message) }
+   println(h)
+   n.next = N(2)
+   try: { n.next = None } catch TypeError as e do: { println("B", e.message) }
+   let o: N | None = None
+   o = N(3)
+   println(o)
+   let q := Q(1)
+   try: { q.boom(0) } catch RecursionError as e do: { println("C", e.message) }
+   try: { q.bad() } catch DivisionByZeroError as e do: { println("D", e.message) }
+   let l: list[N | None] = [None, n]
+   println(l)
+   println(n == n, n.next == None)
+   let hh: N | None = None
+   println(hh == None, hh === None, n === n.next)
+   q.bad()
+}

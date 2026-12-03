@@ -1,0 +1,55 @@
+warning[W0030 division-by-zero]: division by zero
+  --> optional_links.Y:16:48
+   |
+16 |       define function bad() -> int: { return 1 // 0 }
+   |                                                ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'n' is compared with itself
+  --> optional_links.Y:40:14
+   |
+40 |    println(n == n, n.next == None)
+   |              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> optional_links.Y:40:27
+   |
+40 |    println(n == n, n.next == None)
+   |                           ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+40 ~    println(n == n, n.next === None)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> optional_links.Y:42:15
+   |
+42 |    println(hh == None, hh === None, n === n.next)
+   |               ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+42 ~    println(hh === None, hh === None, n === n.next)
+
+warning: optional_links.Y (4 warnings)
+None
+true
+N(1) N(1) N(1) instance [N(1)]
+N(1)
+None
+N(3)
+C Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+D Division by zero
+[None, N(1)]
+true true
+true true false
+error[E0050 DivisionByZeroError]: Division by zero
+  --> optional_links.Y:16:48  in bad()
+   |
+16 |       define function bad() -> int: { return 1 // 0 }
+   |                                                ^^
+   = note: DivisionByZeroError (code -3400100): a number was divided by zero
+   = called from:
+       main() at optional_links.Y:43:5
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

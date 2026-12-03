@@ -1,0 +1,22 @@
+init B.b
+B ctor start 2
+init A.a
+A ctor 1 11
+B ctor end 11 2
+hello B 11 2
+init C.c
+init A.a
+A ctor 1 20
+hello A 20 3
+init E.e
+5
+B hello B instance
+init A.a
+A ctor 1 1
+B
+A
+A
+true true false true
+[<B instance>, <C instance>, <A instance>]
+Program finished successfully in X seconds with code 0
+rc=0

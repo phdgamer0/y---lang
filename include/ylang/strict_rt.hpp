@@ -85,7 +85,7 @@ std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE };
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD };
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
@@ -404,5 +404,24 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 	V r = vof(recv);
 	return call_method(r, name, args, line, col);
 }
+
+// ---------------------------------------------------------------------------------------------------- objects (docs/strict-mode-log-s5.md)
+// A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
+// std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
+struct Obj : std::enable_shared_from_this<Obj> {
+	virtual ~Obj() {}
+	virtual std::string ys_str() const { return "<instance>"; }
+	virtual std::shared_ptr<Obj> ys_clone() const { return nullptr; }
+};
+template <class T> inline std::string fmt_o(const std::shared_ptr<T> &p) { return p ? p->ys_str() : std::string("None"); }
+template <class T> inline std::string fmt_lo(const std::vector<std::shared_ptr<T>> &v) {
+	std::string r = "[";
+	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_o(v[i]); }
+	return r + "]";
+}
+template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p) { return p ? std::static_pointer_cast<T>(p->ys_clone()) : nullptr; }
+template <class T> inline std::vector<std::shared_ptr<T>> dp(const std::vector<std::shared_ptr<T>> &v) { std::vector<std::shared_ptr<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e)); return r; }
+template <class T> inline std::string typeof_o(const std::shared_ptr<T> &p) { return p ? "instance" : "None"; }
+template <class T, class U> inline bool is_a(const std::shared_ptr<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 } // namespace ys
 #endif
