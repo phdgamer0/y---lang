@@ -1,0 +1,8 @@
+error[S0020 no-such-member]: a str has no method 'join'
+  --> s10_variadic.Y:14:15
+   |
+14 |    return "-".join([s.upper(false) for s in xs])
+   |               ^^^^ no such method
+
+error: could not compile s10_variadic.Y (1 error)
+rc=1

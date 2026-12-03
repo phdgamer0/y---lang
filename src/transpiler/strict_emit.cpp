@@ -80,7 +80,7 @@ K kindOf(TypeP t) {
 	case TK::Set:
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
-		if (t->args.empty()) return K::X;
+		if (t->args.empty() || t->flex) return K::X; // a flex tuple is the value of a variadic parameter: only its parameter uses it (variadicList)
 		for (auto *a : t->args)
 			if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || (a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S)) || (a->k == TK::Tuple && kindOf(a) == K::T))) return K::X;
 		return K::T;
@@ -1173,10 +1173,64 @@ public:
 		return m;
 	}
 
+	// `*xs: T` is a tuple at run time. Natively it is a list[T] that the body may only iterate, index, and take the length of
+	// (anything else would print or behave as a list): variadicGuard checks that and gives every use of the name the list type.
+	TypeP kwargsDict(const ParamSpec &p) { // `**kw: T` is a dict[str, T] (run-time dict, insertion order of the call's keywords)
+		if (!p.isKwargs || !p.sty || p.mode == CopyMode::REF || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
+		K k = kindOf(p.sty);
+		if (!(k == K::I || k == K::F || k == K::B || k == K::S)) return nullptr;
+		TypeP d = tDict(tStr(), p.sty);
+		return kindOf(d) == K::D ? d : nullptr;
+	}
+	TypeP variadicList(const ParamSpec &p) {
+		if (!p.isVariadic || !p.sty || bigT(p.sty) || p.sty->k == TK::Enum) return nullptr;
+		K k = kindOf(p.sty);
+		return (k == K::I || k == K::F || k == K::B || k == K::S) ? tList(p.sty) : nullptr;
+	}
+	void variadicGuard(FuncStmt *f, const std::string &name, TypeP lt) {
+		std::set<Expr *> ok;
+		auto isVar = [&](Expr *e) { return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == name; };
+		auto allow = [&](Expr *e) { if (isVar(e)) ok.insert(e); };
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::FOR_EACH) for (auto *c : static_cast<ForEachStmt *>(st)->collections) allow(c);
+		}, [&](Expr *x) {
+			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
+			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);
+			else if (x->type == ExprType::COMPREHENSION) {
+				auto *c = static_cast<CompExpr *>(x);
+				allow(c->iterable);
+				for (auto &cl : c->rest) allow(cl.iterable);
+			}
+		});
+		std::vector<Expr *> uses;
+		visitStmts(f->body, [&](Stmt *st) {
+			auto root = [&](Expr *e) {
+				while (e && e->type == ExprType::INDEX) e = static_cast<IndexExpr *>(e)->base;
+				if (isVar(e)) unsup("a variadic parameter that is assigned to", st->line, st->col);
+			};
+			if (st->type == StmtType::ASSIGN) root(static_cast<AssignStmt *>(st)->target);
+			else if (st->type == StmtType::DELETE) root(static_cast<DeleteStmt *>(st)->target);
+			else if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) root(t);
+		}, [&](Expr *x) { if (isVar(x)) uses.push_back(x); });
+		for (Expr *u : uses) {
+			if (!ok.count(u)) unsup("a variadic parameter used as a whole (only a loop, an index and length() are native)", u->line, u->col);
+			u->sty = lt;
+		}
+	}
 	std::string paramDecl(const ParamSpec &p, const std::set<std::string> &mut, int line, int col) {
 		K k = kindOf(p.sty);
 		if (k == K::X || k == K::N) unsup("parameter type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
-		if (p.isVariadic || p.isKwargs) unsup("variadic parameter", line, col);
+		if ((p.isVariadic || p.isKwargs) && k != K::I && k != K::F && k != K::B && k != K::S) unsup("variadic parameter of type " + p.sty->str(), line, col);
+		if (p.isKwargs) {
+			TypeP dt = kwargsDict(p);
+			if (!dt) unsup("keyword-collecting parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
+			return (mut.count(p.name) ? cppT(dt) + " v_" : "const " + cppT(dt) + " &v_") + p.name;
+		}
+		if (p.isVariadic) {
+			TypeP lt = variadicList(p);
+			if (!lt) unsup("variadic parameter of type " + (p.sty ? p.sty->str() : std::string("?")), line, col);
+			return cppT(lt) + " v_" + p.name; // the callee owns a copy of the arguments
+		}
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
 		if (bigT(p.sty)) {
@@ -1217,6 +1271,19 @@ public:
 			v.cpp = "v_" + p.name;
 			v.k = kindOf(p.sty);
 			v.ty = p.sty;
+			if (p.isVariadic) {
+				TypeP lt = variadicList(p);
+				if (!lt) unsup("variadic parameter", f->line, f->col);
+				variadicGuard(f, p.name, lt);
+				v.ty = lt;
+				v.k = kindOf(lt);
+			}
+			if (p.isKwargs) {
+				TypeP dt = kwargsDict(p);
+				if (!dt) unsup("keyword-collecting parameter", f->line, f->col);
+				v.ty = dt;
+				v.k = kindOf(dt);
+			}
 			v.locked = false;
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -3323,21 +3390,83 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 		std::vector<Expr *> bound(np, nullptr);
 		std::vector<size_t> evalOrder; // parameters in the order their arguments are written
 		size_t pos = 0;
+		size_t vIdx = np; // the variadic parameter (always the last one natively)
+		for (size_t k = 0; k < np; k++) if (fd->params[k].isVariadic) vIdx = k;
+		size_t kIdx = np; // the keyword-collecting parameter
+		for (size_t k = 0; k < np; k++) if (fd->params[k].isKwargs) kIdx = k;
+		size_t nfix = vIdx < np ? vIdx : kIdx < np ? kIdx : np;
+		std::vector<Expr *> extras;
+		struct Kw { std::string name; Expr *e; bool spread; };
+		std::vector<Kw> kwNamed; // the keywords of the call in the order written; a `**{literal}` stands for its entries
+		std::set<std::string> kwSeen;
+		std::set<std::string> fixedNames;
+		for (size_t k = 0; k < np; k++) if (!fd->params[k].isKwargs && !fd->params[k].isVariadic) fixedNames.insert(fd->params[k].name);
 		for (Expr *a : cargs) {
+			if (a->type == ExprType::SPREAD && static_cast<SpreadExpr *>(a)->isDict) {
+				// only a dict literal with string-literal keys: the keys must be known to see that none names a parameter or repeats
+				Expr *de = static_cast<SpreadExpr *>(a)->expr;
+				if (kIdx == np || de->type != ExprType::DICT) unsup("spread argument", line, col);
+				for (auto &it : static_cast<DictExpr *>(de)->items) {
+					if (it.first->type != ExprType::STRING) unsup("spread dict with a key that is not a string literal", line, col);
+					const std::string &kn = static_cast<StringExpr *>(it.first)->val;
+					if (fixedNames.count(kn) || !kwSeen.insert(kn).second) unsup("spread dict key that names a parameter or repeats", line, col);
+				}
+				if (kwNamed.empty()) evalOrder.push_back(kIdx);
+				kwNamed.push_back({"", de, true});
+				continue;
+			}
+			if (a->type == ExprType::SPREAD && vIdx == np) unsup("spread argument", line, col);
 			if (named(a)) {
 				auto *bn = static_cast<BinExpr *>(a);
 				if (bn->left->type != ExprType::STRING) unsup("named argument", line, col);
 				const std::string &pn = static_cast<StringExpr *>(bn->left)->val;
 				size_t k = 0;
 				for (; k < np; k++) if (fd->params[k].name == pn) break;
-				if (k == np) unsup("unknown parameter name", line, col);
+				if (bn->right->type == ExprType::OMIT_MARKER_EXPR) unsup("omit as a named argument", line, col);
+				if (k == np || k == vIdx || k == kIdx) {
+					if (kIdx == np || (k < np && (k == vIdx || k == kIdx))) unsup("unknown parameter name", line, col);
+					if (!kwSeen.insert(pn).second) unsup("argument given twice", line, col);
+					if (kwNamed.empty()) evalOrder.push_back(kIdx);
+					kwNamed.push_back({pn, bn->right, false});
+					continue;
+				}
 				if (bound[k]) unsup("argument given twice", line, col);
 				bound[k] = bn->right;
 				evalOrder.push_back(k);
 			} else {
-				if (pos >= np) unsup("too many arguments", line, col);
+				if (a->type == ExprType::SPREAD && pos < nfix) unsup("spread argument", line, col);
+				if (pos >= nfix) {
+					if (vIdx == np) unsup("too many arguments", line, col);
+					if (extras.empty()) evalOrder.push_back(vIdx);
+					extras.push_back(a);
+					continue;
+				}
+				if (a->type == ExprType::OMIT_MARKER_EXPR) { pos++; continue; } // `omit`: the parameter takes its default
 				evalOrder.push_back(pos);
 				bound[pos++] = a;
+			}
+		}
+		if (kIdx < np) {
+			// the keywords that name no other parameter, in the order written (the VM inserts them in that order into a fresh dict)
+			std::vector<Expr *> kvals;
+			for (auto &kn : kwNamed) kvals.push_back(kn.e);
+			auto *le = new ListExpr(kvals);
+			le->line = line; le->col = col;
+			bound[kIdx] = le; // stands for the values: effects and order
+		}
+		if (vIdx < np) {
+			TypeP lt = variadicList(fd->params[vIdx]);
+			if (!lt) unsup("variadic parameter", line, col);
+			bool spread = false;
+			for (Expr *a : extras) spread |= a->type == ExprType::SPREAD;
+			if (spread) {
+				K lk = kindOf(lt);
+				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB)) unsup("spread argument", line, col);
+				bound[vIdx] = static_cast<SpreadExpr *>(extras[0])->expr;
+			} else {
+				auto *le = new ListExpr(extras);
+				le->line = line; le->col = col; le->sty = lt;
+				bound[vIdx] = le;
 			}
 		}
 struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = false; std::string refName; };
@@ -3347,6 +3476,8 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			Arg &ar = args[i];
 			ar.want = kindOf(p.sty);
 			ar.wantTy = p.sty;
+			if (i == vIdx) { ar.wantTy = variadicList(p); ar.want = kindOf(ar.wantTy); }
+			if (i == kIdx) { ar.wantTy = kwargsDict(p); ar.want = kindOf(ar.wantTy); }
 			ar.sk = Sink{"ys::S_PARAM", p.name, line, col};
 			if (!bound[i]) {
 				if (!p.defaultValue) unsup("missing argument", line, col);
@@ -3365,6 +3496,21 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
 				ar.ref = true;
 				ar.refName = vi->cpp;
+				continue;
+			}
+			if (i == kIdx) {
+				std::string items;
+				K ek = kindOf(p.sty);
+				std::string dt = cppT(ar.wantTy);
+				for (auto &kn : kwNamed) {
+					if (kn.spread) {
+						Em de = ex(kn.e);
+						if (de.k != K::D || cppT(de.ty) != dt) unsup("spread dict of another type", line, col);
+						items += "ys::kw_add(_kw, " + de.c + "); ";
+					} else
+						items += "ys::kw_add(_kw, " + quote(kn.name) + ", " + conv(ex(kn.e), ek, Sink{"ys::S_PARAM", p.name, line, col}, line, col, p.sty) + "); ";
+				}
+				ar.e = Em{"({ " + dt + " _kw; " + items + "std::move(_kw); })", K::D, false, ar.wantTy};
 				continue;
 			}
 			ar.e = ex(x);
@@ -3576,8 +3722,9 @@ Em Emitter::callExpr(CallExpr *c) {
 	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
 	if (!c->res) unsup("unresolved call", c->line, c->col);
-	for (auto *a : c->args)
-		if (a->type == ExprType::SPREAD) unsup("spread argument", c->line, c->col);
+	if (c->res->kind != Resolved::UserFunction && c->res->kind != Resolved::ImportedFunction)
+		for (auto *a : c->args)
+			if (a->type == ExprType::SPREAD) unsup("spread argument", c->line, c->col);
 	auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 	std::string where = loc(c);
 	switch (c->res->kind) {

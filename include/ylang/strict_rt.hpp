@@ -678,6 +678,9 @@ template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, i
 template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
 	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);
 }
+// the **kw dict of a call: the keywords are inserted in the order written, a `**dict` in its iteration order
+template <class D, class V> inline void kw_add(D &d, const std::string &k, V &&v) { d[k] = std::forward<V>(v); }
+template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src) d[kv.first] = kv.second; }
 // `$d`: the VM's deepCopy fills a fresh map in the iteration order of the old one (so the copy can print in another order than the original)
 template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { Dict<K, V> r; for (auto &kv : d) r[kv.first] = kv.second; return r; }
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)
