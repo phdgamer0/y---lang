@@ -374,9 +374,10 @@ inline void __y_assign_param(Value &var, Value v) {
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { env->set(name, v, locked || v.isLocked, isConst || v.isConst); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
-inline Value __y_plain(Value v) {
-    if ((v.isConst || v.isLocked) && (v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
-    return v;
+inline void __y_plain(Value &v) {
+    static_assert(offsetof(Value, isLocked) == offsetof(Value, isConst) + 1, "the two flags are tested with one load");
+    unsigned short both; __builtin_memcpy(&both, &v.isConst, 2); // one load for const and lock: this runs at every return of a variable
+    if (__builtin_expect(both != 0, 0) &&(v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
 }
 inline Value __y_flagged_const(Value v) {
     switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
