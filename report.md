@@ -1195,3 +1195,34 @@ TypeError) and `eval_order`; (3) the `g202_00299` slowdown, because a 14 times s
 exceptions under recursion; (4) the 4 argument-order programs; (5) fresh seeds 301-305 as the measure; (6) speed
 leftovers only after that. The `-0.0` VM fix waits until strict stage S13 is merged, because it must change a
 strict expectation and both agents would touch the same files.
+
+## Strict mode stage S13: static fields, try/finally jumps, multi-collection for: merged (2026-12-03, `feature-transpiler`)
+
+Merged `strict/s13` (14 commits) on top of round 16. Checked by me after the merge: `tests/run.sh` 231 passed, 0
+failed; strict 125 passed; native tests pass (538 files); `tests/transpile/run.sh` 168 + 11 typed. Coverage counted
+by me: 31 of 34 strict test programs native, 2 dynamic by design, 1 on the old backend (`ok_collections`, the
+comprehension whose int result can overflow). So 31 of 32 possible.
+Now native: `return`/`break`/`continue` inside `try` with `finally` (a jump inside the finally block itself and a
+returned list/string/dict/set variable are refused: the VM returns the very object, so a change in `finally`
+shows in the result); static fields of int, float, bool, str with constant initialisers; `for a, b in xs, ys`;
+`xs[i]++` and `x++` as values; `is in` over a tuple of scalars; `isConst`/`isLocked` when the name is bound once;
+one object with `__destruct__` per class, built by a `let` in any block of a non-recursive function.
+VM rule found by the fuzzer: the first `+=` on a static string makes a new string, later ones append in place, so
+a subclass without its own slot can change the parent's string (`K0.t += "!"; K1.t += "?"` prints `b!?` for
+`K0.t`). Native copies this. It looks like a VM bug; owner's decision.
+Converted programs (agent): native 26 to 31 of the 44 that pass the checker; 13 refused (destructors 3, reference
+expressions 2, nested functions 2, six single ones).
+`YS_ATOMIC_RC` mismatch now names itself in the first undefined symbol; the linker still prints the old errors
+after it.
+Open: `bigint_fact` +2.44% instructions (agent). The generated C++ is identical; the cost is in
+`karatsubaMul` / `bigIntToString` of the library, which S13 did not change. Not explained; I did not reproduce it.
+Proof by the agent, not rerun by me: fuzz 1,448 programs equal to the VM; -O0 against -O3 equal on 538;
+sanitizers clean on 537 of 538.
+Decision D73 (owner's request of 2026-12-03: "have agents write those programs + the example programs all in
+strict mode or at least have the strict mode versions"): the next strict agent (`strict/s14`) produces strict
+versions instead of new backend features. Place: `strict_examples/examples/` for `example programs` and
+`strict_examples/book/chNN/` for the book examples, same file names, so nothing in the checked corpus changes.
+Rule: a strict version counts only if its output on the VM equals the original's. Method: converter first, then
+hand work on what fails, converter improved where a pattern repeats. Programs that test dynamic behaviour on
+purpose are listed with the reason, not forced. A manifest records for each program: strict yes/no, native
+yes/no, refusal reason. The refusal reasons of that large set then decide the next backend stage.
