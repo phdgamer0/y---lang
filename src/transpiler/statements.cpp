@@ -1046,6 +1046,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		NtTry nt{getUniqueVar("_nth"), getUniqueVar("_pe"), getUniqueVar("_ep"), funcDepth, tstmt->catches.empty() || programHasDelete || g_usesPos, 0};
 		if (hasFinally) {
 			output += "    bool " + finFlag + " = false;\n    try {\n";
+			if (programHasDelete) // the VM's finally handler: it catches nothing, and stays while the catch and else blocks run (see __YHideTry)
+				output += "    __YTryReg _trf_" + std::to_string(opCounter++) + "(nullptr);\n";
 			tryStack.push_back({&tstmt->finallyBlock, finFlag, loopStack.size(), switchLoops.size()});
 		}
 		if (hasElse)
@@ -1065,8 +1067,6 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			} else if (programHasDelete)
 				output += "    __YTryReg _tr_" + std::to_string(opCounter++) + "(nullptr);\n";
 		}
-		else if (programHasDelete && tstmt->catches.empty()) // try / finally: the VM has a handler that catches nothing; it is the innermost one (see __YHideTry)
-			output += "    __YTryReg _tr_" + std::to_string(opCounter++) + "(nullptr);\n";
 		if (programHasDelete)
 			output += "    {\n"; // the block's locals die before the pending destructor failure is raised, which still sees this try's catch types
 		output += beginScope("env_restorer");
