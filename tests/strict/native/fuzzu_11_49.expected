@@ -1,0 +1,40 @@
+warning[W0001 unused-variable]: 'dl' is never read
+  --> fuzzu_11_49.Y:37:8
+   |
+37 |    let dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_dl`
+37 ~    let _dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_49.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_49.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning: fuzzu_11_49.Y (3 warnings)
+false 7 boolean string false true false ["", false, "bb"] 3
+a false
+false 7 boolean string
+c ["a", "b"]
+pop index out of bounds
+true true boolean [false, false]
+false boolean true
+false boolean true
+true false true false
+a false ["", false, "bb"]
+Program finished successfully in X seconds with code 0
+rc=0

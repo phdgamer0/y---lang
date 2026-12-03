@@ -1,0 +1,35 @@
+warning[W0001 unused-variable]: 'dl' is never read
+  --> fuzzu_11_8.Y:37:8
+   |
+37 |    let dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_dl`
+37 ~    let _dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_8.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning: fuzzu_11_8.Y (2 warnings)
+zed bb string string false true zed [42] 1
+a true
+put 2 6
+0 0 [0, 0, 6]
+zed zed string ["a", "zed"]
+a string false
+zed string true
+true true false true
+put 2 1
+0 0 [0, 0, 1]
+put 2 5
+0 0 [0, 0, 5]
+42 integer 42 42 42 0
+zed bb [100]
+Program finished successfully in X seconds with code 0
+rc=0

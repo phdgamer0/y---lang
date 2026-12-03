@@ -1,0 +1,34 @@
+warning[W0001 unused-variable]: 'dl' is never read
+  --> fuzzu_11_21.Y:37:8
+   |
+37 |    let dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_dl`
+37 ~    let _dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_21.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning: fuzzu_11_21.Y (2 warnings)
+1.5 a float string false true 1.5 ["7"] 1
+a true
+7 string 7 7 7 0
+a 1.5 string float
+1.5 1.5 float ["7", 1.5]
+7 string false
+1.5 float true
+a ["b", "c"]
+pop index out of bounds
+put 5 4
+List assignment index out of range 25
+0 0 [0, 0, 0]
+1.5 a ["a", "bb"]
+Program finished successfully in X seconds with code 0
+rc=0

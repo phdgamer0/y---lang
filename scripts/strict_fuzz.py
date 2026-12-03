@@ -1452,14 +1452,33 @@ class GU:
         L("   #protected:")
         L("   #private:")
         L("}")
+        L("define class Grid: {")
+        L("   #public:")
+        L("      let self.cells: list[int] = [0, 0, 0]")
+        L("      define function __construct__() -> object: { }")
+        L("      define function __at__(i: int) -> int: { return self.cells[i] }")
+        L("      define function __put__(i: int, v: int) -> None: { println(\"put\", i, v) self.cells[i] = v }")
+        L("   #protected:")
+        L("   #private:")
+        L("}")
+        L("define function bump(d: dict[str, list[int]], k: str) -> None: { d[k].append(len_of(d, k)) }")
+        L("define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }")
+        L("define function drain(q: list[str]) -> list[str]: {")
+        L("   let out: list[str] = []")
+        L("   while length(q) > 0 do: { out.append(q.pop(0)) }")
+        L("   return out")
+        L("}")
         L("define function main() -> None: {")
+        L("   let dl: dict[str, list[int]] = {\"a\": [1, 2], \"b\": []}")
+        L("   let ds: dict[str, list[str]] = {\"x\": [\"p\"], \"y\": []}")
+        L("   let gr := Grid()")
         L(f"   let a: {ut} = {self.lit(members)}")
         L(f"   let b: {ut} = {self.lit(members)}")
         L(f"   let xs: list[{ut}] = [{', '.join(self.lit(members) for _ in range(r.randint(1, 4)))}]")
         L("   println(a, b, typeof(a), typeof(b), a === b, a !== b, string(a), xs, length(xs))")
         L("   if a: { println(\"a true\") } else: { println(\"a false\") }")
         for _ in range(r.randint(4, 9)):
-            k = r.randint(0, 9)
+            k = r.randint(0, 14)
             if k == 0:
                 L(f"   a = {self.lit(members)}")
             elif k == 1:
@@ -1487,6 +1506,25 @@ class GU:
             elif k == 8:
                 L(f"   let t{self.n}: {ut} = ({self.lit(members)} if a === b else {self.lit(members)})")
                 L(f"   println(t{self.n}, xs[0] === t{self.n})")
+                self.n += 1
+            elif k == 10:
+                kk = r.choice(["a", "b", "c"])
+                L(f"   try: {{ bump(dl, \"{kk}\") }} catch Error as ee{self.n} do: {{ println(ee{self.n}.message) }}")
+                L(f"   dl[\"{r.choice(['a', 'b', 'n' + str(self.n)])}\"] = [{r.randint(0, 9)}, {r.randint(0, 9)}]")
+                L("   println(dl, length(dl), dl[\"a\"] + [0])")
+                self.n += 1
+            elif k == 11:
+                L(f"   ds[\"{r.choice(['x', 'y'])}\"].append(\"{r.choice(['u', 'v', 'w'])}\")")
+                L("   for e in ds[\"x\"] do: { print(e, \" \") }")
+                L("   println(ds, drain(ds[\"x\"]), ds)")
+            elif k == 12:
+                L(f"   try: {{ gr[{r.choice([0, 1, 2, 5])}] = {r.randint(0, 9)} }} catch Error as eg{self.n} do: {{ println(eg{self.n}.message, eg{self.n}.line) }}")
+                L("   println(gr[0], gr[1], gr.cells)")
+                self.n += 1
+            elif k == 13:
+                L("   let q: list[str] = [\"a\", \"b\", \"c\"]")
+                L(f"   println(q.pop({r.choice([0, 1, -1])}), q)")
+                L(f"   try: {{ q.pop({r.choice([0, 5, -7])}) println(q) }} catch Error as eq{self.n} do: {{ println(eq{self.n}.message) }}")
                 self.n += 1
             else:
                 L("   println(a == b, xs[0] == xs[-1], !a, bool(a))")

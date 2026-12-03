@@ -1,0 +1,31 @@
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_35.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_35.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning: fuzzu_11_35.Y (2 warnings)
+a 100 string integer false true a [1, 100, 42, 1] 4
+a true
+true true false true
+1 integer a a a 5
+1 integer  100 integer  42 integer  1 integer  bb string  bb string  
+100 false false
+100 false
+Key not found: c
+{"n1" : [7, 9], "a" : [1, 2], "b" : []} 3 [1, 2, 0]
+a 100 [1, 100, 42, 1, "bb", "bb"]
+Program finished successfully in X seconds with code 0
+rc=0

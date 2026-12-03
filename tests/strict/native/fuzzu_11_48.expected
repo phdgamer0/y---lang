@@ -1,0 +1,35 @@
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_48.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_48.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning: fuzzu_11_48.Y (2 warnings)
+0 false integer boolean false true 0 [true, true, true, 42] 4
+a false
+{"n0" : [0, 0], "a" : [1, 2], "b" : [0]} 3 [1, 2, 0]
+0 false integer boolean
+100 100 integer [true, 0]
+true boolean false
+0 integer true
+false false
+true true true false
+0 false integer boolean
+true boolean  true boolean  true boolean  42 integer  
+false false false
+true boolean  true boolean  true boolean  42 integer  
+0 false [true, true, true, 42]
+Program finished successfully in X seconds with code 0
+rc=0

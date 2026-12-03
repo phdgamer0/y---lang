@@ -1,0 +1,23 @@
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_6.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning: fuzzu_11_6.Y (1 warning)
+zed false string boolean false true zed [false] 1
+a true
+p  {"x" : ["p"], "y" : ["v"]} ["p"] {"x" : ["p"], "y" : ["v"]}
+true false
+false boolean false false false 0
+{"a" : [4, 7], "b" : []} 2 [4, 7, 0]
+ string   string  
+ string   string  
+p  u  {"x" : ["p", "u"], "y" : ["v"]} ["p", "u"] {"x" : ["p", "u"], "y" : ["v"]}
+false true false true
+zed false ["", ""]
+Program finished successfully in X seconds with code 0
+rc=0
