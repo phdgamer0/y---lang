@@ -174,7 +174,7 @@ std::string quote(const std::string &s) {
 	char buf[8];
 	for (unsigned char c : s) {
 		if (c == '"' || c == '\\') { r += '\\'; r += (char)c; }
-		else if (c == '\n') r += "\\n";
+		else if (c == '\n') r += "\n";
 		else if (c == '\r') r += "\\r";
 		else if (c == '\t') r += "\\t";
 		else if (c < 32 || c >= 127 || c == '?') { snprintf(buf, sizeof buf, "\\%03o", c); r += buf; }
@@ -596,7 +596,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -3434,6 +3434,26 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	}
 	Em c = ex(col);
 	std::string ii = tmp(), cc = tmp();
+	bool livePlain = false; // the list is a field the loop reads in place (the VM iterates the list __traverse__ returned, which is that field's list)
+	if (c.k == K::O) {
+		// `for x in obj`: __traverse__ runs once; native only when its whole body is `return self.<field>` (a list field), with no effects and nobody overriding it
+		const SType *ct = classOfType(col->sty);
+		FuncStmt *tf = ct && classes.count(ct->name) ? findDunder(&classes[ct->name], "__traverse__") : nullptr;
+		if (!tf || !tf->params.empty() || tf->body.size() != 1 || tf->body[0]->type != StmtType::RETURN || descDefines(&classes[ct->name], "__traverse__")) unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
+		Expr *rv = static_cast<ReturnStmt *>(tf->body[0])->value;
+		if (!rv || rv->type != ExprType::GET || static_cast<GetExpr *>(rv)->object->type != ExprType::VAR || static_cast<VarExpr *>(static_cast<GetExpr *>(rv)->object)->name != "self") unsup("loop over an object whose __traverse__ is not `return self.field`", f->line, f->col);
+		const std::string fld = static_cast<GetExpr *>(rv)->name;
+		if (mayBeNull(col)) unsup("loop over an object that may be None", f->line, f->col);
+		bool wrote = false; // a body that assigns the field would leave the VM on the old list
+		visitStmts(f->body, [&](Stmt *st2) { if (st2->type == StmtType::ASSIGN && static_cast<AssignStmt *>(st2)->target->type == ExprType::GET && static_cast<GetExpr *>(static_cast<AssignStmt *>(st2)->target)->name == fld) wrote = true; if (st2->type == StmtType::MULTI_ASSIGN) wrote = true; }, [&](Expr *) {});
+		if (wrote) unsup("loop body that assigns the traversed field", f->line, f->col);
+		K fk = kindOf(rv->sty);
+		if (!(isList(fk) || fk == K::G)) unsup("__traverse__ field of this type", f->line, f->col);
+		std::string objv = tmp();
+		out += I + "auto " + objv + " = " + c.c + ";\n";
+		c = Em{objv + "->f_" + fld, fk, false, rv->sty};
+		livePlain = true;
+	}
 	if (c.k == K::LO) {
 		if (vk != K::O) unsup("list loop variable type", f->line, f->col);
 		bool plainVar = col->type == ExprType::VAR;
@@ -3455,8 +3475,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	if (isList(c.k) || c.k == K::G) {
 		TypeP elTy = c.k == K::G ? c.ty->args[0] : nullptr;
 		if (vk != (c.k == K::G ? kindOf(elTy) : elemOf(c.k))) unsup("list loop variable type", f->line, f->col);
-		bool plainVar = col->type == ExprType::VAR;
-		if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+		bool plainVar = col->type == ExprType::VAR || livePlain;
+		if (col->type == ExprType::VAR && plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
 		out += I + "{\n";
 		std::string ref = plainVar ? c.c : cc;
 		if (!plainVar) out += I + "    " + cppK(c.k, c.ty) + " " + cc + " = " + c.c + ";\n";
