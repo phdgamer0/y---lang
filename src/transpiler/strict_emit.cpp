@@ -618,6 +618,27 @@ public:
 			fi.argNames.push_back((boxed ? "pi_" : "v_") + p.name);
 		}
 	}
+	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
+	// (it runs user code, or stores into an object or object-list place)
+	bool needsKeep(FuncStmt *f) {
+		bool r = false;
+		auto objPlace = [&](Expr *t) { return t && t->sty && (kindOf(t->sty) == K::O || kindOf(t->sty) == K::LO); };
+		visitStmts(f->body, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN && objPlace(static_cast<AssignStmt *>(st)->target)) r = true;
+			if (st->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (objPlace(t)) r = true;
+			if (st->type == StmtType::ASSIGN) {
+				Expr *t = static_cast<AssignStmt *>(st)->target;
+				if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && kindOf(static_cast<IndexExpr *>(t)->base->sty) == K::LO) r = true;
+			}
+		}, [&](Expr *x) {
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) r = true;
+			if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->object->sty && kindOf(m->object->sty) == K::LO) r = true;
+			}
+		});
+		return r;
+	}
 	bool hasCalls(FuncStmt *f) {
 		bool calls = false;
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
@@ -923,6 +944,7 @@ public:
 		defs += sig + " {\n";
 		defs += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
 		if (fi.isCtor) defs += "    ys_init_" + fi.cls->name + "();\n";
+		else if (fi.cls && needsKeep(f)) defs += "    auto _keep = shared_from_this();\n";
 		defs += prologue + body;
 		if (fi.ret != K::N) defs += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 		defs += "}\n";

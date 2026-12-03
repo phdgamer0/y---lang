@@ -1,0 +1,37 @@
+#mode=strict
+~ a method that drops the last other reference to its own object must still be able to read self afterwards
+define class Cell: {
+   #public:
+      let self.v: int = 0
+      let self.owner: Box | None = None
+      define function __construct__(v: int = 0) -> object: { self.v = v }
+      define function drop() -> int: {
+         let o: Box | None = self.owner
+         if o is not None: { o.cell = Cell(99) }
+         return self.v + 1
+      }
+      define function who() -> str: { return f"cell{self.v}" }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let self.cell: Cell = Cell()
+      define function replace(c: Cell) -> str: {
+         let before := self.cell.who()
+         self.cell = c
+         return before + "->" + self.cell.who()
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Box()
+   b.cell.v = 5
+   b.cell.owner = b
+   println(b.cell.drop())
+   println(b.cell.v)
+   let c := Cell()
+   c.v = 7
+   println(b.replace(c))
+}
