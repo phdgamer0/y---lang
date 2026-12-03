@@ -1057,3 +1057,30 @@ it. The VM does this today and native follows.
 Decision D68: round 16 (`tp16`): fresh generator seeds first (new causes), the four `finally` programs and the
 unknown-trigger repro minimised and fixed, the two old-backend bugs S9 found (`cached` function returning None
 runs its body each call; wrong output for some bigint programs), then the speed leftovers.
+
+## Strict mode stage S10: variadics, operators, library imports, one destructor shape: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s10` (on top of round 15). My checks: `tests/run.sh` 231 passed, 0 failed; `tests/strict/run.sh`
+125 passed; native tests pass (421 files).
+Checker fixes: a variadic `*xs: T` is a tuple of any length (`xs.append` is now refused, tests
+`bad_variadic_mutate`, `ok_variadic_use`); `&&` and `^^` on sets are accepted as the VM accepts them.
+Now native: variadic and `**kw` parameters with the simple spread forms; tuple `+`; set operators and ordering;
+`and`/`or` that yield an operand; `__to_bool__`, `__lacks__`; `import Random/Time/Os/Math` through the VM library
+bridge; an uncaught error in an imported strict module names the module file.
+Destructors: the VM's order is now measured in full (`docs/strict-mode-log-s10.md`: forward at frame return,
+reverse at block end and on unwinding, forward at an uncaught error and at exit). Emitted for one narrow shape
+only (one class, one object made by a top-level `let` of `main`, never aliased); everything else is refused with
+a stated reason and falls back.
+Coverage: 27 of 31 strict programs native (25 before; target 29 missed). Left: `ok_operators` (`int | bool`
+variable), `ok_classes_typed` (static field `obj.count`), `stack_and_queue` (`__traverse__`, then
+`list[int | str]`), `ok_collections` (`dict[str, list[int]]`).
+Speed (agent): variadic_calls VM 43,180 Mi, old 36,667 Mi, new 2,586 Mi, hand C++ 1,746 Mi.
+Proof by the agent on its final binary: 1,040 new fuzzed programs and about 700 regression programs equal to the
+VM; -O0 against -O3 equal on 421; sanitizers clean on 420 of 421 (the object cycle); non-strict `--emit-cpp`
+byte-identical on 242 programs.
+Not started: dict values that are lists, dicts in fields and results, `list | None`, bigint fields,
+`__traverse__`, `__put__`, `__clone__`. `__copy__` depends on the VM's reference count and stays on the fallback.
+Decision D69: next strict agent (`strict/s11`) does general unions of scalars (`int | bool`, `int | str`, also as
+list elements), dict values that are lists and dicts in fields/lists/results, `__traverse__`, static fields, and
+destructors for the general case using the measured order table; then the two speed misses (`object_tree`,
+`linked_list`) with a profile. After that the strict backend is feature-complete for the test programs and the
+remaining work is hardening (a larger strict corpus made with `scripts/to_strict.py`).
