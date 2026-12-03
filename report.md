@@ -912,3 +912,21 @@ Decision D59: next strict agent (`strict/s6`) goes by blocker count from the log
 and cycles stay on the fallback: emitting them wrongly is worse than emitting them slowly.
 Decision D60: a single `shared_ptr` with non-atomic counts would close the two speed misses, but only when the
 program has no threads; left for the stage that measures it with a profile.
+
+## Strict mode stage S6: errors, optional scalars, None guards (branch `strict/s6`, not merged)
+Written by the S6 agent; to be checked and merged by the owner's agent. Details and measurements: `docs/strict-mode-log-s6.md`.
+Now native in strict files: classes inheriting `Error` or any built-in error type (throw, catch by class / parent / built-in ancestor /
+several types, rethrow, finally, else, uncaught header and exit status), `T | None` for int, float, bool, str and enum types, a guard that turns a
+None handle into the VM's `AttributeError` (field read, store, method call), enum helpers (`name`, `names`, `values`, `has`, `count`, `value`),
+fields made by a constructor (`let self.x: T = v`), `list[str]` / `list[list[..]]` fields, `list(a..b..s)`, `ValueError.code`.
+Coverage of the 29 strict programs: 9 native (was 5): added `bank_account_simulation`, `errors_custom_classes`, `ok_classes`, `binary_search`.
+Target 12 NOT reached: dict, tuple, set, `int | float`, lambdas and function values were not started (every remaining program needs at least one,
+or bigint / imports / destructors, which stay on the fallback by decision).
+Bugs found and fixed on the way: `try ... else` ran its else block after a caught error (S3 emitter); a constructor-made field (`let self.x`)
+produced invalid C++; `ys::range_list` was declared and never defined; a derived class redeclaring a parent's field made two C++ members
+(found by the fuzzer; now falls back).
+Finding for the owner: the VM's dict is an `std::unordered_map`, so a dict prints in hash order, not insertion order; a native dict must use the
+same container and hash to print the same text.
+Proposed decision D61 (the owner decides): the next strict agent starts with dicts through the VM's own `DictObject` (held as a boxed value, operations through the VM
+library) rather than a typed C++ map, because the print order cannot be matched otherwise; then tuples (first-element ordering), lambdas,
+`int | float`.
