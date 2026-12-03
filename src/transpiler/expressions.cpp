@@ -622,6 +622,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
 			return std::string(isStmtCall ? "__y_append_stmt(" : "__y_append_val(") + op + ", " + recvRef + ", " + argCodes[0] + ")";
 		}
+		if (!hasSpread && !programHasDelete && !g_usesPos && mc->args.size() <= 4 && mc->object->type == ExprType::VAR && objStr.rfind("__y_val(__y_rd(", 0) == 0 && objStr.back() == ')' &&
+			 [&] { auto *rv = lookupNativeVar(static_cast<VarExpr *>(mc->object)->name); return rv && rv->cppType == "Value" && !rv->isRef && !rv->isConst; }()) {
+			// a method called on a local (boxed, so nothing else can rebind it during the call): per-site direct call once the class is known (__y_invoke_d)
+			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
+			return "__y_invoke_d(" + op + ", __y_dsite<__COUNTER__>(), " + recvRef + ", {" + argsStr + "})";
+		}
 		const bool tmpRecv = programHasDelete && tempObject(mc->object); // the VM drops a temporary receiver when the call returns
 		const std::string recv = tmpRecv ? "_rcv" : objStr;
 		std::string inv = hasSpread ? "__y_invoke(" + op + ", " + recv + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_invoke(" + op + ", " + recv + ", {" + argsStr + "})";

@@ -1,0 +1,95 @@
+~ round 14 item 4: per-site direct method calls and in-place field updates, with the guards failing
+define class Counter: {
+   #public:
+      define function __construct__(): { let self.n = 0 }
+      define function add(k): { self.n += k return self.n }
+      define function get(): { return self.n }
+      define function two(a, b = 10): { self.n += a + b return self.n }
+      define function typed(a: int): { self.n += a return self.n }
+      define function secret(): { return self.hidden() }
+   #private:
+      define function hidden(): { return 42 }
+   #protected:
+}
+define class Sub: inherits Counter: {
+   #public:
+      define function add(k): { self.n += k * 100 return self.n }
+   #private:
+   #protected:
+}
+define class Other: {
+   #public:
+      define function __construct__(): { self.n = 0.5 self.add = 7 }
+      define function add(k): { self.n += k return self.n }
+      define function get(): { return -1 }
+   #private:
+   #protected:
+}
+define class Typed: {
+   #public:
+      define function __construct__(): { let self.n: int = 1 let self.f: float = 1.5 let self.s = "a" let const self.c = 3 }
+      define function bump(k): { self.n += k self.f += k self.s += "b" return self.n }
+      define function bumpc(k): { self.c += k return self.c }
+   #private:
+   #protected:
+}
+define class Magic: {
+   #public:
+      define function __construct__(): { self.v = 1 }
+      define function __plus_eq__(o): { self.v += o return self }
+   #private:
+   #protected:
+}
+define class Holder: {
+   #public:
+      define function __construct__(): { self.m = Magic() self.n = 5 self.b = 9223372036854775800 }
+      define function bump(k): { self.m += k self.n += k self.b += k return self.b }
+   #private:
+   #protected:
+}
+define function drive(c, n): {
+   let t = 0
+   for i in range(n) do: { t += c.add(i % 3) }
+   return t
+}
+define function main(): {
+   let c = Counter()
+   let s = Sub()
+   let o = Other()
+   for i in range(6) do: {
+      println(c.add(i), c.get(), c.two(i), c.two(i, 1), c.typed(i))
+      println(s.add(i), s.get())
+      println(o.n, o.get())
+   }
+   println(c.n, s.n, o.n)
+   let objs = [c, s, c, s, c]
+   for k in range(5) do: {
+      let x = objs[k]
+      println(x.add(k))
+   }
+   let q = c
+   for k in range(4) do: {
+      println(q.add(k))
+      if k == 1: { q = s }
+   }
+   try: { c.hidden() } catch Error as e do: { println("access", e.message) }
+   println(c.secret())
+   try: { o.add(1) println(o.n) } catch Error as e do: { println("field", e.message) }
+   let t = Typed()
+   for k in range(3) do: { println(t.bump(k)) }
+   try: { t.bumpc(1) } catch Error as e do: { println("const", e.message) }
+   t.n = 9223372036854775800
+   try: { for k in range(20) do: { t.bump(1) } } catch Error as e do: { println("typed", e.message, t.n) }
+   let h = Holder()
+   for k in range(14) do: { try: { println(h.bump(1), h.m.v, h.n) } catch Error as e do: { println("holder", e.message) } }
+   let n = None
+   try: { n.add(1) } catch Error as e do: { println("none", e.message) }
+   let const cc = Counter()
+   try: { cc.add(1) println(cc.n) } catch Error as e do: { println("constrecv", e.message) }
+   println(drive(c, 5), drive(s, 3), drive(Counter(), 4))
+   try: { c.add() } catch Error as e do: { println("argc", e.message) }
+   try: { c.add(1, 2) } catch Error as e do: { println("argc2", e.message) }
+   try: { c.missing(1) } catch Error as e do: { println("missing", e.message) }
+   delete c.n
+   try: { println(c.add(1)) } catch Error as e do: { println("deleted", e.message) }
+}

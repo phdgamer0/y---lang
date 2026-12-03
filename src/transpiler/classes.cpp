@@ -251,7 +251,12 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			conv = a;
 		call += (i ? ", " : "") + conv;
 	}
-	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); })";
+	// a method whose parameters are all plain (untyped, by value, no rest / keyword parameter) and whose result is not checked: its C++ function can be
+	// called directly by a call site that knows the class (__y_invoke_d)
+	bool plainMethod = !f->isCached && !f->returnsConst && !f->returnsRef && f->returnType == ValueType::NOTYPE && !f->returnSpec && f->params.size() <= 4;
+	for (size_t i = 2; plainMethod && i < params.size(); i++)
+		plainMethod = !params[i].isVariadic && !params[i].isKwargs && !params[i].spec && !params[i].written && !params[i].isConst && params[i].mode == CopyMode::SHALLOW && params[i].type == ValueType::NOTYPE && info.paramTypeStrs[i] == "Value";
+	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); }" + (plainMethod ? ", (void *)&" + cppName : std::string()) + ")";
 }
 
 void CppTranspiler::transpileClass(ClassStmt *c) {

@@ -551,10 +551,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			std::string setOp = newOp("OP_SET_PROPERTY", 2, g->name, std::to_string(assign->lockType ? 8 : 0), s->line, s->col);
 			std::string tmp = getUniqueVar("_o");
 				std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
-				std::string cur;
+				std::string cur, fastAdd;
 				if (assign->op != TokenType::ASSIGN) {
 					// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
 					std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
+					if (assign->op == TokenType::PLUS_EQ && !hasCall(assign->value) && !g_usesPos) // an int field grows in place when the sites' caches allow it
+						fastAdd = "__y_field_iadd(" + setOp + ", " + getOp + ", " + tmp + ", " + val + ")";
 					if (hasCall(assign->value)) { // the field is read before the right side runs
 						cur = "Value _cf = __y_get_prop(" + getOp + ", " + tmp + "); ";
 						val = compoundCall(assign->op, "_cf", val);
@@ -563,7 +565,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				}
 				std::string objText = transpileExpr(g->object);
 				bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
-				output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); " + cur + "__y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
+				output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); " + cur + (fastAdd.empty() ? "__y_set_prop(" + setOp + ", " + tmp + ", " + val + ")" : fastAdd) + "; }\n";
 		}
 		break;
 	}

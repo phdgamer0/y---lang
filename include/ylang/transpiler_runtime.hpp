@@ -2019,6 +2019,7 @@ inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
 }
 struct __YNative : FunctionObject {
     NativeFunc body;
+    void *direct = nullptr; // a method whose parameters are all plain (untyped, by value): the C++ function (const Value &self, const Value &obj, Value...), callable without a vector
     std::shared_ptr<__YCell> cell;
     using FunctionObject::FunctionObject;
 };
@@ -2388,6 +2389,47 @@ inline Value __y_invoke(__YOp &op, Value obj, std::initializer_list<Value> il) {
     if (__y_invoke_fast(op, obj, il.begin(), il.size(), out)) return out;
     return __y_invoke(op, std::move(obj), std::vector<Value>(il));
 }
+// Per-site direct call of a method (the site's receiver is a local, nothing else can rebind it during the call): once the general call has shown which class
+// and method the site reaches (the same per-site cache as __y_invoke_fast: class, calling class and g_classEpoch), the transpiled body is called without the
+// argument vector, the std::function and the receiver copy. A field named like the method still hides it, as in __y_invoke_fast.
+struct __YDirect { ClassObject *k = nullptr; uint64_t ep = 0; void *fn = nullptr; Value kv; };
+template <int ID> inline __YDirect &__y_dsite() { static __YDirect d; return d; }
+inline Value __y_invoke_d(__YOp &op, __YDirect &d, const Value &recv, std::initializer_list<Value> il) {
+    if (recv.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) {
+        auto *inst = static_cast<InstanceObject *>(recv.ref.get());
+        if (inst->klass == d.k && d.ep == g_classEpoch && il.size() <= 4 && !inst->fields.count(op.name)) {
+            bool fits = true;
+            for (const Value &a : il) fits = fits && a.type != ValueType::PAIRED && a.type != ValueType::OMIT_MARKER;
+            if (fits) {
+                Value a[4];
+                size_t i = 0;
+                for (const Value &x : il) { a[i] = x; __y_bind_copy(a[i]); i++; }
+                Value out;
+                switch (il.size()) {
+                case 0: out = ((Value (*)(const Value &, const Value &))d.fn)(recv, d.kv); break;
+                case 1: out = ((Value (*)(const Value &, const Value &, Value))d.fn)(recv, d.kv, std::move(a[0])); break;
+                case 2: out = ((Value (*)(const Value &, const Value &, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1])); break;
+                case 3: out = ((Value (*)(const Value &, const Value &, Value, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1]), std::move(a[2])); break;
+                default: out = ((Value (*)(const Value &, const Value &, Value, Value, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1]), std::move(a[2]), std::move(a[3])); break;
+                }
+                if (out.type == ValueType::NOTYPE) out = Value::None();
+                return out;
+            }
+        }
+    }
+    Value r = __y_invoke(op, recv, il);
+    if (recv.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE && il.size() <= 4) { // remember what the general call found
+        auto *inst = static_cast<InstanceObject *>(recv.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (op.acHit(inst->klass, caller) && op.acOk && op.acNm) {
+            auto *nm = static_cast<__YNative *>(op.acNm);
+            if (nm->direct && nm->params.size() == il.size() + 2) {
+                d.k = inst->klass; d.ep = g_classEpoch; d.fn = nm->direct; d.kv = __y_class_value(inst->klass);
+            }
+        }
+    }
+    return r;
+}
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
 // Cycles of objects. The VM's collector cannot be used (it does not see C++ locals and temporaries), so this one asks the
@@ -2599,6 +2641,23 @@ inline Value __y_imul(const Value &a, const Value &b) {
     return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b);
 }
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
+// `self.f += v` on an int field: one lookup and the add in place when the sites' caches say the field is plain (the general line otherwise)
+inline Value __y_field_iadd(__YOp &opSet, __YOp &opGet, const Value &obj, const Value &rhs) {
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && rhs.type == ValueType::INT && opSet.op == OpCode::OP_SET_PROPERTY && opGet.op == OpCode::OP_GET_PROPERTY &&
+        opSet.imm.size() == 1 && !(opSet.imm[0] & 28) && opSet.spec.empty() && !(opSet.name[0] == '_' && opSet.name[1] == '_') && !(opGet.name[0] == '_' && opGet.name[1] == '_')) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = opSet.owner ? *opSet.owner : nullptr;
+        if (opSet.acHit(inst->klass, caller) && opSet.acOk && opGet.acHit(inst->klass, opGet.owner ? *opGet.owner : nullptr) && opGet.acOk) {
+            auto it = inst->fields.find(opGet.name);
+            if (it != inst->fields.end()) {
+                Value &f = it->second;
+                long long r;
+                if (f.type == ValueType::INT && !f.isLocked && !f.isConst && !f.isAddress && !__builtin_add_overflow(f.iVal, rhs.iVal, &r)) { f.iVal = r; return Value::None(); }
+            }
+        }
+    }
+    return __y_set_prop(opSet, obj, __y_iop(OpCode::OP_IADD, TokenType::PLUS, __y_get_prop(opGet, obj), rhs));
+}
 // a store into a native typed local (`let s: int`) of a value the transpiler cannot type: the Env path's checks in its order (the declared type,
 // then the lock), so the errors are the VM's
 inline long long __y_store_int(Value v, const char *n) {
@@ -3097,7 +3156,7 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
     return v;
 }
 // the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
-inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
+inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body, void *direct = nullptr) {
     std::vector<ParamSpec> all;
     all.push_back({"self", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
     all.push_back({"obj", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
@@ -3118,6 +3177,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     ch->write(OpCode::OP_RETURN, 0, 0);
     auto *f = new __YNative(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
     f->body = body;
+    f->direct = direct;
     f->cell = cell;
     cell->fn = f;
     if (*retSpec) {
