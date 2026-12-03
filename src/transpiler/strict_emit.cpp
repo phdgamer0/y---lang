@@ -4,6 +4,7 @@
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
 #include "ylang/strict_sigs.hpp" // strictEnumUnder
+#include "ylang/strict_types.hpp" // strictModuleSource
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <cmath>
@@ -279,6 +280,59 @@ public:
 	FnInfo *cur = nullptr;
 	int uniq = 0;
 	bool hasMain = false;
+	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; };
+	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
+	std::map<std::string, int> modId;
+	// finds the strict modules imported anywhere in `prog` (top level, function and method bodies), nested ones first
+	void loadModules(const std::vector<Stmt *> &prog, int line, int col) {
+		std::vector<ImportStmt *> imps;
+		auto sf = [&](Stmt *x) { if (x->type == StmtType::IMPORT) imps.push_back(static_cast<ImportStmt *>(x)); };
+		auto ef = [](Expr *) {};
+		for (Stmt *st : prog) {
+			if (st->type == StmtType::IMPORT) sf(st);
+			else if (st->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(st)->body, sf, ef);
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *m : *body) if (m->type == StmtType::FUNC) visitStmts(static_cast<FuncStmt *>(m)->body, sf, ef);
+			}
+		}
+		for (ImportStmt *im : imps) {
+			const std::string &lib = im->libName;
+			if (!(lib.size() > 4 && (lib.compare(lib.size() - 4, 4, ".ymm") == 0 || lib.find('/') != std::string::npos))) continue;
+			if (modId.count(lib)) continue;
+			const StrictModuleSource *src = strictModuleSource(lib);
+			if (!src || src->ambiguous) unsup("import of " + lib + " (module not available or named two files)", im->line, im->col);
+			modId[lib] = -1; // being loaded: a cycle stops here
+			loadModules(src->program, im->line, im->col);
+			ModInfo mi;
+			mi.path = lib;
+			mi.program = src->program;
+			mi.id = (int)mods.size();
+			modId[lib] = mi.id;
+			mods.push_back(mi);
+		}
+	}
+	// an import of a strict module file: validates the names and returns the call that runs the module's top level
+	std::string fileImport(ImportStmt *im, bool scoped) {
+		auto it = modId.find(im->libName);
+		if (it == modId.end() || it->second < 0) unsup("import of " + im->libName, im->line, im->col);
+		ModInfo &m = mods[it->second];
+		std::set<std::string> names(im->symbols.begin(), im->symbols.end());
+		bool star = names.count("*") > 0;
+		for (Stmt *st : m.program) {
+			if (st->type == StmtType::LET) {
+				auto *l = static_cast<LetStmt *>(st);
+				if ((star || names.count(l->name)) && !l->isConst) unsup("import of the variable " + l->name + " (a copy taken at import time; only constants are native)", im->line, im->col);
+				if (scoped && (star || names.count(l->name))) unsup("import of a variable inside a scope", im->line, im->col);
+			} else if (st->type == StmtType::MULTI_LET) {
+				auto *l = static_cast<MultiLetStmt *>(st);
+				for (size_t i = 0; i < l->names.size(); i++)
+					if (star || names.count(l->names[i])) unsup("import of a variable from a multiple let", im->line, im->col);
+			}
+		}
+		return "ymod_" + std::to_string(m.id) + "();";
+	}
 	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
 	int tryDepth = 0;
@@ -785,7 +839,7 @@ public:
 				if (t->type == ExprType::INDEX && static_cast<IndexExpr *>(t)->base->sty && kindOf(static_cast<IndexExpr *>(t)->base->sty) == K::LO) r = true;
 			}
 		}, [&](Expr *x) {
-			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) r = true;
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) r = true;
 			if (x->type == ExprType::METHOD_CALL) {
 				auto *m = static_cast<MethodCallExpr *>(x);
 				if (m->object->sty && kindOf(m->object->sty) == K::LO) r = true;
@@ -803,10 +857,29 @@ public:
 		return calls;
 	}
 
-	bool run(const std::vector<Stmt *> &program, const std::string &script, std::string &cpp) {
+	bool run(const std::vector<Stmt *> &program0, const std::string &script, std::string &cpp) {
 		gUserClasses.clear();
 		gEnumKind.clear();
 		push(); // globals
+		loadModules(program0, 0, 0);
+		std::vector<Stmt *> program = program0; // the file's statements, then every module's: one C++ unit
+		{
+			std::set<std::string> seen;
+			auto note = [&](const std::string &n, Stmt *st) { if (!seen.insert(n).second) unsup("name '" + n + "' declared by the file and a module (or two modules)", st->line, st->col); };
+			for (Stmt *st : program0) {
+				if (st->type == StmtType::CLASS) note(static_cast<ClassStmt *>(st)->name, st);
+				else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
+				else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
+			}
+			for (auto &m : mods)
+				for (Stmt *st : m.program) {
+					if (st->type == StmtType::CLASS) note(static_cast<ClassStmt *>(st)->name, st);
+					else if (st->type == StmtType::LET) note(static_cast<LetStmt *>(st)->name, st);
+					else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
+					else if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == "main") unsup("module with a main function", st->line, st->col);
+					program.push_back(st);
+				}
+		}
 		collectClasses(program);
 		computeBoxed(program);
 		std::vector<FuncStmt *> funcs;
@@ -880,8 +953,17 @@ public:
 		}
 		std::string fwd, structs, classDefs;
 		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs);
-		for (Stmt *s : program) topStmt(s);
+		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
+			std::string saved = top;
+			top.clear();
+			for (Stmt *s : m.program) topStmt(s);
+			m.body = top;
+			top = saved;
+			protos += "static void ymod_" + std::to_string(m.id) + "();\n";
+		}
+		for (Stmt *s : program0) topStmt(s);
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
+		for (auto &m : mods) defs += "static void ymod_" + std::to_string(m.id) + "() {\n    static bool _done = false;\n    if (_done) return;\n    _done = true;\n" + m.body + "}\n";
 		std::ostringstream o;
 		o << "// Auto generated by y-- strict native backend (docs/strict-mode-log-s3.md, s5)\n#include \"ylang/strict_rt.hpp\"\n\n";
 		o << fwd << structs << globals << "\n" << protos << "\n" << classDefs << defs << "\n";
@@ -1030,6 +1112,7 @@ public:
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
 			static const std::set<std::string> ok = {"Math"};
+			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
 			if (!ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
@@ -1502,6 +1585,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
+			if (modId.count(im->libName)) { out += I + fileImport(im, true) + "\n"; return; }
 			if (im->libName != "Math") unsup("import of " + im->libName, s->line, s->col);
 			return;
 		}
@@ -3483,7 +3567,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 	std::string where = loc(c);
 	switch (c->res->kind) {
-	case Resolved::UserFunction: {
+	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
 		if (it == fns.end()) unsup("call of a function outside the file", c->line, c->col);
 		return bindCall(it->second, c->args, c->line, c->col, "", it->second.cpp, it->second.ret);
@@ -3739,7 +3823,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	if (m->object->type == ExprType::GET && recv.k == K::S) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
-	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
+	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);
 	bool lvalue = isPlace(m->object);
 	bool disc = m == discardExpr;

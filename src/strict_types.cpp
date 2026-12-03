@@ -454,6 +454,7 @@ void StrictTc::killNarrow(const std::string &n) {
 }
 
 // ------------------------------------------------------------------ imports and modules
+static std::map<std::string, StrictModuleSource> gModuleSources;
 std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, ImportStmt *at) {
 	auto it = modules.find(path);
 	if (it != modules.end())
@@ -515,7 +516,17 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		mod->classes[kv.first] = kv.second;
 	}
 	mod->globals = sub.globalTypes;
+	{
+		auto &e = gModuleSources[path];
+		if (!e.full.empty() && e.full != full) e.ambiguous = true;
+		e.full = full;
+		e.program = mod->program;
+	}
 	return mod;
+}
+const StrictModuleSource *strictModuleSource(const std::string &path) {
+	auto it = gModuleSources.find(path);
+	return it == gModuleSources.end() ? nullptr : &it->second;
 }
 
 void StrictTc::checkImport(ImportStmt *s) {

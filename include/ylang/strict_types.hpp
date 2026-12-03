@@ -62,6 +62,15 @@ struct StrictOptions {
 // The type checker. Returns every error of the file, sorted by position. On success every Expr has `sty` set.
 std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &program, const StrictOptions &opts);
 
+// The strict modules a checked file imported, as the checker parsed and typed them (the native backend emits them with the importer).
+// `path` is the string written in the import. `ambiguous`: the same string named two different files.
+struct StrictModuleSource {
+	std::string full;
+	std::vector<Stmt *> program; // every Expr has `sty`
+	bool ambiguous = false;
+};
+const StrictModuleSource *strictModuleSource(const std::string &path);
+
 // The text printed by `ymm --dump-types file.ymm`: per function the parameters, the locals and the type of each expression.
 std::string strictDumpTypes(const std::vector<Stmt *> &program);
 
