@@ -1,0 +1,10 @@
+0 0 integer integer true false 0 [7] 1
+a false
+p  v  {"x" : ["p", "v"], "y" : []} ["p", "v"] {"x" : ["p", "v"], "y" : []}
+{"a" : [4, 1], "b" : []} 2 [4, 1, 0]
+put 0 6
+6 0 [6, 0, 0]
+ false
+0 7 [7, 1]
+Program finished successfully in X seconds with code 0
+rc=0

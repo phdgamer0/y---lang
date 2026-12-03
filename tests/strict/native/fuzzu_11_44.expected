@@ -1,0 +1,26 @@
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_44.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzu_11_44.Y:45:29
+   |
+45 |    let t0: str | bool = ("" if a === b else "")
+   |                             ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning: fuzzu_11_44.Y (2 warnings)
+a a string string true false a [true] 1
+a true
+ false
+p  w  {"x" : ["p", "w"], "y" : []} ["p", "w"] {"x" : ["p", "w"], "y" : []}
+true boolean  
+{"a" : [1, 2], "b" : [2, 5]} 2 [1, 2, 0]
+a a [true, true]
+Program finished successfully in X seconds with code 0
+rc=0

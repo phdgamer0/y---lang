@@ -1,0 +1,31 @@
+warning[W0001 unused-variable]: 'gr' is never read
+  --> fuzzu_11_31.Y:39:8
+   |
+39 |    let gr := Grid()
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_gr`
+39 ~    let _gr := Grid()
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzu_11_31.Y:45:32
+   |
+45 |    let t0: float | str = (-2.5 if a === b else -2.5)
+   |                                ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning: fuzzu_11_31.Y (2 warnings)
+7 0.0 string float false true 7 ["bb", ""] 2
+a true
+-2.5 false
+p  {"x" : ["p"], "y" : ["u"]} ["p"] {"x" : ["p"], "y" : ["u"]}
+{"a" : [1, 2], "b" : [1, 4]} 2 [1, 2, 0]
+0.0 false
+false false false true
+b ["a", "c"]
+pop index out of bounds
+{"a" : [1, 2], "b" : [1, 5]} 2 [1, 2, 0]
+p  u  {"x" : ["p", "u"], "y" : ["u"]} ["p", "u"] {"x" : ["p", "u"], "y" : ["u"]}
+bb 0.0 ["bb", ""]
+Program finished successfully in X seconds with code 0
+rc=0

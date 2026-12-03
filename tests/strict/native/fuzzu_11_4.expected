@@ -1,0 +1,20 @@
+warning[W0001 unused-variable]: 'ds' is never read
+  --> fuzzu_11_4.Y:38:8
+   |
+38 |    let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_ds`
+38 ~    let _ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+
+warning: fuzzu_11_4.Y (1 warning)
+42 42 integer integer true false 42 [0] 1
+a true
+{"n0" : [4, 0], "a" : [1, 2, 2], "b" : []} 3 [1, 2, 2, 0]
+{"n0" : [4, 0], "a" : [1, 2, 2, 3], "b" : [4, 2]} 3 [1, 2, 2, 3, 0]
+put 2 9
+0 0 [0, 0, 9]
+7 false
+42 7 [0, 7]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,67 @@
+#mode=strict
+~ generated: stage S11
+define function ident(x: int | bool) -> int | bool: { return x }
+define function pick(a: int | bool, b: int | bool, first: bool) -> int | bool: {
+   if first: { return a }
+   return b
+}
+define function same(a: int | bool, b: int | bool) -> bool: { return a === b }
+define class Holder: {
+   #public:
+      let self.v: int | bool = false
+      let self.items: list[int | bool] = []
+      define function __construct__(v: int | bool) -> object: { self.v = v }
+      define function add(x: int | bool) -> Holder: { self.items.append(x) return self }
+      define function get() -> int | bool: { return self.v }
+      define function __traverse__() -> list[int | bool]: { return self.items }
+   #protected:
+   #private:
+}
+define class Grid: {
+   #public:
+      let self.cells: list[int] = [0, 0, 0]
+      define function __construct__() -> object: { }
+      define function __at__(i: int) -> int: { return self.cells[i] }
+      define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   #protected:
+   #private:
+}
+define function bump(d: dict[str, list[int]], k: str) -> None: { d[k].append(len_of(d, k)) }
+define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+define function drain(q: list[str]) -> list[str]: {
+   let out: list[str] = []
+   while length(q) > 0 do: { out.append(q.pop(0)) }
+   return out
+}
+define function main() -> None: {
+   let dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   let gr := Grid()
+   let a: int | bool = 100
+   let b: int | bool = false
+   let xs: list[int | bool] = [false]
+   println(a, b, typeof(a), typeof(b), a === b, a !== b, string(a), xs, length(xs))
+   if a: { println("a true") } else: { println("a false") }
+   a = false
+   a = false
+   a = true
+   let c0: int | bool = a and b
+   let d0: int | bool = a or b
+   println(c0, d0, typeof(c0), typeof(d0))
+   let h1 := Holder(1).add(0).add(a)
+   println(h1.get(), h1.v, typeof(h1.v), h1.items)
+   for e in h1 do: { println(e, typeof(e), e === a) }
+   try: { bump(dl, "c") } catch Error as ee2 do: { println(ee2.message) }
+   dl["n2"] = [1, 2]
+   println(dl, length(dl), dl["a"] + [0])
+   let q: list[str] = ["a", "b", "c"]
+   println(q.pop(-1), q)
+   try: { q.pop(5) println(q) } catch Error as eq3 do: { println(eq3.message) }
+   try: { bump(dl, "a") } catch Error as ee4 do: { println(ee4.message) }
+   dl["b"] = [6, 8]
+   println(dl, length(dl), dl["a"] + [0])
+   let h5 := Holder(false).add(0).add(a)
+   println(h5.get(), h5.v, typeof(h5.v), h5.items)
+   for e in h5 do: { println(e, typeof(e), e === a) }
+   println(a, b, xs)
+}

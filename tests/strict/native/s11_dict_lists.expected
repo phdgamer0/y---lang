@@ -1,0 +1,14 @@
+{"a" : [1, 2, 99], "b" : []}
+{"a" : [1, 2, 99], "b" : []} 2 true false
+{"a" : [1, 2, 99], "b" : []} [6]
+error[E0031 IndexError]: List index out of range
+  --> s11_dict_lists.Y:13:57  in first()
+   |
+13 | define function first(xs: list[int]) -> int: { return xs[0] }
+   |                                                         ^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at s11_dict_lists.Y:38:15
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

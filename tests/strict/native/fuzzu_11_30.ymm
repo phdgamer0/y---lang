@@ -1,0 +1,56 @@
+#mode=strict
+~ generated: stage S11
+define function ident(x: int | str) -> int | str: { return x }
+define function pick(a: int | str, b: int | str, first: bool) -> int | str: {
+   if first: { return a }
+   return b
+}
+define function same(a: int | str, b: int | str) -> bool: { return a === b }
+define class Holder: {
+   #public:
+      let self.v: int | str = 100
+      let self.items: list[int | str] = []
+      define function __construct__(v: int | str) -> object: { self.v = v }
+      define function add(x: int | str) -> Holder: { self.items.append(x) return self }
+      define function get() -> int | str: { return self.v }
+      define function __traverse__() -> list[int | str]: { return self.items }
+   #protected:
+   #private:
+}
+define class Grid: {
+   #public:
+      let self.cells: list[int] = [0, 0, 0]
+      define function __construct__() -> object: { }
+      define function __at__(i: int) -> int: { return self.cells[i] }
+      define function __put__(i: int, v: int) -> None: { println("put", i, v) self.cells[i] = v }
+   #protected:
+   #private:
+}
+define function bump(d: dict[str, list[int]], k: str) -> None: { d[k].append(len_of(d, k)) }
+define function len_of(d: dict[str, list[int]], k: str) -> int: { return length(d[k]) }
+define function drain(q: list[str]) -> list[str]: {
+   let out: list[str] = []
+   while length(q) > 0 do: { out.append(q.pop(0)) }
+   return out
+}
+define function main() -> None: {
+   let dl: dict[str, list[int]] = {"a": [1, 2], "b": []}
+   let ds: dict[str, list[str]] = {"x": ["p"], "y": []}
+   let gr := Grid()
+   let a: int | str = "a"
+   let b: int | str = "zed"
+   let xs: list[int | str] = ["zed", -1]
+   println(a, b, typeof(a), typeof(b), a === b, a !== b, string(a), xs, length(xs))
+   if a: { println("a true") } else: { println("a false") }
+   let h0 := Holder("zed").add(42).add(a)
+   println(h0.get(), h0.v, typeof(h0.v), h0.items)
+   for e in h0 do: { println(e, typeof(e), e === a) }
+   let c1: int | str = a and b
+   let d1: int | str = a or b
+   println(c1, d1, typeof(c1), typeof(d1))
+   for e in xs do: { print(e, typeof(e), " ") }
+   println()
+   for e in xs do: { print(e, typeof(e), " ") }
+   println()
+   println(a, b, xs)
+}

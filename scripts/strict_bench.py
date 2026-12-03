@@ -14,6 +14,8 @@ ap.add_argument("--ymm", default="build/release/ymm")
 ap.add_argument("--runs", type=int, default=5)
 ap.add_argument("--scratch", default=os.environ.get("YMM_BENCH_SCRATCH", "build/strict_bench"))
 ap.add_argument("--no-vm", action="store_true")
+ap.add_argument("--no-old", action="store_true", help="skip the old backend (its compile takes ~10 s a program)")
+ap.add_argument("--no-o0", action="store_true", help="skip the -O0 compiles")
 ap.add_argument("progs", nargs="*")
 a = ap.parse_args()
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,12 +76,14 @@ for p in progs:
     ref = (res.get("vm") or (None, None, ""))[2]
     ref = "\n".join(l for l in ref.split("\n") if not l.startswith("Program finished"))
     for tag, forced in (("old", True), ("new", False)):
+        if forced and a.no_old:
+            continue
         cpp = f"{S}/{n}.{tag}.cpp"
         e = dict(os.environ)
         if forced:
             e["YMM_STRICT_OLD"] = "1"
         subprocess.run([YMM, "--emit-cpp", p, "-o", cpp], check=True, capture_output=True, env=e)
-        for opt in ("-O0", "-O3"):
+        for opt in (("-O3",) if a.no_o0 else ("-O0", "-O3")):
             out = f"{S}/{n}.{tag}{opt}.bin"
             ct = compile_(cpp, out, opt, forced)
             res[f"c_{tag}{opt}"] = ct

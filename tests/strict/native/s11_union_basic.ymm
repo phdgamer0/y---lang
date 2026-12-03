@@ -1,0 +1,35 @@
+#mode=strict
+define function f(x: int | str) -> int | str: { return x }
+define class Box: {
+   #public:
+      let self.v: int | str = 0
+      define function __construct__(v: int | str) -> object: { self.v = v }
+      define function get() -> int | str: { return self.v }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a: int | str = 1
+   let b: int | str = "q"
+   let c: int | str = f(a)
+   println(a, b, c, typeof(a), typeof(b), a === b, a !== b, string(a), length(string(b)))
+   if a: { println("t") }
+   let xs: list[int | str] = [1, "a"]
+   xs.append(3)
+   xs.append("z")
+   println(xs, xs[1], length(xs), xs.pop(), xs.last())
+   let ib: int | bool = true
+   println(ib, typeof(ib))
+   a = "now"
+   println(a)
+   let i: int | float | str = 2.5
+   println(i, typeof(i))
+   for e in xs do: { println(e, typeof(e)) }
+   let bx := Box("k")
+   bx.v = 5
+   println(bx.get(), bx.v, typeof(bx.v))
+   let flag := false
+   let c2: int | bool = flag or 4
+   let c3: int | str = (7 if a === "now" else "no")
+   println(c2, c3, xs[0] === 1, xs[0] == xs[1])
+}

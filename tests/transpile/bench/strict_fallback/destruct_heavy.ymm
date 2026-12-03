@@ -1,0 +1,18 @@
+#mode=strict
+~ 200k short-lived objects with __destruct__: a strict file the native backend does not take yet (several objects with a destructor), so it runs on the old backend
+define class Tmp: {
+   #public:
+      let self.id: int = 0
+      define function __construct__(id: int) -> object: { self.id = id }
+      define function __destruct__() -> None: { let z := self.id + 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let total := 0
+   for i in 0..200000 do: {
+      let t := Tmp(i)
+      total += t.id
+   }
+   println(total)
+}

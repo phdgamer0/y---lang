@@ -1,0 +1,36 @@
+#mode=strict
+~ for-in over an object with __traverse__ (return self.field)
+define class Stack: {
+   #public:
+      let self.items: list[int | str] = []
+      let self.nums: list[int] = []
+      define function __construct__() -> object: { }
+      define function push(x: int | str) -> Stack: { self.items.append(x) return self }
+      define function __traverse__() -> list[int | str]: { return self.items }
+   #protected:
+   #private:
+}
+define class Bag: {
+   #public:
+      let self.nums: list[int] = [3, 4]
+      define function __construct__() -> object: { }
+      define function __traverse__() -> list[int]: { return self.nums }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := Stack().push(1).push("two").push(3)
+   for x in s do: { print(x, " ") }
+   println()
+   let b := Bag()
+   let total := 0
+   for n in b do: {
+      total += n
+      if n === 3: { b.nums.append(5) }
+   }
+   println(total)
+   for e in Bag() do: { println(e, typeof(e)) }
+   for x in s do: {
+      println(x === 1, typeof(x))
+   }
+}

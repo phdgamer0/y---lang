@@ -1,0 +1,7 @@
+message: List index out of range
+code:    -3080000
+line:    5
+column:  20
+the program carries on
+Program finished successfully in X seconds with code 0
+rc=0
