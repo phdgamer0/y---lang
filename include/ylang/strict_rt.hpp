@@ -379,9 +379,20 @@ template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a point
 template <class T> inline T cp(const std::shared_ptr<T> &p) { return *p; } // an immutable element, by value
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
-template <class T> inline T deep(const T &x) { return x; }
-template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
-template <class S> inline std::vector<S> deep(const std::vector<S> &v) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e)); return r; }
+// the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth
+struct DMemo { std::unordered_map<const void *, std::shared_ptr<void>> m; };
+template <class T> inline T deep(const T &x, DMemo &) { return x; }
+template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
+template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p, DMemo &m) {
+	auto it = m.m.find(p.get());
+	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	auto np = std::make_shared<T>();
+	m.m[p.get()] = np;
+	*np = deep(*p, m);
+	return np;
+}
+template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
+template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` and `extend` copy the elements; `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline std::shared_ptr<T> cellcopy(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }

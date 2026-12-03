@@ -393,6 +393,7 @@ public:
 		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
 		v.cpp = "v_" + n;
+		if (find(n)) v.cpp += "_s" + std::to_string(++uniq); // a name that hides an outer one: its initialiser reads the OUTER one (S15 n02), C++ `T v_x = v_x * 2` would read itself
 		v.k = k;
 		v.ty = ty;
 		v.boxed = isCellKind(k) && boxedNames.count(n);
@@ -645,6 +646,7 @@ public:
 			for (auto &m : mem) if (!m.second.isStr) next = std::max(next, m.second.i + 1);
 			if (!mem.empty() && !mem.back().second.isStr) next = mem.back().second.i + 1;
 		}
+		if (!c->privateBody.empty() || !c->protectedBody.empty()) unsup("enum with a private or protected member (the VM hides it from names() / count() and refuses access)", c->line, c->col);
 		for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 			for (Stmt *m : *body) {
 				if (m->type != StmtType::LET) unsup("enum member", m->line, m->col);
@@ -686,10 +688,13 @@ public:
 				ci.name = c->name;
 				gUserClasses.insert(c->name);
 			}
+		std::map<std::string, size_t> classPos;
+		for (size_t k = 0; k < program.size(); k++) if (program[k]->type == StmtType::CLASS) classPos[static_cast<ClassStmt *>(program[k])->name] = k;
 		for (auto &kv : classes) {
 			CInfo &ci = kv.second;
 			ClassStmt *c = ci.decl;
 			if (c->parents.size() > 1) unsup("multiple inheritance", c->line, c->col);
+			if (c->parents.size() == 1 && classPos.count(c->parents[0]) && classPos[c->parents[0]] > classPos[c->name]) unsup("a class that inherits a class written later in the file (the VM refuses it)", c->line, c->col);
 			if (c->parents.size() == 1) {
 				if (!classes.count(c->parents[0])) {
 					if (!isBuiltinErr(c->parents[0])) unsup("class inheriting " + c->parents[0], c->line, c->col);
@@ -772,6 +777,18 @@ public:
 	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col) {
 		auto fa = ci.factories.find(d);
 		if (fa == ci.factories.end()) unsup("constructor not found", line, col);
+		if (d) { // a private / protected constructor called from outside the class (or a subclass for protected): the VM raises AccessError (S15 n07), not matched
+			CInfo *owner = fns[d].cls;
+			bool pub = !owner;
+			if (owner) for (Stmt *m : owner->decl->publicBody) if (m == d) pub = true;
+			if (!pub) {
+				bool prot = false;
+				for (Stmt *m : owner->decl->protectedBody) if (m == d) prot = true;
+				bool ok = false;
+				if (cur && cur->cls) for (CInfo *x = cur->cls; x; x = x->par) if (x == owner && (x == cur->cls || prot)) ok = true;
+				if (!ok) unsup("a private or protected constructor called from outside the class", line, col);
+			}
+		}
 		if (d) return bindCall(fns[d], args, line, col, "", fa->second, K::O);
 		if (args.empty()) return Em{fa->second + "()", K::O};
 		if (!isErrC(&ci) || args.size() > 2) unsup("arguments to a class without a constructor", line, col);
@@ -908,6 +925,57 @@ public:
 	// passed as `@name` (the callee cannot reassign it), `self` (alive by the same argument one frame up), a super call, a fresh constructor result.
 	// docs/strict-mode-log-s11.md. Off when the file imports strict modules (their calls were not scanned).
 	std::set<std::string> constNames; // names declared `let const` anywhere: an in-place method on such a variable raises in the VM (ConstError), the native code would run it
+	// the VM marks the inner lists / strings / objects of a const container const when the container is copied (a `let d = l`, an argument, a result, a list
+	// literal that holds `l[0]`): a change through the copy raises ConstError. The native copy shares the cells and allows it. Not matched: refused (S15, n25)
+	static bool cellType(TypeP t) {
+		if (!t) return false;
+		auto cell = [](TypeP a) { return a && (a->k == TK::List || a->k == TK::Dict || a->k == TK::Set || a->k == TK::Str || a->k == TK::Class || a->k == TK::Vector || a->k == TK::Union); };
+		if (t->k == TK::List) return t->args.size() && cell(t->args[0]);
+		if (t->k == TK::Dict) return t->args.size() > 1 && cell(t->args[1]);
+		return false;
+	}
+	bool constCell(Expr *x) {
+		if (!x) return false;
+		if (x->type == ExprType::OWNERSHIP) return false;
+		if (x->type == ExprType::VAR) return constNames.count(static_cast<VarExpr *>(x)->name) && cellType(x->sty);
+		return false;
+	}
+	void checkConstAlias(const std::vector<Stmt *> &program) {
+		if (constNames.empty()) return;
+		std::vector<FuncStmt *> all;
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(st));
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) all.push_back(static_cast<FuncStmt *>(ms));
+			}
+		}
+		auto bad = [&](Expr *x) { unsup("a const list / dict of lists, strings or objects copied (the VM marks its inner values const)", x->line, x->col); };
+		auto chk = [&](Expr *x) { if (constCell(x)) bad(x); };
+		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) chk(static_cast<LetStmt *>(st)->value);
+				else if (st->type == StmtType::ASSIGN) chk(static_cast<AssignStmt *>(st)->value);
+				else if (st->type == StmtType::RETURN) chk(static_cast<ReturnStmt *>(st)->value);
+			}, [&](Expr *x) {
+				if (x->type == ExprType::CALL) {
+					const std::string &n = static_cast<CallExpr *>(x)->name;
+					if (n != "println" && n != "print" && n != "len" && n != "length" && n != "typeof" && n != "str")
+						for (Expr *a : static_cast<CallExpr *>(x)->args) chk(a);
+				} else if (x->type == ExprType::METHOD_CALL) {
+					for (Expr *a : static_cast<MethodCallExpr *>(x)->args) chk(a);
+				} else if (x->type == ExprType::LIST) {
+					for (Expr *a : static_cast<ListExpr *>(x)->elements) {
+						chk(a);
+						if (a->type == ExprType::INDEX && constCell(static_cast<IndexExpr *>(a)->base)) bad(a);
+					}
+				}
+			});
+		};
+		scan(program);
+		for (FuncStmt *f : all) scan(f->body);
+	}
 	void computeConsts(const std::vector<Stmt *> &program) {
 		auto scan = [&](const std::vector<Stmt *> &body) { visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) constNames.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {}); };
 		scan(program);
@@ -1106,6 +1174,7 @@ public:
 		computeKeepOpt(program);
 		computeRisky(program);
 		computeConsts(program);
+		checkConstAlias(program);
 		computeBinds(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
@@ -3728,6 +3797,7 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
+	for (bool b : f->isRef) if (b) unsup("for with a reference variable", f->line, f->col); // also `for k, @v in d` (S15 n01)
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::SE) { // over a snapshot of the elements, in the set's order
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Em c = ex(f->collections[0]);
@@ -4204,6 +4274,21 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			ar.sk = Sink{"ys::S_PARAM", p.name, line, col};
 			if (!bound[i]) {
 				if (!p.defaultValue) unsup("missing argument", line, col);
+				if (fi.cls && !fi.isCtor) { // the VM takes the default of the method that runs: an override with another default is not matched through the static type (S15 n04)
+					auto same = [](Expr *a, Expr *b) {
+						if (!a || !b) return a == b;
+						if (a->type != b->type) return false;
+						if (a->type == ExprType::STRING) return static_cast<StringExpr *>(a)->val == static_cast<StringExpr *>(b)->val;
+						if (a->type == ExprType::NUMBER) return static_cast<NumberExpr *>(a)->raw == static_cast<NumberExpr *>(b)->raw && static_cast<NumberExpr *>(a)->val == static_cast<NumberExpr *>(b)->val;
+						if (a->type == ExprType::BOOL) return static_cast<BoolExpr *>(a)->value == static_cast<BoolExpr *>(b)->value;
+						if (a->type == ExprType::VAR) return static_cast<VarExpr *>(a)->name == static_cast<VarExpr *>(b)->name;
+						return false;
+					};
+					for (CInfo *oc : classOrder)
+						for (FuncStmt *g : oc->methods)
+							if (g != fd && g->name == fd->name && g->params.size() == fd->params.size() && !same(g->params[i].defaultValue, p.defaultValue))
+								unsup("a method whose override has another default value for a parameter", line, col);
+				}
 				visit(p.defaultValue, [&](Expr *x) {
 					if ((x->type == ExprType::VAR && !(static_cast<VarExpr *>(x)->name == "None" && x->sty && x->sty->k == TK::None)) || x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) unsup("default value that is not a constant", line, col);
 				});
@@ -4211,8 +4296,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			}
 			Expr *x = bound[i];
 			if (p.mode == CopyMode::REF) {
+				// a plain (or `$`) argument of a METHOD call to an `@` parameter is a copy in the VM: the caller keeps its value (S15 n17); not matched
+				// (a plain function call binds a reference by itself when the callee declared `@`; a method call does not)
+				if (fi.cls && !fi.isCtor && !(x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF)) unsup("argument to a reference parameter that is not written with @", line, col);
 				if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
 				if (x->type != ExprType::VAR) unsup("reference argument that is not a variable", line, col);
+				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
 				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
@@ -4489,7 +4578,8 @@ Em Emitter::callExpr(CallExpr *c) {
 			for (size_t i = 0; i < c->args.size(); i++) {
 				Em v = ex(c->args[i]);
 				std::string t = tmp();
-				s += (v.big ? "ys::IT " : "auto &&") + t + " = " + v.c + "; "; // ys::IT: a BigInt temporary is freed if a later argument raises
+				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar or string is copied now (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big}, c->line, c->col) + "); ";
 			}
 			s += post;
