@@ -1,0 +1,38 @@
+9223372036854775807
+9223372036854775808
+9223372036854775809
+-9223372036854775809
+0.5
+10
+11.5
+9223372036854775815
+abcabc ab
+4
+14
+k no
+idx List index out of range
+a yes
+b no
+str yes
+8.5
+9.223372036854776e+18
+9.223372036854776e+18
+[0, 1, 2, 3, 4, 5, 6]
+[false, 2.5, None]
+[5, [11, 20]] [11, 20]
+{"b" : 2, "a" : true}
+typed Cannot put float() into list()[int()]
+[1, 7, 3]
+range List assignment index out of range
+[0, 2, 4, 6, 8, 99] [0, 2, 4, 6, 8]
+7 7
+typed Cannot put string() into list()[int()]
+[1]
+tuple append() not supported on this type
+abc
+2
+[[5], [5]]
+4
+[0, 1, 2]
+Program finished successfully in X seconds with code 0
+rc=0

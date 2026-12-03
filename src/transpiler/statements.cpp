@@ -413,6 +413,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				if (nv->cppType == "Value") {
 					std::string val = "__y_val(" + (assign->op == TokenType::ASSIGN ? letValue(assign->value, transpileExpr(assign->value)) : transpileExpr(assign->value)) + ")"; // `b = a` copies like `let b = a`
 					if (assign->op == TokenType::PLUS_EQ && nv->si.spec.empty() && !nv->isParam) { // `s += x` appends in place when nothing else holds the string
+						const std::string rhsCode = val.substr(8, val.size() - 9); // val is "__y_val(<code>)"
+						if (assign->value->type == ExprType::VAR && rhsCode.rfind("__y_rd(", 0) == 0 && rhsCode != "__y_rd(" + cpp + ")") // another boxed local, read in place
+							val = rhsCode;
+						else if (assign->value->type == ExprType::INDEX && rhsCode.rfind("__y_get_index(", 0) == 0 && rhsCode.back() == ')' && rhsCode.find("[&]") == std::string::npos) { // an element, read in place
+							output += "    __y_iadd_to_ix(" + cpp + ", " + rhsCode.substr(14) + ";\n";
+							break;
+						}
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
@@ -439,6 +446,22 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 						break;
 					}
 				}
+					if (!nv->si.spec.empty() && !nv->isParam && !nv->isRef && (nv->cppType == "long long" || nv->cppType == "double" || nv->cppType == "bool") && (assign->op == TokenType::ASSIGN || !compoundCall(assign->op, "x", "y").empty())) {
+						// a typed local (`let s: int`) kept native; this right side is not statically typed: the Env path's checks at run time
+						const std::string kind = nv->cppType == "long long" ? "int" : nv->cppType == "double" ? "float" : "bool";
+						const std::string nm = cppStr(nv->si.owner.empty() ? v->name : nv->si.owner);
+						std::string rv = "__y_val(" + transpileExpr(assign->value) + ")";
+						if (assign->op == TokenType::ASSIGN) {
+							output += "    " + cpp + " = __y_st_" + kind + "(" + rv + ", " + nm + ");\n";
+						} else if (kind != "bool" && (assign->op == TokenType::PLUS_EQ || assign->op == TokenType::MINUS_EQ || assign->op == TokenType::STAR_EQ)) {
+							const char *o = assign->op == TokenType::PLUS_EQ ? "add" : assign->op == TokenType::MINUS_EQ ? "sub" : "mul";
+							output += "    " + cpp + " = __y_st_" + kind + "_" + o + "(" + cpp + ", " + rv + ", " + nm + ");\n";
+						} else {
+							const std::string cur = kind == "int" ? "Value::Int(" + cpp + ")" : kind == "float" ? "Value::Float(" + cpp + ")" : "Value::Bool(" + cpp + ")";
+							output += "    " + cpp + " = __y_st_" + kind + "(" + compoundCall(assign->op, cur, rv) + ", " + nm + ");\n";
+						}
+						break;
+					}
 					if (assign->op != TokenType::ASSIGN && (nv->cppType == "long long" || nv->cppType == "long long&") && !compoundCall(assign->op, "x", "y").empty()) {
 						// a right side that is not statically an int: the VM's arithmetic (BigInt, float), then the type lock decides (a raw C++ operator would wrap)
 						output += "    " + cpp + " = " + (nv->cppType == "long long&" ? "__y_to_int_ref(" : "__y_to_int(") + compoundCall(assign->op, "__y_val(" + cpp + ")", "__y_val(" + transpileExpr(assign->value) + ")") + ");\n";
@@ -528,10 +551,12 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			std::string setOp = newOp("OP_SET_PROPERTY", 2, g->name, std::to_string(assign->lockType ? 8 : 0), s->line, s->col);
 			std::string tmp = getUniqueVar("_o");
 				std::string val = "__y_val(" + transpileExpr(assign->value) + ")";
-				std::string cur;
+				std::string cur, fastAdd;
 				if (assign->op != TokenType::ASSIGN) {
 					// `o.f op= v` reads the field, applies the in-place operator (objects: __plus_eq__, ...) and stores
 					std::string getOp = newOp("OP_GET_PROPERTY", 1, g->name, "", s->line, s->col);
+					if (assign->op == TokenType::PLUS_EQ && !hasCall(assign->value) && !g_usesPos) // an int field grows in place when the sites' caches allow it
+						fastAdd = "__y_field_iadd(" + setOp + ", " + getOp + ", " + tmp + ", " + val + ")";
 					if (hasCall(assign->value)) { // the field is read before the right side runs
 						cur = "Value _cf = __y_get_prop(" + getOp + ", " + tmp + "); ";
 						val = compoundCall(assign->op, "_cf", val);
@@ -540,7 +565,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				}
 				std::string objText = transpileExpr(g->object);
 				bool inPlace = objText == "__y_rd(self)" || objText == "__y_rd(obj)"; // a method's own receiver is a const reference parameter: nothing can rebind it
-				output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); " + cur + "__y_set_prop(" + setOp + ", " + tmp + ", " + val + "); }\n";
+				output += "    { " + std::string(inPlace ? "const Value &" : "Value ") + tmp + " = " + (inPlace ? "__y_cv(" : "__y_val(") + objText + "); " + cur + (fastAdd.empty() ? "__y_set_prop(" + setOp + ", " + tmp + ", " + val + ")" : fastAdd) + "; }\n";
 		}
 		break;
 	}
@@ -921,14 +946,37 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		output += "    { bool __swc_" + std::to_string(swId) + " = false;\n";
 		output += "    for (;;) {\n";
 		output += "        Value __switch_target = __y_val(" + targetStr + ");\n";
+		// every case value an int the compiler is certain of (a literal, a member of an enum defined earlier): the compare is native for an int target, the
+		// `===` chain (objects with __identical__, floats, references, BigInts) for any other
+		std::vector<long long> swKeys;
+		bool swFold = !sw->cases.empty();
+		for (const auto &c : sw->cases) {
+			long long k = 0;
+			if (!swFold || !switchKeyT(c.value, k)) {
+				swFold = false;
+				break;
+			}
+			swKeys.push_back(k);
+		}
+		if (swFold && (unsigned long long)*std::max_element(swKeys.begin(), swKeys.end()) - (unsigned long long)*std::min_element(swKeys.begin(), swKeys.end()) > 254)
+			swFold = false;
+		if (swFold)
+			output += "        const bool __swi = __switch_target.type == ValueType::INT; const long long __swv = __swi ? __switch_target.iVal : 0;\n";
 		bool firstCase = true;
+		size_t swIdx = 0;
 		for (const auto &c : sw->cases) {
 			string caseValStr = transpileExpr(c.value);
+			std::string eqCode = "__y_strict_eq(__switch_target, " + caseValStr + ")";
+			if (swFold) {
+				const std::string k = std::to_string(swKeys[swIdx]) + "LL";
+				eqCode = "(__swi ? __swv == " + k + " : __y_strict_eq(__switch_target, Value::Int(" + k + ")))";
+			}
+			swIdx++;
 			if (firstCase) {
-				output += "        if (__y_strict_eq(__switch_target, " + caseValStr + ")) {\n";
+				output += "        if (" + eqCode + ") {\n";
 				firstCase = false;
 			} else {
-				output += "        else if (__y_strict_eq(__switch_target, " + caseValStr + ")) {\n";
+				output += "        else if (" + eqCode + ") {\n";
 			}
 			output += beginScope("env_restorer");
 			for (auto stmt : c.body)
@@ -1080,8 +1128,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	case StmtType::EXPR: {
 		auto exprStmt = reinterpret_cast<struct ExprStmt *>(s);
 		stmtIncDec = exprStmt->expr->type == ExprType::INC_DEC; // the value of `x++;` is unused
+		stmtCall = exprStmt->expr->type == ExprType::METHOD_CALL;
 		std::string code = transpileExpr(exprStmt->expr);
 		stmtIncDec = false;
+		stmtCall = false;
 		output += "    " + code + ";\n";
 		break;
 	}

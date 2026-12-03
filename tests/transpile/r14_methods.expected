@@ -1,0 +1,69 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r14_methods.Y:73:12
+   |
+73 |       if k == 1: { q = s }
+   |            ^^
+   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+73 ~       if k === 1: { q = s }
+
+warning: r14_methods.Y (1 warning)
+0 0 10 11 11
+0 0
+0.5 -1
+12 12 23 25 26
+100 100
+0.5 -1
+28 28 40 43 45
+300 300
+0.5 -1
+48 48 61 65 68
+600 600
+0.5 -1
+72 72 86 91 95
+1000 1000
+0.5 -1
+100 100 115 121 126
+1500 1500
+0.5 -1
+126 1500 0.5
+126
+1600
+128
+1900
+132
+132
+133
+2100
+2400
+access Cannot access private method 'hidden' of 'Counter'
+42
+field 'add' is a field of Other holding int(), not a callable
+1
+2
+4
+const Cannot assign to const field 'c'
+typed Cannot change type of locked field 'n': it holds int(), got bigint() 9223372036854775807
+9223372036854775801 2 6
+9223372036854775802 3 7
+9223372036854775803 4 8
+9223372036854775804 5 9
+9223372036854775805 6 10
+9223372036854775806 7 11
+9223372036854775807 8 12
+9223372036854775808 9 13
+9223372036854775809 10 14
+9223372036854775810 11 15
+9223372036854775811 12 16
+9223372036854775812 13 17
+9223372036854775813 14 18
+9223372036854775814 15 19
+none None() has no method 'add'
+constrecv Cannot change property 'n' of a const object
+676 7600 7
+argc Missing required argument 'k'
+argc2 Too many arguments: 'add' takes 1 but 2 were given
+missing 'Counter' object has no attribute 'missing'
+deleted Unsupported operand types for +: NoType and int()
+Program finished successfully in X seconds with code 0
+rc=0

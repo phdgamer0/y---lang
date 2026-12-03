@@ -251,10 +251,128 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 			conv = a;
 		call += (i ? ", " : "") + conv;
 	}
-	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); })";
+	// a method whose parameters are all plain (untyped, by value, no rest / keyword parameter) and whose result is not checked: its C++ function can be
+	// called directly by a call site that knows the class (__y_invoke_d)
+	bool plainMethod = !f->isCached && !f->returnsConst && !f->returnsRef && f->returnType == ValueType::NOTYPE && !f->returnSpec && f->params.size() <= 4;
+	for (size_t i = 2; plainMethod && i < params.size(); i++)
+		plainMethod = !params[i].isVariadic && !params[i].isKwargs && !params[i].spec && !params[i].written && !params[i].isConst && params[i].mode == CopyMode::SHALLOW && params[i].type == ValueType::NOTYPE && info.paramTypeStrs[i] == "Value";
+	return "__y_method(" + cppStr(f->name) + ", {" + specs + "}, static_cast<ValueType>(" + std::to_string((int)f->returnType) + "), " + (f->returnsConst ? "true" : "false") + ", " + (f->returnsRef ? "true" : "false") + ", " + (f->isCached ? "true" : "false") + ", " + cppStr(f->returnSpec ? f->returnSpec->str() : "") + ", [](const std::vector<Value> &_a, int, int) -> Value { return " + cppName + "(" + call + "); }" + (plainMethod ? ", (void *)&" + cppName : std::string()) + ")";
+}
+
+// an int the compiler (and so the VM's `switch` table) is certain of: an int literal, `-literal`, a public int member of an enum defined earlier at top level
+static bool intConst(Expr *e, long long &out) {
+	if (!e)
+		return false;
+	if (e->type == ExprType::NUMBER) {
+		auto n = static_cast<NumberExpr *>(e);
+		if (n->isFloat || !intLiteral(n))
+			return false;
+		out = n->raw.empty() ? (long long)n->val : std::stoll(n->raw);
+		return true;
+	}
+	if (e->type == ExprType::BINARY) {
+		auto b = static_cast<BinExpr *>(e);
+		if (b->op == TokenType::MINUS && b->unary && (!b->left || (b->left->type == ExprType::NUMBER && static_cast<NumberExpr *>(b->left)->val == 0)) && b->right && b->right->type == ExprType::NUMBER) {
+			long long v;
+			if (!intConst(b->right, v) || v == LLONG_MIN)
+				return false;
+			out = -v;
+			return true;
+		}
+	}
+	return false;
+}
+void CppTranspiler::noteEnumT(ClassStmt *c) {
+	EnumT info;
+	bool isEnum = false, ok = true;
+	for (const auto &p : c->parents) {
+		auto it = foldEnums.find(p);
+		const bool known = it != foldEnums.end();
+		if (p == "Enum" || known) {
+			isEnum = true;
+			if (c->parents.size() == 1 && known && it->second.foldable)
+				info = it->second;
+			else if (c->parents.size() != 1 || known)
+				ok = false;
+		}
+	}
+	if (!isEnum)
+		return;
+	std::set<std::string> names, methods;
+	struct Sect { const std::vector<Stmt *> *body; AccessLevel acc; } sects[] = {{&c->publicBody, AccessLevel::PUBLIC}, {&c->privateBody, AccessLevel::PRIVATE}, {&c->protectedBody, AccessLevel::PROTECTED}};
+	for (auto &sec : sects)
+		for (Stmt *st : *sec.body) {
+			if (!ok)
+				break;
+			if (st->type == StmtType::FUNC)
+				methods.insert(static_cast<FuncStmt *>(st)->name);
+			else if (st->type == StmtType::MULTI_LET)
+				ok = false;
+			else if (st->type == StmtType::LET) {
+				auto let = static_cast<LetStmt *>(st);
+				std::string n = let->name;
+				if (n.rfind("self.", 0) == 0)
+					continue;
+				if (n.rfind("obj.", 0) == 0)
+					n = n.substr(4);
+				if (!names.insert(n).second) {
+					ok = false;
+					break;
+				}
+				AccessLevel acc = let->accessExplicit ? let->access : sec.acc;
+				long long v = 0;
+				bool isInt = false;
+				if (!let->value) { // no value: the last int member + 1, from 0
+					v = info.hasLast ? (long long)((unsigned long long)info.last + 1ULL) : 0;
+					isInt = true;
+				} else if (intConst(let->value, v)) {
+					isInt = true;
+				} else if (let->value->type == ExprType::STRING || let->value->type == ExprType::BOOL || (let->value->type == ExprType::NUMBER && static_cast<NumberExpr *>(let->value)->isFloat)) {
+					isInt = false; // a string / float / bool member: no key
+				} else {
+					ok = false; // anything else the compiler could not fold: the whole enum is not foldable
+					break;
+				}
+				if (isInt) {
+					info.last = v;
+					info.hasLast = true;
+					if (acc == AccessLevel::PUBLIC)
+						info.members[n] = v;
+					else
+						info.members.erase(n);
+				} else
+					info.members.erase(n);
+			}
+		}
+	for (const auto &m : methods)
+		if (names.count(m))
+			ok = false;
+	info.foldable = ok;
+	foldEnums[c->name] = info;
+}
+bool CppTranspiler::switchKeyT(Expr *e, long long &out) {
+	if (e && e->type == ExprType::GET) {
+		auto g = static_cast<GetExpr *>(e);
+		if (!g->object || g->object->type != ExprType::VAR)
+			return false;
+		const std::string &n = static_cast<VarExpr *>(g->object)->name;
+		if (g_fnNames.count(n) || lookupNativeVar(n) || lookupConst(n))
+			return false; // a local or parameter of that name hides the class
+		auto en = foldEnums.find(n);
+		if (en == foldEnums.end() || !en->second.foldable)
+			return false;
+		auto m = en->second.members.find(g->name);
+		if (m == en->second.members.end())
+			return false;
+		out = m->second;
+		return true;
+	}
+	return intConst(e, out);
 }
 
 void CppTranspiler::transpileClass(ClassStmt *c) {
+	if (funcDepth == 0)
+		noteEnumT(c);
 	const std::string &cn = c->name;
 	std::string var = "__cls_" + cn;
 	if (globalDecls.find("ClassObject *" + var + " ") == std::string::npos)

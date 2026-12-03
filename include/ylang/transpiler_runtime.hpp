@@ -1441,6 +1441,14 @@ inline Value __y_index_ref(Value base, const Value &index0) {
     return r;
 }
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
+// `dst = o` for two values that hold no heap object (the common element store): the flags and the 8-byte union, no reference count
+inline void __y_assign_scalar(Value &dst, const Value &o) {
+    if (!dst.ref && !o.ref) {
+        dst.type = o.type; dst.isConst = o.isConst; dst.isLocked = o.isLocked; dst.isAddress = o.isAddress;
+        std::memcpy(&dst.iVal, &o.iVal, sizeof(dst.iVal));
+    } else
+        dst = o;
+}
 inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
     if (!base0.isConst && base0.type == ValueType::LIST && index0.type == ValueType::INT) { // an element of a list, in range: OP_SET_INDEX's checks without the copies
         auto *list = static_cast<ListObject *>(base0.ref.get());
@@ -1448,7 +1456,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
         if (idx >= 0 && idx < (long long)list->elements.size()) {
             if (list->elemSpec) checkElementWrite(base0, val, 0, 0);
             if (val.type == ValueType::REFERENCE) checkRefLoop(val, &list->elements[idx], 0, 0);
-            list->elements[idx] = val;
+            __y_assign_scalar(list->elements[idx], val);
             return;
         }
     }
@@ -2011,6 +2019,7 @@ inline Value __y_trampoline(const std::shared_ptr<__YCell> &cell) {
 }
 struct __YNative : FunctionObject {
     NativeFunc body;
+    void *direct = nullptr; // a method whose parameters are all plain (untyped, by value): the C++ function (const Value &self, const Value &obj, Value...), callable without a vector
     std::shared_ptr<__YCell> cell;
     using FunctionObject::FunctionObject;
 };
@@ -2380,6 +2389,47 @@ inline Value __y_invoke(__YOp &op, Value obj, std::initializer_list<Value> il) {
     if (__y_invoke_fast(op, obj, il.begin(), il.size(), out)) return out;
     return __y_invoke(op, std::move(obj), std::vector<Value>(il));
 }
+// Per-site direct call of a method (the site's receiver is a local, nothing else can rebind it during the call): once the general call has shown which class
+// and method the site reaches (the same per-site cache as __y_invoke_fast: class, calling class and g_classEpoch), the transpiled body is called without the
+// argument vector, the std::function and the receiver copy. A field named like the method still hides it, as in __y_invoke_fast.
+struct __YDirect { ClassObject *k = nullptr; uint64_t ep = 0; void *fn = nullptr; Value kv; };
+template <int ID> inline __YDirect &__y_dsite() { static __YDirect d; return d; }
+inline Value __y_invoke_d(__YOp &op, __YDirect &d, const Value &recv, std::initializer_list<Value> il) {
+    if (recv.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE) {
+        auto *inst = static_cast<InstanceObject *>(recv.ref.get());
+        if (inst->klass == d.k && d.ep == g_classEpoch && il.size() <= 4 && !inst->fields.count(op.name)) {
+            bool fits = true;
+            for (const Value &a : il) fits = fits && a.type != ValueType::PAIRED && a.type != ValueType::OMIT_MARKER;
+            if (fits) {
+                Value a[4];
+                size_t i = 0;
+                for (const Value &x : il) { a[i] = x; __y_bind_copy(a[i]); i++; }
+                Value out;
+                switch (il.size()) {
+                case 0: out = ((Value (*)(const Value &, const Value &))d.fn)(recv, d.kv); break;
+                case 1: out = ((Value (*)(const Value &, const Value &, Value))d.fn)(recv, d.kv, std::move(a[0])); break;
+                case 2: out = ((Value (*)(const Value &, const Value &, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1])); break;
+                case 3: out = ((Value (*)(const Value &, const Value &, Value, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1]), std::move(a[2])); break;
+                default: out = ((Value (*)(const Value &, const Value &, Value, Value, Value, Value))d.fn)(recv, d.kv, std::move(a[0]), std::move(a[1]), std::move(a[2]), std::move(a[3])); break;
+                }
+                if (out.type == ValueType::NOTYPE) out = Value::None();
+                return out;
+            }
+        }
+    }
+    Value r = __y_invoke(op, recv, il);
+    if (recv.type == ValueType::INSTANCE && op.op == OpCode::OP_INVOKE && il.size() <= 4) { // remember what the general call found
+        auto *inst = static_cast<InstanceObject *>(recv.ref.get());
+        ClassObject *caller = op.owner ? *op.owner : nullptr;
+        if (op.acHit(inst->klass, caller) && op.acOk && op.acNm) {
+            auto *nm = static_cast<__YNative *>(op.acNm);
+            if (nm->direct && nm->params.size() == il.size() + 2) {
+                d.k = inst->klass; d.ep = g_classEpoch; d.fn = nm->direct; d.kv = __y_class_value(inst->klass);
+            }
+        }
+    }
+    return r;
+}
 inline Value __y_super(__YOp &op, const Value &self, const Value &obj) { return op.run(self, obj, nullptr, 0); }
 // calling something that is not a plain native function: a class (constructor), a method read off a class, an object with __call__
 // Cycles of objects. The VM's collector cannot be used (it does not see C++ locals and temporaries), so this one asks the
@@ -2591,6 +2641,54 @@ inline Value __y_imul(const Value &a, const Value &b) {
     return __y_iop(OpCode::OP_IMUL, TokenType::STAR, a, b);
 }
 inline Value __y_idiv(const Value &a, const Value &b) { return __y_iop(OpCode::OP_IDIV, TokenType::SLASH, a, b); }
+// `self.f += v` on an int field: one lookup and the add in place when the sites' caches say the field is plain (the general line otherwise)
+inline Value __y_field_iadd(__YOp &opSet, __YOp &opGet, const Value &obj, const Value &rhs) {
+    if (obj.type == ValueType::INSTANCE && !obj.isConst && rhs.type == ValueType::INT && opSet.op == OpCode::OP_SET_PROPERTY && opGet.op == OpCode::OP_GET_PROPERTY &&
+        opSet.imm.size() == 1 && !(opSet.imm[0] & 28) && opSet.spec.empty() && !(opSet.name[0] == '_' && opSet.name[1] == '_') && !(opGet.name[0] == '_' && opGet.name[1] == '_')) {
+        auto *inst = static_cast<InstanceObject *>(obj.ref.get());
+        ClassObject *caller = opSet.owner ? *opSet.owner : nullptr;
+        if (opSet.acHit(inst->klass, caller) && opSet.acOk && opGet.acHit(inst->klass, opGet.owner ? *opGet.owner : nullptr) && opGet.acOk) {
+            auto it = inst->fields.find(opGet.name);
+            if (it != inst->fields.end()) {
+                Value &f = it->second;
+                long long r;
+                if (f.type == ValueType::INT && !f.isLocked && !f.isConst && !f.isAddress && !__builtin_add_overflow(f.iVal, rhs.iVal, &r)) { f.iVal = r; return Value::None(); }
+            }
+        }
+    }
+    return __y_set_prop(opSet, obj, __y_iop(OpCode::OP_IADD, TokenType::PLUS, __y_get_prop(opGet, obj), rhs));
+}
+// a store into a native typed local (`let s: int`) of a value the transpiler cannot type: the Env path's checks in its order (the declared type,
+// then the lock), so the errors are the VM's
+inline long long __y_store_int(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("int()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::INT) return v.iVal;
+    throw TypeError("Cannot change type of locked variable: it holds int(), got " + typeSpecName(v.type), 0, 0);
+}
+inline double __y_store_float(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("float()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::FLOAT) return v.fVal;
+    throw TypeError("Cannot change type of locked variable: it holds float(), got " + typeSpecName(v.type), 0, 0);
+}
+inline bool __y_store_bool(Value v, const char *n) {
+    static const auto sp = parseTypeSpecText("bool()");
+    enforceType(v, sp, std::string("'") + n + "'", 0, 0);
+    if (v.type == ValueType::BOOL) return v.bVal;
+    throw TypeError("Cannot change type of locked variable: it holds bool(), got " + typeSpecName(v.type), 0, 0);
+}
+inline long long __y_st_int(const Value &v, const char *n) { return v.type == ValueType::INT ? v.iVal : __y_store_int(v, n); }
+inline double __y_st_float(const Value &v, const char *n) { return v.type == ValueType::FLOAT ? v.fVal : __y_store_float(v, n); }
+inline bool __y_st_bool(const Value &v, const char *n) { return v.type == ValueType::BOOL ? v.bVal : __y_store_bool(v, n); }
+// `s op= v` on such a local: int / int and float / float inline, anything else the VM's arithmetic then the store checks
+#define __Y_ST_OPS(NAME, BI, OPC, TOK, FOP) \
+    inline long long __y_st_int_##NAME(long long c, const Value &r, const char *n) { long long x; if (r.type == ValueType::INT && !BI(c, r.iVal, &x)) return x; return __y_st_int(__y_iop(OpCode::OPC, TokenType::TOK, Value::Int(c), r), n); } \
+    inline double __y_st_float_##NAME(double c, const Value &r, const char *n) { if (r.type == ValueType::FLOAT) return c FOP r.fVal; return __y_st_float(__y_iop(OpCode::OPC, TokenType::TOK, Value::Float(c), r), n); }
+__Y_ST_OPS(add, __builtin_add_overflow, OP_IADD, PLUS, +)
+__Y_ST_OPS(sub, __builtin_sub_overflow, OP_ISUB, MINUS, -)
+__Y_ST_OPS(mul, __builtin_mul_overflow, OP_IMUL, STAR, *)
+#undef __Y_ST_OPS
 inline Value __y_shallow_copy(const Value &v) {
     if (v.type == ValueType::INSTANCE) {
         if (v.ref.use_count() == 1) return v; // nothing else holds this brand-new object: nothing to copy (as OP_SHALLOW_COPY)
@@ -3058,7 +3156,7 @@ inline Value __y_func(const char *name, std::vector<ParamSpec> params, ValueType
     return v;
 }
 // the FunctionObject of a method: parameters (self and obj first), and a chunk that hands the bound parameters to `body`
-inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body) {
+inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueType rt, bool retConst, bool retRef, bool cached, const char *retSpec, NativeFunc body, void *direct = nullptr) {
     std::vector<ParamSpec> all;
     all.push_back({"self", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
     all.push_back({"obj", CopyMode::SHALLOW, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
@@ -3079,6 +3177,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
     ch->write(OpCode::OP_RETURN, 0, 0);
     auto *f = new __YNative(all, rt, {}, retConst, {}, nullptr, cached, ch, retRef);
     f->body = body;
+    f->direct = direct;
     f->cell = cell;
     cell->fn = f;
     if (*retSpec) {
@@ -3097,6 +3196,11 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 [[noreturn]] inline void __y_int_overflow_n(const char *name) {
     if (name[0] == '^') throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
     throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
+inline long long __y_to_int_n(const Value &v0, const char *n) { // a checked store / return of an ordered int expression: a BigInt result is the store's error
+    const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;
+    if (v.type == ValueType::BIGINT) __y_int_overflow_n(n);
+    return __y_to_int(v0);
+}
 inline long long __y_ckn_add(long long a, long long b, const char *n) { long long r; if (__builtin_add_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_sub(long long a, long long b, const char *n) { long long r; if (__builtin_sub_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
 inline long long __y_ckn_mul(long long a, long long b, const char *n) { long long r; if (__builtin_mul_overflow(a, b, &r)) __y_int_overflow_n(n); return r; }
@@ -3112,6 +3216,11 @@ inline long long __y_wf_mul(__int128 a, __int128 b, const char *n) { return __y_
 inline void __y_range_check(long long a, long long b, long long c) {
     checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);
     if (c == 0) throw ValueError("range() step must not be zero", 0, 0);
+}
+inline long long __y_range_count(long long start, long long step, long long end) { // the number of elements of range(start, end, step) (an upper bound is enough: it only sizes a reservation)
+    if (step > 0 ? start >= end : start <= end) return 0;
+    __int128 n = ((__int128)end - start + (step > 0 ? step - 1 : step + 1)) / step;
+    return n > (__int128)(1LL << 40) ? (1LL << 40) : (long long)n;
 }
 inline bool __y_range_at(long long start, long long step, long long i, long long end, long long &cur) {
     long long m;
@@ -3165,8 +3274,67 @@ inline long long __y_length_ll(const Value &v) {
     }
     return __y_call(__y_get(y_transpile_globals, "length"), {v}).iVal; // the built-in always answers with an int (or throws)
 }
+// `x++;` / `x--;` as a statement on a local kept as a Value: a plain int steps in place
+inline void __y_inc_local(Value &var) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress && var.iVal != LLONG_MAX) { ++var.iVal; return; }
+    Value tmp = __y_inc_stmt(__y_rd(var)); __y_assign_local(var, tmp);
+}
+inline void __y_dec_local(Value &var) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress && var.iVal != LLONG_MIN) { --var.iVal; return; }
+    Value tmp = __y_dec(__y_rd(var)); __y_assign_local(var, tmp);
+}
+// the element `base[index]` of a list read in place (nullptr: not a list, not an int index, out of range)
+template <class I> inline const Value *__y_peek_index(const Value &base, const I &index) {
+    if constexpr (std::is_same_v<I, Value> || std::is_same_v<I, long long>) {
+        if (base.type != ValueType::LIST) return nullptr;
+        long long i;
+        if constexpr (std::is_same_v<I, Value>) { if (index.type != ValueType::INT) return nullptr; i = index.iVal; } else i = index;
+        const auto &el = static_cast<ListObject *>(base.ref.get())->elements;
+        if (i < 0) i += (long long)el.size();
+        return i >= 0 && i < (long long)el.size() ? &el[i] : nullptr;
+    }
+    return nullptr;
+}
+// `if xs[i]:` without copying the element
+template <class I> inline bool __y_index_truthy(const Value &base, const I &index, int line, int col) {
+    if (const Value *e = __y_peek_index(base, index)) {
+        if (e->type == ValueType::BOOL) return e->bVal;
+        if (e->type == ValueType::INT) return e->iVal != 0;
+    }
+    return __y_is_truthy(__y_get_index(base, index, line, col));
+}
+// `s += xs[i]` without copying the element
+template <class I> inline void __y_iadd_to_ix(Value &var, const Value &base, const I &index, int line, int col) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress)
+        if (const Value *e = __y_peek_index(base, index))
+            if (e->type == ValueType::INT) {
+                long long r;
+                if (!__builtin_add_overflow(var.iVal, e->iVal, &r)) { var.iVal = r; return; }
+            }
+    __y_iadd_to(var, __y_get_index(base, index, line, col));
+}
+// `xs.append(v)` on a list local: the resolver's own append without the receiver copy and the argument vector (anything else: the general call)
+inline bool __y_append_fast(const Value &recv, Value &arg) {
+    const Value &o = __y_rd(recv);
+    if (o.type == ValueType::LIST && !o.isConst && !recv.isConst && !static_cast<ListObject *>(o.ref.get())->elemSpec) {
+        static_cast<ListObject *>(o.ref.get())->elements.push_back(std::move(arg));
+        return true;
+    }
+    return false;
+}
+inline void __y_append_stmt(__YOp &op, const Value &recv, Value arg) {
+    if (!__y_append_fast(recv, arg)) __y_invoke(op, recv, {std::move(arg)});
+}
+inline Value __y_append_val(__YOp &op, const Value &recv, Value arg) {
+    if (__y_append_fast(recv, arg)) return __y_rd(recv);
+    return __y_invoke(op, recv, {std::move(arg)});
+}
 // `s += x` on a local kept as a Value: a string nobody else holds grows in place, everything else is the plain path
 inline void __y_iadd_to(Value &var, const Value &rhs) {
+    if (var.type == ValueType::INT && rhs.type == ValueType::INT && !var.isConst && !var.isAddress) { // a plain int grows in place (overflow: the general path makes the BigInt)
+        long long r;
+        if (!__builtin_add_overflow(var.iVal, rhs.iVal, &r)) { var.iVal = r; return; }
+    }
     if (var.type == ValueType::STRING && rhs.type == ValueType::STRING && !var.isConst && var.ref.use_count() == 1 && !static_cast<StringObject *>(var.ref.get())->literal) {
         static_cast<StringObject *>(var.ref.get())->value += static_cast<StringObject *>(rhs.ref.get())->value;
         return;

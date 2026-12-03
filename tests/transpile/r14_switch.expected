@@ -1,0 +1,59 @@
+warning[W0017 duplicate-case]: this case value already appears on line 205
+   --> r14_switch.Y:207:12
+    |
+207 |       case 1 then do: { return "second 1" }
+    |            ^
+    = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[W0017 duplicate-case]: this case value already appears on line 213
+   --> r14_switch.Y:215:12
+    |
+215 |       case 1 then do: { return "second 1" }
+    |            ^
+    = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+   --> r14_switch.Y:252:12
+    |
+252 |       case 1 then do: {
+    |            ^
+    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
+   --> r14_switch.Y:259:12
+    |
+259 |       case 2 then do: {
+    |            ^
+    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
+
+warning: r14_switch.Y (4 warnings)
+literals 52 targets, 0 different
+enum members 52 targets, 0 different
+constants 52 targets, 0 different
+edge 254 52 targets, 0 different
+range 255 52 targets, 0 different
+range 256 52 targets, 0 different
+wide 257 52 targets, 0 different
+huge 52 targets, 0 different
+duplicates 52 targets, 0 different
+minus four PINK RED base+step base-2step 257 max first 1
+three [1, 2, 3]
+three [1, 2, 3]
+default [0, 1, 10, 11, 8, 50, 0]
+default [1, 2, 1]
+two two two two
+["a", "end"] ["b", "end"] ["d", "end"]
+1-1 1-2 1-? 2-RED 2-? ?
+["one", "|", "two", "|", "three", "|", "d4", "|", "one", "|", "two", "|", "three", "|", "d9", "|", "one", "|"]
+one default one
+param RED
+shadow(5): int() has no attribute 'RED'
+param BASE default param BASE
+local TOP default
+late A late B default
+private: Cannot access private field 'SECRET' of 'Color'
+one
+unknown: Class 'Color' has no attribute 'PURPLE'
+yes! no! default default
+Program finished successfully in X seconds with code 0
+rc=0

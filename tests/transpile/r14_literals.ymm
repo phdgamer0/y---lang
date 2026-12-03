@@ -1,0 +1,37 @@
+~ round 14 item 6: int literals as native operands next to values of every type
+define class Num: {
+   #public:
+      define function __construct__(v): { self.v = v }
+      define function __plus__(o): { return self.v + o }
+      define function __minus__(o): { return self.v - o }
+      define function __times__(o): { return self.v * o }
+      define function __less__(o): { return self.v < o }
+   #private:
+   #protected:
+}
+define function ops(x): {
+   println(x + 1, 2 + x)
+   println(x - 1)
+   println(x * 3)
+   println(x == 1, x != 1, x === 1, x !== 1)
+   println(x < 5, x <= 5, x > 5, x >= 5)
+   println(x % 3, x // 2, x / 4)
+   println(x & 1, x | 8, x ^ 3)
+}
+define function main(): {
+   for x in [7, 0, -4, 9223372036854775807, 2.5, true, 100000000000000000000] do: {
+      try: { ops(x) } catch Error as e do: { println("ERR", e.message) }
+   }
+   for x in ["s", None, [1, 2], (1, 2)] do: {
+      try: { println(x + 1) } catch Error as e do: { println("ERR+", e.message) }
+      try: { println(x * 2) } catch Error as e do: { println("ERR*", e.message) }
+      try: { println(x == 1, x === 1) } catch Error as e do: { println("ERR=", e.message) }
+      try: { println(x < 5) } catch Error as e do: { println("ERR<", e.message) }
+   }
+   let n = Num(6)
+   println(n + 1, n - 1, n * 2, n < 7)
+   let a = 9223372036854775807
+   let b = a + 1
+   let c = b - 1
+   println(a, b, c, c === a, 1 + a, a * 2)
+}

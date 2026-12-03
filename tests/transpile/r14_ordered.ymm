@@ -1,0 +1,18 @@
+~ round 14 item 1: ordered operands that are typed calls, sum may overflow
+let calls = 0
+define function g(n: int) -> int: {
+   calls += 1
+   return n * 1000000000
+}
+define function sum2(n: int) -> int: { return g(n) + g(n + 1) }
+define function sum2u(n: int): { return g(n) + g(n + 1) }
+define function prod(n: int): { return g(n) * g(n + 1) }
+define function dif(n: int): { return g(n) - g(0 - n) }
+define function main(): {
+   println(sum2(1), sum2u(1), prod(1), dif(1))
+   println(sum2u(5000000000), prod(5000000000), dif(5000000000))
+   try: { println(sum2(5000000000)) } catch TypeError as e do: { println("type:", e.message) }
+   try: { println(sum2(9000000000)) } catch TypeError as e do: { println("type:", e.message) }
+   println(calls)
+   println(g(3) < g(4), g(9223372036) < g(9223372036) * 3)
+}

@@ -1,0 +1,40 @@
+warning[W0003 shadowed-builtin]: 'range' hides the built-in of the same name
+  --> r14_comp.Y:51:8
+   |
+51 |    let range = myrange
+   |        ^^^^^
+   = help: rename it; while it exists, calls to the built-in 'range' reach this variable instead
+
+warning: r14_comp.Y (1 warning)
+[0, 2, 4, 6]
+[2, 3, 4, 5, 6]
+[10, 7, 4, 1]
+[4, 8]
+[]
+[0, 1, 2]
+[2, 3, 4]
+skipped
+err range() step must not be zero
+[0.0, 1.0, 2.0]
+div Division by zero
+{2, 1, 0}
+{3 : 9, 2 : 4, 1 : 1, 0 : 0}
+(0, 1, 2)
+[[], [0], [0, 1], [0, 1, 2]]
+[[0, 0, 0], [0, 1, 2], [0, 2, 4]]
+[[], [0], [0, 1], [0, 1, 2]]
+[[0, 0, 0, 0], [0, 1, 2, 3, 4], [0, 2, 4, 1, 3, 0]]
+{5, 1, 4, 0}
+[0, 4611686018427387904, 9223372036854775808, 13835058055282163712]
+[0, 0, 1, 1, 2, 2, 3, 3]
+[99, 2, 3] [10, 20, 30]
+[10, 20, 30] [-1, 20, 30]
+[1, 2, 3, 11, 12, 13, 21] [1, 2, 3, 11, 12, 13, 21]
+[[1, 5], [2]] [[1, 5], [2]]
+[0, 1, 4] 7
+big range bound is too large (limit 2**53)
+[0, 1, 2, 3, 1]
+[103, 200]
+[102, 204]
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,54 @@
+~ round 14 item 1: native int expressions with an overflow fallback
+define function cmp(a: int, b: int, c: int): {
+   println(a + b > c)
+   println(a * b < c)
+   println((a + b) % 5 === 0)
+   println(a * b + c >= 0)
+   println(a - b - c != 0)
+   println(a * a * a === 0)
+   println(a * b % 7)
+   println((a * b) % 7 === 3)
+   println(a + b * c)
+   println(a * b + c * a)
+   println(-a - b > c)
+}
+define function mid(a: int, z: int): {
+   println(a * a % z)
+   println(a * a + 1 > z)
+}
+define function loop(n: int): {
+   let hits = 0
+   for i in range(n) do: {
+      for j in range(n) do: {
+         if (i + j) % 5 === 0: { hits++ }
+         if i * j > 12 and i - j < 3: { hits += 2 }
+      }
+   }
+   println(hits)
+}
+define function main(): {
+   cmp(3, 4, 5)
+   cmp(9223372036854775807, 1, 0)
+   cmp(9223372036854775807, 2, -5)
+   cmp(-9223372036854775807, 9223372036854775807, 3)
+   cmp(4611686018427387904, 4611686018427387904, 1)
+   cmp(3037000500, 3037000500, 9223372036854775807)
+   mid(10, 3)
+   mid(5000000000, 3)
+   mid(5000000000, 4611686018427387904)
+   try: { mid(10, 0) } catch DivisionByZeroError as e do: { println("err:", e.message) }
+   try: { mid(5000000000, 0) } catch DivisionByZeroError as e do: { println("err:", e.message) }
+   loop(30)
+   ~ the value changes type between iterations: the untyped variable is a BigInt after the first overflow
+   let big = 9223372036854775800
+   for k in range(12) do: {
+      big = big + k
+      let t = k * big + 1
+      println(t > big)
+   }
+   println(big)
+   let x: int = 4000000000
+   let y: int = 4000000000
+   println(x * y + 1)
+   println(x * y % 1000)
+}

@@ -1,0 +1,27 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> r14_paramoverflow.Y:2:19
+  |
+2 | define function f(a, b: int, c): { return b }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0024 unused-parameter]: parameter 'c' is never read
+ --> r14_paramoverflow.Y:2:30
+  |
+2 | define function f(a, b: int, c): { return b }
+  |                              ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: r14_paramoverflow.Y (2 warnings)
+1 Type mismatch for 'b': expected int(), got bigint()
+2 Type mismatch for 'b': expected int(), got bigint()
+3 Type mismatch for 'b': expected int(), got bigint()
+4 Type mismatch for 'b': expected int(), got bigint()
+5 Return type mismatch in 'g': expected int(), got bigint()
+6 Return type mismatch in 'h': expected int(), got bigint()
+12
+8 Return type mismatch in 'k': expected int(), got bigint()
+9223372036854775807
+9223372036854775807
+Program finished successfully in X seconds with code 0
+rc=0

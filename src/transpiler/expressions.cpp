@@ -196,7 +196,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
 					}
 				} else if (exprType(argExpr, true) == baseCppType(paramType)) {
-					return emitNative(argExpr, true); // typed param: an overflow is a type error, as in the VM
+					// typed param: an overflow is a type error, as in the VM (an int parameter's binding names it: `Type mismatch for 'b': expected int(), got bigint()`)
+					if (baseCppType(paramType) == "long long" && !curParamName.empty())
+						g_ckName = curParamName;
+					std::string nat = emitNative(argExpr, true);
+					g_ckName.clear();
+					return nat;
 				} else if (paramType == "long long" || paramType == "const long long") {
 					return "__y_arg_int(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
 				} else if (paramType == "double" || paramType == "const double") {
@@ -581,6 +586,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::METHOD_CALL: {
 		auto mc = static_cast<MethodCallExpr *>(e);
+		const bool isStmtCall = stmtCall; // the value of `xs.append(v);` is unused (only the statement's own call, not one in its arguments)
+		stmtCall = false;
 		string objStr = "__y_val(" + transpileExpr(mc->object) + ")";
 		if (mc->object->type == ExprType::VAR) { // a const receiver keeps its flag: a method that may mutate is refused
 			const std::string &rn = static_cast<VarExpr *>(mc->object)->name;
@@ -615,6 +622,17 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		for (size_t i = 0; i < argCodes.size(); i++)
 			argsStr += (i ? ", " : "") + argCodes[i];
 		std::string op = newOp("OP_INVOKE", 1 + (int)mc->args.size(), mc->method, std::to_string(mc->args.size()), e->line, e->col);
+		if (mc->method == "append" && mc->args.size() == 1 && !hasSpread && !programHasDelete && mc->object->type == ExprType::VAR && objStr.rfind("__y_val(__y_rd(", 0) == 0 &&
+			 objStr.back() == ')' && !hasCall(mc->args[0]) && !hasIncDec(mc->args[0])) { // a list held in a boxed local: no receiver copy, no argument vector
+			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
+			return std::string(isStmtCall ? "__y_append_stmt(" : "__y_append_val(") + op + ", " + recvRef + ", " + argCodes[0] + ")";
+		}
+		if (!hasSpread && !programHasDelete && !g_usesPos && mc->args.size() <= 4 && mc->object->type == ExprType::VAR && objStr.rfind("__y_val(__y_rd(", 0) == 0 && objStr.back() == ')' &&
+			 [&] { auto *rv = lookupNativeVar(static_cast<VarExpr *>(mc->object)->name); return rv && rv->cppType == "Value" && !rv->isRef && !rv->isConst; }()) {
+			// a method called on a local (boxed, so nothing else can rebind it during the call): per-site direct call once the class is known (__y_invoke_d)
+			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
+			return "__y_invoke_d(" + op + ", __y_dsite<__COUNTER__>(), " + recvRef + ", {" + argsStr + "})";
+		}
 		const bool tmpRecv = programHasDelete && tempObject(mc->object); // the VM drops a temporary receiver when the call returns
 		const std::string recv = tmpRecv ? "_rcv" : objStr;
 		std::string inv = hasSpread ? "__y_invoke(" + op + ", " + recv + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_invoke(" + op + ", " + recv + ", {" + argsStr + "})";
@@ -654,6 +672,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (nv->cppType == "Value") {
 					std::string helper = incDec->isIncrement ? (stmtIncDec ? "__y_inc_stmt" : "__y_inc") : "__y_dec";
 					const std::string asg = nv->isParam ? "__y_assign_param" : "__y_assign_local"; // a parameter keeps the flags of its argument
+					if (stmtIncDec && !nv->isParam) // the value is unused: a plain int steps in place
+						return std::string(incDec->isIncrement ? "__y_inc_local(" : "__y_dec_local(") + cpp + ")";
 					if (incDec->isPrefix || stmtIncDec)
 						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); " + asg + "(" + cpp + ", tmp); return tmp; }()";
 					return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_rd(") + cpp + "), " + (incDec->isIncrement ? "true" : "false") + ", old); " + asg + "(" + cpp + ", tmp); return old; }()";
@@ -735,6 +755,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				std::string nbody = transpileExpr(&tmp);
 				if (hadL) top["\x01L"] = sl; else top.erase("\x01L");
 				if (hadR) top["\x01R"] = sr; else top.erase("\x01R");
+				if (lt == "long long" && rt == "long long" && !g_usesPos && (bin->op == TokenType::PLUS || bin->op == TokenType::MINUS || bin->op == TokenType::STAR)) {
+					// native sum / difference / product of two ordered native operands: boxed code (the VM's BigInt, or the typed store's error) only on overflow
+					const char *nm = bin->op == TokenType::PLUS ? "add" : bin->op == TokenType::MINUS ? "sub" : "mul";
+					return "[&]() -> Value { long long _sl = " + transpileExpr(bin->left) + "; long long _sr = " + transpileExpr(bin->right) + "; long long _r; if (__builtin_expect(!__builtin_" + nm + "_overflow(_sl, _sr, &_r), 1)) return Value::Int(_r); return __y_val(" + nbody + "); }()";
+				}
 				return "[&]() -> Value { " + lt + " _sl = " + transpileExpr(bin->left) + "; " + rt + " _sr = " + transpileExpr(bin->right) + "; return __y_val(" + nbody + "); }()";
 			}
 			std::string body = transpileExpr(&tmp);
@@ -744,6 +769,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		}
 		if (isNativeType(exprType(e, false)))
 			return emitNative(e, false);
+		if (!noOpt && !g_usesPos) { // an int expression over native leaves: native steps, the boxed code when one overflows
+			bool ovf = false;
+			if (int ops = optOpsTop(e, ovf); ovf && ops >= 2)
+				return optLambda(e, "Value");
+		}
 		if (bin->op == TokenType::MINUS && bin->unary) // an object answers with __negative__
 			return "__y_neg(__y_val(" + transpileExpr(bin->right) + "))";
 		if (!bin->left && bin->op == TokenType::NOT) {
@@ -886,8 +916,42 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 			clauses.insert(clauses.end(), c->rest.begin(), c->rest.end());
 		}
-		beginScope("");
 		const bool simpleComp = c->rest.empty() && c->varName.find(',') == std::string::npos; // one variable, at most one `if`: the variable is a C++ local
+		// `[f(i) for i in range(a, b, c)]`: no range list. Native int bounds: a counted loop on a native int; any other bounds: __YRangeLoop (which looks `range` up
+		// and calls it when it is not the built-in or an argument is not an int). The arguments are evaluated once, in order, before the first element, as the call would.
+		std::string rngA0, rngA1, rngA2;
+		std::vector<std::string> rngArgs;
+		bool natRange = false, yrlRange = false;
+		if (simpleComp && !programHasDelete && !g_usesPos && c->iterable && c->iterable->type == ExprType::CALL) {
+			auto rc = static_cast<CallExpr *>(c->iterable);
+			bool ok = !rc->callee && rc->name == "range" && !rc->args.empty() && rc->args.size() <= 3 && simpleCompExpr(c->expression) && simpleCompExpr(c->filter);
+			bool allNative = true;
+			for (size_t i = 0; ok && i < rc->args.size(); i++) {
+				Expr *a = rc->args[i];
+				ok = a && a->type != ExprType::SPREAD && !(a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) && (i >= rc->modes.size() || rc->modes[i] == CopyMode::SHALLOW);
+				allNative = allNative && ok && exprType(a, false) == "long long";
+			}
+			if (ok) {
+				if (allNative && !userFunctions.count("range") && !g_fnNames.count("range") && !lookupNativeVar("range") && !lookupConst("range")) {
+					natRange = true;
+					rngA0 = "0LL";
+					rngA2 = "1LL";
+					if (rc->args.size() == 1) {
+						rngA1 = emitNative(rc->args[0], false);
+					} else {
+						rngA0 = emitNative(rc->args[0], false);
+						rngA1 = emitNative(rc->args[1], false);
+						if (rc->args.size() == 3)
+							rngA2 = emitNative(rc->args[2], false);
+					}
+				} else {
+					yrlRange = true;
+					for (Expr *a : rc->args)
+						rngArgs.push_back("__y_val(" + transpileExpr(a) + ")");
+				}
+			}
+		}
+		beginScope("");
 		std::string compVar;
 		for (const auto &cl : clauses) {
 			if (cl.var.empty())
@@ -896,7 +960,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			size_t comma = cl.var.find(',');
 			if (simpleComp) {
 				compVar = getUniqueVar("y_" + cl.var);
-				nativeScopes.back()[cl.var] = {"Value", false, false, compVar}; // no Env per element
+				nativeScopes.back()[cl.var] = {natRange ? "long long" : "Value", false, false, compVar}; // no Env per element
 			} else if (comma == std::string::npos) {
 				nativeScopes.back()[cl.var] = {"", false, false}; // the loop variable lives in current_env
 			} else {
@@ -913,7 +977,17 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				size_t comma = cl.var.find(',');
 					// the list is walked live, like the VM's loop (an element appended or removed by the body is seen), not over a snapshot
 					const std::string lpv = "_lp" + it, ixv = "_ix" + it;
-					if (simpleComp) {
+					if (yrlRange) {
+						std::string args;
+						for (size_t k = 0; k < rngArgs.size(); k++)
+							args += (k ? ", " : "") + rngArgs[k];
+						code += "        __YRangeLoop _rl" + it + "(__y_site<__COUNTER__>(), current_env, {" + args + "});\n        long long " + ixv + " = 0;\n        for (;; " + ixv + "++) {\n        Value " + compVar + ";\n        if (!_rl" + it + ".next(" + ixv + ", " + compVar + ")) break;\n";
+					} else if (natRange) {
+						const std::string rs = "_rs" + it, re = "_re" + it, rt = "_rt" + it, cur = "_cur" + it;
+						code += "        long long " + rs + " = " + rngA0 + ", " + re + " = " + rngA1 + ", " + rt + " = " + rngA2 + "; __y_range_check(" + rs + ", " + re + ", " + rt + ");\n";
+						code += "        long long " + ixv + " = 0;\n        for (;; " + ixv + "++) {\n        long long " + cur + ";\n        if (!__y_range_at(" + rs + ", " + rt + ", " + ixv + ", " + re + ", " + cur + ")) break;\n";
+						code += "        long long " + compVar + " = " + cur + ";\n";
+					} else if (simpleComp) {
 						code += "        __YLoop " + lpv + "(std::vector<Value>{__y_val(" + transpileExpr(cl.iterable) + ")}, 0u, 0u); " + lpv + ".noCopy = true; long long " + ixv + " = 0;\n        for (; " + lpv + ".next(" + ixv + "); " + ixv + "++) {\n";
 						code += "        Value " + compVar + " = " + lpv + ".v[0];\n";
 					} else if (comma == std::string::npos) {
@@ -939,6 +1013,19 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		else
 			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
 		endScope(false);
+		if (!isDict && !isSet && c->typeToken != TokenType::LPAREN && c->typeToken != TokenType::LT) { // a list: filled in place (no vector copied into the list), reserved when the count is known
+			std::string res;
+			if (natRange && clauses.size() == 1)
+				res = "        _out.reserve((size_t)std::min<long long>(__y_range_count(_rs_it0, _re_it0, _rt_it0), 1LL << 22));\n";
+			{
+				std::string body = code;
+				if (!res.empty()) { // the reservation goes after the range arguments are known: right after their declaration line
+					size_t nl = body.find('\n');
+					body.insert(nl + 1, res);
+				}
+				return "([&]() -> Value {\n        Value _res = Value::List(std::vector<Value>{});\n        auto &_out = static_cast<ListObject *>(_res.ref.get())->elements;\n" + body + closes + "        return _res;\n    })()";
+			}
+		}
 		std::string container = isDict ? "std::unordered_map<Value, Value, ValueHash, ValueEqual>" : isSet ? "std::unordered_set<Value, ValueHash, ValueEqual>" : "std::vector<Value>";
 		std::string make = isDict ? "Value::Dict(_out)" : isSet ? "Value::Set(_out)" : c->typeToken == TokenType::LPAREN ? "Value::Tuple(_out)" : c->typeToken == TokenType::LT ? "Value::Vector(_out)" : "Value::List(_out)";
 		return "([&]() -> Value {\n        " + container + " _out;\n" + code + closes + "        return " + make + ";\n    })()";
@@ -1017,7 +1104,10 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		auto b = static_cast<BoolExpr *>(e);
 		return b->value ? "true" : "false";
 	}
-	return "__y_is_truthy(" + transpileExpr(e) + ")";
+	std::string code = transpileExpr(e);
+	if (e->type == ExprType::INDEX && code.rfind("__y_get_index(", 0) == 0 && code.find("[&]") == std::string::npos) // `if xs[i]`: the element is read in place
+		return "__y_index_truthy(" + code.substr(14);
+	return "__y_is_truthy(" + code + ")";
 }
 
 // Source positions of run-time errors. The VM stamps an error with the position of the instruction that raised it; the native helpers

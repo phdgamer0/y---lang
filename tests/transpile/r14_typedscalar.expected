@@ -1,0 +1,49 @@
+b= 0 Type mismatch for 'b': expected bool(), got int()
+0 1.0 true
+s+= 1 Type mismatch for 's': expected int(), got float()
+s= 1 Type mismatch for 's': expected int(), got float()
+b= 1 Type mismatch for 'b': expected bool(), got float()
+s*= 1 Type mismatch for 's': expected int(), got float()
+s%= 1 Type mismatch for 's': expected int(), got float()
+-2 2.5 true
+s+= 2 Type mismatch for 's': expected int(), got string()
+t+= 2 Type mismatch for 't': expected float(), got string()
+t= 2 Type mismatch for 't': expected float(), got string()
+s= 2 Type mismatch for 's': expected int(), got string()
+b= 2 Type mismatch for 'b': expected bool(), got string()
+s*= 2 Unsupported operand types for *: int() and string()
+s%= 2 Unsupported operand types for %: int() and string()
+-5 2.5 true
+t= 3 Type mismatch for 't': expected float(), got bool()
+s= 3 Type mismatch for 's': expected int(), got bool()
+0 3.5 true
+b= 4 Type mismatch for 'b': expected bool(), got int()
+s*= 4 Type mismatch for 's': expected int(), got bigint()
+9223372036854775802 9.223372036854776e+18 true
+s+= 0 Type mismatch for 's': expected int(), got float()
+s= 0 Type mismatch for 's': expected int(), got float()
+b= 0 Type mismatch for 'b': expected bool(), got float()
+s*= 0 Type mismatch for 's': expected int(), got float()
+s%= 0 Type mismatch for 's': expected int(), got float()
+-5 2.0 true
+b= 1 Type mismatch for 'b': expected bool(), got int()
+0 3.0 true
+s+= 2 Type mismatch for 's': expected int(), got float()
+s= 2 Type mismatch for 's': expected int(), got float()
+b= 2 Type mismatch for 'b': expected bool(), got float()
+s*= 2 Type mismatch for 's': expected int(), got float()
+s%= 2 Type mismatch for 's': expected int(), got float()
+-3 4.5 true
+t= 3 Type mismatch for 't': expected float(), got bool()
+s= 3 Type mismatch for 's': expected int(), got bool()
+0 5.5 true
+b= 4 Type mismatch for 'b': expected bool(), got int()
+0 7.0 true
+14.0
+21
+mul 1 Type mismatch for 'a': expected int(), got bigint()
+mul 2 Type mismatch for 'a': expected int(), got bigint()
+144000000016
+6
+Program finished successfully in X seconds with code 0
+rc=0

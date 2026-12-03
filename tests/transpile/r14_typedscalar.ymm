@@ -1,0 +1,42 @@
+~ round 14 item 2: typed scalars stay native next to collections; stores of untyped values are checked at run time
+define function mix(xs: list, ys: list[int]): {
+   let s: int = 0
+   let t: float = 1.5
+   let b: bool = true
+   for i in range(5) do: {
+      try: { s += xs[i] } catch TypeError as e do: { println("s+=", i, e.message) }
+      try: { t += xs[i] } catch TypeError as e do: { println("t+=", i, e.message) }
+      try: { t = xs[i] } catch TypeError as e do: { println("t=", i, e.message) }
+      try: { s = xs[i] } catch TypeError as e do: { println("s=", i, e.message) }
+      try: { b = xs[i] } catch TypeError as e do: { println("b=", i, e.message) }
+      try: { s -= ys[i] } catch TypeError as e do: { println("s-=", i, e.message) }
+      try: { s *= xs[i] } catch TypeError as e do: { println("s*=", i, e.message) }
+      try: { s %= xs[i] } catch TypeError as e do: { println("s%=", i, e.message) }
+      println(s, t, b)
+   }
+}
+define function sums(ys: list[int], n: int) -> int: {
+   let a: int = 0
+   let f: float = 0.0
+   for i in range(n) do: {
+      a += ys[i] * 3 % 7
+      f += ys[i] * 0.5
+   }
+   println(f)
+   return a
+}
+define function big(ys: list[int]): {
+   let a: int = 1
+   for i in range(5) do: {
+      try: { a *= ys[i] } catch TypeError as e do: { println("mul", i, e.message) }
+      try: { a += ys[i] } catch TypeError as e do: { println("add", i, e.message) }
+   }
+   println(a)
+}
+define function main(): {
+   mix([1, 2.5, "x", true, 9223372036854775807], [1, 2, 3, 4, 5])
+   mix([2.0, 3, 4.5, true, 7], [5, 4, 3, 2, 1])
+   println(sums([1, 2, 3, 4, 5, 6, 7], 7))
+   big([3000000000, 3000000000, 3000000000, 3, 4])
+   big([1, 1, 1, 1, 1])
+}
