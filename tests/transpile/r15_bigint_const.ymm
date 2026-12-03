@@ -1,0 +1,14 @@
+define function pf1(a): {
+   return (length("é") << 62)
+}
+define function w2(a, b): { b = 5 return b }
+define function main(): {
+   println(pf1(5), length("é"), typeof(pf1(5)))
+   let t = (pf1(5), 5)
+   try: { println(w2(1, t[0])) } catch Error as e do: { println("E1", e.message) }
+   let u = (4611686018427387904, 5)
+   try: { println(w2(1, u[0])) } catch Error as e do: { println("E2", e.message) }
+   let v = (4611686018427387904 * 4, 5)
+   try: { println(w2(1, v[0])) } catch Error as e do: { println("E3", e.message) }
+   try: { println(w2(1, pf1(5))) } catch Error as e do: { println("E4", e.message) }
+}

@@ -630,6 +630,8 @@ inline Value __y_nt(Value v) { return v.type == ValueType::NOTYPE ? Value::None(
 inline Value __y_shallow(Value v) {
     if (v.type == ValueType::REFERENCE || v.type == ValueType::INSTANCE || v.type == ValueType::CLASS) return v;
     if (!v.ref) return v; // a scalar keeps the const / lock flags of its variable, as the VM's binder leaves it
+    // only a value that shallowCopy really copies (string, collections) comes out without the flags: a BigInt, a function ... is passed on as it is
+    if (v.type != ValueType::STRING && v.type != ValueType::LIST && v.type != ValueType::SET && v.type != ValueType::TUPLE && v.type != ValueType::DICT && v.type != ValueType::VECTOR) return v;
     Value r = shallowCopy(v);
     r.isConst = r.isLocked = false;
     return r;

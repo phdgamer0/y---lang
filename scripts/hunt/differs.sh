@@ -19,7 +19,8 @@ export TMPDIR="$REPO/build/tmp"
 timeout 60 "$REPO/build/release/ymm" --emit-cpp "$b.ymm" -o "$d/$b.cpp" 2>/dev/null || exit 1
 timeout 300 c++ $F -I"$S/pch/_O0" -include pch.hpp "$d/$b.cpp" -o "$d/$b.bin" -no-pie -rdynamic -Wl,-rpath,"$REPO/build/release" "$REPO/build/release/libylang_core.so" -lm -ldl -lrt 2>/dev/null || exit ${CPPERR:-0}
 [ -n "${CPPONLY:-}" ] && exit 1   # CPPONLY=1: only a C++ compile error counts
-nat="$(timeout 20 "$d/$b.bin" 2>/dev/null; echo "rc=$?")"
+nat="$(timeout 6 "$d/$b.bin" 2>/dev/null; echo "rc=$?")"
+[ "${nat##*rc=}" = "124" ] && exit 1 # a native run that does not end is an artifact of the reduction
 [ -n "${NATPAT:-}" ] && { printf '%s\n' "$nat" | grep -aq -- "$NATPAT" || exit 1; }
 [ -n "${NATNOT:-}" ] && { printf "%s\n" "$nat" | grep -aq -- "$NATNOT" && exit 1; }
 [ "$vm" != "$nat" ]
