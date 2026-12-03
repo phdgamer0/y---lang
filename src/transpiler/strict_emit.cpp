@@ -579,15 +579,26 @@ public:
 		for (auto &kv : classes) classOrder.push_back(&kv.second);
 		std::stable_sort(classOrder.begin(), classOrder.end(), [](CInfo *a, CInfo *b) { return a->depth < b->depth; });
 		// a derived class runs its parent's field initialisers only through the parent's constructor: that constructor must be reached
+		// (probed in docs/strict-mode-log-s5.md) with no constructor among the ancestors the VM runs their field initialisers root first, then the class's own;
+		// with a constructor in every ancestor each constructor starts with its own class's initialisers and reaches the parent's through super(); a mixture is not modelled
 		for (CInfo *ci : classOrder) {
 			if (!ci->par) continue;
-			CInfo *anc = ci->par;
-			while (anc && anc->ctors.empty()) anc = anc->par;
-			if (!anc) unsup("derived class " + ci->name + " whose ancestors have no constructor", ci->decl->line, ci->decl->col);
-			for (FuncStmt *f : ci->ctors)
-				if (!topCallsSuperCtor(f)) unsup("constructor of " + ci->name + " that does not call super().__construct__ as a statement", f->line, f->col);
+			bool any = ancHasCtor(ci), all = true;
+			for (CInfo *x = ci->par; x; x = x->par) all = all && !x->ctors.empty();
+			if (!any) {
+				for (FuncStmt *f : ci->ctors) {
+					bool sup = false;
+					visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::METHOD_CALL && x->res && x->res->kind == Resolved::SuperCall) sup = true; });
+					if (sup) unsup("constructor of " + ci->name + " calling super() though no ancestor has a constructor", f->line, f->col);
+				}
+			} else if (all) {
+				for (FuncStmt *f : ci->ctors)
+					if (!topCallsSuperCtor(f)) unsup("constructor of " + ci->name + " that does not call super().__construct__ as a statement", f->line, f->col);
+			} else
+				unsup("class " + ci->name + ": some ancestors have a constructor and some do not", ci->decl->line, ci->decl->col);
 		}
 	}
+	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
 	std::vector<FuncStmt *> effectiveCtors(CInfo *ci) {
 		for (CInfo *x = ci; x; x = x->par) if (!x->ctors.empty()) return x->ctors;
@@ -718,7 +729,7 @@ public:
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
 		}
-		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone() const override;\n    void ys_deepen_" + ci.name + "();\n};\n";
+		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
 		{
@@ -763,15 +774,15 @@ public:
 		}
 		// `$x`: a copy of the object whose object fields are copied too
 		{
-			d += "std::shared_ptr<ys::Obj> " + C + "::ys_clone() const {\n    auto o = std::make_shared<" + C + ">(*this);\n";
+			d += "std::shared_ptr<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = std::make_shared<" + C + ">(*this);\n    m.m[this] = o;\n";
 			std::vector<CInfo *> chain;
 			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
-			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "();\n";
+			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
 			d += "    return o;\n}\n";
-			d += "void " + C + "::ys_deepen_" + ci.name + "() {\n";
+			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
-				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ");\n";
+				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
 			}
 			d += "}\n";
 		}
@@ -779,7 +790,11 @@ public:
 		std::vector<FuncStmt *> cts = effectiveCtors(&ci);
 		if (cts.empty()) {
 			ci.factories[nullptr] = "new_" + ci.name + "_0";
-			d += "static std::shared_ptr<" + C + "> new_" + ci.name + "_0() {\n    auto o = std::make_shared<" + C + ">();\n    o->ys_init_" + ci.name + "();\n    return o;\n}\n";
+			std::string inits;
+			std::vector<CInfo *> chain;
+			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			for (CInfo *x : chain) inits += "    o->ys_init_" + x->name + "();\n";
+			d += "static std::shared_ptr<" + C + "> new_" + ci.name + "_0() {\n    auto o = std::make_shared<" + C + ">();\n" + inits + "    return o;\n}\n";
 			protos += "static std::shared_ptr<" + C + "> new_" + ci.name + "_0();\n";
 		}
 		for (size_t i = 0; i < cts.size(); i++) {
@@ -792,6 +807,11 @@ public:
 			protos += sig + ";\n";
 			d += sig + " {\n    auto o = std::make_shared<" + C + ">();\n";
 			if (fi.cls != &ci) d += "    o->ys_init_" + ci.name + "();\n"; // inherited constructor: this class's initialisers first
+			else if (ci.par && !ancHasCtor(&ci)) { // no ancestor constructor: their initialisers run first, root first
+				std::vector<CInfo *> chain;
+				for (CInfo *x = ci.par; x; x = x->par) chain.insert(chain.begin(), x);
+				for (CInfo *x : chain) d += "    o->ys_init_" + x->name + "();\n";
+			}
 			d += "    o->" + std::string(fi.cls != &ci ? "C_" + fi.cls->name + "::" : "") + fi.cpp + "(" + args + ");\n    return o;\n}\n";
 		}
 		for (FuncStmt *f : ci.methods) emitFunc(fns[f]);

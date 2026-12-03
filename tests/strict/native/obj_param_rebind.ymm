@@ -1,0 +1,37 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define function plain(p: P) -> None: { p.x = 100 }
+define function refp(@p: P) -> None: { p.x = 200 }
+define function rebind(p: P) -> P: { p = P(7) return p }
+define function rebindr(@p: P) -> None: { p = P(8) }
+define function ret(p: P) -> P: { return p }
+define function fresh() -> P: { return P(55) }
+define function main() -> None: {
+   let a := P(1)
+   plain(a)
+   println(a)
+   refp(a)
+   println(a)
+   let r := rebind(a)
+   println(a, r, a === r)
+   rebindr(a)
+   println(a)
+   let b := ret(a)
+   b.x = 11
+   println(a, b)
+   let c := fresh()
+   let d := fresh()
+   c.x = 1
+   println(c, d)
+   let e := P(1)
+   let f := e
+   e = P(2)
+   println(e, f)
+}

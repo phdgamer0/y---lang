@@ -1,0 +1,11 @@
+eval b
+eval a
+K(1,7,2.0) K(1,2,2.0) K(1,2,3.5) K(1,7,9.0) K(6,5,2.0)
+eval Bare.v
+eval Bare.w
+3 4
+eval p1
+eval p2
+K(1,2,1.5)
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,40 @@
+#mode=strict
+define class Plain: {
+   #public:
+      let self.x: int = 1
+   #protected:
+   #private:
+}
+define class Disp: {
+   #public:
+      define function __display__() -> str: { return "disp" }
+      define function __to_string__() -> str: { return "tostr" }
+   #protected:
+   #private:
+}
+define class OnlyStr: {
+   #public:
+      define function __to_string__() -> str: { return "only-str" }
+   #protected:
+   #private:
+}
+define class Child: inherits Disp: {
+   #public:
+      let self.y: int = 2
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := Plain()
+   let d := Disp()
+   let o := OnlyStr()
+   let c := Child()
+   println(p, d, o, c)
+   println(string(p), string(d), string(o), string(c))
+   println(f"{p} {d} {o} {c}")
+   let ds: list[Disp] = [d, Disp()]
+   println(ds)
+   print(p, d)
+   println()
+   println(typeof(p), typeof(c))
+}

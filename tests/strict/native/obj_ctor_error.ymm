@@ -1,0 +1,18 @@
+#mode=strict
+define class Pos: {
+   #public:
+      let self.v: int = 0
+      define function __construct__(v: int) -> object: {
+         if v <= 0: { throw ValueError, f"must be positive, got {v}" }
+         self.v = v
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Pos(3)
+   println(a.v)
+   try: { let b := Pos(-1) println("not reached") } catch ValueError as e do: { println("caught", e.message) }
+   let c := Pos(0)
+   println("not reached")
+}

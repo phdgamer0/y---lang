@@ -1,0 +1,29 @@
+#mode=strict
+define class A: {
+   #public:
+      define function id() -> str: { return "A" }
+      define function hello() -> str: { return "A:" + self.id() }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      define function id() -> str: { return "B" }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+      define function id() -> str: { return "C" + super().id() }
+      define function extra() -> int: { return 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let xs: list[A] = [A(), B(), C()]
+   for x in xs do: { println(x.hello(), x is A, x is B, x is C) }
+   let c := C()
+   println(c.extra(), c.id(), c.hello())
+   let a: A = c
+   println(a.id(), a === c, a is C)
+}

@@ -1,0 +1,10 @@
+P-1 P1 P2 P3
+P5 None false true true
+6
+P9
+None
+false false true true
+[None, P1, None, P2] 4
+P5
+Program finished successfully in X seconds with code 0
+rc=0

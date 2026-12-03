@@ -1,0 +1,20 @@
+#mode=strict
+define class R: {
+   #public:
+      let self.n: int = 0
+      define function down(k: int) -> int: {
+         if k === 0: { return 0 }
+         return 1 + self.down(k - 1)
+      }
+      define function forever(k: int) -> int: { return self.forever(k + 1) + 1 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let r := R()
+   println(r.down(5000))
+   println(r.down(19900))
+   try: { r.forever(0) } catch RecursionError as e do: { println("caught:", e.message) }
+   println(r.down(100))
+   r.forever(0)
+}

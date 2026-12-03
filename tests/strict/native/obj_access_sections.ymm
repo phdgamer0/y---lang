@@ -1,0 +1,24 @@
+#mode=strict
+define class Vault: {
+   #public:
+      let self.open: int = 0
+      define function peek() -> int: { return self.helper() + self.secret }
+      define function bump() -> None: { self.secret += 1 }
+   #protected:
+      define function helper() -> int: { return 10 }
+   #private:
+      let self.secret: int = 5
+}
+define class Sub: inherits Vault: {
+   #public:
+      define function both() -> int: { return self.helper() * 2 + self.peek() }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let v := Vault()
+   v.bump()
+   println(v.peek())
+   let s := Sub()
+   println(s.both())
+}

@@ -1,0 +1,35 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define function pick(p: P | None, q: P | None = None) -> P: {
+   if p is not None: { return p }
+   if q is not None: { return q }
+   return P(-1)
+}
+define function maybe(n: int) -> P | None: {
+   if n > 0: { return P(n) }
+   return None
+}
+define function main() -> None: {
+   println(pick(None), pick(P(1)), pick(None, P(2)), pick(P(3), P(4)))
+   let m: P | None = maybe(5)
+   let z: P | None = maybe(0)
+   println(m, z, m is None, z is None, m is not None)
+   if m is not None: { println(m.x + 1) }
+   let w: P | None = None
+   w = P(9)
+   println(w)
+   w = None
+   println(w)
+   println(m == z, m === z, z === None, None === z)
+   let l: list[P | None] = [None, P(1), maybe(0), maybe(2)]
+   println(l, length(l))
+   let t := m if m is not None else P(0)
+   println(t)
+}

@@ -1,0 +1,38 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let self.p: P = P(0)
+      let self.items: list[P] = []
+      let self.tag: str = "t"
+      let self.n: int = 1
+      define function __construct__(p: P) -> object: { self.p = p self.items.append(p) }
+      define function __display__() -> str: { return f"Box({self.p},{self.items},{self.tag},{self.n})" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := P(5)
+   let b := Box(p)
+   let c := $b
+   c.p.x = 6
+   c.items[0].x = 7
+   c.tag = "u"
+   c.n += 1
+   println(b, c)
+   let d := b
+   d.p.x = 8
+   println(b, p)
+   println(b === c, b === d, $b === b)
+   let e := $b
+   println(e === b)
+   e.items.append(P(9))
+   println(e === b, b, e)
+}

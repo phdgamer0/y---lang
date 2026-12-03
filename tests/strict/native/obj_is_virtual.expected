@@ -1,0 +1,7 @@
+A:A true false false
+A:B true true false
+A:CB true true true
+1 CB A:CB
+CB true true
+Program finished successfully in X seconds with code 0
+rc=0

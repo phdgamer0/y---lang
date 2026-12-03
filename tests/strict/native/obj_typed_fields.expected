@@ -1,0 +1,10 @@
+5 3.0 true sxy [9, 2] [0.5, 1.5] [true, false]
+8.0
+Cannot change type of locked field 'i': it holds int(), got bigint()
+Cannot change type of locked field 'i': it holds int(), got bigint()
+9223372036854775807
+[9, 2] [9, 2, 1]
+sxy sxy!
+9223372036854775807
+Program finished successfully in X seconds with code 0
+rc=0

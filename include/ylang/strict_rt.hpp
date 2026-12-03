@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <typeinfo>
+#include <unordered_map>
 #include <vector>
 
 namespace ys {
@@ -388,7 +389,7 @@ template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
-		V r = vof(v);
+		V r = V::newlist();
 		call_method(r, "pop", {}, line, col); // raises the VM's error for an empty list
 	}
 	T x = v.back();
@@ -409,10 +410,12 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 // ---------------------------------------------------------------------------------------------------- objects (docs/strict-mode-log-s5.md)
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
 // std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
+struct Obj;
+struct Memo { std::unordered_map<const Obj *, std::shared_ptr<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
 struct Obj : std::enable_shared_from_this<Obj> {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
-	virtual std::shared_ptr<Obj> ys_clone() const { return nullptr; }
+	virtual std::shared_ptr<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
@@ -434,8 +437,14 @@ template <class T> inline std::string fmt_lo(const std::vector<std::shared_ptr<T
 	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_o(v[i]); }
 	return r + "]";
 }
-template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p) { return p ? std::static_pointer_cast<T>(p->ys_clone()) : nullptr; }
-template <class T> inline std::vector<std::shared_ptr<T>> dp(const std::vector<std::shared_ptr<T>> &v) { std::vector<std::shared_ptr<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e)); return r; }
+template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p, Memo &m) {
+	if (!p) return nullptr;
+	auto it = m.m.find(p.get());
+	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	return std::static_pointer_cast<T>(p->ys_clone(m));
+}
+template <class T> inline std::vector<std::shared_ptr<T>> dp(const std::vector<std::shared_ptr<T>> &v, Memo &m) { std::vector<std::shared_ptr<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
+template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
 template <class T> inline std::string typeof_o(const std::shared_ptr<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool is_a(const std::shared_ptr<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 } // namespace ys
