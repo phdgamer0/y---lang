@@ -1246,3 +1246,37 @@ version 1.1.0. The grammar was not run through a TextMate tokenizer (installing 
 system); only JSON validity, regex compilation and include names were checked.
 Book: mdBook uses highlight.js, so the TextMate grammar cannot be loaded there. `book/ymm-highlight.js` was
 brought in line (None, str, object, `#mode=`) and `docs/book` rebuilt with mdbook 0.5.4.
+
+## Strict mode stage S14: strict versions of all example programs: merged (2026-12-03, `feature-transpiler`)
+
+Merged `strict/s14` (10 commits; no change under `src/` or `include/`). Checked by me on the merged binary (which
+includes the static string fix): `scripts/strict_examples_check.py -j 4 --all`: 3,870 rows checked, 0 verification
+failures. For each `strict` row the script checks the pragma, the checker, equal stdout and exit status on the VM
+against the original, and the native flag.
+Result: 3,870 programs (67 example programs, 3,803 book examples). Strict version with equal output: 2,185 (56%).
+Native: 1,313 (34% of all, 60% of the strict ones). Dynamic on purpose 1,010; library without strict signatures
+124; skipped 20; failed 531. Files in `strict_examples/`, list in `strict_examples/MANIFEST.tsv`.
+How: almost all by the converter (`scripts/to_strict.py`, now with a repair loop driven by the checker: it tries a
+candidate type and keeps it only if the checker has fewer errors and the output is unchanged). Hand-written: 1
+file. The agent did not read the 531 failed programs one by one; the statuses `dynamic-by-purpose` and `library`
+are decided by rules and only about a dozen were read.
+Finding 1 (agent, not rerun by me): of the 1,313 native programs, 48 differ from the VM and 4 crash. The fuzzers
+never produced these shapes. Groups, with minimal programs in `strict_examples/native_diffs/`: `throw Warning`
+stops native but not the VM (12); `for k, @v in d` does not write back (7); range with a bigint bound raises
+ValueError instead of OverflowError (4); `bump(@k)` on a `let const` changes it (3); `$y` of `[x, x]` copies each
+element, alias of a const list not refused (3); crashes: error in `__destruct__` (2), recursive `__display__`,
+`$n` of a self-referencing object; 16 smaller groups, among them `let factor: int = factor * 2` reading an
+uninitialised value.
+Finding 2: why 872 strict programs are not native (first reason): reference expression 269, `for` with a
+reference variable 66, `main` with parameters 52, `exit` 35, expression kind 23, `input` 20, throw of a value 19,
+destructor shape 19, `range` as value or type 25.
+Finding 3: six checker or VM findings in `strict_examples/checker_findings/`: a `-> bigint` function returning a
+small int makes `g(15) === 15` false (F1); the checker accepts `[@a]` and `.append(@x)` for `list[int]` but the VM
+raises TypeError (F2, F3); a type on a plain parameter changes what `f(@l)` does, also without the pragma (F4);
+dead code after `return` gives S0025 (F5, 13 programs); `input("p> ", x)` refused by the arity check (F6, 14
+programs); several method signatures missing.
+Decision D75: the breadth run did what D70 hoped for: it found 52 wrong native programs that 1,448 fuzzed programs
+did not. So `strict/s15` is a correctness stage: (1) every group in `native_diffs/` fixed or refused, the crashes
+first; (2) F1, F2, F3, F5, F6 and the missing signatures in the checker (F4 is VM behaviour: listed for the
+owner); (3) then breadth by count: reference expressions (269 + 66), `main` with parameters (52), `exit` and
+`input` (55). Measure: the manifest, rerun after each step. The 531 failed programs wait: most are polymorphic.
