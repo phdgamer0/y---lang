@@ -1,0 +1,52 @@
+#mode=strict
+~ Strict port of example programs/errors_custom_classes.ymm: same output.
+
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, code: int = 1000) -> object: {
+         super().__construct__(msg, code)
+      }
+   #protected:
+   #private:
+}
+
+define class InsufficientFunds: inherits AppError: {
+   #public:
+      define function __construct__(needed: int) -> object: {
+         super().__construct__(f"need {needed} more", 1001)
+         let self.needed: int = needed
+      }
+   #protected:
+   #private:
+}
+
+define class ConfigWarning: inherits Warning: {
+   #public:
+   #protected:
+   #private:
+}
+
+define function withdraw(balance: int, amount: int) -> int: {
+   if amount > balance: { throw InsufficientFunds(amount - balance) }
+   if amount <= 0: { throw AppError("amount must be positive") }
+   return balance - amount
+}
+
+define function main() -> None: {
+   for amount in [30, 500, -5] do: {
+      try: {
+         println("balance left:", withdraw(100, amount))
+      } catch InsufficientFunds as e then do: {
+         println("short by", e.needed, "| code", e.code, "|", e.message)
+      } catch AppError as e do: {
+         println("app error", e.code, e.message)
+      }
+   }
+
+   try: { withdraw(1, 5) } catch Error as e do: { println("generic handler got", e.message) }
+
+   try: { throw ConfigWarning, "using the default config" } catch Warning as w do: { println("warning:", w.message) }
+   try: { throw DeprecationWarning, "old api" } catch DeprecationWarning as w do: { println("deprecated:", w.message) }
+
+   println(ValueError.code, Error.code, LookupError.code)
+}

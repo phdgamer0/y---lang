@@ -1915,6 +1915,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->name == "col") return Em{"(long long)" + base + ".col()", K::I};
 			unsup("error attribute ." + g->name, e->line, e->col);
 		}
+		if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && g->name == "code" && !classes.count(static_cast<VarExpr *>(g->object)->name) && !enumMembers.count(static_cast<VarExpr *>(g->object)->name) && findErrorType(static_cast<VarExpr *>(g->object)->name))
+			return Em{"ys::err_code(" + quote(static_cast<VarExpr *>(g->object)->name) + ")", K::I}; // `ValueError.code`
 		if (g->object->sty && g->object->sty->k == TK::Module) {
 			K k = kindOf(e->sty);
 			std::string v = "ys::get_mod(" + quote(g->object->sty->name) + ", " + quote(g->name) + ")";
