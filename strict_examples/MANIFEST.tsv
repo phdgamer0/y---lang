@@ -639,7 +639,7 @@ book/ch03/arith10.ymm	strict	yes
 book/ch03/arith11.ymm	strict	yes	
 book/ch03/arith12.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and str (the original ends with E0017 TypeError)
 book/ch03/arith13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original ends with E0017 TypeError)
-book/ch03/arith14.ymm	failed	no	checker: error[S0022 operator-type]: '-' does not work on str and int
+book/ch03/arith14.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original catches an error and prints it)
 book/ch03/arith15.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on str and None
 book/ch03/arith2.ymm	strict	yes	
 book/ch03/arith3.ymm	strict	yes	
@@ -911,7 +911,7 @@ book/ch04/p6.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a
 book/ch04/p7.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
 book/ch04/p8.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original catches an error and prints it)
 book/ch04/p8_bad.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'secret' is not defined (the original ends with E0013 NameError) [after a missing annotation the checker also reports it]
-book/ch04/p9.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise 'o2': found int, expected object
+book/ch04/p9.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'o2': found int, expected object (the original catches an error and prints it)
 book/ch04/print_pair.ymm	strict	yes	
 book/ch04/project_stock.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on str and int (the original catches an error and prints it)
 book/ch04/q.ymm	strict	yes	
@@ -945,7 +945,7 @@ book/ch04/typed_names.ymm	failed	no	checker: error[S0007 bare-collection-type]: 
 book/ch04/typed_nested.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
 book/ch04/typed_nolet.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'hits': found str, expected int
 book/ch04/typed_ref.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original catches an error and prints it)
-book/ch04/typed_share.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'u': found str, expected int
+book/ch04/typed_share.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'u': found str, expected int (the original catches an error and prints it)
 book/ch04/typed_union.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'id': found float, expected int | str (the original catches an error and prints it)
 book/ch04/typed_unknown.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unknown type 'any')
 book/ch04/typed_wrongstart.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot initialise 'size': found str, expected int (the original ends with E0017 TypeError)
@@ -1764,7 +1764,7 @@ book/ch06/b27_builtin_queries.ymm	strict	no	built-in function repr at 6:72
 book/ch06/b28_edit.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and None)
 book/ch06/c01_tuple_basics.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
 book/ch06/c02_tuple_const.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a tuple[int, list[int]] has no method 'append' (the original catches an error and prints it)
-book/ch06/c02b_tuple_plus.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int]
+book/ch06/c02b_tuple_plus.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int] (the original catches an error and prints it)
 book/ch06/c02c_tuple_copy.ymm	strict	no	variable type tuple[int, list[int]] at 3:4
 book/ch06/c03_tuple_rebuild.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'tuple' has no strict signature yet
 book/ch06/c04_tuple_methods.ymm	failed	no	checker: error[S0027 no-signature]: the method 'sample' of tuple[int, int, int, int] has no strict signature yet
@@ -1778,7 +1778,7 @@ book/ch06/d02_set_order.ymm	strict	no	argument of this type for a library call a
 book/ch06/d02b_set_object_copy.ymm	strict	no	variable type set[Box] at 12:4
 book/ch06/d03_set_mutation.ymm	strict	no	set method pop at 13:21
 book/ch06/d04_set_algebra.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of set[int].union() takes (list[int]) on a set[int]
-book/ch06/d05_set_plus.ymm	failed	no	checker: error[S0022 operator-type]: '-' does not work on set[int] and list[int]
+book/ch06/d05_set_plus.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on set[int] and list[int] (the original catches an error and prints it)
 book/ch06/d05b_set_order.ymm	strict	yes	
 book/ch06/d05c_set_bulk.ymm	failed	no	checker: error[S0020 no-such-member]: a set[int] has no method 'partition'
 book/ch06/d06_set_join.ymm	strict	no	set method join at 4:13
@@ -1829,7 +1829,7 @@ book/ch06/h08_padding.ymm	failed	no	checker: error[S0019 bad-call]: wrong number
 book/ch06/h09_strip.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.strip(): got 2 on a str
 book/ch06/h10_split.ymm	strict	yes	
 book/ch06/h11_chars.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.chars(): got 1 on a str
-book/ch06/h12_search.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.count(): got 2 on a str
+book/ch06/h12_search.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for str.count(): got 2 on a str (the original catches an error and prints it)
 book/ch06/h13_tests.ymm	failed	no	checker: error[S0027 no-signature]: the method 'ascii' of str has no strict signature yet
 book/ch06/h14_sort_reverse.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.sort(): got 2 on a str
 book/ch06/h15_string_ops.ymm	strict	yes	
@@ -1842,7 +1842,7 @@ book/ch06/i01_slices.ymm	strict	yes
 book/ch06/i02_slice_types.ymm	failed	no	checker: error[S0032 bad-subscript]: a slice of tuple[int, int, int, int] has no static length
 book/ch06/i03_slice_copy.ymm	strict	yes	
 book/ch06/i04_slice_assign.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found tuple[int], expected list[int]
-book/ch06/i05_slice_replace.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found int, expected list[int]
+book/ch06/i05_slice_replace.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found int, expected list[int] (the original catches an error and prints it)
 book/ch06/j01_functional_list.ymm	strict	yes	
 book/ch06/j02_loose_trap.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch06/j03_functional_types.ymm	failed	no	checker: error[S0020 no-such-member]: a tuple[int, int, int] has no method 'select'
@@ -2397,8 +2397,8 @@ book/ch08/keyworderrors.ymm	dynamic-by-purpose	no	the program calls with the wro
 book/ch08/keywords.ymm	strict	yes	
 book/ch08/kwquirk.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'f': the parameter 'a' is given twice (the original ends with E0021 TooManyArgumentsError)
 book/ch08/lambda.ymm	strict	yes	
-book/ch08/lambdaparams.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'add': it has the type function[(int, int) -> int], which takes 2 arguments, got 1
-book/ch08/lambdarec.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
+book/ch08/lambdaparams.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': it has the type function[(int, int) -> int], which takes 2 arguments, got 1 (the original catches an error and prints it)
+book/ch08/lambdarec.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'fact' is not defined (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch08/lambdarec2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch08/limit.ymm	strict	yes	
 book/ch08/logging.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'parts' of 'log' has no type [the traced run saw: tuple[], tuple[str,int,str], tuple[str]]
@@ -2458,7 +2458,7 @@ book/ch08/returnref.ymm	strict	no	function returning a reference at 4:1
 book/ch08/returntwo.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch08/shadow.ymm	strict	yes	
 book/ch08/shallow.ymm	strict	yes	
-book/ch08/specref.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
+book/ch08/specref.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: '.append()' on a value of the union type int | list[int]: the alternatives have different methods (the original catches an error and prints it)
 book/ch08/spreaddict.ymm	strict	no	function result type list[int | dict[str, int]] at 3:1
 book/ch08/spreadlimit.ymm	strict	yes	
 book/ch08/starargs.ymm	strict	no	a variadic parameter used as a whole (only a loop, an index and length() are native) at 9:19
@@ -2599,7 +2599,7 @@ book/ch10/comp5.ymm	strict	no	`is` against this operand at 16:28
 book/ch10/comp6.ymm	strict	yes	
 book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0): -text error[E0017 TypeError]: Type mismatch for 'a': expected Acc, got string()
 book/ch10/comp8.ymm	strict	no	`is` against this operand at 16:24
-book/ch10/comp9.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on P and int
+book/ch10/comp9.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '+' does not work on P and int (the original catches an error and prints it)
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
 book/ch10/cont2.ymm	failed	no	checker: error[S0022 operator-type]: 'is not in' does not work on str and Gap
 book/ch10/cont3.ymm	strict	no	magic method __missing__ at 4:7
@@ -2685,7 +2685,7 @@ book/ch10/ovl1.ymm	strict	no	parameter type <error> at 10:7
 book/ch10/ovl10.ymm	strict	no	parameter type <error> at 6:7
 book/ch10/ovl11.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no overload of 'K.n' takes (bool) (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch10/ovl12.ymm	strict	yes	
-book/ch10/ovl13.ymm	failed	no	checker: error[S0022 operator-type]: no __plus__ of class 'Vec' takes a Other
+book/ch10/ovl13.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: no __plus__ of class 'Vec' takes a Other (the original catches an error and prints it)
 book/ch10/ovl2.ymm	strict	no	parameter type <error> at 10:1
 book/ch10/ovl3.ymm	strict	no	parameter type <error> at 3:1
 book/ch10/ovl4.ymm	strict	no	parameter type <error> at 5:7
@@ -3419,7 +3419,7 @@ book/ch13/q1.ymm	failed	no	checker: error[S0013 cpp-compile]: 'cppCompile' is no
 book/ch13/q2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the values of this dict have different types (list[int] and int)
 book/ch13/q3.ymm	failed	no	checker: error[E0010 UnexpectedTokenError]: unexpected character '?'
 book/ch13/q4.ymm	dynamic-by-purpose	no	the program has a C++ compile error: 'cppCompile' is not available in strict files (the original ends with E0012 RuntimeError)
-book/ch13/r1.ymm	failed	no	checker: error[S0018 unknown-name]: 'import_fail' is not defined
+book/ch13/r1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'import_fail' is not defined (the original catches an error and prints it)
 book/ch13/r2.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/r3.ymm	library	no	'Nada' of the library 'Math' has no strict signature yet
 book/ch13/r4.ymm	strict	no	built-in function exit at 4:4

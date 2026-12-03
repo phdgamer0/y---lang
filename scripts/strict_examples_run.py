@@ -109,7 +109,7 @@ def classify(reason, o, text, later=()):
         return "failed", reason
     if code == "S0023" and "`[]`" in msg:
         return "dynamic-by-purpose", "an empty collection literal with no static element type: " + msg[:100]
-    shows_error = bool(re.search(r"(?i)error|cannot|can't|invalid|not allowed|locked|const|missing|too (many|deep)|out of range|overflow|denied", o[0]))
+    shows_error = bool(re.search(r"(?i)error|cannot|can't|invalid|not allowed|locked|const|missing|too (many|deep)|out of range|overflow|denied|unsupported|operand|mismatch|exception|failed|bad |illegal|unknown|undefined|no such|does not|doesn't|not (a|an|found|defined|allowed|supported|callable|valid)|wrong", o[0]))
     deliberate = o[2] != 0 or ("catch" in text and shows_error) or (code in ("S0011", "S0012") and "delete" in text)
     if deliberate and code in DYNAMIC and not (name == "type-mismatch" and not re.search(r"cannot assign|cannot initialise", msg)):
         extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else " (the original catches an error and prints it)"
