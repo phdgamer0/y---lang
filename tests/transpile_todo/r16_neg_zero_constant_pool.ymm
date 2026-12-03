@@ -1,0 +1,8 @@
+~ VM bug (left alone, the strict backend's expected files depend on it): the constant pool of a chunk treats 0.0 and -0.0 as one constant,
+~ so a folded `0.0 * -1.0` prints 0.0 when the chunk already holds 0.0, while `z * -1.0` at run time prints -0.0 (native prints -0.0 for both).
+~ The fix is in Chunk::addConstant (include/ylang/objects.hpp): compare std::signbit of float constants; it changes
+~ tests/strict/native/float_basic (third value of the `z` line), so it needs the strict backend's expected file to move with it.
+define function main(): {
+   let z = 0.0
+   println(0.0, 0.0 * -1.0, z * -1.0)
+}

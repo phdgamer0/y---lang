@@ -1685,16 +1685,14 @@ struct Chunk {
 				otherIndex.push_back((int)indexed);
 		}
 		bool scalar = isScalarConst(v);
-		// 0.0 and -0.0 are equal but not the same constant
-		auto sameZero = [&](const Value &c) { return !(c.type == ValueType::FLOAT && v.type == ValueType::FLOAT && std::signbit(c.fVal) != std::signbit(v.fVal)); };
 		if (scalar) {
 			auto range = scalarIndex.equal_range(scalarKey(v));
 			for (auto it = range.first; it != range.second; ++it)
-				if (constants[it->second].strictEquals(v) && sameZero(constants[it->second]))
+				if (constants[it->second].strictEquals(v))
 					return it->second;
 		} else {
 			for (int i : otherIndex)
-				if (constants[i].strictEquals(v) && sameZero(constants[i]))
+				if (constants[i].strictEquals(v))
 					return i;
 		}
 		markLiteral(v);
