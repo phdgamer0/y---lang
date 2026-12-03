@@ -741,6 +741,14 @@ TypeP StrictTc::builtinMethod(MethodCallExpr *m, TypeP recv, TypeP) {
 			err("bad-call", "the built-in method '" + m->method + "' does not take named arguments in a strict file", a->line, a->col, "", "named argument");
 			return tInvalid();
 		}
+	// a reference value (`@x`) put in a typed collection: the VM raises TypeError ("Cannot put @int() into list()[int()]", S15 F2)
+	if (key == "list" || key == "set" || key == "dict")
+		for (auto *a : m->args)
+			if (a->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(a)->mode == CopyMode::REF) {
+				expr(static_cast<OwnershipExpr *>(a)->expr);
+				err("type-mismatch", "a reference (@x) cannot be put in a " + recv->str() + ": a typed collection holds values (the VM raises TypeError)", a->line, a->col, "", "reference value");
+				return tInvalid();
+			}
 	std::string cw;
 	bool constRecv = isConstTarget(m->object, &cw);
 	bool found = false;

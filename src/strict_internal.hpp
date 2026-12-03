@@ -147,6 +147,7 @@ struct StrictTc {
 	bool terminates(const std::vector<Stmt *> &body);
 	void assignedIn(const std::vector<Stmt *> &body, std::set<std::string> &names);
 	bool alwaysReturns(const std::vector<Stmt *> &body);
+	bool alwaysLeaves(Stmt *s, bool isLast);
 	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
 	void applyNarrow(const std::map<std::string, TypeP> &m);
 	void checkCondition(Expr *c);

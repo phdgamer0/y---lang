@@ -1,0 +1,8 @@
+error[S0017 type-mismatch]: a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)
+ --> bad_h15_ref_in_list.Y:4:25
+  |
+4 |    let rs: list[int] = [@a]
+  |                         ^ reference value
+
+error: could not compile bad_h15_ref_in_list.Y (1 error)
+rc=1
