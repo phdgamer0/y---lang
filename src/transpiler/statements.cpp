@@ -1062,8 +1062,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (!types.empty()) {
 				std::string id = std::to_string(opCounter++);
 				output += "    static Chunk *_tc_" + id + " = __y_try_chunk({" + types + "});\n    __YTryReg _tr_" + id + "(_tc_" + id + ");\n";
-			}
+			} else if (programHasDelete)
+				output += "    __YTryReg _tr_" + std::to_string(opCounter++) + "(nullptr);\n";
 		}
+		else if (programHasDelete && tstmt->catches.empty()) // try / finally: the VM has a handler that catches nothing; it is the innermost one (see __YHideTry)
+			output += "    __YTryReg _tr_" + std::to_string(opCounter++) + "(nullptr);\n";
 		if (programHasDelete)
 			output += "    {\n"; // the block's locals die before the pending destructor failure is raised, which still sees this try's catch types
 		output += beginScope("env_restorer");
@@ -1082,7 +1085,11 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
 		// the finally code of a return / break / continue in the body runs inside the body: its error leaves this try, the catches do not see it
-		const std::string finGuard = std::string(hasFinally ? "        if (" + finFlag + ") throw;\n" : "") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
+		// (also the finally code of an enclosing try, run here by a return / break / continue that leaves it: its error is not for this try's catches)
+		std::string openFlags;
+		for (const auto &tc : tryStack)
+			openFlags += (openFlags.empty() ? "" : " || ") + tc.flag;
+		const std::string finGuard = std::string(openFlags.empty() ? "" : "        if (" + openFlags + ") throw;\n") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
 		if (!tstmt->catches.empty()) {
 			if (viaJump) {
 				output += "    catch (...) {\n" + finGuard + "        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";
