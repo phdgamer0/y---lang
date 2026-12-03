@@ -864,6 +864,51 @@ public:
 	}
 	bool keepOpt = false;
 	std::set<std::string> unsafeKeep;
+	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
+	// the very string or list of a list (`return xs[0]`) would then be shared there by the VM. A result that is only passed on, printed or combined is a copy.
+	std::set<std::string> riskyResults;
+	bool allRisky = false;
+	void computeRisky(const std::vector<Stmt *> &program) {
+		allRisky = !mods.empty();
+		std::vector<Stmt *> bodies;
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) for (Stmt *b : static_cast<FuncStmt *>(st)->body) bodies.push_back(b);
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) {
+						if (ms->type == StmtType::FUNC) for (Stmt *b : static_cast<FuncStmt *>(ms)->body) bodies.push_back(b);
+						else bodies.push_back(ms);
+					}
+			} else bodies.push_back(st);
+		}
+		auto mark = [&](Expr *e) {
+			if (e && e->type == ExprType::CALL) riskyResults.insert(static_cast<CallExpr *>(e)->name);
+			else if (e && e->type == ExprType::METHOD_CALL) riskyResults.insert(static_cast<MethodCallExpr *>(e)->method);
+		};
+		visitStmts(bodies, [&](Stmt *st) {
+			switch (st->type) {
+			case StmtType::LET: mark(static_cast<LetStmt *>(st)->value); break;
+			case StmtType::ASSIGN: mark(static_cast<AssignStmt *>(st)->value); break;
+			case StmtType::RETURN: mark(static_cast<ReturnStmt *>(st)->value); break;
+			case StmtType::MULTI_LET: for (auto *v : static_cast<MultiLetStmt *>(st)->values) mark(v); break;
+			case StmtType::MULTI_ASSIGN: for (auto *v : static_cast<MultiAssignStmt *>(st)->values) mark(v); break;
+			default: break;
+			}
+		}, [&](Expr *x) {
+			switch (x->type) {
+			case ExprType::LIST: for (auto *p : static_cast<ListExpr *>(x)->elements) mark(p); break;
+			case ExprType::METHOD_CALL: mark(static_cast<MethodCallExpr *>(x)->object); break;
+			case ExprType::INDEX: mark(static_cast<IndexExpr *>(x)->base); break;
+			case ExprType::GET: mark(static_cast<GetExpr *>(x)->object); break;
+			case ExprType::OWNERSHIP: mark(static_cast<OwnershipExpr *>(x)->expr); break;
+			case ExprType::TERNARY: mark(static_cast<TernaryExpr *>(x)->trueBranch); mark(static_cast<TernaryExpr *>(x)->falseBranch); break;
+			case ExprType::COMPREHENSION: mark(static_cast<CompExpr *>(x)->expression); break;
+			case ExprType::BINARY: mark(static_cast<BinExpr *>(x)->left); mark(static_cast<BinExpr *>(x)->right); break; // `and` / `or` yield an operand itself
+			default: break;
+			}
+		});
+	}
 	void computeKeepOpt(const std::vector<Stmt *> &program) {
 		keepOpt = mods.empty();
 		if (!keepOpt) return;
@@ -972,6 +1017,7 @@ public:
 		collectClasses(program);
 		computeBoxed(program);
 		computeKeepOpt(program);
+		computeRisky(program);
 		computeConsts(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
@@ -1375,6 +1421,7 @@ public:
 		}, [&](Expr *x) {
 			if (x->type == ExprType::CALL && static_cast<CallExpr *>(x)->name == "length" && static_cast<CallExpr *>(x)->args.size() == 1 && !static_cast<CallExpr *>(x)->callee) allow(static_cast<CallExpr *>(x)->args[0]);
 			else if (x->type == ExprType::INDEX) allow(static_cast<IndexExpr *>(x)->base);
+			else if (x->type == ExprType::METHOD_CALL && static_cast<MethodCallExpr *>(x)->method == "to_list" && static_cast<MethodCallExpr *>(x)->args.empty()) allow(static_cast<MethodCallExpr *>(x)->object);
 			else if (x->type == ExprType::COMPREHENSION) {
 				auto *c = static_cast<CompExpr *>(x);
 				allow(c->iterable);
@@ -1773,7 +1820,7 @@ public:
 			bool shared = false;
 			if (rv->type == ExprType::VAR) { VarInfo *vi = find(static_cast<VarExpr *>(rv)->name); shared = vi && vi->boxed; }
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
-			if (shared) unsup("return of a string or list that is shared with a list", s->line, s->col);
+			if (shared && (allRisky || riskyResults.count(cur->f->name))) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
@@ -4270,6 +4317,24 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (mn == "discard") return Em{"(" + recv.c + ".erase(" + v + "), 0)", K::N};
 			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
 		}
+		static const std::map<std::string, std::string> algebra = {{"union", "ys::set_union"}, {"intersection", "ys::set_inter"}, {"difference", "ys::set_diff"}, {"symmetric_difference", "ys::set_symdiff"}};
+		static const std::map<std::string, std::string> tests = {{"issubset", "ys::set_subset"}, {"is_subset", "ys::set_subset"}, {"issuperset", "ys::set_superset"}, {"is_superset", "ys::set_superset"}, {"isdisjoint", "ys::set_disjoint"}, {"is_disjoint", "ys::set_disjoint"}};
+		auto al = algebra.find(mn);
+		auto ts = tests.find(mn);
+		if ((al != algebra.end() || ts != tests.end()) && m->args.size() == 1) { // the VM's own loops, in the same order (methods.cpp, methods_ext_misc.cpp)
+			if (effectful(m->object) && effectful(m->args[0])) unsup("set method with two effectful operands", m->line, m->col);
+			Em a = ex(m->args[0]);
+			if (a.k != K::SE || cppT(a.ty) != cppT(recv.ty)) unsup("set method with a set of another type", m->line, m->col);
+			if (al != algebra.end()) return Em{al->second + "(" + recv.c + ", " + a.c + ")", K::SE, false, recv.ty};
+			return Em{ts->second + "(" + recv.c + ", " + a.c + ")", K::B};
+		}
+		if (mn == "to_list" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI)) unsup("set to_list() of this type", m->line, m->col);
+			return Em{"ys::set_to_list<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "is_empty" && m->args.empty()) return Em{"(" + recv.c + ").empty()", K::B};
+		if (mn == "copy" && m->args.empty()) return Em{"ys::scopy(" + recv.c + ")", K::SE, false, recv.ty};
 		unsup("set method " + mn, m->line, m->col);
 	}
 	if (recv.k == K::D) {
