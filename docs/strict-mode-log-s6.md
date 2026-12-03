@@ -9,7 +9,7 @@ Branch `strict/s6`, base `e9b6c81`. Files: `src/transpiler/strict_emit.cpp`, `in
 |---|---|
 | 1 custom `Error` subclasses | DONE: classes inheriting `Error` or any built-in error type (also `Warning` kinds), through any depth of user classes; `throw C(...)`, `throw C, "msg"`, `throw e`; `catch` by the class, a parent class, a built-in ancestor, `Error`, several types; `finally`, `else`, rethrow, errors in methods, uncaught (header and exit status) |
 | 2 `T \| None` | DONE for `int`, `float`, `bool`, `str` and enum types (variables, parameters, results, fields, ternaries, `is None` narrowing). NOT done: `list[...] \| None`, lists of optionals (fall back) |
-| 3 guard on a None handle | DONE (field read, field store, method call raise the VM's `AttributeError`); see "what the checker leaves reachable" |
+| 3 guard on a None handle | DONE (field read, field store, method call raise the VM's `AttributeError`); see the table "A None handle" below |
 | 4 dict, tuple, set | NOT started (measured the VM's dict behaviour, see below: it rules out a quick typed implementation) |
 | 5 `int \| float`, lambdas, function values, enum helpers | enum helpers `name` `names` `values` `has` `count` `value` DONE; `items()` (tuples), `int \| float`, lambdas, function values NOT started |
 | 6 S2 corrections, error-path leaks | NOT started (no list of open S2 corrections exists in `docs/strict-mode-log-s2.md`; leaks: see the sanitizer line below) |
@@ -97,4 +97,60 @@ Target 12 NOT reached. First blocker of each program still on the old backend:
 
 Optional scalars (item 2) and the error classes (item 1) removed the blocker of `ok_enum_types` and `ok_basic` as first blocker only; both still need dicts and tuples.
 
-(Numbers of the checks at the end of the stage follow.)
+## Results
+
+* Tests: `tests/strict/native/` 191 programs (136 before): 55 new, each asserted by the runner to report `strict-native: yes` and to print what the VM printed: 7 hand-written error programs
+  (`err_e1` to `err_e7`, `err_x1`), 3 ported strict programs that are now native (`port_bank`, `port_okcls`, `port_ecc`) and `binary_search` (`rng_bs`), constructor fields / list fields
+  (`fld_f1`, `fld_c1`), ranges (`rng_r1`), None guards (`none_nn1` to `none_nn5`: caught, uncaught, in a method call, in a store, through a global), optionals (`opt_o1` to `opt_o3`,
+  `opt_x2`), enum helpers (`enum_en1`, `enum_en2`) and 29 fuzzed programs kept from `fuzzerr_*`. `tests/run.sh` 228 passed, 0 failed; `tests/strict/run.sh` 123 passed, 0 failed
+  (numbers of the final run in the hand-back message).
+* Fuzz: `scripts/strict_fuzz.py --errors` (error class chains over `Error` / `ValueError` / `KeyError` / `RuntimeError` with and without constructors, `throw C(...)`, `throw C, "m"`, catch lists,
+  `then`, `else`, `finally`, rethrow, errors in a list, `===`, printing, `int | None` / `str | None` / `float | None` / `bool | None` variables, parameters, results and fields, `Tone.name/names/values/has/count/value`,
+  constructor fields, `list[str]` fields). Equal to the VM, through `scripts/transpile_check.py`: seed 2: 200, seeds 3 to 6: 250 each, seed 7: 150, seed 8: 150 = **1,500 programs, 0 differences**
+  (seed 1, 40 programs, found the three bugs below and is not counted). Also seeds 31 (`--classes`, 100) and 32 (plain, 97 kept) as a regression check (all equal) of the older generators. The fuzzer found:
+  the `__display__` rule for errors inside a list (probed afterwards) and the redeclared field.
+* `-O0` against `-O3` (`scripts/transpile_opt_check.sh`): 190 of the 191 tests same, 0 different (the run was made before `none_nn5` and the guard narrowing below; the 12 programs that use `@`, a global
+  optional or are `none_*` were run again after that change: 12 same, 0 different).
+* Sanitizers (`YS_LEAKS=1 scripts/strict_sanitize.py`): 186 clean, 2 reports before the last tests were added: the same two as S5 (`int_locked_vars`: the 32-byte BigInt leak; `obj_mutual`: a parent/child cycle,
+  256 bytes). The 2 later tests (`err_x1`, `opt_x2`) and the 12-program subset after the guard change: clean. No leak on the error paths of the new tests (an uncaught error leaves through `run_main`'s handler).
+* No regression: `ymm --emit-cpp` of the 201 non-strict programs of `example programs` and `tests/transpile` is byte-identical to the output of the base binary (copy of the e9b6c81 build made before the first
+  change; compared with `diff -r` twice, after the last emitter change too).
+
+### Speed (`scripts/strict_bench.py --runs 3`, instructions in millions, machine shared with another agent, wall times are noisy)
+
+| program | VM | old backend | new backend | hand C++ | new / hand |
+|---|---|---|---|---|---|
+| errors (400k iterations, 200k throws of a user `Error` class) | 2.013s 31184Mi | 1.713s 16504Mi | 0.350s 4448Mi | 0.134s 1743Mi | 2.60x time, 2.55x ins |
+| optional_scan (5M `int \| None` results) | 1.095s 12853Mi | 0.957s 11761Mi | 0.012s 64Mi | 0.011s 52Mi | 1.09x time, 1.24x ins |
+| dict_count (300k dict updates; NOT native: the new column is the old backend) | 0.161s 1727Mi | 0.201s 1949Mi | 0.211s 1949Mi | 0.013s 21Mi | 16x time, 95x ins |
+| object_tree | 1.265s 9789Mi | 3.338s 24504Mi | 0.077s 218Mi | 0.029s 58Mi | 2.65x time, 3.75x ins |
+| linked_list | 2.342s 21649Mi | 4.413s 35875Mi | 0.179s 723Mi | 0.034s 205Mi | 5.22x time, 3.53x ins |
+| method_calls | 0.736s 8827Mi | 2.870s 27580Mi | 0.051s 118Mi | 0.013s 46Mi | 4.03x time, 2.55x ins |
+| particles | 0.708s 7682Mi | 1.606s 15326Mi | 0.022s 52Mi | 0.010s 26Mi | 2.22x time, 2.03x ins |
+| state_machine | 0.551s 5830Mi | 2.630s 24979Mi | 0.010s 26Mi | 0.009s 16Mi | 1.10x time, 1.61x ins |
+
+The five S5 benchmarks were run again to see whether the new guards cost anything: the first run had `object_tree` at 256Mi (S5: 218Mi) because every field access through a `Node | None`
+name paid a null check; the guard is now emitted only for a name that the function passes as `@name` or for a global (the only two ways the checker's narrowing can be wrong), and the numbers
+are the S5 ones again (218Mi, 723Mi). Exceptions: a throw costs about 22,000 instructions natively against 8,700 for the hand-written `throw` of a `shared_ptr` (the `LangError` for the uncaught
+report, the class chain as strings, a `make_shared`); within 3x. The dict benchmark exists for the next stage: with the old backend as fallback the strict program is as slow as the old backend
+(95x the hand-written `unordered_map`).
+
+## Bugs found (all fixed unless noted)
+
+1. S3 emitter: `try ... else` ran the else block after a caught error too (found while writing `err_e4`).
+2. S5 emitter: a constructor-made field (`let self.x: T = v` in a constructor body) became `long long v_self.x` (invalid C++); such classes now get a real member.
+3. `ys::range_list` was declared in `strict_rt.hpp` and never defined (link error for `list(a..b)`).
+4. S5 emitter (found by the fuzzer): a derived class that declares a field its parent already has got two C++ members; the VM has one field. The emitter now falls back.
+5. Error instances inside a list print as `Class: message` even when the class has `__display__` (VM rule, not a bug of the stage; found by the fuzzer, the first version printed `__display__`).
+6. Not fixed, S3 limit: return / break / continue inside a `try` that has `finally` falls back.
+
+## Not verified
+
+* Optional `str` / `float` / `bool` stores of anything but the program's own values: the only failing store the VM can raise is the BigInt one for `int | None`, which is checked; nothing else was probed.
+* A caught built-in error's `.line` / `.col` for errors raised inside library calls (the fuzzer prints `e.line > 0`, not the number); the number for errors raised by `throw` statements and by division is compared.
+* The position the VM gives for a None-handle method call is "one past the dot": it holds when the method name follows the dot directly (a call split over two lines was not probed).
+* Error classes inheriting `Warning` kinds were compared in one program (`port_ecc`) only; `__display__` or `__to_string__` that raises inside `println` of an error.
+* The guard only covers names passed with `@name` and globals; a narrowed name cleared by another route (none known) would crash natively instead of raising.
+* Dict, tuple, set, `int | float`, lambdas, function values, `list | None`, `Color.items()`, `e is Class` on a built-in-typed catch variable, assigning to `e.message` on a built-in-typed catch variable: not started (fall back).
+* The sanitizer and `-O0`/`-O3` runs of the first 187 tests used the binary before the guard narrowing and the printing of caught errors (`ER`); the later binary was run on the 12-program subset
+  named above, on the three tests added since (`-O0`/`-O3`) and on two of them (sanitizer).
