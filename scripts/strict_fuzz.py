@@ -735,6 +735,113 @@ class GE:
         return "\n".join(l for l in out if l != "") + "\n"
 
 
+class GD:
+    """Dict programs (stage S7): random insert / update / delete / copy / loop sequences over dict[int|str, int|float|bool|str]; the
+    printed text shows the hash order, so one difference in bucket policy shows at once."""
+    VT = {"int": ("int", lambda r: str(r.choice([0, 1, -1, 7, 100, 2**40, -2**40, 2**62])), "0"),
+          "float": ("float", lambda r: r.choice(["0.0", "1.5", "-2.25", "1e10", "3.0"]), "0.5"),
+          "bool": ("bool", lambda r: r.choice(["true", "false"]), "false"),
+          "str": ("str", lambda r: r.choice(['""', '"a"', '"x y"', '"q"']), '""')}
+
+    def __init__(self, rng):
+        self.r = rng
+
+    def key(self, kt, wide):
+        r = self.r
+        if kt == "int":
+            return str(r.choice([r.randint(-5, 40), r.randint(0, 10**6), r.randint(-2**40, 2**40), r.choice([0, 1, 7, 8, 16, 53, 97, 193, 389])]) if wide else r.randint(0, 12))
+        pool = ["a", "b", "c", "d", "e", "ab", "ba", "key", "Key", "x1", "x2", "hello", "world", "", " ", "zz"]
+        s = r.choice(pool) if not wide else r.choice(pool) + str(r.randint(0, 200))
+        return '"' + s + '"'
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: dicts"]
+        specs = []
+        for n in range(r.randint(1, 3)):
+            kt, vt = r.choice(["int", "str"]), r.choice(list(self.VT))
+            specs.append((f"d{n}", kt, vt))
+        kinds = {s[0]: s for s in specs}
+        # helper functions: a by-value parameter (a callee's change is lost), a reference parameter, a returned dict
+        helpers = []
+        for (name, kt, vt) in specs[:1]:
+            tname = f"dict[{kt}, {vt}]"
+            k1, v1 = self.key(kt, False), self.VT[vt][1](r)
+            out.append(f"define function byval(d: {tname}) -> int: {{\n   d[{k1}] = {v1}\n   return length(d)\n}}")
+            out.append(f"define function byref(@d: {tname}) -> None: {{\n   d[{k1}] = {v1}\n}}")
+            out.append(f"define function find(d: {tname}, k: {kt}) -> {vt} | None: {{\n   return d.get(k)\n}}")
+            helpers.append((name, kt, vt))
+        out.append("define function main() -> None: {")
+        L = out.append
+        for (name, kt, vt) in specs:
+            L(f"   let {name}: dict[{kt}, {vt}] = {{}}")
+        L("   let acc := 0")
+        copies = 0
+        for step in range(r.randint(8, 24)):
+            name, kt, vt = r.choice(specs)
+            op = r.choice(["ins", "ins", "ins", "bulk", "del", "upd", "print", "iter", "get", "has", "copy", "len", "keys", "call", "clear", "err"])
+            wide = r.random() < 0.5
+            if op == "ins":
+                L(f"   {name}[{self.key(kt, wide)}] = {self.VT[vt][1](r)}")
+            elif op == "bulk":
+                n = r.randint(5, 70)
+                if kt == "int":
+                    kexp = f"i * {r.choice([1, 3, 7, 8, 64, 1000, 12345])} - {r.randint(0, 50)}"
+                else:
+                    kexp = f'"k" + string(i * {r.choice([1, 3, 7, 11])})'
+                L(f"   for i in 0..{n} do: {{ {name}[{kexp}] = {self.VT[vt][1](r)} }}")
+            elif op == "del":
+                k = self.key(kt, wide)
+                L(f"   try: {{ delete {name}[{k}] }} catch KeyError as e do: {{ println(e) }}")
+            elif op == "upd":
+                k = self.key(kt, False)
+                if vt == "int":
+                    L(f"   try: {{ {name}[{k}] += {r.choice(['1', '-3', '2**20'])} }} catch Error as e do: {{ println(e) }}")
+                elif vt == "str":
+                    L(f'   try: {{ {name}[{k}] += "z" }} catch Error as e do: {{ println(e) }}')
+                else:
+                    L(f"   try: {{ {name}[{k}] = {self.VT[vt][1](r)} }} catch Error as e do: {{ println(e) }}")
+            elif op == "print":
+                L(f"   println({name}, length({name}))")
+            elif op == "iter":
+                L(f"   for k, v in {name} do: {{ println(k, v) }}" if r.random() < 0.5 else f"   for k in {name} do: {{ acc += length(string(k)) }}")
+                L("   println(acc)")
+            elif op == "get":
+                k = self.key(kt, wide)
+                L(f"   println({name}.get({k}), {name}.get({k}, {self.VT[vt][1](r)}))")
+            elif op == "has":
+                k = self.key(kt, wide)
+                L(f"   println({k} is in {name}, {k} is not in {name})")
+            elif op == "copy":
+                copies += 1
+                L(f"   let c{copies} := {name}")
+                L(f"   c{copies}[{self.key(kt, wide)}] = {self.VT[vt][1](r)}")
+                L(f"   println(c{copies}, {name}, length(c{copies}) - length({name}))")
+                L(f"   let s{copies} := ${name}")
+                L(f"   s{copies}[{self.key(kt, wide)}] = {self.VT[vt][1](r)}")
+                L(f"   println(s{copies})")
+            elif op == "len":
+                L(f"   println(length({name}), {name} ? 1 : 2)" if False else f"   if {name}: {{ println(\"has\", length({name})) }} else: {{ println(\"empty\") }}")
+            elif op == "keys":
+                L(f"   println({name}.keys(), {name}.values())")
+            elif op == "call" and helpers and name == helpers[0][0]:
+                L(f"   println(byval({name}), {name})")
+                L(f"   byref(@{name})")
+                L(f"   println({name})")
+                L(f"   let m{step}: dict[{kt}, {vt}] = {{{self.key(kt, False)}: {self.VT[vt][1](r)}, {self.key(kt, False)}: {self.VT[vt][1](r)}}}")
+                L(f"   println(m{step}, find({name}, {self.key(kt, wide)}))")
+            elif op == "clear":
+                if r.random() < 0.3:
+                    L(f"   {name}.clear()")
+            elif op == "err":
+                k = self.key(kt, wide)
+                L(f"   try: {{ println({name}[{k}]) }} catch KeyError as e do: {{ println(e, e.line, e.col) }}")
+        for (name, _, _) in specs:
+            L(f"   println({name})")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -742,6 +849,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--classes", action="store_true", help="generate class programs (stage S5)")
     ap.add_argument("--errors", action="store_true", help="generate error-class / optional / enum-helper programs (stage S6)")
+    ap.add_argument("--dicts", action="store_true", help="generate dict programs (stage S7)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -749,8 +857,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, f"{'fe' if a.errors else 'fc' if a.classes else 'fz'}_{a.seed}_{i}.ymm")
+        src = (GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ('fd' if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

@@ -752,6 +752,7 @@ public:
 			}
 			fi.leaf = !hasCalls(f);
 			if (fi.ret == K::X) unsup("function result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
+			if (fi.ret == K::D) unsup("function returning a dict (the VM folds a call with constant arguments at compile time and the folded dict comes back with its keys re-inserted: another order)", f->line, f->col);
 			prepFn(fi);
 			fns[f] = fi;
 		}
@@ -774,6 +775,7 @@ public:
 					fi.ret = kindOf(f->retSty);
 					fi.retTy = f->retSty;
 					if (fi.ret == K::X) unsup("method result type " + (f->retSty ? f->retSty->str() : std::string("?")), f->line, f->col);
+					if (fi.ret == K::D) unsup("method returning a dict (see functions)", f->line, f->col);
 					bySig[k].push_back({ci, f});
 				}
 				fi.leaf = !hasCalls(f);
@@ -1950,7 +1952,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
 			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
-			else if (v.k == K::D) v.c = cppT(v.ty) + "(" + v.c + ")";
+			else if (v.k == K::D) v.c = "ys::dcopy(" + v.c + ")";
 			return v;
 	}
 	case ExprType::TERNARY: {
@@ -2038,11 +2040,19 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
+		// the VM evaluates the pairs in source order, then OP_BUILD_DICT pops them last first: the map is filled in reverse order and the
+		// first write of a key (the last one in the source) wins (docs/strict-mode-log-s7.md)
+		std::string rev;
+		size_t n = 0;
 		for (auto &kv : dl->items) {
 			Em k = ex(kv.first), v = ex(kv.second);
 			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
-			s += " { " + cppT(e->sty->args[0]) + " _k = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " _v = " + conv(v, vk, sk, kv.second->line, kv.second->col) + "; " + r + "[std::move(_k)] = std::move(_v); }"; // key before value, as the VM
+			std::string tk = r + "k" + std::to_string(n), tv = r + "v" + std::to_string(n);
+			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col) + ";";
+			rev = " " + r + ".try_emplace(std::move(" + tk + "), std::move(" + tv + "));" + rev;
+			n++;
 		}
+		s += rev;
 		return Em{s + " " + r + "; })", K::D, false, e->sty};
 	}
 	case ExprType::GET: {
