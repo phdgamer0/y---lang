@@ -36,6 +36,18 @@ template <class T> using sp = std::shared_ptr<T>;
 template <class T, class... A> inline sp<T> mksp(A &&...a) { return std::make_shared<T>(std::forward<A>(a)...); }
 template <class T> using ESFT = std::enable_shared_from_this<T>;
 #endif
+// The reference-count policy changes the type of `sp`, so a program and the library must agree on YS_ATOMIC_RC. Each build defines ONE marker symbol (src/strict_rt.cpp) and
+// every translation unit that includes this header refers to the one its own policy needs: a mismatch is an undefined reference whose NAME says what is wrong
+// (the 48 reference errors about `ys::throw_obj(...)` that follow it are the same fault).
+#if defined(__GLIBCXX__) && !defined(YS_ATOMIC_RC)
+#define YS_RC_MARKER ys_rc_ERROR_program_built_WITHOUT_YS_ATOMIC_RC_but_libylang_core_built_WITH_it__build_both_the_same_way
+#else
+#define YS_RC_MARKER ys_rc_ERROR_program_built_WITH_YS_ATOMIC_RC_but_libylang_core_built_WITHOUT_it__build_both_the_same_way
+#endif
+} // namespace ys
+extern "C" const int YS_RC_MARKER;
+namespace ys {
+namespace detail { __attribute__((used)) static const int *const rc_marker_ref = &YS_RC_MARKER; }
 typedef long long i64;
 typedef unsigned char B8; // list[bool] element
 

@@ -14,6 +14,9 @@
 #include <ucontext.h>
 #endif
 
+// the marker the program side of include/ylang/strict_rt.hpp refers to: present only when this library uses the same reference-count policy
+extern "C" const int YS_RC_MARKER = 0;
+
 namespace ys {
 long depth = 1;
 static std::string gScript = "program.ymm";
