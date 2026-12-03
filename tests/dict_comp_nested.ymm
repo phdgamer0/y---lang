@@ -1,0 +1,6 @@
+~ the key of a dict comprehension is on the stack while the value is compiled
+define function main(): {
+    println({i: [j for j in range(i)] for i in range(3)}[2])
+    println({i: {j: j for j in range(i)} for i in range(3)}[2])
+    println({i: [j for j in range(i) if j > 0] for i in range(4)}[3])
+}

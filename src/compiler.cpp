@@ -2032,7 +2032,9 @@ void ByteCodeCompiler::compile(Expr *e) {
 				if (ci == clauses.size()) {
 					if (isDict) {
 						compile(comp->expression);
+						pushTemp(); // the key sits on the stack while the value is compiled
 						compile(comp->valueExpr);
+						popTemps(1);
 						emitByte(OpCode::OP_DICT_SET, comp->line, comp->col);
 					} else if (isSet) {
 						compile(comp->expression);
