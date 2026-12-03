@@ -588,7 +588,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -1594,7 +1594,15 @@ public:
 		case K::I: return v.big ? "ys::itruthy(" + v.c + ")" : "((" + v.c + ") != 0)";
 		case K::F: return "((" + v.c + ") != 0.0)";
 		case K::S: return "(!(" + v.c + ").empty())";
-		case K::O: return "((" + v.c + ") != nullptr)";
+		case K::O: {
+			// an object is true unless it is None; a class with __to_bool__ decides itself (probed: once per test in if / while / ! / and / or / ?: / bool())
+			FnInfo *tb = v.ty ? dunderOn(v.ty, "__to_bool__") : nullptr;
+			if (!v.ty) for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == "__to_bool__") unsup("truth value of an object of unknown class", 0, 0);
+			if (!tb) return "((" + v.c + ") != nullptr)";
+			if (kindOf(tb->f->retSty) != K::B) unsup("__to_bool__ that does not return a bool", tb->f->line, tb->f->col);
+			std::string o = tmp();
+			return "({ auto " + o + " = (" + v.c + "); " + o + " != nullptr && " + o + "->" + tb->cpp + "(); })";
+		}
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
@@ -2757,10 +2765,14 @@ Em Emitter::binExpr(BinExpr *b) {
 	}
 	if (b->left && !b->unary && b->res && (b->res->kind == Resolved::Magic || b->res->kind == Resolved::MagicReverse)) {
 		auto it = fns.find(b->res->decl);
+		bool useLacks = false;
 		if (it == fns.end() && !b->res->decl && (b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) && classOfType(b->right->sty)) {
 			FnInfo *h = dunderOn(b->right->sty, "__has__");
 			if (h) it = fns.find(h->f);
-			if (findDunder(&classes[classOfType(b->right->sty)->name], "__lacks__")) unsup("__lacks__", b->line, b->col);
+			if (b->op == TokenType::IS_NOT_IN) { // `x is not in obj` calls __lacks__ when the class has one (probed: it is not `!__has__`)
+				FnInfo *lk = dunderOn(b->right->sty, "__lacks__");
+				if (lk) { it = fns.find(lk->f); useLacks = true; }
+			}
 		}
 		if (it == fns.end() || !it->second.cls) unsup("operator method outside the file", b->line, b->col);
 		const std::string &mn = b->res->name;
@@ -2774,7 +2786,7 @@ Em Emitter::binExpr(BinExpr *b) {
 		}
 		if (!direct) unsup("comparison derived from another method (" + mn + ")", b->line, b->col);
 		bool neg = false;
-		if (b->op == TokenType::IS_NOT_IN) neg = true;
+		if (b->op == TokenType::IS_NOT_IN && !useLacks) neg = true;
 		if (b->res->kind == Resolved::MagicReverse || mn.compare(0, 4, "__r_") == 0 || b->op == TokenType::IS_IN || b->op == TokenType::IS_NOT_IN) {
 			// the receiver is the right operand; the left one is evaluated first in the VM
 			if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
@@ -2860,14 +2872,15 @@ Em Emitter::binExpr(BinExpr *b) {
 		K rk = kindOf(b->sty);
 		if (rk != K::B) {
 			// `x and y` is y when x is truthy, else x; `x or y` the other way round (probed): the result is one of the operands, not a bool
-			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S; };
+			auto scalar = [](K k) { return k == K::I || k == K::F || k == K::B || k == K::S || k == K::O; };
 			Em l = ex(b->left), r = ex(b->right);
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
 			auto wrap = [&](const Em &e) { return nm ? (e.k == K::F ? "ys::Num(" + e.c + ")" : "ys::Num((long long)(" + e.c + "))") : e.c; };
 			std::string t = tmp();
-			std::string ty = l.k == K::I ? "long long" : l.k == K::F ? "double" : l.k == K::B ? "bool" : "std::string";
-			Em lt{t, l.k};
+			if (l.k == K::O && (!l.ty || !r.ty || cppT(l.ty) != cppT(r.ty) || cppT(l.ty) != cppT(b->sty))) unsup("`and`/`or` of objects of different classes", b->line, b->col);
+			std::string ty = l.k == K::I ? "long long" : l.k == K::F ? "double" : l.k == K::B ? "bool" : l.k == K::O ? cppT(l.ty) : "std::string";
+			Em lt{t, l.k, false, l.ty};
 			bool isAnd = b->op == TokenType::AND;
 			return Em{"({ " + ty + " " + t + " = " + l.c + "; " + truthy(lt) + " ? " + (isAnd ? wrap(r) : wrap(lt)) + " : " + (isAnd ? wrap(lt) : wrap(r)) + "; })", rk, false, b->sty};
 		}
@@ -3121,7 +3134,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}), K::B};
 	}
 	case TokenType::EQ: case TokenType::NEQ: {
-		auto tr = [&](const std::string &c, const Em &v) { return truthy(Em{c, v.k, v.big, v.ty}); };
+		auto tr = [&](const std::string &c, const Em &v) { return v.k == K::O ? "((" + c + ") != nullptr)" : truthy(Em{c, v.k, v.big, v.ty}); }; // `==` never calls __to_bool__ (probed)
 		bool neq = op == TokenType::NEQ;
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + tr(a, L) + (neq ? " != " : " == ") + tr(c, R) + ")"; }), K::B};
 	}

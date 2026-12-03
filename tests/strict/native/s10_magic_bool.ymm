@@ -1,0 +1,37 @@
+#mode=strict
+define class B: {
+   #public:
+      let self.n: int = 0
+      let self.items: list[int] = []
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __to_bool__() -> bool: {
+         println("to_bool", self.n)
+         return self.n > 0
+      }
+      define function __has__(x: int) -> bool: {
+         println("has", x)
+         return x === self.n
+      }
+      define function __lacks__(x: int) -> bool: {
+         println("lacks", x)
+         return x !== self.n
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := B(1)
+   let z := B(0)
+   if a: { println("a true") }
+   if z: { println("z true") } else: { println("z false") }
+   println(!a, !z)
+   println(a and z, a or z)
+   println(3 is in a, 1 is in a, 3 is not in a, 1 is not in a)
+   let t := a if a else z
+   println(t.n)
+   while z do: { println("loop") }
+   println(a == z, a == a)
+   let c: int = 5 if a else 6
+   println(c)
+   println(bool(a), bool(z))
+}

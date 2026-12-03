@@ -1,0 +1,34 @@
+warning[W0005 self-comparison]: 'a' is compared with itself
+  --> s10_magic_bool.Y:33:22
+   |
+33 |    println(a == z, a == a)
+   |                      ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: s10_magic_bool.Y (1 warning)
+to_bool 1
+a true
+to_bool 0
+z false
+to_bool 1
+to_bool 0
+false true
+to_bool 1
+to_bool 1
+<B instance> <B instance>
+has 3
+has 1
+lacks 3
+lacks 1
+false true true false
+to_bool 1
+1
+to_bool 0
+true true
+to_bool 1
+5
+to_bool 1
+to_bool 0
+true false
+Program finished successfully in X seconds with code 0
+rc=0
