@@ -2720,7 +2720,7 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
 	auto readsVars = [&](Expr *x) { if (!x) return true; bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) r = true; }); return r; };
-	bool order = (lEff && rEff) || (hasCallIn(lexpr) && (rEff || readsVars(rexpr))) || (hasCallIn(rexpr) && (lEff || readsVars(lexpr)));
+	bool order = (lEff && rEff) || ((L.big || R.big) && (lEff || rEff)) || (hasCallIn(lexpr) && (rEff || readsVars(rexpr))) || (hasCallIn(rexpr) && (lEff || readsVars(lexpr)));
 	// wrap an operation so both operands are evaluated left to right when both have effects
 	auto seq = [&](const std::string &lc, const std::string &lty, const std::string &rc, const std::string &rty, const std::function<std::string(std::string, std::string)> &mk) {
 		if (!order) return mk(lc, rc);
