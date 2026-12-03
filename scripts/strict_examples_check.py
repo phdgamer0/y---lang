@@ -79,7 +79,7 @@ def overlay(sp, dst):
                 shutil.copyfile(sf, d)
 
 def norm(out):
-    return re.sub(r"^Program finished successfully.*\n?", "", out, flags=re.M)
+    return re.sub(r"Program finished successfully in \S+ seconds with code -?\d+\n?", "", out)
 
 def run(ymm, args, cwd, timeout=60):
     try:

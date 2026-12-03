@@ -32,6 +32,20 @@ def listing(which):
                             out.append("book/" + os.path.relpath(os.path.join(root, n), C.BOOK))
     return sorted(out)
 
+def importers_of(rels):
+    """module -> absolute paths of the programs that import it"""
+    out = collections.defaultdict(list)
+    ab = {C.src_path(r): r for r in rels}
+    for r in rels:
+        try:
+            t = open(C.src_path(r), encoding="utf-8").read()
+        except Exception:
+            continue
+        for x in C.local_imports(C.src_path(r), t):
+            if x in ab and ab[x] != r:
+                out[ab[x]].append(C.src_path(r))
+    return out
+
 def levels(rels):
     abspath = {C.src_path(r): r for r in rels}
     deps = {}
@@ -99,7 +113,7 @@ def classify(reason, o, text):
     return "failed", reason
 
 def one(task):
-    ymm, rel, hand = task
+    ymm, rel, hand, imps = task
     sp = C.src_path(rel)
     sf = C.strict_path(rel)
     try:
@@ -108,8 +122,13 @@ def one(task):
         return rel, ["skip", "no", "source is not UTF-8"]
     # the original on the VM
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as t:
-        C.stage(os.path.dirname(sp), t)
+        root_dir = os.path.dirname(sp)
+        if imps:                      # a module: stage the whole root (the importers may be in the folder above)
+            root_dir = C.BOOK + "/" + rel.split("/")[1] if rel.startswith("book/") else C.SRC_A
+        C.stage(root_dir, t)
         base = os.path.basename(sp)
+        if imps:
+            base = os.path.relpath(sp, root_dir)
         o = C.run(ymm, [base], t)
         if o[2] == 124:
             return rel, ["skip", "no", "original times out (60 s)"]
@@ -119,7 +138,8 @@ def one(task):
             conv = text
         else:
             try:
-                conv = T.convert(ymm, text, t)
+                conv = T.convert(ymm, text, os.path.join(t, os.path.dirname(base)),
+                                 [(t, os.path.relpath(i, root_dir), base) for i in imps])
             except Exception as ex:
                 return rel, ["failed", "no", "converter crash: %s" % str(ex)[:100]]
     if not conv.startswith("#mode=strict"):
@@ -135,6 +155,11 @@ def one(task):
     if r["checker"] is not None:
         st, why = classify("checker: " + r["checker"][:300], o, text)
         return rel, [st, "no", why[:200]]
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as t2:      # is the original itself deterministic?
+        C.stage(os.path.dirname(sp), t2)
+        again = C.run(ymm, [os.path.basename(sp)], t2)
+    if (C.norm(again[0]), again[2]) != (C.norm(o[0]), o[2]):
+        return rel, ["skip", "no", "output of the original differs between two runs (time, random or a timing line)"]
     return rel, ["failed", "no", "output differs from the original (rc %d against %d)" % (r["n_rc"], r["o_rc"])]
 
 def write_manifest(rows):
@@ -162,10 +187,11 @@ def main():
         if r in over:
             rows[r] = [over[r][1], "no", over[r][2]]
     todo = [r for r in todo if r not in over and (r not in hand or a.hand)]
+    imps = importers_of(listing(a.set))
     n = 0
     for wave in levels(todo):
         with cf.ThreadPoolExecutor(min(a.j, 4)) as ex:
-            for rel, row in ex.map(one, [(ymm, r, r in hand) for r in wave]):
+            for rel, row in ex.map(one, [(ymm, r, r in hand, imps.get(r, [])) for r in wave]):
                 rows[rel] = row
                 n += 1
         write_manifest(rows)

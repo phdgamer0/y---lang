@@ -512,7 +512,7 @@ def run(ymm, path, timeout=60, cwd=None):
         return "", "timeout", 124
 
 def norm(out):
-    return re.sub(r"^Program finished successfully.*\n?", "", out, flags=re.M)
+    return re.sub(r"Program finished successfully in \S+ seconds with code -?\d+\n?", "", out)
 
 def observe(ymm, text, workdir, src_dir):
     """run the traced copy; returns dict key -> set of type strings; and the output of the run"""
@@ -558,12 +558,28 @@ def probe_base(t, ymm, src_dir):
         _base_cache[k] = probe_run(t, ymm, src_dir)
     return _base_cache[k]
 
-def convert(ymm, t, src_dir=None):
+def convert(ymm, t, src_dir=None, importers=None):
     """returns the strict text and a note"""
     t = t.replace("\r\n", "\n")
     traced, (m, classes, funcs, sites, retn) = instrument(t)
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
         obs, rc = observe(ymm, traced, d, src_dir)
+        # a module is never run on its own: run the programs that import it, with the traced copy laid over it (S14)
+        for root, imp_rel, mod_rel in (importers or []):
+            mp = os.path.join(root, mod_rel)
+            try:
+                bak = open(mp, "rb").read()
+            except OSError:
+                continue
+            try:
+                open(mp, "w", encoding="utf-8").write(traced)
+                o_, _, _ = run(ymm, os.path.basename(imp_rel), cwd=os.path.dirname(os.path.join(root, imp_rel)) or root)
+            finally:
+                open(mp, "wb").write(bak)
+            for line in o_.split("\n"):
+                if line.startswith(TRACE_MARK):
+                    k_, _, v_ = line[len(TRACE_MARK):].partition("|")
+                    obs[k_].add(v_)
         if os.environ.get("TS_DEBUG") and not obs:
             print("no trace:", src_dir, rc, file=sys.stderr)
     uni = Unify(class_parents(t, m))
@@ -793,7 +809,10 @@ def convert(ymm, t, src_dir=None):
     text = apply(t, edits)
     lines = text.split("\n")
     at = 1 if lines and lines[0].startswith("#!") else 0
-    lines.insert(at, "#mode=strict")
+    if at == 0 and lines and (not lines[0].strip() or lines[0].lstrip().startswith("~")):
+        lines[0] = "#mode=strict"       # S14: a blank or `~` first line is replaced, so that line numbers stay the same
+    else:
+        lines.insert(at, "#mode=strict")
     text = "\n".join(lines)
     if src_dir and not os.environ.get("TS_NOREPAIR"):
         text = repair(ymm, text, src_dir, t, hints)
@@ -824,6 +843,15 @@ def offset(text, line, col):
     for _ in range(line - 1):
         i = text.index("\n", i) + 1
     return i + col - 1
+
+def unpragma(text, orig):
+    """the program without its pragma, with the line numbers of the original"""
+    lines = text.split("\n")
+    if len(lines) == len(orig.replace("\r\n", "\n").split("\n")):
+        lines[0] = ""
+    else:
+        del lines[0]
+    return "\n".join(lines)
 
 def hint_types(hints, fname, pname):
     """what the traced run saw at that place: each type, and the union of several"""
@@ -877,7 +905,7 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
 
     def same_out(t2):
         """the annotated program run WITHOUT the pragma (the VM then checks the annotations as it runs) prints what the original printed"""
-        return want is not None and probe_run(t2.replace("#mode=strict", "", 1), ymm, d) == want
+        return want is not None and probe_run(unpragma(t2, orig), ymm, d) == want
 
     for _ in range(rounds):
         errs, n = check_text(ymm, text, d)
@@ -971,6 +999,35 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
         if best is None:
             break
         text = best[1]
+    return runtime_widen(ymm, text, d, want, orig)
+
+def runtime_widen(ymm, text, d, want, orig):
+    """The annotated program, run without the pragma, stops with `Type mismatch for 'k': expected int(), got float()` where the original ran on
+    (a name that starts as an int and later gets a float / a BigInt: `k **= -1`, `big *= 4`): give that declaration the type of the new value."""
+    if want is None or want[1] != 0 and False:
+        return text
+    for _ in range(12):
+        t2 = unpragma(text, orig)
+        cp = os.path.join(d, "__probe_tmp.ymm")
+        try:
+            open(cp, "w", encoding="utf-8").write(t2)
+            o = run(ymm, cp, timeout=20, cwd=d)
+        finally:
+            if os.path.exists(cp):
+                os.remove(cp)
+        if (norm(o[0]), o[2]) == want:
+            break
+        mo = re.search(r"Type mismatch for '(\w+)': expected (int|float)\(\), got (float|bigint)\(\)", o[1])
+        if not mo or want[1] != 0:
+            break
+        name, old_t, new_t = mo.groups()
+        if (old_t, new_t) not in (("int", "float"), ("int", "bigint")):
+            break
+        dm = list(re.finditer(r"\blet\s+(?:const\s+)?%s\s*:\s*%s\s*=" % (re.escape(name), old_t), text))
+        if not dm:
+            break
+        a_ = dm[0].start() + dm[0].group(0).index(":")
+        text = text[:a_] + ": %s =" % new_t + text[dm[0].end():]
     return text
 
 # ---------------------------------------------------------------- driver
