@@ -766,7 +766,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			VarExpr phl("\x01L"), phr("\x01R");
 			BinExpr tmp(&phl, &phr, bin->op);
 			std::string lt = exprType(bin->left, false), rt = exprType(bin->right, false);
-			if ((lt == "long long" || lt == "double") && (rt == "long long" || rt == "double") && !nativeScopes.empty()) {
+			auto orderedBin = [&](Expr *x) { return x && x->type == ExprType::BINARY && needsOrder(static_cast<BinExpr *>(x)); }; // emitted as a lambda that returns a Value
+			if ((lt == "long long" || lt == "double") && (rt == "long long" || rt == "double") && !nativeScopes.empty() && !orderedBin(bin->left) && !orderedBin(bin->right)) {
 				// both operands are native (calls of typed functions): keep the temporaries unboxed
 				auto &top = nativeScopes.back();
 				auto oldL = top.find("\x01L"), oldR = top.find("\x01R");

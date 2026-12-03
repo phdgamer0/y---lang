@@ -1,0 +1,31 @@
+define function modref(@s: string, @b: bool, @d: float) -> None: {
+   s += "!"
+   b = not b
+   d += 0.5
+}
+define function only(@s: string) -> None: {
+   s = s + "?"
+}
+define function bad(@s: string) -> None: {
+   s = 5
+}
+define function main() -> None: {
+   let t: string = "ab"
+   let b: bool = true
+   let d: float = 1.0
+   modref(t, b, d)
+   println(t, b, d)
+   modref(@t, @b, @d)
+   println(t, b, d)
+   let l = ["x", "y"]
+   only(@l[1])
+   only(l[0])
+   println(l)
+   let n = 5
+   try: { only(@n) } catch Error as e do: { println("E1", e.message) }
+   try: { bad(@t) } catch Error as e do: { println("E2", e.message) }
+   println(t, n)
+   only(t)
+   only("lit")
+   println(t)
+}

@@ -1,0 +1,9 @@
+ab! false 1.5
+ab!! true 2.0
+["x?", "y?"]
+E1 Type mismatch for 's': expected string(), got int()
+E2 Cannot change type of locked variable via reference: it holds string(), got int()
+ab!! 5
+ab!!?
+Program finished successfully in X seconds with code 0
+rc=0
