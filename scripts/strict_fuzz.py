@@ -1802,14 +1802,15 @@ class GY:
     def dictref(self, out):
         r = self.r
         keys = r.sample(["a", "b", "c", "d"], r.randint(1, 3))
-        vals = [r.randint(-5, 9) for _ in keys]
+        vals = [r.choice([r.randint(-5, 9), r.randint(-5, 9), 2**63 - 1, -2**63 + 1, 2**62]) for _ in keys]
         body = r.choice(["v = v * 10", "v += 1", "v = 0 - v"])
         out.append("define function main() -> None: {")
-        out.append("   let d: dict[str, int] = {" + ", ".join(f'"{k}": {v}' for k, v in zip(keys, vals)) + "}")
-        out.append(f"   for k, @v in d do: {{ {body} }}")
-        out.append("   println(d)")
+        if r.random() < 0.25:
+            out.append("   let d: dict[str, int] = {" + ", ".join(f'"{k}": {v}' for k, v in zip(keys, vals)) + "}")
+            out.append(f"   for k, @v in d do: {{ {body} }}")
+            out.append("   println(d)")
         out.append("   let l: list[int] = [" + ", ".join(str(v) for v in vals) + "]")
-        out.append(f"   for @x in l do: {{ {body.replace('v', 'x')} }}")
+        out.append(f"   try: {{ for @x in l do: {{ {body.replace('v', 'x')} }} }} catch Error as er do: {{ println(er.message) }}")
         out.append("   println(l)")
         out.append("   let t: list[str] = [\"p\", \"q\"]")
         out.append("   for @s in t do: { s += \"!\" }")

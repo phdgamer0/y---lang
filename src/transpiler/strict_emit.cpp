@@ -256,6 +256,7 @@ struct VarInfo {
 	bool boxed = false;	 // a string or list variable that is put in a list: held as a std::shared_ptr so the element and the name are one object
 	bool locked = false; // declared with `:=` (the VM keeps the first value's type)
 	bool global = false;
+	bool refElem = false; // a `for @v in xs` variable: the element of a list (a failed store words its error as the list does)
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
@@ -2435,7 +2436,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
-		Sink sk{vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", v->name, a->line, a->col};
+		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
 			if (a->op == TokenType::ASSIGN) {
 				Em e = ex(a->value);
@@ -3883,7 +3884,21 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
-	for (bool b : f->isRef) if (b) unsup("for with a reference variable", f->line, f->col); // also `for k, @v in d` (S15 n01)
+	// `for @v in xs`: matched only for ONE local list of int / float / bool that the body never mentions (so it cannot change size or be reassigned), the variable
+	// being the element itself; every other reference loop is refused (also `for k, @v in d`: S15 n01)
+	bool refLoop = false;
+	for (bool b : f->isRef) if (b) refLoop = true;
+	if (refLoop) {
+		Expr *rc = f->collections.size() == 1 ? f->collections[0] : nullptr;
+		K rk = rc && rc->sty ? kindOf(rc->sty) : K::X;
+		if (!rc || f->loopVars.size() != 1 || rc->type != ExprType::VAR || !(rk == K::LI || rk == K::LF || rk == K::LB)) unsup("for with a reference variable", f->line, f->col);
+		VarInfo *cv = find(static_cast<VarExpr *>(rc)->name);
+		if (!cv || cv->global || cv->boxed) unsup("reference loop over a global or shared list", f->line, f->col);
+		bool mentioned = false;
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) { if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == static_cast<VarExpr *>(rc)->name) mentioned = true; });
+		if (mentioned) unsup("reference loop over a list that the body mentions", f->line, f->col);
+		if (!cur || !cur->f || reassigns(cur->f->body, static_cast<VarExpr *>(rc)->name)) unsup("reference loop over a list that is reassigned or passed by reference in the function", f->line, f->col);
+	}
 	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::SE) { // over a snapshot of the elements, in the set's order
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Em c = ex(f->collections[0]);
@@ -4030,7 +4045,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		return;
 	}
 	if (f->loopVars.size() != 1 || f->collections.size() != 1) unsup("for over several collections", f->line, f->col);
-	if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+	// (a reference loop that is not the list shape was refused at the top)
 	Expr *col = f->collections[0];
 	K vk = kindOf(f->varStys.empty() ? nullptr : f->varStys[0]);
 	const std::string &name = f->loopVars[0];
@@ -4137,6 +4152,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + ref + ".size(); ++" + ii + ") {\n";
 		push();
 		VarInfo &vi = declare(name, vk, false, f->line, f->col, c.k == K::G ? elTy : nullptr);
+		if (refLoop) vi.refElem = true;
 		if (col->type == ExprType::LIST && vk == K::I && !reassigns(f->body, name)) { // a loop over a literal list of numbers: the variable stays within them
 			double mx = 0;
 			for (Expr *x : static_cast<ListExpr *>(col)->elements) mx = std::max(mx, x->type == ExprType::NUMBER ? std::fabs(static_cast<NumberExpr *>(x)->val) : (double)INFINITY);
@@ -4153,6 +4169,8 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 				out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = " + ref + "[" + ii + "]" : "auto &" + vi.cpp + " = " + val) + ";\n";
 			else
 			out += I + "        " + (vi.boxed ? "auto " + vi.cpp + " = ys::mkc<" + T + ">(" + val + ")" : T + " " + vi.cpp + " = " + val) + ";\n";
+		} else if (refLoop) { // the variable IS the element: a store writes the list (an int store that grows into a BigInt raises the list's TypeError)
+			out += I + "        " + (vk == K::B ? "ys::B8" : cppOf(vk)) + " &" + vi.cpp + " = " + ref + "[" + ii + "];\n";
 		} else
 		out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + ref + "[" + ii + "];\n";
 		loops.push_back({ii + " += "});

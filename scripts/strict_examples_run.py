@@ -203,13 +203,14 @@ def main():
     ap.add_argument("--failed", action="store_true", help="only the programs whose status is not strict / skip (after a converter change)")
     ap.add_argument("--reason", default="", help="only the programs whose manifest reason contains this text")
     ap.add_argument("--hand", action="store_true", help="also re-verify the hand-edited files")
+    ap.add_argument("--status", default="", help="only the programs whose manifest status is exactly this (S15: `failed`)")
     a = ap.parse_args()
     ymm = os.path.abspath(a.ymm)
     os.makedirs(C.SE, exist_ok=True)
     rows = {k: v[1:] for k, v in load(os.path.join(C.SE, "MANIFEST.tsv")).items()}
     hand = set(l.strip() for l in open(os.path.join(C.SE, "HAND.txt"), encoding="utf-8")) if os.path.exists(os.path.join(C.SE, "HAND.txt")) else set()
     over = load(os.path.join(C.SE, "OVERRIDES.tsv"))
-    todo = [r for r in listing(a.set) if a.only in r and (not a.failed or rows.get(r, ["failed"])[0] in ("failed", "dynamic-by-purpose", "library")) and a.reason in rows.get(r, ["", "", "", ""])[-1]]
+    todo = [r for r in listing(a.set) if a.only in r and (not a.failed or rows.get(r, ["failed"])[0] in ("failed", "dynamic-by-purpose", "library")) and a.reason in rows.get(r, ["", "", "", ""])[-1] and (not a.status or rows.get(r, [""])[0] == a.status)]
     for r in todo:
         if r in over:
             rows[r] = [over[r][1], "no", over[r][2]]
