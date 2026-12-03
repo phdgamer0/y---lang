@@ -1031,3 +1031,29 @@ order or a reasoned refusal, `__traverse__`, variadics with the checker fix, dic
 other operators of `ok_operators`, stdlib imports through the VM bridge) and the known gaps (error file name in
 imported modules, bigint fields, dicts returned from functions). The `Native` library is NOT started: the owner's
 work order puts libraries after the transpiler is done and the VM is stable.
+
+## Transpiler round 15 (generator differences): merged and measured (2026-12-03, `feature-transpiler`)
+Merged `tp15/diffs`. My checks on the merged tree (with strict S9 in it): `tests/run.sh` 231 passed, 0 failed;
+`tests/strict/run.sh` 123 passed; native strict tests pass; `tests/transpile` clean; full corpus 3,750 pass, 91
+vm_skip, 30 module, 5 by nature, no program changed class against `build/round14m.json`
+(`build/round15m.json`). The agent's own corpus count (3,745 / 90) was lower; mine is the reference.
+Result: the 68 differing generator programs (of 1,500) are down to 13. The round 14 guess (`let const` in a loop)
+was wrong: every case is a store to a parameter whose argument carried a const or lock flag. Six native faults
+fixed (a typed scalar parameter that is written stays a `Value` so it can carry the flag; const strings and
+collections passed by value are copies; `None` is the flag-free literal; BigInt and function arguments keep
+flags; `let x = n` clears them). Two VM bugs fixed: `return k` of a `let const k` gave the caller the const flag
+(now a plain number unless the function is declared `-> const`), and a `$p` parameter holding a number stayed
+const or locked because its argument was. Tests `tests/return_const_local`, `tests/deep_param_const`,
+`tests/transpile/r15_*`.
+Cost (agent, instructions): fib_untyped +1.1%, n_queens +1.2%, from the plain-return check; over the 1% limit I
+set. Decision D67: accepted, a wrong const error is worse than 1%. Side gains: b_recobj -12.4%, h_treerec -10.0%.
+The 13 left: one unknown cause (`tests/transpile_todo/r15_const_arg_unknown_trigger.ymm`, 130 lines), four
+`try`/`finally` with a throw or return inside `finally` (not minimised), two bigint error texts, and six by
+nature (operand order when both raise, destructor timing, recursion limit text, a timeout).
+Not done: all round 14 leftovers (C++ `switch`, `//` `**` `<<`, floats, string literals). The generator was not
+rerun on fresh seeds.
+Open for the owner: a const number passed by value keeps its const flag in the callee, while `let x = c` clears
+it. The VM does this today and native follows.
+Decision D68: round 16 (`tp16`): fresh generator seeds first (new causes), the four `finally` programs and the
+unknown-trigger repro minimised and fixed, the two old-backend bugs S9 found (`cached` function returning None
+runs its body each call; wrong output for some bigint programs), then the speed leftovers.
