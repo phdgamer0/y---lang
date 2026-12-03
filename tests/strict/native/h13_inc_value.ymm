@@ -1,0 +1,38 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 3]
+   xs[2]++
+   println(xs)
+   xs[0]--
+   println(xs)
+   let r: int = xs[1]++
+   println(r, xs)
+   let s: int = ++xs[1]
+   println(s, xs)
+   let i: int = 0
+   let a: int = i++
+   let b: int = ++i
+   let c: int = i--
+   let d: int = --i
+   println(a, b, c, d, i)
+   let k: int = 1
+   let t: int = xs[k - 1]++ + xs[k + 1]--
+   println(t, xs)
+   let ys: list[int] = [9223372036854775807]
+   try: {
+      let z: int = ys[0]++
+      println(z)
+   } catch Error as e do: {
+      println("caught", e.message)
+   }
+   println(ys)
+   try: {
+      let z: int = xs[7]++
+      println(z)
+   } catch Error as e do: {
+      println("caught", e.message)
+   }
+   let n: int = 3
+   let w: int = xs[n]++
+   println(w)
+}

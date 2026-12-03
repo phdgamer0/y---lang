@@ -2874,6 +2874,23 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		s += rev;
 		return Em{s + " " + r + "; })", K::D, false, e->sty};
 	}
+	case ExprType::INC_DEC: { // `x++` / `++xs[i]` as a value (S13): the old / the new value of an int variable or list element; the target is read twice, so it must be pure
+		auto *inc = static_cast<IncDecExpr *>(e);
+		Expr *t = inc->expr;
+		if (!t->sty || kindOf(t->sty) != K::I || bigT(t->sty) || !(t->type == ExprType::VAR || t->type == ExprType::INDEX)) unsup("++/-- as a value on this target", e->line, e->col);
+		bool pure = true;
+		visit(t, [&](Expr *x) {
+			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS) pure = false; }
+			else if (!(x->type == ExprType::VAR || x->type == ExprType::NUMBER || x->type == ExprType::INDEX)) pure = false;
+		});
+		if (!pure) unsup("++/-- as a value on a target with side effects", e->line, e->col);
+		Em rd = ex(t);
+		if (rd.k != K::I || rd.big) unsup("++/-- as a value on this target", e->line, e->col);
+		std::string st, o = tmp();
+		assign(incToAssign(inc), st, 0);
+		if (inc->isPrefix) return Em{"({ " + st + " long long " + o + " = " + rd.c + "; " + o + "; })", K::I, false, t->sty};
+		return Em{"({ long long " + o + " = " + rd.c + "; " + st + " " + o + "; })", K::I, false, t->sty};
+	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
 		if (g->object->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(g->object)->name)) {
