@@ -1,0 +1,49 @@
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_11.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning: fuzzs_11_11.Y (1 warning)
+q 1 {:} 0
+1
+va 0 3 3
+23
+2.0
+sub tb 1
+a yes
+sub tb 1
+sub tb 1
+sub tb 1
+false <Sub instance> <Sub instance>
+has 2
+lacks 2
+false true
+sub tb 1
+true <Sub instance>
+abbqbb
+{1, -1} {100, 5} {100, 5, -1, 0, 1} {100, 5, -1, 0, 1} {0} {100, 5, 1, -1}
+va 100 -1 3
+10019
+10 0 {"q" : 10, "z" : 2, "y" : 7}
+13
+{"bb" : "kiwi", "alpha" : "p", "k" : "p"}
+bb kiwi alpha p k p 
+tb 1
+a yes
+tb 1
+sub tb 5
+false true
+has 5
+lacks 5
+false false
+sub tb 5
+true <Sub instance>
+bbbbbbzed
+va 2 0 3
+322
+Program finished successfully in X seconds with code 0
+rc=0

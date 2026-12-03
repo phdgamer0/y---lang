@@ -1,0 +1,46 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_7.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'rr2' is never read
+  --> fuzzs_11_7.Y:46:15
+   |
+46 |    try: { let rr2 := ax2 or bx2 } catch Error as e2 do: { println("E", e2.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr2`
+46 ~    try: { let _rr2 := ax2 or bx2 } catch Error as e2 do: { println("E", e2.message) }
+
+warning[W0001 unused-variable]: 'rr5' is never read
+  --> fuzzs_11_7.Y:53:15
+   |
+53 |    try: { let rr5 := ax5 and bx5 } catch Error as e5 do: { println("E", e5.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr5`
+53 ~    try: { let _rr5 := ax5 and bx5 } catch Error as e5 do: { println("E", e5.message) }
+
+warning: fuzzs_11_7.Y (3 warnings)
+{"beta" : "", "p" : "bb"}
+beta  p bb 
+0.0 float
+x y true x y
+2.0 float
+p 1 {"beta" : 5, "y" : 7} 2
+13
+{"q" : "bb", "z" : "bb", "mid" : "", "w" : "kiwi"}
+q bb z bb mid  w kiwi 
+true true false false
+16.0
+4.0
+x yax yazedazed
+4.0
+zedapakiwia
+qx ypx ykiwi
+Program finished successfully in X seconds with code 0
+rc=0

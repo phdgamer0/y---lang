@@ -1,0 +1,60 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_2.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_2.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa14' is compared with itself
+  --> fuzzs_11_2.Y:83:78
+   |
+83 |    try: { println(oa14 < ob14, oa14 <= ob14, oa14 > ob14, oa14 >= ob14, oa14 <= oa14, oa14 < oa14) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa14' is compared with itself
+  --> fuzzs_11_2.Y:83:92
+   |
+83 |    try: { println(oa14 < ob14, oa14 <= ob14, oa14 > ob14, oa14 >= ob14, oa14 <= oa14, oa14 < oa14) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_2.Y (4 warnings)
+{"x" : "kiwi"}
+x kiwi 
+va 10 40 0
+1040
+a
+sub tb 1
+a yes
+sub tb 1
+tb 5
+false false
+has 0
+lacks 1
+false false
+tb 5
+true <Sub instance>
+5.0
+true true false false
+true true false false
+va 2 7 0
+207
+kiwi true kiwi
+kiwi 5 {"zeta" : 10, "r" : 2, "y" : 1} 3
+18
+false false false false true false
+(40, true, false, 0.0)
+Program finished successfully in X seconds with code 0
+rc=0

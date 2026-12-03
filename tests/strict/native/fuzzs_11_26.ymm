@@ -1,0 +1,58 @@
+#mode=strict
+~ generated: stage S10
+define function va(a: int, b: int = 5, *xs: int) -> int: {
+   let t := a * 100 + b
+   for x in xs do: { t += x }
+   println("va", a, b, length(xs))
+   if length(xs) > 1: { t += xs[1] }
+   return t
+}
+define function vf(*xs: float) -> float: {
+   let t := 0.0
+   for x in xs do: { t += x }
+   return t
+}
+define function vs(sep: str, *xs: str) -> str: {
+   let parts: list[str] = []
+   for x in xs do: { parts.append(x) }
+   return parts.join(sep)
+}
+define function vb(*xs: bool) -> int: {
+   let n := 0
+   for x in xs do: { if x: { n += 1 } }
+   return n
+}
+define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   println(label, n, opts, length(opts))
+   let t := n
+   for k, v in opts do: { t += v }
+   return t
+}
+define function kws(**o: str) -> None: {
+   println(o)
+   for k, v in o do: { print(k, v, "") }
+   println()
+}
+define function both(a: int, *xs: int, **o: int) -> int: {
+   println(a, length(xs), o)
+   return a + length(o)
+}
+define function main() -> None: {
+   let sp: list[int] = [4, 5, 6]
+   let spf: list[float] = [1.5, 2.5]
+   try: { println(both(5, 7, 5, bb=40, y=1, aa=2)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(both(0, 2, 2, 0)) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(vs("x y")) } catch Error as e3 do: { println("E", e3.message) }
+   let oa4: set[int] = {1}
+   let ob4: set[int] = {-1, 1, 7, 10}
+   try: { println(oa4 < ob4, oa4 <= ob4, oa4 > ob4, oa4 >= ob4, oa4 <= oa4, oa4 < oa4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { kws(p="q", aa="kiwi") } catch Error as e5 do: { println("E", e5.message) }
+   try: { println((100, -2.5) + (0.0,)) } catch Error as e6 do: { println("E", e6.message) }
+   let oa7: set[int] = {-1, 3}
+   let ob7: set[int] = {1, 7, 10, 100}
+   try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(vs("kiwi")) } catch Error as e8 do: { println("E", e8.message) }
+   try: { kws(y="x y", q="kiwi", alpha="kiwi", p="a", aa="x y") } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(vs("", "zed", "bb")) } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(vs("kiwi")) } catch Error as e11 do: { println("E", e11.message) }
+}

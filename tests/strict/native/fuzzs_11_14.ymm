@@ -1,0 +1,65 @@
+#mode=strict
+~ generated: stage S10
+define function va(a: int, b: int = 5, *xs: int) -> int: {
+   let t := a * 100 + b
+   for x in xs do: { t += x }
+   println("va", a, b, length(xs))
+   if length(xs) > 1: { t += xs[1] }
+   return t
+}
+define function vf(*xs: float) -> float: {
+   let t := 0.0
+   for x in xs do: { t += x }
+   return t
+}
+define function vs(sep: str, *xs: str) -> str: {
+   let parts: list[str] = []
+   for x in xs do: { parts.append(x) }
+   return parts.join(sep)
+}
+define function vb(*xs: bool) -> int: {
+   let n := 0
+   for x in xs do: { if x: { n += 1 } }
+   return n
+}
+define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   println(label, n, opts, length(opts))
+   let t := n
+   for k, v in opts do: { t += v }
+   return t
+}
+define function kws(**o: str) -> None: {
+   println(o)
+   for k, v in o do: { print(k, v, "") }
+   println()
+}
+define function both(a: int, *xs: int, **o: int) -> int: {
+   println(a, length(xs), o)
+   return a + length(o)
+}
+define function main() -> None: {
+   let sp: list[int] = [4, 5, 6]
+   let spf: list[float] = [1.5, 2.5]
+   let ax1: float = -2.5
+   let bx1: int = 0
+   let rr1: int | float = ax1 | bx1
+   try: { println(rr1, typeof(rr1)) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(vf(5, 0.0, 3)) } catch Error as e2 do: { println("E", e2.message) }
+   let ax3: int = -1
+   let bx3: float = 1.5
+   let rr3: int | float = ax3 and bx3
+   try: { println(rr3, typeof(rr3)) } catch Error as e3 do: { println("E", e3.message) }
+   let ax4: float = -2.5
+   let bx4: int = 100
+   let rr4: int | float = ax4 | bx4
+   try: { println(rr4, typeof(rr4)) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(vs("x y", "a")) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(va(10, 5)) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(kw("x y", **{"alpha": 3, "bb": 2}, r=3, z=40)) } catch Error as e7 do: { println("E", e7.message) }
+   let sx8: str = ""
+   let sy8: str = "q"
+   try: { println(sx8 and sy8, (sx8 and sy8) === sx8, sx8 and sy8 and "fin") } catch Error as e8 do: { println("E", e8.message) }
+   let sx9: str = "q"
+   let sy9: str = "q"
+   try: { println(sx9 or sy9, (sx9 or sy9) === sx9, sx9 or sy9 or "fin") } catch Error as e9 do: { println("E", e9.message) }
+}

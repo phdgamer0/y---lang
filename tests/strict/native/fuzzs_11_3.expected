@@ -1,0 +1,88 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_3.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0005 self-comparison]: 'oa1' is compared with itself
+  --> fuzzs_11_3.Y:62:69
+   |
+62 |    try: { println(oa1 < ob1, oa1 <= ob1, oa1 > ob1, oa1 >= ob1, oa1 <= oa1, oa1 < oa1) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa1' is compared with itself
+  --> fuzzs_11_3.Y:62:81
+   |
+62 |    try: { println(oa1 < ob1, oa1 <= ob1, oa1 > ob1, oa1 >= ob1, oa1 <= oa1, oa1 < oa1) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa3' is compared with itself
+  --> fuzzs_11_3.Y:66:69
+   |
+66 |    try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa3' is compared with itself
+  --> fuzzs_11_3.Y:66:81
+   |
+66 |    try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0001 unused-variable]: 'rr10' is never read
+  --> fuzzs_11_3.Y:82:15
+   |
+82 |    try: { let rr10 := ax10 & bx10 } catch Error as e10 do: { println("E", e10.message) }
+   |               ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr10`
+82 ~    try: { let _rr10 := ax10 & bx10 } catch Error as e10 do: { println("E", e10.message) }
+
+warning[W0005 self-comparison]: 'oa12' is compared with itself
+  --> fuzzs_11_3.Y:86:78
+   |
+86 |    try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa12' is compared with itself
+  --> fuzzs_11_3.Y:86:92
+   |
+86 |    try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_3.Y (8 warnings)
+false false false false true false
+1 0 {:}
+1
+false false false false true false
+{100, 3, -1} {2} {2, -1, 0, 1, 3, 100} {2, -1, 0, 1, 3, 100} {1, 0} {2, 100, 3, -1}
+4.0
+(-2.5, 0, "", true, 40, 0)
+a 1 {"bb" : 2, "x" : 1, "k" : 3} 3
+7
+{"x y", "bb", ""} {"zed"} {"zed", "a", "", "bb", "x y"} {"zed", "a", "", "bb", "x y"} {"a"} {"zed", "x y", "bb", ""}
+2.0 float
+2 integer
+false false false false true false
+15.25
+tb 0
+a no
+tb 0
+tb 0
+tb 0
+true <Bx instance> <Bx instance>
+has 1
+lacks 5
+false true
+tb 1
+true <Bx instance>
+Program finished successfully in X seconds with code 0
+rc=0

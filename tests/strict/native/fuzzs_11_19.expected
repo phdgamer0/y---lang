@@ -1,0 +1,54 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_19.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_19.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa12' is compared with itself
+  --> fuzzs_11_19.Y:83:78
+   |
+83 |    try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa12' is compared with itself
+  --> fuzzs_11_19.Y:83:92
+   |
+83 |    try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_19.Y (4 warnings)
+("", true, false, 7)
+3
+x y
+{:}
+
+true true false false
+{5} {,} {2, 5, 10} {2, 5, 10} {10, 2} {5}
+{:}
+
+q true q
+{"q"} {"bb", "a"} {"a", "bb", "", "p", "q"} {"a", "bb", "", "p", "q"} {"p", ""} {"bb", "a", "q"}
+{10, 3, 0} {100, 40, 1, 7} {100, 40, 1, 7, 0, 3, 10} {100, 40, 1, 7, 0, 3, 10} {,} {100, 40, 1, 7, 10, 3, 0}
+2
+false false false false true false
+{"bb" : "a", "aa" : "kiwi", "alpha" : "", "zeta" : "bb", "p" : "q"}
+bb a aa kiwi alpha  zeta bb p q 
+{"q", "kiwi", "a"} {"zed", "p", "bb"} {"zed", "bb", "a", "p", "kiwi", "q"} {"zed", "bb", "a", "p", "kiwi", "q"} {,} {"zed", "bb", "p", "q", "kiwi", "a"}
+{"a"} {"bb"} {"bb", "a", "kiwi", "p", "q"} {"bb", "a", "kiwi", "p", "q"} {"q", "p", "kiwi"} {"bb", "a"}
+(-1, 2, true, 0, "zed")
+Program finished successfully in X seconds with code 0
+rc=0

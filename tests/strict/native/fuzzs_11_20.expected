@@ -1,0 +1,70 @@
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_20.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa6' is compared with itself
+  --> fuzzs_11_20.Y:69:69
+   |
+69 |    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa6' is compared with itself
+  --> fuzzs_11_20.Y:69:81
+   |
+69 |    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0001 unused-variable]: 'rr14' is never read
+  --> fuzzs_11_20.Y:87:15
+   |
+87 |    try: { let rr14 := ax14 | bx14 } catch Error as e14 do: { println("E", e14.message) }
+   |               ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr14`
+87 ~    try: { let _rr14 := ax14 | bx14 } catch Error as e14 do: { println("E", e14.message) }
+
+warning: fuzzs_11_20.Y (4 warnings)
+0
+tb 5
+a yes
+tb 5
+tb 5
+tb 5
+false <Bx instance> <Bx instance>
+has 1
+lacks 5
+false true
+tb 0
+true <Bx instance>
+false false true true true false
+va 2 1 0
+201
+p 1 {"bb" : 7, "q" : 3, "p" : 2, "k" : 3} 4
+16
+7 integer
+va -1 10 3
+-70
+{"w" : "kiwi", "q" : "kiwi", "p" : "", "x" : "q"}
+w kiwi q kiwi p  x q 
+0 integer
+bb true bb
+2 integer
+sub tb 2
+a yes
+sub tb 2
+tb 2
+false false
+has 0
+lacks 5
+false true
+tb 2
+true <Sub instance>
+Program finished successfully in X seconds with code 0
+rc=0

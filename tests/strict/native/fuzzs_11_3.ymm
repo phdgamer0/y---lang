@@ -1,0 +1,94 @@
+#mode=strict
+~ generated: stage S10
+define function va(a: int, b: int = 5, *xs: int) -> int: {
+   let t := a * 100 + b
+   for x in xs do: { t += x }
+   println("va", a, b, length(xs))
+   if length(xs) > 1: { t += xs[1] }
+   return t
+}
+define function vf(*xs: float) -> float: {
+   let t := 0.0
+   for x in xs do: { t += x }
+   return t
+}
+define function vs(sep: str, *xs: str) -> str: {
+   let parts: list[str] = []
+   for x in xs do: { parts.append(x) }
+   return parts.join(sep)
+}
+define function vb(*xs: bool) -> int: {
+   let n := 0
+   for x in xs do: { if x: { n += 1 } }
+   return n
+}
+define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   println(label, n, opts, length(opts))
+   let t := n
+   for k, v in opts do: { t += v }
+   return t
+}
+define function kws(**o: str) -> None: {
+   println(o)
+   for k, v in o do: { print(k, v, "") }
+   println()
+}
+define function both(a: int, *xs: int, **o: int) -> int: {
+   println(a, length(xs), o)
+   return a + length(o)
+}
+define class Bx: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __to_bool__() -> bool: { println("tb", self.n) return self.n > 0 }
+      define function __has__(x: int) -> bool: { println("has", x) return x === self.n }
+      define function __lacks__(x: int) -> bool: { println("lacks", x) return x > self.n }
+   #protected:
+   #private:
+}
+define class Sub: inherits Bx: {
+   #public:
+      define function __construct__(n: int) -> object: { super().__construct__(n) }
+      define function __to_bool__() -> bool: { println("sub tb", self.n) return self.n < 3 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let sp: list[int] = [4, 5, 6]
+   let spf: list[float] = [1.5, 2.5]
+   let oa1: set[int] = {5, 10, 100}
+   let ob1: set[int] = {-1, 100}
+   try: { println(oa1 < ob1, oa1 <= ob1, oa1 > ob1, oa1 >= ob1, oa1 <= oa1, oa1 < oa1) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(both(1)) } catch Error as e2 do: { println("E", e2.message) }
+   let oa3: set[int] = {7}
+   let ob3: set[int] = {3}
+   try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
+   let sa4: set[int] = {-1, 0, 1, 3, 100}
+   let sb4: set[int] = {0, 1, 2}
+   try: { println(sa4 - sb4, sb4 - sa4, sa4 + sb4, sa4 || sb4, sa4 && sb4, sa4 ^^ sb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(vf(*spf)) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println((-2.5, 0, "") + (true,) + (40, 0)) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(kw(label="a", k=3, x=1, bb=2)) } catch Error as e7 do: { println("E", e7.message) }
+   let sa8: set[str] = {"", "a", "bb", "x y"}
+   let sb8: set[str] = {"a", "zed"}
+   try: { println(sa8 - sb8, sb8 - sa8, sa8 + sb8, sa8 || sb8, sa8 && sb8, sa8 ^^ sb8) } catch Error as e8 do: { println("E", e8.message) }
+   let ax9: int = 3
+   let bx9: float = 2.0
+   let rr9: int | float = ax9 & bx9
+   try: { println(rr9, typeof(rr9)) } catch Error as e9 do: { println("E", e9.message) }
+   let ax10: int = 2
+   let bx10: int = 2
+   try: { let rr10 := ax10 & bx10 } catch Error as e10 do: { println("E", e10.message) }
+   try: { println(ax10 & bx10, typeof(ax10 & bx10)) } catch Error as e11 do: { println("E", e11.message) }
+   let oa12: set[int] = {2, 7, 10}
+   let ob12: set[int] = {1}
+   try: { println(oa12 < ob12, oa12 <= ob12, oa12 > ob12, oa12 >= ob12, oa12 <= oa12, oa12 < oa12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(vf(2, 10.25, 3)) } catch Error as e13 do: { println("E", e13.message) }
+   let ca14 := Bx(0)
+   let cb14 := Bx(1)
+   try: { if ca14: { println("a yes") } else: { println("a no") } } catch Error as e14 do: { println("E", e14.message) }
+   try: { println(!ca14, ca14 and cb14, ca14 or cb14) } catch Error as e15 do: { println("E", e15.message) }
+   try: { println(1 is in ca14, 5 is not in cb14) } catch Error as e16 do: { println("E", e16.message) }
+   try: { println(ca14 == cb14, ca14 if cb14 else cb14) } catch Error as e17 do: { println("E", e17.message) }
+}

@@ -1,0 +1,36 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_37.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning: fuzzs_11_37.Y (1 warning)
+40 2 {"alpha" : 0}
+41
+va 5 5 1
+505
+tb 0
+a no
+tb 0
+sub tb 5
+true true
+has 5
+lacks 2
+false false
+sub tb 5
+true <Sub instance>
+kiwi true kiwi
+4.0
+{"x y"} {"p"} {"p", "x y", "zed"} {"p", "x y", "zed"} {"zed"} {"p", "x y"}
+-1 1 {"q" : 1, "aa" : 1, "mid" : 7}
+2
+(true, "zed", false, "a", 2)
+ true 
+false false true true
+{"z" : "kiwi", "p" : "zed", "x" : "a", "zeta" : "zed", "y" : "p"}
+z kiwi p zed x a zeta zed y p 
+Program finished successfully in X seconds with code 0
+rc=0

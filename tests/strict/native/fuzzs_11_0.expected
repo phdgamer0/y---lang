@@ -1,0 +1,40 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_0.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_0.Y:42:8
+   |
+42 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+42 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning: fuzzs_11_0.Y (2 warnings)
+1 2 {"mid" : 40, "alpha" : 3}
+3
+-3.0
+a 1 {"zeta" : 40, "q" : 3, "k" : 3, "z" : 7} 4
+54
+{,} {"kiwi"} {"kiwi", "p"} {"kiwi", "p"} {"p"} {"kiwi"}
+false false true true
+kiwi 0 {"alpha" : 10, "k" : 100, "bb" : 0, "z" : 5, "aa" : 1} 5
+116
+a 10 {"k" : 1, "bb" : -1, "zeta" : 5, "q" : 2, "p" : -1} 5
+16
+3
+va 1 -1 3
+109
+4.5
+{"zeta" : "a", "r" : "", "mid" : "x y", "aa" : "zed", "z" : "bb"}
+zeta a r  mid x y aa zed z bb 
+{40, 1, 10, 3, 2} {7} {7, 2, 3, 5, 10, 1, 40} {7, 2, 3, 5, 10, 1, 40} {5} {7, 40, 1, 10, 3, 2}
+bbx yax ybbx ybb
+Program finished successfully in X seconds with code 0
+rc=0
