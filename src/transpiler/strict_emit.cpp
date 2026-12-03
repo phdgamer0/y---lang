@@ -916,6 +916,35 @@ public:
 			}
 		}
 	}
+	// isConst(x) / isLocked(x) of a plain name (S13): answered at compile time when the name is bound exactly once in the whole program by a `let`, a parameter or a
+	// loop variable. Measured on the VM (docs/strict-mode-log-s13.md): isConst is `let const`; isLocked is `:=` (also with const) or a parameter; a loop variable is neither.
+	struct BindInfo { int n = 0; bool isConst = false, locked = false, odd = false; };
+	std::map<std::string, BindInfo> binds;
+	bool anyLambda = false;
+	void computeBinds(const std::vector<Stmt *> &program) {
+		auto add = [&](const std::string &nm, bool c, bool l, bool odd) { auto &b = binds[nm]; b.n++; b.isConst = c; b.locked = l; if (odd) b.odd = true; };
+		auto scan = [&](const std::vector<Stmt *> &body) {
+			visitStmts(body, [&](Stmt *st) {
+				if (st->type == StmtType::LET) { auto *l = static_cast<LetStmt *>(st); add(l->name, l->isConst, l->isLocked, false); }
+				else if (st->type == StmtType::MULTI_LET) { auto *m = static_cast<MultiLetStmt *>(st); for (size_t i = 0; i < m->names.size(); i++) add(m->names[i], i < m->isConsts.size() && m->isConsts[i], m->isLocked, false); }
+				else if (st->type == StmtType::FOR_EACH) { for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) add(v, false, false, false); }
+				else if (st->type == StmtType::TRY) { for (auto &c : static_cast<TryStmt *>(st)->catches) if (!c.binding.empty()) add(c.binding, false, false, true); }
+			}, [&](Expr *x) {
+				if (x->type == ExprType::LAMBDA) anyLambda = true;
+				if (x->type == ExprType::COMPREHENSION) anyLambda = true;
+			});
+		};
+		scan(program);
+		auto params = [&](FuncStmt *f) { for (auto &p : f->params) add(p.name, false, true, false); };
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) { params(static_cast<FuncStmt *>(st)); scan(static_cast<FuncStmt *>(st)->body); }
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) { params(static_cast<FuncStmt *>(ms)); scan(static_cast<FuncStmt *>(ms)->body); }
+			}
+		}
+	}
 	bool keepOpt = false;
 	std::set<std::string> unsafeKeep;
 	// names of functions / methods whose result is, somewhere, kept as the value of a variable, a list element, a receiver ...: a result that is
@@ -1073,6 +1102,7 @@ public:
 		computeKeepOpt(program);
 		computeRisky(program);
 		computeConsts(program);
+		computeBinds(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
@@ -4413,6 +4443,12 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::I || v.k == K::B) return Em{"ys::iabs(" + asIntLike(v) + ")", K::I, true};
+		}
+		if ((n == "isConst" || n == "isLocked") && c->args.size() == 1 && c->args[0]->type == ExprType::VAR) {
+			const std::string &vn = static_cast<VarExpr *>(c->args[0])->name;
+			auto it = binds.find(vn);
+			if (anyLambda || it == binds.end() || it->second.n != 1 || it->second.odd) unsup(n + " of a name that is not bound exactly once by a let, a parameter or a loop variable", c->line, c->col);
+			return Em{(n == "isConst" ? it->second.isConst : it->second.locked) ? "true" : "false", K::B};
 		}
 		static const std::set<std::string> banned = {"input", "exit", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
