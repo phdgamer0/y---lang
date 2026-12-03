@@ -849,6 +849,19 @@ public:
 	// A method needs no guard when every call of its name has a receiver that something else holds for the whole call: a local variable that is never
 	// passed as `@name` (the callee cannot reassign it), `self` (alive by the same argument one frame up), a super call, a fresh constructor result.
 	// docs/strict-mode-log-s11.md. Off when the file imports strict modules (their calls were not scanned).
+	std::set<std::string> constNames; // names declared `let const` anywhere: an in-place method on such a variable raises in the VM (ConstError), the native code would run it
+	void computeConsts(const std::vector<Stmt *> &program) {
+		auto scan = [&](const std::vector<Stmt *> &body) { visitStmts(body, [&](Stmt *st) { if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->isConst) constNames.insert(static_cast<LetStmt *>(st)->name); }, [](Expr *) {}); };
+		scan(program);
+		for (Stmt *st : program) {
+			if (st->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(st)->body);
+			else if (st->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(st);
+				for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+					for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) scan(static_cast<FuncStmt *>(ms)->body);
+			}
+		}
+	}
 	bool keepOpt = false;
 	std::set<std::string> unsafeKeep;
 	void computeKeepOpt(const std::vector<Stmt *> &program) {
@@ -959,6 +972,7 @@ public:
 		collectClasses(program);
 		computeBoxed(program);
 		computeKeepOpt(program);
+		computeConsts(program);
 		std::vector<FuncStmt *> funcs;
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
@@ -1449,7 +1463,7 @@ public:
 				v.ty = dt;
 				v.k = kindOf(dt);
 			}
-			v.locked = false;
+			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
 			if (v.boxed) prologue += "    auto v_" + p.name + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(pi_" + p.name + "));\n";
@@ -4212,6 +4226,9 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return fromV("ys::call_mod(" + quote(m->res->owner) + ", " + quote(m->res->name) + ", {" + list + "}, " + where + ")", m->sty, m->line, m->col);
 	}
 	if (m->res->kind != Resolved::BuiltinMethod) unsup("method call kind", m->line, m->col);
+	if (m->res && !m->res->sig.empty() && m->res->sig[0] == '!' && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name)) unsup("in-place method on a const variable (the VM raises ConstError)", m->line, m->col);
+	if (m->object->sty && m->object->sty->k == TK::Str && m->object->type == ExprType::VAR && constNames.count(static_cast<VarExpr *>(m->object)->name) && !(!m->args.empty() && m->args[0]->type == ExprType::BOOL && !static_cast<BoolExpr *>(m->args[0])->value))
+		unsup("string method on a const variable that is not a copy (most string methods work in place and the VM raises ConstError)", m->line, m->col);
 	Em recv = ex(m->object);
 	if (recv.k == K::LO) {
 		const std::string &mn = m->method;

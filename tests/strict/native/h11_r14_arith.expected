@@ -1,0 +1,98 @@
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+ --> h11_r14_arith.Y:8:22
+  |
+8 |    println(a - b - c != 0)
+  |                      ^^
+  = help: `x != 0` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+  = suggestion: compare the values with `!==`
+8 ~    println(a - b - c !== 0)
+
+warning: h11_r14_arith.Y (1 warning)
+true
+false
+false
+true
+true
+false
+5
+false
+23
+27
+false
+true
+false
+false
+true
+true
+false
+0
+false
+9223372036854775807
+9223372036854775807
+false
+true
+false
+false
+true
+true
+false
+0
+false
+9223372036854775797
+-27670116110564327421
+false
+false
+true
+true
+false
+true
+false
+0
+false
+18446744073709551614
+-85070591730234615875067023894796828670
+false
+true
+false
+false
+true
+true
+false
+2
+false
+9223372036854775808
+21267647932558653971072598982912901120
+false
+false
+false
+true
+true
+true
+false
+4
+false
+28011385487613972556283904000
+28011385496837344590247153500
+false
+1
+true
+1
+true
+1941569907863060480
+true
+err: Modulo by zero
+err: Modulo by zero
+1112
+false
+true
+true
+true
+error[E0017 TypeError]: Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+  --> h11_r14_arith.Y:46:11  in main()
+   |
+46 |       big = big + k
+   |           ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

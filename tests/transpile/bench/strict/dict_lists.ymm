@@ -1,0 +1,18 @@
+#mode=strict
+~ appending to the lists a dict holds: 2000 rounds over 100 keys, then summing them (native since stage S11)
+define function main() -> None: {
+   let d: dict[str, list[int]] = {}
+   let keys: list[str] = []
+   for i in 0..100 do: {
+      keys.append("k" + string(i))
+      d["k" + string(i)] = []
+   }
+   for r in 0..2000 do: {
+      for k in keys do: { d[k].append(r) }
+   }
+   let total := 0
+   for k in keys do: {
+      for v in d[k] do: { total += v }
+   }
+   println(length(d), total)
+}
