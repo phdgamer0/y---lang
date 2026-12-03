@@ -590,7 +590,7 @@ class GE:
 
     def handler(self, t, names, errs):
         r = self.r
-        h = r.choice(['println("h", e.message, e.code)', 'println("h", e.message)', 'println("h", e.code, e.line > 0, e.col > 0)'])
+        h = r.choice(['println("h", e.message, e.code)', 'println("h", e.message)', 'println("h", e.code, e.line > 0, e.col > 0)', 'println("h", e, string(e), typeof(e), f"<{e}>")'])
         if t in names and r.random() < 0.4:
             c = next(x for x in errs if x[0] == t)
             if c[2] == "extra":

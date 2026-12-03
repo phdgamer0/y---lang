@@ -1,0 +1,13 @@
+#mode=strict
+define class MyErr: inherits ValueError: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { throw ValueError, "bad" } catch Error as e do: { println(e, string(e), f"[{e}]", typeof(e)) }
+   try: { let z := 0  println(5 // z) } catch Error as e do: { println(e, e.message, e.code, e.line, e.col) }
+   try: { throw MyErr, "mine" } catch ValueError as e do: { println(e, e.message, typeof(e)) }
+   try: { let xs: list[int] = []  println(xs[3]) } catch IndexError as e do: { println(e, e.message) }
+   try: { throw KeyError, "k" } catch LookupError as e do: { println(e) }
+}

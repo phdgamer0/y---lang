@@ -21,7 +21,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P }; // P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER }; // ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -1757,6 +1757,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::LO: return "ys::fmt_lo(" + v.c + ")";
 			case K::NL: return "std::string(\"None\")";
 			case K::P: return "ys::fmt_opt(" + v.c + ")";
+			case K::ER: return "(" + v.c + ").str()";
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
@@ -1866,6 +1867,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (v->name == "self" && cur && cur->cls) return Em{"std::static_pointer_cast<C_" + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
+		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
 		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
 		if (vi->boxed) return Em{"(*" + vi->cpp + ")", vi->k};
@@ -2205,6 +2207,7 @@ Em Emitter::binExpr(BinExpr *b) {
 
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
+	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
 	auto readsVars = [&](Expr *x) { if (!x) return true; bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) r = true; }); return r; };
@@ -2799,6 +2802,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		if (n == "typeof" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
+			if (v.k == K::ER) return Em{"std::string(\"instance\")", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);

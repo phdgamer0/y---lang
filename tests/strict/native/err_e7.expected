@@ -1,0 +1,7 @@
+ValueError: bad ValueError: bad [ValueError: bad] instance
+DivisionByZeroError: Division by zero Division by zero -3400100 9 33
+MyErr: mine mine instance
+IndexError: List index out of range List index out of range
+KeyError: k
+Program finished successfully in X seconds with code 0
+rc=0

@@ -40,6 +40,7 @@ bool Error::is(const char *type) const {
 }
 std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
+std::string Error::str() const { return obj ? obj->ys_str() : le(*this).type + ": " + le(*this).message; }
 long long Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
 int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
 int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }

@@ -31,6 +31,7 @@ struct Error {
 	std::shared_ptr<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
 	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
 	std::string message() const;
+	std::string str() const; // how println shows the caught error: the instance's own text, else `Type: message`
 	std::string type() const;
 	long long code() const;
 	int line() const;
