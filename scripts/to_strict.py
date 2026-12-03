@@ -148,6 +148,7 @@ def header(t, m, f, po, classes):
         else:
             f.params.append((s, e, None, None, None, None))
     f.returns = []
+    f.ret_spans = []
 
 def parse(t, m):
     classes = []
@@ -280,6 +281,7 @@ def instrument(t):
         else:
             ret_nonempty[f.id] += 1
             f.returns.append(t[s:e].strip())
+            f.ret_spans.append((s, e))
             edits.append((s, e, " __tr(\"d%d:ret\", (%s))" % (f.id, t[s:e].strip())))
     for mo in LET.finditer(m):
         f = inner(funcs, mo.start())
@@ -329,6 +331,21 @@ def instrument(t):
         sc = scope_of(f, classes, mo.start(), mo.group(2))
         edits.append((s, e, " __tr(\"v:%s:%s\", (%s))" % (sc, mo.group(2), t[s:e].strip())))
         edits.append((bo + 1, bc, "__tr(\"k:%s:%s\", (%s))" % (sc, mo.group(2), t[bo + 1:bc].strip())))
+    for mo in re.finditer(r"(?m)(?:^|(?<=[{;]))[ \t]*([A-Za-z_]\w*(?:\.\w+)?)[ \t]*=(?![=>])", m):
+        f = inner(funcs, mo.start())
+        if f is None or mo.group(1) in ("let", "self"):
+            continue
+        if "." in mo.group(1) and not mo.group(1).startswith("self."):
+            s = mo.end()
+            e = trim(m, s, expr_end(m, s))
+            if t[s:e].strip():
+                edits.append((s, e, " __tr(\"af:%s\", (%s))" % (mo.group(1).split(".")[1], t[s:e].strip())))
+            continue
+        s = mo.end()
+        e = trim(m, s, expr_end(m, s))
+        if not t[s:e].strip():
+            continue
+        edits.append((s, e, " __tr(\"a:%s:%s\", (%s))" % (scope_of(f, classes, mo.start(), mo.group(1)), mo.group(1), t[s:e].strip())))
     text = TRACE_FUNCS + "\n" + apply(t, edits)
     return text, (m, classes, funcs, sites, ret_nonempty)
 
@@ -456,9 +473,12 @@ class Unify:
         return cur
 
     def hole(self, t):
-        if t[0] in BAD:
-            return True
-        return any(self.hole(x) for x in t[1])
+        h, a = t
+        if h == "union":
+            return any(self.hole(x) for x in a)
+        if h in ("list", "set", "dict", "tuple"):
+            return not a or any(self.hole(x) for x in a)
+        return not (h in ("int", "float", "str", "bool", "bigint", "None") or h in self.parents or h.endswith("Error"))
 
 def class_parents(t, m):
     ps = {}
@@ -584,6 +604,7 @@ def convert(ymm, t, src_dir=None):
         return None
 
     edits = []
+    pending_fn = []
     # lets and fields
     for st in sites:
         if st.lambda_:
@@ -595,6 +616,14 @@ def convert(ymm, t, src_dir=None):
         raw = obs.get("s%d" % st.id)
         if raw is not None:
             alls = [parse_ty(x) for x in raw]
+            if "None" in raw:
+                if st.scope == "G":
+                    ks = [k for k in obs if k.startswith("a:") and k.endswith(":" + st.name)]
+                else:
+                    ks = ["a:%s:%s" % (st.scope, st.name)]
+                if st.name.startswith("self."):
+                    ks.append("af:" + st.name[5:])
+                alls += [parse_ty(x) for k in ks for x in obs.get(k, ())]
             ty = uni.many(alls)
             if ty is None:
                 u = None
@@ -606,6 +635,9 @@ def convert(ymm, t, src_dir=None):
                         ty = probe(st, u)
         if ty is not None and ty[0] == "None":
             ty = None
+        if ty is None and raw == {"function"}:
+            pending_fn.append(st)
+            continue
         if ty is not None:
             # replace `let NAME =` with `let NAME: T =`
             edits.append((st.eq, st.eq + 1, ": %s =" % show(ty)))
@@ -614,47 +646,129 @@ def convert(ymm, t, src_dir=None):
             if os.environ.get("TS_DEBUG") and raw is not None:
                 print("  unresolved let %s obs=%s" % (st.name, sorted(raw)), file=sys.stderr)
             edits.append((st.eq, st.eq + 1, ":="))
-    # functions
+    # functions: parameter and return types, a few rounds because a function type needs the types of the function it names
+    PT, RT = {}, {}
+    top = {f.name: f for f in funcs if not f.lambda_ and f.cls is None}
     for f in funcs:
-        # return type
-        if not f.hasret:
+        for (s_, e_, kind, name, ty, dflt) in f.params:
+            if name and ty and not re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip()):
+                PT[(f.id, name)] = ty.strip()
+        if f.hasret and f.ret:
+            RT[f.id] = f.ret.strip()
+
+    def sig(g):
+        ps = []
+        for (s_, e_, kind, name, ty, dflt) in g.params:
+            if name is None or kind in ("*", "**", "@") or (g.id, name) not in PT:
+                return None
+            ps.append(PT[(g.id, name)])
+        if g.id not in RT:
+            return None
+        return "function[(%s) -> %s]" % (", ".join(ps), RT[g.id])
+
+    def sig_of_span(a_, b_):
+        txt = m[a_:b_].strip()
+        if txt.startswith("define"):
+            ls = [lf for lf in funcs if lf.lambda_ and a_ <= lf.start < b_]
+            return sig(min(ls, key=lambda x: x.start)) if ls else None
+        if re.fullmatch(r"\w+", txt) and txt in top:
+            return sig(top[txt])
+        return None
+
+    callsites = {}
+    for mo in re.finditer(r"\b(\w+)\s*\(", m):
+        g = top.get(mo.group(1))
+        if g is None or m[max(0, mo.start() - 9):mo.start()].rstrip().endswith("function"):
+            continue
+        po = mo.end() - 1
+        pc = match(m, po, "(", ")")
+        if pc > 0:
+            callsites.setdefault(g.id, []).append(split_top(m, po + 1, pc))
+
+    def fn_from_callers(g, idx):
+        sigs = set()
+        for args in callsites.get(g.id, []):
+            if idx >= len(args):
+                continue
+            a_, b_ = args[idx]
+            if "=" in m[a_:b_] and re.match(r"\s*\w+\s*=(?!=)", m[a_:b_]):
+                return None
+            sg = sig_of_span(a_, b_)
+            if sg is None:
+                return None
+            sigs.add(sg)
+        return sigs.pop() if len(sigs) == 1 else None
+
+    for rnd in range(3):
+        for f in funcs:
+            if f.hasret and f.ret and f.ret.strip() != "function":
+                continue
             r = ty_of("d%d:ret" % f.id)
             has_value = retn.get(f.id, 0) > 0
+            rs = None
             if f.name == "__construct__":
                 rs = "object"
             elif f.name == "__destruct__" or not has_value:
                 rs = "None"
             elif r is not None:
                 rs = show(r)
+            elif obs.get("d%d:ret" % f.id) == {"function"}:
+                sg = {sig_of_span(a_, b_) for (a_, b_) in f.ret_spans}
+                rs = sg.pop() if len(sg) == 1 and None not in sg else None
             else:
                 lts = {literal_type(x) for x in f.returns}
                 rs = lts.pop() if len(lts) == 1 and None not in lts else None
-            if not rs and os.environ.get("TS_DEBUG"):
-                print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
             if rs:
-                a, b = f.tail
-                edits.append((f.pc + 1, f.pc + 1, " -> " + rs))
-        for (s, e, kind, name, ty, dflt) in f.params:
-            if name is None or ty:
+                RT[f.id] = rs
+        for f in funcs:
+            for idx, (s_, e_, kind, name, ty, dflt) in enumerate(f.params):
+                bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip())
+                if name is None or (ty and not bare):
+                    continue
+                r = ty_of("d%d:p:%s" % (f.id, name))
+                rs = None
+                if obs.get("d%d:p:%s" % (f.id, name)) == {"function"}:
+                    rs = fn_from_callers(f, idx)
+                elif r is None and dflt:
+                    lt = literal_type(dflt)
+                    r = parse_ty(lt) if lt else None
+                if r is not None:
+                    if kind == "*":
+                        if r[0] in ("list", "tuple") and r[1]:
+                            r = uni.many(list(r[1])) if r[0] == "tuple" else r[1][0]
+                    elif kind == "**":
+                        r = r[1][1] if r[0] == "dict" and len(r[1]) == 2 else r
+                    rs = show(r) if r else None
+                if rs:
+                    PT[(f.id, name)] = rs
+    # edits
+    for f in funcs:
+        if not f.hasret and f.id in RT:
+            edits.append((f.pc + 1, f.pc + 1, " -> " + RT[f.id]))
+        elif f.hasret and f.ret and f.ret.strip() == "function" and f.id in RT:
+            mo = re.search(r"->\s*function", m[f.pc:f.bo])
+            edits.append((f.pc + mo.start() + 2, f.pc + mo.end(), " " + RT[f.id]))
+        elif os.environ.get("TS_DEBUG") and not f.hasret:
+            print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
+        for (s_, e_, kind, name, ty, dflt) in f.params:
+            bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip())
+            if name is None or (ty and not bare):
                 continue
-            r = ty_of("d%d:p:%s" % (f.id, name))
-            if r is None and dflt:
-                lt = literal_type(dflt)
-                r = parse_ty(lt) if lt else None
-            if r is None:
+            if (f.id, name) not in PT:
                 if os.environ.get("TS_DEBUG"):
                     print("  unresolved param d%d %s.%s obs=%s" % (f.id, f.name, name, sorted(obs.get("d%d:p:%s" % (f.id, name), []))), file=sys.stderr)
                 continue
-            if kind == "*":
-                inner_t = r[1][0] if r[0] == "list" and r[1] else r
-                r = inner_t
-            elif kind == "**":
-                r = r[1][1] if r[0] == "dict" and len(r[1]) == 2 else r
-            # `name` or `@name` followed by the type before any default
-            ps = t[s:e]
+            ps = t[s_:e_]
+            if bare:
+                mo = re.search(r":\s*" + re.escape(ty.strip()), ps)
+                edits.append((s_ + mo.start(), s_ + mo.end(), ": " + PT[(f.id, name)]))
+                continue
             mo = re.search(r"\b%s\b" % re.escape(name), ps)
-            at = s + mo.end()
-            edits.append((at, at, ": " + show(r)))
+            at = s_ + mo.end()
+            edits.append((at, at, ": " + PT[(f.id, name)]))
+    for st in pending_fn:
+        sg = sig_of_span(*st.tw)
+        edits.append((st.eq, st.eq + 1, (": %s =" % sg) if sg else ":="))
     text = apply(t, edits)
     lines = text.split("\n")
     at = 1 if lines and lines[0].startswith("#!") else 0
