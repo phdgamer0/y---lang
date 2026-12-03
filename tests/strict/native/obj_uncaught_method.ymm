@@ -1,0 +1,22 @@
+#mode=strict
+define class W: {
+   #public:
+      let self.v: int = 0
+      define function work(n: int) -> int: {
+         if n === 3: { throw ValueError, "three is bad" }
+         return n * 2
+      }
+      define function run(k: int) -> int: {
+         let t := 0
+         for i in 0..k do: { t += self.work(i) }
+         return t
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let w := W()
+   println(w.run(3))
+   println(w.run(10))
+   println("unreachable")
+}

@@ -1,0 +1,30 @@
+warning[W0001 unused-variable]: 'lst' is never read
+  --> fuzzcls_5.Y:54:8
+   |
+54 |    let lst: list[K0] = [o0, o1, o2]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_lst`
+54 ~    let _lst: list[K0] = [o0, o1, o2]
+
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_5.Y:56:8
+   |
+56 |    let nd1 := Node(1)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+56 ~    let _nd1 := Node(1)
+
+warning: fuzzcls_5.Y (2 warnings)
+error[E0017 TypeError]: Type mismatch for 'k': expected int(), got bigint()
+  --> fuzzcls_5.Y:36:17  in __construct__()
+   |
+36 |          super().__construct__(k + 1)
+   |                 ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+   = called from:
+       main() at fuzzcls_5.Y:52:14
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

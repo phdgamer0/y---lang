@@ -1,0 +1,33 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_10.Y:70:8
+   |
+70 |    let nd0 := Node(1)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+70 ~    let _nd0 := Node(1)
+
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_10.Y:71:8
+   |
+71 |    let nd1 := Node((-3))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+71 ~    let _nd1 := Node((-3))
+
+warning: fuzzcls_10.Y (2 warnings)
+K1K0:-10 -10 -10 K1K0
+K1K0:-10 -2 -2 K1K0
+K0:0 -5 0 K0
+E List index out of range
+3 true
+K1K0:-2 1 1 K1K0
+3 3 true
+1 N7
+true
+true true instance <K1K0:3>
+true true instance <K0 instance>
+K1K0:3 3037000503 3037000503 K1K0
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,32 @@
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_11.Y:50:8
+   |
+50 |    let nd1 := Node((-5))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+50 ~    let _nd1 := Node((-5))
+
+warning[W0005 self-comparison]: 'nd2' is compared with itself
+  --> fuzzcls_11.Y:57:44
+   |
+57 |    try: { println(pick(nd2.next, nd2), nd2 === nd2, nd2 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_11.Y (2 warnings)
+E List index out of range
+N3037000500 true true
+[-5]
+E List index out of range
+6 true
+2147483654 N6
+E Cannot change type of locked field 'fi': it holds int(), got bigint()
+K0:2 1 1 K0
+mid 0
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

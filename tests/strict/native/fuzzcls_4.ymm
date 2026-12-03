@@ -1,0 +1,85 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.ff: float = 1.5
+      let self.fq: list[float] = [2.0]
+      let self.fi: int = 3
+      define function __construct__(k: int = 1) -> object: {
+         self.fi = k * 2
+      }
+      define function geti() -> int: { return self.fi }
+      define function step(d: int) -> int: { self.fi += d  return self.fi }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+      define function __plus__(o: K0) -> K0: { return K0(self.geti() + o.geti()) }
+   #protected:
+   #private:
+}
+define class K1: inherits K0: {
+   #public:
+      let self.fj: int = 2147483648
+      let self.fb: bool = true
+      let self.fs: str = "xy"
+      define function __construct__(k: int = 1) -> object: {
+         super().__construct__(k + 1)
+         self.fj = k * 2
+      }
+      define function geti() -> int: { return self.fi }
+      define function step(d: int) -> int: { self.fi += d  return self.fi }
+      define function tag() -> str: { return "K1" + super().tag() }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+   #protected:
+   #private:
+}
+define class K2: {
+   #public:
+      let self.fb: bool = true
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K2" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K2(1)
+   let o1 := K1((-1))
+   let o2 := K2((-5))
+   let nd0 := Node(3)
+   let nd1 := Node((-1))
+   let nd2 := Node(1)
+   try: { println(o0.fb) } catch Error as e do: { println("E", e.message) }
+   let cp0 := $o0
+   try: { cp0.step(1) println(o0.geti(), cp0.geti(), o0 === cp0, o0 !== cp0, o0 == cp0) } catch Error as e do: { println("E", e.message) }
+   let cp1 := $o1
+   try: { cp1.step(1) println(o1.geti(), cp1.geti(), o1 === cp1, o1 !== cp1, o1 == cp1) } catch Error as e do: { println("E", e.message) }
+   try: { o1.fj += 2 } catch Error as e do: { println("E", e.message) }
+   try: { o0.fb = true } catch Error as e do: { println("E", e.message) }
+   try: { println(o1 is K1, o1 is K0, typeof(o1), o1) } catch Error as e do: { println("E", e.message) }
+   try: { o0.fb = false } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd1.next, nd2), nd1 === nd2, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1.ff) } catch Error as e do: { println("E", e.message) }
+}

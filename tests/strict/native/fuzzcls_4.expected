@@ -1,0 +1,27 @@
+warning[W0001 unused-variable]: 'o2' is never read
+  --> fuzzcls_4.Y:70:8
+   |
+70 |    let o2 := K2((-5))
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o2`
+70 ~    let _o2 := K2((-5))
+
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_4.Y:71:8
+   |
+71 |    let nd0 := Node(3)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+71 ~    let _nd0 := Node(3)
+
+warning: fuzzcls_4.Y (2 warnings)
+true
+0 0 true false true
+0 1 false true true
+true true instance <K1K0:0>
+N1 false true
+1.5
+Program finished successfully in X seconds with code 0
+rc=0

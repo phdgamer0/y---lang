@@ -1,0 +1,37 @@
+#mode=strict
+define class Team: {
+   #public:
+      let self.members: list[Member] = []
+      let self.lead: Member | None = None
+      define function add(m: Member) -> None: {
+         self.members.append(m)
+         if self.lead is None: { self.lead = m }
+      }
+      define function names() -> int: {
+         let t := 0
+         for m in self.members do: { t += m.age }
+         return t
+      }
+   #protected:
+   #private:
+}
+define class Member: {
+   #public:
+      let self.age: int = 0
+      define function __construct__(a: int) -> object: { self.age = a }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := Team()
+   let a := Member(30)
+   t.add(a)
+   t.add(Member(40))
+   a.age += 1
+   println(t.names(), length(t.members))
+   let l: Member | None = t.lead
+   if l is not None: { println(l.age, l === a) }
+   let copy := $t
+   copy.members[0].age = 1
+   println(t.members[0].age, copy.members[0].age, t === copy)
+}

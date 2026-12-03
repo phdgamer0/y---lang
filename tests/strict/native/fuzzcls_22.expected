@@ -1,0 +1,21 @@
+warning[W0001 unused-variable]: 'nd2' is never read
+  --> fuzzcls_22.Y:84:8
+   |
+84 |    let nd2 := Node((-2))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd2`
+84 ~    let _nd2 := Node((-2))
+
+warning: fuzzcls_22.Y (1 warning)
+K1:2 4611686018427387906 4611686018427387906 K1
+2147483650 2147483650 true
+4611686018427387906
+2147483651 2147483651 true
+N0 false true
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

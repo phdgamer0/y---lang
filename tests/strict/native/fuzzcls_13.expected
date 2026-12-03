@@ -1,0 +1,37 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_13.Y:67:8
+   |
+67 |    let nd0 := Node((-5))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+67 ~    let _nd0 := Node((-5))
+
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_13.Y:68:8
+   |
+68 |    let nd1 := Node(4611686018427387904)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+68 ~    let _nd1 := Node(4611686018427387904)
+
+warning[W0001 unused-variable]: 'nd2' is never read
+  --> fuzzcls_13.Y:69:8
+   |
+69 |    let nd2 := Node(3)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd2`
+69 ~    let _nd2 := Node(3)
+
+warning: fuzzcls_13.Y (3 warnings)
+2 3 false true true
+4294967295 4294967295 true
+true false instance <K2 instance>
+K2K1:4294967295 4294967296 4294967296 K2K1
+true false instance <K1 instance>
+4294967288 4294967288 true
+true false instance <K1 instance>
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,14 @@
+#mode=strict
+define class M: {
+   #public:
+      define function f(x: int) -> str: { return "int" + string(x) }
+      define function f(x: float) -> str: { return "float" + string(x) }
+      define function f(x: str) -> str: { return "str" + x }
+      define function f(x: int, y: int) -> str: { return "two" + string(x + y) }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let m := M()
+   println(m.f(1), m.f(1.5), m.f("a"), m.f(2, 3))
+}

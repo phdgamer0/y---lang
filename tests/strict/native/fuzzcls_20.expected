@@ -1,0 +1,32 @@
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_20.Y:56:8
+   |
+56 |    let nd1 := Node(5)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+56 ~    let _nd1 := Node(5)
+
+warning[W0001 unused-variable]: 'nd2' is never read
+  --> fuzzcls_20.Y:57:8
+   |
+57 |    let nd2 := Node(9223372036854775807)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd2`
+57 ~    let _nd2 := Node(9223372036854775807)
+
+warning[W0005 self-comparison]: 'nd0' is compared with itself
+  --> fuzzcls_20.Y:63:44
+   |
+63 |    try: { println(pick(nd0.next, nd0), nd0 === nd0, nd0 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_20.Y (3 warnings)
+0 0 true false true
+0 0 true
+N2 true true
+false
+Program finished successfully in X seconds with code 0
+rc=0

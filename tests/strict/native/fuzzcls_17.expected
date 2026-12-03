@@ -1,0 +1,38 @@
+warning[W0001 unused-variable]: 'lst' is never read
+  --> fuzzcls_17.Y:38:8
+   |
+38 |    let lst: list[K0] = [o0, o1, o2, o3]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_lst`
+38 ~    let _lst: list[K0] = [o0, o1, o2, o3]
+
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_17.Y:39:8
+   |
+39 |    let nd0 := Node(4611686018427387904)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+39 ~    let _nd0 := Node(4611686018427387904)
+
+warning[W0005 self-comparison]: 'nd3' is compared with itself
+  --> fuzzcls_17.Y:55:44
+   |
+55 |    try: { println(pick(nd3.next, nd3), nd3 === nd3, nd3 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_17.Y (3 warnings)
+3037000499 N3037000500
+0 0 true false true
+0 0 true
+0 0 true
+0.0
+true true instance <K0 instance>
+0 0 true false true
+N3037000500 true true
+0 0 true false true
+N3037000500 false true
+Program finished successfully in X seconds with code 0
+rc=0

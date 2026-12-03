@@ -1,0 +1,101 @@
+#mode=strict
+define class Mode: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.fj: int = (-5)
+      let self.ff: float = 2.0
+      let self.fb: bool = false
+      define function __construct__(k: int = 1) -> object: {
+         self.fj = k * 2
+      }
+      define function geti() -> int: { return self.fj }
+      define function step(d: int) -> int: { self.fj += d  return self.fj }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define class K1: inherits K0: {
+   #public:
+      let self.fq: list[float] = [2.0]
+      define function __construct__(k: int = 1) -> object: {
+         super().__construct__(k + 1)
+      }
+      define function geti() -> int: { return self.fj }
+      define function step(d: int) -> int: { self.fj += d  return self.fj }
+      define function tag() -> str: { return "K1" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+   #protected:
+   #private:
+}
+define class K2: {
+   #public:
+      let self.fb: bool = true
+      let self.fq: list[float] = [0.0, 0.0, 2.0]
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K2" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K2(0)
+   let o1 := K0()
+   let nd0 := Node(5)
+   let nd1 := Node(7)
+   let cp0 := $o1
+   try: { cp0.step(1) println(o1.geti(), cp0.geti(), o1 === cp0, o1 !== cp0, o1 == cp0) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1 is K0, o1 is K0, typeof(o1), o1) } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd1.next, nd1), nd1 === nd1, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { nd0.next = nd1 println(nd0.total(), nd0.next) } catch Error as e do: { println("E", e.message) }
+   let cp1 := $o1
+   try: { cp1.step(1) println(o1.geti(), cp1.geti(), o1 === cp1, o1 !== cp1, o1 == cp1) } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd0.next, nd0), nd0 === nd0, nd0 is Node) } catch Error as e do: { println("E", e.message) }
+   let cp2 := $o1
+   try: { cp2.step(1) println(o1.geti(), cp2.geti(), o1 === cp2, o1 !== cp2, o1 == cp2) } catch Error as e do: { println("E", e.message) }
+   let al3 := o1
+   try: { al3.step(2147483648) println(o1.geti(), al3.geti(), o1 === al3) } catch Error as e do: { println("E", e.message) }
+   try: { nd0.next = nd1 println(nd0.total(), nd0.next) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1.desc(), o1.step(3), o1.geti(), o1.tag()) } catch Error as e do: { println("E", e.message) }
+   let al5 := o1
+   try: { al5.step((-3)) println(o1.geti(), al5.geti(), o1 === al5) } catch Error as e do: { println("E", e.message) }
+   let md: Mode = Mode.MID
+   for n in 0..4 do: {
+      switch md: {
+         case Mode.LOW then do: { md = Mode.MID  println("low", n) }
+         case Mode.MID then do: { md = Mode.HIGH  println("mid", n) }
+         case Mode.HIGH do: { println("high", n)  break }
+         default do: { break }
+      }
+   }
+}

@@ -1,0 +1,15 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> obj_call_dunder.Y:24:47
+   |
+24 |    try: { println(g[7]) } catch IndexError as e do: { println("idx") }
+   |                                               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+24 ~    try: { println(g[7]) } catch IndexError as _e do: { println("idx") }
+
+warning: obj_call_dunder.Y (1 warning)
+15 4 21
+10 30 true false true
+idx
+Program finished successfully in X seconds with code 0
+rc=0

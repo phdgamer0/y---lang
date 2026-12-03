@@ -1,0 +1,32 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_16.Y:62:8
+   |
+62 |    let nd0 := Node((-3))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+62 ~    let _nd0 := Node((-3))
+
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_16.Y:63:8
+   |
+63 |    let nd1 := Node(100)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+63 ~    let _nd1 := Node(100)
+
+warning: fuzzcls_16.Y (2 warnings)
+0 0 true false true
+0 0 true false true
+4 N2
+true true instance <K0:0>
+0 0 true false true
+true true instance <K0:0>
+0 0 true
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,13 @@
+E Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)
+K1:2 4 4 K1
+N2147483648 false true
+0 0 true
+2147483641 N2147483648
+true true instance <K0:0>
+0 0 true false true
+N9223372036854775807 false true
+[2.0, -0.5]
+A b
+[2.0, -0.5]
+Program finished successfully in X seconds with code 0
+rc=0
