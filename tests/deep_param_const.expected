@@ -1,0 +1,12 @@
+warning[W0024 unused-parameter]: parameter 'a' is never read
+ --> deep_param_const.Y:3:19
+  |
+3 | define function g(a, $b): { b = 9 return b }
+  |                   ^
+  = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: deep_param_const.Y (1 warning)
+6 9 6 18446744073709551617
+6 5
+Program finished successfully in X seconds with code 0
+rc=0

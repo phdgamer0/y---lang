@@ -660,7 +660,10 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 					v = t ? *t : Value::NoType();
 				}
 				CloneDunderScope cloneScope;
-				return deepCopy(v);
+				Value copy = deepCopy(v);
+				if (copy.type == ValueType::BIGINT || (!copy.ref && (copy.type == ValueType::INT || copy.type == ValueType::FLOAT || copy.type == ValueType::BOOL)))
+					copy.isConst = copy.isLocked = false; // a number is its own copy: `$b` must not stay const because the argument was
+				return copy;
 			}
 			if (p.mode == CopyMode::SHALLOW)
 				return shallowCopy(v);

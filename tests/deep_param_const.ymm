@@ -1,0 +1,12 @@
+~ a `$` parameter is a copy: it is not const because the argument was
+define function f($b): { b++ return b }
+define function g(a, $b): { b = 9 return b }
+define function h($b: int): { b += 1 return b }
+define function main(): {
+   let const c = 5
+   let const big = 4611686018427387904 * 4
+   println(f(c), g(1, c), h(c), f(big))
+   let d = $c
+   d++
+   println(d, c)
+}
