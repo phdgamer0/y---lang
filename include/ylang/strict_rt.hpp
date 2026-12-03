@@ -62,6 +62,13 @@ struct Frame {
 	}
 	~Frame() { --depth; }
 };
+// the file whose code is running when it is not the main program (an imported strict module): errors raised there name it, as the VM does
+extern const char *gCurFile;
+struct FileScope {
+	const char *saved;
+	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
+	~FileScope() { gCurFile = saved; }
+};
 inline void leaf_check() { if (__builtin_expect(depth >= 20000, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth

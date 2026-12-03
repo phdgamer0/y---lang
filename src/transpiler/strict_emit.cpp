@@ -286,6 +286,7 @@ public:
 	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; };
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
+	std::map<const FuncStmt *, std::string> funcFile; // the functions and methods of imported modules -> the file name an error there shows
 	// finds the strict modules imported anywhere in `prog` (top level, function and method bodies), nested ones first
 	void loadModules(const std::vector<Stmt *> &prog, int line, int col) {
 		std::vector<ImportStmt *> imps;
@@ -881,6 +882,13 @@ public:
 					else if (st->type == StmtType::MULTI_LET) for (auto &n : static_cast<MultiLetStmt *>(st)->names) note(n, st);
 					else if (st->type == StmtType::FUNC && static_cast<FuncStmt *>(st)->name == "main") unsup("module with a main function", st->line, st->col);
 					program.push_back(st);
+					std::string base = std::filesystem::path(m.path).filename().string();
+					if (st->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(st)] = base;
+					else if (st->type == StmtType::CLASS) {
+						auto *c = static_cast<ClassStmt *>(st);
+						for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+							for (Stmt *ms : *body) if (ms->type == StmtType::FUNC) funcFile[static_cast<FuncStmt *>(ms)] = base;
+					}
 				}
 		}
 		collectClasses(program);
@@ -1396,6 +1404,7 @@ public:
 		inner += fi.leaf ? "    ys::leaf_check();\n" : "    ys::Frame _frame;\n";
 		if (fi.isCtor) inner += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) inner += "    auto _keep = shared_from_this();\n";
+		if (funcFile.count(f)) inner += "    ys::FileScope _fsc(" + quote(funcFile[f]) + ");\n";
 		inner += prologue + body;
 		if (fi.ret == K::P) inner += "    return std::nullopt;\n";
 		else if (fi.ret != K::N) inner += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret, fi.retTy) + ", got None()\", 0, 0);\n";
