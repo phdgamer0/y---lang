@@ -4,7 +4,7 @@ define function lst(n: int) -> list[int]: {
    try: {
       for i in range(n) do: {
          out.append(i)
-         if i === 2: { return out }
+         if i === 2: { return out.copy() }
       }
    } finally do: {
       out.append(99)

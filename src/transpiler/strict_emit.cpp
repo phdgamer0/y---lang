@@ -1974,6 +1974,8 @@ public:
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
 			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
+			if (!fins.empty() && !(cur->ret == K::I || cur->ret == K::F || cur->ret == K::B || cur->ret == K::N || cur->ret == K::O || cur->ret == K::NM) && ((r->value->type == ExprType::VAR && static_cast<VarExpr *>(r->value)->name != "None") || r->value->type == ExprType::INDEX || r->value->type == ExprType::GET))
+				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
 		Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
@@ -2233,7 +2235,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		});
 		if (!pure) unsup("++/-- on a list element whose index has side effects", inc->line, inc->col);
 		Em b = ex(ix->base), i = ex(ix->index);
-		if (i.k != K::I || i.big) unsup("++/-- index of this type", inc->line, inc->col);
+		if (i.k != K::I) unsup("++/-- index of this type", inc->line, inc->col);
 		return I + "ys::inc_check(" + b.c + ".size(), " + i.c + ", " + std::to_string(inc->line) + ", " + std::to_string(inc->col) + ");\n";
 	}
 	AssignStmt *incToAssign(IncDecExpr *inc) {
