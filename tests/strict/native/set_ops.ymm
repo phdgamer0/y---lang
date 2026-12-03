@@ -8,7 +8,7 @@ define function main() -> None: {
    for x in s do: { println(x) }
    let n := 0
    for x in s do: { n += x
-      if x < 50: { s.add(x + 1000) } }
+      if x < 50: { s.add(x % 7 + 1000) } }
    println(n, s)
    let t: set[str] = {"a", "b"}
    t.add("zz")
