@@ -930,7 +930,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				retVal = "__y_nt(" + retVal + ")";
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
 				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ", " + std::to_string(ret->line) + ", " + std::to_string(ret->col) + ")";
-			if (funcDepth == retSpecDepth && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
+			// the VM converts a result of another type, but `return`, `return None` (the literal) and falling off the end stay None
+			const bool noneLit = !retExpr || (retExpr->type == ExprType::VAR && static_cast<VarExpr *>(retExpr)->name == "None");
+			if (funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !noneLit && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
 				retVal = "__y_ret_vt(" + retVal + ", " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
 			if (plainRet)
