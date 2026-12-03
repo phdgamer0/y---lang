@@ -1,0 +1,12 @@
+#mode=strict
+import peek, bump from "counter.ymm"
+
+let count : int = 100
+
+define function main() -> None: {
+   println(peek())
+   println(bump())
+   println(bump())
+   println(peek())
+   println(count)
+}

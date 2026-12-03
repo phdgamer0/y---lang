@@ -1,0 +1,4 @@
+#mode=strict
+define function twice(n: int) -> int: {
+   return n * 2
+}

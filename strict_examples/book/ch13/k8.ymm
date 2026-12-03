@@ -1,0 +1,5 @@
+#mode=strict
+import helper, twice from "counter.ymm"
+define function main() -> None: {
+   println(twice())
+}

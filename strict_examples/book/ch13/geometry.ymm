@@ -1,0 +1,26 @@
+#mode=strict
+import Math
+
+let const SIDES : int = 4
+let counter : int = 0
+
+define function area(w: int, h: int) -> int: {
+   return w * h
+}
+
+define function circle_area(r: int) -> float: {
+   return Math.PI * r * r
+}
+
+define class Point: {
+   #public:
+      define function __construct__(x: int, y: int) -> object: {
+         let self.x : int = x
+         let self.y : int = y
+      }
+      define function norm() -> float: {
+         return Math.Sqrt(self.x * self.x + self.y * self.y)
+      }
+   #private:
+   #protected:
+}

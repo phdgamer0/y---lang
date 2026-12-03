@@ -1,0 +1,19 @@
+#mode=strict
+let count : int = 10
+
+define function bump() -> int: {
+   count += 1
+   return count
+}
+
+define function helper() -> str: {
+   return "helper"
+}
+
+define function twice() -> str: {
+   return helper() + helper()
+}
+
+define function peek() -> int: {
+   return count
+}

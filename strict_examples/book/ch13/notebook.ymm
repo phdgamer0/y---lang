@@ -1,0 +1,7 @@
+#mode=strict
+let notes : list[str] = []
+
+define function add(text: str) -> int: {
+   notes.append(text)
+   return length(notes)
+}

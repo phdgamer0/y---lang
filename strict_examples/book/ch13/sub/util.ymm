@@ -1,0 +1,4 @@
+#mode=strict
+define function shout(s: str) -> str: {
+   return s.upper() + "!"
+}

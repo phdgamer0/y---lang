@@ -1,0 +1,9 @@
+#mode=strict
+import circle_area from "geometry.ymm"
+
+let Math : str = "mine"
+
+define function main() -> None: {
+   println(Math)
+   println(circle_area(1))
+}

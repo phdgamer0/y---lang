@@ -1,0 +1,13 @@
+#mode=strict
+define class Pair: {
+   #public:
+      define function __construct__(a: int | str, b: int | str) -> object: { let self.a := a  let self.b := b }
+      define function swapped() -> Pair: { return Pair(self.b, self.a) }
+      define function show() -> str: { return f"({self.a}, {self.b})" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p : Pair = Pair(1, "x")
+   println(p.show(), p.swapped().show())
+}

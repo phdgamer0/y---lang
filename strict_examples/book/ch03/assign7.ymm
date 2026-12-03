@@ -1,0 +1,21 @@
+#mode=strict
+define function main() -> None: {
+   let n : int = 7
+   n //= 2
+   println(n)
+   n %= 2
+   println(n)
+   let m : int = -7
+   m //= 2
+   println(m)
+   m = -7
+   m %= 2
+   println(m)
+   let k : float = 2
+   k **= -1
+   println(k)
+   let big : bigint = 2 ** 62
+   big *= 4
+   big -= 1
+   println(big)
+}

@@ -1,0 +1,4 @@
+#mode=strict
+define function safe_div(a: int, b: int) -> float: {
+   return a / b
+}

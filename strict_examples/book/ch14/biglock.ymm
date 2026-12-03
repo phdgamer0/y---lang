@@ -1,0 +1,15 @@
+#mode=strict
+define function main() -> None: {
+    let free : bigint = 9223372036854775807
+    free += 1
+    println(free)
+    let n := 9223372036854775807
+    try: {
+        n += 1
+    } catch TypeError as e do: {
+        println("locked:", e.message)
+    }
+    let wide: bigint = 2 ** 63
+    wide += 1
+    println(wide, 3 ** 70)
+}

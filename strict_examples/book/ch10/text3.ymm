@@ -1,0 +1,66 @@
+#mode=strict
+define class HasNothing: {
+   #public:
+   #private:
+   #protected:
+}
+define class HasDisplay: {
+   #public:
+      define function __display__() -> str: { return "display" }
+   #private:
+   #protected:
+}
+define class HasToString: {
+   #public:
+      define function __to_string__() -> str: { return "tostring" }
+   #private:
+   #protected:
+}
+define class HasInspect: {
+   #public:
+      define function __inspect__() -> str: { return "inspect" }
+   #private:
+   #protected:
+}
+define class HasDisplayToString: {
+   #public:
+      define function __display__() -> str: { return "display" }
+      define function __to_string__() -> str: { return "tostring" }
+   #private:
+   #protected:
+}
+define class HasDisplayInspect: {
+   #public:
+      define function __display__() -> str: { return "display" }
+      define function __inspect__() -> str: { return "inspect" }
+   #private:
+   #protected:
+}
+define class HasInspectToString: {
+   #public:
+      define function __inspect__() -> str: { return "inspect" }
+      define function __to_string__() -> str: { return "tostring" }
+   #private:
+   #protected:
+}
+define class HasDisplayInspectToString: {
+   #public:
+      define function __display__() -> str: { return "display" }
+      define function __inspect__() -> str: { return "inspect" }
+      define function __to_string__() -> str: { return "tostring" }
+   #private:
+   #protected:
+}
+define function row(label: str, o: HasDisplay | HasDisplayInspect | HasDisplayInspectToString | HasDisplayToString | HasInspect | HasInspectToString | HasNothing | HasToString) -> None: {
+   println(label, "|", o, "|", string(o), "|", f"{o}", "|", [o])
+}
+define function main() -> None: {
+   row("Nothing", HasNothing())
+   row("Display", HasDisplay())
+   row("ToString", HasToString())
+   row("Inspect", HasInspect())
+   row("DisplayToString", HasDisplayToString())
+   row("DisplayInspect", HasDisplayInspect())
+   row("InspectToString", HasInspectToString())
+   row("DisplayInspectToString", HasDisplayInspectToString())
+}

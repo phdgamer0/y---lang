@@ -1,0 +1,3 @@
+#mode=strict
+import loud from "sub/user.ymm"
+define function main() -> None: { println(loud()) }

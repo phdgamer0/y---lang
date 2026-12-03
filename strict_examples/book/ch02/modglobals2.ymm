@@ -1,0 +1,9 @@
+#mode=strict
+import bump, twice from "counter.ymm"
+
+let count : int = 100
+
+define function main() -> None: {
+   println(bump(), twice())
+   println(count)
+}

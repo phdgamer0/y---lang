@@ -1,0 +1,102 @@
+#mode=strict
+`
+  Sorting algorithms written by hand: bubble, insertion, selection, merge and
+  quick sort, checked against the built-in sort.
+  Shows: functions on lists, reference parameters (@xs) for in-place sorts,
+  recursion with take/drop, swap(i, j), and comparing
+  results with ===.
+`
+
+~ Each in-place sort receives the list by reference (@xs) and changes it.
+define function bubble_sort(@xs: list[int]) -> None: {
+   let n : int = length(xs)
+   for i in 0..n do: {
+      let swapped : bool = false
+      for j in 0..(n - 1 - i) do: {
+         if xs[j] > xs[j + 1]: {
+            xs.swap(j, j + 1)
+            swapped = true
+         }
+      }
+      if not swapped: { break }     ~ already sorted: stop early
+   }
+}
+
+define function insertion_sort(@xs: list[int]) -> None: {
+   for i in 1..length(xs) do: {
+      let key : int = xs[i]
+      let j : int = i - 1
+      while j >= 0 and xs[j] > key do: {
+         xs[j + 1] = xs[j]
+         j--
+      }
+      xs[j + 1] = key
+   }
+}
+
+define function selection_sort(@xs: list[int]) -> None: {
+   let n : int = length(xs)
+   for i in 0..n do: {
+      let smallest : int = i
+      for j in (i + 1)..n do: {
+         if xs[j] < xs[smallest]: { smallest = j }
+      }
+      xs.swap(i, smallest)
+   }
+}
+
+~ Merge and quick sort return NEW lists instead of changing their argument.
+define function merge_sort(xs: list[int]) -> list[int]: {
+   if length(xs) <= 1: { return xs }
+   let mid : int = length(xs) // 2
+   let left : list[int] = merge_sort(xs[0..mid])
+   let right : list[int] = merge_sort(xs.drop(mid))
+   let out : list[int] = []
+   let i, j := 0, 0
+   while i < length(left) and j < length(right) do: {
+      if left[i] <= right[j]: { out.append(left[i]) i++ }
+      else: { out.append(right[j]) j++ }
+   }
+   out.extend(left.drop(i))
+   out.extend(right.drop(j))
+   return out
+}
+
+define function quick_sort(xs: list[int]) -> list[int]: {
+   if length(xs) <= 1: { return xs }
+   let pivot : int = xs[length(xs) // 2]
+   ~ (A lambda could not see 'pivot': there are no closures, so use plain loops.)
+   let smaller, equal, larger : list[int] = [], [], []
+   for x in xs do: {
+      if x < pivot: { smaller.append(x) }
+      elif x === pivot: { equal.append(x) }
+      else: { larger.append(x) }
+   }
+   return quick_sort(smaller) + equal + quick_sort(larger)
+}
+
+define function main() -> None: {
+   let data : list[int] = [34, 7, 23, 32, 5, 62, 32, 7, 1, 18]
+   let expected : list[int] = data.sorted()
+   println("input   :", data)
+   println("expected:", expected)
+
+   ~ In-place sorts work on a copy of the data so each test starts fresh.
+   let a : list[int] = $data
+   bubble_sort(@a)
+   println("bubble   ", a, a === expected)
+   let b : list[int] = $data
+   insertion_sort(@b)
+   println("insertion", b, b === expected)
+   let c : list[int] = $data
+   selection_sort(@c)
+   println("selection", c, c === expected)
+
+   let m : list[int] = merge_sort(data)
+   println("merge    ", m, m === expected)
+   let q : list[int] = quick_sort(data)
+   println("quick    ", q, q === expected)
+
+   ~ The original is untouched by the functions that return new lists.
+   println("data unchanged:", data[0] === 34)
+}

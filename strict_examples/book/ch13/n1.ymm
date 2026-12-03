@@ -1,0 +1,6 @@
+#mode=strict
+import Box from "shape.ymm"
+define function main() -> None: {
+   let b := Box(3, 4)
+   println(b.area(), typeof(b))
+}

@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+let big : bigint = 1
+for i in 1..200 do: { big *= i }
+println(length(string(big)))
+}

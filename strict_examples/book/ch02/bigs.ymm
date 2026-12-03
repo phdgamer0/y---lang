@@ -1,0 +1,22 @@
+#mode=strict
+define function main() -> None: {
+   let a : bigint = 9223372036854775807
+   a += 1
+   println(a)
+   let b := 9223372036854775807
+   try: {
+      b += 1
+   } catch TypeError as e do: {
+      println("locked:", e.message)
+   }
+   println(b)
+   let c: int() = 9223372036854775807
+   try: {
+      c = c + 1
+   } catch TypeError as e do: {
+      println("typed:", e.message)
+   }
+   let d: bigint() = 5
+   d *= 9223372036854775807
+   println(d)
+}

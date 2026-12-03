@@ -1,0 +1,9 @@
+#mode=strict
+define function describe(n: bool | int) -> str: {
+   return "zero" if n === 0 else "positive" if n > 0 else "negative"
+}
+
+define function main() -> None: {
+   println(describe(0), describe(5), describe(-5))
+   println(describe(0 === 0))
+}

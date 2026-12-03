@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let d : dict[int, int] = {} for i in 0..100000 do: { d[i] = i * 2 } println(length(d), d[99999]) }

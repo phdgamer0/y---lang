@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let a := 9223372036854775807
+   try: { a += 1 } catch TypeError as e do: { println("a:", e.message) }
+   let b := 3037000500
+   try: { b = b * b } catch TypeError as e do: { println("b:", e.message) }
+   let d := 9223372036854775807
+   try: { d = d + 1 } catch TypeError as e do: { println("d:", e.message) }
+   println("a:", a)
+   println("b:", b)
+   let c : bigint = 3037000500
+   c = c * c
+   println("c:", c, typeof(c))
+   let e : bigint = 9223372036854775807
+   e += 1
+   println("e:", e)
+}

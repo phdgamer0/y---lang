@@ -1,0 +1,23 @@
+#mode=strict
+define function clock(seconds: float) -> string(): {
+   let whole : int = int(seconds)
+   let minutes : int = whole // 60
+   let rest : str = string(whole % 60).rjust(2, "0")
+   return f"{minutes}:{rest}"
+}
+
+define function main() -> None: {
+   let laps : list[float] = [72.5, 70.1, 69.8, 71.3]
+   let total : float = 0
+   let best : float = laps[0]
+   let worst : float = laps[0]
+   for lap in laps do: {
+      total += lap
+      if lap < best: best = lap
+      if lap > worst: worst = lap
+   }
+   println("Total:  ", clock(total))
+   println("Best:   ", clock(best))
+   println("Worst:  ", clock(worst))
+   println("Average:", clock(total / length(laps)))
+}

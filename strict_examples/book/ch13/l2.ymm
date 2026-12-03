@@ -1,0 +1,7 @@
+#mode=strict
+import Point from "geometry.ymm"
+define function main() -> None: {
+   let p := Point(6, 8)
+   println(p.norm())
+   println(typeof(p))
+}

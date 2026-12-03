@@ -1,0 +1,16 @@
+#mode=strict
+define function main() -> None: {
+   let low : bigint = -9223372036854775807 - 1
+   println(low)
+   println(-low)
+   println(low - 1)
+   println(low * -1)
+   println(low // -1, low % -1)
+   println(typeof(-low), typeof(low))
+   let fact : bigint = 1
+   for i in 1...25 do: {
+      fact *= i
+   }
+   println(fact)
+   println(fact // 10 ** 10, fact % 10 ** 10)
+}

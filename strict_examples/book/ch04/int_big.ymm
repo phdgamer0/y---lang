@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let edge : int = 9223372036854775807
+   println(edge, typeof(edge))
+   println(edge + 1, typeof(edge + 1))
+   let a : int = 3037000500
+   println(a * a)
+   let b : bigint = 1
+   for let i := 0 if i < 70 then i++ do: {
+      b = b * 2
+   }
+   println(b)
+   let fact : bigint = 1
+   for let i := 1 if i <= 25 then i++ do: { fact *= i }
+   println(fact)
+   println(2 ** 100)
+}

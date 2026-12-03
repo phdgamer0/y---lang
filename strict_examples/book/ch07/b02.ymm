@@ -1,0 +1,26 @@
+#mode=strict
+define function jt(v: None | bigint | bool | float | int | list[int] | str) -> str: {
+    switch v: {
+        case 1 then do: {
+            return "one"
+        }
+        case 2 then do: {
+            return "two"
+        }
+        case 3 do: {
+            return "three"
+        }
+        default do: {
+            return "other"
+        }
+    }
+}
+define function main() -> None: {
+    println(jt(1), jt(3), jt(4))
+    println(jt(2.0))
+    println(jt("2"))
+    println(jt(true))
+    println(jt(None))
+    println(jt([2]))
+    println(jt(2 ** 70))
+}

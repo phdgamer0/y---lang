@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   print("a", "b")
+   print("c")
+   println()
+   println("done:", 1, [2, 3])
+   print("no newline at the end")
+}
