@@ -977,3 +977,28 @@ programs), lambdas and function values (3), `int | float` (2), then dict values 
 from functions, variadics, `__traverse__`; and must run sanitizers and -O0/-O3 on all native tests.
 Decision D64: next old-backend round (`tp15`) minimises the 68 generator differences first (they are the only
 known differences left), then the round 14 leftovers (C++ `switch`, `//` `**` `<<`, floats, string literals).
+
+## Strict mode stage S8: lists of tuples, lambdas, `int | float`: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s8`. My checks: `tests/run.sh` 229 passed, 0 failed; `tests/strict/run.sh` 123 passed; native
+tests 309 programs pass (251 before). Only the strict emitter, its runtime, the fuzzer, tests and benchmarks
+changed.
+Now native: `list[tuple[...]]`, loops over tuples and unpacking in `for`, `items()` of dicts and enums, dict and
+set comprehensions, set `add`/`remove`/`discard` and loops; lambdas and function values (also passed to `map`,
+`sort_by`, `max_by`, `fold`, `find`); `int | float` as `ys::Num` in variables, parameters, results and lists.
+Measured on the VM: the strict checker refuses a lambda that names a local of the enclosing function, so a strict
+lambda has no capture to model.
+Coverage: 18 of 31 strict programs native (10 before; target 18 reached). Of the 13 left, 9 wait on things kept
+on the fallback by decision (bigint 5, imports 3, destructor 1); 4 are open: `dict[str, list[int]]`,
+`dict[Color, str]`, variadic parameter, `__traverse__` with `int | str`.
+Speed (agent, new backend against hand C++, instructions): lambda_apply 2.06 times, list_tuples 3.10 times (one
+allocation per tuple cell). Wall time VM / old / new: lambda_apply 1.94 s / 5.72 s / 0.027 s.
+Proof by the agent, on its final binary: 1,000 new fuzzed programs equal to the VM; -O0 against -O3 equal on all
+309; sanitizers clean on 307 of 309 (the two known: BigInt box leak, object cycle).
+Bugs it found and fixed: a BigInt stored into an `int | float` place must become a float; `println(xs[-1],
+xs.pop())` read a freed cell; a conditional of two function values gave invalid C++. Also noted:
+`transpile_check.py --strict` does not assert that the new backend was used; only `tests/strict/native/run.sh`
+does.
+Decision D65: with 9 of the 13 remaining programs blocked only by my own "fallback by decision" list, the next
+strict agent (`strict/s9`) lifts that list in the order bigint (5 programs), imports of strict modules (3),
+destructors (1, only where C++ scope order can be made to match the VM's declaration order, otherwise fallback),
+then the 4 open ones and `cached` functions. The `Native` library comes after that.
