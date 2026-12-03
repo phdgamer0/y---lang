@@ -1,0 +1,13 @@
+#mode=strict
+define function main() -> None: {
+   let s := "abcdefghij"
+   let l := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+   println(s[1:3], s[:3], s[7:], s[-3:], s[:-3], s[:], s[::2], s[1:8:3], s[::-1], s[8:2:-2])
+   println(l[1:3], l[:3], l[7:], l[-3:], l[:-3], l[:], l[::2], l[1:8:3], l[::-1], l[8:2:-2])
+   println(s[5:2], s[20:30], s[-30:3], s[3:-30], l[5:2], l[20:], l[-30:3])
+   try: { println(s[1:3:0]) } catch ValueError as e do: { println(e.message) }
+   try: { println(l[1:3:0]) } catch ValueError as e do: { println(e.message) }
+   let k := 2
+   println(s[k:k+3], l[k:], l[:k])
+   println(typeof(s[1:3]), typeof(l[1:3]))
+}

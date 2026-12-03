@@ -1,0 +1,73 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_36.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_36.Y:82:85
+   |
+82 |    try: { println(bint(9) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e33 do: { println("E", e33.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+82 ~    try: { println(bint(9) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e33 do: { println("E", e33.message) }
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_36.Y:83:25
+   |
+83 |    try: { println(((-2) // 0) + 0.5, 10 / 7) } catch Error as e34 do: { println("E", e34.message) }
+   |                         ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'b10' is compared with itself
+   --> fuzzb_11_36.Y:101:62
+    |
+101 |    try: { println(b10, string(b10), f"{b10}", b10 === 2, b10 !== b10) } catch Error as e47 do: { println("E", e47.message) }
+    |                                                              ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_36.Y (4 warnings)
+6 7 3 6
+E Key not found: 7
+E Key not found: 8
+E Slice step cannot be zero
+E Slice step cannot be zero
+[[3, 9], [18, -4611686018427387904]] [[3, 18], [9, -4611686018427387904]] false 2 2
+false [[1, 9], [18, -4611686018427387904]] [[3, 9], [18, -4611686018427387904]]
+3  9  18  -4611686018427387904  
+13 13 3 7
+E Slice step cannot be zero
+ [] 0
+ [] 0
+ [] 0
+-9 3311648143516982017180081 1.5 aa false 124
+-6 218922995834555169026 0.0  false 128
+15 3416454622906707 2.0 bbbb false 131
+12 4807526976 0.0 x yx yx y false 135
+0 89 0.0 appleapple false 137
+cnone 3
+138
+9.5 1.25 3 5.0 true false
+E Division by zero
+ [5, 6] 2
+ [6, 5] 2
+x [] 0
+ [] 0
+x [] 0
+x [] 0
+1 false true
+6 false true
+1 false true
+10 false false
+1000000000000000000000000000000 false false
+-4294967297 -4294967297 -4294967297 false false
+[0, 9007199254740992, 9007199254740992, 1000000000000000000000000000000, -39614080971207635645683990590] 5 0 -39614080971207635645683990590 false true [-39614080971207635645683990590, 1000000000000000000000000000000, 9007199254740992, 9007199254740992, 0]
+2881157757086431136258476474182 true
+E List index out of range
+-39614080971207635645683990590 [0, 9007199254740992, 9007199254740992, 1000000000000000000000000000000]
+18446744078004518887 -79228163030773171885044662298 false false true false 340282375160667439766859982079661635856
+17 19 3 4
+Program finished successfully in X seconds with code 0
+rc=0

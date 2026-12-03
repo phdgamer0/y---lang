@@ -1,0 +1,66 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_20.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_20.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_20.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0006 self-assignment]: 'b5' is assigned to itself
+  --> fuzzb_11_20.Y:93:16
+   |
+93 |    try: { b5 = b5 } catch Error as e41 do: { println("E", e41.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_20.Y:94:87
+   |
+94 |    try: { println(b5, string(b5), f"{b5}", b5 === 1000000000000000000000000000000, b5 !== b5) } catch Error as e42 do: { println("E", e42.message) }
+   |                                                                                       ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_20.Y (5 warnings)
+[[0], [18446744073709551616]] [[0, 18446744073709551616]] false 2 1
+false [[1], [18446744073709551616]] [[0], [18446744073709551616]]
+0  18446744073709551616  
+ [] 0
+ [] 0
+dlr��w oll��h [8, 0, 4, -2] 4
+�low�l [4, 8] 2
+E Key not found: 1
+E Key not found: 5
+[0, -100000000000000000000, 16, -35, -9223372036854775790] 5 0 -9223372036854775790 false true [-9223372036854775790, -35, 16, -100000000000000000000, 0]
+-327670116110564327427 false
+E List index out of range
+-9223372036854775790 [0, -100000000000000000000, 16, -35]
+[14, -9223372036854775808, 7] 3 14 7 false true [7, -9223372036854775808, 14]
+-27670116110564327361 false
+E List index out of range
+7 [14, -9223372036854775808]
+866996971464348925952 false false
+18 false true
+433498485732174462929 false false
+47 false true
+4418 false true
+47 47 47 false false
+70 false
+1 false false
+[[47, 2209], [-9223372036854775807, -1000000000000000000000000000000]] [[47, -9223372036854775807], [2209, -1000000000000000000000000000000]] false 2 2
+false [[1, 2209], [-9223372036854775807, -1000000000000000000000000000000]] [[47, 2209], [-9223372036854775807, -1000000000000000000000000000000]]
+47  2209  -9223372036854775807  -1000000000000000000000000000000  
+Program finished successfully in X seconds with code 0
+rc=0

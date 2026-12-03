@@ -1,0 +1,33 @@
+#mode=strict
+let calls: int = 0
+
+define function maker() -> function[(int) -> int]: {
+   return define cached lambda function(x: int) -> int: { calls += 1
+      return x + 1 }
+}
+define cached function fl(x: float) -> float: {
+   calls += 1
+   return x + 1.0
+}
+define cached function two(a: int, b: str) -> str: {
+   calls += 1
+   return b * a
+}
+define function main() -> None: {
+   let f1 := maker()
+   let f2 := maker()
+   println(f1(1), f1(1), f2(1), f2(1), calls)
+   let sq := define cached lambda function(x: int) -> int: { calls += 1
+      return x * x }
+   println(sq(3), sq(3), calls)
+   for i in 0..2 do: {
+      let lam := define cached lambda function(x: int) -> int: { calls += 1
+         return x }
+      println(lam(7), lam(7), calls)
+   }
+   println(fl(0.0), fl(-0.0), fl(0.0), calls)
+   let nan := 0.0 / 1.0
+   println(two(2, "ab"), two(2, "ab"), two(3, "ab"), calls)
+   println(sq, f1)
+   println([1, 2, 3].map(sq), calls)
+}

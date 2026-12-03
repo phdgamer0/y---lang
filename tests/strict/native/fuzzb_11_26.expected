@@ -1,0 +1,96 @@
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_26.Y:66:54
+   |
+66 |    try: { println(bsum(4611686018427387904, (bint(8) // 0)), bmul(4611686018427387904, (bint(8) // 0)), bid(4611686018427387904) === 70, bint(1) === -2, bint(2) === bint(2), bsum(1, 2) === 3, bpow2(4611686018427387904, 2)) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                      ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_26.Y:66:97
+   |
+66 |    try: { println(bsum(4611686018427387904, (bint(8) // 0)), bmul(4611686018427387904, (bint(8) // 0)), bid(4611686018427387904) === 70, bint(1) === -2, bint(2) === bint(2), bsum(1, 2) === 3, bpow2(4611686018427387904, 2)) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                                                                 ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0006 self-assignment]: 'b8' is assigned to itself
+  --> fuzzb_11_26.Y:93:16
+   |
+93 |    try: { b8 = b8 } catch Error as e34 do: { println("E", e34.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b8' is compared with itself
+  --> fuzzb_11_26.Y:94:57
+   |
+94 |    try: { println(b8, string(b8), f"{b8}", b8 === 7, b8 !== b8) } catch Error as e35 do: { println("E", e35.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b9' is compared with itself
+   --> fuzzb_11_26.Y:102:58
+    |
+102 |    try: { println(b9, string(b9), f"{b9}", b9 === 11, b9 !== b9) } catch Error as e42 do: { println("E", e42.message) }
+    |                                                          ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+   --> fuzzb_11_26.Y:118:85
+    |
+118 |    try: { println(bint(8) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e56 do: { println("E", e56.message) }
+    |                                                                                     ^^
+    = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+    = suggestion: compare the values with `===`
+118 ~    try: { println(bint(8) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e56 do: { println("E", e56.message) }
+
+warning: fuzzb_11_26.Y (6 warnings)
+[[1, 1]] [[1], [1]] false 1 2
+false [[1, 1]] [[1, 1]]
+1  1  
+6 zedzed 2
+18 x yx y 4
+3 kiwikiwi 6
+18  7
+6  9
+[3, 6, 3, 6] 9
+E Division by zero
+8 7 3 3
+10888869450418352160768000000 false false
+[[-19807040628566084394091020288, -4611686018427387904, 392318858461667547569595655490009919293156655636827602944], [4294967296, 2, -34], [-19, -9223372036854775807, 4611686018427387904]] [[-19807040628566084394091020288, 4294967296, -19], [-4611686018427387904, 2, -9223372036854775807], [392318858461667547569595655490009919293156655636827602944, -34, 4611686018427387904]] false 3 3
+false [[1, -4611686018427387904, 392318858461667547569595655490009919293156655636827602944], [4294967296, 2, -34], [-19, -9223372036854775807, 4611686018427387904]] [[-19807040628566084394091020288, -4611686018427387904, 392318858461667547569595655490009919293156655636827602944], [4294967296, 2, -34], [-19, -9223372036854775807, 4611686018427387904]]
+-19807040628566084394091020288  -4611686018427387904  392318858461667547569595655490009919293156655636827602944  4294967296  2  -34  -19  -9223372036854775807  4611686018427387904  
+ [-4, 3, 9, -7, -8] 5
+ [] 0
+ [] 0
+ [-9, 5, -4, 3, 9, -7, -8] 7
+acegi [2] 1
+ [] 0
+aei [2] 1
+0 false true
+-1000000000000000000000000000000 false true
+1 false true
+-1000000000000000000000000000000 -1000000000000000000000000000000 -1000000000000000000000000000000 false false
+-3000000000000000000000000000000
+-26 false true
+78000000000000000000000000000000 false false
+-3000000000000000000000000000000 false true
+1438846037749345026048000000000000000000000000000000 1438846037749345026048000000000000000000000000000000 1438846037749345026048000000000000000000000000000000 false false
+1438846037749345026048000000000000000000000000000000
+-2070277920346989611711171111614877798498304000000000000000000000000000000000000000000000000000000000000 false
+E Key not found: 7
+E Key not found: -3
+8.5 0.75 3 5.0 true false
+1.438846037749345e+51 -4.2857142857142854e+29
+[[333333333333333333333333333333, 111111111111111111111111111110888888888888888888888888888889], [-4294967296, 11], [1000000000000000000000000000000, 47]] [[333333333333333333333333333333, -4294967296, 1000000000000000000000000000000], [111111111111111111111111111110888888888888888888888888888889, 11, 47]] false 3 2
+false [[1, 111111111111111111111111111110888888888888888888888888888889], [-4294967296, 11], [1000000000000000000000000000000, 47]] [[333333333333333333333333333333, 111111111111111111111111111110888888888888888888888888888889], [-4294967296, 11], [1000000000000000000000000000000, 47]]
+333333333333333333333333333333  111111111111111111111111111110888888888888888888888888888889  -4294967296  11  1000000000000000000000000000000  47  
+ [-3, -3] 2
+ [6, -3] 2
+E Slice step cannot be zero
+E Slice step cannot be zero
+3 102334155 6.0  true 54
+9 24157817 0.0 zed false 58
+12 70492524767089125814114 0.0 aaa false 133
+cnone 2
+134
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,22 @@
+#mode=strict
+~ the type dump of a small program (ymm --dump-types)
+define function add(a: int, b: float) -> float: {
+   let sum := a + b
+   let half := sum / 2
+   return half
+}
+
+define function label(n: int) -> str: {
+   let words: list[str] = ["a", "b"]
+   let first := words[0]
+   let idx := n % 2
+   return first + string(idx)
+}
+
+define function main() -> None: {
+   let xs := [1, 2, 3]
+   let d: dict[str, int] = {"k": 1}
+   let t := (1, "x")
+   let big := 2 ** 70
+   println(add(1, 2.5), label(3), xs, d, t, big)
+}

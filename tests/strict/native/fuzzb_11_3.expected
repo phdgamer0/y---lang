@@ -1,0 +1,45 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_3.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_3.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_3.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_3.Y:63:85
+   |
+63 |    try: { println(bint(8) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e11 do: { println("E", e11.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+63 ~    try: { println(bint(8) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e11 do: { println("E", e11.message) }
+
+warning: fuzzb_11_3.Y (4 warnings)
+ [1, 6, 1] 3
+ [1, 6, 1, 0, -4, -5, 4, -7, -7] 9
+11 bb 2
+16 zedzed 4
+16  6
+16 zedzedzed 7
+[8, 11, 8, 11] 8
+362880 false false
+120 false false
+18446744073709551640 442721857769029238784 false false true false 115792089237316195423570985008687907853269984665640564039457584007913129639936
+8.5 1.0 3 5.0 true false
+9.223372036854776e+18 -3602880560889853.0
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,87 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_27.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_27.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_27.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_27.Y:43:85
+   |
+43 |    try: { println(bint(6) + 0.5, bint(7) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+43 ~    try: { println(bint(6) + 0.5, bint(7) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_27.Y:45:85
+   |
+45 |    try: { println(bint(7) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+45 ~    try: { println(bint(7) + 0.5, bint(5) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e3 do: { println("E", e3.message) }
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_27.Y:52:78
+   |
+52 |    try: { println(b2, string(b2), f"{b2}", b2 === (-9223372036854775807), b2 !== b2) } catch Error as e9 do: { println("E", e9.message) }
+   |                                                                              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_27.Y (6 warnings)
+6.5 1.75 3 5.0 true false
+-0.5 -0.3333333333333333
+7.5 1.25 3 5.0 true false
+0.5 -1.5372286728091292e+18
+-4294967296 false true
+-9223372036854775809 false false
+-2 false true
+36893488147419103232 36893488147419103232 36893488147419103232 false false
+36893488149566586880
+-340282366940745504055047203680587612160 false
+-6 420196140727489673 0.0 kiwikiwi false 91
+-9 259695496911122585 4.0 apple true 95
+9 2880067194370816120 0.0  true 102
+-3 433494437 4.0 x y false 105
+cnone 3
+106
+1 false false
+[[36893488149566586880, 1361129467842210178886638790932588134400], [-33, -16], [43, 9223372036854775806]] [[36893488149566586880, -33, 43], [1361129467842210178886638790932588134400, -16, 9223372036854775806]] false 3 2
+false [[1, 1361129467842210178886638790932588134400], [-33, -16], [43, 9223372036854775806]] [[36893488149566586880, 1361129467842210178886638790932588134400], [-33, -16], [43, 9223372036854775806]]
+36893488149566586880  1361129467842210178886638790932588134400  -33  -16  43  9223372036854775806  
+[73786976299133173760, 35, 18, -5, -36893488149566586879] 5 73786976299133173760 -36893488149566586879 false true [-36893488149566586879, -5, 18, 35, 73786976299133173760]
+110680464448699760787 true
+E List index out of range
+-36893488149566586879 [73786976299133173760, 35, 18, -5]
+6 false false
+[1361129467842210178886638790932588134400, 2, -7, -14, 9223372036854775808, 36893488149566586880] 6 1361129467842210178886638790932588134400 36893488149566586880 false true [36893488149566586880, 9223372036854775808, -14, -7, 2, 1361129467842210178886638790932588134400]
+4083388403526630536798266953357028491207 true
+E List index out of range
+36893488149566586880 [1361129467842210178886638790932588134400, 2, -7, -14, 9223372036854775808]
+[[49000660836615138738725943470174622449664], [-2147483648], [9223372036854775807]] [[49000660836615138738725943470174622449664, -2147483648, 9223372036854775807]] false 3 1
+false [[1], [-2147483648], [9223372036854775807]] [[49000660836615138738725943470174622449664], [-2147483648], [9223372036854775807]]
+49000660836615138738725943470174622449664  -2147483648  9223372036854775807  
+-6 17167680177565 4.0 aaa false 108
+9 1500520536206896083277 1.5 a false 124
+-3 2111485077978050 1.5 zedzedzed false 125
+-3 7778742049 0.0 zedzedzed false 125
+0 70492524767089125814114 4.5 bbbb false 136
+136
+Program finished successfully in X seconds with code 0
+rc=0

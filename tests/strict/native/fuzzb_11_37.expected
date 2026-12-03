@@ -1,0 +1,74 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_37.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_37.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_37.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_37.Y:61:66
+   |
+61 |    try: { println(b2, string(b2), f"{b2}", b2 === 4294967296, b2 !== b2) } catch Error as e16 do: { println("E", e16.message) }
+   |                                                                  ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_37.Y:82:57
+   |
+82 |    try: { println(b5, string(b5), f"{b5}", b5 === 0, b5 !== b5) } catch Error as e28 do: { println("E", e28.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_37.Y (5 warnings)
+9 10610209857723 4.5 bb false 69
+-9 6557470319842 1.5  false 73
+12 53316291173 3.0 zed true 77
+cnone 2
+cnone 1
+79
+ [] 0
+ [] 0
+ [] 0
+ [] 0
+E Slice step cannot be zero
+9223372036854775808 false false
+0 false false
+-9223372036854775807 false true
+0 0 0 false false
+0
+2432902008176640000 false false
+9  81
+8  82
+17  84
+12 kiwikiwikiwi 86
+[9, 12, 9, 12] 87
+-50 false true
+36893488147419103240 false false
+0 0 0 true false
+4294967296
+3628800 false false
+ [] 0
+E Slice step cannot be zero
+dlr��w oll�� [-4, 0, -6] 3
+l [0] 1
+héllo wörld [2, -6, 0, -4] 4
+x [] 0
+ [] 0
+E Slice step cannot be zero
+E Slice step cannot be zero
+Program finished successfully in X seconds with code 0
+rc=0

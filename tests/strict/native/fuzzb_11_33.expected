@@ -1,0 +1,66 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_33.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_33.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_33.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_33.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_33.Y:55:61
+   |
+55 |    try: { println(b2, string(b2), f"{b2}", b2 === (-10), b2 !== b2) } catch Error as e9 do: { println("E", e9.message) }
+   |                                                             ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_33.Y (5 warnings)
+E List index out of range
+ [-8, 6, 4, -1, 8, -9, 6, 5, 6] 9
+ [] 0
+2 false true
+2 false false
+9 false false
+-18 false true
+16 16 16 false false
+22
+E List index out of range
+-3 8944394323791464 0.0 bb false 83
+12 1836311903 4.0  true 87
+12 55 3.0 kiwikiwi false 90
+-3 7540113804746346429 0.0 aa false 105
+cnone 2
+cnone 3
+107
+E Key not found: 1
+E Key not found: -2
+E Key not found: 5
+E Key not found: -3
+25 46 false false true false 529
+ [] 0
+�llo wörld [9, -2] 2
+ [] 0
+{-1 : 22, 5 : 8, 6 : -871509787656907713528983453696, -2 : -101457092405402533889} 4 true -871509787656907713528983453696
+false
+E List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

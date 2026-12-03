@@ -1,0 +1,52 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_40.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_40.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_40.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b1' is compared with itself
+  --> fuzzb_11_40.Y:48:87
+   |
+48 |    try: { println(b1, string(b1), f"{b1}", b1 === 1000000000000000000000000000000, b1 !== b1) } catch Error as e5 do: { println("E", e5.message) }
+   |                                                                                       ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_40.Y (4 warnings)
+5040 false false
+-9223372036854775808 false true
+21267647932558653948014168890775961600 false false
+17 17 17 false false
+[[-2, -16, 4], [3, 1, 2147483648]] [[-2, 3], [-16, 1], [4, 2147483648]] false 2 3
+false [[1, -16, 4], [3, 1, 2147483648]] [[-2, -16, 4], [3, 1, 2147483648]]
+-2  -16  4  3  1  2147483648  
+18  2
+13  4
+10 appleappleapple 6
+[10, 13, 10, 13] 8
+15511210043330985984000000 false false
+-6 1548008755920 0.0 a true 73
+-9 12586269025 3.0 x yx y true 77
+15 135301852344706746049 1.5 kiwikiwikiwi true 118
+cnone 0
+cnone 3
+120
+8  122
+13 bb 124
+[5, 8, 5, 8] 126
+Program finished successfully in X seconds with code 0
+rc=0

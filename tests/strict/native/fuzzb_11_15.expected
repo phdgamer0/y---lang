@@ -1,0 +1,37 @@
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_15.Y:56:75
+   |
+56 |    try: { println(b3, string(b3), f"{b3}", b3 === 9223372036854775807, b3 !== b3) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b4' is compared with itself
+  --> fuzzb_11_15.Y:68:57
+   |
+68 |    try: { println(b4, string(b4), f"{b4}", b4 === 3, b4 !== b4) } catch Error as e22 do: { println("E", e22.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_15.Y (2 warnings)
+2432902008176640000 false false
+E Key not found: 4
+E Key not found: 5
+10 7 3 5
+9223372036854775807 false false
+9007199254740992 false false
+-1073741824 false true
+9007199254740993 false false
+-23049422892882198502 -23049422892882198502 -23049422892882198502 false false
+-23049422892882198110
+0 true
+-36 false true
+-9223372036854775808 true false
+2 false false
+-106296701287924989306640988042027859549 false true
+-212593402575849978567183130298291322880 false true
+-23049422892882198110 -23049422892882198110 -23049422892882198110 false false
+-23049422892882198115
+0 true
+10888869450418352160768000000 false false
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,87 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_21.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_21.Y:72:75
+   |
+72 |    try: { println(b3, string(b3), f"{b3}", b3 === 9223372036854775808, b3 !== b3) } catch Error as e26 do: { println("E", e26.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_21.Y:75:86
+   |
+75 |    try: { println(bint(-4) + 0.5, bint(7) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e28 do: { println("E", e28.message) }
+   |                                                                                      ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+75 ~    try: { println(bint(-4) + 0.5, bint(7) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e28 do: { println("E", e28.message) }
+
+warning[W0005 self-comparison]: 'b6' is compared with itself
+  --> fuzzb_11_21.Y:92:57
+   |
+92 |    try: { println(b6, string(b6), f"{b6}", b6 === 3, b6 !== b6) } catch Error as e43 do: { println("E", e43.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_21.Y (4 warnings)
+E Key not found: 8
+E Key not found: 4
+[-2147483648, 9223372036854775808] 2 -2147483648 9223372036854775808 false true [9223372036854775808, -2147483648]
+27670116104121876480 true
+E List index out of range
+9223372036854775808 [-2147483648]
+8 7 3 6
+-248 false true
+1 false true
+-31 false true
+-5274376687274546183682306415192407277568 false true
+-2679895152792120601511159159324672 false true
+-66 -66 -66 false false
+-287496 false
+-3.5 1.75 3 5.0 true false
+0.5 26.4
+E Key not found: 7
+E Key not found: 5
+21474836610 false false
+-66 false true
+-27 false false
+18446744073709551616 18446744073709551616 18446744073709551616 false false
+18446744073709552078
+[340282366920938480508166131539394118084, -4294967296, -3, 21, 79228162514264339577818841088] 5 340282366920938480508166131539394118084 79228162514264339577818841088 false true [79228162514264339577818841088, 21, -3, -4294967296, 340282366920938480508166131539394118084]
+1020847101000499929067291413338753975682 true
+E List index out of range
+79228162514264339577818841088 [340282366920938480508166131539394118084, -4294967296, -3, 21]
+170141183460469235974438440669080976936 -3138550867693340540829760063682097656732519237567603802112 false false true false -6277101735386681245675620983256543009159094719774168745472
+ [] 0
+ [5, -8, 7, -5, -7, 7, -8] 7
+ [] 0
+9 13 3 8
+-6 433494437 2.0 apple false 48
+9 19740274219868223167 0.0 zedzedzed true 103
+3 2584 3.0  false 107
+9 4660046610375530309 0.0 kiwi false 110
+-6 1 0.0  true 113
+cnone 3
+114
+12 72723460248141 2.0 aaa false 116
+-3 956722026041 4.5 kiwikiwi false 119
+cnone 0
+cnone 2
+121
+E Key not found: 6
+E Key not found: -2
+9 x yx y 123
+25 x y 125
+9 x yx y 125
+10 bbbb 127
+18  129
+[10, 13, 10, 13] 130
+{6 : 18446744073709552078, -3 : 18446744073709552014, 4 : -21, 7 : 1235931852938539989226} 4 true 18446744073709552078
+false
+Program finished successfully in X seconds with code 0
+rc=0

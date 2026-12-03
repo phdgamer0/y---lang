@@ -1,0 +1,11 @@
+#mode=strict
+~ names imported from a strict module keep their declared types: a class, overloaded functions, a typed global
+import Rect, scale, describe, UNIT from "mod_geometry.ymm"
+
+define function main() -> None: {
+   let r := Rect(2.0, 3.0)
+   let big := scale(r, 2.0)
+   println(r.area(), big.area(), UNIT, describe(1), describe("a"))
+   let w: float = big.w
+   println(w + UNIT)
+}

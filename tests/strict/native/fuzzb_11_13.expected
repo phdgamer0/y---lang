@@ -1,0 +1,112 @@
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_13.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_13.Y:69:85
+   |
+69 |    try: { println(bint(2) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e16 do: { println("E", e16.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+69 ~    try: { println(bint(2) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e16 do: { println("E", e16.message) }
+
+warning[W0030 division-by-zero]: division by zero
+  --> fuzzb_11_13.Y:70:38
+   |
+70 |    try: { println(bint(0) + 0.5, ((1 // 0) && (3 - 9223372036854775807)) / 7) } catch Error as e17 do: { println("E", e17.message) }
+   |                                      ^^
+   = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'b6' is compared with itself
+  --> fuzzb_11_13.Y:79:75
+   |
+79 |    try: { println(b6, string(b6), f"{b6}", b6 === 9223372036854775807, b6 !== b6) } catch Error as e24 do: { println("E", e24.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0006 self-assignment]: 'b9' is assigned to itself
+   --> fuzzb_11_13.Y:101:16
+    |
+101 |    try: { b9 = b9 } catch Error as e41 do: { println("E", e41.message) }
+    |                ^^
+    = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b9' is compared with itself
+   --> fuzzb_11_13.Y:102:69
+    |
+102 |    try: { println(b9, string(b9), f"{b9}", b9 === (-2147483648), b9 !== b9) } catch Error as e42 do: { println("E", e42.message) }
+    |                                                                     ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning[W0030 division-by-zero]: division by zero
+   --> fuzzb_11_13.Y:128:27
+    |
+128 |    try: { b12 = ((1 ** 0) % 0) } catch Error as e57 do: { println("E", e57.message) }
+    |                           ^
+    = help: this raises DivisionByZeroError every time it runs
+
+warning[W0005 self-comparison]: 'b12' is compared with itself
+   --> fuzzb_11_13.Y:129:83
+    |
+129 |    try: { println(b12, string(b12), f"{b12}", b12 === (-9223372036854775807), b12 !== b12) } catch Error as e58 do: { println("E", e58.message) }
+    |                                                                                   ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_13.Y (8 warnings)
+-85070590730234615856620279821087277056 -85070591730234615856620279821087277056000000000000000000000000000000 false false true false 1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+[1000000000000000000000000000000, 1, -9223372036854775808] 3 1000000000000000000000000000000 -9223372036854775808 false true [-9223372036854775808, 1, 1000000000000000000000000000000]
+2999999999972329883889435672579 true
+E List index out of range
+-9223372036854775808 [1000000000000000000000000000000, 1]
+E Key not found: 8
+E Key not found: 8
+6  2
+14 zedzed 4
+[6, 9, 6, 9] 5
+2.5 0.25 3 5.0 true false
+E Division by zero
+E List index out of range
+9007199254740992 false false
+-81129638414606672688589750403072 false true
+81129638414606681695789005144064 false false
+42535295865117307928310139910543638528 false false
+1 1 1 false false
+1
+53 false
+[-2147483648, -29] 2 -2147483648 -29 false true [-29, -2147483648]
+-6442451031 true
+E List index out of range
+-29 [-2147483648]
+E List index out of range
+8 false true
+340282366920938463463374607431768211456 false false
+1 false true
+18446744073709551616 false false
+60 false false
+18446744073709551616 18446744073709551616 18446744073709551616 false false
+18446744073709551625
+15  7
+10  9
+10  9
+22 bb 11
+22 zed 12
+[7, 10, 7, 10] 14
+ [] 0
+ [] 0
+628841814069894280787122521967844917248000000000000000000000000000000000 false false
+-9223372036854775806 false true
+-784637716923335095224261902710254454442933591094742482943 false true
+2 false false
+E Modulo by zero
+-2147483648 -2147483648 -2147483648 false false
+-4294967296
+[[9]] [[9]] false 1 1
+false [[1]] [[9]]
+9  
+8 7 3 6
+Program finished successfully in X seconds with code 0
+rc=0

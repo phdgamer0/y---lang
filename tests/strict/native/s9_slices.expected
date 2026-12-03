@@ -1,0 +1,9 @@
+bc abc hij hij abcdefg abcdefghij acegi beh jihgfedcba ige
+[1, 2] [0, 1, 2] [7, 8, 9] [7, 8, 9] [0, 1, 2, 3, 4, 5, 6] [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] [0, 2, 4, 6, 8] [1, 4, 7] [9, 8, 7, 6, 5, 4, 3, 2, 1, 0] [8, 6, 4]
+  abc  [] [] [0, 1, 2]
+Slice step cannot be zero
+Slice step cannot be zero
+cde [2, 3, 4, 5, 6, 7, 8, 9] [0, 1]
+string list
+Program finished successfully in X seconds with code 0
+rc=0

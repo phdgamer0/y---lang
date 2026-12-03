@@ -1,0 +1,69 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_41.Y:43:85
+   |
+43 |    try: { println(bint(4) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+43 ~    try: { println(bint(4) + 0.5, bint(1) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e1 do: { println("E", e1.message) }
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_41.Y:57:58
+   |
+57 |    try: { println(b3, string(b3), f"{b3}", b3 === 48, b3 !== b3) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzb_11_41.Y:80:29
+   |
+80 |    try: { bd6[4] = bmul((b3 if b3 > b3 else b3), (b3 << 64)) } catch Error as e26 do: { println("E", e26.message) }
+   |                             ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_41.Y:80:35
+   |
+80 |    try: { bd6[4] = bmul((b3 if b3 > b3 else b3), (b3 << 64)) } catch Error as e26 do: { println("E", e26.message) }
+   |                                   ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_41.Y (4 warnings)
+4.5 0.25 3 5.0 true false
+-9.223372036854776e+18 -1.2857142857142858
+15511210043330985984000000 false false
+d [-6] 1
+lo wörld [9, -3, -6] 3
+ [] 0
+�l [9, -6] 2
+-9223372036854775807 false true
+680564733841876926779175262273860009992 false false
+9223372036854775807 false false
+565915446530459553748746240 565915446530459553748746240 565915446530459553748746240 false false
+-3 1100087778366101931 0.0 x yx y false 93
+-6 1346269 0.0 zed false 97
+0 308061521170129 1.5 aaa false 101
+cnone 2
+cnone 0
+103
+8 x y 105
+5  107
+5  108
+20 kiwikiwi 110
+[5, 8, 5, 8] 111
+E Key not found: -2
+false
+E Slice step cannot be zero
+jfb [4, 9] 2
+dfhj [8, 8] 2
+E Slice step cannot be zero
+7 7 3 3
+E List index out of range
+9  113
+4 x yx y 115
+9 x y 117
+1 kiwikiwikiwi 119
+9  120
+[1, 4, 1, 4] 121
+Program finished successfully in X seconds with code 0
+rc=0

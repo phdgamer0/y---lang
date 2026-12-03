@@ -1,0 +1,145 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_11.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_11.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_11.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_11.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzb_11_11.Y:56:28
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                            ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_11.Y:56:34
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                                  ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzb_11_11.Y:56:66
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                  ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_11.Y:56:72
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                        ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+  --> fuzzb_11_11.Y:56:113
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                                                                 ^^
+   = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_11.Y:56:119
+   |
+56 |    try: { println((bid((b2 if b2 > b2 else b2)) && b2), (bid((b2 if b2 > b2 else b2)) && b2) === (-3), (bid((b2 if b2 > b2 else b2)) && b2) < (-9223372036854775807)) } catch Error as e12 do: { println("E", e12.message) }
+   |                                                                                                                       ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b2' is compared with itself
+  --> fuzzb_11_11.Y:58:72
+   |
+58 |    try: { println(b2, string(b2), f"{b2}", b2 === 9007199254740992, b2 !== b2) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                                        ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_11.Y:79:57
+   |
+79 |    try: { println(b5, string(b5), f"{b5}", b5 === 0, b5 !== b5) } catch Error as e30 do: { println("E", e30.message) }
+   |                                                         ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0006 self-assignment]: 'b7' is assigned to itself
+  --> fuzzb_11_11.Y:88:16
+   |
+88 |    try: { b7 = b7 } catch Error as e37 do: { println("E", e37.message) }
+   |                ^^
+   = help: this does nothing; remove it or assign the value you meant
+
+warning[W0005 self-comparison]: 'b7' is compared with itself
+  --> fuzzb_11_11.Y:89:58
+   |
+89 |    try: { println(b7, string(b7), f"{b7}", b7 === 10, b7 !== b7) } catch Error as e38 do: { println("E", e38.message) }
+   |                                                          ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_11.Y (14 warnings)
+E Key not found: 4
+true
+4 3 false false true false 1
+4 false false
+0 false false
+-9223372036854775807 false true
+9223372036854775807 false false
+9223372036854775807 false false
+-9223372036854775807 -9223372036854775807 -9223372036854775807 false false
+ [] 0
+ [] 0
+[7, 1, -9223372036854775807, 7, 9007199254740992, 0] 6 7 0 false true [0, 9007199254740992, 7, -9223372036854775807, 1, 7]
+-27643094512800104400 false
+E List index out of range
+0 [7, 1, -9223372036854775807, 7, 9007199254740992]
+-9223372036854775807 false true
+21 false true
+-27 false true
+60 false true
+9 false false
+441 441 441 false false
+-9223372036854775807 false
+12 35 false false true false 5
+85070591730234607693936027204610883225 false false
+441 false false
+2809 false true
+-10 false false
+-10 -10 -10 false false
+-9223372036854775817
+1 false
+ [] 0
+ [] 0
+[9223372036854775806, 2, -9223372036854775806, -340282366920938463463365600232513470464] 4 9223372036854775806 -340282366920938463463365600232513470464 false true [-340282366920938463463365600232513470464, -9223372036854775806, 2, 9223372036854775806]
+-1020847100762815390390096800697540411386 false
+E List index out of range
+-340282366920938463463365600232513470464 [9223372036854775806, 2, -9223372036854775806]
+-18446744073709551624 85070591730234615939630628152780259319 false false true false 85070591730234615847396907784232501249
+E List index out of range
+6 appleappleapple 2
+9 aa 4
+[6, 9, 6, 9] 6
+359711509437336256463 -3402823669209384637585225126111210372760 false false true false -784637716923335097776379654617292932631852435678150263513
+E Key not found: 4
+E Key not found: -3
+Program finished successfully in X seconds with code 0
+rc=0

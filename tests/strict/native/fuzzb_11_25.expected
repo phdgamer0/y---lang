@@ -1,0 +1,75 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_25.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_25.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_25.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b3' is compared with itself
+  --> fuzzb_11_25.Y:67:60
+   |
+67 |    try: { println(b3, string(b3), f"{b3}", b3 === (-7), b3 !== b3) } catch Error as e21 do: { println("E", e21.message) }
+   |                                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_25.Y:68:86
+   |
+68 |    try: { println(bint(-7) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e22 do: { println("E", e22.message) }
+   |                                                                                      ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+68 ~    try: { println(bint(-7) + 0.5, bint(3) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e22 do: { println("E", e22.message) }
+
+warning: fuzzb_11_25.Y (5 warnings)
+403291461126605635584000000 false false
+[-1, 9223372036854775807] 2 -1 9223372036854775807 false true [9223372036854775807, -1]
+27670116110564327418 true
+E List index out of range
+9223372036854775807 [-1]
+E Key not found: 3
+E Key not found: 1
+1999999999999999999999999999995 false false
+-1 false true
+1 false true
+0 0 0 false false
+-6.5 0.75 3 5.0 true false
+0.5 4e+89
+E List index out of range
+10888869450418352160768000000 false false
+11  2
+3 bbbb 4
+11 kiwikiwikiwi 6
+[3, 6, 3, 6] 8
+ [] 0
+ [] 0
+ [] 0
+ [] 0
+ [] 0
+2 0 false false true false 0
+E Slice step cannot be zero
+cfi [-6, -5, -4] 3
+E Slice step cannot be zero
+jhfdb [-4, 6, 5, -6] 4
+ [] 0
+[0, 35, -10, 4611686018427387905, 4] 5 0 4 false true [4, 4611686018427387905, -10, 35, 0]
+13835058055282163802 true
+E List index out of range
+4 [0, 35, -10, 4611686018427387905]
+E List index out of range
+Program finished successfully in X seconds with code 0
+rc=0

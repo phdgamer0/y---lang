@@ -1,0 +1,58 @@
+#mode=strict
+let calls: int = 0
+
+define cached function f(n: int) -> int: {
+   calls += 1
+   return n * 2
+}
+define cached function g(a: int, b: int = 5) -> int: {
+   calls += 1
+   return a + b
+}
+define cached function bad(n: int) -> int: {
+   calls += 1
+   if n < 0: { throw ValueError, "neg" }
+   return n
+}
+define cached function fl(x: float) -> float: {
+   calls += 1
+   return x + 1.0
+}
+define cached function s(t: str) -> str: {
+   calls += 1
+   return t + "!"
+}
+define cached function z() -> int: {
+   calls += 1
+   return 42
+}
+define cached function nn(n: int) -> None: {
+   calls += 1
+   println("nn", n)
+}
+define cached function bb(b: bool) -> int: {
+   calls += 1
+   return 1 if b else 0
+}
+define cached function fib(n: int) -> int: {
+   calls += 1
+   if n < 2: { return n }
+   return fib(n - 1) + fib(n - 2)
+}
+
+define function main() -> None: {
+   println(f(2), f(2), f(3), calls)
+   println(g(1), g(1, 5), g(1, 6), g(a: 1), g(b: 5, a: 1), calls)
+   for i in [1, -1, -1] do: {
+      try: { println(bad(i)) } catch ValueError as e do: { println("err", e.message) }
+   }
+   println(calls)
+   println(fl(1.0), fl(1.0), fl(1), calls)
+   println(s("a"), s("a"), calls)
+   println(z(), z(), calls)
+   nn(1)
+   nn(1)
+   println(calls)
+   println(bb(true), bb(true), bb(false), calls)
+   println(fib(30), calls)
+}

@@ -1,0 +1,106 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_2.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_2.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mfact' is imported but never used
+ --> fuzzb_11_2.Y:3:15
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |               ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_2.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0005 self-comparison]: 'b1' is compared with itself
+  --> fuzzb_11_2.Y:59:75
+   |
+59 |    try: { println(b1, string(b1), f"{b1}", b1 === 9223372036854775808, b1 !== b1) } catch Error as e14 do: { println("E", e14.message) }
+   |                                                                           ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> fuzzb_11_2.Y:77:85
+   |
+77 |    try: { println(bint(0) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) == 4, bint(3) == bint(0)) } catch Error as e30 do: { println("E", e30.message) }
+   |                                                                                     ^^
+   = help: `x == 4` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+77 ~    try: { println(bint(0) + 0.5, bint(4) / 4, bint(7) // 2, float(bint(5)), bint(4) === 4, bint(3) == bint(0)) } catch Error as e30 do: { println("E", e30.message) }
+
+warning[W0005 self-comparison]: 'b5' is compared with itself
+  --> fuzzb_11_2.Y:83:78
+   |
+83 |    try: { println(b5, string(b5), f"{b5}", b5 === (-9223372036854775807), b5 !== b5) } catch Error as e35 do: { println("E", e35.message) }
+   |                                                                              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b7' is compared with itself
+  --> fuzzb_11_2.Y:93:66
+   |
+93 |    try: { println(b7, string(b7), f"{b7}", b7 === 2147483648, b7 !== b7) } catch Error as e43 do: { println("E", e43.message) }
+   |                                                                  ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_2.Y (8 warnings)
+[[-9223372036854775806, 85070591730234615828950163710522949636], [-9223372036854775808, 9223372036854775808]] [[-9223372036854775806, -9223372036854775808], [85070591730234615828950163710522949636, 9223372036854775808]] false 2 2
+false [[1, 85070591730234615828950163710522949636], [-9223372036854775808, 9223372036854775808]] [[-9223372036854775806, 85070591730234615828950163710522949636], [-9223372036854775808, 9223372036854775808]]
+-9223372036854775806  85070591730234615828950163710522949636  -9223372036854775808  9223372036854775808  
+-7 false true
+5 false false
+0 false false
+0 false true
+18446744073709551628 false false
+-7 -7 -7 false false
+-6 2111485077978050 0.0 a true 80
+6 420196140727489673 4.0  false 95
+6 2504730781961 4.5 appleapple true 97
+3 17711 0.0  true 100
+15 20365011074 0.0 x yx yx y false 103
+cnone 3
+cnone 0
+105
+[[1]] [[1]] false 1 1
+false [[1]] [[1]]
+1  
+0.5 1.0 3 5.0 true false
+7.5 0.0
+-2000000000000000000000000000000 false true
+30064771072000000000000000000000000000000 false false
+-7 -7 -7 false false
+-14
+E List index out of range
+9223372036854775830 false false
+9223372036854775801 false false
+-7 false false
+-9223372036854775806 -9223372036854775806 -9223372036854775806 false false
+o�l [3, 5] 2
+ [] 0
+ [] 0
+0 10610209857723 3.0  false 109
+0 10946 2.0 bbbb false 112
+cnone 2
+113
+-9 21 1.5 x y false 116
+6 12200160415121876738 2.0  true 124
+6 4660046610375530309 0.0  false 127
+6 10946 4.0 bb false 128
+15 135301852344706746049 0.0  false 133
+cnone 1
+134
+Program finished successfully in X seconds with code 0
+rc=0

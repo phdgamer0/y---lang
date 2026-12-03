@@ -1,0 +1,99 @@
+warning[W0025 unused-import]: 'MSTEP' is imported but never used
+ --> fuzzb_11_45.Y:3:28
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                            ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'MBox' is imported but never used
+ --> fuzzb_11_45.Y:3:22
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |                      ^^^^
+  = help: remove the import, or use the name
+
+warning[W0025 unused-import]: 'mbump' is imported but never used
+ --> fuzzb_11_45.Y:3:8
+  |
+3 | import mbump, mfact, MBox, MSTEP from "mod_s9_fz.Y"
+  |        ^^^^^
+  = help: remove the import, or use the name
+
+warning[W0041 identical-branches]: both results of this conditional expression are the same
+   --> fuzzb_11_45.Y:104:21
+    |
+104 |    try: { b9 = ((b9 if b9 > b9 else b9) - abs(b9)) } catch Error as e44 do: { println("E", e44.message) }
+    |                     ^^
+    = help: the condition changes nothing; write the value alone, or fix one of the two results
+
+warning[W0005 self-comparison]: 'b9' is compared with itself
+   --> fuzzb_11_45.Y:104:27
+    |
+104 |    try: { b9 = ((b9 if b9 > b9 else b9) - abs(b9)) } catch Error as e44 do: { println("E", e44.message) }
+    |                           ^
+    = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b9' is compared with itself
+   --> fuzzb_11_45.Y:105:57
+    |
+105 |    try: { println(b9, string(b9), f"{b9}", b9 === 0, b9 !== b9) } catch Error as e45 do: { println("E", e45.message) }
+    |                                                         ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'b11' is compared with itself
+   --> fuzzb_11_45.Y:115:63
+    |
+115 |    try: { println(b11, string(b11), f"{b11}", b11 === 40, b11 !== b11) } catch Error as e53 do: { println("E", e53.message) }
+    |                                                               ^^^
+    = help: the result never depends on the value; compare it with something else
+
+warning: fuzzb_11_45.Y (7 warnings)
+19807040630546788461242596023838598758400000000000000000016 316912650088748615379881536381417580134400000000000000000000 false false true false 153914086766231569114066219363267603994779083265526229737347885886262887702088932362760677828219658186999467330255347346296113939871577982520734089058713600000000000000000000000000000000000000000000000000000000000000000000000000000000
+40320 false false
+10888869450418352160768000000 false false
+E Key not found: -3
+false
+[[9098930444247081073166460912964485513216], [0]] [[9098930444247081073166460912964485513216, 0]] false 2 1
+false [[1], [0]] [[9098930444247081073166460912964485513216], [0]]
+9098930444247081073166460912964485513216  0  
+[[1, -1, 1], [-1, 0, 2147483648], [-4611686018427387904, 7, -37]] [[1, -1, -4611686018427387904], [-1, 0, 7], [1, 2147483648, -37]] false 3 3
+false [[1, -1, 1], [-1, 0, 2147483648], [-4611686018427387904, 7, -37]] [[1, -1, 1], [-1, 0, 2147483648], [-4611686018427387904, 7, -37]]
+1  -1  1  -1  0  2147483648  -4611686018427387904  7  -37  
+9 kiwi 2
+9 zed 4
+5  6
+6 appleapple 8
+[6, 9, 6, 9] 9
+ [9, -4, 2, 6, -5] 5
+E Slice step cannot be zero
+[0, 4294967296, 0] 3 0 0 false true [0, 4294967296, 0]
+12884901888 false
+E List index out of range
+0 [0, 4294967296]
+60 false false
+-30 false true
+-30 true true
+-4 false true
+-60 -60 -60 false false
+-1355853974843523044988530515412855945878108776004231454785536000 false
+6 false false
+0 false true
+-12 false true
+144115188075855871 false false
+-1 false true
+-25 -25 -25 false false
+-22
+22 -2280 false false true false 3600
+9 2178309 2.0 kiwikiwi false 46
+-9 32951280099 0.0  false 69
+3 354224848179261915075 4.0  false 121
+15 20365011074 0.0  false 124
+0 956722026041 0.0 zed false 126
+12 4660046610375530309 0.0 x yx yx y false 129
+cnone 2
+130
+E List index out of range
+E Key not found: 7
+false
+Program finished successfully in X seconds with code 0
+rc=0
