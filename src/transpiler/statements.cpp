@@ -1078,7 +1078,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		if (viaJump)
 			output.insert(tryAt, "    std::optional<LangError> " + nt.pe + ";\n    std::exception_ptr " + nt.ep + ";\n");
 		// the finally code of a return / break / continue in the body runs inside the body: its error leaves this try, the catches do not see it
-		const std::string finGuard = hasFinally ? "        if (" + finFlag + ") throw;\n" : "";
+		const std::string finGuard = std::string(hasFinally ? "        if (" + finFlag + ") throw;\n" : "") + "        if (g_retChkDepth == __y_depth) throw; // the return check of this function: no catch of it sees it\n        g_retChkDepth = -1;\n";
 		if (!tstmt->catches.empty()) {
 			if (viaJump) {
 				output += "    catch (...) {\n" + finGuard + "        " + nt.ep + " = std::current_exception();\n        " + nt.pe + ".emplace(__y_current_error());\n    }\n";

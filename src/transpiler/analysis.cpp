@@ -1,5 +1,20 @@
 #include "internal.hpp"
 
+// an int operator below this one (through other int operators) is a + - * that may overflow
+static bool wideBelow(Expr *e) {
+	auto b = e && e->type == ExprType::BINARY ? static_cast<BinExpr *>(e) : nullptr;
+	if (!b || !b->left)
+		return false;
+	for (Expr *c : {b->left, b->right}) {
+		auto cb = c && c->type == ExprType::BINARY ? static_cast<BinExpr *>(c) : nullptr;
+		if (!cb || !cb->left)
+			continue;
+		if (cb->op == TokenType::PLUS || cb->op == TokenType::MINUS || cb->op == TokenType::STAR || wideBelow(cb))
+			return true;
+	}
+	return false;
+}
+
 std::string CppTranspiler::exprType(Expr *e, bool checked) {
 	if (!e)
 		return "";
@@ -81,8 +96,12 @@ return "";
 		case TokenType::SLASH:
 			return !num ? "" : unknown ? "?" : "double";
 		case TokenType::FLOOR_DIV:
+			if (ints && checked && wideBelow(b))
+				return ""; // an operand may grow past 64 bits and come back (`x * 5 // 3`): the boxed code computes it like the VM
 			return !num ? "" : unknown ? "?" : ints || checked ? "long long" : ""; // float // float may be a BigInt
 		case TokenType::MOD:
+			if (ints && checked && wideBelow(b))
+				return "";
 			return !num ? "" : unknown ? "?" : ints ? "long long" : "double";
 		case TokenType::BITWISE_AND:
 		case TokenType::BITWISE_OR:
@@ -90,6 +109,8 @@ return "";
 		case TokenType::BITWISE_SHR:
 			if (unknown && num)
 				return "?";
+			if (ints && checked && wideBelow(b))
+				return "";
 			return ints ? "long long" : "";
 		case TokenType::LT:
 		case TokenType::LTE:

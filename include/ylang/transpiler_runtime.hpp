@@ -274,6 +274,10 @@ inline void __y_stack_check() {
 
 // the VM allows 20,000 nested calls and then raises this error; a call guard counts them the same way
 inline long __y_depth = 0;
+// The VM checks a return value after the return left its try blocks: the error is not seen by a catch of the same function. The check here runs inside
+// the C++ try, so it marks the depth of the function; the catch clauses of that function rethrow (a catch that lets an error through clears the mark).
+inline long g_retChkDepth = -1;
+inline void __y_retchk_mark() { g_retChkDepth = __y_depth; }
 struct __YFrame {
     __YFrame() {
         if (__y_depth >= 20000) throw RecursionError("Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.", 0, 0);
@@ -439,7 +443,7 @@ inline std::string __y_lock_str(const Value &v0) {
 // arguments for typed parameters: the VM's fit rules (coerceToType) and its error text
 [[noreturn]] inline void __y_type_mismatch(const char *n, const char *want, const Value &got) {
     if (n[0] == '^') // "^fname": a return value, not a parameter
-        throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
+        __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (n + 1) + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
     throw TypeError(std::string("Type mismatch for '") + n + "': expected " + want + ", got " + typeSpecName(got.type), 0, 0);
 }
 inline bool __y_ret_conv(const Value &v, const char *tname, ValueType want, Value &out); // below, after y_transpile_globals
@@ -2857,7 +2861,7 @@ inline Value __y_ret_spec(Value v, const char *specText, const char *fn, int lin
     static std::unordered_map<std::string, std::shared_ptr<TypeSpec>> specs;
     auto &sp = specs[specText];
     if (!sp) sp = parseTypeSpecText(specText);
-    enforceType(v, sp, std::string("the return value of '") + fn + "'", line, col);
+    try { enforceType(v, sp, std::string("the return value of '") + fn + "'", line, col); } catch (LangError &) { __y_retchk_mark(); throw; }
     return v;
 }
 // a function declared `-> list` / `-> set` / `-> dict` / `-> tuple` / `-> vector` / `-> range` / `-> bigint`: the VM's OP_RETURN turns the result into that type
@@ -2881,7 +2885,7 @@ inline Value __y_ret_vt(Value v, int t, const char *fn) {
                     }
         } catch (...) {}
     }
-    if (v.type != ValueType::NONE) throw TypeError("Return type mismatch in '" + std::string(fn) + "': expected " + typeSpecName(rt) + ", got " + typeSpecName(v.type), 0, 0);
+    if (v.type != ValueType::NONE) __y_retchk_mark(), throw TypeError("Return type mismatch in '" + std::string(fn) + "': expected " + typeSpecName(rt) + ", got " + typeSpecName(v.type), 0, 0);
     return v;
 }
 // `define class X` at run time: the name must be free (a class cannot be redefined: its instances point at it)
@@ -3232,7 +3236,7 @@ inline Value __y_method(const char *name, std::vector<ParamSpec> params, ValueTy
 // --- Performance helpers (round 2, package perf) ---
 // `let x: int` store that overflows: the Env path's error text (a plain `:=` lock uses __y_int_overflow)
 [[noreturn]] inline void __y_int_overflow_n(const char *name) {
-    if (name[0] == '^') throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
+    if (name[0] == '^') __y_retchk_mark(), throw TypeError(std::string("Return type mismatch in '") + (name + 1) + "': expected int(), got bigint()", 0, 0);
     throw TypeError(std::string("Type mismatch for '") + name + "': expected int(), got bigint()", 0, 0); }
 inline long long __y_to_int_n(const Value &v0, const char *n) { // a checked store / return of an ordered int expression: a BigInt result is the store's error
     const Value &v = v0.type == ValueType::REFERENCE && v0.get_ptr_safe() ? *v0.get_ptr_safe() : v0;

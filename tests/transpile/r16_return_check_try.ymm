@@ -1,0 +1,33 @@
+define function f(a) -> int: {
+   try: {
+      return a * 3
+   } catch Error as e do: {
+      println("caught inside", e.message)
+      return 0
+   }
+}
+define function g(a) -> int: {
+   try: {
+      return a * 3
+   } catch Error as e do: {
+      println("caught inside", e.message)
+      return 0
+   } finally do: {
+      println("finally")
+   }
+}
+define function h(a) -> int: {
+   try: {
+      return a * 5 // 3
+   } catch Error as e do: {
+      return 0
+   }
+}
+define function main(): {
+   println(f(2))
+   try: { println(f(4611686018427387904)) } catch Error as e do: { println("outer", e.message) }
+   try: { println(g(4611686018427387904)) } catch Error as e do: { println("outer g", e.message) }
+   println(h(4611686018427387904))
+   try: { println(f("x")) } catch Error as e do: { println("outer s", e.message) }
+   println(f(3))
+}
