@@ -62,10 +62,16 @@ def match(m, i, o, c):
                 return j
     return -1
 
+INFIX = {"if", "else", "elif", "and", "or", "is", "in", "not", "for", "then", "do", "as", "to", "step", "inherits", "omit", "unless", "define", "lambda", "function", "cached", "static", "const"}
+WORD = re.compile(r"[A-Za-z_]\w*")
+
 def expr_end(m, i):
-    """end of the expression starting at i: stops at a newline or an unbalanced closer at depth 0"""
+    """end of the expression starting at i: stops at a newline, `;`, an unbalanced closer, or (at depth 0) where a new
+    statement starts on the same line (an operand, blanks, then a word that is not an infix word)"""
     d = 0
-    for j in range(i, len(m)):
+    n = len(m)
+    j = i
+    while j < n:
         c = m[j]
         if c in "([{":
             d += 1
@@ -77,7 +83,22 @@ def expr_end(m, i):
             return j
         elif c == ";" and d == 0:
             return j
-    return len(m)
+        elif d == 0 and c in " \t" and j > i:
+            pc = m[j - 1]
+            if pc.isalnum() or pc in "_)]}\"'":
+                k = j
+                while k < n and m[k] in " \t":
+                    k += 1
+                w = WORD.match(m, k)
+                if w and w.group(0) not in INFIX:
+                    pw = re.search(r"([A-Za-z_]\w*)$", m[i:j])
+                    if not (pw and pw.group(1) in INFIX):
+                        return j
+        j += 1
+    return n
+
+def trim(m, s, e):
+    return s + len(m[s:e].rstrip())
 
 def split_top(m, s, e, sep=","):
     parts, d, last = [], 0, s
@@ -102,6 +123,32 @@ PARAM = re.compile(r"^(\*{0,2}|@|\$)\s*(const\s+)?(\w+)\s*(:\s*(.+?))?\s*(=\s*(.
 class Func:
     pass
 
+def header(t, m, f, po, classes):
+    pc = match(m, po, "(", ")")
+    f.po, f.pc = po, pc
+    bo = m.find("{", pc)
+    f.bo = bo
+    f.bc = match(m, bo, "{", "}")
+    tail = m[pc + 1:bo]
+    mt = re.match(r"^\s*(->\s*(.*?))?\s*:\s*$", tail, re.S)
+    f.tail = (pc + 1, bo)
+    f.ret = mt.group(2) if mt and mt.group(1) else None
+    f.hasret = bool(mt and mt.group(1))
+    f.cls = None
+    for c in classes:
+        if c[2] < f.start < c[3]:
+            f.cls = c[0]
+    f.params = []
+    for (s, e) in split_top(m, po + 1, pc):
+        if not m[s:e].strip():
+            continue
+        p = PARAM.match(t[s:e].strip())
+        if p:
+            f.params.append((s, e, p.group(1), p.group(3), p.group(5), p.group(7)))
+        else:
+            f.params.append((s, e, None, None, None, None))
+    f.returns = []
+
 def parse(t, m):
     classes = []
     for c in CLASS.finditer(m):
@@ -112,43 +159,15 @@ def parse(t, m):
         f = Func()
         f.name = mo.group(2)
         f.lambda_ = False
-        po = mo.end() - 1
-        pc = match(m, po, "(", ")")
-        f.po, f.pc = po, pc
-        bo = m.find("{", pc)
-        f.bo = bo
-        f.bc = match(m, bo, "{", "}")
-        tail = m[pc + 1:bo]
-        mt = re.match(r"^\s*(->\s*(.*?))?\s*:\s*$", tail, re.S)
-        f.tail = (pc + 1, bo)
-        f.ret = mt.group(2) if mt and mt.group(1) else None
-        f.hasret = bool(mt and mt.group(1))
         f.start = mo.start()
-        f.cls = None
-        for c in classes:
-            if c[2] < f.start < c[3]:
-                f.cls = c[0]
-        f.params = []
-        for (s, e) in split_top(m, po + 1, pc):
-            if not m[s:e].strip():
-                continue
-            p = PARAM.match(t[s:e].strip())
-            if p:
-                f.params.append((s, e, p.group(1), p.group(3), p.group(5), p.group(7)))
-            else:
-                f.params.append((s, e, None, None, None, None))
+        header(t, m, f, mo.end() - 1, classes)
         funcs.append(f)
     for mo in LAMBDA.finditer(m):
         f = Func()
         f.lambda_ = True
         f.name = "lambda"
-        po = mo.end() - 1
-        f.po, f.pc = po, match(m, po, "(", ")")
-        f.bo = m.find("{", f.pc)
-        f.bc = match(m, f.bo, "{", "}")
         f.start = mo.start()
-        f.cls = None
-        f.params = []
+        header(t, m, f, mo.end() - 1, classes)
         funcs.append(f)
     funcs.sort(key=lambda f: f.start)
     for i, f in enumerate(funcs):
@@ -229,6 +248,12 @@ TRACE_FUNCS = TRACE_FUNCS.replace("\\x01", "\x01")
 class Site:
     pass
 
+def scope_of(f, classes, pos, name):
+    if name.startswith("self."):
+        c = class_at(classes, pos)
+        return "C" + (c[0] if c else "?")
+    return str(f.id)
+
 def instrument(t):
     """returns (traced text, structure) ; structure has the sites for the rewrite"""
     m = mask(t)
@@ -237,8 +262,6 @@ def instrument(t):
     sites = []          # let / field sites
     ret_nonempty = collections.defaultdict(int)
     for f in funcs:
-        if f.lambda_:
-            continue
         pre = ""
         for (s, e, kind, name, ty, dflt) in f.params:
             if name:
@@ -248,33 +271,35 @@ def instrument(t):
             edits.append((f.bo + 1, f.bo + 1, pre + "\n"))
     for mo in re.finditer(r"\breturn\b", m):
         f = inner(funcs, mo.start())
-        if f is None or f.lambda_:
+        if f is None:
             continue
         s = mo.end()
-        e = expr_end(m, s)
+        e = trim(m, s, expr_end(m, s))
         if not m[s:e].strip():
             edits.append((mo.start(), mo.start(), "__tr(\"d%d:ret\", None)\n" % f.id))
         else:
             ret_nonempty[f.id] += 1
+            f.returns.append(t[s:e].strip())
             edits.append((s, e, " __tr(\"d%d:ret\", (%s))" % (f.id, t[s:e].strip())))
     for mo in LET.finditer(m):
         f = inner(funcs, mo.start())
         name = mo.group(2)
         s = mo.end()
-        e = expr_end(m, s)
+        e = trim(m, s, expr_end(m, s))
         if not t[s:e].strip():
             continue
         st = Site()
         st.id = len(sites)
         st.name, st.start, st.eq = name, mo.start(), (mo.end() - 1)
         st.fid = f.id if f else None
-        st.lambda_ = bool(f and f.lambda_)
+        st.lambda_ = False
         c = class_at(classes, mo.start())
         st.cls = c[0] if c else None
         st.mods = mo.group(1)
         st.tw = (s, e)
+        st.scope = ("C" + (st.cls or "?")) if name.startswith("self.") else (str(f.id) if f else "G")
         sites.append(st)
-        st.multi = "," in name
+        st.multi = "," in name or bool(re.search(r"\bfor\s*$", m[max(0, mo.start() - 8):mo.start()]))
         if st.multi or (st.lambda_ and f is not None):
             continue
         edits.append((s, e, " __tr(\"s%d\", (%s))" % (st.id, t[s:e].strip())))
@@ -284,9 +309,9 @@ def instrument(t):
         pc = match(m, po, "(", ")")
         a, b = split_top(m, po + 1, pc)[0]
         f = inner(funcs, mo.start())
-        if f is None or f.lambda_ or not t[a:b].strip():
+        if f is None or not t[a:b].strip():
             continue
-        edits.append((a, b, "__tr(\"e:%d:%s\", (%s))" % (f.id, mo.group(1), t[a:b].strip())))
+        edits.append((a, b, "__tr(\"e:%s:%s\", (%s))" % (scope_of(f, classes, mo.start(), mo.group(1)), mo.group(1), t[a:b].strip())))
     for mo in re.finditer(r"(?m)^(\s*)(self\.\w+|\w+)\[", m):
         bo = mo.end() - 1
         bc = match(m, bo, "[", "]")
@@ -295,14 +320,15 @@ def instrument(t):
         rest = m[bc + 1:bc + 6]
         mm = re.match(r"\s*=(?!=)", rest)
         f = inner(funcs, mo.start())
-        if not mm or f is None or f.lambda_:
+        if not mm or f is None:
             continue
         s = bc + 1 + mm.end()
-        e = expr_end(m, s)
+        e = trim(m, s, expr_end(m, s))
         if not t[s:e].strip():
             continue
-        edits.append((s, e, " __tr(\"v:%d:%s\", (%s))" % (f.id, mo.group(2), t[s:e].strip())))
-        edits.append((bo + 1, bc, "__tr(\"k:%d:%s\", (%s))" % (f.id, mo.group(2), t[bo + 1:bc].strip())))
+        sc = scope_of(f, classes, mo.start(), mo.group(2))
+        edits.append((s, e, " __tr(\"v:%s:%s\", (%s))" % (sc, mo.group(2), t[s:e].strip())))
+        edits.append((bo + 1, bc, "__tr(\"k:%s:%s\", (%s))" % (sc, mo.group(2), t[bo + 1:bc].strip())))
     text = TRACE_FUNCS + "\n" + apply(t, edits)
     return text, (m, classes, funcs, sites, ret_nonempty)
 
@@ -389,6 +415,8 @@ class Unify:
     def two(self, a, b):
         if a == b:
             return a
+        if {a[0], b[0]} == {"int", "bigint"}:
+            return ("bigint", [])
         if a[0] == "?":
             return b
         if b[0] == "?":
@@ -475,12 +503,32 @@ def literal_type(s):
         return "str"
     return None
 
+_base_cache = {}
+
+def probe_run(text, ymm, src_dir):
+    cp = os.path.join(src_dir, "__probe_tmp.ymm")
+    try:
+        open(cp, "w", encoding="utf-8").write(text)
+        o = run(ymm, cp, timeout=20, cwd=src_dir)
+    finally:
+        if os.path.exists(cp):
+            os.remove(cp)
+    return (norm(o[0]), o[2]) if o[2] != 124 else None
+
+def probe_base(t, ymm, src_dir):
+    k = hash(t)
+    if k not in _base_cache:
+        _base_cache[k] = probe_run(t, ymm, src_dir)
+    return _base_cache[k]
+
 def convert(ymm, t, src_dir=None):
     """returns the strict text and a note"""
     t = t.replace("\r\n", "\n")
     traced, (m, classes, funcs, sites, retn) = instrument(t)
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
         obs, rc = observe(ymm, traced, d, src_dir)
+        if os.environ.get("TS_DEBUG") and not obs:
+            print("no trace:", src_dir, rc, file=sys.stderr)
     uni = Unify(class_parents(t, m))
 
     def ty_of(key):
@@ -489,18 +537,51 @@ def convert(ymm, t, src_dir=None):
         r = uni.many([parse_ty(x) for x in obs[key]])
         return r
 
+    def side(kind, scope, name):
+        if scope == "G":
+            ks = [k for k in obs if k.startswith(kind + ":") and k.endswith(":" + name)]
+            return uni.many([parse_ty(x) for k in ks for x in obs[k]]) if ks else None
+        return ty_of("%s:%s:%s" % (kind, scope, name))
+
     def elem_fix(site_key_scope, name, ty):
         """fill list[?] / set[?] / dict[?,?] from the append / add / d[k] = v observations"""
         if ty is None:
             return None
         h, a = ty
         if h in ("list", "set") and a == [("?", [])]:
-            e = ty_of("e:%d:%s" % (site_key_scope, name))
+            e = side("e", site_key_scope, name)
             return (h, [e]) if e else None
         if h == "dict" and a == [("?", []), ("?", [])]:
-            k, v = ty_of("k:%d:%s" % (site_key_scope, name)), ty_of("v:%d:%s" % (site_key_scope, name))
+            k, v = side("k", site_key_scope, name), side("v", site_key_scope, name)
             return ("dict", [k, v]) if k and v else None
         return ty
+
+    base = []
+
+    def probe(st, u):
+        """an empty collection nothing was seen put into: let the VM's typed collections choose the element type"""
+        if not src_dir:
+            return None
+        atoms = ["int", "str", "float", "bool", "bigint"]
+        seen = set()
+        for v in obs.values():
+            seen |= {x for x in v if "?" not in x and x not in ("None", "function", "instance")}
+        classes_ = [c for c in uni.parents]
+        cands = atoms + sorted(x for x in seen if x not in atoms and "|" not in x)[:6] + classes_[:4]
+        h = u[0]
+        if h in ("list", "set"):
+            trials = [(h, [parse_ty(c)]) for c in cands]
+        else:
+            trials = [("dict", [parse_ty(k), parse_ty(v)]) for k in cands[:4] for v in cands[:8]]
+        want = probe_base(t, ymm, src_dir)
+        if want is None:
+            return None
+        for tr in trials[:30]:
+            variant = t[:st.eq] + ": %s =" % show(tr) + t[st.eq + 1:]
+            got = probe_run(variant, ymm, src_dir)
+            if got == want:
+                return tr
+        return None
 
     edits = []
     # lets and fields
@@ -513,34 +594,28 @@ def convert(ymm, t, src_dir=None):
         ty = None
         raw = obs.get("s%d" % st.id)
         if raw is not None:
-            ty0 = uni.many([parse_ty(x) for x in raw]) if True else None
-            if ty0 is None and any(parse_ty(x)[0] != "?" for x in raw):
-                # a hole inside: try to fill empty collections
-                alls = [parse_ty(x) for x in raw]
-                ty0 = None
-            ty = ty0
+            alls = [parse_ty(x) for x in raw]
+            ty = uni.many(alls)
             if ty is None:
-                alls = [parse_ty(x) for x in raw]
                 u = None
                 for x in alls:
                     u = x if u is None else (uni.two(u, x) if u else None)
                 if u is not None and u[0] in ("list", "set", "dict"):
-                    scope = st.fid if st.fid is not None else -1
-                    nm = st.name
-                    ty = elem_fix(scope, nm, u)
-        if ty is not None and ty != ("None", []) or (ty is not None and ty == ("None", [])):
-            if ty[0] == "None":
-                ty = None
+                    ty = elem_fix(st.scope, st.name, u)
+                    if ty is None:
+                        ty = probe(st, u)
+        if ty is not None and ty[0] == "None":
+            ty = None
         if ty is not None:
             # replace `let NAME =` with `let NAME: T =`
             edits.append((st.eq, st.eq + 1, ": %s =" % show(ty)))
         else:
             # inferred declaration when the value is readable by the checker
+            if os.environ.get("TS_DEBUG") and raw is not None:
+                print("  unresolved let %s obs=%s" % (st.name, sorted(raw)), file=sys.stderr)
             edits.append((st.eq, st.eq + 1, ":="))
     # functions
     for f in funcs:
-        if f.lambda_:
-            continue
         # return type
         if not f.hasret:
             r = ty_of("d%d:ret" % f.id)
@@ -552,7 +627,10 @@ def convert(ymm, t, src_dir=None):
             elif r is not None:
                 rs = show(r)
             else:
-                rs = None
+                lts = {literal_type(x) for x in f.returns}
+                rs = lts.pop() if len(lts) == 1 and None not in lts else None
+            if not rs and os.environ.get("TS_DEBUG"):
+                print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
             if rs:
                 a, b = f.tail
                 edits.append((f.pc + 1, f.pc + 1, " -> " + rs))
@@ -564,6 +642,8 @@ def convert(ymm, t, src_dir=None):
                 lt = literal_type(dflt)
                 r = parse_ty(lt) if lt else None
             if r is None:
+                if os.environ.get("TS_DEBUG"):
+                    print("  unresolved param d%d %s.%s obs=%s" % (f.id, f.name, name, sorted(obs.get("d%d:p:%s" % (f.id, name), []))), file=sys.stderr)
                 continue
             if kind == "*":
                 inner_t = r[1][0] if r[0] == "list" and r[1] else r
@@ -635,7 +715,11 @@ def main():
             if r.returncode != 0:
                 if not errs:
                     first["(other: syntax or compile)"] += 1
-                rows.append((f, "check", errs[0] if errs else "other"))
+                mm = re.search(r"^(error.*)\n\s*--> (\S+)", r.stderr, re.M)
+                rows.append((f, "check", (mm.group(1) + " @" + mm.group(2)) if mm else r.stderr.strip().split("\n")[0]))
+                if os.environ.get("TS_KEEPFAIL"):
+                    os.makedirs(os.environ["TS_KEEPFAIL"], exist_ok=True)
+                    open(os.path.join(os.environ["TS_KEEPFAIL"], os.path.basename(f)), "w", encoding="utf-8").write(conv)
                 continue
             stats["pass checker"] += 1
             # same output on the VM, run from the source's folder (imports, files)
