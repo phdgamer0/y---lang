@@ -1160,3 +1160,38 @@ general destructors (4 programs), `return`/`break`/`continue` inside `try` with 
 then the single ones (`__copy__`, `xs[i]++`, `is in` with a tuple, `isConst`, nested dict types). It also makes a
 build with `YS_ATOMIC_RC` fail with a clear message when the library was built without it. The two old-backend
 bugs go to the next transpiler round.
+
+## Transpiler round 16 (generator differences, old-backend bugs): merged and measured (2026-12-03, `feature-transpiler`)
+
+Merged `tp16/diffs` (11 commits) on top of S12. Checked by me after the merge: `tests/run.sh` 231 passed, 0
+failed; strict 125 passed; native tests pass; `tests/transpile/run.sh` 168 + 11 typed, no failure. My own full
+corpus check (`build/round16m.json`): pass 3,750, vm_skip 91, module 30, by_nature 5, of 3,876; no program changed
+class against `build/round15m.json`. (The agent again counted 3,745 / 90, as in round 15; its folder holds 3,870
+programs, mine 3,876. The 6 extra programs are in my copy of the examples, not a difference of the code.)
+Generator differences (agent's numbers, not rerun by me): old seeds 101-105: 13 to 7 of 1,500. Fresh seeds
+201-205: 19 on the first build, 13 at the end. The goal "under 10 on fresh seeds" was not met.
+Fixed, each with a test `tests/transpile/r16_*`: finally code of a `return`/`break`/`continue` ran inside the C++
+`try`, so its own `throw` was caught by the same statement; a comprehension over a `let const` and a ternary
+argument lost the const flag (this was the unknown trigger of round 15); the return type check ran inside the C++
+`try`; nested typed-argument overflow text; `x * 5 // 3` raised on an overflow that `// 3` removes; two failing
+typed arguments were evaluated in C++'s free order.
+Old-backend bugs from the strict agent: a `cached` function returning None now runs once. Strict programs through
+the old backend (`YMM_STRICT_OLD=1`, 382 programs): 69 failed (44 did not compile), now 4 are left (2 real:
+`eval_order` argument binding order and one more; 1 recursion limit; 1 slow timeout). The causes were bugs of
+plain mode too: container and bigint return types were never checked, `a: int | float` dropped the converted
+value, typed strings went to arithmetic helpers, `@s: string` parameters did not compile, `0.0 - x` folded to
+`-0.0`.
+Left: destructor of a half-built object, timing and warning (8 programs, repro
+`tests/transpile_todo/r16_ctor_fail_destructor.ymm`); recursion limit depth (4, by nature); order of two failing
+arguments with BigInt or const (4, not minimised); operand order `Division by zero` / `Modulo by zero` (3, known
+rule); `g202_00299` 0.74 s on the VM, 10.2 s native at -O0 (not understood).
+VM bug found, not fixed: `Chunk::addConstant` treats `0.0` and `-0.0` as one constant, so a folded
+`0.0 * -1.0` prints `0.0`. The one-line fix changes `tests/strict/native/float_basic`, whose expectation was
+written with the bug. Repro `tests/transpile_todo/r16_neg_zero_constant_pool.ymm`.
+Speed items of round 14: none done. Instruction counts moved at most 0.33% (agent).
+Decision D72: next transpiler round (`tp17`): (1) the half-built object destructor, 8 programs, the largest
+group; (2) the two bugs S12 found (`references_and_copies` does not compile, `last_field_ref_block` raises
+TypeError) and `eval_order`; (3) the `g202_00299` slowdown, because a 14 times slowdown may be a general cost of
+exceptions under recursion; (4) the 4 argument-order programs; (5) fresh seeds 301-305 as the measure; (6) speed
+leftovers only after that. The `-0.0` VM fix waits until strict stage S13 is merged, because it must change a
+strict expectation and both agents would touch the same files.
