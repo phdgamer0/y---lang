@@ -1,0 +1,94 @@
+#mode=strict
+define function lst(n: int) -> list[int]: {
+   let out: list[int] = []
+   try: {
+      for i in range(n) do: {
+         out.append(i)
+         if i === 2: { return out }
+      }
+   } finally do: {
+      out.append(99)
+      println("lst fin", length(out))
+   }
+   return [-1]
+}
+define function opt(n: int) -> int | None: {
+   try: {
+      if n > 0: { return n * 2 }
+      return None
+   } finally do: {
+      println("opt fin", n)
+   }
+}
+define function fl(x: float) -> float: {
+   try: {
+      return x / 2
+   } catch ValueError as e do: {
+      return 0.0
+   } finally do: {
+      println("fl fin")
+   }
+}
+define function nothing(n: int) -> None: {
+   for i in range(n) do: {
+      try: {
+         if i === 2: { return }
+         println("n", i)
+      } finally do: {
+         println("n fin", i)
+      }
+   }
+   println("not reached when n > 2")
+}
+define function thrower(n: int) -> int: {
+   try: {
+      if n === 1: { throw ValueError, "in try" }
+      return n
+   } catch ValueError as e do: {
+      println("c", e.message)
+      return -n
+   } finally do: {
+      println("t fin", n)
+   }
+}
+define function nested(n: int) -> str: {
+   let s: str = ""
+   for i in range(n) do: {
+      try: {
+         try: {
+            if i === 1: { continue }
+            if i === 3: { break }
+            s += "a"
+         } finally do: {
+            s += "b"
+         }
+      } finally do: {
+         s += "c"
+      }
+   }
+   return s
+}
+define function lam(n: int) -> int: {
+   let f := define lambda function(x: int) -> int: {
+      try: {
+         return x + 10
+      } finally do: {
+         println("inner lam fin")
+      }
+   }
+   try: {
+      return f(1)
+   } finally do: {
+      println("lam fin")
+   }
+}
+define function main() -> None: {
+   println(lst(5), lst(2))
+   println(opt(3), opt(0))
+   println(fl(5.0))
+   nothing(5)
+   nothing(1)
+   println(thrower(0), thrower(1))
+   println(nested(6))
+   println(lam(4))
+}

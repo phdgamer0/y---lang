@@ -353,6 +353,9 @@ public:
 	}
 	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
+	// try with finally: a return / break / continue inside it sets a flag and jumps to the end of the try, the finally block runs, then the jump goes on
+	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
+	std::vector<FinCtx> fins;
 	int tryDepth = 0;
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
@@ -1811,7 +1814,8 @@ public:
 		case StmtType::MULTI_ASSIGN: multiAssign(static_cast<MultiAssignStmt *>(s), out, d); return;
 		case StmtType::RETURN: {
 			auto *r = static_cast<ReturnStmt *>(s);
-			if (!r->value) { out += I + "return;\n"; return; }
+			if (!r->value) { emitJump('r', I, out, "", s->line, s->col); return; }
+			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
 		Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
 		if (isCellKind(cur->ret)) {
@@ -1824,7 +1828,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
-		else out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
+		else emitJump('r', I, out, convE(r->value, cur->ret, sk, cur->retTy), s->line, s->col);
 		tupSinkExpr = nullptr;
 			return;
 		}
@@ -1867,18 +1871,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::FOR: forStmt(static_cast<ForStmt *>(s), out, d); return;
 		case StmtType::FOR_EACH: forEach(static_cast<ForEachStmt *>(s), out, d); return;
-		case StmtType::BREAK: out += I + "break;\n"; return;
-		case StmtType::CONTINUE: {
-			size_t j = loops.size();
-			while (j > 0 && loops[j - 1].isSwitch) j--;
-			if (j == 0) unsup("continue outside a loop", s->line, s->col);
-			if (j == loops.size()) out += I + "continue;\n";
-			else { // `continue` in a switch continues the enclosing loop: jump to the end of its body
-				if (loops[j - 1].label.empty()) loops[j - 1].label = "cont_" + std::to_string(++uniq);
-				out += I + "goto " + loops[j - 1].label + ";\n";
-			}
-			return;
-		}
+		case StmtType::BREAK: emitJump('b', I, out, "", s->line, s->col); return;
+		case StmtType::CONTINUE: emitJump('c', I, out, "", s->line, s->col); return;
 		case StmtType::SWITCH: switchStmt(static_cast<SwitchStmt *>(s), out, d); return;
 		case StmtType::SKIP: {
 			auto *sk = static_cast<SkipStmt *>(s);
@@ -1919,30 +1913,58 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return r;
 	}
 
+	// a return (kind 'r', value expression rv or "" for none), break ('b') or continue ('c'): through the finally blocks it leaves, innermost first
+	void emitJump(char kind, const std::string &I, std::string &out, const std::string &rv, int line, int col) {
+		size_t t = 0, j = loops.size();
+		if (kind == 'b') t = loops.empty() ? 0 : loops.size() - 1;
+		if (kind == 'c') {
+			while (j > 0 && loops[j - 1].isSwitch) j--;
+			if (j == 0) unsup("continue outside a loop", line, col);
+			t = j - 1;
+		}
+		for (size_t m = fins.size(); m-- > 0;) {
+			FinCtx &f = fins[m];
+			if (kind != 'r' && t >= f.depth) continue; // the target loop is inside this try
+			if (kind == 'r') { f.ret = true; out += I + (rv.empty() ? "" : "_rv" + f.id + " = " + rv + "; ") + "_j" + f.id + " = 1; goto _fin" + f.id + ";\n"; }
+			else if (kind == 'b') { f.brk = true; out += I + "_j" + f.id + " = 2; goto _fin" + f.id + ";\n"; }
+			else { f.cnt = true; out += I + "_j" + f.id + " = 3; goto _fin" + f.id + ";\n"; }
+			return;
+		}
+		if (kind == 'r') out += I + (rv.empty() ? "return;\n" : "return " + rv + ";\n");
+		else if (kind == 'b') out += I + "break;\n";
+		else if (j == loops.size()) out += I + "continue;\n";
+		else { // `continue` in a switch continues the enclosing loop: jump to the end of its body
+			if (loops[j - 1].label.empty()) loops[j - 1].label = "cont_" + std::to_string(++uniq);
+			out += I + "goto " + loops[j - 1].label + ";\n";
+		}
+	}
+
 	void tryStmt(TryStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
 		bool fin = !t->finallyBlock.empty();
-		if (fin) {
-			bool j = hasJump(t->tryBlock) || hasJump(t->elseBlock);
-			for (auto &c : t->catches) j = j || hasJump(c.body);
-			if (j) unsup("return/break/continue inside try with finally", t->line, t->col);
-		}
+		if (fin && hasJump(t->finallyBlock)) unsup("return/break/continue inside a finally block", t->line, t->col);
 		std::string finBody;
 		if (fin) {
 			push();
 			block(t->finallyBlock, finBody, d + 2);
 			pop();
 		}
-		out += I + "{\n";
 		const std::string okv = "_ok" + std::to_string(++uniq); // `else` runs only when the try block finished without an error
-		if (!t->elseBlock.empty()) out += I + "    bool " + okv + " = false;\n";
-		if (fin) out += I + "    try {\n";
-		out += I + "    try {\n";
-		scoped(t->tryBlock, out, d + 2);
-		if (!t->elseBlock.empty()) out += I + "        " + okv + " = true;\n";
-		out += I + "    }";
+		std::string pre, o;
+		if (fin) {
+			FinCtx fc;
+			fc.id = std::to_string(++uniq);
+			fc.depth = loops.size();
+			fins.push_back(fc);
+		}
+		if (!t->elseBlock.empty()) pre += I + "    bool " + okv + " = false;\n";
+		if (fin) o += I + "    try {\n";
+		o += I + "    try {\n";
+		scoped(t->tryBlock, o, d + 2);
+		if (!t->elseBlock.empty()) o += I + "        " + okv + " = true;\n";
+		o += I + "    }";
 		if (!t->catches.empty()) {
-			out += " catch (ys::Error &_e) {\n";
+			o += " catch (ys::Error &_e) {\n";
 			bool first = true;
 			for (auto &c : t->catches) {
 				std::string cond;
@@ -1951,40 +1973,52 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					cond += (cond.empty() ? "" : " || ") + std::string("_e.is(") + quote(n) + ")";
 				}
 				if (cond.empty()) cond = "true";
-				out += I + "        " + (first ? "if" : "else if") + " (" + cond + ") {\n";
+				o += I + "        " + (first ? "if" : "else if") + " (" + cond + ") {\n";
 				first = false;
 				push();
 				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
 					// the bound value is the thrown instance itself
 					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
-					out += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
+					o += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
 				} else if (!c.binding.empty()) {
 					VarInfo v;
 					v.cpp = "v_" + c.binding;
 					v.k = K::X;
 					scopes.back()[c.binding] = v;
 					errVars.insert(c.binding);
-					out += I + "            ys::Error " + v.cpp + " = _e;\n";
+					o += I + "            ys::Error " + v.cpp + " = _e;\n";
 				}
-				block(c.body, out, d + 3);
+				block(c.body, o, d + 3);
 				errVars.erase(c.binding);
 				pop();
-				out += I + "        }\n";
+				o += I + "        }\n";
 			}
-			out += I + "        else throw;\n";
-			out += I + "    }\n";
+			o += I + "        else throw;\n";
+			o += I + "    }\n";
 		} else
-			out += " catch (ys::Error &) { throw; }\n";
+			o += " catch (ys::Error &) { throw; }\n";
 		if (!t->elseBlock.empty()) {
-			out += I + "    if (" + okv + ") {\n";
-			scoped(t->elseBlock, out, d + 2);
-			out += I + "    }\n";
+			o += I + "    if (" + okv + ") {\n";
+			scoped(t->elseBlock, o, d + 2);
+			o += I + "    }\n";
 		}
+		std::string post;
 		if (fin) {
-			out += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
-			out += I + "    {\n" + finBody + I + "    }\n";
+			FinCtx fc = fins.back();
+			fins.pop_back();
+			const std::string &id = fc.id;
+			if (fc.ret || fc.brk || fc.cnt) {
+				pre += I + "    int _j" + id + " = 0;\n";
+				if (fc.ret && cur->ret != K::N) pre += I + "    " + cppK(cur->ret, cur->retTy) + " _rv" + id + "{};\n";
+				o += I + "    _fin" + id + ": ;\n";
+			}
+			o += I + "    } catch (...) {\n" + finBody + I + "        throw;\n" + I + "    }\n";
+			o += I + "    {\n" + finBody + I + "    }\n";
+			if (fc.ret) { post += I + "    if (_j" + id + " == 1) {\n"; emitJump('r', I + "        ", post, cur->ret == K::N ? "" : "std::move(_rv" + id + ")", t->line, t->col); post += I + "    }\n"; }
+			if (fc.brk) { post += I + "    if (_j" + id + " == 2) {\n"; emitJump('b', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
+			if (fc.cnt) { post += I + "    if (_j" + id + " == 3) {\n"; emitJump('c', I + "        ", post, "", t->line, t->col); post += I + "    }\n"; }
 		}
-		out += I + "}\n";
+		out += I + "{\n" + pre + o + post + I + "}\n";
 	}
 	std::set<std::string> errVars;
 	bool isBuiltinErr(const std::string &n) {
@@ -4017,6 +4051,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	FnInfo *savedCur = cur;
 	size_t savedLo = hideLo, savedHi = hideHi;
 	auto savedLoops = loops;
+	auto savedFins = fins;
 	auto savedRef = refNames;
 	auto savedErr = errVars;
 	int savedZero = zeroSign, savedTry = tryDepth;
@@ -4025,6 +4060,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	hideLo = 1;
 	hideHi = scopes.size();
 	loops.clear();
+	fins.clear();
 	errVars.clear();
 	refNames.clear();
 	guard = Guard();
@@ -4083,6 +4119,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	hideLo = savedLo;
 	hideHi = savedHi;
 	loops = savedLoops;
+	fins = savedFins;
 	refNames = savedRef;
 	errVars = savedErr;
 	zeroSign = savedZero;

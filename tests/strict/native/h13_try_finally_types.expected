@@ -1,0 +1,43 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> h13_try_finally_types.Y:26:26
+   |
+26 |    } catch ValueError as e do: {
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+26 ~    } catch ValueError as _e do: {
+
+warning[W0024 unused-parameter]: parameter 'n' is never read
+  --> h13_try_finally_types.Y:71:21
+   |
+71 | define function lam(n: int) -> int: {
+   |                     ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning: h13_try_finally_types.Y (2 warnings)
+lst fin 4
+lst fin 3
+[0, 1, 2, 99] [-1]
+opt fin 3
+opt fin 0
+6 None
+fl fin
+2.5
+n 0
+n fin 0
+n 1
+n fin 1
+n fin 2
+n 0
+n fin 0
+not reached when n > 2
+t fin 0
+c in try
+t fin 1
+0 -1
+abcbcabcbc
+inner lam fin
+lam fin
+11
+Program finished successfully in X seconds with code 0
+rc=0
