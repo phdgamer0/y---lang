@@ -455,12 +455,17 @@ void StrictTc::killNarrow(const std::string &n) {
 
 // ------------------------------------------------------------------ imports and modules
 static std::map<std::string, StrictModuleSource> gModuleSources;
+static std::map<std::string, std::shared_ptr<StrictModule>> gModulesByFile;
 std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, ImportStmt *at) {
 	auto it = modules.find(path);
 	if (it != modules.end())
 		return it->second;
 	std::string dir = file.find('/') == std::string::npos ? "" : file.substr(0, file.rfind('/') + 1);
 	std::string full = path.size() && path[0] == '/' ? path : dir + path;
+	if (auto g = gModulesByFile.find(full); g != gModulesByFile.end()) { // one module object per file: every importer sees the same declarations (the native backend emits it once)
+		modules[path] = g->second;
+		return g->second;
+	}
 	std::ifstream in(full, std::ios::binary);
 	if (!in) {
 		in.open(path, std::ios::binary);
@@ -494,6 +499,7 @@ std::shared_ptr<StrictModule> StrictTc::loadModule(const std::string &path, Impo
 		return modules[path] = nullptr;
 	}
 	modules[path] = mod; // before checking: a module importing itself cycles once
+	gModulesByFile[full] = mod;
 	StrictTc sub;
 	sub.file = full;
 	sub.modules = modules;
@@ -1646,6 +1652,8 @@ void StrictTc::program(const std::vector<Stmt *> &prog) {
 }
 
 std::vector<Diagnostic> strictTypeCheck(const std::vector<Stmt *> &prog, const StrictOptions &opts) {
+	gModuleSources.clear();
+	gModulesByFile.clear();
 	StrictTc ck;
 	ck.file = opts.file;
 	ck.dumping = opts.dump;

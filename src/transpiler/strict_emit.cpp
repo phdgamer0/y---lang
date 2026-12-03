@@ -952,7 +952,6 @@ public:
 			for (size_t i = 0; i < cts.size(); i++) ci->factories[cts[i]] = "new_" + ci->name + "_" + std::to_string(i);
 		}
 		std::string fwd, structs, classDefs;
-		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs);
 		for (auto &m : mods) { // each module's top level becomes a function that runs once, when first imported
 			std::string saved = top;
 			top.clear();
@@ -962,6 +961,7 @@ public:
 			protos += "static void ymod_" + std::to_string(m.id) + "();\n";
 		}
 		for (Stmt *s : program0) topStmt(s);
+		for (CInfo *ci : classOrder) emitClass(*ci, fwd, structs, classDefs); // after the globals are declared: a method reads them
 		for (FuncStmt *f : funcs) emitFunc(fns[f]);
 		for (auto &m : mods) defs += "static void ymod_" + std::to_string(m.id) + "() {\n    static bool _done = false;\n    if (_done) return;\n    _done = true;\n" + m.body + "}\n";
 		std::ostringstream o;
