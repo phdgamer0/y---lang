@@ -651,9 +651,9 @@ def convert(ymm, t, src_dir=None):
     top = {f.name: f for f in funcs if not f.lambda_ and f.cls is None}
     for f in funcs:
         for (s_, e_, kind, name, ty, dflt) in f.params:
-            if name and ty and not re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip()):
+            if name and ty and not re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip()):
                 PT[(f.id, name)] = ty.strip()
-        if f.hasret and f.ret:
+        if f.hasret and f.ret and not re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()):
             RT[f.id] = f.ret.strip()
 
     def sig(g):
@@ -701,7 +701,7 @@ def convert(ymm, t, src_dir=None):
 
     for rnd in range(3):
         for f in funcs:
-            if f.hasret and f.ret and f.ret.strip() != "function":
+            if f.hasret and f.ret and not re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()):
                 continue
             r = ty_of("d%d:ret" % f.id)
             has_value = retn.get(f.id, 0) > 0
@@ -722,7 +722,7 @@ def convert(ymm, t, src_dir=None):
                 RT[f.id] = rs
         for f in funcs:
             for idx, (s_, e_, kind, name, ty, dflt) in enumerate(f.params):
-                bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip())
+                bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip())
                 if name is None or (ty and not bare):
                     continue
                 r = ty_of("d%d:p:%s" % (f.id, name))
@@ -745,13 +745,13 @@ def convert(ymm, t, src_dir=None):
     for f in funcs:
         if not f.hasret and f.id in RT:
             edits.append((f.pc + 1, f.pc + 1, " -> " + RT[f.id]))
-        elif f.hasret and f.ret and f.ret.strip() == "function" and f.id in RT:
-            mo = re.search(r"->\s*function", m[f.pc:f.bo])
+        elif f.hasret and f.ret and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", f.ret.strip()) and f.id in RT:
+            mo = re.search(r"->\s*(list|dict|set|tuple|function)(\(\))?", m[f.pc:f.bo])
             edits.append((f.pc + mo.start() + 2, f.pc + mo.end(), " " + RT[f.id]))
         elif os.environ.get("TS_DEBUG") and not f.hasret:
             print("  unresolved return d%d %s obs=%s" % (f.id, f.name, sorted(obs.get("d%d:ret" % f.id, []))), file=sys.stderr)
         for (s_, e_, kind, name, ty, dflt) in f.params:
-            bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)", ty.strip())
+            bare = bool(ty) and re.fullmatch(r"(list|dict|set|tuple|function)(\(\))?", ty.strip())
             if name is None or (ty and not bare):
                 continue
             if (f.id, name) not in PT:

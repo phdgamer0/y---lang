@@ -51,6 +51,16 @@ class Env:
         inc = os.path.join(self.repo, "include")
         self.flags = ["-w", "-O0", "-std=c++17", "-fPIE", "-DYLANG_NO_HEAVY_INCLUDES",
                       "-I" + os.path.join(inc, "ylang"), "-I" + inc, "-I" + os.path.join(self.repo, "src")]
+        self.flags += os.environ.get("YMM_CHECK_CXXFLAGS", "").split()  # e.g. -DYS_ATOMIC_RC (the strict runtime's atomic reference counts)
+        self.extra_obj = []
+        if "-DYS_ATOMIC_RC" in self.flags:
+            # the library was built without the macro: its ys:: functions take the other pointer type. Build the strict runtime again with the macro
+            # and link it before the library (the executable's definitions win)
+            o = os.path.join(os.path.abspath(scratch), "strict_rt_atomic.o")
+            if not os.path.exists(o):
+                os.makedirs(os.path.dirname(o), exist_ok=True)
+                subprocess.run(["c++"] + [f for f in self.flags if f != "-fPIE"] + ["-O1", "-fPIC", "-c", os.path.join(self.repo, "src", "strict_rt.cpp"), "-o", o], check=True)
+            self.extra_obj = [o]
         hh = hashlib.sha1()
         for f in sorted(os.listdir(os.path.join(inc, "ylang"))):
             if f.endswith(".hpp"):
@@ -237,7 +247,7 @@ def cached(env, key):
 def run_compiler(env, cpp_path, out, timeout):
     """-> (exit status or None on timeout, stderr)."""
     cmd = (["c++"] + env.flags + ["-I" + env.pch_dir, "-include", "pch.hpp", "-pipe", cpp_path, "-o", out,  # -pipe: no assembler temp file on disk
-            "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir, os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
+            "-no-pie", "-rdynamic", "-Wl,-s", "-Wl,-rpath," + env.libdir] + env.extra_obj + [os.path.join(env.libdir, "libylang_core.so"), "-lm", "-ldl", "-lrt"])
     with SLOTS:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=dict(os.environ, TMPDIR=env.tmp), start_new_session=True)
         try:
