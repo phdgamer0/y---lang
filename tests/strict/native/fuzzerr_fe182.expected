@@ -1,0 +1,32 @@
+warning[W0014 unreachable-catch]: 'catch Er0' can never run
+  --> fuzzerr_fe182.Y:75:107
+   |
+75 |    try: { println(risky(91), risky(0)) } catch ValueError as e then do: { println("h", e.message) } catch Er0 as e then do: { println("x", e.extra0, e.notes0, e.message) } catch Error as e do: { println("h", e.message) }
+   |                                                                                                           ^^^
+   = help: an earlier 'catch ValueError' already takes every Er0; move this catch above it
+
+warning: fuzzerr_fe182.Y (1 warning)
+[Er1: l1/Er1, Er1: l2/Er1] 2
+LOW ["LOW", "MID", "HIGH"] [0, 5, 6] true 3 0
+h Tone has no member with value 3
+5
+h -3050000 true true
+1.5 false false
+false false false
+9
+["", "xy"] a 2 None None -2
+-5 false false
+h -3050000 true true
+Er1: obj/Er1 true true obj/Er1 -3050000 0 0
+h comma
+error[Er1]: m1/Er1
+  --> fuzzerr_fe182.Y:43:18  in risky()
+   |
+43 |    if n === 1: { throw Er1("m1") }
+   |                  ^^^^^
+   = note: Er1 (code -3050000) inherits Er0 -> ValueError -> RuntimeError -> Error
+   = called from:
+       main() at fuzzerr_fe182.Y:76:12
+
+Program crashed: error code -3050000, process exit status 1
+rc=1

@@ -1,0 +1,62 @@
+#mode=strict
+define class Er0: inherits KeyError: {
+   #public:
+      define function __construct__(m: str, c: int = 9) -> object: { super().__construct__(m + "!", c) }
+      define function who() -> str: { return "Er0:" + self.message }
+      define function __display__() -> str: { return "[Er0]" }
+   #protected:
+   #private:
+}
+define class Er1: inherits Er0: {
+   #public:
+      define function __construct__(m: str) -> object: { super().__construct__(m + "/Er1") }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 1: { throw Er1("m1") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   try: { println(risky(4), risky(5)) } catch ValueError as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Er1 as e then do: { println("h", e.message, e.code) } catch Error as e do: { println("h", e.message, e.code) }
+   try: { let q := Er0("qq") q.message = "edited" println(q.message, q.code, q.line) throw q } catch Error as e do: { println("h", e.message, e.code) }
+   try: {
+      println(risky(0))
+   } catch Er1 as e then do: {
+      println("caught", e.message, e.code)
+   } catch Error as e2 do: { println("outer", e2.message) }
+   try: {
+      println(risky(4))
+   } catch Er0 as e then do: {
+      println("caught", e.message, e.code)
+   } catch Error as e2 do: { println("outer", e2.message) }
+   let el0: list[Er0] = [Er0("l1"), Er0("l2")]
+   println(el0, length(el0))
+   let c1 := Cell("a")
+   c1.add("héllo")
+   c1.add("héllo")
+   println(c1.items, c1.tag, c1.n, c1.opt, c1.find(0), c1.find(-1))
+   c1.opt = 7
+   println(c1.opt, c1.opt === (-5), c1.opt is None)
+   try: { println(risky(2)) } catch Er0 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message) }
+   try: { println(risky(1)) } catch Er1 as e then do: { println("h", e.message, e.code) } catch Error as e do: { println("h", e.message) }
+   println(risky(1))
+}

@@ -1,0 +1,57 @@
+#mode=strict
+define class P1: inherits Error: {
+   #public:
+   #protected:
+   #private:
+}
+define class P2: inherits ValueError: {
+   #public:
+   #protected:
+   #private:
+}
+define class P3: inherits Error: {
+   #public:
+      let self.extra: int = 4
+      define function __construct__(a: int) -> object: { self.extra = a }
+   #protected:
+   #private:
+}
+define class P4: inherits Error: {
+   #public:
+      define function __construct__(a: str) -> object: { super().__construct__(a) }
+      define function __display__() -> str: { return "disp" }
+      define function hello() -> str: { return "hi " + self.message }
+   #protected:
+   #private:
+}
+define class P5: inherits Error: {
+   #public:
+      define function __construct__(a: str) -> object: { self.message = a + "!"  self.code = 3 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := P1()
+   println(a.message === "", a.code, a.line, a.col)
+   let b := P1("m")
+   println(b.message, b.code, b.line, b.col)
+   let c := P2("v")
+   println(c.message, c.code)
+   try: { throw c } catch ValueError as e do: { println("caught VE", e.message, e.line, e.col) }
+   let d := P4("zz")
+   println(d, d.hello())
+   try: { throw d } catch Error as e do: { println(e.message) }
+   let g := P5("q")
+   println(g.message, g.code)
+   try: { throw g } catch P5 as e do: { e.message = "changed"  println(e.message) }
+   try: { throw P1("a") } catch P1 as e do: { println(e.line, e.col) }
+   try: { throw g } catch Error as e do: { println(e.message, e.code, e.line, e.col) }
+   println(g.message)
+   try: { throw P3(9) } catch P3 as e do: { println(e.extra, e.message === "", e.code) }
+   let l: list[P1] = [P1("x"), P1("y")]
+   println(l)
+   try: { throw P1("same") } catch P1 as e do: { println(e === P1("same"), e == P1("w")) }
+   println(P1("k") === P1("k"))
+   let ee := $P1("k")
+   println(ee.message)
+}

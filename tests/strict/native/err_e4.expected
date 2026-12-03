@@ -1,0 +1,34 @@
+ok 0
+[left] one (40)
+R:two
+other three
+R:four
+finally [1, 2, 4, 5]
+in catch [left] one (40)
+finally [1, 3, 5]
+in catch R:two
+finally [1, 3, 5]
+4 3 3
+finally [1, 5]
+escaped three
+1
+2
+3
+limit 3 passed at 4 true left
+[left] a (40) LeftErr: a
+R:b RightErr: b
+rethrow
+outer one 35 18
+[left] loud (5) false true
+left
+error[LeftErr]: limit 0 passed at 5
+  --> err_e4.Y:28:31  in bump()
+   |
+28 |          if self.n > limit: { throw LeftErr(f"limit {limit} passed at {self.n}") }
+   |                               ^^^^^
+   = note: LeftErr (code 40) inherits BaseErr -> Error
+   = called from:
+       main() at err_e4.Y:85:5
+
+Program crashed: error code 40, process exit status 1
+rc=1

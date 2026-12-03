@@ -1,0 +1,14 @@
+#mode=strict
+define function main() -> None: {
+   let lo := 3
+   println(list(0..5), list(5..0), list(0..10..3), list(10..0..-3), list(1...4), list(3..3), list(3...3), list(5...0..-2), list(lo..lo + 4))
+   println(length(list(1...1000000)), list(0..1000000)[999999])
+   try: { println(list(0..10..lo - 3)) } catch Error as e do: { println(e.message) }
+   try: { println(length(list(0..10000000000))) } catch Error as e do: { println(e.message) }
+   try: { println(length(list(0..2 ** 54))) } catch Error as e do: { println(e.message) }
+   try: { println(length(list(0..1000001))) } catch Error as e do: { println(e.message) }
+   try: { println(length(list(0..2000000..2))) } catch Error as e do: { println(length(list(0..2000002..2))) }
+   let total := 0
+   for v in list(0..100) do: { total += v }
+   println(total)
+}

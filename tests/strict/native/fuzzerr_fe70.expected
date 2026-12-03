@@ -1,0 +1,25 @@
+edited -3090000 0
+h edited -3090000
+MID ["LOW", "MID", "HIGH"] [0, 5, 6] true 3 0
+h -3090000 true true
+5
+3
+None - - xy
+["A b", ""]  2 None None -2
+-9 false false
+h -3090000 true true
+ ! - !
+0 ?
+edited -3090000 0
+h edited
+None - - it
+-3
+h -3090000 true true
+None - - A b
+-3
+6
+HIGH ["LOW", "MID", "HIGH"] [0, 5, 6] false 3 6
+h -3090000 true true
+h Tone has no member named 'NO'
+Program finished successfully in X seconds with code 0
+rc=0

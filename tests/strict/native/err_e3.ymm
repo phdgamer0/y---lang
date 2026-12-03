@@ -1,0 +1,27 @@
+#mode=strict
+define class A1: inherits Error: {
+   #public:
+      define function __construct__(a: str, b: int = 5) -> object: { super().__construct__(a + "?", b) }
+   #protected:
+   #private:
+}
+define class A2: inherits A1: {
+   #public:
+   #protected:
+   #private:
+}
+define class A3: inherits ValueError: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { throw A1, "viaComma" } catch A1 as e do: { println(e.message, e.code, e.line, e.col) }
+   try: { throw A2, "viaComma2" } catch A1 as e do: { println(e.message, e.code) }
+   let z := A3("m", 4)
+   println(z.message, z.code)
+   let y := A2("yy", 8)
+   println(y.message, y.code)
+   try: { throw y } catch ValueError as e then do: { println("no") } catch Error as e do: { println("ok") }
+   throw A3, "final"
+}

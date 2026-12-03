@@ -1,0 +1,69 @@
+#mode=strict
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let BAD = "bad"
+   #protected:
+   #private:
+}
+define class Bad: inherits Error: {
+   #public:
+      let self.ratio: float = 0.5
+      let self.flags: list[bool] = [true, false]
+      let self.hist: list[float] = []
+      define function __construct__(r: float) -> object: {
+         super().__construct__(f"ratio {r}", 3)
+         self.ratio = r
+         self.hist.append(r)
+      }
+      define function __display__() -> str: { return f"Bad<{self.ratio}>" }
+   #protected:
+   #private:
+}
+define class Gate: {
+   #public:
+      let self.limit: int = 0
+      define function __construct__(n: int) -> object: {
+         if n < 0: { throw Bad(n * 1.5) }
+         self.limit = n
+      }
+      define function check(v: int) -> Status | None: {
+         if v > self.limit: { throw Bad(v / 2) }
+         if v === 0: { return None }
+         return Status.OK if v % 2 === 0 else Status.BAD
+      }
+   #protected:
+   #private:
+}
+define function walk(g: Gate, depth: int) -> int: {
+   if depth === 0: { g.check(100) return 0 }
+   try: {
+      return walk(g, depth - 1) + 1
+   } catch Bad as b do: {
+      if depth > 2: { throw b }
+      return -depth
+   }
+}
+define function main() -> None: {
+   let total := 0
+   for i in 0..6 do: {
+      try: {
+         let g := Gate(i - 1)
+         let s: Status | None = g.check(i)
+         println(i, s, s === Status.OK, s is None)
+         if i === 4: { continue }
+         if i === 5: { break }
+         total += i
+      } catch Bad as b do: {
+         println("bad", b, b.ratio, b.flags, b.hist, b.message, b.code)
+         continue
+      }
+      println("end of body", i)
+   }
+   println(total)
+   let g2 := Gate(3)
+   println(walk(g2, 2))
+   try: { println(walk(g2, 5)) } catch Error as e do: { println(e, e.message) }
+   let st: Status | None = g2.check(2)
+   println(st, st === "ok", st === Status.BAD)
+}

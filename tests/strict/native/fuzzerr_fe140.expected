@@ -1,0 +1,25 @@
+Er0: <obj> true true <obj> -3050000 0 0
+6
+a a! - a!
+1 a?
+inner <m1/Er1>
+outer <m1/Er1> true
+["héllo", "héllo"] xy 2 None None -2
+2 true false
+inner <m1/Er1>
+outer <m1/Er1> true
+["", "a"] A b 2 None 2 -2
+-5 false false
+[Er1: <l1/Er1>, Er1: <l2/Er1>] 2
+Er0: <obj> true true <obj> -3050000 0 0
+error[Er1]: <m1/Er1>
+  --> fuzzerr_fe140.Y:31:18  in risky()
+   |
+31 |    if n === 1: { throw Er1("m1") }
+   |                  ^^^^^
+   = note: Er1 (code -3050000) inherits Er0 -> ValueError -> RuntimeError -> Error
+   = called from:
+       main() at fuzzerr_fe140.Y:67:12
+
+Program crashed: error code -3050000, process exit status 1
+rc=1

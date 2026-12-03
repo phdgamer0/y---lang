@@ -1,0 +1,102 @@
+#mode=strict
+~ Strict port of example programs/bank_account_simulation.ymm: same output.
+
+define class InsufficientFunds: inherits Error: {
+   #public:
+      define function __construct__(needed: int) -> object: {
+         super().__construct__(f"short by {needed} cents", 2001)
+         let self.needed: int = needed
+      }
+   #protected:
+   #private:
+}
+
+define class AccountClosed: inherits Error: {
+   #public:
+   #protected:
+   #private:
+}
+
+define function money(cents: int) -> str: {
+   return f"${cents // 100}.{(cents % 100):02}"
+}
+
+define class Account: {
+   #public:
+      define function __construct__(owner: str, cents: int = 0) -> object: {
+         let self.owner: str = owner
+         let self.log: list[str] = []
+         let self.closed: bool = false
+         let private self.cents: int = cents
+      }
+      define function balance() -> int: { return self.cents }
+      define function deposit(amount: int) -> None: {
+         self.check_open()
+         self.cents += amount
+         self.log.append(f"deposit {money(amount)}")
+      }
+      define function withdraw(amount: int) -> None: {
+         self.check_open()
+         if amount > self.available(): { throw InsufficientFunds(amount - self.available()) }
+         self.cents -= amount
+         self.log.append(f"withdraw {money(amount)}")
+      }
+      define function available() -> int: { return self.cents }
+      define function close() -> None: { self.closed = true }
+   #protected:
+      define function check_open() -> None: {
+         if self.closed: { throw AccountClosed, f"{self.owner}'s account is closed" }
+      }
+   #private:
+}
+
+define class Savings: inherits Account: {
+   #public:
+      define function add_interest(percent: int) -> int: {
+         let interest := self.balance() * percent // 100
+         self.deposit(interest)
+         return interest
+      }
+   #protected:
+   #private:
+}
+
+define class Checking: inherits Account: {
+   #public:
+      define function available() -> int: { return self.balance() + 500 }
+   #protected:
+   #private:
+}
+
+define function transfer(source: Account, target: Account, amount: int) -> None: {
+   source.withdraw(amount)
+   try: {
+      target.deposit(amount)
+   } catch AccountClosed as e do: {
+      source.deposit(amount)
+      throw e
+   }
+}
+
+define function main() -> None: {
+   let alice := Checking("alice", 10000)
+   let bob := Savings("bob", 50000)
+
+   transfer(alice, bob, 2550)
+   println(money(alice.balance()), money(bob.balance()))
+
+   println("bob earns", money(bob.add_interest(3)))
+
+   alice.withdraw(7450)
+   alice.withdraw(400)
+   println("alice overdrawn:", money(alice.balance()))
+   try: { alice.withdraw(200) } catch InsufficientFunds as e do: { println("refused:", e.message, "| code", e.code) }
+
+   bob.close()
+   let before := alice.balance()
+   try: { transfer(alice, bob, 100) } catch AccountClosed as e do: { println("transfer failed:", e.message) }
+   println("alice unchanged by the failed transfer:", alice.balance() === before)
+
+   println("alice log:", alice.log)
+   println("bob log:", bob.log)
+}

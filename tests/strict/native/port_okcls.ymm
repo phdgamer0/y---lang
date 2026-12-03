@@ -1,0 +1,54 @@
+#mode=strict
+~ typed fields, constructors (`-> object`), inheritance, methods with typed signatures
+define class Animal: {
+   #public:
+      let self.name: str = ""
+      let self.legs := 4
+      define function __construct__(name: str) -> object: {
+         self.name = name
+      }
+      define function speak() -> str: {
+         return self.name + " makes a sound"
+      }
+      define function limbs() -> int: {
+         return self.legs
+      }
+   #private:
+      let self.secret: int = 7
+      define function hidden() -> int: {
+         return self.secret
+      }
+   #protected:
+}
+
+define class Dog: inherits Animal: {
+   #public:
+      let self.tricks: list[str] = []
+      define function __construct__(name: str) -> object: {
+         super().__construct__(name)
+         let self.age: int = 1
+      }
+      define function speak() -> str: {
+         return self.name + " barks"
+      }
+      define function learn(trick: str) -> None: {
+         self.tricks.append(trick)
+         self.age += 1
+      }
+   #private:
+   #protected:
+}
+
+define function main() -> None: {
+   let a := Animal("cat")
+   let d := Dog("rex")
+   d.learn("sit")
+   println(a.speak(), "/", d.speak())
+   println(a.limbs(), d.tricks, d.age)
+   a.name = "tom"
+   println(a.name)
+   let zoo: list[Animal] = [a, d]
+   for z in zoo do: {
+      println(z.speak())
+   }
+}

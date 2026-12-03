@@ -1,0 +1,57 @@
+#mode=strict
+define class AppError: inherits Error: {
+   #public:
+      let self.where: str = "?"
+      define function __construct__(msg: str, where: str) -> object: {
+         super().__construct__(msg, 77)
+         self.where = where
+      }
+   #protected:
+   #private:
+}
+define class Retry: inherits AppError: {
+   #public:
+      let self.attempts: int = 0
+      define function __construct__(n: int) -> object: {
+         super().__construct__(f"retry after {n}", "net")
+         self.attempts = n
+      }
+   #protected:
+   #private:
+}
+define class Job: {
+   #public:
+      let self.log: list[str] = []
+      let self.tries: int = 0
+      define function run(limit: int) -> int: {
+         self.tries += 1
+         self.log.append(f"try {self.tries}")
+         if self.tries < limit: { throw Retry(self.tries) }
+         return self.tries * 10
+      }
+      define function guarded(limit: int) -> str: {
+         try: {
+            return f"done {self.run(limit)}"
+         } catch Retry as r then do: {
+            self.log.append("retry caught " + string(r.attempts))
+            return self.guarded(limit)
+         } catch Error as other do: {
+            return "other"
+         }
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let j := Job()
+   try: { println(j.run(3)) } catch AppError as e do: { println(e.where, e.code, e.message) }
+   try: { println(j.run(3)) } catch Retry as e do: { println(e.attempts, e.where) }
+   println(j.run(3), j.log)
+   let k := Job()
+   println(k.guarded(2))
+   println(k.log)
+   let w := Job()
+   w.tries = 0
+   w.run(5)
+   println("unreachable")
+}

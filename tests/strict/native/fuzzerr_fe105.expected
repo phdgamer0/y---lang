@@ -1,0 +1,17 @@
+9
+outer <comma> true
+[Er0] true true <obj> -3000000 0 0
+1 0
+None true false true v=None false
+edited -3000000 0
+h edited -3000000
+h -3000000 true true
+edited -3000000 0
+h -3000000 true true
+caught <m1/Er1> -3000000
+h -3000000 true true
+h <m2/Er2/Er1>
+h <m1/Er1> -3000000
+12
+Program finished successfully in X seconds with code 0
+rc=0

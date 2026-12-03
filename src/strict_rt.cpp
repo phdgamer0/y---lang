@@ -27,6 +27,8 @@ static Error wrap(const LangError &e) {
 }
 static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
 bool Error::is(const char *type) const {
+	for (const auto &n : le(*this).lineage)
+		if (n == type) return true;
 	std::string t = le(*this).type;
 	while (!t.empty()) {
 		if (t == type) return true;
@@ -36,15 +38,36 @@ bool Error::is(const char *type) const {
 	}
 	return false;
 }
-std::string Error::message() const { return le(*this).message; }
+std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
-long long Error::code() const { return le(*this).code; }
-int Error::line() const { return le(*this).line; }
-int Error::col() const { return le(*this).col; }
+std::string Error::str() const { return obj ? obj->ys_str() : le(*this).type + ": " + le(*this).message; }
+long long Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
+int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
+int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }
+long long err_code(const char *type) {
+	const ErrorTypeInfo *i = findErrorType(type);
+	return i ? i->code : -1000000;
+}
+// the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
+[[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col) {
+	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
+	if (o->f_line <= 0) o->f_line = line;
+	if (o->f_col <= 0) o->f_col = col;
+	std::vector<std::string> lin = o->ys_lineage();
+	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	e.lineage = lin;
+	Error r;
+	r.p = std::make_shared<LangError>(e);
+	r.obj = o;
+	throw r;
+}
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
 	throw wrap(makeError(type, msg, line, col));
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
+[[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
+[[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.");
 }
@@ -64,6 +87,10 @@ int Error::col() const { return le(*this).col; }
 	case S_PARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int(), got bigint()", line, col);
 	case S_RETURN: raise("TypeError", "Return type mismatch in '" + n + "': expected int(), got bigint()", line, col);
 	case S_FIELD: raise("TypeError", "Cannot change type of locked field '" + n + "': it holds int(), got bigint()", line, col);
+	case S_OTYPED:
+	case S_OPARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int()|None(), got bigint()", line, col);
+	case S_ORETURN: raise("TypeError", "Type mismatch for the return value of '" + n + "': expected int()|None(), got bigint()", line, col);
+	case S_OFIELD: raise("TypeError", "Type mismatch for field '" + n + "': expected int()|None(), got bigint()", line, col);
 	case S_ELEM: raise("TypeError", "Cannot put bigint() into list()[int()]", line, col);
 	case S_INDEX: raise("IndexError", "List index out of range", line, col);
 	default: raise("ValueError", "range bound is too large (limit 2**53)", line, col);
@@ -367,6 +394,23 @@ void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
+}
+
+// list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
+	const i64 lim = (i64)1 << 53;
+	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (s.v == 0) raise("ValueError", "range step must not be zero", line, col);
+	double st = (double)s.v, start = (double)a.v, end = (double)b.v;
+	std::vector<i64> r;
+	if ((st > 0 && start > end) || (st < 0 && start < end)) return r;
+	if (std::abs(end - start) / std::abs(st) > 1000000) raise("MemoryError", "MemoryError: Range too large to convert to list", line, col);
+	for (double cur = start;; cur += st) {
+		bool cond = st > 0 ? (inclusive ? cur <= end : cur < end) : (inclusive ? cur >= end : cur > end);
+		if (!cond) break;
+		r.push_back((i64)cur);
+	}
+	return r;
 }
 
 // ------------------------------------------------------------------------------------------------ boxed values

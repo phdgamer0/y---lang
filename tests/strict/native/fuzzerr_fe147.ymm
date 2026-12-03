@@ -1,0 +1,60 @@
+#mode=strict
+define class Er0: inherits KeyError: {
+   #public:
+      define function __construct__(m: str, c: int = 9) -> object: { super().__construct__(m + "!", c) }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define class Tone: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   let f0: float | None = 2
+   println(f0, f0 === 2.0, f0 === None)
+   let bf0: bool | None = true
+   println(bf0, bf0 === true, bf0 is None)
+   try: { println(risky(4), risky(0)) } catch ValueError as e then do: { println("h", e.message) } catch Er0 as e then do: { println("h", e.message) } catch Error as e do: { println("h", e.message, e.code) }
+   let s1: str | None = "it"
+   println(s1, lab(s1), lab(None), lab(s1, "xy"))
+   if s1 is not None: { println(length(s1), s1 + "?") }
+   try: {
+      try: { println(risky(1)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   println(Tone.name(Tone.MID), Tone.names(), Tone.values(), Tone.has(1), Tone.count(), Tone.value("LOW"))
+   try: { println(Tone.name(0)) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   try: { println(Tone.value("NO")) } catch Error as e do: { println("h", e.message) }
+   try: {
+      try: { println(risky(1)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   let s2: str | None = None
+   println(s2, lab(s2), lab(None), lab(s2, "héllo"))
+   if s2 is not None: { println(length(s2), s2 + "?") }
+   let er3 := Er0("obj")
+   try: { println(er3, er3 === Er0("obj"), er3 is Er0, er3.message, er3.code, er3.line, er3.col) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+}

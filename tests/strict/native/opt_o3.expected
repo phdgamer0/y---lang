@@ -1,0 +1,31 @@
+warning[W0024 unused-parameter]: parameter 'n' is never read
+  --> opt_o3.Y:10:21
+   |
+10 | define function par(n: int | None) -> int: { return 1 }
+   |                     ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0001 unused-variable]: 'x' is never read
+  --> opt_o3.Y:14:8
+   |
+14 |    let x: int | None = 1
+   |        ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+
+warning[W0001 unused-variable]: 'y' is never read
+  --> opt_o3.Y:16:15
+   |
+16 |    try: { let y: int | None = b2 * k } catch Error as e do: { println("let:", e.message) }
+   |               ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_y`
+16 ~    try: { let _y: int | None = b2 * k } catch Error as e do: { println("let:", e.message) }
+
+warning: opt_o3.Y (3 warnings)
+assign: Type mismatch for 'x': expected int()|None(), got bigint()
+let: Type mismatch for 'y': expected int()|None(), got bigint()
+ret: Type mismatch for the return value of 'ret': expected int()|None(), got bigint()
+param: Type mismatch for 'n': expected int()|None(), got bigint()
+field: Type mismatch for field 'v': expected int()|None(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0

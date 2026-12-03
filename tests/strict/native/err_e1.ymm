@@ -1,0 +1,41 @@
+#mode=strict
+define class AppError: inherits Error: {
+   #public:
+      define function __construct__(msg: str, code: int = 7) -> object: { super().__construct__(msg, code) }
+   #protected:
+   #private:
+}
+define class Low: inherits AppError: {
+   #public:
+      let self.needed: int = 0
+      define function __construct__(n: int) -> object: { super().__construct__(f"need {n}", 11)  self.needed = n }
+   #protected:
+   #private:
+}
+define class Plain: inherits Error: {
+   #public:
+   #protected:
+   #private:
+}
+define function f(n: int) -> int: {
+   if n === 0: { throw Low(5) }
+   if n === 1: { throw AppError("one") }
+   if n === 2: { throw Plain("plain msg") }
+   if n === 3: { throw Plain, "comma form" }
+   return n
+}
+define function main() -> None: {
+   for i in [0, 1, 2, 3, 4] do: {
+      try: { println(f(i)) }
+      catch Low as e then do: { println("low", e.needed, e.code, e.message) }
+      catch AppError as e then do: { println("app", e.code, e.message) }
+      catch Error as e do: { println("err", e.code, e.message) }
+   }
+   let x := Low(3)
+   println(x)
+   println(x.message, x.code, typeof(x))
+   try: { f(0) } catch Low as e do: { println(e) println(string(e))  println(e is Low, e is AppError, e is Plain, typeof(e))  }
+   try: { try: { f(1) } catch AppError as e do: { println("inner") throw e } } catch Error as q do: { println("outer", q.message) }
+   try: { f(1) } catch Plain, AppError as e do: { println("multi", e.message) } finally do: { println("fin") }
+   f(0)
+}

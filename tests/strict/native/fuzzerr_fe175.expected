@@ -1,0 +1,14 @@
+inner m2
+outer m2 true
+inner m0
+outer m0 true
+outer plainvalue
+1 0
+None true false true v=None false
+h m2
+12
+h plainvalue
+Er1: obj true true obj -3000000 0 0
+h plainvalue -3050000
+Program finished successfully in X seconds with code 0
+rc=0

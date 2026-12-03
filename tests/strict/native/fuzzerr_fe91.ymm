@@ -1,0 +1,64 @@
+#mode=strict
+define class Er0: inherits Error: {
+   #public:
+      let self.extra0: int = 3
+      let self.notes0: list[str] = []
+      define function __construct__(m: str) -> object: { super().__construct__(m)  self.extra0 += length(m) }
+      define function who() -> str: { return "Er0:" + self.message }
+      define function __display__() -> str: { return "[Er0]" }
+   #protected:
+   #private:
+}
+define class Er1: inherits Er0: {
+   #public:
+      let self.extra1: int = 3
+      let self.notes1: list[str] = []
+      define function __construct__(m: str) -> object: { super().__construct__(m + "/Er1") }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 1: { throw Er1("m1") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   let er0 := Er1("obj")
+   try: { println(er0, er0 === Er1("obj"), er0 is Er1, er0.message, er0.code, er0.line, er0.col) } catch Error as e do: { println("h", e.message, e.code) }
+   try: {
+      try: { println(risky(3)) } catch Er0 as e do: { println("inner", e.message) throw e }
+   } catch Error as e2 do: { println("outer", e2.message, e2.line > 0) }
+   try: { println(risky(3), risky(0)) } catch ValueError as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Er1 as e then do: { println("x", e.extra1, e.notes1, e.message) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   try: { println(risky(2)) } catch Er0 as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   let s1: str | None = None
+   println(s1, lab(s1), lab(None), lab(s1, ""))
+   if s1 is not None: { println(length(s1), s1 + "?") }
+   try: { println(risky(91)) } catch ValueError as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   let s2: str | None = "xy"
+   println(s2, lab(s2), lab(None), lab(s2, ""))
+   if s2 is not None: { println(length(s2), s2 + "?") }
+   try: { println(risky(1)) } catch Error as e do: { println("h", e.message, e.code) }
+   let o3: int | None = maybe(100)
+   if o3 is not None: { println(o3 + 1, o3 * 2) } else: { println("none", o3) }
+   o3 = None
+   println(o3, o3 === None, o3 !== None, o3 is None, f"v={o3}", bool(o3))
+   try: { println(risky(91)) } catch Er0 as e then do: { println("x", e.extra0, e.notes0, e.message) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   try: { println(risky(1)) } catch Er0 as e then do: { println("h", e.message, e.code) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+}

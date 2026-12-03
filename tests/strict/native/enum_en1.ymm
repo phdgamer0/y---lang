@@ -1,0 +1,37 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+   #protected:
+   #private:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+   #protected:
+   #private:
+}
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let FAILED = "failed"
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c: Color = Color.GREEN
+   println(Color.name(c), Color.name(Color.BLUE), Color.names(), Color.values(), Color.has(10), Color.has(5), Color.count())
+   println(Warm.names(), Warm.values(), Warm.count(), Warm.name(Warm.ORANGE), Warm.has(11))
+   println(Status.names(), Status.values(), Status.has("ok"), Status.has("zzz"), Status.name(Status.OK), Status.count())
+   let g: Color = Color.value("GREEN")
+   println(g, Color.value("BLUE"))
+   try: { println(Color.name(7)) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(Color.value("NOPE")) } catch Error as e do: { println(e.message, e.line, e.col) }
+   try: { println(Status.value("nope")) } catch Error as e do: { println(e.message, e.line, e.col) }
+   let n: int = Color.count()
+   println(n + 1, typeof(Color.names()), typeof(Color.has(1)))
+   for m in Color.values() do: { println(m, Color.name(m)) }
+   for nm in Color.names() do: { println(nm, Color.value(nm)) }
+}

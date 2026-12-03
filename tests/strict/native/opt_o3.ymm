@@ -1,0 +1,21 @@
+#mode=strict
+define class H: {
+   #public:
+      let self.v: int | None = None
+      define function __construct__() -> object: { self.v = 1 }
+   #protected:
+   #private:
+}
+define function ret(n: int) -> int | None: { return n * 4611686018427387904 }
+define function par(n: int | None) -> int: { return 1 }
+define function main() -> None: {
+   let b2: int = 4611686018427387904
+   let k: int = 4
+   let x: int | None = 1
+   try: { x = b2 * k } catch Error as e do: { println("assign:", e.message) }
+   try: { let y: int | None = b2 * k } catch Error as e do: { println("let:", e.message) }
+   try: { println(ret(k)) } catch Error as e do: { println("ret:", e.message) }
+   try: { println(par(b2 * k)) } catch Error as e do: { println("param:", e.message) }
+   let h := H()
+   try: { h.v = b2 * k } catch Error as e do: { println("field:", e.message) }
+}

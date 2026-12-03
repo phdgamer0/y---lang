@@ -1,0 +1,25 @@
+outer plainvalue true
+Er0: obj! true true obj! 9 0 0
+inner m0!
+outer m0! true
+1073741825 2147483648
+-1 false true false v=-1 true
+3
+it it! - it!
+2 it?
+[Er0: l1!, Er0: l2!] 2
+12
+Er0: obj! true true obj! 9 0 0
+h comma!
+Er0: obj! true true obj! 9 0 0
+none None
+-3 false true false v=-3 true
+edited 9 0
+h edited
+["xy", "A b"] A b 2 None 2 -2
+-5 false false
+edited 9 0
+h 9 true true
+3
+Program finished successfully in X seconds with code 0
+rc=0

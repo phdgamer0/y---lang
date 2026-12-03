@@ -1,0 +1,19 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.value: int = 0
+      define function __construct__(v: int) -> object: { self.value = v }
+      define function get(k: int) -> int: { return self.value + k }
+   #protected:
+   #private:
+}
+define function clear(@n: Node | None) -> None: { n = None }
+define function side() -> int: { println("side") return 1 }
+define function main() -> None: {
+   let a := Node(1)
+   let x: Node | None = a
+   if x is not None: {
+      clear(@x)
+      x.value = side()
+   }
+}

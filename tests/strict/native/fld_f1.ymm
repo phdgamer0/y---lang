@@ -1,0 +1,56 @@
+#mode=strict
+define class Bag: {
+   #public:
+      let self.names: list[str] = []
+      let self.grid: list[list[int]] = [[1, 2], [3]]
+      define function __construct__(owner: str) -> object: {
+         let self.owner: str = owner
+         let self.tags: list[str] = ["x", "y"]
+         let self.count: int = 0
+      }
+      define function add(n: str) -> None: {
+         self.names.append(n)
+         self.count += 1
+      }
+      define function first() -> str: { return self.names[0] + "" }
+      define function total() -> int: {
+         let t := 0
+         for row in self.grid do: { for v in row do: { t += v } }
+         return t
+      }
+   #protected:
+   #private:
+}
+define class Sub: inherits Bag: {
+   #public:
+      define function __construct__(owner: str) -> object: {
+         super().__construct__(owner)
+         let self.extra: list[str] = []
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Bag("ann")
+   b.add("one")
+   b.add("two")
+   println(b.names, b.tags, b.grid, b.count, b.owner, b.first(), b.total())
+   b.names[1] = "TWO"
+   b.grid[0].append(9)
+   b.names.append("three")
+   println(b.names, length(b.names), b.grid, b.total())
+   let c := $b
+   c.add("four")
+   c.grid[1][0] = 100
+   println(b.names, c.names, b.grid, c.grid)
+   println(b === c, b === $b)
+   let s := Sub("zed")
+   s.add("q")
+   s.extra.append("e1")
+   println(s.names, s.extra, s.owner, s.count)
+   for n in s.names do: { println(n.upper()) }
+   let ln := b.names
+   ln.append("local")
+   println(b.names, ln)
+   println(b.names[5])
+}

@@ -1,0 +1,11 @@
+side
+error[E0015 AttributeError]: None() has no method 'get'
+  --> none_nn3.Y:17:17  in main()
+   |
+17 |       println(x.get(side()))
+   |                 ^^^
+   = note: AttributeError (code -3020000): an object has no such field or method
+   = help: 'get' is a list method; this value is a None()
+
+Program crashed: error code -3020000, process exit status 1
+rc=1

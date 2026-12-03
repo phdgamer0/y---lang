@@ -1,0 +1,24 @@
+#mode=strict
+~ a custom error class thrown and caught in a loop (200k throws)
+define class Odd: inherits Error: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: {
+         super().__construct__("odd", n)
+         self.n = n
+      }
+   #protected:
+   #private:
+}
+define function check(n: int) -> int: {
+   if n % 2 === 1: { throw Odd(n) }
+   return n
+}
+define function main() -> None: {
+   let sum := 0
+   let caught := 0
+   for i in 0..400000 do: {
+      try: { sum += check(i) } catch Odd as e do: { caught += e.n }
+   }
+   println(sum, caught)
+}

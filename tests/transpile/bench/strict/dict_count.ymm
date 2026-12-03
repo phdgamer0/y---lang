@@ -1,0 +1,10 @@
+#mode=strict
+~ counting into a dict: NOT native in stage S6 (dicts fall back to the old backend); kept for the VM / old-backend / hand-written numbers
+define function main() -> None: {
+   let d: dict[int, int] = {}
+   for i in 0..300000 do: {
+      let k := i % 1000
+      d[k] = d.get(k, 0) + i
+   }
+   println(length(d), d[7], d[999])
+}

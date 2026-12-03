@@ -1,0 +1,16 @@
+LOW ["LOW", "MID", "HIGH"] [0, 5, 6] true 3 6
+MID
+5
+a a! - a!
+1 a?
+a a! - a!
+1 a?
+[Er0: <l1>, Er0: <l2>] 2
+2 2
+None true false true v=None false
+6
+12
+edited -3090000 0
+h edited
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,68 @@
+#mode=strict
+define class Er0: inherits Error: {
+   #public:
+      define function __construct__(m: str, c: int = 9) -> object: { super().__construct__(m + "!", c) }
+      define function who() -> str: { return "Er0:" + self.message }
+   #protected:
+   #private:
+}
+define class Er1: inherits Er0: {
+   #public:
+      define function __construct__(m: str) -> object: { super().__construct__(m + "/Er1") }
+      define function who() -> str: { return "Er1:" + self.message }
+   #protected:
+   #private:
+}
+define class Cell: {
+   #public:
+      let self.items: list[str] = []
+      define function __construct__(tag: str) -> object: {
+         let self.tag: str = tag
+         let self.n: int = 0
+         let self.opt: int | None = None
+      }
+      define function add(s: str) -> None: { self.items.append(s)  self.n += 1 }
+      define function find(i: int) -> int | None: { return i * 2 if i < self.n else None }
+   #protected:
+   #private:
+}
+define class Tone: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define function risky(n: int) -> int: {
+   if n === 0: { throw Er0("m0") }
+   if n === 1: { throw Er1("m1") }
+   if n === 90: { throw ValueError, "plainvalue" }
+   if n === 91: { throw Er0, "comma" }
+   return n * 3
+}
+define function maybe(n: int) -> int | None: { return n // 2 if n % 2 === 0 else None }
+define function lab(s: str | None, d: str = "-") -> str: { return d if s is None else s + "!" }
+define function main() -> None: {
+   try: { println(risky(0)) } catch Er1 as e do: { println("h", e.message) }
+   println(Tone.name(Tone.LOW), Tone.names(), Tone.values(), Tone.has(0), Tone.count(), Tone.value("LOW"))
+   try: { println(Tone.name(0)) } catch Error as e do: { println("h", e.message) }
+   try: { println(Tone.value("NO")) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   try: { let q := Er0("qq") q.message = "edited" println(q.message, q.code, q.line) throw q } catch Error as e do: { println("h", e.message) }
+   try: { println(risky(3)) } catch Er0 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message, e.code) }
+   try: { let q := Er1("qq") q.message = "edited" println(q.message, q.code, q.line) throw q } catch Error as e do: { println("h", e.message, e.code) }
+   println(Tone.name(Tone.HIGH), Tone.names(), Tone.values(), Tone.has(0), Tone.count(), Tone.value("LOW"))
+   try: { println(Tone.name(5)) } catch Error as e do: { println("h", e.message) }
+   try: { println(Tone.value("MID")) } catch Error as e do: { println("h", e.message, e.code) }
+   let c0 := Cell("")
+   c0.add("")
+   c0.add("a")
+   println(c0.items, c0.tag, c0.n, c0.opt, c0.find(1), c0.find(-1))
+   c0.opt = 2147483648
+   println(c0.opt, c0.opt === (-8), c0.opt is None)
+   try: { println(risky(90), risky(0)) } catch ValueError as e then do: { println("h", e.message, e.code) } catch Er1 as e then do: { println("h", e.code, e.line > 0, e.col > 0) } catch Error as e do: { println("h", e.message, e.code) }
+   try: { println(risky(-1), risky(5)) } catch ValueError as e then do: { println("h", e.message, e.code) } catch Er0 as e then do: { println("h", e.message) } catch Error as e do: { println("h", e.message, e.code) }
+   let er1 := Er1("obj")
+   try: { println(er1, er1 === Er1("obj"), er1 is Er1, er1.message, er1.code, er1.line, er1.col) } catch Error as e do: { println("h", e.code, e.line > 0, e.col > 0) }
+   println(risky(1))
+}

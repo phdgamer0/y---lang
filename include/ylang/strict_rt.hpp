@@ -12,7 +12,9 @@
 #include <cstring>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <typeinfo>
 #include <unordered_map>
 #include <vector>
@@ -23,10 +25,13 @@ typedef unsigned char B8; // list[bool] element
 
 // ---------------------------------------------------------------------------------------------------- errors
 // An error raised by the program or by the library. The payload is the VM's LangError (opaque here).
+struct Obj;
 struct Error {
 	std::shared_ptr<void> p;
+	std::shared_ptr<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
 	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
 	std::string message() const;
+	std::string str() const; // how println shows the caught error: the instance's own text, else `Type: message`
 	std::string type() const;
 	long long code() const;
 	int line() const;
@@ -34,6 +39,7 @@ struct Error {
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 [[noreturn]] void rethrow(const Error &e);
+long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"
 [[noreturn]] void raise_zero_div(int line, int col);			// "Division by zero"
@@ -87,7 +93,7 @@ std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD };
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD }; // S_O*: the target is `int | None`
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
@@ -407,6 +413,32 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 	return call_method(r, name, args, line, col);
 }
 
+// ---------------------------------------------------------------------------------------------------- enum helpers (docs/strict-mode-log-s6.md)
+inline std::string enum_str(long long v) { return std::to_string(v); }
+inline std::string enum_str(const std::string &s) { return s; }
+template <class V> inline std::string enum_name(const std::vector<std::pair<V, const char *>> &t, const V &v, const char *en, int line, int col) {
+	for (auto &p : t) if (p.first == v) return p.second;
+	raise("KeyError", std::string(en) + " has no member with value " + enum_str(v), line, col);
+}
+template <class V> inline bool enum_has(const std::vector<V> &t, const V &v) { return std::find(t.begin(), t.end(), v) != t.end(); }
+template <class V> inline V enum_value(const std::vector<std::pair<std::string, V>> &t, const std::string &n, const char *en, int line, int col) {
+	for (auto &p : t) if (p.first == n) return p.second;
+	raise("KeyError", std::string(en) + " has no member named '" + n + "'", line, col);
+}
+
+// ---------------------------------------------------------------------------------------------------- `T | None` (docs/strict-mode-log-s6.md)
+template <class T> inline T unopt(const std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; }
+inline bool tv(i64 x) { return x != 0; }
+inline bool tv(double x) { return x != 0.0; }
+inline bool tv(bool x) { return x; }
+inline bool tv(const std::string &x) { return !x.empty(); }
+template <class T> inline bool opt_truthy(const std::optional<T> &o) { return o && tv(*o); }
+inline std::string fmt_x(i64 v) { return fmt_i(v); }
+inline std::string fmt_x(double v) { return fmt_f(v); }
+inline std::string fmt_x(bool v) { return fmt_b(v); }
+inline std::string fmt_x(const std::string &v) { return v; }
+template <class T> inline std::string fmt_opt(const std::optional<T> &o) { return o ? fmt_x(*o) : std::string("None"); }
+
 // ---------------------------------------------------------------------------------------------------- objects (docs/strict-mode-log-s5.md)
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
 // std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
@@ -415,9 +447,22 @@ struct Memo { std::unordered_map<const Obj *, std::shared_ptr<Obj>> m; }; // one
 struct Obj : std::enable_shared_from_this<Obj> {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
+	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual std::shared_ptr<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// the root of a user class that inherits a built-in error: the fields the VM's Error instances have
+struct ErrObj : Obj {
+	std::string f_message;
+	long long f_code = 0, f_line = 0, f_col = 0;
+	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
+	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
+};
+[[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
+inline std::string fmt_err(const ErrObj &e, const char *cls) { return std::string(cls) + ": " + e.f_message; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o) { return o; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o, std::string m) { o->f_message = std::move(m); return o; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
 template <class T, class U> inline bool oeq(const std::shared_ptr<T> &a, const std::shared_ptr<U> &b) {
 	if (!a || !b) return !a && !b;
@@ -426,15 +471,21 @@ template <class T, class U> inline bool oeq(const std::shared_ptr<T> &a, const s
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool feq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return oeq(a, b); }
-template <class T> inline bool feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
+	return true;
+}
+// a list of cells (strings or lists, held as shared_ptr): equal by value
+template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool> feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++) if (!feq(*a[i], *b[i])) return false;
 	return true;
 }
 template <class T> inline std::string fmt_o(const std::shared_ptr<T> &p) { return p ? p->ys_str() : std::string("None"); }
 template <class T> inline std::string fmt_lo(const std::vector<std::shared_ptr<T>> &v) {
 	std::string r = "[";
-	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += fmt_o(v[i]); }
+	for (size_t i = 0; i < v.size(); i++) { if (i) r += ", "; r += v[i] ? v[i]->ys_lstr() : std::string("None"); }
 	return r + "]";
 }
 template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p, Memo &m) {
@@ -445,6 +496,13 @@ template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p, Mem
 }
 template <class T> inline std::vector<std::shared_ptr<T>> dp(const std::vector<std::shared_ptr<T>> &v, Memo &m) { std::vector<std::shared_ptr<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
+// a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
+[[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
+[[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"
+[[noreturn]] void raise_none_set(int line, int col);							// "Cannot set property on non-object"
+template <class T> inline T *nn_get(const std::shared_ptr<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_get(name, line, col); return p.get(); }
+template <class T> inline T *nn_call(const std::shared_ptr<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
+template <class T> inline T *nn_set(const std::shared_ptr<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const std::shared_ptr<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool is_a(const std::shared_ptr<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 } // namespace ys

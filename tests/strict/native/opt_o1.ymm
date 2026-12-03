@@ -1,0 +1,63 @@
+#mode=strict
+define class Box: {
+   #public:
+      let self.n: int | None = None
+      let self.label: str | None = None
+      let self.ratio: float | None = 1.5
+      let self.ok: bool | None = None
+      define function __construct__(n: int | None) -> object: { self.n = n }
+      define function get() -> int | None: { return self.n }
+      define function describe() -> str: {
+         if self.n is None: { return "empty" }
+         return f"box {self.n}"
+      }
+   #protected:
+   #private:
+}
+define function half(n: int) -> int | None: {
+   if n % 2 !== 0: { return None }
+   return n // 2
+}
+define function pick(flag: bool) -> str | None: { return "yes" if flag else None }
+define function width(s: str | None, dflt: int = 3) -> int: {
+   if s is None: { return dflt }
+   return length(s)
+}
+define function scale(x: float | None) -> float: {
+   if x is not None and x > 1.0: { return x * 2.0 }
+   return 0.0
+}
+define function main() -> None: {
+   let a: int | None = None
+   println(a, a is None, a is not None, a === None, a !== None)
+   a = 4
+   println(a, a is None, a === 4, a !== 4, a === 5)
+   if a is not None: { println(a + 1, a * 2) }
+   let b: int | None = half(8)
+   let c: int | None = half(7)
+   println(b, c, half(2), half(3))
+   let s: str | None = pick(true)
+   let t: str | None = pick(false)
+   println(s, t, width(s), width(t), width(None, 9), width("abcd"))
+   if s is not None: { println(s.upper(false), length(s)) }
+   println(scale(2.5), scale(None), scale(0.5))
+   let box := Box(None)
+   let box2 := Box(7)
+   println(box.describe(), box2.describe(), box.get(), box2.get(), box2.n, box.n, box.label, box.ratio, box.ok)
+   box.n = 3
+   box.label = "lbl"
+   box.ratio = None
+   box.ok = true
+   println(box.describe(), box.n, box.label, box.ratio, box.ok)
+   let flag: bool | None = None
+   println(flag, flag === None, f"{a} {s} {c}")
+   let zero: int | None = 0
+   println(zero, zero === 0, bool(zero), bool(c), bool(a), zero is not None)
+   let f: float | None = 2
+   println(f, f === 2.0)
+   a = None
+   println(a, a is None)
+   let u: int | None = a
+   println(u === a, u === b, b === half(8), b === 4)
+   println(string(c), string(b))
+}

@@ -1,0 +1,25 @@
+low 5 11 need 5
+app 7 one
+err -1000000 plain msg
+err -1000000 comma form
+4
+Low: need 3
+need 3 11 instance
+Low: need 5
+Low: need 5
+true true false instance
+inner
+outer one
+multi one
+fin
+error[Low]: need 5
+  --> err_e1.Y:21:18  in f()
+   |
+21 |    if n === 0: { throw Low(5) }
+   |                  ^^^^^
+   = note: Low (code 11) inherits AppError -> Error
+   = called from:
+       main() at err_e1.Y:40:4
+
+Program crashed: error code 11, process exit status 1
+rc=1

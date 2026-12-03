@@ -1,0 +1,20 @@
+[Er0: l1, Er0: l2] 2
+A b A b! - A b!
+3 A b?
+Er0: obj true true obj -3090000 0 0
+[Er0: l1, Er0: l2] 2
+[Er0: l1, Er0: l2] 2
+caught m0 -3090000
+2.0 true false
+false false false
+2.0 true false
+true true false
+error[Er0]: comma
+  --> fuzzerr_fe126.Y:24:19  in main()
+   |
+24 |    if n === 91: { throw Er0, "comma" }
+   |                   ^^^^^
+   = note: Er0 (code -3090000) inherits KeyError -> LookupError -> RuntimeError -> Error
+
+Program crashed: error code -3090000, process exit status 1
+rc=1
