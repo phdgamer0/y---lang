@@ -1280,3 +1280,34 @@ did not. So `strict/s15` is a correctness stage: (1) every group in `native_diff
 first; (2) F1, F2, F3, F5, F6 and the missing signatures in the checker (F4 is VM behaviour: listed for the
 owner); (3) then breadth by count: reference expressions (269 + 66), `main` with parameters (52), `exit` and
 `input` (55). Measure: the manifest, rerun after each step. The 531 failed programs wait: most are polymorphic.
+
+## Strict mode stage S15: native differences fixed or refused: merged (2026-12-03, `feature-transpiler`)
+
+Branch `strict/s15` (11 commits), log `docs/strict-mode-log-s15.md`. Merged with `--no-ff`. My own run after the
+merge: `tests/run.sh` 232 passed; `tests/strict/run.sh` 144 passed (was 125); `tests/strict/native/run.sh` all
+pass (550 files); `tests/transpile/run.sh` 168 + 11, no failures; coverage count 31 of 35;
+`scripts/strict_examples_check.py -j 4 --all`: 3,870 rows, 0 verification failures.
+Result: strict versions 2,185 -> 2,214; native 1,313 -> 1,347 (failed 531 -> 502). Of the 25 minimal programs in
+`native_diffs/`: 10 fixed natively (tests `tests/strict/native/h15_*`), 15 refused with a reason file
+(`tests/strict/refused/h15_*`). Agent's numbers, not rerun by me: native against VM over all native manifest
+programs 1,332 pass of 1,337, 0 crashes (S14: 48 differ, 4 crash; the 5 left are a compiler timeout, 2 with
+non-deterministic VM output, 2 by nature); fuzz 1,483 programs, 0 differences; `-O0` against `-O3` 550 same;
+benchmarks: none worse than 1%. `bigint_fact` moves by 2.4% between two builds of `libylang_core.so` with the
+same generated C++ (166.00 Mi on a clean build of the base, 162.04 Mi here): a property of the library build,
+cause not proven (layout suspected). Checker: F2, F3, F5, F6 done; F1 and F4 are VM behaviour, not changed.
+Not done: reference expressions (270 programs), `main` with parameters (53), `input` (32), `range` as a value or
+type (25), other reference-loop shapes (59); signatures `range.reverse`, `list.sort` with 3 arguments,
+`str.chars(1)`, `tuple.sorted`, `int.base`.
+VM findings of the agent (not fixed, for the next VM round or the owner): `f(5) === 5` false when `f` is declared
+`-> bigint` (F1); `float.clamp(0, 3)` returns an int; `flatten()` changes the receiver; `d["k"].upper()` changes
+the stored string, and string methods on dict values, fields and list elements are not consistent; a plain
+argument to an `@` parameter is a reference for a function call but a copy for a method call; assignment of a
+const list marks the inner lists const, `copy()` does not; `input()` gives None at end of input; `throw Warning`
+goes on after the statement unless a `catch` waits; `exit` runs `__destruct__` but no `finally`;
+`range.reverse()` returns the range unchanged. Old backend: `bump(@k)` on a `let const` prints 2, the VM raises
+ConstError.
+Decision D76: refusing 15 of the 25 groups is accepted: a refused program runs on the VM path with the right
+result, a wrong native program does not. Some refusals are by name and wider than needed (const rules use the
+`let const` names of the whole file; the destructor test checks only division, modulo and index): to narrow in a
+later stage, by count. Next strict stage: breadth by count, reference expressions first, and the owner's ruling
+that an overflowing comprehension gets `list[bigint]`.
