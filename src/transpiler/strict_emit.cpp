@@ -96,7 +96,7 @@ K kindOf(TypeP t) {
 			if (t->args[0]->k == TK::Float) return K::LF;
 			if (t->args[0]->k == TK::Bool) return K::LB;
 			if (t->args[0]->k == TK::Str) return K::G;
-			if (isNumUnion(t->args[0])) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
+			if (isNumUnion(t->args[0]) || t->args[0]->k == TK::BigInt) return K::G; // an `int | float` is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::Tuple && kindOf(t->args[0]) == K::T) return K::G; // a tuple is immutable: a cell of one is never observed as shared
 			if (t->args[0]->k == TK::List) {
 				K e = kindOf(t->args[0]);
@@ -131,7 +131,7 @@ std::string cppT(TypeP t) {
 	}
 	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
 	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
-	case K::I: return bigT(t) ? "ys::I" : "long long";
+	case K::I: return bigT(t) ? "ys::Num" : "long long"; // a bigint element of a list is held as ys::Num (an I with a copy, never a float)
 	case K::F: return "double";
 	case K::B: return "bool";
 	case K::S: return "std::string";
@@ -2343,6 +2343,10 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};
 		return "ys::mkc<ys::Num>(" + conv(ex(x), K::NM, sk, x->line, x->col, et) + ")";
 	}
+	if (bigT(et)) { // an element of a list[bigint]: an int or a BigInt, stored as it is
+		Sink sk{"ys::S_ELEM", "", x->line, x->col};
+		return "ys::mkc<ys::Num>(ys::Num(" + conv(ex(x), K::I, sk, x->line, x->col, et) + "))";
+	}
 	switch (x->type) {
 	case ExprType::VAR: {
 		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
@@ -2426,6 +2430,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	std::string iv = idx.c;
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
+		if (bigT(et)) return Em{"ys::num_I(ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + ")))", K::I, true, et};
 		if (kindOf(et) == K::T || kindOf(et) == K::NM) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
 		return Em{"ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et};
 	}
@@ -3044,7 +3049,11 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 			for (Expr *x : static_cast<ListExpr *>(col)->elements) mx = std::max(mx, x->type == ExprType::NUMBER ? std::fabs(static_cast<NumberExpr *>(x)->val) : (double)INFINITY);
 			vi.bound = mx;
 		}
-		if (c.k == K::G) {
+		if (c.k == K::G && bigT(elTy)) { // a bigint element: the variable holds a copy
+			vi.dyn = true; vi.typedBig = true;
+			if (vi.boxed) unsup("bigint loop variable that is put in a list", f->line, f->col);
+			out += I + "        ys::IOwn " + vi.cpp + "(ys::num_I(*" + ref + "[" + ii + "]));\n";
+		} else if (c.k == K::G) {
 			// the loop variable is a copy of the element (shallow for a list of lists)
 			std::string T = cppT(elTy), val = "ys::dr(" + ref + "[" + ii + "])";
 			if (compBodies.count(f)) // a comprehension variable is the element itself (shared with the list)
@@ -3703,9 +3712,10 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "reversed" && m->args.empty() && !mutating) return Em{"ys::list_reversed(" + recv.c + ")", K::G, false, recv.ty};
-		if (mutating && ek != K::T && ek != K::NM) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
+		if (mutating && ek != K::T && ek != K::NM && !bigT(et)) unsup("list method " + mn + " on a list of lists or strings (the VM keeps the element objects)", m->line, m->col);
 		if (mutating && !lvalue) unsup("in-place list method on a temporary", m->line, m->col);
-		if (kindOf(m->sty) == K::G && !((ek == K::T || ek == K::NM) && m->sty->args.size() == 1 && kindOf(m->sty->args[0]) == ek)) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
+		bool freshRows = mn == "transpose" && m->args.empty() && (isList(ek) || (ek == K::G && et->args.size() == 1 && bigT(et->args[0]))); // new rows of immutable elements
+		if (kindOf(m->sty) == K::G && !freshRows && !((ek == K::T || ek == K::NM || bigT(et)) && m->sty->args.size() == 1 && (bigT(et) ? bigT(m->sty->args[0]) : kindOf(m->sty->args[0]) == ek))) unsup("list method " + mn + " returning a list of lists or strings (element sharing not probed)", m->line, m->col);
 		std::string list;
 		for (size_t i = 0; i < m->args.size(); i++) list += (i ? ", " : "") + vOf(ex(m->args[i]), m->line, m->col);
 		std::string call = "ys::mcall(" + (mutating ? recv.c : "ys::cv(" + recv.c + ")") + ", " + quote(m->method) + ", {" + list + "}, " + where + ")";
