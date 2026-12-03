@@ -378,7 +378,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				return "(" + ev + over + ", " + targetFunc + "(" + argsStr + "))";
 			}
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
-				if (seqCall) {
+				// two typed arguments that can fail (a conversion or an overflow that names its parameter): the first parameter's error is the VM's
+				size_t fallible = 0;
+				for (const auto &pc : pieces)
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos)
+						fallible++;
+				if (seqCall || fallible >= 2) {
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
