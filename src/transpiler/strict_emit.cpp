@@ -41,6 +41,7 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 }
 
 K kindOf(TypeP t);
+bool bigT(TypeP t) { return t && t->k == TK::BigInt; }
 bool isNumUnion(TypeP t) { return t && t->k == TK::Union && t->args.size() == 2 && ((t->args[0]->k == TK::Int && t->args[1]->k == TK::Float) || (t->args[0]->k == TK::Float && t->args[1]->k == TK::Int)); }
 // the scalar type T of `T | None` (int, float, bool, str, enum), else null
 TypeP optInner(TypeP t) {
@@ -59,6 +60,7 @@ K kindOf(TypeP t) {
 	if (!t) return K::X;
 	switch (t->k) {
 	case TK::Int: return K::I;
+	case TK::BigInt: return K::I; // an expression of type bigint is an int that may hold a BigInt; its PLACES (variables, parameters, results) are held as ys::I / ys::IOwn (bigT)
 	case TK::Float: return K::F;
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
@@ -67,7 +69,8 @@ K kindOf(TypeP t) {
 	case TK::Union: return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {
-		if (!t->ret) return K::X;
+		if (!t->ret || bigT(t->ret)) return K::X;
+		for (auto *a : t->args) if (bigT(a)) return K::X;
 		K r = kindOf(t->ret);
 		if (r == K::X || r == K::NL) return K::X;
 		for (auto *a : t->args) { K ak = kindOf(a); if (ak == K::X || ak == K::N || ak == K::NL || ak == K::ER) return K::X; }
@@ -128,7 +131,7 @@ std::string cppT(TypeP t) {
 	}
 	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
 	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
-	case K::I: return "long long";
+	case K::I: return bigT(t) ? "ys::I" : "long long";
 	case K::F: return "double";
 	case K::B: return "bool";
 	case K::S: return "std::string";
@@ -234,6 +237,7 @@ struct VarInfo {
 	bool boxed = false;	 // a string or list variable that is put in a list: held as a std::shared_ptr so the element and the name are one object
 	bool locked = false; // declared with `:=` (the VM keeps the first value's type)
 	bool global = false;
+	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
@@ -307,7 +311,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return k == K::I && bigT(t) ? "ys::I" : (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN || k == K::NM) ? cppT(t) : cppOf(k); }
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
@@ -725,13 +729,18 @@ public:
 		FuncStmt *f = fi.f;
 		if (f->isCached) unsup("cached function", f->line, f->col);
 		if (f->returnsRef) unsup("function returning a reference", f->line, f->col);
+		if (fi.cls) { // methods: overrides with other result types, constructors (not probed)
+			bool b = bigT(f->retSty);
+			for (auto &p : f->params) b = b || bigT(p.sty);
+			if (b) unsup("bigint in a method signature", f->line, f->col);
+		}
 		auto mut = mutatedNames(f->body);
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
 			if (i) fi.params += ", ";
 			fi.params += paramDecl(p, mut, f->line, f->col);
 			bool boxed = isCellKind(kindOf(p.sty)) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
-			fi.argNames.push_back((boxed ? "pi_" : "v_") + p.name);
+			fi.argNames.push_back((boxed || bigT(p.sty) ? "pi_" : "v_") + p.name);
 		}
 	}
 	// the VM keeps `self` alive for the whole call; a native method keeps it alive when the body can drop the last other reference to it
@@ -869,6 +878,7 @@ public:
 		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + " {\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
+			if (bigT(l->sty)) unsup("bigint field (the VM locks such a field to int)", l->line, l->col);
 			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
@@ -1054,6 +1064,10 @@ public:
 		if (p.isVariadic || p.isKwargs) unsup("variadic parameter", line, col);
 		std::string t = cppK(k, p.sty);
 		bool boxed = isCellKind(k) && boxedNames.count(p.name);
+		if (bigT(p.sty)) {
+			if (p.mode == CopyMode::REF) unsup("a reference parameter of type bigint", line, col);
+			return "ys::I pi_" + p.name; // owned by the callee: turned into a ys::IOwn (a BigInt) at the top of its body
+		}
 		if (p.mode == CopyMode::REF) {
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
 			return t + " &v_" + p.name;
@@ -1090,6 +1104,7 @@ public:
 			v.ty = p.sty;
 			v.locked = false;
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
+			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
 			if (v.boxed) prologue += "    auto v_" + p.name + " = ys::mkc<" + cppK(v.k, p.sty) + ">(std::move(pi_" + p.name + "));\n";
 			scopes.back()[p.name] = v;
 		}
@@ -1147,6 +1162,11 @@ public:
 			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
 			if (osk.kind == "ys::S_LOCKED" || osk.kind == "ys::S_ELEM") unsup("optional store through this sink", line, col);
 			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col) + ")";
+		}
+		if (want == K::I && bigT(wty)) { // a declared bigint place takes an int or a BigInt as it is (the coercion to a BigInt happens at parameter entry and result: to_bg)
+			if (e.k == K::B) return "ys::mk((long long)(" + e.c + "))";
+			if (e.k != K::I) unsup("conversion to bigint", line, col);
+			return e.big ? e.c : "ys::mk(" + e.c + ")";
 		}
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
@@ -1207,11 +1227,12 @@ public:
 		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		std::string v = convE(l->value, k, sk, l->sty);
 		tupSinkExpr = nullptr;
-		finishLet(l->name, k, locked, v, l->line, l->col, out, global, false, l->sty);
+		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
 		vi.dyn = dyn;
+		vi.typedBig = dyn && bigT(sty);
 		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
 		std::string val = val0;
 		if (vi.boxed) {
@@ -1255,6 +1276,7 @@ public:
 		for (size_t i = 0; i < l->names.size(); i++) {
 			K k = kindOf(l->stys.size() > i ? l->stys[i] : nullptr);
 			if (k == K::X || k == K::N) unsup("variable type", l->line, l->col);
+			if (l->stys.size() > i && bigT(l->stys[i]) && l->specs.size() > i && l->specs[i]) unsup("declared bigint in a multiple let", l->line, l->col);
 			bool locked = !(l->specs.size() > i && l->specs[i]);
 			Sink sk{locked ? "ys::S_LOCKED" : "ys::S_TYPED", l->names[i], l->line, l->col};
 			if (locked && k == K::I) {
@@ -1370,7 +1392,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (shared) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
 		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
-		out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
+		if (bigT(cur->retTy)) { Em rv = ex(r->value); if (rv.k != K::I && rv.k != K::B) unsup("bigint result from this value", s->line, s->col); out += I + "return ys::to_bg(" + asIntLike(rv) + ");\n"; }
+		else out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
 		tupSinkExpr = nullptr;
 			return;
 		}
@@ -1590,6 +1613,17 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
 		Sink sk{vi->locked ? "ys::S_LOCKED" : "ys::S_TYPED", v->name, a->line, a->col};
+		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
+			if (a->op == TokenType::ASSIGN) {
+				Em e = ex(a->value);
+				if (e.k != K::I && e.k != K::B) unsup("non-int stored into a bigint variable", a->line, a->col);
+				return vi->cpp + " = " + asIntLike(e);
+			}
+			Em cur3{"ys::clone(" + vi->cpp + ")", K::I, true, vi->ty};
+			Em res = compound(a, cur3);
+			if (res.k != K::I) unsup("compound assignment result", a->line, a->col);
+			return vi->cpp + " = " + asI(res);
+		}
 		if (vi->dyn) {
 			std::string loc2 = std::to_string(a->line) + ", " + std::to_string(a->col);
 			if (a->op == TokenType::ASSIGN) {
@@ -3218,6 +3252,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		call += ")";
 		Em r;
 		r.k = retK;
+		if (bigT(fi.retTy)) { r.big = true; r.ty = fi.retTy; }
 		if (!temps && !recv.empty() && recv != "this") call = recv + call.substr(recvT.size());
 		r.c = temps ? "({ " + pre + call + "; })" : call;
 		if (fi.wide && fi.ret != K::NM) { // the method returns ys::Num; the declared result is narrower
@@ -3331,7 +3366,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	for (size_t i = 0; i < l->params.size(); i++) {
 		const ParamSpec &p = l->params[i];
 		K k = kindOf(p.sty);
-		if (k == K::X || k == K::N || !p.sty) unsup("lambda parameter type", l->line, l->col);
+		if (k == K::X || k == K::N || !p.sty || bigT(p.sty)) unsup("lambda parameter type", l->line, l->col);
 		VarInfo v;
 		v.cpp = "v_" + p.name;
 		v.k = k;

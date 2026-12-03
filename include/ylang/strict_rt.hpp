@@ -85,6 +85,7 @@ inline double fneg(double x) {
 	return z - x;
 }
 I slow_clone(I a);
+I to_bg(I x); // a value entering a `bigint` parameter or result: a small int becomes a (small) BigInt, as the VM's coercion does
 inline I clone(I a) { return a.b ? slow_clone(a) : a; }
 enum Op { ADD, SUB, MUL, FDIV, MOD, SHL, SHR, POW, BAND, BOR, BXOR, DIV };
 I slow_bin(int op, I a, I b, int line, int col);	// the VM's operator on boxed values; consumes the Big of a and b

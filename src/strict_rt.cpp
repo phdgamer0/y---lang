@@ -159,14 +159,7 @@ static I fromValue(const Value &v0) {
 	if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) v = *v.get_ptr_safe();
 	if (v.type == ValueType::INT) return I{v.iVal, nullptr};
 	if (v.type == ValueType::BOOL) return I{v.bVal ? 1 : 0, nullptr};
-	if (v.type == ValueType::BIGINT) {
-		std::string s = valueToString(v);
-		errno = 0;
-		char *end = nullptr;
-		long long x = strtoll(s.c_str(), &end, 10);
-		if (errno == 0 && end && *end == 0) return I{x, nullptr};
-		return I{0, mkbig(v)};
-	}
+	if (v.type == ValueType::BIGINT) return I{0, mkbig(v)}; // a BigInt value stays boxed, even one that fits 64 bits (S9: a small BigInt differs from an int under `===` and as an index)
 	if (v.type == ValueType::FLOAT) { // the VM turned a float into an int-valued result (`//`): not reached for int-typed nodes
 		return I{(long long)v.fVal, nullptr};
 	}
@@ -231,6 +224,7 @@ std::string slow_str(I a) {
 	if (a.b) big_free(a.b);
 	return s;
 }
+I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((long long)x.v))}; }
 I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {
 	bool t = toValue(a).isTruthy();
