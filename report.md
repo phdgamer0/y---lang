@@ -1028,5 +1028,6 @@ Found, not fixed (outside the agent's files):
 Checker rule noted: a whole-module `import "x.ymm"` is refused in strict files; only named imports pass.
 Decision D66: the next strict agent (`strict/s10`) closes the six remaining programs (destructors with measured
 order or a reasoned refusal, `__traverse__`, variadics with the checker fix, dicts of lists, tuple `+` and the
-other operators of `ok_operators`, stdlib imports through the VM bridge), then starts the `Native` library with
-its first slice only: sized integers `int8`..`uint64`, `float32`/`float64`, per `docs/strict-native-types-design.md`.
+other operators of `ok_operators`, stdlib imports through the VM bridge) and the known gaps (error file name in
+imported modules, bigint fields, dicts returned from functions). The `Native` library is NOT started: the owner's
+work order puts libraries after the transpiler is done and the VM is stable.
