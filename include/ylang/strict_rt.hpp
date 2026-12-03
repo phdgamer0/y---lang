@@ -412,6 +412,19 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 	return call_method(r, name, args, line, col);
 }
 
+// ---------------------------------------------------------------------------------------------------- enum helpers (docs/strict-mode-log-s6.md)
+inline std::string enum_str(long long v) { return std::to_string(v); }
+inline std::string enum_str(const std::string &s) { return s; }
+template <class V> inline std::string enum_name(const std::vector<std::pair<V, const char *>> &t, const V &v, const char *en, int line, int col) {
+	for (auto &p : t) if (p.first == v) return p.second;
+	raise("KeyError", std::string(en) + " has no member with value " + enum_str(v), line, col);
+}
+template <class V> inline bool enum_has(const std::vector<V> &t, const V &v) { return std::find(t.begin(), t.end(), v) != t.end(); }
+template <class V> inline V enum_value(const std::vector<std::pair<std::string, V>> &t, const std::string &n, const char *en, int line, int col) {
+	for (auto &p : t) if (p.first == n) return p.second;
+	raise("KeyError", std::string(en) + " has no member named '" + n + "'", line, col);
+}
+
 // ---------------------------------------------------------------------------------------------------- `T | None` (docs/strict-mode-log-s6.md)
 template <class T> inline T unopt(const std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; }
 inline bool tv(i64 x) { return x != 0; }

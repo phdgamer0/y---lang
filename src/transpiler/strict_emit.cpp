@@ -2810,6 +2810,34 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
+	if (m->object->type == ExprType::VAR && m->object->sty && m->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(m->object)->name) && !classes.count(static_cast<VarExpr *>(m->object)->name)) {
+		// Color.name(v), names(), values(), has(v), count(), value(s): the VM's enum helpers (probed in docs/strict-mode-log-s6.md)
+		const std::string en = static_cast<VarExpr *>(m->object)->name;
+		auto &mem = enumMembers[en];
+		bool isStr = !mem.empty() && mem[0].second.isStr;
+		for (auto &x : mem) if (x.second.isStr != isStr) unsup("enum with mixed member types", m->line, m->col);
+		auto lit = [&](const EnumVal &v) { return isStr ? strLit(v.s) : intLit(v.i); };
+		std::string vals, pairsNV, pairsVN, names;
+		for (auto &x : mem) {
+			vals += (vals.empty() ? "" : ", ") + lit(x.second);
+			names += (names.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x.first) + ")";
+			pairsVN += (pairsVN.empty() ? "" : ", ") + std::string("{") + lit(x.second) + ", " + strLit(x.first) + "}";
+			pairsNV += (pairsNV.empty() ? "" : ", ") + std::string("{") + strLit(x.first) + ", " + lit(x.second) + "}";
+		}
+		std::string vt = isStr ? "std::string" : "long long";
+		const std::string &mn = m->method;
+		auto arg1 = [&](K want) { if (m->args.size() != 1) unsup("enum helper arguments", m->line, m->col); Em a = ex(m->args[0]); if (a.k != want || a.big) unsup("enum helper argument", m->line, m->col); return a; };
+		if (mn == "count" && m->args.empty()) return Em{intLit((long long)mem.size()), K::I};
+		if (mn == "names" && m->args.empty()) return Em{"std::vector<std::shared_ptr<std::string>>{" + names + "}", K::G, false, m->sty};
+		if (mn == "values" && m->args.empty()) {
+			if (isStr) return Em{"std::vector<std::shared_ptr<std::string>>{" + [&] { std::string r; for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + lit(x.second) + ")"; return r; }() + "}", K::G, false, m->sty};
+			return Em{"std::vector<long long>{" + vals + "}", K::LI};
+		}
+		if (mn == "name") { Em a = arg1(isStr ? K::S : K::I); return Em{"ys::enum_name(std::vector<std::pair<" + vt + ", const char *>>{" + [&] { std::string r; for (auto &x : mem) r += (r.empty() ? "" : ", ") + std::string("{") + lit(x.second) + ", " + quote(x.first) + "}"; return r; }() + "}, " + a.c + ", " + quote(en) + ", " + where + ")", K::S}; }
+		if (mn == "has") { Em a = arg1(isStr ? K::S : K::I); return Em{"ys::enum_has(std::vector<" + vt + ">{" + vals + "}, " + a.c + ")", K::B}; }
+		if (mn == "value") { Em a = arg1(K::S); return Em{"ys::enum_value(std::vector<std::pair<std::string, " + vt + ">>{" + pairsNV + "}, " + a.c + ", " + quote(en) + ", " + where + ")", isStr ? K::S : K::I}; }
+		unsup("enum helper " + mn, m->line, m->col);
+	}
 	if (m->res->kind == Resolved::SuperCall && m->method == "__construct__" && cur && cur->cls && cur->isCtor && isErrC(cur->cls) && !cur->cls->par && (!m->res->decl || !fns.count(m->res->decl))) {
 		// the built-in Error constructor: (message[, code])
 		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);

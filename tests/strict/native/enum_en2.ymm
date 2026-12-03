@@ -1,0 +1,16 @@
+#mode=strict
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let FAILED = "failed"
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   try: { println(Status.name("zzz")) } catch Error as e do: { println(e.message) }
+   try: { println(Status.name("")) } catch Error as e do: { println(e.message) }
+   try: { println(Status.value("")) } catch Error as e do: { println(e.message) }
+   try: { println(Status.value("it's")) } catch Error as e do: { println(e.message) }
+   let s: str = "a b"
+   try: { println(Status.name(s)) } catch Error as e do: { println(e.message) }
+}

@@ -1,0 +1,16 @@
+GREEN BLUE ["RED", "GREEN", "BLUE"] [0, 1, 10] true false 3
+["RED", "GREEN", "BLUE", "ORANGE"] [0, 1, 10, 11] 4 ORANGE true
+["OK", "FAILED"] ["ok", "failed"] true false OK 2
+1 10
+Color has no member with value 7 30 24
+Color has no member named 'NOPE' 31 24
+Status has no member named 'nope' 32 25
+4 list boolean
+0 RED
+1 GREEN
+10 BLUE
+RED 0
+GREEN 1
+BLUE 10
+Program finished successfully in X seconds with code 0
+rc=0
