@@ -455,6 +455,19 @@ inline long long num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0))
 template <class T> inline V vof(const T &x) { return V::of(x); }
 template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
 inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
+// a value of a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`): the VM's own value, every operation is the VM's
+struct Un {
+	V v;
+	Un() {}
+	explicit Un(V x) : v(std::move(x)) {}
+};
+bool ucmp(int tok, const Un &a, const Un &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
+bool ustrict(const Un &a, const Un &b);							 // `===`
+inline V vof(const Un &u) { return u.v; }
+inline bool utruthy(const Un &u) { return as_b(u.v); }
+inline std::string fmt_un(const Un &u) { return V::str(u.v); }
+inline bool operator==(const Un &a, const Un &b) { return ustrict(a, b); }
+inline void read_back(const V &v, Un &dst) { dst.v = v; }
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
 template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }

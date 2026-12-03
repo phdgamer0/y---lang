@@ -687,6 +687,9 @@ V binop(int tok, const V &a, const V &b, int line, int col) {
 	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
 }
 
+bool ucmp(int tok, const Un &a, const Un &b, int line, int col) { return as_b(binop(tok, a.v, b.v, line, col)); }
+bool ustrict(const Un &a, const Un &b) { return ucmp((int)TokenType::STRICT_EQ, a, b, 0, 0); }
+
 // ------------------------------------------------------------------------------------------------ the program
 static int reportUncaught(const Error &e) {
 	std::cout.flush();

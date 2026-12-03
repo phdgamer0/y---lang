@@ -1,0 +1,13 @@
+1 q 1 integer string false true 1 1
+t
+[1, "a", 3] a 4 z 3
+true boolean
+now
+2.5 float
+1 integer
+a string
+3 integer
+5 5 integer
+4 7 true true
+Program finished successfully in X seconds with code 0
+rc=0
