@@ -91,6 +91,9 @@ def classify(reason, o, text):
     """(status, reason) for a conversion that failed the checker. Rules are by the first checker error and what the ORIGINAL does."""
     m = re.match(r"checker: error\[(\w+) ([\w-]+)\]: (.*)", reason)
     if not m:
+        m2 = re.match(r"checker: error\[([\w-]+)\]: (.*)", reason)       # errors without a code: duplicate-definition, nested-function-clash ...
+        if m2 and re.search(r"^error\[%s\]" % re.escape(m2.group(1)), o[1], re.M):
+            return "dynamic-by-purpose", "deliberate error test: the original fails with %s too (%s)" % (m2.group(1), m2.group(2)[:80])
         return "failed", reason
     code, name, msg = m.groups()
     oerr = re.search(r"^error\[(E\d+ \w+)\]", o[1], re.M)
@@ -99,7 +102,7 @@ def classify(reason, o, text):
             return "dynamic-by-purpose", "deliberate error test: the original fails with %s too (%s)" % (oerr.group(1), msg[:80])
         return "failed", reason
     if code == "S0027":
-        if "library" in msg:
+        if "library" in msg or re.search(r"'[A-Z]\w*\.[A-Z]\w*'", msg):
             return "library", msg[:160]
         return "failed", reason
     if code == "S0030":
@@ -143,7 +146,7 @@ def one(task):
                                  [(t, os.path.relpath(i, root_dir), base) for i in imps])
             except Exception as ex:
                 return rel, ["failed", "no", "converter crash: %s" % str(ex)[:100]]
-    if not conv.startswith("#mode=strict"):
+    if "#mode=strict" not in conv.split("\n", 2)[:2]:
         conv = "#mode=strict\n" + conv
     os.makedirs(os.path.dirname(sf), exist_ok=True)
     open(sf, "w", encoding="utf-8").write(conv)

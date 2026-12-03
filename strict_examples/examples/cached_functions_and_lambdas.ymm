@@ -1,0 +1,61 @@
+#mode=strict
+`
+  Cached functions and lambdas.
+  Shows: define cached function (memoisation: the same arguments are computed
+  once), a call counter proving it, anonymous lambdas stored in variables, lists
+  and dicts, passing a function to another function, and calling a call result.
+`
+
+~ Global counter so a plain function can show how often it really ran.
+let slow_calls : int = 0
+let fast_calls : int = 0
+
+define function slow_fib(n: int) -> int: {
+   slow_calls += 1
+   if n < 2: { return n }
+   return slow_fib(n - 1) + slow_fib(n - 2)
+}
+
+~ cached: each distinct n is computed once and remembered.
+define cached function fast_fib(n: int) -> int: {
+   fast_calls += 1
+   if n < 2: { return n }
+   return fast_fib(n - 1) + fast_fib(n - 2)
+}
+
+~ Takes a function as an argument and applies it twice.
+define function twice(f: function[(int) -> int], x: int) -> int: { return f(f(x)) }
+
+~ Returns a lambda; the lambda cannot capture n, so it takes it as a parameter.
+define function make_adder() -> function[(int, int) -> int]: {
+   return define lambda function(n: int, k: int) -> int: { return n + k }
+}
+
+define function main() -> None: {
+   println(slow_fib(20), "slow calls:", slow_calls)
+   println(fast_fib(20), "cached calls:", fast_calls)
+   println(fast_fib(80), "cached calls after 80:", fast_calls)
+
+   ~ A lambda is a value: store it, pass it, put it in a collection.
+   let square := define lambda function(x: int) -> int: { return x * x }
+   let inc := define lambda function(x: int) -> int: { return x + 1 }
+   println(square(7), twice(square, 3), twice(inc, 10))
+
+   let pipeline : list[function[(int) -> int]] = [inc, square, inc]
+   let v : int = 2
+   for step in pipeline do: { v = step(v) }
+   println(v)
+
+   let table : dict[str, function[(int) -> int]] = {"sq": square, "inc": inc}
+   for name in table.sorted_keys() do: { println(name, table[name](6)) }
+
+   ~ Calling the result of a call.
+   println(make_adder()(40, 2))
+
+   ~ A lambda may be defined and called in one expression.
+   println((define lambda function(a: int, b: int) -> int: { return a * b })(6, 7))
+
+   ~ Functions compare by identity.
+   let alias := square
+   println(square === alias, square === inc)
+}

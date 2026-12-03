@@ -1,5 +1,4 @@
 #mode=strict
-~ Helper module for modules_multifile.ymm: it is imported, never run on its own.
 ~ A module is an ordinary .ymm file. Its functions, classes and constants can be
 ~ imported by name. It has its own globals: the importing program cannot see
 ~ them unless they are imported, and it can use the standard modules itself.

@@ -19,7 +19,7 @@ book/ch01/fl.ymm	strict	yes
 book/ch01/fx.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'cuont' is not defined (the original ends with E0013 NameError)
 book/ch01/hello.ymm	strict	yes	
 book/ch01/hello2.ymm	strict	yes	
-book/ch01/hs.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch01/hs.ymm	strict	yes	
 book/ch01/imp_main.ymm	failed	no	checker: error[S0018 unknown-name]: 'imp_mod' is not defined
 book/ch01/imp_mod.ymm	strict	yes	
 book/ch01/inp.ymm	strict	no	built-in function input at 3:16
@@ -34,8 +34,8 @@ book/ch01/lap7.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return 
 book/ch01/lint2.ymm	strict	yes	
 book/ch01/m_colon.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after function signature)
 book/ch01/m_concat.ymm	strict	yes	
-book/ch01/m_dup.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
-book/ch01/m_dup2.ymm	failed	no	checker: error[duplicate-definition]: 'f' is defined twice with the same parameters
+book/ch01/m_dup.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
+book/ch01/m_dup2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('f' is defined twice with the same parameters)
 book/ch01/m_for.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do')
 book/ch01/m_main.ymm	strict	yes	
 book/ch01/m_nobrace.ymm	strict	yes	
@@ -73,7 +73,7 @@ book/ch01/p4/c4.ymm	strict	yes
 book/ch01/p4/c5.ymm	strict	yes	
 book/ch01/p4/c6.ymm	strict	yes	
 book/ch01/p4/c7.ymm	strict	yes	
-book/ch01/p4/c8.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch01/p4/c8.ymm	strict	yes	
 book/ch01/p4/c9.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (y-- has no statement separator, so ';' is not allowed)
 book/ch01/p4/d1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0011 UnterminatedLiteralError too (string is never closed)
 book/ch01/p4/d2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
@@ -114,7 +114,7 @@ book/ch01/p4/g9.ymm	dynamic-by-purpose	no	deliberate error test: the original fa
 book/ch01/p4/h1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
 book/ch01/p4/h2.ymm	strict	yes	
 book/ch01/p4/h3.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
-book/ch01/p4/h4.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch01/p4/h4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch01/p4/h5.ymm	strict	yes	
 book/ch01/p4/h6.ymm	strict	yes	
 book/ch01/p4/h7.ymm	strict	no	value returned from a None function at 2:46
@@ -156,13 +156,13 @@ book/ch01/p5/b5.ymm	strict	yes
 book/ch01/p5/b6.ymm	strict	yes	
 book/ch01/p5/b7.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do')
 book/ch01/p5/b8.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'do' or 'then do' after catch types)
-book/ch01/p5/b9.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch01/p5/b9.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch01/p5/c1.ymm	strict	yes	
 book/ch01/p5/c2.ymm	strict	yes	
 book/ch01/p5/c3.ymm	strict	yes	
 book/ch01/p5/c4.ymm	strict	yes	
 book/ch01/p5/c5.ymm	strict	yes	
-book/ch01/p5/c6.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch01/p5/c6.ymm	strict	yes	
 book/ch01/p5/c7.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
 book/ch01/p5/c8.ymm	strict	yes	
 book/ch01/p5/c9.ymm	strict	no	name 'g' declared by the file and a module (or two modules) at 3:1
@@ -317,7 +317,7 @@ book/ch01/p6/b4.ymm	strict	yes
 book/ch01/p6/b5.ymm	strict	yes	
 book/ch01/p6/b6.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'args' is not defined (the original ends with E0013 NameError)
 book/ch01/p6/b7.ymm	strict	no	main with parameters at 2:1
-book/ch01/p6/b8.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch01/p6/b8.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch01/p6/b9.ymm	strict	yes	
 book/ch01/p6/badutf.ymm	skip	no	source is not UTF-8
 book/ch01/p6/bom.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text '﻿')
@@ -445,7 +445,7 @@ book/ch01/p7/b24.ymm	strict	no	built-in function input at 3:28
 book/ch01/p7/b28.ymm	strict	no	main with parameters at 2:1
 book/ch01/p7/b29.ymm	strict	no	main with parameters at 2:1
 book/ch01/p7/b40.ymm	strict	no	main with parameters at 3:1
-book/ch01/p7/b41.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Getenv' has no strict signature yet
+book/ch01/p7/b41.ymm	library	no	'Os.Getenv' has no strict signature yet
 book/ch01/p7/b43.ymm	strict	no	variable type tuple[int, list[int], dict[int, int]] at 3:2
 book/ch01/p7/b44.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (list[int]) on a list[int]
 book/ch01/p7/b45.ymm	strict	yes	
@@ -468,7 +468,7 @@ book/ch01/p7/b72.ymm	strict	no	__destruct__ outside the one matched shape: a try
 book/ch01/p7/b73.ymm	strict	yes	
 book/ch01/p7/b74.ymm	strict	no	__destruct__ outside the one matched shape: exit() or a call of main at 10:2
 book/ch01/p7/b75.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original ends with E0015 AttributeError)
-book/ch01/p7/b76.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch01/p7/b76.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch01/p7/b77.ymm	strict	no	built-in function input at 2:43
 book/ch01/p7/b78.ymm	strict	yes	
 book/ch01/p7/b79.ymm	strict	yes	
@@ -516,7 +516,7 @@ book/ch01/rt.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return fr
 book/ch01/rt2.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'label': found int, expected str
 book/ch01/sb2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
 book/ch01/scope1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'inner' is not defined (the original ends with E0013 NameError)
-book/ch01/shebang.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch01/shebang.ymm	strict	yes	
 book/ch01/t1.ymm	strict	yes	
 book/ch02/_v/add.ymm	strict	yes	
 book/ch02/add.ymm	strict	yes	
@@ -567,7 +567,7 @@ book/ch02/late1.ymm	strict	yes
 book/ch02/late10.ymm	strict	no	assignment to an unknown name at 15:10
 book/ch02/late2.ymm	strict	yes	
 book/ch02/late3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ghost' is not defined (the original ends with E0013 NameError)
-book/ch02/late4.ymm	failed	no	checker: error[nested-function-clash]: nested function 'speak' has the same name as a global function
+book/ch02/late4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'speak' has the same name as a global function)
 book/ch02/late5.ymm	strict	yes	
 book/ch02/late6.ymm	strict	no	assignment to an unknown name at 16:10
 book/ch02/late7.ymm	strict	yes	
@@ -585,7 +585,7 @@ book/ch02/modglobals1.ymm	failed	no	checker: error[S0018 unknown-name]: 'counter
 book/ch02/modglobals2.ymm	strict	no	name 'count' declared by the file and a module (or two modules) at 2:1
 book/ch02/modtwice.ymm	failed	no	checker: error[S0018 unknown-name]: 'counter' is not defined
 book/ch02/neg.ymm	strict	yes	
-book/ch02/nested2.ymm	failed	no	checker: error[nested-function-clash]: nested function 'speak' has the same name as a global function
+book/ch02/nested2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'speak' has the same name as a global function)
 book/ch02/nested_scope.ymm	strict	no	statement kind at 3:4
 book/ch02/noargs.ymm	strict	yes	
 book/ch02/noclosure.ymm	failed	no	checker: error[S0005 missing-return-type]: 'peek' has no return type [the traced run never reached it]
@@ -602,7 +602,7 @@ book/ch02/printpair.ymm	strict	yes
 book/ch02/q1.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'b' is not defined (the original ends with E0013 NameError)
 book/ch02/q10.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: the built-in 'println' does not take named arguments in a strict file (the original ends with E0022 UnknownArgumentError)
 book/ch02/q11.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'println' cannot be used as a value in a strict file: call it
-book/ch02/q2.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch02/q2.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch02/q3.ymm	dynamic-by-purpose	no	the program calls something that is not a function: 'f' is a int, not a function (the original ends with E0018 NotCallableError)
 book/ch02/q4.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found float, expected int (the original ends with E0017 TypeError)
 book/ch02/q5.ymm	failed	no	checker: error[S0033 not-callable]: 'g' is a int, not a function
@@ -612,8 +612,8 @@ book/ch02/q8.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b
 book/ch02/q9.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'y': found float, expected int (the original ends with E0017 TypeError)
 book/ch02/recur.ymm	strict	yes	
 book/ch02/refdead.ymm	strict	no	reference expression at 4:11
-book/ch02/shebang.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
-book/ch02/shebang_dup.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch02/shebang.ymm	strict	no	main with parameters at 3:1
+book/ch02/shebang_dup.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'area': found str, expected int
 book/ch02/stackdemo.ymm	strict	yes	
 book/ch02/stray.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected character '?')
 book/ch02/swapfn.ymm	strict	no	assignment to an unknown name at 16:10
@@ -626,7 +626,7 @@ book/ch02/toperr.ymm	strict	no	call in a top-level initialiser at 6:14
 book/ch02/toperr2.ymm	strict	yes	
 book/ch02/topvars.ymm	strict	yes	
 book/ch02/trace.ymm	strict	yes	
-book/ch02/twomain.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch02/twomain.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch02/typed.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'a': found str, expected int
 book/ch02/typedmain.ymm	strict	no	main with parameters at 2:1
 book/ch02/typedops.ymm	strict	yes	
@@ -916,7 +916,7 @@ book/ch04/print_pair.ymm	strict	yes
 book/ch04/project_stock.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '<' does not work on str and int (the original catches an error and prints it)
 book/ch04/q.ymm	strict	yes	
 book/ch04/scope_blocks.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
-book/ch04/scope_clash.ymm	failed	no	checker: error[nested-function-clash]: nested function 'helper' has the same name as a global function
+book/ch04/scope_clash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch04/scope_dup.ymm	failed	no	checker: error[S0005 missing-return-type]: 'total' has no return type [the traced run never reached it]
 book/ch04/scope_global.ymm	strict	yes	
 book/ch04/scope_lifetime.ymm	strict	yes	
@@ -2280,7 +2280,7 @@ book/ch07/skip_in_switch.ymm	dynamic-by-purpose	no	deliberate error test: the or
 book/ch07/skip_negative.ymm	strict	no	skip with a computed count at 7:23
 book/ch07/skip_not_foreach.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement is only valid in for-each loops.)
 book/ch07/skip_outside.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0003 ControlFlowError too (skip statement outside of loop)
-book/ch07/skip_runs.ymm	failed	no	checker: error[S0005 missing-return-type]: 'runs' has no return type [the traced run saw: list[?], list[list[int]], list[list[str|int]]]
+book/ch07/skip_runs.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch07/skip_zip.ymm	strict	no	skip outside a range/list loop at 7:9
 book/ch07/smallest_divisor.ymm	strict	yes	
 book/ch07/switch_basic.ymm	strict	yes	
@@ -2397,7 +2397,7 @@ book/ch08/keyworderrors.ymm	failed	no	checker: error[S0005 missing-return-type]:
 book/ch08/keywords.ymm	strict	yes	
 book/ch08/kwquirk.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'f': the parameter 'a' is given twice (the original ends with E0021 TooManyArgumentsError)
 book/ch08/lambda.ymm	strict	yes	
-book/ch08/lambdaparams.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
+book/ch08/lambdaparams.ymm	failed	no	checker: error[S0019 bad-call]: cannot call 'add': it has the type function[(int, int) -> int], which takes 2 arguments, got 1
 book/ch08/lambdarec.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch08/lambdarec2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch08/limit.ymm	strict	yes	
@@ -2414,7 +2414,7 @@ book/ch08/mutual.ymm	strict	yes
 book/ch08/namedarg.ymm	failed	no	checker: error[S0005 missing-return-type]: 'apply' has no return type [the traced run saw: int, str]
 book/ch08/nested.ymm	strict	no	statement kind at 4:4
 book/ch08/nested_scope.ymm	strict	no	statement kind at 3:4
-book/ch08/nestedclash.ymm	failed	no	checker: error[nested-function-clash]: nested function 'helper' has the same name as a global function
+book/ch08/nestedclash.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch08/noclosure.ymm	failed	no	checker: error[S0005 missing-return-type]: 'inner' has no return type [the traced run never reached it]
 book/ch08/noclosure2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run never reached it]
 book/ch08/nocopy.ymm	strict	yes	
@@ -2440,7 +2440,7 @@ book/ch08/passparam.ymm	failed	no	checker: error[S0004 untyped-parameter]: param
 book/ch08/positional.ymm	strict	yes	
 book/ch08/positionallast.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Positional argument cannot follow a keyword argument)
 book/ch08/printpair.ymm	strict	yes	
-book/ch08/recdata.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of 'flatten' has no type [the traced run saw: int, list[int], list[int|list[int]], list[int|list[int|list[int]]]]
+book/ch08/recdata.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found int | list[int | list[int | list[int]]] | list[int | list[int]] | list[int], expected int
 book/ch08/recursion.ymm	strict	yes	
 book/ch08/refconst.ymm	strict	yes	
 book/ch08/refdict.ymm	strict	no	reference argument that is not a variable at 9:4
@@ -2448,7 +2448,7 @@ book/ch08/refelement.ymm	strict	no	reference argument that is not a variable at 
 book/ch08/refliteral.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'reset': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch08/refparam.ymm	strict	yes	
 book/ch08/refvalue.ymm	strict	no	function value with a reference or variadic parameter at 10:13
-book/ch08/replaced.ymm	failed	no	checker: error[duplicate-definition]: 'f' is defined twice with the same parameters
+book/ch08/replaced.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('f' is defined twice with the same parameters)
 book/ch08/returncheck.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'a': found str, expected int
 book/ch08/returncollection.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[list[int]]: found int, expected list[int]
 book/ch08/returnconst.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of the result of 'whole' is a bare 'list': it has no element types
@@ -2547,7 +2547,7 @@ book/ch09/ex54.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a valu
 book/ch09/ex55.ymm	strict	no	static field PI at 32:7
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	
-book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'v': found int, expected list[int]
+book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to field 'v': found str, expected int
 book/ch09/ex64.ymm	strict	no	value returned from a None function at 6:10
 book/ch09/ex66.ymm	strict	yes	
 book/ch09/ex67.ymm	strict	yes	
@@ -2805,9 +2805,9 @@ book/ch11p3/ex010.ymm	strict	yes
 book/ch11p3/ex011.ymm	strict	yes	
 book/ch11p3/ex012.ymm	strict	no	`is` on this type at 6:17
 book/ch11p3/ex013.ymm	failed	no	checker: error[S0005 missing-return-type]: 'two' has no return type [the traced run never reached it]
-book/ch11p3/ex014.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'e' of 'show' has no type [the traced run saw: NotCallableError, TypeError]
-book/ch11p3/ex015.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'e' of 'show' has no type [the traced run saw: FormatError, OverflowError, TypeError, ValueError]
-book/ch11p3/ex016.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'e' of 'show' has no type [the traced run saw: ConstError, DivisionByZeroError, EmptyContainerError, IOError, IndexError, KeyError, MissingArgumentEr
+book/ch11p3/ex014.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original catches an error and prints it)
+book/ch11p3/ex015.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a FormatError | OverflowError | TypeError | ValueError has no field '__class_name__' (the original catches an error and prints it)
+book/ch11p3/ex016.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a ConstError | DivisionByZeroError | EmptyContainerError | IOError | IndexError | KeyError | Missing (the original catches an error and prints it)
 book/ch11p3/ex017.ymm	failed	no	checker: error[S0005 missing-return-type]: 'amb' has no return type [the traced run never reached it]
 book/ch11p3/ex018.ymm	failed	no	checker: error[S0005 missing-return-type]: 'f' has no return type [the traced run never reached it]
 book/ch11p3/ex019.ymm	strict	yes	
@@ -2899,7 +2899,7 @@ book/ch11x/class_values.ymm	failed	no	checker: error[S0027 no-signature]: the re
 book/ch11x/cleanup_finally.ymm	strict	yes	
 book/ch11x/cleanup_manual.ymm	strict	yes	
 book/ch11x/code_dispatch.ymm	strict	yes	
-book/ch11x/conversions.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'e' of 'show' has no type [the traced run saw: FormatError, OverflowError, TypeError, ValueError]
+book/ch11x/conversions.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a FormatError | OverflowError | TypeError | ValueError has no field '__class_name__' (the original catches an error and prints it)
 book/ch11x/custom_basic.ymm	strict	yes	
 book/ch11x/custom_display.ymm	strict	yes	
 book/ch11x/custom_fields.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: no parent of 'MissingKey' has a method '__construct__' (the original catches an error and prints it)
@@ -2951,7 +2951,7 @@ book/ch11x/no_catch_match.ymm	strict	yes
 book/ch11x/no_line_yet.ymm	strict	no	variable type IndexError at 3:4
 book/ch11x/no_super.ymm	failed	no	checker: error[S0020 no-such-member]: class 'ValueError' has no field 'x'
 book/ch11x/no_tags.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Class definition must contain #public, #private, and #protected blocks.)
-book/ch11x/operands.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'e' of 'show' has no type [the traced run saw: NotCallableError, TypeError]
+book/ch11x/operands.ymm	dynamic-by-purpose	no	the program uses an operator on the wrong types: '-' does not work on str and int (the original catches an error and prints it)
 book/ch11x/propagate.ymm	strict	yes	
 book/ch11x/recursion.ymm	strict	yes	
 book/ch11x/reserve.ymm	strict	yes	
@@ -3077,7 +3077,7 @@ book/ch12/k15.ymm	skip	no	original times out (60 s)
 book/ch12/k16.ymm	skip	no	original times out (60 s)
 book/ch12/k17.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'name' of '__construct__' has no type [the traced run never reached it]
 book/ch12/k17b.ymm	strict	yes	
-book/ch12/k18.ymm	failed	no	checker: error[nested-function-clash]: nested function 'helper' has the same name as a global function
+book/ch12/k18.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'helper' has the same name as a global function)
 book/ch12/k19.ymm	strict	yes	
 book/ch12/k20.ymm	strict	yes	
 book/ch12/k21.ymm	strict	yes	
@@ -3143,7 +3143,7 @@ book/ch12/t05.ymm	strict	yes
 book/ch12/t06.ymm	strict	yes	
 book/ch12/t07.ymm	strict	no	main with parameters at 2:1
 book/ch12/t08.ymm	failed	no	checker: error[S0005 missing-return-type]: 'ratio' has no return type [the traced run never reached it]
-book/ch12/t10.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch12/t10.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch12/t11.ymm	failed	no	checker: error[S0005 missing-return-type]: 'f' has no return type [the traced run never reached it]
 book/ch12/t12.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: the parent class 'Animl' of 'Dog' is not defined (the original ends with E0013 NameError)
 book/ch12/t13.ymm	skip	no	original times out (60 s)
@@ -3213,7 +3213,7 @@ book/ch12/z05.ymm	failed	no	checker: error[S0030 interop-import]: "errmod.ymm" i
 book/ch12/z06.ymm	failed	no	checker: error[S0030 interop-import]: "errmod.ymm" is not a strict file: importing from it into a strict file comes in a later stage
 book/ch12/z07.ymm	strict	yes	
 book/ch12/z08.ymm	library	no	the library 'Mth' has no strict signatures yet
-book/ch12/z09.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.Sqrtt' has no strict signature yet
+book/ch12/z09.ymm	library	no	'Math.Sqrtt' has no strict signature yet
 book/ch12/z10.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'zz' is not defined (the original ends with E0013 NameError)
 book/ch12/z11.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: class 'Account' has no method 'depsit' (the original ends with E0015 AttributeError)
 book/ch13/a1.ymm	strict	no	name 'Math' at 5:19
@@ -3223,8 +3223,8 @@ book/ch13/a4.ymm	strict	no	name 'PI' at 4:31
 book/ch13/a5.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Only 'let', 'define' (functions and classes) and 'import' may appear at the top )
 book/ch13/a6.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/a7.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: cannot find the module "nofile.ymm" (the original ends with E0041 ModuleNotFoundError)
-book/ch13/b1.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.RoundToPower' has no strict signature yet
-book/ch13/b2.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.Arcsinh' has no strict signature yet
+book/ch13/b1.ymm	library	no	'Math.RoundToPower' has no strict signature yet
+book/ch13/b2.ymm	library	no	'Math.Arcsinh' has no strict signature yet
 book/ch13/b3.ymm	strict	yes	
 book/ch13/b4.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Math.Sqrt: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/b5.ymm	strict	yes	
@@ -3243,7 +3243,7 @@ book/ch13/blind_var.ymm	strict	yes
 book/ch13/builtins_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'sorted' takes (int)
 book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/builtins_pass4.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
-book/ch13/c1.ymm	failed	no	checker: error[S0027 no-signature]: 'Random.Shuffle' has no strict signature yet
+book/ch13/c1.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/c2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/c3.ymm	strict	no	expression kind at 6:39
 book/ch13/ca.ymm	failed	no	checker: error[S0030 interop-import]: "cb.ymm" is not a strict file: importing from it into a strict file comes in a later stage
@@ -3258,9 +3258,9 @@ book/ch13/convert_big.ymm	failed	no	checker: error[S0028 overload-resolution]: n
 book/ch13/counter.ymm	strict	yes	
 book/ch13/cwd_dependent.ymm	strict	yes	
 book/ch13/cycle_main.ymm	failed	no	checker: error[S0030 interop-import]: "even.ymm" is not a strict file: importing from it into a strict file comes in a later stage
-book/ch13/d1.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Format' has no strict signature yet
-book/ch13/d2.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Local' has no strict signature yet
-book/ch13/d3.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Local' has no strict signature yet
+book/ch13/d1.ymm	library	no	'Time.Format' has no strict signature yet
+book/ch13/d2.ymm	library	no	'Time.Local' has no strict signature yet
+book/ch13/d3.ymm	library	no	'Time.Local' has no strict signature yet
 book/ch13/dotcall.ymm	failed	no	checker: error[S0018 unknown-name]: 'geometry' is not defined
 book/ch13/dotclass.ymm	failed	no	checker: error[S0018 unknown-name]: 'shape' is not defined
 book/ch13/e1.ymm	library	no	the library 'Regex' has no strict signatures yet
@@ -3285,10 +3285,10 @@ book/ch13/fs_closed.ymm	library	no	the library 'FileStream' has no strict signat
 book/ch13/fs_methods.ymm	library	no	the library 'FileStream' has no strict signatures yet
 book/ch13/fs_safeopen.ymm	library	no	the library 'FileStream' has no strict signatures yet
 book/ch13/fs_truncate.ymm	library	no	the library 'FileStream' has no strict signatures yet
-book/ch13/g1.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.MkDir' has no strict signature yet
-book/ch13/g2.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Cd' has no strict signature yet
-book/ch13/g3.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Console' has no strict signature yet
-book/ch13/g4.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Cd' has no strict signature yet
+book/ch13/g1.ymm	library	no	'Os.MkDir' has no strict signature yet
+book/ch13/g2.ymm	library	no	'Os.Cd' has no strict signature yet
+book/ch13/g3.ymm	library	no	'Os.Console' has no strict signature yet
+book/ch13/g4.ymm	library	no	'Os.Cd' has no strict signature yet
 book/ch13/g5.ymm	strict	yes	
 book/ch13/g6.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for Os.IsDir: got 0 (the original ends with E0020 MissingArgumentError)
 book/ch13/geometry.ymm	strict	yes	
@@ -3358,17 +3358,17 @@ book/ch13/math_big.ymm	failed	no	checker: error[S0028 overload-resolution]: no s
 book/ch13/math_constants.ymm	strict	yes	
 book/ch13/math_domain.ymm	strict	yes	
 book/ch13/math_maprange.ymm	strict	yes	
-book/ch13/math_no_member.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.Nope' has no strict signature yet
+book/ch13/math_no_member.ymm	library	no	'Math.Nope' has no strict signature yet
 book/ch13/math_number_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/math_numbers.ymm	strict	yes	
 book/ch13/math_pi_full.ymm	strict	yes	
 book/ch13/math_radians.ymm	strict	yes	
-book/ch13/math_round.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.RoundToPower' has no strict signature yet
+book/ch13/math_round.ymm	library	no	'Math.RoundToPower' has no strict signature yet
 book/ch13/math_sqrt_neg.ymm	strict	yes	
 book/ch13/math_stats.ymm	strict	no	expression kind at 7:104
 book/ch13/math_string.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of Math.Sqrt takes (str) (the original ends with E0017 TypeError)
 book/ch13/math_triangle.ymm	strict	yes	
-book/ch13/math_trig.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.Arcsinh' has no strict signature yet
+book/ch13/math_trig.ymm	library	no	'Math.Arcsinh' has no strict signature yet
 book/ch13/max_list.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/memberasvalue.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'apply_all' has no type [the traced run saw: native function]
 book/ch13/module_catch.ymm	failed	no	checker: error[S0030 interop-import]: "lib/bank.ymm" is not a strict file: importing from it into a strict file comes in a later stage
@@ -3395,11 +3395,11 @@ book/ch13/o_Raylib.ymm	library	no	the library 'Raylib' has no strict signatures 
 book/ch13/o_Serial.ymm	library	no	the library 'Serial' has no strict signatures yet
 book/ch13/o_Socket.ymm	library	no	the library 'Socket' has no strict signatures yet
 book/ch13/odd.ymm	failed	no	checker: error[S0030 interop-import]: "even.ymm" is not a strict file: importing from it into a strict file comes in a later stage
-book/ch13/os_env.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Cd' has no strict signature yet
-book/ch13/os_errors.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Cd' has no strict signature yet
-book/ch13/os_files.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.MkDir' has no strict signature yet
+book/ch13/os_env.ymm	library	no	'Os.Cd' has no strict signature yet
+book/ch13/os_errors.ymm	library	no	'Os.Cd' has no strict signature yet
+book/ch13/os_files.ymm	library	no	'Os.MkDir' has no strict signature yet
 book/ch13/os_filesize_missing.ymm	strict	yes	
-book/ch13/os_shell.ymm	failed	no	checker: error[S0027 no-signature]: 'Os.Console' has no strict signature yet
+book/ch13/os_shell.ymm	library	no	'Os.Console' has no strict signature yet
 book/ch13/p1.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'float': got 0
 book/ch13/p2.ymm	strict	yes	
 book/ch13/p3.ymm	strict	yes	
@@ -3424,11 +3424,11 @@ book/ch13/r2.ymm	library	no	the library 'Nope' has no strict signatures yet
 book/ch13/r3.ymm	library	no	'Nada' of the library 'Math' has no strict signature yet
 book/ch13/r4.ymm	strict	no	built-in function exit at 4:4
 book/ch13/r5.ymm	strict	yes	
-book/ch13/random_deck.ymm	failed	no	checker: error[S0027 no-signature]: 'Random.Shuffle' has no strict signature yet
+book/ch13/random_deck.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/random_dice.ymm	strict	no	expression kind at 7:39
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/random_range.ymm	strict	no	library result of type set[int] at 5:26
-book/ch13/random_tour.ymm	failed	no	checker: error[S0027 no-signature]: 'Random.Shuffle' has no strict signature yet
+book/ch13/random_tour.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/range_builder.ymm	strict	no	built-in function range at 3:12
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
 book/ch13/raylib_missing.ymm	library	no	the library 'Raylib' has no strict signatures yet
@@ -3481,15 +3481,15 @@ book/ch13/system_beep.ymm	library	no	the library 'System' has no strict signatur
 book/ch13/system_color.ymm	library	no	the library 'System' has no strict signatures yet
 book/ch13/system_exit.ymm	library	no	the library 'System' has no strict signatures yet
 book/ch13/time_clock.ymm	strict	yes	
-book/ch13/time_format.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Format' has no strict signature yet
+book/ch13/time_format.ymm	library	no	'Time.Format' has no strict signature yet
 book/ch13/time_fraction.ymm	strict	yes	
-book/ch13/time_lenient.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Format' has no strict signature yet
-book/ch13/time_local.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Local' has no strict signature yet
-book/ch13/time_now_length.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Format' has no strict signature yet
+book/ch13/time_lenient.ymm	library	no	'Time.Format' has no strict signature yet
+book/ch13/time_local.ymm	library	no	'Time.Local' has no strict signature yet
+book/ch13/time_now_length.ymm	library	no	'Time.Format' has no strict signature yet
 book/ch13/twice.ymm	strict	yes	
 book/ch13/typeof_names.ymm	strict	no	argument of this type for a library call at 5:63
 book/ch13/u1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
-book/ch13/v1.ymm	failed	no	checker: error[S0027 no-signature]: 'Math.RoundToPower' has no strict signature yet
+book/ch13/v1.ymm	library	no	'Math.RoundToPower' has no strict signature yet
 book/ch13/v2.ymm	strict	yes	
 book/ch13/vc.ymm	library	no	the library 'Vector' has no strict signatures yet
 book/ch13/vd.ymm	library	no	the library 'Vector' has no strict signatures yet
@@ -3531,11 +3531,11 @@ book/ch14/big2.ymm	strict	yes
 book/ch14/biglock.ymm	strict	yes	
 book/ch14/boom.ymm	strict	yes	
 book/ch14/boom2.ymm	strict	yes	
-book/ch14/cli/args.ymm	failed	no	checker: error[E0008 SyntaxError]: Only 'let', 'define' (functions and classes) and 'import' may appear at the top level of a file; put other statements inside a function such as main()
+book/ch14/cli/args.ymm	strict	no	main with parameters at 3:1
 book/ch14/cli/crash.ymm	strict	yes	
 book/ch14/cli/et.ymm	strict	no	tuple literal of type tuple[] at 2:43
 book/ch14/cli/nomain.ymm	strict	yes	
-book/ch14/cli/two.ymm	failed	no	checker: error[duplicate-definition]: 'main' is defined twice
+book/ch14/cli/two.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with duplicate-definition too ('main' is defined twice)
 book/ch14/cli/va.ymm	strict	no	main with parameters at 2:1
 book/ch14/codes.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch14/cyc.ymm	strict	yes	
@@ -3557,7 +3557,7 @@ book/ch14/life2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delet
 book/ch14/lints.ymm	failed	no	checker: error[S0005 missing-return-type]: 'early' has no return type [the traced run never reached it]
 book/ch14/lints2.ymm	failed	no	checker: error[S0005 missing-return-type]: 'twice' has no return type [the traced run never reached it]
 book/ch14/lints3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'x' of '__construct__' has no type [the traced run never reached it]
-book/ch14/lints4.ymm	failed	no	checker: error[nested-function-clash]: nested function 'size' has the same name as a global function
+book/ch14/lints4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with nested-function-clash too (nested function 'size' has the same name as a global function)
 book/ch14/loops.ymm	strict	yes	
 book/ch14/nest/nest.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch14/perf1.ymm	skip	no	output of the original differs between two runs (time, random or a timing line)
@@ -3804,28 +3804,28 @@ book/ch15/typed.ymm	strict	no	reference expression at 22:25
 book/ch15/while.ymm	strict	yes	
 example programs/analog_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/bank_account_simulation.ymm	strict	yes	
-example programs/base_conversion.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original catches an error and prints it)
+example programs/base_conversion.ymm	failed	no	to_base indexes with `rest % base` (bigint when n is bigint: the checker wants an int index) and from_base returns a bigint that is not `===` to the same int (see log: bigint return representation)
 example programs/binary_search.ymm	strict	yes	
 example programs/block_blast.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/cached_functions_and_lambdas.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'f' of 'twice' has no type [the traced run saw: function]
+example programs/cached_functions_and_lambdas.ymm	strict	no	variable type list[function[(int) -> int]] at 44:4
 example programs/caesar_cipher.ymm	strict	yes	
 example programs/classes_basics_access.ymm	dynamic-by-purpose	no	the program touches a private member: 'pin' is private in class 'Account' (the original catches an error and prints it)
-example programs/classes_inheritance_super.ymm	failed	no	checker: error[S0005 missing-return-type]: 'lambda' has no return type [the traced run saw: float, int]
+example programs/classes_inheritance_super.ymm	dynamic-by-purpose	no	deliberate TypeError by calling report("not a shape") on a typed parameter; also reads __parents__ (no static type)
 example programs/classes_static_fields.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Ticket.PREFIX': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/comprehensions.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
 example programs/control_flow_loops.ymm	strict	yes	
 example programs/destructors_lifetime.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete r' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
-example programs/dictionaries.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for dict[str, int].sorted_by_value(): got 1 on a dict[str, int] (the original catches an error and prints it)
+example programs/dictionaries.ymm	failed	no	checker refuses dict.sorted_by_value() with 1 argument that the VM accepts (checker signature gap)
 example programs/digital_clock.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'Color.RED': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/errors_custom_classes.ymm	strict	yes	
-example programs/errors_try_catch_finally.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: a list[int] | dict[str, int] cannot be indexed (the original catches an error and prints it)
+example programs/errors_try_catch_finally.ymm	failed	no	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/files_and_os.ymm	library	no	the library 'FileStream' has no strict signatures yet
 example programs/float_formatting.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for float.to_string(): got 1 on a float
 example programs/fstring_format_specs.ymm	strict	yes	
-example programs/functions_defaults_keywords.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'greet': the elements of the `*` argument are int but 'name' is str
-example programs/functions_overloads_typed.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot return from 'label': found str, expected int
-example programs/functions_varargs_spread.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot call 'mean_of': argument 2 ('nums') is str but the parameter is int
+example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	no	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
+example programs/functions_overloads_typed.ymm	dynamic-by-purpose	no	deliberate TypeError tests of typed parameters and returns (label returns a str through `-> int`)
+example programs/functions_varargs_spread.ymm	dynamic-by-purpose	no	deliberate TypeError: mean_of(1, "x") on typed varargs
 example programs/game_of_life.ymm	strict	yes	
 example programs/huffman_tree.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot use as the default of 'data': found None, expected tuple[int, str]
 example programs/julian.ymm	library	no	the library 'Raylib' has no strict signatures yet
@@ -3858,13 +3858,13 @@ example programs/rpn_calculator.ymm	failed	no	checker: error[S0005 missing-retur
 example programs/serial_module.ymm	library	no	the library 'Serial' has no strict signatures yet
 example programs/sorting_algorithms.ymm	strict	yes	
 example programs/speedometer.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/stack_and_queue.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
+example programs/stack_and_queue.ymm	failed	no	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
 example programs/state_machine.ymm	strict	no	variable type dict[str, dict[str, str]] at 20:1
 example programs/string_methods_edit.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.truncate(): got 2 on a str
 example programs/string_methods_query.ymm	failed	no	checker: error[S0027 no-signature]: the method 'ascii' of str has no strict signature yet
 example programs/switch_and_skip.ymm	strict	yes	
-example programs/text_table_formatter.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'rows' of 'format_table' has no type [the traced run saw: list[list[int]], list[list[str|int|float]]]
-example programs/time_module.ymm	failed	no	checker: error[S0027 no-signature]: 'Time.Format' has no strict signature yet
+example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
+example programs/time_module.ymm	library	no	'Time.Format' has no strict signature yet
 example programs/tuples_and_sets.ymm	failed	no	checker: error[S0027 no-signature]: the method 'sorted' of tuple[int, int, int, int, int] has no strict signature yet
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	

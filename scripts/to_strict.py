@@ -989,7 +989,7 @@ def repair(ymm, text, d, orig, hints=None, rounds=80):
         for T in cs:
             t2 = text[:ins_at] + mk(T) + text[ins_at:]
             e2, n2 = check_text(ymm, t2, d)
-            if sum(1 for e in e2 if e[:3] == tgt[:3]) >= same or n2 > n:
+            if sum(1 for e in e2 if e[:3] == tgt[:3]) >= same:
                 continue
             if fallback is None or n2 < fallback[0]:
                 fallback = (n2, t2)
