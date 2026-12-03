@@ -86,7 +86,7 @@ K kindOf(TypeP t) {
 	}
 	case TK::Dict:
 		if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) &&
-			(t->args[1]->k == TK::Int || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str)) return K::D;
+			(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str)) return K::D;
 		return K::X;
 	case TK::List:
 		if (t->args.size() == 1) {
@@ -1747,7 +1747,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 					visit(a->value, [&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && (!x->res || (x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod))) userCall = true; });
 					if (userCall) unsup("compound store into a dict element with a user call on the right", a->line, a->col);
 					out += I + "    " + cppT(vt) + " " + val + "_c = ys::dat(" + base.c + ", " + key + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
-					Em cur2{val + "_c", vk, false, vt};
+					Em cur2{bigT(vt) ? "ys::num_I(" + val + "_c)" : val + "_c", vk, bigT(vt), vt};
 					Em res = compound(a, cur2);
 					out += I + "    " + cppT(vt) + " " + val + " = " + conv(res, vk, vsk, a->line, a->col, vt) + ";\n";
 				}
@@ -2284,6 +2284,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 	case ExprType::DICT: {
 		auto *dl = static_cast<DictExpr *>(e);
 		if (kindOf(e->sty) != K::D) unsup("dict literal of type " + e->sty->str(), e->line, e->col);
+		if (bigT(e->sty->args[1]) && !dl->items.empty()) unsup("dict literal with bigint values", e->line, e->col);
 		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
 		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
@@ -2414,6 +2415,24 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (it == fns.end() || !it->second.cls || !classOfType(ix->base->sty)) unsup("index method outside the file", ix->line, ix->col);
 		return bindCall(it->second, {ix->index}, ix->line, ix->col, objRef(ix->base), it->second.cpp, it->second.ret);
 	}
+	if (ix->index->type == ExprType::SLICE) { // x[a:b:c]
+		auto *sl = static_cast<SliceExpr *>(ix->index);
+		Em base = ex(ix->base);
+		if (base.k != K::S && !isList(base.k) && base.k != K::G && base.k != K::LO) unsup("slice of this type", ix->line, ix->col);
+		std::string pre, args;
+		Expr *parts[3] = {sl->start, sl->end, sl->step};
+		for (int i = 0; i < 3; i++) {
+			std::string t = tmp();
+			if (!parts[i]) { pre += "ys::I " + t + " = ys::mk(0); "; args += "false, " + t + ", "; continue; }
+			Em v = ex(parts[i]);
+			if (v.k != K::I) unsup("slice bound of this type", ix->line, ix->col);
+			pre += "ys::I " + t + " = " + asI(v) + "; ";
+			args += "true, " + t + ", ";
+		}
+		std::string b = tmp();
+		std::string fn = base.k == K::S ? "ys::str_pslice" : "ys::list_pslice";
+		return Em{"({ auto " + b + " = " + base.c + "; " + pre + fn + "(" + b + ", " + args + where + "); })", base.k, false, base.ty};
+	}
 	if (ix->index->type == ExprType::RANGE) {
 		auto *r = static_cast<RangeExpr *>(ix->index);
 		Em base = ex(ix->base);
@@ -2453,6 +2472,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
 		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
 		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
+		if (bigT(vt)) return Em{"ys::num_I(ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + "))", K::I, true, vt};
 		return Em{"ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + ")", kindOf(vt), false, vt};
 	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
@@ -2924,6 +2944,7 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	}
 	if (f->collections.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D) { // a loop runs over a snapshot of the pairs (probed: docs/strict-mode-log-s7.md)
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
+		if (bigT(f->collections[0]->sty->args[1])) unsup("loop over a dict with bigint values", f->line, f->col);
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 		Em c = ex(f->collections[0]);
 		TypeP dt = c.ty;
@@ -3124,7 +3145,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
-		if (rk != (c->valueExpr ? K::D : K::SE)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && bigT(c->sty->args[1]))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
@@ -3673,6 +3694,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		const std::string &mn = m->method;
 		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
 		K kk = kindOf(kt), vk = kindOf(vt);
+		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
 		if (mn == "keys" && m->args.empty()) {
 			K rk = kindOf(m->sty);

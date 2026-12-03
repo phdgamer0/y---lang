@@ -251,6 +251,18 @@ template <class T> inline std::vector<T> list_slice(const std::vector<T> &v, I a
 	for (long long i = lo; i < hi; i += step) r.push_back(v[(size_t)i]);
 	return r;
 }
+// `x[a:b:c]` (docs/strict-mode-log-s9.md): the VM's slice indices. Only an int that is not a BigInt counts as given; a missing (or BigInt) bound takes the default of the step's direction.
+std::vector<long long> slice_idx(size_t n, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col);
+template <class T> inline std::vector<T> list_pslice(const std::vector<T> &v, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	std::vector<T> r;
+	for (long long i : slice_idx(v.size(), ha, a, hb, b, hc, c, line, col)) r.push_back(v[(size_t)i]);
+	return r;
+}
+inline std::string str_pslice(const std::string &s, bool ha, I a, bool hb, I b, bool hc, I c, int line, int col) {
+	std::string r;
+	for (long long i : slice_idx(s.size(), ha, a, hb, b, hc, c, line, col)) r += s[(size_t)i];
+	return r;
+}
 int str_cmp(const std::string &a, const std::string &b);
 bool str_has(const std::string &needle, const std::string &s);
 inline bool truthy(const std::string &s) { return !s.empty(); }
@@ -604,6 +616,7 @@ inline std::string dfmt(i64 v) { return std::to_string(v); }
 inline std::string dfmt(double v) { return fmt_f(v); }
 inline std::string dfmt(bool v) { return v ? "true" : "false"; }
 inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
+inline std::string dfmt(const Num &v) { return fmt_num(v); } // a bigint value
 template <class K> using Set = std::unordered_set<K, DH<K>>;
 template <class K> inline std::string fmt_set(const Set<K> &s) {
 	if (s.empty()) return "{,}";
