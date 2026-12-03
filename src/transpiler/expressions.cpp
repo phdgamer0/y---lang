@@ -384,13 +384,20 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			{ // C++ evaluates the arguments of a call in no fixed order (GCC: last first); the VM goes left to right
 				// two typed arguments that can fail (a conversion or an overflow that names its parameter): the first parameter's error is the VM's
 				size_t fallible = 0;
-				for (const auto &pc : pieces)
-					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos)
+				auto keptScalar = [&](size_t k) { // a typed scalar parameter the callee keeps as a Value: it checks on entry, after every argument is evaluated
+					return k < info.params.size() && info.paramTypeStrs[k] == "Value" && !info.params[k].isVariadic && !info.params[k].isKwargs && info.params[k].mode == CopyMode::SHALLOW &&
+							 (info.params[k].type == ValueType::INT || info.params[k].type == ValueType::FLOAT || info.params[k].type == ValueType::BOOL);
+				};
+				for (size_t k = 0; k < pieces.size(); k++) {
+					const auto &pc = pieces[k];
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || (keptScalar(k) && pc.second != INT_MAX))
 						fallible++;
+				}
 				if (seqCall || fallible >= 2) {
 					std::vector<size_t> order(pieces.size()); // evaluate in source order, pass in parameter order
 					for (size_t k = 0; k < order.size(); k++) order[k] = k;
 					std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return pieces[x].second < pieces[y].second; });
+					bool anyDefer = false;
 					std::string ord = "[&]() -> decltype(auto) { ", fwd;
 					// the VM binds (copies) by-value arguments after all of them are evaluated: a `__y_shallow(x)` / `__y_deep(x)` piece
 					// captures x now and copies when the call is made
@@ -405,8 +412,23 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 								break;
 							}
 						}
+						if (keptScalar(k) && pieces[k].second != INT_MAX && code.find("__y_pre_") == std::string::npos) {
+							const ValueType vt = info.params[k].type;
+							code = std::string(vt == ValueType::INT ? "__y_pre_int(" : vt == ValueType::FLOAT ? "__y_pre_float(" : "__y_pre_bool(") + "__y_val(" + code + "), " + cppStr(info.params[k].name) + ")";
+						}
+						// a parameter check that can fail (conversion, overflow naming the parameter) is held back until every argument has been evaluated: the VM binds then
+						const std::string &pt = info.paramTypeStrs[k];
+						const bool mutableRef = !pt.empty() && pt.back() == '&' && pt.rfind("const ", 0) != 0;
+						if (!mutableRef && k < info.params.size() && !info.params[k].isVariadic && !info.params[k].isKwargs &&
+							 (code.find("__y_arg_") != std::string::npos || code.find("__y_pre_") != std::string::npos || code.find("__y_ckn_") != std::string::npos || code.find("__y_wf_") != std::string::npos || code.find("__y_to_int_n(") != std::string::npos) &&
+							 code.rfind("__y_tmp_lvalue(", 0) != 0) {
+							code = "_df.run(" + std::to_string(k) + ", [&]() -> decltype(auto) { return " + code + "; })";
+							anyDefer = true;
+						}
 						ord += (wrapFn[k].empty() ? "auto &&_o" : "Value _o") + std::to_string(k) + " = " + code + "; ";
 					}
+					if (anyDefer) ord += "_df.check(); ";
+					if (anyDefer) ord.insert(std::string("[&]() -> decltype(auto) { ").size(), "__YDefer _df; ");
 					for (size_t k = 0; k < pieces.size(); k++)
 						fwd += (k ? ", " : "") + (wrapFn[k].empty() ? "std::forward<decltype(_o" + std::to_string(k) + ")>(_o" + std::to_string(k) + ")" : wrapFn[k] + "(std::move(_o" + std::to_string(k) + "))");
 					if (info.returnTypeStr == "void") ord += targetFunc + "(" + fwd + "); return Value::None(); }()"; // a function without a result gives None

@@ -1,0 +1,11 @@
+E List index out of range
+E Type mismatch for 'a': expected int(), got bigint()
+E List index out of range
+E Type mismatch for 'b': expected int(), got bigint()
+E Type mismatch for 'a': expected int(), got bigint()
+E List index out of range
+E Type mismatch for 'b': expected int(), got bigint()
+E Type mismatch for 'a': expected int(), got bigint() aa2bc
+4 7
+Program finished successfully in X seconds with code 0
+rc=0
