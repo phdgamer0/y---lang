@@ -3157,6 +3157,11 @@ inline void __y_range_check(long long a, long long b, long long c) {
     checkRangeBounds(Value::Int(a), Value::Int(b), Value::Int(c), 0, 0);
     if (c == 0) throw ValueError("range() step must not be zero", 0, 0);
 }
+inline long long __y_range_count(long long start, long long step, long long end) { // the number of elements of range(start, end, step) (an upper bound is enough: it only sizes a reservation)
+    if (step > 0 ? start >= end : start <= end) return 0;
+    __int128 n = ((__int128)end - start + (step > 0 ? step - 1 : step + 1)) / step;
+    return n > (__int128)(1LL << 40) ? (1LL << 40) : (long long)n;
+}
 inline bool __y_range_at(long long start, long long step, long long i, long long end, long long &cur) {
     long long m;
     if (__builtin_mul_overflow(step, i, &m) || __builtin_add_overflow(start, m, &cur)) return false; // far past any bound (limit 2**53)

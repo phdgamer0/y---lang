@@ -116,6 +116,7 @@ std::string letValue(Expr *value, const std::string &code) {
 	case ExprType::NUMBER:
 	case ExprType::STRING:
 	case ExprType::BOOL:
+	case ExprType::COMPREHENSION: // a fresh container nothing else holds: nothing to copy
 		return code;
 	default:
 		return "__y_sc(__y_val(" + code + "))";
@@ -213,6 +214,55 @@ bool hasCall(Expr *e) {
 			if (hasCall(cl.iterable) || hasCall(cl.cond))
 				return true;
 		return false;
+	}
+	default: return false;
+	}
+}
+// a comprehension body / filter without a lambda or an @reference to the comprehension variable (nothing can reach it by name, so it may be a native int)
+bool simpleCompExpr(Expr *e) {
+	if (!e)
+		return true;
+	auto all = [](const std::vector<Expr *> &v) {
+		for (Expr *x : v)
+			if (!simpleCompExpr(x))
+				return false;
+		return true;
+	};
+	switch (e->type) {
+	case ExprType::NUMBER: case ExprType::STRING: case ExprType::BOOL: case ExprType::VAR: return true;
+	case ExprType::BINARY: return simpleCompExpr(static_cast<BinExpr *>(e)->left) && simpleCompExpr(static_cast<BinExpr *>(e)->right);
+	case ExprType::INDEX: return simpleCompExpr(static_cast<IndexExpr *>(e)->base) && simpleCompExpr(static_cast<IndexExpr *>(e)->index);
+	case ExprType::GET: return simpleCompExpr(static_cast<GetExpr *>(e)->object);
+	case ExprType::TERNARY: {
+		auto t = static_cast<TernaryExpr *>(e);
+		return simpleCompExpr(t->condition) && simpleCompExpr(t->trueBranch) && simpleCompExpr(t->falseBranch);
+	}
+	case ExprType::LIST: return all(static_cast<ListExpr *>(e)->elements);
+	case ExprType::TUPLE: return all(static_cast<TupleExpr *>(e)->elements);
+	case ExprType::CALL: {
+		auto c = static_cast<CallExpr *>(e);
+		return !c->callee && all(c->args);
+	}
+	case ExprType::METHOD_CALL: {
+		auto c = static_cast<MethodCallExpr *>(e);
+		return simpleCompExpr(c->object) && all(c->args);
+	}
+	case ExprType::SET: return all(static_cast<SetExpr *>(e)->elements);
+	case ExprType::VECTOR: return all(static_cast<VectorExpr *>(e)->elements);
+	case ExprType::FSTRING: return all(static_cast<FStringExpr *>(e)->parts);
+	case ExprType::DICT:
+		for (auto &kv : static_cast<DictExpr *>(e)->items)
+			if (!simpleCompExpr(kv.first) || !simpleCompExpr(kv.second))
+				return false;
+		return true;
+	case ExprType::COMPREHENSION: { // an inner comprehension sees the variable through the same native scope
+		auto c = static_cast<CompExpr *>(e);
+		if (!simpleCompExpr(c->expression) || !simpleCompExpr(c->valueExpr) || !simpleCompExpr(c->iterable) || !simpleCompExpr(c->filter))
+			return false;
+		for (auto &cl : c->rest)
+			if (!simpleCompExpr(cl.iterable) || !simpleCompExpr(cl.cond))
+				return false;
+		return true;
 	}
 	default: return false;
 	}

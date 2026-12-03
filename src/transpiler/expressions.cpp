@@ -905,8 +905,42 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			}
 			clauses.insert(clauses.end(), c->rest.begin(), c->rest.end());
 		}
-		beginScope("");
 		const bool simpleComp = c->rest.empty() && c->varName.find(',') == std::string::npos; // one variable, at most one `if`: the variable is a C++ local
+		// `[f(i) for i in range(a, b, c)]`: no range list. Native int bounds: a counted loop on a native int; any other bounds: __YRangeLoop (which looks `range` up
+		// and calls it when it is not the built-in or an argument is not an int). The arguments are evaluated once, in order, before the first element, as the call would.
+		std::string rngA0, rngA1, rngA2;
+		std::vector<std::string> rngArgs;
+		bool natRange = false, yrlRange = false;
+		if (simpleComp && !programHasDelete && !g_usesPos && c->iterable && c->iterable->type == ExprType::CALL) {
+			auto rc = static_cast<CallExpr *>(c->iterable);
+			bool ok = !rc->callee && rc->name == "range" && !rc->args.empty() && rc->args.size() <= 3 && simpleCompExpr(c->expression) && simpleCompExpr(c->filter);
+			bool allNative = true;
+			for (size_t i = 0; ok && i < rc->args.size(); i++) {
+				Expr *a = rc->args[i];
+				ok = a && a->type != ExprType::SPREAD && !(a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON) && (i >= rc->modes.size() || rc->modes[i] == CopyMode::SHALLOW);
+				allNative = allNative && ok && exprType(a, false) == "long long";
+			}
+			if (ok) {
+				if (allNative && !userFunctions.count("range") && !g_fnNames.count("range") && !lookupNativeVar("range") && !lookupConst("range")) {
+					natRange = true;
+					rngA0 = "0LL";
+					rngA2 = "1LL";
+					if (rc->args.size() == 1) {
+						rngA1 = emitNative(rc->args[0], false);
+					} else {
+						rngA0 = emitNative(rc->args[0], false);
+						rngA1 = emitNative(rc->args[1], false);
+						if (rc->args.size() == 3)
+							rngA2 = emitNative(rc->args[2], false);
+					}
+				} else {
+					yrlRange = true;
+					for (Expr *a : rc->args)
+						rngArgs.push_back("__y_val(" + transpileExpr(a) + ")");
+				}
+			}
+		}
+		beginScope("");
 		std::string compVar;
 		for (const auto &cl : clauses) {
 			if (cl.var.empty())
@@ -915,7 +949,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			size_t comma = cl.var.find(',');
 			if (simpleComp) {
 				compVar = getUniqueVar("y_" + cl.var);
-				nativeScopes.back()[cl.var] = {"Value", false, false, compVar}; // no Env per element
+				nativeScopes.back()[cl.var] = {natRange ? "long long" : "Value", false, false, compVar}; // no Env per element
 			} else if (comma == std::string::npos) {
 				nativeScopes.back()[cl.var] = {"", false, false}; // the loop variable lives in current_env
 			} else {
@@ -932,7 +966,17 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				size_t comma = cl.var.find(',');
 					// the list is walked live, like the VM's loop (an element appended or removed by the body is seen), not over a snapshot
 					const std::string lpv = "_lp" + it, ixv = "_ix" + it;
-					if (simpleComp) {
+					if (yrlRange) {
+						std::string args;
+						for (size_t k = 0; k < rngArgs.size(); k++)
+							args += (k ? ", " : "") + rngArgs[k];
+						code += "        __YRangeLoop _rl" + it + "(__y_site<__COUNTER__>(), current_env, {" + args + "});\n        long long " + ixv + " = 0;\n        for (;; " + ixv + "++) {\n        Value " + compVar + ";\n        if (!_rl" + it + ".next(" + ixv + ", " + compVar + ")) break;\n";
+					} else if (natRange) {
+						const std::string rs = "_rs" + it, re = "_re" + it, rt = "_rt" + it, cur = "_cur" + it;
+						code += "        long long " + rs + " = " + rngA0 + ", " + re + " = " + rngA1 + ", " + rt + " = " + rngA2 + "; __y_range_check(" + rs + ", " + re + ", " + rt + ");\n";
+						code += "        long long " + ixv + " = 0;\n        for (;; " + ixv + "++) {\n        long long " + cur + ";\n        if (!__y_range_at(" + rs + ", " + rt + ", " + ixv + ", " + re + ", " + cur + ")) break;\n";
+						code += "        long long " + compVar + " = " + cur + ";\n";
+					} else if (simpleComp) {
 						code += "        __YLoop " + lpv + "(std::vector<Value>{__y_val(" + transpileExpr(cl.iterable) + ")}, 0u, 0u); " + lpv + ".noCopy = true; long long " + ixv + " = 0;\n        for (; " + lpv + ".next(" + ixv + "); " + ixv + "++) {\n";
 						code += "        Value " + compVar + " = " + lpv + ".v[0];\n";
 					} else if (comma == std::string::npos) {
@@ -958,6 +1002,19 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		else
 			code += "        _out.push_back(__y_val(" + transpileExpr(c->expression) + "));\n";
 		endScope(false);
+		if (!isDict && !isSet && c->typeToken != TokenType::LPAREN && c->typeToken != TokenType::LT) { // a list: filled in place (no vector copied into the list), reserved when the count is known
+			std::string res;
+			if (natRange && clauses.size() == 1)
+				res = "        _out.reserve((size_t)std::min<long long>(__y_range_count(_rs_it0, _re_it0, _rt_it0), 1LL << 22));\n";
+			{
+				std::string body = code;
+				if (!res.empty()) { // the reservation goes after the range arguments are known: right after their declaration line
+					size_t nl = body.find('\n');
+					body.insert(nl + 1, res);
+				}
+				return "([&]() -> Value {\n        Value _res = Value::List(std::vector<Value>{});\n        auto &_out = static_cast<ListObject *>(_res.ref.get())->elements;\n" + body + closes + "        return _res;\n    })()";
+			}
+		}
 		std::string container = isDict ? "std::unordered_map<Value, Value, ValueHash, ValueEqual>" : isSet ? "std::unordered_set<Value, ValueHash, ValueEqual>" : "std::vector<Value>";
 		std::string make = isDict ? "Value::Dict(_out)" : isSet ? "Value::Set(_out)" : c->typeToken == TokenType::LPAREN ? "Value::Tuple(_out)" : c->typeToken == TokenType::LT ? "Value::Vector(_out)" : "Value::List(_out)";
 		return "([&]() -> Value {\n        " + container + " _out;\n" + code + closes + "        return " + make + ";\n    })()";
