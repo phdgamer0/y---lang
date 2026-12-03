@@ -1160,9 +1160,10 @@ public:
 			unsup("conversion to float", line, col);
 		}
 		if (want == K::NM) {
-			if (e.k == K::NM) return e.c;
+			// every store of a BigInt into an `int | float` place turns it into a float (probed: let, parameter, return, list element, append, assignment)
+			if (e.k == K::NM) return "ys::num_store(" + e.c + ")";
 			if (e.k == K::F) return "ys::Num(" + e.c + ")";
-			if (e.k == K::I) return e.big ? "ys::Num(" + e.c + ")" : "ys::Num((long long)(" + e.c + "))";
+			if (e.k == K::I) return e.big ? "ys::num_store(" + e.c + ")" : "ys::Num((long long)(" + e.c + "))";
 			if (e.k == K::B) return "ys::Num((long long)(" + e.c + "))";
 			unsup("conversion to int | float", line, col);
 		}
@@ -1996,6 +1997,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::LB: r.c = "ys::as_lb(" + v + ")"; break;
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
+		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
+		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
 		default: unsup("library result of type " + (t ? t->str() : std::string("?")), line, col);
 		}
@@ -2079,9 +2082,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + conv(a, K::P, sk, e->line, e->col, e->sty) + ") : " + T + "(" + conv(b, K::P, sk, e->line, e->col, e->sty) + "))", K::P, false, e->sty};
 			}
 		if (k == K::NM) {
-				Sink sk{"ys::S_TYPED", "", e->line, e->col};
-				return Em{"(" + condOf(t->condition) + " ? " + conv(a, K::NM, sk, e->line, e->col) + " : " + conv(b, K::NM, sk, e->line, e->col) + ")", K::NM, false, e->sty};
-			}
+			auto nm = [&](const Em &v) { return v.k == K::NM ? v.c : v.k == K::F ? "ys::Num(" + v.c + ")" : v.big ? "ys::Num(" + v.c + ")" : "ys::Num((long long)(" + v.c + "))"; };
+			return Em{"(" + condOf(t->condition) + " ? " + nm(a) + " : " + nm(b) + ")", K::NM, false, e->sty};
+		}
+
 		if (k == K::O) {
 				std::string T = cppT(e->sty);
 				Sink sk{"ys::S_TYPED", "", e->line, e->col};
@@ -2383,6 +2387,7 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	std::string iv = idx.c;
 	if (base.k == K::G) {
 		TypeP et = base.ty->args[0];
+		if (kindOf(et) == K::T || kindOf(et) == K::NM) return Em{"ys::cp(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et}; // an immutable element is read as a value: the cell may go before the value is used
 		return Em{"ys::dr(ys::at(" + base.c + ", " + iv + ", " + where + "))", kindOf(et), false, et};
 	}
 	if (base.k == K::LO) return Em{"ys::at(" + base.c + ", " + iv + ", " + where + ")", K::O, false, base.ty->args[0]};
@@ -2534,7 +2539,13 @@ Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, 
 	};
 auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullptr_t" : v.big ? "ys::I" : v.k == K::B ? "bool" : v.k == K::I ? "long long" :v.k == K::F ? "double" : cppK(v.k, v.ty); };
 	if (L.k == K::NM || R.k == K::NM) { // `int | float`: the VM's rule for the pair of kinds that meet (ys::nbin)
-		auto num = [&](const Em &v) -> std::string { Sink sk{"ys::S_TYPED", "", line, col}; if (v.k != K::NM && v.k != K::I && v.k != K::F && v.k != K::B) unsup("operator between int | float and another type", line, col); return conv(v, K::NM, sk, line, col); };
+		auto num = [&](const Em &v) -> std::string { // an operand, not a store: a BigInt stays one
+			if (v.k == K::NM) return v.c;
+			if (v.k == K::F) return "ys::Num(" + v.c + ")";
+			if (v.k == K::I) return v.big ? "ys::Num(" + v.c + ")" : "ys::Num((long long)(" + v.c + "))";
+			if (v.k == K::B) return "ys::Num((long long)(" + v.c + "))";
+			unsup("operator between int | float and another type", line, col);
+		};
 		const char *code = nullptr;
 		int ci = -1;
 		switch (op) {
@@ -2553,8 +2564,6 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		default: unsup("operator on int | float", line, col);
 		}
 		std::string a = num(L), c = num(R);
-		if (L.k == K::NM) a = L.c;
-		if (R.k == K::NM) c = R.c;
 		auto both = [&](const std::function<std::string(std::string, std::string)> &mk) { return seq("ys::Num(" + a + ")", "ys::Num", "ys::Num(" + c + ")", "ys::Num", mk); };
 		if (code) return Em{both([&](std::string x, std::string y) { return "ys::nbin(" + std::string(code) + ", " + x + ", " + y + ", " + where + ")"; }), K::NM};
 		if (ci >= 0) return Em{both([&](std::string x, std::string y) { return "ys::ncmp(" + std::to_string(ci) + ", " + x + ", " + y + ")"; }), K::B};

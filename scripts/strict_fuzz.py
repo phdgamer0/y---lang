@@ -920,6 +920,122 @@ class GT:
         return "\n".join(out) + "\n"
 
 
+class GN:
+    """Stage S8 programs: lists of tuples (append, index, loops with unpacking, sorts, `is in`, dict items), lambdas and function values (passed to
+    built-in methods and to functions), `int | float` arithmetic (with BigInts, floats, errors), dict / set comprehensions, set add / remove / loops."""
+    NUMS = ["0", "1", "-1", "7", "-7", "2", "3", "1000", "9223372036854775807", "-9223372036854775807", "2.5", "-0.5", "0.0", "-0.0", "1e10", "3.0", "0.1"]
+    STRS = ['"a"', '"bb"', '"zed"', '"x y"', '"kiwi"', '"fig"', '"apple"', '"pear"']
+
+    def __init__(self, rng):
+        self.r = rng
+
+    def ilist(self, n=None):
+        r = self.r
+        return "[" + ", ".join(str(r.choice([r.randint(-9, 30), r.randint(-100, 100), 0, 1, 2**33])) for _ in range(n if n is not None else r.randint(1, 8))) + "]"
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S8", "let gk: int = %d" % r.randint(1, 9)]
+        out.append("define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }")
+        out.append("define function addk(a: int) -> int: { return a + gk }")
+        out.append("define function sq(a: int) -> int: { return a * a }")
+        out.append("define function isodd(a: int) -> bool: { return a % 2 === 1 }")
+        out.append("define function numop(a: int | float, b: int | float) -> int | float: { return a - b }")
+        out.append("define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }")
+        out.append("define function main() -> None: {")
+        L = out.append
+        for step in range(r.randint(5, 14)):
+            k = r.choice(["lt", "lt2", "lam", "lam2", "num", "num", "num2", "comp", "set", "items", "fv"])
+            s = str(step)
+            if k == "lt":
+                tt = r.choice([("int", "str"), ("int", "float"), ("str", "int"), ("float", "str")])
+                def lit(t):
+                    return str(r.choice([r.randint(-5, 9), 100, 2**40])) if t == "int" else r.choice(self.STRS) if t == "str" else r.choice(["1.5", "-2.25", "0.0", "3.0"])
+                items = [f"({lit(tt[0])}, {lit(tt[1])})" for _ in range(r.randint(1, 5))]
+                nm = f"tuple[{tt[0]}, {tt[1]}]"
+                L(f"   let lt{s}: list[{nm}] = [{', '.join(items)}]")
+                L(f"   lt{s}.append(({lit(tt[0])}, {lit(tt[1])}))")
+                L(f"   println(lt{s}, length(lt{s}), lt{s}[0], lt{s}[-1], lt{s}[0][1])")
+                L(f"   for a{s}, b{s} in lt{s} do: {{ println(a{s}, b{s}) }}")
+                L(f"   for e{s} in lt{s} do: {{ println(e{s}) }}")
+                L(f"   println({items[0]} is in lt{s}, ({lit(tt[0])}, {lit(tt[1])}) is not in lt{s})")
+                L(f"   println(lt{s}.sorted(), lt{s}.reversed(), lt{s}.copy(), lt{s} === lt{s}.copy(), lt{s} + lt{s})")
+                L(f"   lt{s}.reverse()")
+                L(f"   println(lt{s}.first(), lt{s}.last(), lt{s}[0..2])")
+                if r.random() < 0.5:
+                    L(f"   let pp{s} := lt{s}.pop()")
+                    L(f"   println(pp{s}, lt{s})")
+            elif k == "lt2":
+                L(f"   let xs{s}: list[int] = {self.ilist()}")
+                L(f"   println(xs{s}.pairs(), xs{s}.zip(xs{s}.reversed()), xs{s}.pairs().take(2))")
+                L(f"   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs{s}.pairs()])")
+                L(f"   let pr{s}: list[tuple[int, int]] = xs{s}.pairs()")
+                L(f"   pr{s}.sort_by(define lambda function(e: tuple[int, int]) -> int: {{ return -e[0] }})")
+                L(f"   println(pr{s})")
+                L(f"   if length(xs{s}) > 1: {{ println(xs{s}.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: {{ return e[1] }})) }}")
+            elif k == "lam":
+                a, b = r.randint(-5, 9), r.randint(-9, 9)
+                big = r.random() < 0.2
+                L(f"   let f{s} := define lambda function(a: int) -> int: {{ return a * {3000000000 if big else a} + {b} + gk }}")
+                L(f"   let g{s}: function[(int) -> int] = define lambda function(a: int) -> int: {{ return a - {b} }}")
+                L(f"   println(f{s}({r.randint(-5, 20)}), g{s}(gk), applyf(f{s}, {r.randint(0, 6)}), applyf(g{s}, 2), applyf(sq, 7), applyf(addk, 1))")
+                L(f"   println(f{s}, g{s}, addk, typeof(f{s}))")
+            elif k == "lam2":
+                L(f"   let ys{s}: list[int] = {self.ilist()}")
+                L(f"   println(ys{s}.map(sq), ys{s}.map(define lambda function(n: int) -> int: {{ return n * 2 + gk }}), ys{s}.select(isodd), ys{s}.fold(0, define lambda function(acc: int, n: int) -> int: {{ return acc + n }}))")
+                L(f"   println(ys{s}.map(define lambda function(n: int) -> str: {{ return string(n) + \"!\" }}), ys{s}.map(define lambda function(n: int) -> bool: {{ return n > 3 }}), ys{s}.map(define lambda function(n: int) -> float: {{ return n / 4 }}))")
+                L(f"   ys{s}.sort_by(define lambda function(n: int) -> int: {{ return -n }})")
+                L(f"   println(ys{s}, ys{s}.find(define lambda function(n: int) -> bool: {{ return n > 2 }}))")
+            elif k == "num":
+                a, b = r.choice(self.NUMS), r.choice(self.NUMS)
+                L(f"   let na{s}: int | float = {a}")
+                L(f"   let nb{s}: int | float = {b}")
+                for op in r.sample(["+", "-", "*", "/", "//", "%", "<", "<=", ">", ">=", "===", "!==", "==", "!="], r.randint(3, 8)):
+                    L(f"   try: {{ println(na{s} {op} nb{s}) }} catch Error as e{s} do: {{ println(\"E\", e{s}.message) }}")
+                L(f"   try: {{ println(-na{s}, !na{s}, na{s} ** 2, numop(na{s}, nb{s}), half(nb{s}), f\"{{na{s}}}|{{nb{s}:>6}}\") }} catch Error as e{s}b do: {{ println(\"E\", e{s}b.message) }}")
+            elif k == "num2":
+                L(f"   let nl{s}: list[int | float] = [{', '.join(r.choice(self.NUMS) for _ in range(r.randint(1, 5)))}]")
+                L(f"   nl{s}.append(numop(1, 2.5))")
+                L(f"   nl{s}.append({r.choice(self.NUMS)})")
+                L(f"   println(nl{s}, length(nl{s}), nl{s}[0], nl{s}[-1], nl{s}.pop(), nl{s} === nl{s}.copy())")
+                L(f"   let acc{s}: int | float = 0")
+                L(f"   for x{s} in nl{s} do: {{ try: {{ acc{s} = acc{s} + x{s} * 2 }} catch Error as e{s} do: {{ println(\"E\") }} }}")
+                L(f"   println(acc{s}, nl{s}.map(define lambda function(v: int | float) -> int | float: {{ return v * 2 }}))")
+            elif k == "comp":
+                L(f"   let cw{s}: list[str] = [{', '.join(r.choice(self.STRS) for _ in range(r.randint(1, 7)))}]")
+                L(f"   let cx{s}: list[int] = {self.ilist()}")
+                L(f"   println({{w: length(w) for w in cw{s}}}, {{x % 5: x for x in cx{s} if x !== 0}}, {{length(w) for w in cw{s}}}, {{x % 7 for x in cx{s}}})")
+                L(f"   let cd{s}: dict[str, int] = {{w: length(w) for w in cw{s}}}")
+                L(f"   println({{k: v for k, v in cd{s}}}, {{v: k for k, v in cd{s}}}, {{x: y for x in [1, 2] for y in [3, 4]}})")
+            elif k == "set":
+                kt = r.choice(["int", "str"])
+                items = [str(r.randint(-5, 40)) if kt == "int" else r.choice(self.STRS) for _ in range(r.randint(1, 8))]
+                L(f"   let st{s}: set[{kt}] = {{{', '.join(items)}}}")
+                for _ in range(r.randint(1, 6)):
+                    v = str(r.randint(-5, 400)) if kt == "int" else r.choice(self.STRS)
+                    op = r.choice(["add", "add", "discard", "remove"])
+                    if op == "remove":
+                        L(f"   try: {{ st{s}.remove({v}) }} catch KeyError as e{s} do: {{ println(e{s}.message, e{s}.line, e{s}.col) }}")
+                    else:
+                        L(f"   st{s}.{op}({v})")
+                L(f"   println(st{s}, length(st{s}))")
+                L(f"   for z{s} in st{s} do: {{ println(z{s}) }}")
+                if kt == "int":
+                    L(f"   for z{s} in st{s} do: {{ if z{s} < 50: {{ st{s}.add(z{s} % 7 + 1000) }} }}")
+                    L(f"   println(st{s})")
+            elif k == "items":
+                L(f"   let dd{s}: dict[str, int] = {{{', '.join(f'{r.choice(self.STRS)}: {r.randint(-3, 99)}' for _ in range(r.randint(1, 8)))}}}")
+                L(f"   println(dd{s}.items(), length(dd{s}.items()), dd{s}.items()[0])")
+                L(f"   for k{s}, v{s} in dd{s}.items() do: {{ println(k{s}, v{s}) }}")
+                L(f"   println(dd{s}.items().sorted(), dd{s}.items().reversed())")
+            elif k == "fv":
+                L(f"   let fn{s}: function[(int) -> bool] = isodd")
+                L(f"   let fg{s}: function[(int) -> int] = sq")
+                L(f"   println(fn{s}({r.randint(0, 9)}), fg{s}({r.randint(-9, 9)}), fn{s}, fg{s}, typeof(fn{s}))")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -929,6 +1045,7 @@ def main():
     ap.add_argument("--errors", action="store_true", help="generate error-class / optional / enum-helper programs (stage S6)")
     ap.add_argument("--dicts", action="store_true", help="generate dict programs (stage S7)")
     ap.add_argument("--tuples", action="store_true", help="generate tuple and set programs (stage S7)")
+    ap.add_argument("--s8", action="store_true", help="generate stage S8 programs: lists of tuples, lambdas, int | float, comprehensions, sets")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -936,8 +1053,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

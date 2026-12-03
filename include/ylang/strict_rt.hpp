@@ -302,6 +302,7 @@ std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
 template <class T> inline std::shared_ptr<T> mkc(T v) { return std::make_shared<T>(std::move(v)); }
 template <class T> inline T &dr(const std::shared_ptr<T> &p) { return *p; }
 template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
+template <class T> inline T cp(const std::shared_ptr<T> &p) { return *p; } // an immutable element, by value
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 template <class T> inline T deep(const T &x) { return x; }
@@ -363,6 +364,7 @@ public:
 	static V newlist();
 	static V native(std::function<V(const std::vector<V> &)> f); // a callable the VM's methods (map, sort_by...) can call
 	static bool is_float(const V &v);
+	static bool is_none(const V &v);
 	static V tup(const std::vector<V> &e); // a tuple value
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
@@ -413,6 +415,8 @@ inline bool operator==(const Num &a, const Num &b) { return nstrict(a, b); }
 bool ntruthy(const Num &a);
 Num nneg(const Num &a);
 std::string fmt_num(const Num &a);
+inline Num num_store(const Num &a) { if (a.isF || !a.i.b) return a; return Num(slow_tof(clone(a.i))); }
+inline Num num_store(I a) { if (!a.b) return Num(a); return Num(slow_tof(a)); }
 inline double num_f(const Num &a) { if (__builtin_expect(!a.isF, 0)) raise("TypeError", "internal: an int where a float was expected", 0, 0); return a.f; }
 inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
 inline long long num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
@@ -434,6 +438,7 @@ template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr
 	dst = std::move(r);
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
+template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
 // ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
 // A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the
 // name the VM prints: `<function name>` for a named function, `<function>` for a lambda.

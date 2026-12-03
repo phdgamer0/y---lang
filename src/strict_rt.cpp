@@ -529,6 +529,7 @@ V V::lb(const std::vector<B8> &x) {
 	return mk(Value::List(e));
 }
 V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+bool V::is_none(const V &v) { return vp(v)->type == ValueType::NONE; }
 bool V::is_float(const V &v) { const Value *x = vp(v); if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe(); return x->type == ValueType::FLOAT; }
 V V::native(std::function<V(const std::vector<V> &)> f) {
 	return mk(Value::Native([f](const std::vector<Value> &a, int, int) -> Value {
