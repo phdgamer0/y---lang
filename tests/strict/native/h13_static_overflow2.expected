@@ -1,0 +1,10 @@
+9000000000000000000
+error[E0017 TypeError]: Cannot change type of locked field 'Sub.v': it holds int(), got bigint()
+  --> h13_static_overflow2.Y:18:10  in main()
+   |
+18 |    Sub.v *= Sub.v
+   |          ^^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1,0 +1,52 @@
+#mode=strict
+define class Shape: {
+   #public:
+      let obj.count: int = 0
+      let const obj.SIDES: int = 3
+      let obj.tag: str = "s"
+      define function __construct__() -> object: {
+         obj.count += 1
+      }
+      define function bump() -> None: { obj.count += 10 }
+      define function get() -> int: { return obj.count }
+      define function name() -> str: { return obj.tag }
+   #protected:
+   #private:
+}
+define class Rect: inherits Shape: {
+   #public:
+      let obj.tag: str = "r"
+      define function __construct__() -> object: {
+         super().__construct__()
+         obj.count += 100
+      }
+   #protected:
+   #private:
+}
+define class Sq: inherits Rect: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(Shape.count, Rect.count, Sq.count)
+   let a := Shape()
+   println(Shape.count, Rect.count, Sq.count)
+   let r := Rect()
+   println(Shape.count, Rect.count, Sq.count)
+   a.bump()
+   println(Shape.count, Rect.count, Sq.count)
+   r.bump()
+   println(Shape.count, Rect.count, Sq.count)
+   let s := Sq()
+   println(Shape.count, Rect.count, Sq.count)
+   println(a.count, r.count, s.count, a.get(), r.get(), s.get())
+   println(a.name(), r.name(), s.name(), Shape.tag, Rect.tag, Sq.tag)
+   Shape.count = 5
+   println(Shape.count, Rect.count, Sq.count)
+   Sq.count += 1
+   println(Shape.count, Rect.count, Sq.count)
+   println(Shape.count)
+   println(Shape.count)
+   println(Shape.SIDES, Rect.SIDES, s.SIDES)
+}

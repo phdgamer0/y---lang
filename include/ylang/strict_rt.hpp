@@ -600,6 +600,8 @@ template <class T> inline std::string fmt_opt(const std::optional<T> &o) { retur
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
 // std::shared_ptr to a struct that derives from Obj; None is the null handle. `$x` deep-copies through ys_clone.
 struct Obj;
+// a static field of one class (S13): `has` is false until the class is written (or declares it); a read then goes to the parent
+template <class T> struct SSlot { bool has = false; T v{}; };
 struct Memo { std::unordered_map<const Obj *, sp<Obj>> m; }; // one `$x`: an object reached twice is copied once (the VM's deep copy keeps the sharing, and cycles)
 struct Obj : ESFT<Obj> {
 	virtual ~Obj() {}

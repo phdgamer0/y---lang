@@ -245,7 +245,8 @@ struct Sink {
 	const char *kind = "ys::S_TYPED";
 	std::string name;
 	int line = 0, col = 0;
-	std::string args() const { return std::string(kind) + ", " + quote(name) + ", " + std::to_string(line) + ", " + std::to_string(col); }
+	bool raw = false; // name is a C++ expression (const char *), not a text
+	std::string args() const { return std::string(kind) + ", " + (raw ? name : quote(name)) + ", " + std::to_string(line) + ", " + std::to_string(col); }
 };
 
 struct VarInfo {
@@ -280,6 +281,7 @@ struct CInfo {
 	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
 	CInfo *par = nullptr;
 	std::vector<LetStmt *> fields;
+	std::vector<LetStmt *> statics; // `let obj.f = literal` in the class body (S13)
 	std::vector<LetStmt *> cfields; // `let self.x` statements at the top of a constructor body: the field exists once the statement ran
 	std::vector<FuncStmt *> methods; // includes constructors
 	std::vector<FuncStmt *> ctors;
@@ -701,6 +703,16 @@ public:
 				for (Stmt *m : *body) {
 					if (m->type == StmtType::LET) {
 						auto *l = static_cast<LetStmt *>(m);
+						if (l->name.compare(0, 4, "obj.") == 0) {
+							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
+							K sk0 = kindOf(l->sty);
+							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S)) unsup("static field of this type or without a type", l->line, l->col);
+							ExprType vt = l->value->type;
+							if (!(vt == ExprType::NUMBER || vt == ExprType::STRING || vt == ExprType::BOOL)) unsup("static field initialised by a non-literal", l->line, l->col);
+							for (LetStmt *o : ci.statics) if (o->name == l->name) unsup("static field declared twice", l->line, l->col);
+							ci.statics.push_back(l);
+							continue;
+						}
 						if (l->name.compare(0, 5, "self.") != 0) unsup("static field " + l->name, l->line, l->col);
 						if (!l->value || !l->sty) unsup("field without a value or a type", l->line, l->col);
 						ci.fields.push_back(l);
@@ -774,6 +786,7 @@ public:
 		std::set<std::string> seen;
 		std::set<std::string> declared;
 		for (Stmt *st : f->body) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 4, "obj.") == 0) unsup("static field declared in a constructor", st->line, st->col);
 			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 5, "self.") == 0) {
 				auto *l = static_cast<LetStmt *>(st);
 				std::string n = l->name.substr(5);
@@ -792,6 +805,44 @@ public:
 				if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name.compare(0, 5, "self.") == 0) unsup("let self.x inside a nested block of a constructor", x->line, x->col);
 			}, [&](Expr *x) { if (x->type == ExprType::GET) seen.insert(static_cast<GetExpr *>(x)->name); });
 		}
+	}
+	// static fields: the nearest class (from ci up) that declares `let obj.name`
+	LetStmt *staticDecl(CInfo *ci, const std::string &name) {
+		for (CInfo *x = ci; x; x = x->par)
+			for (LetStmt *l : x->statics) if (l->name == "obj." + name) return l;
+		return nullptr;
+	}
+	std::vector<std::string> staticNames(CInfo *ci) { // every static field visible in ci (declared there or in an ancestor)
+		std::vector<std::string> r;
+		for (CInfo *x = ci; x; x = x->par)
+			for (LetStmt *l : x->statics) {
+				std::string n = l->name.substr(4);
+				if (std::find(r.begin(), r.end(), n) == r.end()) r.push_back(n);
+			}
+		return r;
+	}
+	struct StaticRef { CInfo *cls = nullptr; LetStmt *decl = nullptr; int mode = 0; std::string name; }; // mode 0: `obj.f` in a method, 1: `Class.f`, 2: `instance.f`
+	bool staticRefOf(GetExpr *g, StaticRef &r) {
+		Expr *o = g->object;
+		if (!o->sty) return false;
+		if (o->type == ExprType::VAR && o->sty->k == TK::ClassObj) {
+			const std::string &vn = static_cast<VarExpr *>(o)->name;
+			if (!classes.count(o->sty->name)) return false;
+			if (vn == "obj") {
+				r.cls = &classes[o->sty->name];
+				r.mode = 0;
+			} else if (classes.count(vn)) {
+				r.cls = &classes[vn];
+				r.mode = 1;
+			} else return false;
+		} else if (const SType *ct = classOfType(o->sty)) {
+			if (!classes.count(ct->name)) return false;
+			r.cls = &classes[ct->name];
+			r.mode = 2;
+		} else return false;
+		r.decl = staticDecl(r.cls, g->name);
+		r.name = g->name;
+		return r.decl != nullptr;
 	}
 	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
@@ -1227,6 +1278,35 @@ public:
 		for (FuncStmt *f : ci.methods) {
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : fi.wide ? std::string("ys::Num") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
+		}
+		{ // static fields (S13): a slot of this class per visible field; a read walks up to the first class with a slot; `obj.f` goes through the run-time class
+			for (const std::string &n : staticNames(&ci)) {
+				LetStmt *dl = staticDecl(&ci, n), *own = nullptr;
+				for (LetStmt *l : ci.statics) if (l->name == "obj." + n) own = l;
+				K k = kindOf(dl->sty);
+				std::string T = cppK(k, dl->sty), slot = "ss_" + ci.name + "_" + n;
+				bool first = true;
+				if (ci.par) for (const std::string &pn : staticNames(ci.par)) if (pn == n) first = false;
+				std::string init;
+				if (own) {
+					push();
+					FnInfo initFi;
+					initFi.cls = &ci;
+					initFi.leaf = true;
+					cur = &initFi;
+					Sink sk0{"ys::S_FIELD", n, own->line, own->col};
+					init = convE(own->value, k, sk0, own->sty);
+					cur = nullptr;
+					pop();
+				}
+				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
+				fwd += "inline " + T + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
+				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); }\n";
+				st += std::string("    ") + (first ? "virtual " : "") + T + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
+				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sset_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
+				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
+				d += "void " + C + "::ys_sset_" + n + "(" + T + " v) { sset_" + ci.name + "_" + n + "(std::move(v)); }\n";
+			}
 		}
 		for (FuncStmt *f : ci.methods)
 			if (f->name == "__destruct__") st += "    ~" + C + "() { " + fns[f].cpp + "(); }\n"; // checkDestructors: the one matched shape
@@ -2147,6 +2227,28 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		if (tg->type == ExprType::GET) {
 			auto *g = static_cast<GetExpr *>(tg);
+			StaticRef sr;
+			if (staticRefOf(g, sr)) {
+				// the VM creates or updates the own slot of the run-time class (`obj`) or of the named class; through an instance it makes an instance attribute: not emitted
+				if (sr.mode == 2) unsup("assignment to a static field through an instance", a->line, a->col);
+				if (sr.decl->isConst) unsup("assignment to a constant static field", a->line, a->col);
+				if (sr.mode == 0 && (!cur || !cur->cls)) unsup("obj.field outside a method", a->line, a->col);
+				K fk = kindOf(sr.decl->sty);
+				if (fk != kindOf(tg->sty)) unsup("static field assigned at another type", a->line, a->col);
+				std::string rd = sr.mode == 0 ? "this->ys_sget_" + g->name + "()" : "sget_" + sr.cls->name + "_" + g->name + "()";
+				std::string wr = sr.mode == 0 ? "this->ys_sset_" + g->name : "sset_" + sr.cls->name + "_" + g->name;
+				// the VM names the class that is written: the run-time class for `obj`, the named class for `Class.f`
+				Sink sk{"ys::S_FIELD", sr.mode == 0 ? "(std::string(this->ys_cname()) + " + quote("." + g->name) + ").c_str()" : sr.cls->name + "." + g->name, a->line, a->col};
+				sk.raw = sr.mode == 0;
+				if (a->op == TokenType::ASSIGN) out += I + wr + "(" + convE(a->value, fk, sk, tg->sty) + ");\n";
+				else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + wr + "(" + rd + " + " + fmtAny(ex(a->value), a->line, a->col) + ");\n";
+				else {
+					Em cur2{rd, fk, false, tg->sty};
+					Em res = compound(a, cur2);
+					out += I + wr + "(" + conv(res, fk, sk, a->line, a->col) + ");\n";
+				}
+				return;
+			}
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
@@ -2806,6 +2908,19 @@ Em Emitter::ex0(Expr *e, bool discard) {
 					r += (r.empty() ? "" : ", ") + std::string("ys::mkc<std::string>(") + strLit(x->name) + ")";
 				}
 				return Em{"std::vector<std::shared_ptr<std::string>>{" + r + "}", K::G, false, e->sty};
+			}
+			{
+				StaticRef sr;
+				if (staticRefOf(g, sr)) {
+					K fk = kindOf(e->sty);
+					if (fk != kindOf(sr.decl->sty)) unsup("static field read at another type", e->line, e->col);
+					if (sr.mode == 0) {
+						if (!cur || !cur->cls) unsup("obj.field outside a method", e->line, e->col);
+						return Em{"this->ys_sget_" + g->name + "()", fk, false, e->sty};
+					}
+					if (sr.mode == 1) return Em{"sget_" + sr.cls->name + "_" + g->name + "()", fk, false, e->sty};
+					return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->ys_sget_" + g->name + "()", fk, false, e->sty};
+				}
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);

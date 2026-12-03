@@ -1,0 +1,11 @@
+0 0.5 c false 3 sp
+1 4 c++++ 8.0 false 3 true
+2 4 c++++ 8.0 false 3 true
+3 4 c++++ 8.0 false 3 true
+4 4 c++++ 8.0 false 3 true
+5 6 sp++ 32.0 false 3 sp++ 6 6 sp++ 32.0 false 3 sp++
+4 6 c++++ sp++ 8.0 32.0
+101 101 sp+++ 64.0 true 3 sp+++ 4 101 4 101
+8.25 64.0 64.0 8.25
+Program finished successfully in X seconds with code 0
+rc=0

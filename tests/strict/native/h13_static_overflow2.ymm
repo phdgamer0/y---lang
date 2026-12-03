@@ -1,0 +1,20 @@
+#mode=strict
+define class Big: {
+   #public:
+      let obj.v: int = 3000000000
+      define function grow() -> None: { obj.v *= obj.v }
+   #protected:
+   #private:
+}
+define class Sub: inherits Big: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := Sub()
+   b.grow()
+   println(Sub.v)
+   Sub.v *= Sub.v
+   println(Sub.v)
+}
