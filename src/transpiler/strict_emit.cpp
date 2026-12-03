@@ -3329,6 +3329,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}), K::B};
 	}
 	if ((L.k == K::T || R.k == K::T) && (op == TokenType::IS_IN || op == TokenType::IS_NOT_IN)) {
+		if (R.k == K::T && L.k != K::T && R.ty && (L.k == K::I || L.k == K::F || L.k == K::S || L.k == K::B) && !L.big) { // `x is in (a, b, c)`: an element of the same type with an equal value (probed: 2.0 is not in (1, 2), true is not in (1, 2))
+			for (TypeP a : R.ty->args) if (bigT(a) || !(kindOf(a) == K::I || kindOf(a) == K::F || kindOf(a) == K::S || kindOf(a) == K::B)) unsup("`is in` with a tuple of these element types", line, col);
+			std::string r = R.ty->args.empty() ? seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "((void)(" + a + "), (void)(" + b + "), false)"; })
+				: seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "ys::tup_has(" + a + ", " + b + ")"; });
+			return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
+		}
 		if (!(R.k == K::G && L.k == K::T && L.ty && R.ty && cppT(L.ty) == cppT(R.ty->args[0]))) unsup("`is in` with a tuple on these types", line, col);
 		std::string r = seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string b) { return "ys::dhas(" + a + ", " + b + ")"; });
 		return Em{(op == TokenType::IS_NOT_IN ? "(!" : "(") + r + ")", K::B};
