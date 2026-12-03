@@ -2748,9 +2748,12 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 				return "ys::pow_if(" + asIntLike(la) + ", " + asDouble(ra) + ", " + where + ")";
 			}), K::F};
 		}
-		auto *n = rexpr && rexpr->type == ExprType::NUMBER ? static_cast<NumberExpr *>(rexpr) : nullptr;
-		if (!n || n->isFloat) unsup("** with a run-time exponent", line, col);
-		long long e = (long long)n->val;
+		long long e = 0;
+		{ // the exponent must be a literal int (`-1` is `0 - 1`: folded as the VM compiler folds it)
+			Value fv;
+			if (!rexpr || !foldConst(rexpr, fv) || fv.type != ValueType::INT) unsup("** with a run-time exponent", line, col);
+			e = fv.iVal;
+		}
 		if (e >= 0) return Em{"ys::ipow(" + asIntLike(L) + ", " + std::to_string(e) + ", " + where + ")", K::I, true};
 		return Em{"ys::powf_(" + asDouble(L) + ", " + std::to_string(e) + ".0, " + where + ")", K::F};
 	}
