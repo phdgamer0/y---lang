@@ -1,0 +1,34 @@
+warning[W0042 negative-step-range]: this range is empty
+ --> rng_r1.Y:4:29
+  |
+4 |    println(list(0..5), list(5..0), list(0..10..3), list(10..0..-3), list(1...4), list(3..3), list(3...3), list(5...0..-2), list(lo..lo + 4))
+  |                             ^
+  = help: a range counts upwards: 5 to 0 holds nothing; swap the bounds, or count down with range(5, 0, -1)
+
+warning[W0042 negative-step-range]: this range is empty
+ --> rng_r1.Y:4:87
+  |
+4 |    println(list(0..5), list(5..0), list(0..10..3), list(10..0..-3), list(1...4), list(3..3), list(3...3), list(5...0..-2), list(lo..lo + 4))
+  |                                                                                       ^
+  = help: an exclusive range with equal bounds is always empty; use 3...3 to include the value
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> rng_r1.Y:10:65
+   |
+10 |    try: { println(length(list(0..2000000..2))) } catch Error as e do: { println(length(list(0..2000002..2))) }
+   |                                                                 ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+10 ~    try: { println(length(list(0..2000000..2))) } catch Error as _e do: { println(length(list(0..2000002..2))) }
+
+warning: rng_r1.Y (3 warnings)
+[0, 1, 2, 3, 4] [] [0, 3, 6, 9] [10, 7, 4, 1] [1, 2, 3, 4] [] [3] [5, 3, 1] [3, 4, 5, 6]
+1000000 999999
+range step must not be zero
+MemoryError: Range too large to convert to list
+range bound is too large (limit 2**53)
+MemoryError: Range too large to convert to list
+1000000
+4950
+Program finished successfully in X seconds with code 0
+rc=0

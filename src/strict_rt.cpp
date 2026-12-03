@@ -388,6 +388,23 @@ void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
 }
 
+// list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
+	const i64 lim = (i64)1 << 53;
+	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (s.v == 0) raise("ValueError", "range step must not be zero", line, col);
+	double st = (double)s.v, start = (double)a.v, end = (double)b.v;
+	std::vector<i64> r;
+	if ((st > 0 && start > end) || (st < 0 && start < end)) return r;
+	if (std::abs(end - start) / std::abs(st) > 1000000) raise("MemoryError", "MemoryError: Range too large to convert to list", line, col);
+	for (double cur = start;; cur += st) {
+		bool cond = st > 0 ? (inclusive ? cur <= end : cur < end) : (inclusive ? cur >= end : cur > end);
+		if (!cond) break;
+		r.push_back((i64)cur);
+	}
+	return r;
+}
+
 // ------------------------------------------------------------------------------------------------ boxed values
 static Value *vp(const V &v) { return static_cast<Value *>(v.p); }
 V::V() : p(new Value(Value::None())) {}

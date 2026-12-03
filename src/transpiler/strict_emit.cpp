@@ -2710,6 +2710,15 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::S) return Em{"ys::as_I(ys::call_func(\"int\", {ys::V::of(" + v.c + ")}, " + where + "))", K::I, true};
 			unsup("int() of this type", c->line, c->col);
 		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::RANGE && kindOf(c->sty) == K::LI) { // list(a..b)
+			auto *r = static_cast<RangeExpr *>(c->args[0]);
+			if (!r->startInclusive || !r->start || !r->end) unsup("list() of an open or start-exclusive range", c->line, c->col);
+			Em a = ex(r->start), b = ex(r->end);
+			if (a.k != K::I || b.k != K::I) unsup("range bound", c->line, c->col);
+			Em st{"ys::mk(1)", K::I, true};
+			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
+			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + where + ")", K::LI};
+		}
 		if (n == "typeof" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
 			if (v.k == K::O) return Em{"ys::typeof_o(" + v.c + ")", K::S};
