@@ -929,7 +929,9 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (programHasDelete) // a read of a deleted variable is NoType; the VM's OP_RETURN hands the caller None
 				retVal = "__y_nt(" + retVal + ")";
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
-				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ")";
+				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ", " + std::to_string(ret->line) + ", " + std::to_string(ret->col) + ")";
+			if (funcDepth == retSpecDepth && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
+				retVal = "__y_ret_vt(" + retVal + ", " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
 			if (plainRet)
 				retVal = "__y_plain_r(" + retVal + ")"; // the VM's OP_RETURN hands out a plain number: const / lock belong to the local
@@ -1192,7 +1194,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		}
 		for (const auto &p : info.params) // a declared collection / union / class type: checked on entry, as the VM binder does
 			if (p.spec && (p.spec->base != ValueType::NOTYPE || !p.spec->isPlain()) && !p.isVariadic && !p.isKwargs && baseCppType(getCppType(p.type, p.mode, p.isConst, false, p.mode == CopyMode::REF)) == "Value")
-				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); Value _c = " + cppParam(p) + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
+				funcDef += std::string(p.type != ValueType::NOTYPE && p.spec->className.empty() ? "    __y_check_param(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.name) + ");\n" : "") + "    { static auto _sp = parseTypeSpecText(" + cppStr(p.spec->str()) + "); " + (std::string(getCppType(p.type, p.mode, p.isConst, false, false)) == "Value" && p.mode != CopyMode::REF ? "Value &_c = " + cppParam(p) : "Value _c = " + cppParam(p)) + "; enforceType(_c, _sp, " + cppStr("'" + p.name + "'") + ", 0, 0); }\n";
 		for (const auto &p : info.params) // typed `*args` / `**kwargs`: every element is checked
 			if ((p.isVariadic || p.isKwargs) && (p.type != ValueType::NOTYPE || p.spec))
 				funcDef += "    __y_check_pack(" + cppParam(p) + ", static_cast<ValueType>(" + std::to_string((int)p.type) + "), " + cppStr(p.spec ? p.spec->str() : "") + ", " + cppStr(p.name) + ");\n";
@@ -1262,6 +1264,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncDefaultRet = func->defaultRetArgs.empty() ? nullptr : func->defaultRetArgs[0];
 		std::string oldRetSpec = currentFuncRetSpec, oldRetName = currentFuncNameForSpec;
 		int oldRetDepth = retSpecDepth;
+		ValueType oldRetVT = currentFuncRetVT;
+		currentFuncRetVT = func->returnType;
 		currentFuncRetSpec = func->returnSpec ? func->returnSpec->str() : "";
 		currentFuncNameForSpec = func->name;
 		retSpecDepth = funcDepth;
@@ -1394,6 +1398,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		currentFuncRetSpec = oldRetSpec;
 		currentFuncNameForSpec = oldRetName;
 		retSpecDepth = oldRetDepth;
+		currentFuncRetVT = oldRetVT;
 		currentFuncReturnsConst = oldReturnsConst;
 		currentFuncReturnsRef = oldReturnsRef;
 		tryStack = std::move(oldTries);

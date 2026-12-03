@@ -1,0 +1,8 @@
+[5]
+5
+E Return type mismatch in 'h': expected bigint(), got float()
+E Return type mismatch in 'h': expected bigint(), got string()
+false
+E Return type mismatch in 'k': expected dict(), got list()
+Program finished successfully in X seconds with code 0
+rc=0

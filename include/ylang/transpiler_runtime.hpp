@@ -2851,11 +2851,35 @@ inline void __y_check_pack(const Value &pack, ValueType want, const char *specTe
     else if (pack.type == ValueType::DICT) for (auto &kv : static_cast<DictObject *>(pack.ref.get())->items) one(kv.second);
 }
 // `-> Point`: the value a function returns must fit its declared type
-inline Value __y_ret_spec(Value v, const char *specText, const char *fn) {
+inline Value __y_ret_spec(Value v, const char *specText, const char *fn, int line = 0, int col = 0) {
     static std::unordered_map<std::string, std::shared_ptr<TypeSpec>> specs;
     auto &sp = specs[specText];
     if (!sp) sp = parseTypeSpecText(specText);
-    enforceType(v, sp, std::string("the return value of '") + fn + "'", 0, 0);
+    enforceType(v, sp, std::string("the return value of '") + fn + "'", line, col);
+    return v;
+}
+// a function declared `-> list` / `-> set` / `-> dict` / `-> tuple` / `-> vector` / `-> range` / `-> bigint`: the VM's OP_RETURN turns the result into that type
+// (the constructor of the type, an int into a BigInt) or refuses it
+inline Value __y_ret_vt(Value v, int t, const char *fn) {
+    const ValueType rt = (ValueType)t;
+    if (v.type == rt) return v;
+    if (v.type == ValueType::REFERENCE && v.get_ptr_safe() && v.get_ptr_safe()->type == rt) return v;
+    if (rt == ValueType::BIGINT && v.type == ValueType::INT) return Value::BigInt(v.asInt());
+    const char *name = rt == ValueType::LIST ? "list" : rt == ValueType::SET ? "set" : rt == ValueType::DICT ? "dict" : rt == ValueType::TUPLE ? "tuple" : rt == ValueType::VECTOR ? "vector" : rt == ValueType::RANGE ? "range" : "";
+    if (*name && transpiled_vm.globals && transpiled_vm.globals->exists(name)) {
+        Value ctor = transpiled_vm.globals->get(name);
+        std::vector<Value> args;
+        if (v.type != ValueType::NONE && v.type != ValueType::NOTYPE) args.push_back(v);
+        try {
+            if (ctor.type == ValueType::NATIVE_FUNCTION) return static_cast<NativeFunctionObject *>(ctor.ref.get())->func(args, 0, 0);
+            if (ctor.type == ValueType::OVERLOAD)
+                for (const auto &o : static_cast<OverloadObject *>(ctor.ref.get())->overloads)
+                    if (o.type == ValueType::NATIVE_FUNCTION) {
+                        try { return static_cast<NativeFunctionObject *>(o.ref.get())->func(args, 0, 0); } catch (...) {}
+                    }
+        } catch (...) {}
+    }
+    if (v.type != ValueType::NONE) throw TypeError("Return type mismatch in '" + std::string(fn) + "': expected " + typeSpecName(rt) + ", got " + typeSpecName(v.type), 0, 0);
     return v;
 }
 // `define class X` at run time: the name must be free (a class cannot be redefined: its instances point at it)

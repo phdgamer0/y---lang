@@ -95,6 +95,8 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	std::string oldOwner = classOwner;
 	AccessLevel oldSection = sectionAccess;
 	std::string oldRetSpec = currentFuncRetSpec;
+	ValueType oldRetVT = currentFuncRetVT;
+	currentFuncRetVT = ValueType::NOTYPE;
 	currentFuncRetSpec = ""; // a method's return type is checked by its FunctionObject (OP_RETURN)
 
 	analyzeFunction(&syn);
@@ -193,6 +195,7 @@ std::string CppTranspiler::transpileMethod(const std::string &className, FuncStm
 	classOwner = oldOwner;
 	sectionAccess = oldSection;
 	currentFuncRetSpec = oldRetSpec;
+	currentFuncRetVT = oldRetVT;
 	nativeScopes = std::move(savedNativeScopes);
 	constScopes = std::move(savedConstScopes);
 	envScopeStack = std::move(savedEnvScopes);

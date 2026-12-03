@@ -1,0 +1,32 @@
+~ bigint places: a small int passed to a bigint parameter or returned as a bigint becomes a BigInt (=== with an int is false, an index with it is out of range),
+~ arithmetic results are ints again when they fit 64 bits, a typed bigint variable keeps whatever is stored
+define function ident(n: bigint) -> bigint: { return n }
+define function widen(n: int) -> bigint: { return n }
+define function grow(n: bigint, k: int) -> bigint: {
+   let r: bigint = n
+   for i in 0..k do: { r = r * 2 }
+   return r
+}
+define function main() -> None: {
+   let a: bigint = 5
+   println(a === 5, typeof(a), a + 1, ident(5) === 5, widen(3) === 3, widen(3) === widen(3), ident(a) === a)
+   let big: bigint = 2 ** 70
+   println(big, big - big, (big - big) === 0, ident(big - big) === 0, big // 3, big % 1000, -big, abs(-big))
+   println(grow(1, 62), grow(1, 63), grow(1, 64), grow(-1, 63), grow(-1, 64))
+   let m: bigint = 9223372036854775807
+   println(m + 1, m * m, m + 1 - 1, (m + 1 - 1) === m, m << 3, m >> 60)
+   let xs: list[int] = [10, 20, 30]
+   try: { println(xs[int(widen(1))]) } catch Error as e do: { println("E", e.message) }
+   try: { println(xs[int(ident(2))], int(widen(1)) === 1) } catch Error as e do: { println("E", e.message) }
+   try: { println(int(big)) } catch Error as e do: { println("E", e.message) }
+   try: { println(grow(3, 70) / 0) } catch Error as e do: { println("E", e.message) }
+   println(float(big), big / 4, big < 1.5, big > 2, ident(7) < ident(8), ident(7) === 7.0)
+   let q := big + 1
+   println(q, q - 1 === big, typeof(q))
+   q = big * big
+   println(q)
+   let w: bigint = 1
+   for i in 1..26 do: { w *= i }
+   println(w, length(string(w)), f"{w}", w // (2 ** 40))
+   println(widen(9223372036854775807) + widen(1), widen(-9223372036854775807) - widen(2))
+}

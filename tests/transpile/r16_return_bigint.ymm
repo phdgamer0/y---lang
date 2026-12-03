@@ -1,0 +1,10 @@
+define function ident(n: bigint) -> bigint: { return n }
+define function widen(n: int) -> bigint: { return n }
+define function widen2(n: int) -> bigint: { return n + 1 }
+define function main(): {
+   println(ident(5) === 5, widen(3) === 3, widen2(3) === 4, typeof(widen(3)), typeof(widen2(3)))
+   let x = widen(3)
+   println(typeof(x), x === 3)
+   let a: bigint = 5
+   println(typeof(a), a === 5)
+}
