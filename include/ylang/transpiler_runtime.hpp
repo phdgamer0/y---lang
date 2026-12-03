@@ -375,6 +375,10 @@ inline void __y_assign_param(Value &var, Value v) {
 // binds a parameter in the Env: the flags of the argument join those of the parameter
 inline void __y_bind(const std::shared_ptr<Env> &env, const char *name, const Value &v, bool locked, bool isConst) { const bool none = v.type == ValueType::NONE; env->set(name, v, locked || (v.isLocked && !none), isConst || (v.isConst && !none)); }
 inline Value __y_flagged(Value v, bool isConst, bool isLocked) { v.isConst |= isConst; v.isLocked |= isLocked; return v; }
+inline Value __y_plain(Value v) {
+    if ((v.isConst || v.isLocked) && (v.type == ValueType::BIGINT || (!v.ref && (v.type == ValueType::INT || v.type == ValueType::FLOAT || v.type == ValueType::BOOL)))) v.isConst = v.isLocked = false;
+    return v;
+}
 inline Value __y_flagged_const(Value v) {
     switch (v.type) { case ValueType::STRING: case ValueType::LIST: case ValueType::SET: case ValueType::TUPLE: case ValueType::DICT: case ValueType::VECTOR: return v; default: v.isConst = true; return v; }
 }
