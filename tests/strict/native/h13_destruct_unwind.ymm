@@ -1,0 +1,31 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         println("open", n)
+      }
+      define function __destruct__() -> None: { println("close", self.n) }
+      define function twice() -> int: { return self.n * 2 }
+   #private:
+   #protected:
+}
+define function inner(n: int) -> int: {
+   let r := R(n)
+   if n > 2: { throw ValueError, "too big" }
+   return r.n
+}
+define function mid(n: int) -> int: {
+   println("mid", n)
+   return inner(n) + 1
+}
+define function main() -> None: {
+   println(mid(1))
+   try: {
+      println(mid(5))
+   } catch ValueError as e do: {
+      println("caught", e.message)
+   }
+   println(mid(9))
+   println("not reached")
+}

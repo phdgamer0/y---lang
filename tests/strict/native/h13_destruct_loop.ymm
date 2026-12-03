@@ -1,0 +1,29 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         println("open", n)
+      }
+      define function __destruct__() -> None: { println("close", self.n) }
+      define function twice() -> int: { return self.n * 2 }
+   #private:
+   #protected:
+}
+define function f(k: int) -> int: {
+   for i in range(k) do: {
+      let r := R(i)
+      if i === 1: {
+         println("skip")
+         continue
+      }
+      if i === 4: { break }
+      println("body", r.twice())
+   }
+   println("after loop")
+   return k
+}
+define function main() -> None: {
+   println(f(3))
+   println(f(6))
+}

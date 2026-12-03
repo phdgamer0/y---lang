@@ -1268,30 +1268,63 @@ public:
 			if (st->type == StmtType::LET || st->type == StmtType::MULTI_LET) {
 				if (st->type == StmtType::LET) visit(static_cast<LetStmt *>(st)->value, [&](Expr *x) { if (x->type == ExprType::LAMBDA) bad("a lambda in the file", x->line, x->col); });
 			}
-		FuncStmt *mainF = nullptr;
-		for (FuncStmt *f : funcs) if (f->name == "main") mainF = f;
-		if (!mainF || sites != 1) bad("not exactly one construction, in main", dt->line, dt->col);
+		// S13: the one construction may be a `let` anywhere in a plain function (a loop body, an `if`), if that function cannot run twice at the same time (no recursion) and there is no
+		// try / finally anywhere (the order of a finally block against the destruction of a local is not matched). One object alive at a time: the frame, block and unwinding orders
+		// of the VM (docs/strict-mode-log-s10.md) all give the same single event as the C++ scope end.
+		if (sites != 1) bad("not exactly one construction", dt->line, dt->col);
+		FuncStmt *siteF = nullptr;
 		LetStmt *site = nullptr;
-		for (Stmt *st : mainF->body)
-			if (st->type == StmtType::LET) {
+		for (FuncStmt *f : funcs)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type != StmtType::LET) return;
 				auto *l = static_cast<LetStmt *>(st);
-				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) site = l;
-			}
-		if (!site) bad("the construction is not a top-level `let` of main", dt->line, dt->col);
+				if (l->value && l->value->type == ExprType::CALL && static_cast<CallExpr *>(l->value)->name == d->name) { site = l; siteF = f; }
+			}, [](Expr *) {});
+		if (!site) bad("the construction is not a `let` statement of a plain function", dt->line, dt->col);
+		bool anyFinally = false;
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) { if (st->type == StmtType::TRY && !static_cast<TryStmt *>(st)->finallyBlock.empty()) anyFinally = true; }, [](Expr *) {});
+		if (anyFinally) bad("a try with finally in a file with a destructor", dt->line, dt->col);
+		// the call graph, by name (every method of a name; every constructor for a class name; every magic method from everywhere): the function of the site must not reach itself
+		std::map<const FuncStmt *, std::set<const FuncStmt *>> edges;
+		std::vector<const FuncStmt *> magics;
+		for (FuncStmt *f : all) if (f->name.size() > 4 && f->name.compare(0, 2, "__") == 0 && f->name != "__construct__" && f->name != "__destruct__") magics.push_back(f);
+		for (FuncStmt *f : all) {
+			for (const FuncStmt *m : magics) edges[f].insert(m);
+			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+				std::string n;
+				if (x->type == ExprType::CALL) n = static_cast<CallExpr *>(x)->name;
+				else if (x->type == ExprType::METHOD_CALL) n = static_cast<MethodCallExpr *>(x)->method;
+				else return;
+				bool cls = classes.count(n) > 0;
+				for (FuncStmt *g : all) if (g->name == n || (cls && g->name == "__construct__")) edges[f].insert(g);
+			});
+		}
+		std::set<const FuncStmt *> seen;
+		std::vector<const FuncStmt *> todo(edges[siteF].begin(), edges[siteF].end());
+		while (!todo.empty()) {
+			const FuncStmt *x = todo.back();
+			todo.pop_back();
+			if (!seen.insert(x).second) continue;
+			for (const FuncStmt *y : edges[x]) todo.push_back(y);
+		}
+		if (seen.count(siteF)) bad("the function that makes the object can run again while it is alive (recursion)", site->line, site->col);
 		std::set<Expr *> okv;
-		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+		visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::GET) okv.insert(static_cast<GetExpr *>(x)->object);
 			else if (x->type == ExprType::METHOD_CALL) okv.insert(static_cast<MethodCallExpr *>(x)->object);
 		});
-		visitStmts(mainF->body, [](Stmt *) {}, [&](Expr *x) {
+		visitStmts(siteF->body, [](Stmt *) {}, [&](Expr *x) {
 			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == site->name && !okv.count(x)) bad("the object is used as a value", x->line, x->col);
 		});
-		// a second variable of that name in main (a loop variable, a nested let) would hide the check above
+		// a second variable of that name (a loop variable, a nested let, a parameter) would hide the check above
 		int decl = 0;
-		visitStmts(mainF->body, [&](Stmt *st) {
+		visitStmts(siteF->body, [&](Stmt *st) {
 			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name == site->name) decl++;
+			if (st->type == StmtType::MULTI_LET) for (auto &v : static_cast<MultiLetStmt *>(st)->names) if (v == site->name) decl++;
 			if (st->type == StmtType::FOR_EACH) for (auto &v : static_cast<ForEachStmt *>(st)->loopVars) if (v == site->name) decl++;
 		}, [](Expr *) {});
+		for (auto &p : siteF->params) if (p.name == site->name) decl++;
 		if (decl != 1) bad("the name of the object is declared twice", site->line, site->col);
 	}
 

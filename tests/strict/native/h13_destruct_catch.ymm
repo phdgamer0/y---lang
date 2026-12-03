@@ -1,0 +1,27 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         println("open", n)
+      }
+      define function __destruct__() -> None: { println("close", self.n) }
+      define function twice() -> int: { return self.n * 2 }
+   #private:
+   #protected:
+}
+define function g(n: int) -> int: {
+   let r: R = R(50)
+   try: {
+      println("t", r.n)
+      if n > 0: { throw ValueError, "x" }
+   } catch ValueError as e do: {
+      println("caught")
+   }
+   if n === 2: { return 7 }
+   println("end g")
+   return 0
+}
+define function main() -> None: {
+   println(g(0), g(1), g(2))
+}

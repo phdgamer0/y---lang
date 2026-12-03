@@ -1,0 +1,27 @@
+#mode=strict
+define class R: {
+   #public:
+      define function __construct__(n: int) -> object: {
+         let self.n: int = n
+         println("open", n)
+      }
+      define function __destruct__() -> None: { println("close", self.n) }
+      define function twice() -> int: { return self.n * 2 }
+   #private:
+   #protected:
+}
+define function h(n: int) -> int: {
+   if n > 0: {
+      let r := R(70 + n)
+      return r.n
+   }
+   return 0
+}
+define function main() -> None: {
+   println(h(0), h(1), h(2))
+   let k := 0
+   while k < 2 do: {
+      k += 1
+      println("k", k)
+   }
+}

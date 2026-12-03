@@ -1,0 +1,29 @@
+open 0
+body 0
+close 0
+open 1
+skip
+close 1
+open 2
+body 4
+close 2
+after loop
+3
+open 0
+body 0
+close 0
+open 1
+skip
+close 1
+open 2
+body 4
+close 2
+open 3
+body 6
+close 3
+open 4
+close 4
+after loop
+6
+Program finished successfully in X seconds with code 0
+rc=0

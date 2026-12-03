@@ -1740,11 +1740,55 @@ class GX:
                 out.append(f"   println(xs[{ix}] is in ({r.randint(0, 5)}, {r.randint(0, 5)}))")
         out.append("}")
 
+    def destruct(self, out):
+        """one class with __destruct__, ONE construction (a `let` in some block of some function), calls, loops, caught and uncaught errors"""
+        r = self.r
+        out += ["define class R: {", "   #public:", "      define function __construct__(n: int) -> object: {", "         let self.n: int = n", '         println("open", n)', "      }",
+                '      define function __destruct__() -> None: { println("close", self.n) }', "      define function get() -> int: { return self.n }", "   #private:", "   #protected:", "}"]
+        out.append("define function leaf(n: int) -> int: {")
+        out.append(f"   if n === {r.randint(0, 4)}: {{ throw ValueError, \"leaf\" }}")
+        out.append("   return n + 1")
+        out.append("}")
+        out.append("define function mk(n: int) -> int: {")
+        out.append("   let t: int = 0")
+        out.append(f"   for i in range({r.randint(1, 4)}) do: {{")
+        out.append("      t += leaf(i + n)")
+        pos = r.choice(["loop", "func", "if"])
+        if pos == "loop":
+            out.append("      let o := R(i + n)")
+            out.append(f"      if i === {r.randint(0, 3)}: {{ {r.choice(['continue', 'break'])} }}")
+            out.append("      t += o.get()")
+        out.append("   }")
+        if pos == "func":
+            out.append("   let o := R(n)")
+            out.append(f"   if n === {r.randint(0, 3)}: {{ return o.get() + t }}")
+            out.append("   t += leaf(n)")
+            out.append("   t += o.get()")
+        if pos == "if":
+            out.append("   if t > 0: {")
+            out.append("      let o := R(t)")
+            out.append("      t += leaf(t % 5)")
+            out.append(f"      if t === {r.randint(0, 6)}: {{ return o.get() }}")
+            out.append("   }")
+        out.append("   return t")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        out.append("   for n in range(4) do: {")
+        out.append("      try: {")
+        out.append("         println(mk(n))")
+        out.append("      } catch ValueError as e do: {")
+        out.append('         println("caught", e.message)')
+        out.append("      }")
+        out.append("   }")
+        if r.random() < 0.4:
+            out.append("   println(mk(0))")
+        out.append("}")
+
     def program(self):
         out = ["#mode=strict"]
         r = self.r
-        kind = r.choice(["static", "static", "try", "try", "multi", "misc"])
-        getattr(self, {"static": "statics", "try": "tryfin", "multi": "multi", "misc": "misc"}[kind])(out)
+        kind = r.choice(["static", "static", "try", "try", "multi", "misc", "destruct", "destruct"])
+        getattr(self, {"static": "statics", "try": "tryfin", "multi": "multi", "misc": "misc", "destruct": "destruct"}[kind])(out)
         return "\n".join(l for l in out if l != "") + "\n"
 
 

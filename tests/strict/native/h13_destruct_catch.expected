@@ -1,0 +1,26 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> h13_destruct_catch.Y:18:26
+   |
+18 |    } catch ValueError as e do: {
+   |                          ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+18 ~    } catch ValueError as _e do: {
+
+warning: h13_destruct_catch.Y (1 warning)
+open 50
+t 50
+end g
+close 50
+open 50
+t 50
+caught
+end g
+close 50
+open 50
+t 50
+caught
+close 50
+0 0 7
+Program finished successfully in X seconds with code 0
+rc=0
