@@ -466,6 +466,13 @@ template <class T> inline std::shared_ptr<T> dp(const std::shared_ptr<T> &p, Mem
 }
 template <class T> inline std::vector<std::shared_ptr<T>> dp(const std::vector<std::shared_ptr<T>> &v, Memo &m) { std::vector<std::shared_ptr<T>> r; r.reserve(v.size()); for (auto &e : v) r.push_back(dp(e, m)); return r; }
 template <class X> inline X dp(const X &x) { Memo m; return dp(x, m); }
+// a field read / method call / field store through a handle that is None (the checker's narrowing is not sound after `f(@x)`): the VM's AttributeError texts
+[[noreturn]] void raise_none_get(const char *name, int line, int col);	// "Cannot read property 'name' of None"
+[[noreturn]] void raise_none_call(const char *name, int line, int col); // "None() has no method 'name'"
+[[noreturn]] void raise_none_set(int line, int col);							// "Cannot set property on non-object"
+template <class T> inline T *nn_get(const std::shared_ptr<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_get(name, line, col); return p.get(); }
+template <class T> inline T *nn_call(const std::shared_ptr<T> &p, const char *name, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_call(name, line, col); return p.get(); }
+template <class T> inline T *nn_set(const std::shared_ptr<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const std::shared_ptr<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool is_a(const std::shared_ptr<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
 } // namespace ys

@@ -64,6 +64,9 @@ long long err_code(const char *type) {
 	throw wrap(makeError(type, msg, line, col));
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+[[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
+[[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
+[[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.");
 }

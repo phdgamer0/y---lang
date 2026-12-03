@@ -1501,7 +1501,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
 			if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO)) unsup("field of this type", a->line, a->col);
-			std::string place = objRef(g->object) + "->f_" + g->name;
+			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
 			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + place + " += " + fmtAny(ex(a->value), a->line, a->col) + ";\n";
@@ -1742,6 +1742,23 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == "self" && cur && cur->cls) return "this";
 		return "(" + ex(x).c + ")";
 	}
+	// can the handle x be None at run time (declared `C | None`)? The checker narrows plain variables, and a `f(@x)` call can still clear one
+	bool mayBeNull(Expr *x) {
+		if (x->type == ExprType::VAR) {
+			if (static_cast<VarExpr *>(x)->name == "self") return false;
+			VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+			return vi && vi->ty && vi->ty->k == TK::Union;
+		}
+		return x->sty && x->sty->k == TK::Union;
+	}
+	// the receiver of a field access: a null handle raises the VM's AttributeError (kind: 'g' read, 's' store; the position the VM reports)
+	std::string guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
+		if (!mayBeNull(x)) return objRef(x);
+		std::string at = std::to_string(line) + ", " + std::to_string(col);
+		if (kind == 's') return "ys::nn_set(" + ex(x).c + ", " + at + ")";
+		return "ys::nn_get(" + ex(x).c + ", " + quote(name) + ", " + at + ")";
+	}
+	struct Guard { bool on = false; std::string name; int line = 0, col = 0; } guard; // set by methodCall for the next bindCall
 	bool simpleObj(Expr *x) { // a variable, self or a chain of fields / elements of those: evaluating it has no effect
 		if (x->type == ExprType::VAR) return true;
 		if (x->type == ExprType::GET) return simpleObj(static_cast<GetExpr *>(x)->object);
@@ -1934,7 +1951,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
 				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
-				return Em{objRef(g->object) + "->f_" + g->name, fk, false, e->sty};
+				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
 	}
@@ -2541,6 +2558,8 @@ Em Emitter::compExpr(CompExpr *c) {
 
 Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int col, const std::string &recv, const std::string &name, K retK) {
 		auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
+		Guard gd = guard; // taken before the arguments are emitted: they may be calls themselves
+		guard = Guard();
 		FuncStmt *fd = fi.f;
 		size_t np = fd->params.size();
 		std::vector<Expr *> bound(np, nullptr);
@@ -2598,11 +2617,11 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			if (effectful(bound[i])) eff++;
 			if (args[i].e.big) anyBig = true;
 		}
-		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1);
+		bool temps = eff >= 2 || anyBig || (!recv.empty() && recv != "this" && eff >= 1) || gd.on;
 		std::string pre, call;
 		std::string recvT = recv;
 		if (!recv.empty() && recv != "this") { recvT = tmp(); }
-		call = (recv.empty() ? name : (recvT + "->" + name)) + "(";
+		call = (recv.empty() ? name : ((gd.on ? "ys::nn_call(" + recvT + ", " + quote(gd.name) + ", " + std::to_string(gd.line) + ", " + std::to_string(gd.col) + ")" : recvT) + "->" + name)) + "(";
 		if (temps) {
 			if (!recv.empty() && recv != "this") pre += "auto " + recvT + " = " + recv + "; ";
 			std::vector<bool> seen(np, false);
@@ -2765,6 +2784,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return bindCall(fi, m->args, m->line, m->col, "", "C_" + fi.cls->name + "::" + fi.cpp, fi.ret);
 		}
 		if (!classOfType(m->object->sty)) unsup("method call on this receiver", m->line, m->col);
+		if (mayBeNull(m->object)) guard = Guard{true, m->method, m->line, m->col + 1}; // the VM reports the position of the method name, one past the dot
 		return bindCall(fi, m->args, m->line, m->col, objRef(m->object), fi.cpp, fi.ret);
 	}
 	for (auto *a : m->args)
