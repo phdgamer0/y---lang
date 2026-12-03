@@ -107,4 +107,71 @@ Test: `r14_switch.ymm` is `tests/switch_table.ymm` (VM table against chain for e
 The `-> int` function returning a BigInt from two ordered typed calls is fixed (item 1). See the generator section for
 what is still there.
 
-RESULTS_PLACEHOLDER
+## Results
+
+Benchmark table: instructions are `perf stat -e instructions:u` of the native `-O3` binary (millions), "before" is `b19000b`
+(measured here, same machine), times are one run under a loaded machine (noisy; the instruction counts are the measure).
+No program rises by more than 0.3%. `b_strings` / `b_trycatch` print `DIFF` in the bench script before and after: it compares the
+VM's stderr warnings too, not a difference in output (the checker passes both).
+
+| program | VM s | native s before | native s after | instructions M before | after | change |
+|---|---:|---:|---:|---:|---:|---:|
+| b_listops | 0.21 | 0.11 | 0.10 | 1078 | 999 | -7.3% |
+| b_recobj | 0.36 | 0.27 | 0.28 | 2082 | 2050 | -1.5% |
+| b_strings | 0.37 | 0.25 | 0.25 | 2396 | 2403 | +0.3% |
+| b_trycatch | 0.43 | 0.22 | 0.20 | 2076 | 1982 | -4.5% |
+| comprehension | 0.07 | 0.06 | 0.03 | 551 | 286 | -48.1% |
+| dict_insert_lookup | 0.32 | 0.20 | 0.20 | 874 | 868 | -0.7% |
+| fib_typed | 1.24 | 0.10 | 0.08 | 1513 | 1051 | -30.5% |
+| fib_untyped | 0.30 | 0.10 | 0.09 | 1324 | 1225 | -7.5% |
+| float_loop | 0.20 | 0.01 | 0.01 | 26 | 26 | +0.0% |
+| list_build_sum | 0.13 | 0.10 | 0.04 | 988 | 378 | -61.7% |
+| loop_sum_untyped | 0.25 | 0.12 | 0.12 | 1005 | 1006 | +0.1% |
+| loop_sum | 0.88 | 0.03 | 0.03 | 515 | 516 | +0.2% |
+| method_calls | 0.21 | 0.11 | 0.04 | 1192 | 498 | -58.2% |
+| nested_loops | 0.39 | 0.15 | 0.01 | 1156 | 72 | -93.8% |
+| n_queens | 0.31 | 0.23 | 0.25 | 2542 | 2493 | -1.9% |
+| prime_sieve | 0.61 | 0.21 | 0.18 | 1542 | 632 | -59.0% |
+| string_build | 0.08 | 0.04 | 0.04 | 448 | 425 | -5.1% |
+| while_loop | 0.98 | 0.02 | 0.02 | 159 | 159 | +0.0% |
+| h_bigint | 0.21 | 0.19 | 0.21 | 2711 | 2711 | +0.0% |
+| h_dictlists | 0.11 | 0.05 | 0.05 | 402 | 376 | -6.5% |
+| h_nestedcomp | 0.17 | 0.24 | 0.23 | 1803 | 1377 | -23.6% |
+| h_objupdate | 0.46 | 0.16 | 0.12 | 1680 | 1097 | -34.7% |
+| h_statemachine | 0.38 | 0.17 | 0.18 | 2060 | 1929 | -6.4% |
+| h_strfmt | 0.27 | 0.17 | 0.17 | 1600 | 1595 | -0.3% |
+| h_treerec | 0.44 | 0.25 | 0.22 | 1480 | 1476 | -0.3% |
+| h_typedkernel | 0.16 | 0.22 | 0.11 | 2536 | 1147 | -54.8% |
+
+Still slower natively than in the VM (native time above VM time): `h_nestedcomp` (1,377 M against about 1,262 M in the VM) and `h_bigint` /
+`h_typedkernel` are on par (BigInt arithmetic is library code; `h_typedkernel` is now 0.11 s native against 0.16 s in the VM).
+
+Checks after the last code change (`3e94f77`):
+- `bash tests/run.sh build/release/ymm`: 228 passed, 0 failed (the VM was not changed).
+- `tests/transpile` 144 pass (checker against `.expected`), `tests` folder: only `tests/hunt/vm/nested_function_scope.ymm`,
+  `tests/transpile_todo/enum_local_type.ymm`, `tests/transpile_todo/gc_cycle_destructor_timing.ymm` differ (the three known ones).
+- Corpus (`example programs` and book `ch*`, -O0): pass 3,745, vm_skip 89, by_nature 5, cpp_error 0, runtime_diff 1:
+  `ch14/perf3.ymm`, which prints elapsed milliseconds (`5` in the VM, `9` natively under the load of the run; not a difference of the programs).
+  A first corpus run (before the cap below) had 4 `cpp_error` (`ch01/p5/m_add1000`, `m_add3000`, `n_add4000`, `p6/ops3900`: C++ compile timeouts):
+  the first form of `optLambda` copied the boxed fallback into every overflow step, so a 1,000-term sum became a quadratic program. Fixed: one shared
+  fallback label, trees capped at 48 operators (the walk has a budget as well); test `r14_longchain.ymm`.
+- `transpile_opt_check.sh`: 144 same, 1 skipped (`rt_references`, no C++ by design); `depth_probe.py`: the same rows as `transpiler-log-round9.md`
+  (plain call by name 19,997 VM / 19,998 native, `dtor` 497, through-a-value rows equal).
+- Generator, 1,500 programs (`gen.py --seed 101..105 --count 300`, default flags, -O0): pass 1,423, runtime_diff 68, vm_skip 8, timeout 1. At `b19000b`
+  the same programs: every one of the 69 non-passing programs of the final build also differs there (the first batch had 20 differing programs at
+  `b19000b`, 14 now: the six typed-argument texts are the fix of item 8). So the round introduces no new difference. What the 68 are: about 40 are
+  `Cannot assign to const variable` raised by the VM in the second iteration of a loop that declares `let const` in its body (the VM's own behaviour,
+  e.g. `for k, v in dict do: { let const c = v }`, native continues), the rest are evaluation-order differences between two
+  operands that both raise (`a // k > max(0 % k, ..)`: the language rule leaves pure operands to C++), argument-binding order when two
+  typed parameters both fail, destructor texts, an unminimised cached-function case (`g103_00073`). None was minimised in this round.
+- Not run: ASan / UBSan, generated code under Clang, `--order` generator mode.
+
+## Left
+
+- Item 6: string literals built once (`h_statemachine` 1,400 in the experiment), `None` as a constant and no Env in methods that only look names up
+  (`b_recobj` still 2,050), `__y_val` copies in untyped arithmetic; the inlined `__YFrame` guard was tried and made `fib_typed` worse (1,051 -> 1,080).
+- Item 7: no C++ `switch` table and no `let const` case values; only the compare is native.
+- Item 4: the per-class "field of that name exists" flag (needs a VM hook), `self.f = self.f + v`, typed-parameter methods.
+- Item 3: the loop variable of `for x in xs` by reference; `grid[i][j]` still copies the row.
+- Item 8: the leftover `-> int` BigInt return is fixed for the shapes found (ordered typed calls, int arguments, `return x` through `__y_arg_int`);
+  the generator programs of round 13 (`g1_00098`, `g2_00115`) are not in this corpus; the typed-argument error text of this round matches the VM's now.
