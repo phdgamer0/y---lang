@@ -3778,6 +3778,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 			le->line = line; le->col = col;
 			bound[kIdx] = le; // stands for the values: effects and order
 		}
+		bool spreadV = false;
 		if (vIdx < np) {
 			TypeP lt = variadicList(fd->params[vIdx]);
 			if (!lt) unsup("variadic parameter", line, col);
@@ -3787,6 +3788,7 @@ Em Emitter::bindCall(FnInfo &fi, const std::vector<Expr *> &cargs, int line, int
 				K lk = kindOf(lt);
 				if (extras.size() != 1 || static_cast<SpreadExpr *>(extras[0])->isDict || !(lk == K::LI || lk == K::LF || lk == K::LB)) unsup("spread argument", line, col);
 				bound[vIdx] = static_cast<SpreadExpr *>(extras[0])->expr;
+				spreadV = true;
 			} else {
 				auto *le = new ListExpr(extras);
 				le->line = line; le->col = col; le->sty = lt;
@@ -3838,6 +3840,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				continue;
 			}
 			ar.e = ex(x);
+			if (spreadV && i == vIdx) ar.e.c = "ys::spread_check(" + ar.e.c + ", " + std::to_string(line) + ", " + std::to_string(col) + ")";
 		}
 		int eff = 0;
 		bool anyBig = false;
