@@ -1,0 +1,39 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, bool]) -> int: {
+   d["world"] = true
+   return length(d)
+}
+define function byref(@d: dict[str, bool]) -> None: {
+   d["world"] = true
+}
+define function find(d: dict[str, bool], k: str) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, bool] = {}
+   let d1: dict[str, int] = {}
+   let acc := 0
+   println(d1.keys(), d1.values())
+   d1["zz106"] = 0
+   println("ab163" is in d1, "ab163" is not in d1)
+   println(d0.get("c105"), d0.get("c105", false))
+   d0[" "] = true
+   d1["ba136"] = 4611686018427387904
+   for i in 0..38 do: { d1["k" + string(i * 7)] = -1099511627776 }
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   try: { d1["world"] += 2**20 } catch Error as e do: { println(e) }
+   println(d0.get("key"), d0.get("key", false))
+   println(d0, length(d0))
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m11: dict[str, bool] = {"zz": true, "": true}
+   println(m11, find(d0, "b"))
+   try: { delete d1["x2"] } catch KeyError as e do: { println(e) }
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   println(d0)
+   println(d1)
+}

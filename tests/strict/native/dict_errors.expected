@@ -1,0 +1,26 @@
+TypeError: Cannot put bigint() into dict()[string(), int()] as a value 13 18
+TypeError: Cannot put bigint() into dict()[string(), int()] as a value 14 18
+KeyError: Key not found: zz 15 20
+KeyError: Key not found: zz 16 19
+KeyError: Cannot delete key zz: it is not in the dictionary 17 11
+{"a" : 9223372036854775807}
+g
+f
+{"k" : 1, "a" : 9223372036854775807}
+g
+{"k" : 2, "a" : 9223372036854775807}
+g
+f
+3
+{1 : 4}
+f
+1
+g
+f
+2
+KeyError: Key not found: 5
+KeyError: Cannot delete key 5: it is not in the dictionary
+TypeError: Cannot put bigint() into dict()[int(), int()] as a value
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

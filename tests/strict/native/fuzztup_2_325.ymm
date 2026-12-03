@@ -1,0 +1,25 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[int, float, str]: {
+   return (0, 1e10, "q\"z")
+}
+define function id0(t: tuple[int, float, str]) -> tuple[int, float, str]: {
+   return t
+}
+define function mk1() -> tuple[tuple[bool, bool, bool]]: {
+   return ((false, false, true),)
+}
+define function id1(t: tuple[tuple[bool, bool, bool]]) -> tuple[tuple[bool, bool, bool]]: {
+   return t
+}
+define function main() -> None: {
+   let a0: tuple[tuple[bool, bool, bool]] = ((true, false, false),)
+   println(a0[-1])
+   let b1: tuple[int, float, str] = mk0()
+   println(b1 === (5, 1.5, ""), b1 !== (0, 1.5, "q\"z"), b1 == (5, 0.0, "x y"), b1 != (7, -0.0, "héllo"), b1 === id0(b1))
+   let a2: tuple[int, float, str] = (-1, -0.0, "x y")
+   println(a2, typeof(a2))
+   println((1, -2.25, "a") < (7, -0.0, "a"), (1, -2.25, "a") > (7, -0.0, "a"))
+   let a6: tuple[int, float, str] = (1, -2.25, "q\"z")
+   println(a6[-1])
+}

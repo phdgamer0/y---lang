@@ -1,0 +1,30 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[tuple[str, str], int, str]: {
+   return (("a", "q\"z"), -1, "q\"z")
+}
+define function id0(t: tuple[tuple[str, str], int, str]) -> tuple[tuple[str, str], int, str]: {
+   return t
+}
+define function mk1() -> tuple[bool, bool]: {
+   return (true, false)
+}
+define function id1(t: tuple[bool, bool]) -> tuple[bool, bool]: {
+   return t
+}
+define function main() -> None: {
+   let b0: tuple[bool, bool] = mk1()
+   println(b0 === (true, true), b0 !== (false, true), b0 == (true, false), b0 != (true, true), b0 === id1(b0))
+   let c1 := mk0()
+   c1 = (("a", "a"), -1099511627776, "")
+   println(c1)
+   let u2_0, u2_1 = mk1()
+   println(u2_0, u2_1)
+   let a3: tuple[tuple[str, str], int, str] = (("", "x y"), 1099511627776, "héllo")
+   println(a3, typeof(a3))
+   println(id1((false, false)), length(mk1()))
+   let b6: tuple[bool, bool] = mk1()
+   println(b6 === (true, true), b6 !== (true, false), b6 == (false, true), b6 != (true, false), b6 === id1(b6))
+   let b7: tuple[tuple[str, str], int, str] = mk0()
+   println(b7 === (("x y", ""), 4611686018427387904, "q\"z"), b7 !== (("x y", "q\"z"), 7, "x y"), b7 == (("x y", "héllo"), 4611686018427387904, "a"), b7 != (("q\"z", "a"), -1, "q\"z"), b7 === id0(b7))
+}

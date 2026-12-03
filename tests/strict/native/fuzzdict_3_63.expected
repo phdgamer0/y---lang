@@ -1,0 +1,15 @@
+0
+KeyError: Key not found: 5 19 21
+[] []
+1 {:}
+{10 : -1}
+{0 : 4611686018427387904, 6 : 1} None
+None 1099511627776
+KeyError: Cannot delete key 17: it is not in the dictionary
+[319429, 11, 10] [1099511627776, -1, -1]
+KeyError: Key not found: 12
+0
+{319429 : 1099511627776, 11 : 1048575, 10 : -1}
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,41 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[9] = false
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[9] = false
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let d1: dict[int, str] = {}
+   let acc := 0
+   try: { delete d0[5] } catch KeyError as e do: { println(e) }
+   let c1 := d1
+   c1[6] = ""
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1[3] = ""
+   println(s1)
+   try: { d1[9] += "z" } catch Error as e do: { println(e) }
+   println(d1.keys(), d1.values())
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   try: { d1[7] += "z" } catch Error as e do: { println(e) }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   d0[802493269800] = false
+   for i in 0..58 do: { d0[i * 3 - 24] = true }
+   try: { println(d1[8]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   d0[8] = true
+   d1[0] = "a"
+   try: { delete d1[22] } catch KeyError as e do: { println(e) }
+   for i in 0..29 do: { d0[i * 7 - 25] = true }
+   println(d0)
+   println(d1)
+}

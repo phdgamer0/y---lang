@@ -1,0 +1,11 @@
+#mode=strict
+~ counting words into a dict[str, int] (native since stage S7)
+define function main() -> None: {
+   let d: dict[str, int] = {}
+   let keys: list[str] = []
+   for i in 0..500 do: { keys.append("w" + string(i)) }
+   for r in 0..400 do: {
+      for k in keys do: { d[k] = d.get(k, 0) + 1 }
+   }
+   println(length(d), d["w7"], d["w499"])
+}

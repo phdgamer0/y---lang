@@ -1,0 +1,40 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["b"] = ""
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["b"] = ""
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[int, int] = {}
+   let acc := 0
+   println(9 is in d1, 9 is not in d1)
+   for i in 0..19 do: { d1[i * 3 - 1] = 7 }
+   println(d1.get(16), d1.get(16, -1))
+   d1[0] = 1
+   println(d1.keys(), d1.values())
+   println(d0, length(d0))
+   try: { println(d0["c189"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   println("x188" is in d0, "x188" is not in d0)
+   println(d1.keys(), d1.values())
+   for i in 0..64 do: { d1[i * 8 - 23] = 1099511627776 }
+   println(d0.keys(), d0.values())
+   for k, v in d0 do: { println(k, v) }
+   println(acc)
+   println(d0.get("c"), d0.get("c", "a"))
+   println(d1.get(-395773581729), d1.get(-395773581729, 7))
+   d1[197885912185] = -1
+   try: { d0["ba"] += "z" } catch Error as e do: { println(e) }
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   println(d0)
+   println(d1)
+}

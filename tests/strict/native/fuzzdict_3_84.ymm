@@ -1,0 +1,50 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, str]) -> int: {
+   d[11] = "a"
+   return length(d)
+}
+define function byref(@d: dict[int, str]) -> None: {
+   d[11] = "a"
+}
+define function find(d: dict[int, str], k: int) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, str] = {}
+   let acc := 0
+   try: { println(d0[0]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for i in 0..60 do: { d0[i * 7 - 37] = "q" }
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   let c1 := d0
+   c1[117409] = "a"
+   println(c1, d0, length(c1) - length(d0))
+   let s1 := $d0
+   s1[29] = "a"
+   println(s1)
+   d0.clear()
+   println(620171736912 is in d0, 620171736912 is not in d0)
+   for i in 0..6 do: { d0[i * 3 - 40] = "a" }
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   let c2 := d0
+   c2[138185065150] = "a"
+   println(c2, d0, length(c2) - length(d0))
+   let s2 := $d0
+   s2[-429776225790] = "q"
+   println(s2)
+   println(d0.get(7), d0.get(7, "q"))
+   for i in 0..5 do: { d0[i * 12345 - 31] = "q" }
+   println(3 is in d0, 3 is not in d0)
+   for i in 0..15 do: { d0[i * 8 - 23] = "x y" }
+   d0[3868994333] = "a"
+   println(4 is in d0, 4 is not in d0)
+   try: { delete d0[193] } catch KeyError as e do: { println(e) }
+   println(2 is in d0, 2 is not in d0)
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m17: dict[int, str] = {6: "q", 10: "a"}
+   println(m17, find(d0, -5))
+   for i in 0..34 do: { d0[i * 8 - 9] = "x y" }
+   println(d0)
+}

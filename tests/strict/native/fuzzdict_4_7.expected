@@ -1,0 +1,18 @@
+warning[W0001 unused-variable]: 'acc' is never read
+  --> fuzzdict_4_7.Y:15:8
+   |
+15 |    let acc := 0
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_acc`
+15 ~    let _acc := 0
+
+warning: fuzzdict_4_7.Y (1 warning)
+has 3
+["d0", "zz105", "c67", "x1"] [3.0, 10000000000.0, 10000000000.0, 0.0]
+6 {"" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
+{"d" : 0.0, "" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
+{"c" : -2.25, "world" : -2.25} 1.5
+{"d" : 0.0, "" : 1.5, "d0" : 3.0, "zz105" : 10000000000.0, "c67" : 10000000000.0, "x1" : 0.0}
+Program finished successfully in X seconds with code 0
+rc=0

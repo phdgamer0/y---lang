@@ -1,0 +1,21 @@
+[] []
+KeyError: Key not found: 2
+KeyError: Key not found: 9 20 21
+{:} 0
+{:} 0
+KeyError: Cannot delete key 2: it is not in the dictionary
+[] []
+0
+1 {:}
+{0 : "a"}
+{1 : "", 6 : "q"} None
+[] []
+has 1
+KeyError: Key not found: 5
+{:} 0
+KeyError: Cannot delete key 11: it is not in the dictionary
+{0 : "a"}
+{:}
+{:}
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,22 @@
+warning[W0001 unused-variable]: 'acc' is never read
+  --> fuzzdict_3_78.Y:16:8
+   |
+16 |    let acc := 0
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_acc`
+16 ~    let _acc := 0
+
+warning: fuzzdict_3_78.Y (1 warning)
+{"key136" : ""} {:} 1
+{"b83" : ""}
+None 10000000000.0
+KeyError: Key not found: x227 24 21
+{"ba76" : -2.25} {:} 1
+{"zz91" : 0.0}
+false true
+has 39
+{"x2" : "", "k28" : "q", "k27" : "q", "k8" : "q", "k17" : "q", "k3" : "q", "zz" : "", "k22" : "q", "k6" : "q", "k1" : "q", "k9" : "q", "e" : "q", "k0" : "q", "k10" : "q", "k7" : "q", "k20" : "q", "k2" : "q", "k11" : "q", "k21" : "q", "k12" : "q", "k14" : "q", "k15" : "q", "k16" : "q", "k18" : "q", "k19" : "q", "k4" : "q", "k26" : "q", "k5" : "q", "k13" : "q", "k24" : "q", "k23" : "q", "k25" : "q"}
+{"k37" : 3.0, "k34" : 3.0, "k33" : 3.0, "k31" : 3.0, "k21" : 3.0, "k10" : 3.0, "k29" : 3.0, "k8" : 3.0, "k17" : 3.0, "k27" : 3.0, "k20" : 3.0, "k7" : 3.0, "k3" : 3.0, "k32" : 3.0, "k22" : 3.0, "k6" : 3.0, "k1" : 3.0, "k35" : 3.0, "k9" : 3.0, "k12" : 3.0, "k14" : 3.0, "k11" : 3.0, "k2" : 3.0, "k0" : 3.0, "k15" : 3.0, "k36" : 3.0, "k16" : 3.0, "k38" : 3.0, "k18" : 3.0, "k19" : 3.0, "k4" : 3.0, "k26" : 3.0, "k30" : 3.0, "k24" : 3.0, "k5" : 3.0, "k13" : 3.0, "k23" : 3.0, "k25" : 3.0, "k28" : 3.0}
+Program finished successfully in X seconds with code 0
+rc=0

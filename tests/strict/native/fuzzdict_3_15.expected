@@ -1,0 +1,30 @@
+KeyError: Key not found: ab
+[] []
+KeyError: Cannot delete key ab103: it is not in the dictionary
+{:} 0
+KeyError: Cannot delete key : it is not in the dictionary
+k99 q
+k88 q
+k77 q
+k66 q
+k55 q
+k121 q
+k44 q
+k33 q
+k132 q
+k110 q
+k22 q
+k11 q
+k0 q
+0
+KeyError: Cannot delete key ba: it is not in the dictionary
+{"x2" : "x y", "Key" : "q"} {"Key" : "q"} 1
+{"ab" : "x y", "Key" : "q"}
+KeyError: Cannot delete key a: it is not in the dictionary
+has 2
+ab x y
+Key q
+0
+{"e" : "", "ab" : "x y", "Key" : "q"}
+Program finished successfully in X seconds with code 0
+rc=0

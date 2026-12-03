@@ -1,0 +1,61 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, str]) -> int: {
+   d["b"] = "q"
+   return length(d)
+}
+define function byref(@d: dict[str, str]) -> None: {
+   d["b"] = "q"
+}
+define function find(d: dict[str, str], k: str) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, str] = {}
+   let d1: dict[int, str] = {}
+   let acc := 0
+   d0["a55"] = "x y"
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   try: { delete d0["key"] } catch KeyError as e do: { println(e) }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   println(d1.get(-758088459220), d1.get(-758088459220, ""))
+   d1[12] = "q"
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m8: dict[str, str] = {"": "", " ": "a"}
+   println(m8, find(d0, "zz140"))
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m9: dict[str, str] = {"ba": "q", "b": "x y"}
+   println(m9, find(d0, "b"))
+   try: { println(d0["world"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0.keys(), d0.values())
+   d1[9] = ""
+   d0["world"] = ""
+   let c1 := d1
+   c1[3] = ""
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1[7] = "x y"
+   println(s1)
+   try: { d0[" "] += "z" } catch Error as e do: { println(e) }
+   d1[12] = "x y"
+   d1[9] = "a"
+   d1[-2] = "x y"
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m20: dict[str, str] = {"hello": "a", "zz": "a"}
+   println(m20, find(d0, "zz126"))
+   d0[""] = "x y"
+   println(d1.keys(), d1.values())
+   println(d0, length(d0))
+   println(d0)
+   println(d1)
+}

@@ -1,0 +1,44 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, int]) -> int: {
+   d["Key"] = 1099511627776
+   return length(d)
+}
+define function byref(@d: dict[str, int]) -> None: {
+   d["Key"] = 1099511627776
+}
+define function find(d: dict[str, int], k: str) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, int] = {}
+   let d1: dict[str, bool] = {}
+   let acc := 0
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m2: dict[str, int] = {"hello": -1, "": -1}
+   println(m2, find(d0, "ba"))
+   println(d1, length(d1))
+   d1.clear()
+   if d1: { println("has", length(d1)) } else: { println("empty") }
+   let c1 := d1
+   c1["b"] = true
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1["ba"] = true
+   println(s1)
+   try: { delete d0["b45"] } catch KeyError as e do: { println(e) }
+   d0["b"] = 0
+   try: { d0["a"] += -3 } catch Error as e do: { println(e) }
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m10: dict[str, int] = {"key": -1099511627776, "x2": -1099511627776}
+   println(m10, find(d0, "Key42"))
+   println(d0)
+   println(d1)
+}

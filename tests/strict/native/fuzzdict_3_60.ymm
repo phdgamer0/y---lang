@@ -1,0 +1,41 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, str]) -> int: {
+   d[0] = "a"
+   return length(d)
+}
+define function byref(@d: dict[int, str]) -> None: {
+   d[0] = "a"
+}
+define function find(d: dict[int, str], k: int) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, str] = {}
+   let d1: dict[str, str] = {}
+   let d2: dict[int, str] = {}
+   let acc := 0
+   println(d1.keys(), d1.values())
+   try: { d2[2] += "z" } catch Error as e do: { println(e) }
+   try: { println(d0[9]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   d2.clear()
+   println(d2, length(d2))
+   println(d1, length(d1))
+   try: { delete d2[2] } catch KeyError as e do: { println(e) }
+   println(d1.keys(), d1.values())
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m9: dict[int, str] = {1: "", 6: "q"}
+   println(m9, find(d0, 2))
+   println(d2.keys(), d2.values())
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   try: { d2[5] += "z" } catch Error as e do: { println(e) }
+   println(d1, length(d1))
+   try: { delete d0[11] } catch KeyError as e do: { println(e) }
+   println(d0)
+   println(d1)
+   println(d2)
+}

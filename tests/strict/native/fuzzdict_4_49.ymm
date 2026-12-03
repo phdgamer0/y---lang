@@ -1,0 +1,33 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[0] = true
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[0] = true
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let d1: dict[int, float] = {}
+   let acc := 0
+   if d1: { println("has", length(d1)) } else: { println("empty") }
+   if d1: { println("has", length(d1)) } else: { println("empty") }
+   d1.clear()
+   for k, v in d1 do: { println(k, v) }
+   println(acc)
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m4: dict[int, bool] = {3: false, 11: false}
+   println(m4, find(d0, 10))
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   d0.clear()
+   println(d1.get(9), d1.get(9, 3.0))
+   println(d0)
+   println(d1)
+}

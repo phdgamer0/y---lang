@@ -1,0 +1,28 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[str, int, str, bool]: {
+   return ("x y", 1099511627776, "", true)
+}
+define function id0(t: tuple[str, int, str, bool]) -> tuple[str, int, str, bool]: {
+   return t
+}
+define function mk1() -> tuple[bool, bool, bool]: {
+   return (true, false, true)
+}
+define function id1(t: tuple[bool, bool, bool]) -> tuple[bool, bool, bool]: {
+   return t
+}
+define function mk2() -> tuple[tuple[float, bool], float, tuple[float]]: {
+   return ((1.5, true), 1e10, (1.5,))
+}
+define function id2(t: tuple[tuple[float, bool], float, tuple[float]]) -> tuple[tuple[float, bool], float, tuple[float]]: {
+   return t
+}
+define function main() -> None: {
+   println(string(((1.5, true), 1.5, (3.0,))), f"{((-0.0, false), 1.5, (1e10,))}")
+   println(string((false, true, true)), f"{(false, true, true)}")
+   if mk1(): { println("t") } else: { println("f") }
+   println(string(((0.1, false), 3.0, (-2.25,))), f"{((1.5, true), -2.25, (0.0,))}")
+   let b5: tuple[str, int, str, bool] = mk0()
+   println(b5 === ("héllo", -1, "héllo", false), b5 !== ("héllo", 4611686018427387904, "", false), b5 == ("a", 100, "héllo", true), b5 != ("x y", 0, "a", false), b5 === id0(b5))
+}

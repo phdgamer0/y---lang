@@ -1,0 +1,8 @@
+false true true false true
+("héllo", false) tuple
+(-2.25, 4611686018427387904, "q"z", -1) tuple
+("x y", true) 2
+-2.25 1099511627776 x y 100
+("q"z", false)
+Program finished successfully in X seconds with code 0
+rc=0

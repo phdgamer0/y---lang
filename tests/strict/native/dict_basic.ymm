@@ -1,0 +1,37 @@
+#mode=strict
+~ dict[str, int]: literal order, insert, copy on let / parameter, @ sharing, delete, loops, get, `is in`, KeyError (probed on the VM, docs/strict-mode-log-s7.md)
+define function bump(d: dict[str, int]) -> None: { d["z"] = 99 }
+define function bumpr(@d: dict[str, int]) -> None: { d["r"] = 7 }
+define function total(d: dict[str, int]) -> int: {
+   let t := 0
+   for k, v in d do: { t += v }
+   return t
+}
+define function main() -> None: {
+   let d: dict[str, int] = {"b": 2, "a": 1}
+   d["c"] = 3
+   println(d)
+   let e := d
+   e["q"] = 1
+   println(d, e)
+   bump(d)
+   println(d)
+   bumpr(@d)
+   println(d, total(d), length(d))
+   let g: dict[int, str] = {}
+   for i in 0..20 do: { g[i * 7] = string(i) }
+   println(g)
+   delete g[14]
+   println(g, length(g))
+   for k in d do: { println(k) }
+   for k, v in d do: { println(k, v) }
+   println(d.keys(), d.values())
+   println("a" is in d, "zz" is in d, "zz" is not in d)
+   println(d.get("a"), d.get("zz"), d.get("zz", 4))
+   d["a"] += 10
+   d["c"] *= 3
+   println(d["a"], d["c"])
+   let dup: dict[str, int] = {"a": 1, "a": 2, "b": 3}
+   println(dup, length(dup))
+   println(d["zz"])
+}

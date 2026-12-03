@@ -1,0 +1,31 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[int, float, str, tuple[bool, int, float, str]]: {
+   return (1099511627776, 3.0, "héllo", (false, 1, 3.0, "a"))
+}
+define function id0(t: tuple[int, float, str, tuple[bool, int, float, str]]) -> tuple[int, float, str, tuple[bool, int, float, str]]: {
+   return t
+}
+define function main() -> None: {
+   let a0: tuple[int, float, str, tuple[bool, int, float, str]] = (4611686018427387904, 0.1, "a", (true, 5, 3.0, "x y"))
+   println(a0[1])
+   let s1: set[int] = {19, 55960, -783156503710, 9, 52156, 45196, 21, 25956, -3, 903152054507, -244938477861, 45066, -4, 43417}
+   println(s1, length(s1), 12345 is in s1, 12345 is not in s1, $s1)
+   let t1 := s1
+   println(t1, typeof(t1))
+   let a2: tuple[int, float, str, tuple[bool, int, float, str]] = (5, 3.0, "x y", (true, 100, -2.25, "q\"z"))
+   println(a2, typeof(a2))
+   println((-1, 3.0, "héllo", (true, -1099511627776, 3.0, "héllo")) > (0, 0.0, "x y", (false, 0, 0.1, "q\"z")), (-1, 3.0, "héllo", (true, -1099511627776, 3.0, "héllo")) > (0, 0.0, "x y", (false, 0, 0.1, "q\"z")))
+   let a4: tuple[int, float, str, tuple[bool, int, float, str]] = (1099511627776, 1.5, "q\"z", (true, 100, 0.1, "q\"z"))
+   println(a4, typeof(a4))
+   let c5 := mk0()
+   c5 = (100, 3.0, "x y", (false, 5, 0.1, ""))
+   println(c5)
+   let a6: tuple[int, float, str, tuple[bool, int, float, str]] = (-1, 1e10, "x y", (true, 100, 0.1, "héllo"))
+   println(a6, typeof(a6))
+   let s7: set[int] = {676442408853, 17361, 14666, 12, -722308064578}
+   println(s7, length(s7), 12345 is in s7, 12345 is not in s7, $s7)
+   let t7 := s7
+   println(t7, typeof(t7))
+   println(string((100, -2.25, "a", (false, -1099511627776, 1.5, ""))), f"{(5, 0.0, "héllo", (true, 1099511627776, -0.0, "x y"))}")
+}

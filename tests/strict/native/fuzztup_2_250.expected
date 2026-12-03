@@ -1,0 +1,118 @@
+warning[W0029 duplicate-key]: element "" appears twice in this literal
+  --> fuzztup_2_250.Y:17:35
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                   ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "q"z" appears twice in this literal
+  --> fuzztup_2_250.Y:17:62
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                              ^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "q"z" appears twice in this literal
+  --> fuzztup_2_250.Y:17:70
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                      ^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "a" appears twice in this literal
+  --> fuzztup_2_250.Y:17:78
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                              ^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "" appears twice in this literal
+  --> fuzztup_2_250.Y:17:83
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                   ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "a" appears twice in this literal
+  --> fuzztup_2_250.Y:17:87
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                       ^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "" appears twice in this literal
+  --> fuzztup_2_250.Y:17:92
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                            ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "" appears twice in this literal
+  --> fuzztup_2_250.Y:17:96
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                                ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "" appears twice in this literal
+  --> fuzztup_2_250.Y:17:100
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                                    ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "a" appears twice in this literal
+  --> fuzztup_2_250.Y:17:104
+   |
+17 |    let s2: set[str] = {"", "x y", "", "a", "q\"z", "héllo", "q\"z", "q\"z", "a", "", "a", "", "", "", "a"}
+   |                                                                                                        ^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 12 appears twice in this literal
+  --> fuzztup_2_250.Y:36:91
+   |
+36 |    let s12: set[int] = {-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 12, 3, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, 12, -435218170297, -5019174100, 9, 9, 91560, 44324, 220018274408, 81883, 28}
+   |                                                                                           ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 3 appears twice in this literal
+  --> fuzztup_2_250.Y:36:98
+   |
+36 |    let s12: set[int] = {-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 12, 3, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, 12, -435218170297, -5019174100, 9, 9, 91560, 44324, 220018274408, 81883, 28}
+   |                                                                                                  ^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 12 appears twice in this literal
+  --> fuzztup_2_250.Y:36:162
+   |
+36 |    let s12: set[int] = {-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 12, 3, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, 12, -435218170297, -5019174100, 9, 9, 91560, 44324, 220018274408, 81883, 28}
+   |                                                                                                                                                                  ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element 9 appears twice in this literal
+  --> fuzztup_2_250.Y:36:197
+   |
+36 |    let s12: set[int] = {-218353415856, 684058795774, 12, 39044, 13, 89031, -460592414033, 12, 3, 3, 269719862730, 27, -809035351584, 172258947671, -61880543930, 12, -435218170297, -5019174100, 9, 9, 91560, 44324, 220018274408, 81883, 28}
+   |                                                                                                                                                                                                     ^
+   = help: a set keeps one copy; remove the repeat
+
+warning: fuzztup_2_250.Y (14 warnings)
+("",) ("",)
+{"x y", "héllo", "q"z", "", "a"} 5 true false {"a", "", "q"z", "héllo", "x y"}
+{"x y", "héllo", "q"z", "", "a"} set
+((7, true, true, ""), 1.5) tuple
+((5, true, true, "a"), 0.1) 2
+("héllo",) tuple
+("x y",) ("héllo",)
+
+t
+("a",)
+0.0
+t
+{39044, 13, 684058795774, 89031, -460592414033, 3, 269719862730, 28, -435218170297, 9, 91560, 27, -218353415856, -5019174100, 81883, 220018274408, -809035351584, 44324, 12, -61880543930, 172258947671} 21 false true {172258947671, -61880543930, 12, 44324, -809035351584, 220018274408, 81883, 39044, -460592414033, 13, 3, 684058795774, 89031, 269719862730, 28, -435218170297, 9, 91560, 27, -5019174100, -218353415856}
+{39044, 13, 684058795774, 89031, -460592414033, 3, 269719862730, 28, -435218170297, 9, 91560, 27, -218353415856, -5019174100, 81883, 220018274408, -809035351584, 44324, 12, -61880543930, 172258947671} set
+héllo
+false true
+((100, true, true, "a"), 0.0)
+Program finished successfully in X seconds with code 0
+rc=0

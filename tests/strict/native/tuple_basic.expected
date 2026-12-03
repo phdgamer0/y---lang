@@ -1,0 +1,16 @@
+(1, "one") 1 one one 1
+7 seven
+(1, 2.0, true, "x") 4 tuple (1, 2.0, true, "x") (1, 2.0, true, "x")
+false true true true false
+false true true true true false false
+true true 2.5
+("one", 1)
+(5,) 1 5
+20 10
+((1, 2), "n") 2 (1, 2)
+(1.5, 2) 2.5
+(9, "nine")
+truthy
+true true
+Program finished successfully in X seconds with code 0
+rc=0

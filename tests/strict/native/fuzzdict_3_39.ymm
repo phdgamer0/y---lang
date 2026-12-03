@@ -1,0 +1,49 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[11] = true
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[11] = true
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let d1: dict[int, int] = {}
+   let d2: dict[str, int] = {}
+   let acc := 0
+   d0[1] = true
+   println(d1.get(6), d1.get(6, 4611686018427387904))
+   try: { d1[11] += 1 } catch Error as e do: { println(e) }
+   println(d0.keys(), d0.values())
+   for i in 0..41 do: { d1[i * 8 - 3] = 0 }
+   try: { d2["x1"] += -3 } catch Error as e do: { println(e) }
+   println(d2, length(d2))
+   for i in 0..20 do: { d2["k" + string(i * 3)] = -1 }
+   try: { println(d0[172600]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   println(d1.get(-883466962787), d1.get(-883466962787, -1))
+   try: { delete d2["zz103"] } catch KeyError as e do: { println(e) }
+   try: { d2[" "] += -3 } catch Error as e do: { println(e) }
+   println(d1, length(d1))
+   println(d2.get("world198"), d2.get("world198", 0))
+   println(d2, length(d2))
+   println(-96886044366 is in d1, -96886044366 is not in d1)
+   println(d1.get(97), d1.get(97, 1099511627776))
+   d2.clear()
+   try: { println(d0[3]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   let c1 := d0
+   c1[314614] = true
+   println(c1, d0, length(c1) - length(d0))
+   let s1 := $d0
+   s1[377328] = false
+   println(s1)
+   try: { println(d1[2]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0)
+   println(d1)
+   println(d2)
+}

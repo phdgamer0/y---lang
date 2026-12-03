@@ -1,0 +1,35 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, str]) -> int: {
+   d[6] = "a"
+   return length(d)
+}
+define function byref(@d: dict[int, str]) -> None: {
+   d[6] = "a"
+}
+define function find(d: dict[int, str], k: int) -> str | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, str] = {}
+   let acc := 0
+   d0[5] = "a"
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   println(d0.keys(), d0.values())
+   try: { delete d0[10] } catch KeyError as e do: { println(e) }
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m4: dict[int, str] = {1: "", 5: "q"}
+   println(m4, find(d0, 4))
+   println(746935268158 is in d0, 746935268158 is not in d0)
+   println(10 is in d0, 10 is not in d0)
+   d0.clear()
+   println(d0.get(-892783714515), d0.get(-892783714515, "x y"))
+   d0[16] = "q"
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   for i in 0..69 do: { d0[i * 1 - 9] = "x y" }
+   println(d0, length(d0))
+   println(d0)
+}

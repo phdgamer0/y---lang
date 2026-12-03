@@ -1,0 +1,38 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[5] = true
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[5] = true
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let d1: dict[str, int] = {}
+   let d2: dict[str, int] = {}
+   let acc := 0
+   for i in 0..22 do: { d1["k" + string(i * 3)] = -1099511627776 }
+   d2["key"] = 0
+   d2.clear()
+   d1["a"] = 1099511627776
+   println(d2.get("179"), d2.get("179", 7))
+   println("Key108" is in d2, "Key108" is not in d2)
+   try: { println(d2["Key"]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   try: { println(d0[5]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d1.keys(), d1.values())
+   for k in d1 do: { acc += length(string(k)) }
+   println(acc)
+   let c1 := d2
+   c1["d115"] = -1
+   println(c1, d2, length(c1) - length(d2))
+   let s1 := $d2
+   s1["Key120"] = -1
+   println(s1)
+   println(d0)
+   println(d1)
+   println(d2)
+}

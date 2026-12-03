@@ -1,0 +1,30 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, int]) -> int: {
+   d[4] = -1099511627776
+   return length(d)
+}
+define function byref(@d: dict[int, int]) -> None: {
+   d[4] = -1099511627776
+}
+define function find(d: dict[int, int], k: int) -> int | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, int] = {}
+   let d1: dict[str, int] = {}
+   let d2: dict[str, int] = {}
+   let acc := 0
+   println(d0, length(d0))
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   println(d0.keys(), d0.values())
+   for k, v in d2 do: { println(k, v) }
+   println(acc)
+   d0[14] = 1099511627776
+   for i in 0..34 do: { d1["k" + string(i * 11)] = -1 }
+   if d1: { println("has", length(d1)) } else: { println("empty") }
+   try: { println(d0[23]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   println(d0)
+   println(d1)
+   println(d2)
+}

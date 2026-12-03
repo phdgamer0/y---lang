@@ -1,0 +1,35 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[str, float]) -> int: {
+   d["x2"] = 1.5
+   return length(d)
+}
+define function byref(@d: dict[str, float]) -> None: {
+   d["x2"] = 1.5
+}
+define function find(d: dict[str, float], k: str) -> float | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[str, float] = {}
+   let d1: dict[int, float] = {}
+   let d2: dict[int, float] = {}
+   let acc := 0
+   for i in 0..60 do: { d0["k" + string(i * 1)] = -2.25 }
+   d0["world"] = 1.5
+   try: { d1[1] = 0.0 } catch Error as e do: { println(e) }
+   println(879409 is in d1, 879409 is not in d1)
+   let c1 := d1
+   c1[387999] = 3.0
+   println(c1, d1, length(c1) - length(d1))
+   let s1 := $d1
+   s1[-563315775889] = 1.5
+   println(s1)
+   d1[7] = 1e10
+   try: { println(d1[677836]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   if d2: { println("has", length(d2)) } else: { println("empty") }
+   d1[0] = 3.0
+   println(d0)
+   println(d1)
+   println(d2)
+}

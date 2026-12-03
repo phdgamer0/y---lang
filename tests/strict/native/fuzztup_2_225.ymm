@@ -1,0 +1,16 @@
+#mode=strict
+~ generated: tuples and sets
+define function mk0() -> tuple[int, tuple[int, float, int]]: {
+   return (4611686018427387904, (-1099511627776, 0.0, -1099511627776))
+}
+define function id0(t: tuple[int, tuple[int, float, int]]) -> tuple[int, tuple[int, float, int]]: {
+   return t
+}
+define function main() -> None: {
+   let a1: tuple[int, tuple[int, float, int]] = (-1, (100, 3.0, 1099511627776))
+   println(a1[0])
+   println(string((-1, (1099511627776, 1e10, 1099511627776))), f"{(5, (0, 0.1, -1099511627776))}")
+   if mk0(): { println("t") } else: { println("f") }
+   println((5, (4611686018427387904, -2.25, 0)) <= (100, (0, 0.0, -1)), (5, (4611686018427387904, -2.25, 0)) > (100, (0, 0.0, -1)))
+   if mk0(): { println("t") } else: { println("f") }
+}

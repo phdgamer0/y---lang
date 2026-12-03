@@ -1,0 +1,9 @@
+false true true false true
+(("a", "a"), -1099511627776, "")
+true false
+(("", "x y"), 1099511627776, "héllo") tuple
+(false, false) 2
+false false true false true
+false true true false true
+Program finished successfully in X seconds with code 0
+rc=0

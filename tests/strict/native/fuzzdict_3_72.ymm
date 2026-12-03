@@ -1,0 +1,54 @@
+#mode=strict
+~ generated: dicts
+define function byval(d: dict[int, bool]) -> int: {
+   d[6] = true
+   return length(d)
+}
+define function byref(@d: dict[int, bool]) -> None: {
+   d[6] = true
+}
+define function find(d: dict[int, bool], k: int) -> bool | None: {
+   return d.get(k)
+}
+define function main() -> None: {
+   let d0: dict[int, bool] = {}
+   let acc := 0
+   println(d0.get(17), d0.get(17, true))
+   try: { delete d0[660879] } catch KeyError as e do: { println(e) }
+   d0[7] = false
+   println(d0, length(d0))
+   let c1 := d0
+   c1[-598676098305] = false
+   println(c1, d0, length(c1) - length(d0))
+   let s1 := $d0
+   s1[-761038039431] = false
+   println(s1)
+   println(d0.keys(), d0.values())
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   try: { d0[11] = true } catch Error as e do: { println(e) }
+   try: { delete d0[10] } catch KeyError as e do: { println(e) }
+   println(byval(d0), d0)
+   byref(@d0)
+   println(d0)
+   let m10: dict[int, bool] = {2: true, 0: false}
+   println(m10, find(d0, 65120))
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   try: { d0[6] = false } catch Error as e do: { println(e) }
+   if d0: { println("has", length(d0)) } else: { println("empty") }
+   println(d0.keys(), d0.values())
+   println(53 is in d0, 53 is not in d0)
+   d0[6] = true
+   try: { println(d0[740242334129]) } catch KeyError as e do: { println(e, e.line, e.col) }
+   for k in d0 do: { acc += length(string(k)) }
+   println(acc)
+   let c2 := d0
+   c2[1] = false
+   println(c2, d0, length(c2) - length(d0))
+   let s2 := $d0
+   s2[4] = true
+   println(s2)
+   println(d0)
+}

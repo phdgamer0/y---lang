@@ -1,0 +1,23 @@
+None true
+KeyError: Cannot delete key 660879: it is not in the dictionary
+{7 : false} 1
+{-598676098305 : false, 7 : false} {7 : false} 1
+{-761038039431 : false, 7 : false}
+[7] [false]
+1
+2
+KeyError: Cannot delete key 10: it is not in the dictionary
+3 {11 : true, 7 : false}
+{6 : true, 11 : true, 7 : false}
+{2 : true, 0 : false} None
+has 3
+has 3
+[6, 11, 7] [false, true, false]
+false true
+KeyError: Key not found: 740242334129 44 21
+6
+{1 : false, 6 : true, 11 : true, 7 : false} {6 : true, 11 : true, 7 : false} 1
+{4 : true, 7 : false, 11 : true, 6 : true}
+{6 : true, 11 : true, 7 : false}
+Program finished successfully in X seconds with code 0
+rc=0
