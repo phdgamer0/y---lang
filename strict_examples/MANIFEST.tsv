@@ -3821,7 +3821,7 @@ example programs/enums.ymm	dynamic-by-purpose	no	the program writes a const: can
 example programs/errors_custom_classes.ymm	strict	yes	
 example programs/errors_try_catch_finally.ymm	failed	no	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/files_and_os.ymm	library	no	the library 'FileStream' has no strict signatures yet
-example programs/float_formatting.ymm	strict	yes	
+example programs/float_formatting.ymm	strict	no	float.clamp with a bound that is not a float (the VM returns the bound as it is) at 23:14
 example programs/fstring_format_specs.ymm	strict	yes	
 example programs/functions_defaults_keywords.ymm	dynamic-by-purpose	no	deliberate MissingArgument / TooManyArguments / UnknownArgument errors through spread calls the checker refuses
 example programs/functions_overloads_typed.ymm	dynamic-by-purpose	no	deliberate TypeError tests of typed parameters and returns (label returns a str through `-> int`)
