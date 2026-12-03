@@ -1,0 +1,107 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 4
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let cw0: list[str] = ["kiwi", "apple", "kiwi", "x y", "x y", "bb", "fig"]
+   let cx0: list[int] = [8589934592, 16, 1]
+   println({w: length(w) for w in cw0}, {x % 5: x for x in cx0 if x !== 0}, {length(w) for w in cw0}, {x % 7 for x in cx0})
+   let cd0: dict[str, int] = {w: length(w) for w in cw0}
+   println({k: v for k, v in cd0}, {v: k for k, v in cd0}, {x: y for x in [1, 2] for y in [3, 4]})
+   let dd1: dict[str, int] = {"x y": 97, "fig": -2, "a": 98, "apple": 58, "bb": 32, "kiwi": 17}
+   println(dd1.items(), length(dd1.items()), dd1.items()[0])
+   for k1, v1 in dd1.items() do: { println(k1, v1) }
+   println(dd1.items().sorted(), dd1.items().reversed())
+   let lt2: list[tuple[int, float]] = [(1099511627776, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (5, 3.0)]
+   lt2.append((5, 3.0))
+   println(lt2, length(lt2), lt2[0], lt2[-1], lt2[0][1])
+   for a2, b2 in lt2 do: { println(a2, b2) }
+   for e2 in lt2 do: { println(e2) }
+   println((1099511627776, 3.0) is in lt2, (7, 0.0) is not in lt2)
+   println(lt2.sorted(), lt2.reversed(), lt2.copy(), lt2 === lt2.copy(), lt2 + lt2)
+   lt2.reverse()
+   println(lt2.first(), lt2.last(), lt2[0..2])
+   let dd3: dict[str, int] = {"pear": -3, "a": 76, "kiwi": 26, "kiwi": 98, "bb": 59, "apple": 3, "kiwi": 86, "apple": 87}
+   println(dd3.items(), length(dd3.items()), dd3.items()[0])
+   for k3, v3 in dd3.items() do: { println(k3, v3) }
+   println(dd3.items().sorted(), dd3.items().reversed())
+   let na4: int | float = 2
+   let nb4: int | float = 7
+   try: { println(na4 == nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 * nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 // nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(-na4, !na4, na4 ** 2, numop(na4, nb4), half(nb4), f"{na4}|{nb4:>6}") } catch Error as e4b do: { println("E", e4b.message) }
+   let lt5: list[tuple[int, str]] = [(2, "zed"), (1, "pear"), (100, "kiwi")]
+   lt5.append((1099511627776, "a"))
+   println(lt5, length(lt5), lt5[0], lt5[-1], lt5[0][1])
+   for a5, b5 in lt5 do: { println(a5, b5) }
+   for e5 in lt5 do: { println(e5) }
+   println((2, "zed") is in lt5, (4, "fig") is not in lt5)
+   println(lt5.sorted(), lt5.reversed(), lt5.copy(), lt5 === lt5.copy(), lt5 + lt5)
+   lt5.reverse()
+   println(lt5.first(), lt5.last(), lt5[0..2])
+   let pp5 := lt5.pop()
+   println(pp5, lt5)
+   let f6 := define lambda function(a: int) -> int: { return a * -4 + -1 + gk }
+   let g6: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -1 }
+   println(f6(-1), g6(gk), applyf(f6, 0), applyf(g6, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f6, g6, addk, typeof(f6))
+   let lt7: list[tuple[float, str]] = [(-2.25, "a"), (-2.25, "bb")]
+   lt7.append((1.5, "zed"))
+   println(lt7, length(lt7), lt7[0], lt7[-1], lt7[0][1])
+   for a7, b7 in lt7 do: { println(a7, b7) }
+   for e7 in lt7 do: { println(e7) }
+   println((-2.25, "a") is in lt7, (-2.25, "a") is not in lt7)
+   println(lt7.sorted(), lt7.reversed(), lt7.copy(), lt7 === lt7.copy(), lt7 + lt7)
+   lt7.reverse()
+   println(lt7.first(), lt7.last(), lt7[0..2])
+   let ys8: list[int] = [8589934592, 0, 42, 21, -12, 8589934592, 8589934592]
+   println(ys8.map(sq), ys8.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys8.select(isodd), ys8.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys8.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys8.map(define lambda function(n: int) -> bool: { return n > 3 }), ys8.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys8.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys8, ys8.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let lt9: list[tuple[int, float]] = [(-2, -2.25), (100, 3.0)]
+   lt9.append((8, 1.5))
+   println(lt9, length(lt9), lt9[0], lt9[-1], lt9[0][1])
+   for a9, b9 in lt9 do: { println(a9, b9) }
+   for e9 in lt9 do: { println(e9) }
+   println((-2, -2.25) is in lt9, (6, 1.5) is not in lt9)
+   println(lt9.sorted(), lt9.reversed(), lt9.copy(), lt9 === lt9.copy(), lt9 + lt9)
+   lt9.reverse()
+   println(lt9.first(), lt9.last(), lt9[0..2])
+   let pp9 := lt9.pop()
+   println(pp9, lt9)
+   let ys10: list[int] = [60, 8589934592, 8589934592, 0, 0, 8589934592, -14, 8589934592]
+   println(ys10.map(sq), ys10.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys10.select(isodd), ys10.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys10.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys10.map(define lambda function(n: int) -> bool: { return n > 3 }), ys10.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys10.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys10, ys10.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let lt11: list[tuple[int, float]] = [(1099511627776, 3.0)]
+   lt11.append((1099511627776, -2.25))
+   println(lt11, length(lt11), lt11[0], lt11[-1], lt11[0][1])
+   for a11, b11 in lt11 do: { println(a11, b11) }
+   for e11 in lt11 do: { println(e11) }
+   println((1099511627776, 3.0) is in lt11, (-2, 3.0) is not in lt11)
+   println(lt11.sorted(), lt11.reversed(), lt11.copy(), lt11 === lt11.copy(), lt11 + lt11)
+   lt11.reverse()
+   println(lt11.first(), lt11.last(), lt11[0..2])
+   let fn12: function[(int) -> bool] = isodd
+   let fg12: function[(int) -> int] = sq
+   println(fn12(0), fg12(-9), fn12, fg12, typeof(fn12))
+   let na13: int | float = 7
+   let nb13: int | float = 2.5
+   try: { println(na13 < nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 != nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 >= nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 > nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 + nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 % nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 - nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(na13 <= nb13) } catch Error as e13 do: { println("E", e13.message) }
+   try: { println(-na13, !na13, na13 ** 2, numop(na13, nb13), half(nb13), f"{na13}|{nb13:>6}") } catch Error as e13b do: { println("E", e13b.message) }
+}

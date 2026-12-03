@@ -1,0 +1,96 @@
+warning[W0001 unused-variable]: 'e3' is never read
+  --> fuzzn_3_13.Y:33:69
+   |
+33 |    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as e3 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e3`
+33 ~    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as _e3 do: { println("E") } }
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_3_13.Y:44:64
+   |
+44 |    let dd6: dict[str, int] = {"zed": 76, "pear": 98, "bb": 57, "zed": 27, "pear": 60, "fig": 96, "fig": 17}
+   |                                                                ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_13.Y:44:75
+   |
+44 |    let dd6: dict[str, int] = {"zed": 76, "pear": 98, "bb": 57, "zed": 27, "pear": 60, "fig": 96, "fig": 17}
+   |                                                                           ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "fig" appears twice in this literal
+  --> fuzzn_3_13.Y:44:98
+   |
+44 |    let dd6: dict[str, int] = {"zed": 76, "pear": 98, "bb": 57, "zed": 27, "pear": 60, "fig": 96, "fig": 17}
+   |                                                                                                  ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_3_13.Y (4 warnings)
+true 4 <function isodd> <function sq> function
+true 25 <function isodd> <function sq> function
+Element not found in set: 256 19 14
+Element not found in set: 223 22 14
+{240, 26, 31, 250, 16, 22, 9, 38, 1, 24, 11} 11
+240
+26
+31
+250
+16
+22
+9
+38
+1
+24
+11
+{1001, 11, 24, 1, 38, 9, 22, 1002, 16, 1004, 250, 31, 26, 240, 1005, 1003}
+[1000, -1.5] 3 1000 0.1 0.1 true
+1997.0 [2000, -3.0]
+{"zed" : 3, "x y" : 3, "apple" : 5, "pear" : 4, "a" : 1, "kiwi" : 4} {3 : 8} {3, 5, 1, 4} {1}
+{"kiwi" : 4, "a" : 1, "pear" : 4, "apple" : 5, "x y" : 3, "zed" : 3} {1 : "a", 4 : "kiwi", 5 : "apple", 3 : "x y"} {2 : 4, 1 : 4}
+53999999997 5 14999999997 6 49 2
+<function> <function> <function addk> function
+[("bb", 57), ("zed", 27), ("pear", 60), ("fig", 17)] 4 ("bb", 57)
+bb 57
+zed 27
+pear 60
+fig 17
+[("bb", 57), ("fig", 17), ("pear", 60), ("zed", 27)] [("fig", 17), ("pear", 60), ("zed", 27), ("bb", 57)]
+true 1 <function isodd> <function sq> function
+[(-4, 3.0), (100, 3.0), (100, -2.25), (1099511627776, 0.0)] 4 (-4, 3.0) (1099511627776, 0.0) 3.0
+-4 3.0
+100 3.0
+100 -2.25
+1099511627776 0.0
+(-4, 3.0)
+(100, 3.0)
+(100, -2.25)
+(1099511627776, 0.0)
+true false
+[(-4, 3.0), (100, -2.25), (100, 3.0), (1099511627776, 0.0)] [(1099511627776, 0.0), (100, -2.25), (100, 3.0), (-4, 3.0)] [(-4, 3.0), (100, 3.0), (100, -2.25), (1099511627776, 0.0)] true [(-4, 3.0), (100, 3.0), (100, -2.25), (1099511627776, 0.0), (-4, 3.0), (100, 3.0), (100, -2.25), (1099511627776, 0.0)]
+(1099511627776, 0.0) (-4, 3.0) [(1099511627776, 0.0), (100, -2.25)]
+(-4, 3.0) [(1099511627776, 0.0), (100, -2.25), (100, 3.0)]
+false
+-5
+false
+-2.5 false 6.25 3.0 -0.5 2.5|  -0.5
+[("a", 31)] 1 ("a", 31)
+a 31
+[("a", 31)] [("a", 31)]
+[(0, 18), (18, 1), (1, 8589934592), (8589934592, 1)] [(0, 1), (18, 8589934592), (1, 1), (8589934592, 18), (1, 0)] [(0, 18), (18, 1)]
+[(2, 4), (3, 6), (4, 8), (5, 10)] [0, 3, 1, 2]
+[(8589934592, 1), (18, 1), (1, 8589934592), (0, 18)]
+(1, 8589934592)
+true
+true
+6
+6
+false
+-0.14285714285714285
+-1
+-7
+1 false 1 -8 7 -1|     7
+Program finished successfully in X seconds with code 0
+rc=0

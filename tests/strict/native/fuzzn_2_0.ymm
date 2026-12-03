@@ -1,0 +1,63 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 7
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let dd0: dict[str, int] = {"a": 80, "kiwi": 43, "a": -1, "bb": 25, "fig": 19, "bb": 7, "zed": 9, "x y": 99}
+   println(dd0.items(), length(dd0.items()), dd0.items()[0])
+   for k0, v0 in dd0.items() do: { println(k0, v0) }
+   println(dd0.items().sorted(), dd0.items().reversed())
+   let cw1: list[str] = ["kiwi", "fig", "bb", "kiwi", "fig", "a", "x y"]
+   let cx1: list[int] = [0, 0]
+   println({w: length(w) for w in cw1}, {x % 5: x for x in cx1 if x !== 0}, {length(w) for w in cw1}, {x % 7 for x in cx1})
+   let cd1: dict[str, int] = {w: length(w) for w in cw1}
+   println({k: v for k, v in cd1}, {v: k for k, v in cd1}, {x: y for x in [1, 2] for y in [3, 4]})
+   let fn2: function[(int) -> bool] = isodd
+   let fg2: function[(int) -> int] = sq
+   println(fn2(5), fg2(4), fn2, fg2, typeof(fn2))
+   let ys3: list[int] = [8589934592, 1, 1, 1, 22, 0, -4]
+   println(ys3.map(sq), ys3.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys3.select(isodd), ys3.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys3.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys3.map(define lambda function(n: int) -> bool: { return n > 3 }), ys3.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys3.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys3, ys3.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let nl4: list[int | float] = [3.0]
+   nl4.append(numop(1, 2.5))
+   nl4.append(0)
+   println(nl4, length(nl4), nl4[0], nl4[-1], nl4.pop(), nl4 === nl4.copy())
+   let acc4: int | float = 0
+   for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as e4 do: { println("E") } }
+   println(acc4, nl4.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let ys5: list[int] = [8589934592, 8589934592, 1, 22, 28, 8589934592]
+   println(ys5.map(sq), ys5.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys5.select(isodd), ys5.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys5.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys5.map(define lambda function(n: int) -> bool: { return n > 3 }), ys5.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys5.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys5, ys5.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let xs6: list[int] = [0, 11, 26, -7, 1]
+   println(xs6.pairs(), xs6.zip(xs6.reversed()), xs6.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs6.pairs()])
+   let pr6: list[tuple[int, int]] = xs6.pairs()
+   pr6.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr6)
+   if length(xs6) > 1: { println(xs6.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let lt7: list[tuple[str, int]] = [("pear", 1099511627776)]
+   lt7.append(("kiwi", 8))
+   println(lt7, length(lt7), lt7[0], lt7[-1], lt7[0][1])
+   for a7, b7 in lt7 do: { println(a7, b7) }
+   for e7 in lt7 do: { println(e7) }
+   println(("pear", 1099511627776) is in lt7, ("pear", 1099511627776) is not in lt7)
+   println(lt7.sorted(), lt7.reversed(), lt7.copy(), lt7 === lt7.copy(), lt7 + lt7)
+   lt7.reverse()
+   println(lt7.first(), lt7.last(), lt7[0..2])
+   let xs8: list[int] = [-47, 8589934592, 0, 9, 0, 1, -55, 1]
+   println(xs8.pairs(), xs8.zip(xs8.reversed()), xs8.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs8.pairs()])
+   let pr8: list[tuple[int, int]] = xs8.pairs()
+   pr8.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr8)
+   if length(xs8) > 1: { println(xs8.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+}

@@ -1,0 +1,59 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 2
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let xs0: list[int] = [8589934592, 0, 3]
+   println(xs0.pairs(), xs0.zip(xs0.reversed()), xs0.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs0.pairs()])
+   let pr0: list[tuple[int, int]] = xs0.pairs()
+   pr0.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr0)
+   if length(xs0) > 1: { println(xs0.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let f1 := define lambda function(a: int) -> int: { return a * 3000000000 + -8 + gk }
+   let g1: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -8 }
+   println(f1(15), g1(gk), applyf(f1, 5), applyf(g1, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f1, g1, addk, typeof(f1))
+   let st2: set[int] = {36, -1, 10, -5, 22}
+   st2.add(385)
+   st2.discard(79)
+   st2.add(120)
+   st2.add(23)
+   st2.add(49)
+   st2.add(382)
+   println(st2, length(st2))
+   for z2 in st2 do: { println(z2) }
+   for z2 in st2 do: { if z2 < 50: { st2.add(z2 % 7 + 1000) } }
+   println(st2)
+   let lt3: list[tuple[int, str]] = [(1099511627776, "kiwi")]
+   lt3.append((6, "x y"))
+   println(lt3, length(lt3), lt3[0], lt3[-1], lt3[0][1])
+   for a3, b3 in lt3 do: { println(a3, b3) }
+   for e3 in lt3 do: { println(e3) }
+   println((1099511627776, "kiwi") is in lt3, (1099511627776, "apple") is not in lt3)
+   println(lt3.sorted(), lt3.reversed(), lt3.copy(), lt3 === lt3.copy(), lt3 + lt3)
+   lt3.reverse()
+   println(lt3.first(), lt3.last(), lt3[0..2])
+   let pp3 := lt3.pop()
+   println(pp3, lt3)
+   let f4 := define lambda function(a: int) -> int: { return a * 3000000000 + -9 + gk }
+   let g4: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -9 }
+   println(f4(12), g4(gk), applyf(f4, 1), applyf(g4, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f4, g4, addk, typeof(f4))
+   let lt5: list[tuple[int, str]] = [(100, "x y"), (100, "apple"), (1099511627776, "pear")]
+   lt5.append((1099511627776, "x y"))
+   println(lt5, length(lt5), lt5[0], lt5[-1], lt5[0][1])
+   for a5, b5 in lt5 do: { println(a5, b5) }
+   for e5 in lt5 do: { println(e5) }
+   println((100, "x y") is in lt5, (1099511627776, "x y") is not in lt5)
+   println(lt5.sorted(), lt5.reversed(), lt5.copy(), lt5 === lt5.copy(), lt5 + lt5)
+   lt5.reverse()
+   println(lt5.first(), lt5.last(), lt5[0..2])
+   let pp5 := lt5.pop()
+   println(pp5, lt5)
+}

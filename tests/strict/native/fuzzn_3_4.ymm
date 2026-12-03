@@ -1,0 +1,60 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 4
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let f0 := define lambda function(a: int) -> int: { return a * 0 + -1 + gk }
+   let g0: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -1 }
+   println(f0(2), g0(gk), applyf(f0, 5), applyf(g0, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f0, g0, addk, typeof(f0))
+   let nl1: list[int | float] = [7, -7, 1]
+   nl1.append(numop(1, 2.5))
+   nl1.append(-0.5)
+   println(nl1, length(nl1), nl1[0], nl1[-1], nl1.pop(), nl1 === nl1.copy())
+   let acc1: int | float = 0
+   for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   println(acc1, nl1.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let fn2: function[(int) -> bool] = isodd
+   let fg2: function[(int) -> int] = sq
+   println(fn2(8), fg2(-1), fn2, fg2, typeof(fn2))
+   let st3: set[int] = {16, 34, 15, 6}
+   try: { st3.remove(150) } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   st3.discard(28)
+   st3.add(314)
+   st3.discard(143)
+   st3.discard(49)
+   println(st3, length(st3))
+   for z3 in st3 do: { println(z3) }
+   for z3 in st3 do: { if z3 < 50: { st3.add(z3 % 7 + 1000) } }
+   println(st3)
+   let na4: int | float = -7
+   let nb4: int | float = -1
+   try: { println(na4 !== nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 == nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 > nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 >= nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(-na4, !na4, na4 ** 2, numop(na4, nb4), half(nb4), f"{na4}|{nb4:>6}") } catch Error as e4b do: { println("E", e4b.message) }
+   let nl5: list[int | float] = [-1, 2.5, -7, -0.5]
+   nl5.append(numop(1, 2.5))
+   nl5.append(9223372036854775807)
+   println(nl5, length(nl5), nl5[0], nl5[-1], nl5.pop(), nl5 === nl5.copy())
+   let acc5: int | float = 0
+   for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+   println(acc5, nl5.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let fn6: function[(int) -> bool] = isodd
+   let fg6: function[(int) -> int] = sq
+   println(fn6(8), fg6(-2), fn6, fg6, typeof(fn6))
+   let na7: int | float = 2.5
+   let nb7: int | float = 7
+   try: { println(na7 === nb7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(na7 + nb7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(na7 != nb7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(na7 - nb7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(na7 !== nb7) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(-na7, !na7, na7 ** 2, numop(na7, nb7), half(nb7), f"{na7}|{nb7:>6}") } catch Error as e7b do: { println("E", e7b.message) }
+}

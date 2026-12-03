@@ -1,0 +1,115 @@
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_17.Y:11:75
+   |
+11 |    let dd0: dict[str, int] = {"pear": 94, "x y": 94, "zed": 72, "bb": 86, "bb": 98, "fig": 30, "pear": 91, "zed": 38}
+   |                                                                           ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_17.Y:11:96
+   |
+11 |    let dd0: dict[str, int] = {"pear": 94, "x y": 94, "zed": 72, "bb": 86, "bb": 98, "fig": 30, "pear": 91, "zed": 38}
+   |                                                                                                ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_3_17.Y:11:108
+   |
+11 |    let dd0: dict[str, int] = {"pear": 94, "x y": 94, "zed": 72, "bb": 86, "bb": 98, "fig": 30, "pear": 91, "zed": 38}
+   |                                                                                                            ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: element "kiwi" appears twice in this literal
+  --> fuzzn_3_17.Y:31:55
+   |
+31 |    let st4: set[str] = {"pear", "kiwi", "zed", "x y", "kiwi", "a"}
+   |                                                       ^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_17.Y:55:76
+   |
+55 |    let dd8: dict[str, int] = {"zed": 23, "pear": 89, "x y": 38, "fig": 26, "pear": 93, "pear": 62, "zed": 73, "x y": 50}
+   |                                                                            ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_17.Y:55:88
+   |
+55 |    let dd8: dict[str, int] = {"zed": 23, "pear": 89, "x y": 38, "fig": 26, "pear": 93, "pear": 62, "zed": 73, "x y": 50}
+   |                                                                                        ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_3_17.Y:55:100
+   |
+55 |    let dd8: dict[str, int] = {"zed": 23, "pear": 89, "x y": 38, "fig": 26, "pear": 93, "pear": 62, "zed": 73, "x y": 50}
+   |                                                                                                    ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "x y" appears twice in this literal
+  --> fuzzn_3_17.Y:55:111
+   |
+55 |    let dd8: dict[str, int] = {"zed": 23, "pear": 89, "x y": 38, "fig": 26, "pear": 93, "pear": 62, "zed": 73, "x y": 50}
+   |                                                                                                               ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_3_17.Y (8 warnings)
+[("x y", 94), ("bb", 98), ("fig", 30), ("pear", 91), ("zed", 38)] 5 ("x y", 94)
+x y 94
+bb 98
+fig 30
+pear 91
+zed 38
+[("bb", 98), ("fig", 30), ("pear", 91), ("x y", 94), ("zed", 38)] [("zed", 38), ("pear", 91), ("fig", 30), ("bb", 98), ("x y", 94)]
+89 13 -1 9 49 7
+<function> <function> <function addk> function
+[] [(0, 0)] []
+[(2, 4), (3, 6), (4, 8), (5, 10)] []
+[]
+[1369] [-68] [-37] -37
+["-37!"] [false] [-9.25]
+[-37] None
+{"pear", "zed", "x y", "kiwi", "a"} 5
+pear
+zed
+x y
+kiwi
+a
+[0, 1] [6, 8] [1] 1
+["0!", "1!"] [false, false] [0.0, 0.25]
+[1, 0] None
+true
+false
+false
+9223372036854775807
+9223372036854775807 false 85070591730234615847396907784232501249 -9223372036854775806 -1 -9223372036854775807|    -1
+[(3, 0)] [(3, 0), (0, 3)] [(3, 0)]
+[(2, 4), (3, 6), (4, 8), (5, 10)] [3]
+[(3, 0)]
+(3, 0)
+[("fig", 26), ("pear", 62), ("zed", 73), ("x y", 50)] 4 ("fig", 26)
+fig 26
+pear 62
+zed 73
+x y 50
+[("fig", 26), ("pear", 62), ("x y", 50), ("zed", 73)] [("x y", 50), ("zed", 73), ("pear", 62), ("fig", 26)]
+[(100, "apple"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (1, "fig"), (100, "bb")] 6 (100, "apple") (100, "bb") apple
+100 apple
+100 bb
+1099511627776 fig
+100 bb
+1 fig
+100 bb
+(100, "apple")
+(100, "bb")
+(1099511627776, "fig")
+(100, "bb")
+(1, "fig")
+(100, "bb")
+true true
+[(1, "fig"), (100, "apple"), (100, "bb"), (100, "bb"), (100, "bb"), (1099511627776, "fig")] [(100, "bb"), (1, "fig"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (100, "apple")] [(100, "apple"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (1, "fig"), (100, "bb")] true [(100, "apple"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (1, "fig"), (100, "bb"), (100, "apple"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (1, "fig"), (100, "bb")]
+(100, "bb") (100, "apple") [(100, "bb"), (1, "fig")]
+(100, "apple") [(100, "bb"), (1, "fig"), (100, "bb"), (1099511627776, "fig"), (100, "bb")]
+Program finished successfully in X seconds with code 0
+rc=0

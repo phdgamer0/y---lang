@@ -1,0 +1,70 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 6
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let dd0: dict[str, int] = {"pear": 94, "x y": 94, "zed": 72, "bb": 86, "bb": 98, "fig": 30, "pear": 91, "zed": 38}
+   println(dd0.items(), length(dd0.items()), dd0.items()[0])
+   for k0, v0 in dd0.items() do: { println(k0, v0) }
+   println(dd0.items().sorted(), dd0.items().reversed())
+   let f1 := define lambda function(a: int) -> int: { return a * 6 + -7 + gk }
+   let g1: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -7 }
+   println(f1(15), g1(gk), applyf(f1, 0), applyf(g1, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f1, g1, addk, typeof(f1))
+   let xs2: list[int] = [0]
+   println(xs2.pairs(), xs2.zip(xs2.reversed()), xs2.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs2.pairs()])
+   let pr2: list[tuple[int, int]] = xs2.pairs()
+   pr2.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr2)
+   if length(xs2) > 1: { println(xs2.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let ys3: list[int] = [-37]
+   println(ys3.map(sq), ys3.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys3.select(isodd), ys3.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys3.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys3.map(define lambda function(n: int) -> bool: { return n > 3 }), ys3.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys3.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys3, ys3.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let st4: set[str] = {"pear", "kiwi", "zed", "x y", "kiwi", "a"}
+   st4.discard("bb")
+   st4.add("zed")
+   println(st4, length(st4))
+   for z4 in st4 do: { println(z4) }
+   let ys5: list[int] = [0, 1]
+   println(ys5.map(sq), ys5.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys5.select(isodd), ys5.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys5.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys5.map(define lambda function(n: int) -> bool: { return n > 3 }), ys5.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys5.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys5, ys5.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let na6: int | float = -9223372036854775807
+   let nb6: int | float = -1
+   try: { println(na6 == nb6) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(na6 > nb6) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(na6 === nb6) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(na6 * nb6) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(-na6, !na6, na6 ** 2, numop(na6, nb6), half(nb6), f"{na6}|{nb6:>6}") } catch Error as e6b do: { println("E", e6b.message) }
+   let xs7: list[int] = [3, 0]
+   println(xs7.pairs(), xs7.zip(xs7.reversed()), xs7.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs7.pairs()])
+   let pr7: list[tuple[int, int]] = xs7.pairs()
+   pr7.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr7)
+   if length(xs7) > 1: { println(xs7.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let dd8: dict[str, int] = {"zed": 23, "pear": 89, "x y": 38, "fig": 26, "pear": 93, "pear": 62, "zed": 73, "x y": 50}
+   println(dd8.items(), length(dd8.items()), dd8.items()[0])
+   for k8, v8 in dd8.items() do: { println(k8, v8) }
+   println(dd8.items().sorted(), dd8.items().reversed())
+   let lt9: list[tuple[int, str]] = [(100, "apple"), (100, "bb"), (1099511627776, "fig"), (100, "bb"), (1, "fig")]
+   lt9.append((100, "bb"))
+   println(lt9, length(lt9), lt9[0], lt9[-1], lt9[0][1])
+   for a9, b9 in lt9 do: { println(a9, b9) }
+   for e9 in lt9 do: { println(e9) }
+   println((100, "apple") is in lt9, (3, "x y") is not in lt9)
+   println(lt9.sorted(), lt9.reversed(), lt9.copy(), lt9 === lt9.copy(), lt9 + lt9)
+   lt9.reverse()
+   println(lt9.first(), lt9.last(), lt9[0..2])
+   let pp9 := lt9.pop()
+   println(pp9, lt9)
+}

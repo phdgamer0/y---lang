@@ -1,0 +1,80 @@
+warning[W0001 unused-variable]: 'e2' is never read
+  --> fuzzn_3_16.Y:30:69
+   |
+30 |    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e2`
+30 ~    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as _e2 do: { println("E") } }
+
+warning[W0029 duplicate-key]: element 20 appears twice in this literal
+  --> fuzzn_3_16.Y:32:29
+   |
+32 |    let st3: set[int] = {20, 20, 30, -4}
+   |                             ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0001 unused-variable]: 'e6' is never read
+  --> fuzzn_3_16.Y:56:69
+   |
+56 |    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e6`
+56 ~    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as _e6 do: { println("E") } }
+
+warning[W0029 duplicate-key]: element "bb" appears twice in this literal
+  --> fuzzn_3_16.Y:58:51
+   |
+58 |    let st7: set[str] = {"bb", "a", "pear", "fig", "bb"}
+   |                                                   ^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning: fuzzn_3_16.Y (4 warnings)
+true
+true
+true
+false
+false
+500
+false
+true
+-1000 false 1000000 998 2 1000|     2
+false 9 <function isodd> <function sq> function
+[-7, 3.0, -9223372036854775807, 1000, -0.5, -1.5] 7 -7 0.1 0.1 true
+-1.844674407370955e+19 [-14, 6.0, -1.8446744073709552e+19, 2000, -1.0, -3.0]
+Element not found in set: 245 33 14
+Element not found in set: 281 34 14
+{20, 30, -4} 3
+20
+30
+-4
+{1003, 1002, 1006, 20, 30, -4}
+[("a", 76)] 1 ("a", 76)
+a 76
+[("a", 76)] [("a", 76)]
+{77, 330, 14, 1, 36, 10} 6
+77
+330
+14
+1
+36
+10
+{1003, 1001, 1000, 77, 330, 14, 1, 36, 10}
+[0, -9223372036854775807, 7, -1.5] 5 0 7 7 true
+-1.8446744073709552e+19 [0, -1.8446744073709552e+19, 14, -3.0]
+{"x y", "a", "pear", "bb"} 4
+x y
+a
+pear
+bb
+{391, 10, 13, 2, -2, -4} 6
+391
+10
+13
+2
+-2
+-4
+{1005, 1006, 1002, 391, 10, 13, 1003, 2, -2, -4}
+Program finished successfully in X seconds with code 0
+rc=0

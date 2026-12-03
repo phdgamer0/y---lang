@@ -1,0 +1,58 @@
+warning[W0001 unused-variable]: 'e6' is never read
+  --> fuzzn_3_9.Y:46:69
+   |
+46 |    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e6`
+46 ~    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as _e6 do: { println("E") } }
+
+warning: fuzzn_3_9.Y (1 warning)
+-1 15 -6 10 49 8
+<function> <function> <function addk> function
+100 16 16 11 49 8
+<function> <function> <function addk> function
+[("bb", 76), ("a", 39)] 2 ("bb", 76)
+bb 76
+a 39
+[("a", 39), ("bb", 76)] [("a", 39), ("bb", 76)]
+[(-85, 23)] [(-85, 23), (23, -85)] [(-85, 23)]
+[(2, 4), (3, 6), (4, 8), (5, 10)] [0]
+[(-85, 23)]
+(-85, 23)
+[("apple", -3)] 1 ("apple", -3)
+apple -3
+[("apple", -3)] [("apple", -3)]
+false
+3
+true
+2
+-2 false 4 1 1 2|     1
+[1000, 0.0, 3, -1.5] 5 1000 1 1 true
+2003.0 [2000, 0.0, 6, -3.0]
+[1, 36, 49, 900] [9, 19, 21, 67] [1, 7] 44
+["1!", "6!", "7!", "30!"] [false, true, true, true] [0.25, 1.5, 1.75, 7.5]
+[30, 7, 6, 1] 30
+0.0
+true
+true
+-7.0
+0.0 true 0.0 7.0 -7 0.0|    -7
+false 49 <function isodd> <function sq> function
+true
+0
+false
+-0.0
+1.0
+0.0 true 0.0 1.0 -1 0.0|    -1
+true
+false
+0
+0.0
+-7
+true
+false
+true
+0 true 0 -7 7 0|     7
+Program finished successfully in X seconds with code 0
+rc=0

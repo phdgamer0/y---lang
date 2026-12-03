@@ -1,0 +1,42 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 1
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let dd0: dict[str, int] = {"zed": 97, "pear": 40, "pear": 7, "apple": 0, "bb": 93, "a": 65, "pear": 99, "a": 84}
+   println(dd0.items(), length(dd0.items()), dd0.items()[0])
+   for k0, v0 in dd0.items() do: { println(k0, v0) }
+   println(dd0.items().sorted(), dd0.items().reversed())
+   let st1: set[int] = {32, 26, 16, -1, 23, 0}
+   st1.add(134)
+   st1.add(124)
+   st1.add(248)
+   try: { st1.remove(291) } catch KeyError as e1 do: { println(e1.message, e1.line, e1.col) }
+   println(st1, length(st1))
+   for z1 in st1 do: { println(z1) }
+   for z1 in st1 do: { if z1 < 50: { st1.add(z1 % 7 + 1000) } }
+   println(st1)
+   let fn2: function[(int) -> bool] = isodd
+   let fg2: function[(int) -> int] = sq
+   println(fn2(8), fg2(1), fn2, fg2, typeof(fn2))
+   let dd3: dict[str, int] = {"kiwi": 63, "kiwi": 37, "kiwi": 41, "zed": 34, "bb": 71, "a": 41}
+   println(dd3.items(), length(dd3.items()), dd3.items()[0])
+   for k3, v3 in dd3.items() do: { println(k3, v3) }
+   println(dd3.items().sorted(), dd3.items().reversed())
+   let lt4: list[tuple[float, str]] = [(1.5, "zed"), (-2.25, "zed"), (3.0, "a")]
+   lt4.append((1.5, "a"))
+   println(lt4, length(lt4), lt4[0], lt4[-1], lt4[0][1])
+   for a4, b4 in lt4 do: { println(a4, b4) }
+   for e4 in lt4 do: { println(e4) }
+   println((1.5, "zed") is in lt4, (1.5, "pear") is not in lt4)
+   println(lt4.sorted(), lt4.reversed(), lt4.copy(), lt4 === lt4.copy(), lt4 + lt4)
+   lt4.reverse()
+   println(lt4.first(), lt4.last(), lt4[0..2])
+   let pp4 := lt4.pop()
+   println(pp4, lt4)
+}

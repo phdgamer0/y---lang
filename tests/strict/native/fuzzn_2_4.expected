@@ -1,0 +1,54 @@
+warning[W0001 unused-variable]: 'e3' is never read
+  --> fuzzn_2_4.Y:37:69
+   |
+37 |    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as e3 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e3`
+37 ~    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as _e3 do: { println("E") } }
+
+warning[W0029 duplicate-key]: key "x y" appears twice in this literal
+  --> fuzzn_2_4.Y:46:85
+   |
+46 |    let dd5: dict[str, int] = {"x y": 66, "zed": 55, "fig": 97, "a": 22, "pear": -1, "x y": 96, "zed": 3}
+   |                                                                                     ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_2_4.Y:46:96
+   |
+46 |    let dd5: dict[str, int] = {"x y": 66, "zed": 55, "fig": 97, "a": 22, "pear": -1, "x y": 96, "zed": 3}
+   |                                                                                                ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_2_4.Y (3 warnings)
+3
+true
+3
+E Modulo by zero
+false
+E Division by zero
+false
+-3 false 9 3 0 3|     0
+-4 11 24 6 49 8
+<function> <function> <function addk> function
+[(26, -6), (-6, 1), (1, 1), (1, 0)] [(26, 0), (-6, 1), (1, 1), (1, -6), (0, 26)] [(26, -6), (-6, 1)]
+[(2, 4), (3, 6), (4, 8), (5, 10)] [1, 4, 1, 1]
+[(26, -6), (1, 1), (1, 0), (-6, 1)]
+(-6, 1)
+[9223372036854775807, 0.0, 0.0, 1000, 10000000000.0, -1.5] 7 9223372036854775807 -0.5 -0.5 true
+1.844674409370955e+19 [1.8446744073709552e+19, 0.0, 0.0, 2000, 20000000000.0, -3.0]
+false
+true
+6.0
+false
+-2 false 4 -1.0 3.0 2|   3.0
+[("fig", 97), ("a", 22), ("pear", -1), ("x y", 96), ("zed", 3)] 5 ("fig", 97)
+fig 97
+a 22
+pear -1
+x y 96
+zed 3
+[("a", 22), ("fig", 97), ("pear", -1), ("x y", 96), ("zed", 3)] [("zed", 3), ("x y", 96), ("pear", -1), ("a", 22), ("fig", 97)]
+Program finished successfully in X seconds with code 0
+rc=0

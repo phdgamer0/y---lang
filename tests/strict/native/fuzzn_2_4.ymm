@@ -1,0 +1,50 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 7
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let na0: int | float = 3
+   let nb0: int | float = 0
+   try: { println(na0 - nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 > nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 + nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 % nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 <= nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 // nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 == nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(-na0, !na0, na0 ** 2, numop(na0, nb0), half(nb0), f"{na0}|{nb0:>6}") } catch Error as e0b do: { println("E", e0b.message) }
+   let f1 := define lambda function(a: int) -> int: { return a * 7 + -4 + gk }
+   let g1: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -4 }
+   println(f1(-1), g1(gk), applyf(f1, 3), applyf(g1, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f1, g1, addk, typeof(f1))
+   let xs2: list[int] = [26, -6, 1, 1, 0]
+   println(xs2.pairs(), xs2.zip(xs2.reversed()), xs2.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs2.pairs()])
+   let pr2: list[tuple[int, int]] = xs2.pairs()
+   pr2.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr2)
+   if length(xs2) > 1: { println(xs2.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let nl3: list[int | float] = [9223372036854775807, 0.0, 0.0, 1000, 1e10]
+   nl3.append(numop(1, 2.5))
+   nl3.append(-0.5)
+   println(nl3, length(nl3), nl3[0], nl3[-1], nl3.pop(), nl3 === nl3.copy())
+   let acc3: int | float = 0
+   for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as e3 do: { println("E") } }
+   println(acc3, nl3.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let na4: int | float = 2
+   let nb4: int | float = 3.0
+   try: { println(na4 > nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 == nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 * nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 === nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(-na4, !na4, na4 ** 2, numop(na4, nb4), half(nb4), f"{na4}|{nb4:>6}") } catch Error as e4b do: { println("E", e4b.message) }
+   let dd5: dict[str, int] = {"x y": 66, "zed": 55, "fig": 97, "a": 22, "pear": -1, "x y": 96, "zed": 3}
+   println(dd5.items(), length(dd5.items()), dd5.items()[0])
+   for k5, v5 in dd5.items() do: { println(k5, v5) }
+   println(dd5.items().sorted(), dd5.items().reversed())
+}

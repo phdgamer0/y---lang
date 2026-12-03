@@ -1,0 +1,49 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 8
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let st0: set[int] = {-2, 30, -5, 13, 36, 24, 0}
+   st0.discard(288)
+   try: { st0.remove(300) } catch KeyError as e0 do: { println(e0.message, e0.line, e0.col) }
+   println(st0, length(st0))
+   for z0 in st0 do: { println(z0) }
+   for z0 in st0 do: { if z0 < 50: { st0.add(z0 % 7 + 1000) } }
+   println(st0)
+   let cw1: list[str] = ["x y", "apple", "fig", "fig", "kiwi", "pear", "fig"]
+   let cx1: list[int] = [0, 1]
+   println({w: length(w) for w in cw1}, {x % 5: x for x in cx1 if x !== 0}, {length(w) for w in cw1}, {x % 7 for x in cx1})
+   let cd1: dict[str, int] = {w: length(w) for w in cw1}
+   println({k: v for k, v in cd1}, {v: k for k, v in cd1}, {x: y for x in [1, 2] for y in [3, 4]})
+   let dd2: dict[str, int] = {"x y": 4, "bb": 8, "pear": 13, "bb": 64, "pear": 20, "zed": 61, "zed": 76}
+   println(dd2.items(), length(dd2.items()), dd2.items()[0])
+   for k2, v2 in dd2.items() do: { println(k2, v2) }
+   println(dd2.items().sorted(), dd2.items().reversed())
+   let na3: int | float = 1000
+   let nb3: int | float = 0
+   try: { println(na3 < nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 >= nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 * nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(-na3, !na3, na3 ** 2, numop(na3, nb3), half(nb3), f"{na3}|{nb3:>6}") } catch Error as e3b do: { println("E", e3b.message) }
+   let lt4: list[tuple[int, str]] = [(1099511627776, "pear")]
+   lt4.append((-4, "pear"))
+   println(lt4, length(lt4), lt4[0], lt4[-1], lt4[0][1])
+   for a4, b4 in lt4 do: { println(a4, b4) }
+   for e4 in lt4 do: { println(e4) }
+   println((1099511627776, "pear") is in lt4, (5, "kiwi") is not in lt4)
+   println(lt4.sorted(), lt4.reversed(), lt4.copy(), lt4 === lt4.copy(), lt4 + lt4)
+   lt4.reverse()
+   println(lt4.first(), lt4.last(), lt4[0..2])
+   let nl5: list[int | float] = [0.0, -1]
+   nl5.append(numop(1, 2.5))
+   nl5.append(-0.5)
+   println(nl5, length(nl5), nl5[0], nl5[-1], nl5.pop(), nl5 === nl5.copy())
+   let acc5: int | float = 0
+   for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+   println(acc5, nl5.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+}

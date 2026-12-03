@@ -1,0 +1,27 @@
+warning[W0001 unused-variable]: 'e4' is never read
+  --> fuzzn_3_2.Y:38:69
+   |
+38 |    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as e4 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e4`
+38 ~    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as _e4 do: { println("E") } }
+
+warning: fuzzn_3_2.Y (1 warning)
+[1, 2500] [11, 109] [1] 51
+["1!", "50!"] [false, true] [0.25, 12.5]
+[50, 1] 50
+4 8 25 1 49 10
+<function> <function> <function addk> function
+{"kiwi" : 4, "pear" : 4, "apple" : 5} {2 : 8589934592} {4, 5} {1}
+{"apple" : 5, "pear" : 4, "kiwi" : 4} {5 : "apple", 4 : "pear"} {2 : 4, 1 : 4}
+0
+6.0
+false
+false
+true
+-2 false 4 -1.0 3.0 2|   3.0
+[-1, -1, -1.5] 4 -1 1 1 true
+-7.0 [-2, -2, -3.0]
+Program finished successfully in X seconds with code 0
+rc=0

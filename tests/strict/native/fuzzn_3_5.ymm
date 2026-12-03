@@ -1,0 +1,87 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 7
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let na0: int | float = 1000
+   let nb0: int | float = -1
+   try: { println(na0 > nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 === nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 // nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(-na0, !na0, na0 ** 2, numop(na0, nb0), half(nb0), f"{na0}|{nb0:>6}") } catch Error as e0b do: { println("E", e0b.message) }
+   let st1: set[int] = {14, 30, -5}
+   try: { st1.remove(212) } catch KeyError as e1 do: { println(e1.message, e1.line, e1.col) }
+   st1.add(153)
+   try: { st1.remove(287) } catch KeyError as e1 do: { println(e1.message, e1.line, e1.col) }
+   st1.add(42)
+   println(st1, length(st1))
+   for z1 in st1 do: { println(z1) }
+   for z1 in st1 do: { if z1 < 50: { st1.add(z1 % 7 + 1000) } }
+   println(st1)
+   let lt2: list[tuple[int, float]] = [(1099511627776, -2.25), (-5, 3.0), (5, 1.5), (-2, 3.0), (-3, 3.0)]
+   lt2.append((1099511627776, 0.0))
+   println(lt2, length(lt2), lt2[0], lt2[-1], lt2[0][1])
+   for a2, b2 in lt2 do: { println(a2, b2) }
+   for e2 in lt2 do: { println(e2) }
+   println((1099511627776, -2.25) is in lt2, (3, 1.5) is not in lt2)
+   println(lt2.sorted(), lt2.reversed(), lt2.copy(), lt2 === lt2.copy(), lt2 + lt2)
+   lt2.reverse()
+   println(lt2.first(), lt2.last(), lt2[0..2])
+   let pp2 := lt2.pop()
+   println(pp2, lt2)
+   let na3: int | float = 1
+   let nb3: int | float = -0.5
+   try: { println(na3 <= nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 - nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 != nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 !== nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 > nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 >= nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 + nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 / nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(-na3, !na3, na3 ** 2, numop(na3, nb3), half(nb3), f"{na3}|{nb3:>6}") } catch Error as e3b do: { println("E", e3b.message) }
+   let ys4: list[int] = [0, 8589934592, 0, 0, 86, 8589934592]
+   println(ys4.map(sq), ys4.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys4.select(isodd), ys4.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys4.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys4.map(define lambda function(n: int) -> bool: { return n > 3 }), ys4.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys4.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys4, ys4.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let lt5: list[tuple[int, float]] = [(1099511627776, 1.5)]
+   lt5.append((1099511627776, 0.0))
+   println(lt5, length(lt5), lt5[0], lt5[-1], lt5[0][1])
+   for a5, b5 in lt5 do: { println(a5, b5) }
+   for e5 in lt5 do: { println(e5) }
+   println((1099511627776, 1.5) is in lt5, (100, 0.0) is not in lt5)
+   println(lt5.sorted(), lt5.reversed(), lt5.copy(), lt5 === lt5.copy(), lt5 + lt5)
+   lt5.reverse()
+   println(lt5.first(), lt5.last(), lt5[0..2])
+   let pp5 := lt5.pop()
+   println(pp5, lt5)
+   let f6 := define lambda function(a: int) -> int: { return a * 3000000000 + 7 + gk }
+   let g6: function[(int) -> int] = define lambda function(a: int) -> int: { return a - 7 }
+   println(f6(-5), g6(gk), applyf(f6, 4), applyf(g6, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f6, g6, addk, typeof(f6))
+   let xs7: list[int] = [20]
+   println(xs7.pairs(), xs7.zip(xs7.reversed()), xs7.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs7.pairs()])
+   let pr7: list[tuple[int, int]] = xs7.pairs()
+   pr7.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr7)
+   if length(xs7) > 1: { println(xs7.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let f8 := define lambda function(a: int) -> int: { return a * 3 + 6 + gk }
+   let g8: function[(int) -> int] = define lambda function(a: int) -> int: { return a - 6 }
+   println(f8(9), g8(gk), applyf(f8, 0), applyf(g8, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f8, g8, addk, typeof(f8))
+   let ys9: list[int] = [-19]
+   println(ys9.map(sq), ys9.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys9.select(isodd), ys9.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys9.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys9.map(define lambda function(n: int) -> bool: { return n > 3 }), ys9.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys9.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys9, ys9.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let fn10: function[(int) -> bool] = isodd
+   let fg10: function[(int) -> int] = sq
+   println(fn10(1), fg10(-5), fn10, fg10, typeof(fn10))
+}

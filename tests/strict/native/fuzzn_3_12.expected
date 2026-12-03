@@ -1,0 +1,47 @@
+warning[W0001 unused-variable]: 'e8' is never read
+  --> fuzzn_3_12.Y:75:69
+   |
+75 |    for x8 in nl8 do: { try: { acc8 = acc8 + x8 * 2 } catch Error as e8 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e8`
+75 ~    for x8 in nl8 do: { try: { acc8 = acc8 + x8 * 2 } catch Error as _e8 do: { println("E") } }
+
+warning: fuzzn_3_12.Y (1 warning)
+-9223372036854775809
+true
+-18446744073709551614
+-9223372036854775805
+true
+9223372036854775807 false 85070591730234615847396907784232501249 -9.223372036854776e+18 2 -9223372036854775807|     2
+[(-4, "apple"), (100, "x y"), (9, "x y")] 3 (-4, "apple") (9, "x y") apple
+-4 apple
+100 x y
+9 x y
+(-4, "apple")
+(100, "x y")
+(9, "x y")
+true true
+[(-4, "apple"), (9, "x y"), (100, "x y")] [(9, "x y"), (100, "x y"), (-4, "apple")] [(-4, "apple"), (100, "x y"), (9, "x y")] true [(-4, "apple"), (100, "x y"), (9, "x y"), (-4, "apple"), (100, "x y"), (9, "x y")]
+(9, "x y") (-4, "apple") [(9, "x y"), (100, "x y")]
+(-4, "apple") [(9, "x y"), (100, "x y")]
+2.5
+true
+true
+true
+E Division by zero
+E Modulo by zero
+false
+false
+-2.5 false 6.25 2.5 0.0 2.5|   0.0
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_3_12.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_3_12.Y:42:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

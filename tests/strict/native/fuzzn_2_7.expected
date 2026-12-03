@@ -1,0 +1,95 @@
+warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
+  --> fuzzn_2_7.Y:29:64
+   |
+29 |    let dd3: dict[str, int] = {"pear": -3, "a": 76, "kiwi": 26, "kiwi": 98, "bb": 59, "apple": 3, "kiwi": 86, "apple": 87}
+   |                                                                ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
+  --> fuzzn_2_7.Y:29:98
+   |
+29 |    let dd3: dict[str, int] = {"pear": -3, "a": 76, "kiwi": 26, "kiwi": 98, "bb": 59, "apple": 3, "kiwi": 86, "apple": 87}
+   |                                                                                                  ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "apple" appears twice in this literal
+  --> fuzzn_2_7.Y:29:110
+   |
+29 |    let dd3: dict[str, int] = {"pear": -3, "a": 76, "kiwi": 26, "kiwi": 98, "bb": 59, "apple": 3, "kiwi": 86, "apple": 87}
+   |                                                                                                              ^^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_2_7.Y (3 warnings)
+{"fig" : 3, "bb" : 2, "x y" : 3, "apple" : 5, "kiwi" : 4} {1 : 1, 2 : 8589934592} {2, 3, 5, 4} {2, 1}
+{"kiwi" : 4, "apple" : 5, "x y" : 3, "bb" : 2, "fig" : 3} {4 : "kiwi", 5 : "apple", 2 : "bb", 3 : "x y"} {2 : 4, 1 : 4}
+[("x y", 97), ("fig", -2), ("a", 98), ("apple", 58), ("bb", 32), ("kiwi", 17)] 6 ("x y", 97)
+x y 97
+fig -2
+a 98
+apple 58
+bb 32
+kiwi 17
+[("a", 98), ("apple", 58), ("bb", 32), ("fig", -2), ("kiwi", 17), ("x y", 97)] [("kiwi", 17), ("bb", 32), ("apple", 58), ("a", 98), ("fig", -2), ("x y", 97)]
+[(1099511627776, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (5, 3.0), (5, 3.0)] 6 (1099511627776, 3.0) (5, 3.0) 3.0
+1099511627776 3.0
+1099511627776 1.5
+100 0.0
+1099511627776 1.5
+5 3.0
+5 3.0
+(1099511627776, 3.0)
+(1099511627776, 1.5)
+(100, 0.0)
+(1099511627776, 1.5)
+(5, 3.0)
+(5, 3.0)
+true true
+[(5, 3.0), (5, 3.0), (100, 0.0), (1099511627776, 1.5), (1099511627776, 1.5), (1099511627776, 3.0)] [(5, 3.0), (5, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (1099511627776, 3.0)] [(1099511627776, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (5, 3.0), (5, 3.0)] true [(1099511627776, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (5, 3.0), (5, 3.0), (1099511627776, 3.0), (1099511627776, 1.5), (100, 0.0), (1099511627776, 1.5), (5, 3.0), (5, 3.0)]
+(5, 3.0) (1099511627776, 3.0) [(5, 3.0), (5, 3.0)]
+[("a", 76), ("bb", 59), ("kiwi", 86), ("pear", -3), ("apple", 87)] 5 ("a", 76)
+a 76
+bb 59
+kiwi 86
+pear -3
+apple 87
+[("a", 76), ("apple", 87), ("bb", 59), ("kiwi", 86), ("pear", -3)] [("apple", 87), ("pear", -3), ("kiwi", 86), ("bb", 59), ("a", 76)]
+true
+14
+0
+-2 false 4 -5 7 2|     7
+[(2, "zed"), (1, "pear"), (100, "kiwi"), (1099511627776, "a")] 4 (2, "zed") (1099511627776, "a") zed
+2 zed
+1 pear
+100 kiwi
+1099511627776 a
+(2, "zed")
+(1, "pear")
+(100, "kiwi")
+(1099511627776, "a")
+true true
+[(1, "pear"), (2, "zed"), (100, "kiwi"), (1099511627776, "a")] [(1099511627776, "a"), (100, "kiwi"), (1, "pear"), (2, "zed")] [(2, "zed"), (1, "pear"), (100, "kiwi"), (1099511627776, "a")] true [(2, "zed"), (1, "pear"), (100, "kiwi"), (1099511627776, "a"), (2, "zed"), (1, "pear"), (100, "kiwi"), (1099511627776, "a")]
+(1099511627776, "a") (2, "zed") [(1099511627776, "a"), (100, "kiwi")]
+(2, "zed") [(1099511627776, "a"), (100, "kiwi"), (1, "pear")]
+7 5 3 3 49 5
+<function> <function> <function addk> function
+[(-2.25, "a"), (-2.25, "bb"), (1.5, "zed")] 3 (-2.25, "a") (1.5, "zed") a
+-2.25 a
+-2.25 bb
+1.5 zed
+(-2.25, "a")
+(-2.25, "bb")
+(1.5, "zed")
+true false
+[(-2.25, "a"), (-2.25, "bb"), (1.5, "zed")] [(1.5, "zed"), (-2.25, "bb"), (-2.25, "a")] [(-2.25, "a"), (-2.25, "bb"), (1.5, "zed")] true [(-2.25, "a"), (-2.25, "bb"), (1.5, "zed"), (-2.25, "a"), (-2.25, "bb"), (1.5, "zed")]
+(1.5, "zed") (-2.25, "a") [(1.5, "zed"), (-2.25, "bb")]
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_2_7.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_2_7.Y:64:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

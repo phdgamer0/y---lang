@@ -1,0 +1,46 @@
+warning[W0001 unused-variable]: 'e1' is never read
+  --> fuzzn_2_16.Y:21:69
+   |
+21 |    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e1`
+21 ~    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as _e1 do: { println("E") } }
+
+warning[W0001 unused-variable]: 'e7' is never read
+  --> fuzzn_2_16.Y:57:69
+   |
+57 |    for x7 in nl7 do: { try: { acc7 = acc7 + x7 * 2 } catch Error as e7 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e7`
+57 ~    for x7 in nl7 do: { try: { acc7 = acc7 + x7 * 2 } catch Error as _e7 do: { println("E") } }
+
+warning: fuzzn_2_16.Y (2 warnings)
+[0, 576] [3, 51] [] 24
+["0!", "24!"] [false, true] [0.0, 6.0]
+[24, 0] 24
+[0, -1, -1.5] 4 0 0 0 true
+-5.0 [0, -2, -3.0]
+false 49 <function isodd> <function sq> function
+-9.223372036854776e+18
+true
+0.09999999999997158
+false
+-9.223372036854776e+19
+false
+-9.223372036854776e+17
+9223372036854775807 false 85070591730234615847396907784232501249 -9.223372036854776e+18 0.1 -9223372036854775807|   0.1
+false 0 <function isodd> <function sq> function
+Element not found in set: 212 40 14
+Element not found in set: 26 41 14
+{8, -4} 2
+8
+-4
+{1003, 1001, 8, -4}
+{"pear" : 4, "fig" : 3} {3 : -32, 1 : 1, 2 : 8589934592} {4, 3} {3, 1, 6}
+{"fig" : 3, "pear" : 4} {3 : "fig", 4 : "pear"} {2 : 4, 1 : 4}
+[0.0, 2.5, -9223372036854775807, -1.5] 5 0.0 3 3 true
+-1.8446744073709552e+19 [0.0, 5.0, -1.8446744073709552e+19, -3.0]
+Program finished successfully in X seconds with code 0
+rc=0

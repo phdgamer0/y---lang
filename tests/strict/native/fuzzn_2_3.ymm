@@ -1,0 +1,70 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 6
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let ys0: list[int] = [32, 1, 0, 0, 92, 31]
+   println(ys0.map(sq), ys0.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys0.select(isodd), ys0.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys0.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys0.map(define lambda function(n: int) -> bool: { return n > 3 }), ys0.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys0.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys0, ys0.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let nl1: list[int | float] = [-9223372036854775807, -9223372036854775807]
+   nl1.append(numop(1, 2.5))
+   nl1.append(7)
+   println(nl1, length(nl1), nl1[0], nl1[-1], nl1.pop(), nl1 === nl1.copy())
+   let acc1: int | float = 0
+   for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   println(acc1, nl1.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let dd2: dict[str, int] = {"zed": 76}
+   println(dd2.items(), length(dd2.items()), dd2.items()[0])
+   for k2, v2 in dd2.items() do: { println(k2, v2) }
+   println(dd2.items().sorted(), dd2.items().reversed())
+   let na3: int | float = 3
+   let nb3: int | float = 0.0
+   try: { println(na3 === nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 != nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 + nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 < nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 // nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 % nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(na3 * nb3) } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(-na3, !na3, na3 ** 2, numop(na3, nb3), half(nb3), f"{na3}|{nb3:>6}") } catch Error as e3b do: { println("E", e3b.message) }
+   let na4: int | float = -0.0
+   let nb4: int | float = -0.5
+   try: { println(na4 !== nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 + nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 > nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 * nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 >= nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 == nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(na4 < nb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(-na4, !na4, na4 ** 2, numop(na4, nb4), half(nb4), f"{na4}|{nb4:>6}") } catch Error as e4b do: { println("E", e4b.message) }
+   let cw5: list[str] = ["apple", "x y", "pear"]
+   let cx5: list[int] = [8589934592, 0, -60, 1, 0, 8589934592, 8589934592]
+   println({w: length(w) for w in cw5}, {x % 5: x for x in cx5 if x !== 0}, {length(w) for w in cw5}, {x % 7 for x in cx5})
+   let cd5: dict[str, int] = {w: length(w) for w in cw5}
+   println({k: v for k, v in cd5}, {v: k for k, v in cd5}, {x: y for x in [1, 2] for y in [3, 4]})
+   let lt6: list[tuple[int, str]] = [(1099511627776, "apple"), (100, "zed"), (1099511627776, "zed"), (1099511627776, "apple")]
+   lt6.append((-3, "apple"))
+   println(lt6, length(lt6), lt6[0], lt6[-1], lt6[0][1])
+   for a6, b6 in lt6 do: { println(a6, b6) }
+   for e6 in lt6 do: { println(e6) }
+   println((1099511627776, "apple") is in lt6, (100, "bb") is not in lt6)
+   println(lt6.sorted(), lt6.reversed(), lt6.copy(), lt6 === lt6.copy(), lt6 + lt6)
+   lt6.reverse()
+   println(lt6.first(), lt6.last(), lt6[0..2])
+   let st7: set[int] = {28, 2, 7, 18, -5, 25}
+   try: { st7.remove(31) } catch KeyError as e7 do: { println(e7.message, e7.line, e7.col) }
+   st7.add(358)
+   st7.add(355)
+   st7.discard(258)
+   println(st7, length(st7))
+   for z7 in st7 do: { println(z7) }
+   for z7 in st7 do: { if z7 < 50: { st7.add(z7 % 7 + 1000) } }
+   println(st7)
+}
