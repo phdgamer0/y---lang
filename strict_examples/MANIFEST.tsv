@@ -56,7 +56,7 @@ book/ch01/p4/a6b.ymm	strict	no	main with parameters at 2:1
 book/ch01/p4/a7.ymm	strict	no	main with parameters at 2:1
 book/ch01/p4/a7b.ymm	strict	no	main with parameters at 2:1
 book/ch01/p4/a8.ymm	strict	no	main with parameters at 2:1
-book/ch01/p4/a9.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch01/p4/a9.ymm	failed	no	output differs from the original (rc 1 against 0): -[] error[E0017 TypeError]: Type mismatch for 'a': expected int(), got list()
 book/ch01/p4/b1.ymm	strict	yes	
 book/ch01/p4/b2.ymm	strict	no	built-in function exit at 2:35
 book/ch01/p4/b3.ymm	strict	no	built-in function exit at 2:35
@@ -268,7 +268,7 @@ book/ch01/p5/sp ace.ymm	strict	no	built-in function exit at 2:35
 book/ch01/p5/t1.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a list[int] has no field 'length' (the original ends with E0015 AttributeError)
 book/ch01/p5/t2.ymm	strict	no	main with parameters at 2:1
 book/ch01/p5/t3.ymm	strict	no	main with parameters at 2:1
-book/ch01/p5/t4.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch01/p5/t4.ymm	failed	no	output differs from the original (rc 1 against 0): -[] error[E0017 TypeError]: Type mismatch for 'args': expected int(), got list()
 book/ch01/p5/t5.ymm	strict	no	main with parameters at 2:1
 book/ch01/p5/t6.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of parameter 'args' of 'main' is a bare 'list': it has no element types
 book/ch01/p5/t7.ymm	strict	no	main with parameters at 2:1
@@ -970,23 +970,23 @@ book/ch05/ex/copy_numbers.ymm	strict	yes
 book/ch05/ex/copy_set_dict.ymm	strict	yes	
 book/ch05/ex/copy_strings.ymm	strict	yes	
 book/ch05/ex/d1.ymm	strict	no	reference expression at 4:18
-book/ch05/ex/d2.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/ex/d2.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch05/ex/d3.ymm	failed	no	checker: error[S0006 notype-written]: the type of 'r' is written as NoType, which means any value
 book/ch05/ex/d4.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/d5.ymm	dynamic-by-purpose	no	the program writes a type where none is allowed: the type of 'r' is written as NoType, which means any value (the original ends with E0017 TypeError)
 book/ch05/ex/dead_arith.ymm	strict	no	reference expression at 4:18
-book/ch05/ex/dead_block.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/ex/dead_block.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/ex/dead_compare.ymm	failed	no	checker: error[S0006 notype-written]: the type of 'r' is written as NoType, which means any value
 book/ch05/ex/dead_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/dead_delete_write.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/dead_dict_entry.ymm	strict	no	reference expression at 4:18
-book/ch05/ex/dead_loop.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/ex/dead_loop.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/ex/dead_object_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete o' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/ex/dead_pop.ymm	strict	no	reference expression at 4:18
 book/ch05/ex/dead_reorder.ymm	strict	no	reference expression at 4:18
 book/ch05/ex/dead_returned_local.ymm	failed	no	checker: error[S0006 notype-written]: the type of 'r' is written as NoType, which means any value
 book/ch05/ex/dead_revive.ymm	strict	no	reference expression at 4:18
-book/ch05/ex/dead_use.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/ex/dead_use.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch05/ex/deep_cycle.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (list[int]) on a list[int]
 book/ch05/ex/deep_forms.ymm	strict	yes	
 book/ch05/ex/deep_objects.ymm	strict	yes	
@@ -1072,7 +1072,7 @@ book/ch05/ex/ref_global.ymm	strict	no	reference expression at 11:18
 book/ch05/ex/ref_in_expression.ymm	strict	no	reference expression at 4:18
 book/ch05/ex/ref_let_shadow.ymm	strict	no	reference expression at 4:18
 book/ch05/ex/ref_list_element.ymm	strict	no	reference expression at 4:22
-book/ch05/ex/ref_list_of_refs.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/ex/ref_list_of_refs.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'rs': expected list()[int()], got list)
 book/ch05/ex/ref_literal.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0029 OwnershipError too (Cannot take reference of non-lvalue (only variables, list/dict elements and prop)
 book/ch05/ex/ref_out_of_range.ymm	strict	no	reference expression at 4:13
 book/ch05/ex/ref_pins_list.ymm	strict	no	reference expression at 4:28
@@ -1168,14 +1168,14 @@ book/ch05/p4/b15.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assig
 book/ch05/p4/b16.ymm	strict	no	reference expression at 3:67
 book/ch05/p4/b17.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/b18.ymm	dynamic-by-purpose	no	the program touches a private member: 'secret' is private in class 'P' (the original ends with E0016 AccessError)
-book/ch05/p4/b19.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p4/b19.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'm': expected list()[list()[int()]|int)
 book/ch05/p4/b20.ymm	strict	no	reference expression at 2:62
 book/ch05/p4/b21.ymm	strict	no	reference expression at 2:84
 book/ch05/p4/b22.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name after 'for')
 book/ch05/p4/b23.ymm	strict	no	reference expression at 2:76
 book/ch05/p4/b24.ymm	strict	no	reference argument that is not a variable at 3:62
 book/ch05/p4/b25.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found int, expected list[int]
-book/ch05/p4/c01.ymm	failed	no	output differs from the original (rc 1 against 1)
+book/ch05/p4/c01.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'm': expected list()[list()[int()]|int)
 book/ch05/p4/c02.ymm	strict	no	reference expression at 2:66
 book/ch05/p4/c03.ymm	strict	yes	
 book/ch05/p4/c04.ymm	strict	yes	
@@ -1201,7 +1201,7 @@ book/ch05/p4/c23.ymm	strict	yes
 book/ch05/p4/c24.ymm	strict	no	reference expression at 2:115
 book/ch05/p4/d01.ymm	strict	no	reference expression at 2:80
 book/ch05/p4/d02.ymm	strict	no	reference expression at 2:69
-book/ch05/p4/d03.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p4/d03.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 't': expected list()[int()], got list()
 book/ch05/p4/d04.ymm	strict	no	reference expression at 2:66
 book/ch05/p4/d05.ymm	strict	no	for with a reference variable at 2:55
 book/ch05/p4/d06.ymm	strict	no	for with a reference variable at 2:51
@@ -1266,7 +1266,7 @@ book/ch05/p5/a01.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/a02.ymm	strict	no	reference expression at 2:80
 book/ch05/p5/a03.ymm	strict	no	reference expression at 2:75
 book/ch05/p5/a04.ymm	strict	no	reference expression at 2:82
-book/ch05/p5/a05.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p5/a05.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'rs': expected list()[int()], got list)
 book/ch05/p5/a06.ymm	strict	no	reference expression at 2:84
 book/ch05/p5/a07.ymm	strict	no	reference expression at 2:79
 book/ch05/p5/a08.ymm	strict	yes	
@@ -1327,7 +1327,7 @@ book/ch05/p5/b12.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/b13.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/b14.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/b15.ymm	strict	no	reference expression at 2:78
-book/ch05/p5/b16.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p5/b16.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch05/p5/b17.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/b18.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/b19.ymm	strict	no	reference expression at 2:92
@@ -1349,7 +1349,7 @@ book/ch05/p5/b34.ymm	strict	yes
 book/ch05/p5/b35.ymm	strict	yes	
 book/ch05/p5/b36.ymm	strict	no	reference argument that is not a variable at 3:35
 book/ch05/p5/b37.ymm	strict	no	reference expression at 2:66
-book/ch05/p5/b38.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p5/b38.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'l': expected list()[int()], got list()
 book/ch05/p5/b39.ymm	strict	yes	
 book/ch05/p5/b40.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete v' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p5/b41.ymm	strict	no	for with a reference variable at 2:53
@@ -1364,7 +1364,7 @@ book/ch05/p5/b49.ymm	dynamic-by-purpose	no	the program gives a name a value of a
 book/ch05/p5/b50.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found str, expected int (the original ends with E0017 TypeError)
 book/ch05/p5/c01.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found bigint (the original ends with E0031 IndexError)
 book/ch05/p5/c02.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to the element: found str, expected int (the original ends with E0017 TypeError)
-book/ch05/p5/c03.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p5/c03.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch05/p5/c04.ymm	strict	no	reference expression at 2:78
 book/ch05/p5/c05.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete x' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p5/c06.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete l' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1484,13 +1484,13 @@ book/ch05/p6/b38.ymm	strict	no	value returned from a None function at 2:61
 book/ch05/p6/b39.ymm	strict	no	reference expression at 5:13
 book/ch05/p6/b40.ymm	strict	no	reference expression at 5:13
 book/ch05/p6/b41.ymm	strict	no	reference expression at 4:9
-book/ch05/p6/b42.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p6/b42.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'd': expected dict()[string(), int()],)
 book/ch05/p6/b43.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p6/b44.ymm	strict	no	reference expression at 4:13
 book/ch05/p6/b45.ymm	strict	no	reference expression at 5:13
 book/ch05/p6/b46.ymm	strict	no	for with a reference variable at 5:1
-book/ch05/p6/b47.ymm	failed	no	output differs from the original (rc 1 against 0)
-book/ch05/p6/b48.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p6/b47.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
+book/ch05/p6/b48.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'rs': expected list()[int()], got list)
 book/ch05/p6/b49.ymm	strict	no	reference expression at 6:13
 book/ch05/p6/b50.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p6/c01.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete b' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -1519,8 +1519,8 @@ book/ch05/p6/c23.ymm	strict	no	reference expression at 4:13
 book/ch05/p6/c24.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'x': found str, expected int
 book/ch05/p6/c25.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p6/c26.ymm	strict	no	reference expression at 4:16
-book/ch05/p6/c27.ymm	failed	no	output differs from the original (rc 0 against 1)
-book/ch05/p6/c28.ymm	failed	no	output differs from the original (rc 0 against 1)
+book/ch05/p6/c27.ymm	failed	no	output differs from the original (rc 0 against 1): +1180591620717411303424 
+book/ch05/p6/c28.ymm	failed	no	output differs from the original (rc 0 against 1): +None 
 book/ch05/p6/c29.ymm	strict	no	reference expression at 4:15
 book/ch05/p6/c30.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p6/c31.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of list[int].append() takes (str) on a list[int] (the original ends with E0017 TypeError)
@@ -1553,7 +1553,7 @@ book/ch05/p6/d07.ymm	strict	no	reference expression at 4:3
 book/ch05/p6/d08.ymm	strict	no	reference expression at 4:3
 book/ch05/p6/d09.ymm	strict	no	reference expression at 4:19
 book/ch05/p6/d10.ymm	strict	no	reference expression at 4:19
-book/ch05/p6/d11.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/p6/d11.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @list()[int()] into list()[list()[int()]])
 book/ch05/p6/d12.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found list[int], expected int
 book/ch05/p6/e20000.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/p6/e50000.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
@@ -1671,7 +1671,7 @@ book/ch05/q02.ymm	dynamic-by-purpose	no	the program writes a const: cannot assig
 book/ch05/q03.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
 book/ch05/q04.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'v': it is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch05/q05.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
-book/ch05/q06.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/q06.ymm	failed	no	output differs from the original (rc 1 against 0): -[1, 2, 3] [10, 2] -[10, 20] -1 [111, 2] warning[W0003 shadowed-builtin]: 'pair' hides the built-in of the same name
 book/ch05/q07.ymm	strict	no	reference expression at 4:28
 book/ch05/q08.ymm	strict	no	reference expression at 10:18
 book/ch05/r01.ymm	strict	no	reference argument that is not a variable at 9:4
@@ -1687,7 +1687,7 @@ book/ch05/s02.ymm	strict	no	reference expression at 4:18
 book/ch05/s03.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch05/s04.ymm	strict	no	reference expression at 4:18
 book/ch05/s05.ymm	strict	no	reference expression at 4:18
-book/ch05/s06.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/s06.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Type mismatch for 'l': expected list()[int()], got list()
 book/ch05/t01.ymm	strict	yes	
 book/ch05/t02.ymm	strict	no	for with a reference variable at 4:4
 book/ch05/t03.ymm	strict	no	for with a reference variable at 14:4
@@ -1715,7 +1715,7 @@ book/ch05/x05.ymm	strict	no	reference expression at 7:24
 book/ch05/y01.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a value that may be None (Node | None)
 book/ch05/y02.ymm	strict	no	magic method __clone__ at 5:7
 book/ch05/y03.ymm	strict	no	reference expression at 8:21
-book/ch05/y04.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch05/y04.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/z01.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch05/z02.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
 book/ch05/z03.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
@@ -1750,7 +1750,7 @@ book/ch06/b15_utilities.ymm	failed	no	checker: error[S0023 cannot-infer-type]: t
 book/ch06/b15b_in_place.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found list[int], expected int
 book/ch06/b16_utility_errors.ymm	strict	yes	
 book/ch06/b17_random.ymm	strict	yes	
-book/ch06/b18_resize.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch06/b18_resize.ymm	dynamic-by-purpose	no	the program shows NoType slots (resize / dead references): a typed list cannot hold them
 book/ch06/b19_resize_shrink.ymm	strict	yes	
 book/ch06/b19b_resize_catch.ymm	strict	yes	
 book/ch06/b20_heap.ymm	strict	yes	
@@ -2406,7 +2406,7 @@ book/ch08/mainargs.ymm	strict	no	main with parameters at 2:1
 book/ch08/mainnamed.ymm	strict	no	main with parameters at 2:1
 book/ch08/mainnone.ymm	strict	yes	
 book/ch08/mainone.ymm	strict	no	main with parameters at 2:1
-book/ch08/matrix.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch08/matrix.ymm	failed	no	output differs from the original (rc 0 against 0): -append, plain parameter, @ argument:     [1, 0] +append, plain parameter, @ argument:     [1] 
 book/ch08/methodvalue.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'get' is a method: it cannot be used as a value, call it with `()`
 book/ch08/minmax.ymm	strict	yes	
 book/ch08/missingparen.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close the call)
@@ -2597,7 +2597,7 @@ book/ch10/comp3.ymm	strict	no	compound assignment on an object whose class has n
 book/ch10/comp4.ymm	strict	yes	
 book/ch10/comp5.ymm	strict	no	`is` against this operand at 16:28
 book/ch10/comp6.ymm	strict	yes	
-book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch10/comp7.ymm	failed	no	output differs from the original (rc 1 against 0): -text error[E0017 TypeError]: Type mismatch for 'a': expected Acc, got string()
 book/ch10/comp8.ymm	strict	no	`is` against this operand at 16:24
 book/ch10/comp9.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on P and int
 book/ch10/cont1.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (Bag) (the original catches an error and prints it)
@@ -2612,7 +2612,7 @@ book/ch10/copy1.ymm	strict	no	magic method __copy__ at 5:7
 book/ch10/copy2.ymm	strict	no	magic method __copy__ at 5:7
 book/ch10/copy3.ymm	strict	no	magic method __copy__ at 5:7
 book/ch10/copy4.ymm	strict	no	`is` against this operand at 13:19
-book/ch10/copy5.ymm	failed	no	output differs from the original (rc 1 against 0)
+book/ch10/copy5.ymm	failed	no	output differs from the original (rc 1 against 0): -None error[E0017 TypeError]: Type mismatch for 'b': expected Box, got None()
 book/ch10/deep1.ymm	strict	no	`is` against this operand at 25:14
 book/ch10/deep2.ymm	failed	no	checker: error[S0024 possibly-none]: '.n' on a value that may be None (Node | None)
 book/ch10/del1.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete p' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -2729,7 +2729,7 @@ book/ch10/un5.ymm	strict	yes
 book/ch10/un6.ymm	failed	no	checker: error[S0022 operator-type]: unary '-' needs a number, found C
 book/ch10/vec1.ymm	library	no	the library 'Vector' has no strict signatures yet
 book/ch10/vec2.ymm	library	no	the library 'Vector' has no strict signatures yet
-book/ch11/e01.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11/e01.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-line: 4 col: 20 +line: 5 col: 20)
 book/ch11/e02.ymm	strict	yes	
 book/ch11/e03.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'undefined_thing' is not defined (the original catches an error and prints it)
 book/ch11/e04.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
@@ -2745,7 +2745,7 @@ book/ch11/e13.ymm	strict	yes
 book/ch11/e14.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'str' is not defined (the original ends with E0013 NameError)
 book/ch11/l1.ymm	failed	no	checker: error[S0018 unknown-name]: 'Zero' is not an error class
 book/ch11/m1.ymm	strict	yes	
-book/ch11/m2.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11/m2.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-line kept: 5 +line kept: 6)
 book/ch11/m3.ymm	strict	yes	
 book/ch11/p1.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('else' after 'try' needs at least one 'catch' block)
 book/ch11/p2.ymm	strict	yes	
@@ -2795,10 +2795,10 @@ book/ch11p3/destructor_nocatch.ymm	dynamic-by-purpose	no	the program deletes a v
 book/ch11p3/disp_uncaught.ymm	strict	yes	
 book/ch11p3/ex001.ymm	strict	yes	
 book/ch11p3/ex003.ymm	strict	yes	
-book/ch11p3/ex004.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex004.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-line:    4 +line:    5)
 book/ch11p3/ex005.ymm	strict	yes	
 book/ch11p3/ex006.ymm	strict	no	variable type IndexError at 3:4
-book/ch11p3/ex007.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex007.ymm	failed	no	output differs from the original (rc 0 against 0): -6 7 +7 7 
 book/ch11p3/ex008.ymm	strict	no	error attribute .__class_name__ at 11:16
 book/ch11p3/ex009.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__parents__' has no static type (its length or its value types depend on run-time values)
 book/ch11p3/ex010.ymm	strict	yes	
@@ -2857,19 +2857,19 @@ book/ch11p3/ex062.ymm	strict	yes
 book/ch11p3/ex063.ymm	strict	no	parameter type KeyError at 4:7
 book/ch11p3/ex064.ymm	strict	yes	
 book/ch11p3/ex065.ymm	strict	yes	
-book/ch11p3/ex066.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex066.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-inner sees line 2 -outer sees line 2 +inner sees line 3 +outer sees line 3)
 book/ch11p3/ex067.ymm	strict	no	parameter type KeyError at 4:7
-book/ch11p3/ex068.ymm	failed	no	output differs from the original (rc 0 against 0)
-book/ch11p3/ex069.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex068.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-inner sees line 2 -outer sees line 2 +inner sees line 3 +outer sees line 3)
+book/ch11p3/ex069.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-inner sees line 2 -outer sees line 2 +inner sees line 3 +outer sees line 3)
 book/ch11p3/ex070.ymm	strict	no	parameter type KeyError at 4:7
 book/ch11p3/ex071.ymm	strict	yes	
 book/ch11p3/ex072.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'r' cannot be inferred: the value is float | None
-book/ch11p3/ex073.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex073.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-Assertion failed on line 10 +Assertion failed on line 11)
 book/ch11p3/ex074.ymm	strict	yes	
 book/ch11p3/ex075.ymm	strict	yes	
 book/ch11p3/ex076.ymm	strict	yes	
-book/ch11p3/ex077.ymm	failed	no	output differs from the original (rc 0 against 0)
-book/ch11p3/ex078.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11p3/ex077.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-Assertion failed on line 10 +Assertion failed on line 11)
+book/ch11p3/ex078.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-Assertion failed on line 10 +Assertion failed on line 11)
 book/ch11p3/ex079.ymm	strict	yes	
 book/ch11p3/ex080.ymm	strict	yes	
 book/ch11p3/ex081.ymm	strict	yes	
@@ -2887,7 +2887,7 @@ book/ch11p3/warn_deep.ymm	strict	yes
 book/ch11p3/warn_family.ymm	strict	no	error attribute .__class_name__ at 15:16
 book/ch11p3/warn_nomatch.ymm	strict	yes	
 book/ch11x/ancestry.ymm	strict	yes	
-book/ch11x/assert_basic.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/assert_basic.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-Assertion failed on line 10 +Assertion failed on line 11)
 book/ch11x/assert_crash.ymm	strict	yes	
 book/ch11x/bad_do_then.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable catch block: the catch before it ends with 'do', which closes the tr)
 book/ch11x/binding_scope.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'e' is not defined (the original ends with E0013 NameError)
@@ -2910,14 +2910,14 @@ book/ch11x/destructor_error.ymm	dynamic-by-purpose	no	the program deletes a vari
 book/ch11x/destructor_nocatch.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch11x/disp_uncaught.ymm	strict	yes	
 book/ch11x/display_form.ymm	strict	yes	
-book/ch11x/e_inst.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/e_inst.ymm	failed	no	output differs from the original (rc 0 against 0): --1000000 7 +-1000000 8 
 book/ch11x/ec.ymm	strict	yes	
 book/ch11x/else_basic.ymm	strict	yes	
 book/ch11x/else_loops.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('else' after 'try' needs at least one 'catch' block)
 book/ch11x/else_never.ymm	strict	yes	
 book/ch11x/else_return.ymm	strict	yes	
 book/ch11x/else_throws.ymm	strict	yes	
-book/ch11x/error_root.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/error_root.ymm	failed	no	output differs from the original (rc 0 against 0): --1000000 7 +-1000000 8 
 book/ch11x/exit_code.ymm	strict	yes	
 book/ch11x/finally_catch_return.ymm	strict	yes	
 book/ch11x/finally_caught.ymm	strict	yes	
@@ -2933,7 +2933,7 @@ book/ch11x/finally_return_loop.ymm	failed	no	checker: error[S0017 type-mismatch]
 book/ch11x/finally_swallow.ymm	strict	no	return/break/continue inside a finally block at 3:4
 book/ch11x/finally_throws.ymm	strict	no	error attribute .__class_name__ at 19:72
 book/ch11x/finally_uncaught.ymm	strict	yes	
-book/ch11x/first_catch.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/first_catch.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-line:    4 +line:    5)
 book/ch11x/first_crash.ymm	strict	yes	
 book/ch11x/forms.ymm	strict	no	throw of a value at 4:11
 book/ch11x/is_test.ymm	strict	no	`is` on this type at 6:17
@@ -2956,7 +2956,7 @@ book/ch11x/propagate.ymm	strict	yes
 book/ch11x/recursion.ymm	strict	yes	
 book/ch11x/reserve.ymm	strict	yes	
 book/ch11x/result_style.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the type of 'r' cannot be inferred: the value is float | None
-book/ch11x/rethrow_line.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/rethrow_line.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-inner sees line 2 -outer sees line 2 +inner sees line 3 +outer sees line 3)
 book/ch11x/rethrow_report.ymm	strict	yes	
 book/ch11x/retry.ymm	strict	yes	
 book/ch11x/return_in_try.ymm	strict	yes	
@@ -2966,7 +2966,7 @@ book/ch11x/thr_none.ymm	dynamic-by-purpose	no	the program uses a bad conversion:
 book/ch11x/throw_bad.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original catches an error and prints it)
 book/ch11x/too_many.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: ValueError(message, code) takes at most 2 arguments, got 3 (the original catches an error and prints it)
 book/ch11x/trace.ymm	strict	yes	
-book/ch11x/unthrown.ymm	failed	no	output differs from the original (rc 0 against 0)
+book/ch11x/unthrown.ymm	failed	no	output differs from the original (rc 0 against 0): -6 7 +7 7 
 book/ch11x/validate.ymm	strict	yes	
 book/ch11x/warn_basic.ymm	strict	yes	
 book/ch11x/warn_catch.ymm	strict	yes	

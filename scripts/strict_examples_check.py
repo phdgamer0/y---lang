@@ -8,7 +8,7 @@ flag / reason of `ymm --emit-cpp --strict-report` equal the manifest. Rows of ot
 usage: scripts/strict_examples_check.py [-j N] [--ymm PATH] [--only SUBSTRING] [--all]
 The sources: set A is `example programs/`, set B is the book examples (BOOK_EXAMPLES env, default ../ylang-book-work/examples next to the repo's parent).
 """
-import argparse, collections, concurrent.futures as cf, os, re, shutil, subprocess, sys, tempfile
+import argparse, collections, concurrent.futures as cf, difflib, os, re, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -117,6 +117,9 @@ def verify(ymm, rel, strict_file, orig_cache=None):
             o2 = run(ymm, [base], b)
             res["n_rc"] = o2[2]
             res["same"] = norm(o1[0]) == norm(o2[0]) and o1[2] == o2[2]
+            res["n_err"] = o2[1].strip().split("\n")[0][:160] if o2[1].strip() else ""
+            res["diff"] = [l for l in difflib.unified_diff(norm(o1[0]).split("\n"), norm(o2[0]).split("\n"), lineterm="", n=0)
+                           if not l.startswith(("---", "+++", "@@"))][:4]
             res["nat"], res["nreason"] = native_of(ymm, [base], b)
         else:
             res["same"] = False

@@ -116,6 +116,17 @@ def classify(reason, o, text):
         return "dynamic-by-purpose", "the program %s: %s%s" % (DYNAMIC[code], msg[:100], extra)
     return "failed", reason
 
+def diff_status(r):
+    """the strict version passes the checker but prints something else: say why when the cause is a known one"""
+    err, d = r.get("n_err", ""), " ".join(r.get("diff", []))
+    if re.search(r"@(int|list|str|float|dict)|\[@", err):
+        return ["dynamic-by-purpose", "no", "the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: %s)" % err[:80]]
+    if "NoType" in d or "resize() cannot grow a typed list" in err:
+        return ["dynamic-by-purpose", "no", "the program shows NoType slots (resize / dead references): a typed list cannot hold them"]
+    if re.search(r"(?i)\bline\b", d):
+        return ["failed", "no", "output differs: the program prints line numbers and the pragma line moves it down one line (%s)" % d[:80]]
+    return ["failed", "no", "output differs from the original (rc %d against %d): %s %s" % (r["n_rc"], r["o_rc"], d[:100], err[:80])]
+
 def one(task):
     ymm, rel, hand, imps = task
     sp = C.src_path(rel)
@@ -171,7 +182,7 @@ def one(task):
         again = C.run(ymm, [os.path.basename(sp)], t2)
     if (C.norm(again[0]), again[2]) != (C.norm(o[0]), o[2]):
         return rel, ["skip", "no", "output of the original differs between two runs (time, random or a timing line)"]
-    return rel, ["failed", "no", "output differs from the original (rc %d against %d)" % (r["n_rc"], r["o_rc"])]
+    return rel, diff_status(r)
 
 def write_manifest(rows):
     with open(os.path.join(C.SE, "MANIFEST.tsv"), "w", encoding="utf-8") as f:
@@ -186,6 +197,7 @@ def main():
     ap.add_argument("--set", default="all")
     ap.add_argument("--only", default="")
     ap.add_argument("--failed", action="store_true", help="only the programs whose status is not strict / skip (after a converter change)")
+    ap.add_argument("--reason", default="", help="only the programs whose manifest reason contains this text")
     ap.add_argument("--hand", action="store_true", help="also re-verify the hand-edited files")
     a = ap.parse_args()
     ymm = os.path.abspath(a.ymm)
@@ -193,7 +205,7 @@ def main():
     rows = {k: v[1:] for k, v in load(os.path.join(C.SE, "MANIFEST.tsv")).items()}
     hand = set(l.strip() for l in open(os.path.join(C.SE, "HAND.txt"), encoding="utf-8")) if os.path.exists(os.path.join(C.SE, "HAND.txt")) else set()
     over = load(os.path.join(C.SE, "OVERRIDES.tsv"))
-    todo = [r for r in listing(a.set) if a.only in r and (not a.failed or rows.get(r, ["failed"])[0] in ("failed", "dynamic-by-purpose", "library"))]
+    todo = [r for r in listing(a.set) if a.only in r and (not a.failed or rows.get(r, ["failed"])[0] in ("failed", "dynamic-by-purpose", "library")) and a.reason in rows.get(r, ["", "", "", ""])[-1]]
     for r in todo:
         if r in over:
             rows[r] = [over[r][1], "no", over[r][2]]
