@@ -1,0 +1,1 @@
+strict-native: no: a class that inherits a class written later in the file (the VM refuses it)

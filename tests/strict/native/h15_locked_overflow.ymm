@@ -1,0 +1,5 @@
+#mode=strict
+define function main() -> None: {
+   let i: int := 9223372036854775807
+   try: { i += 1 } catch TypeError as e do: { println(e.message) }
+}

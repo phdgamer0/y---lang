@@ -1,0 +1,11 @@
+warning[W0026 shadowed-variable]: 'factor' hides the parameter of the same name
+ --> h15_shadow_init.Y:5:11
+  |
+5 |       let factor: int = factor * 2
+  |           ^^^^^^
+  = help: the outer 'factor' (line 2) is untouched and comes back when this block ends; assign with `factor = ...` to change it, or pick another name
+
+warning: h15_shadow_init.Y (1 warning)
+[6, 12]
+Program finished successfully in X seconds with code 0
+rc=0

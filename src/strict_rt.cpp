@@ -116,7 +116,7 @@ const char *gCurFile = nullptr;
 	case S_DVALS: raise("TypeError", "Cannot put bigint() into dict()[string(), int()] as a value", line, col);
 	case S_DVALI: raise("TypeError", "Cannot put bigint() into dict()[int(), int()] as a value", line, col);
 	case S_INDEX: raise("IndexError", "List index out of range", line, col);
-	default: raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	default: raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	}
 }
 
@@ -382,7 +382,7 @@ size_t at_idx_big(I i, size_t n, int line, int col) {
 bool slice_bounds(I a, I b, bool inclusive, I c, size_t n, long long &lo, long long &hi, long long &step, int line, int col) {
 	// the VM builds a range a..b..step first, then slices with lo = a, hi = b (+1 when inclusive)
 	const long long lim = 9007199254740992LL;
-	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (a.b || b.b || c.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || c.v > lim || c.v < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	long long start = a.v, end = b.v, len = (long long)n;
 	step = c.v;
 	if (step == 0) raise("ValueError", "range step must not be zero", line, col);
@@ -439,14 +439,14 @@ int str_cmp(const std::string &a, const std::string &b) { return a < b ? -1 : (a
 bool str_has(const std::string &needle, const std::string &s) { return s.find(needle) != std::string::npos; }
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
-	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (a > lim || a < -lim || b > lim || b < -lim || s > lim || s < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	if (s == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
 std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
 	const i64 lim = (i64)1 << 53;
-	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("ValueError", "range bound is too large (limit 2**53)", line, col);
+	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
 	if (s.v == 0) raise("ValueError", "range step must not be zero", line, col);
 	double st = (double)s.v, start = (double)a.v, end = (double)b.v;
 	std::vector<i64> r;

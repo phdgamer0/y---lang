@@ -1,0 +1,1 @@
+strict-native: no: string method on a dict value (the VM changes the stored string in place; S15 n16)

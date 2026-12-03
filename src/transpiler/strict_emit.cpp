@@ -256,6 +256,7 @@ struct VarInfo {
 	bool boxed = false;	 // a string or list variable that is put in a list: held as a std::shared_ptr so the element and the name are one object
 	bool locked = false; // declared with `:=` (the VM keeps the first value's type)
 	bool global = false;
+	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
@@ -359,6 +360,8 @@ public:
 	struct FinCtx { std::string id; size_t depth; bool ret = false, brk = false, cnt = false; std::string retT; };
 	std::vector<FinCtx> fins;
 	int tryDepth = 0;
+	std::vector<std::vector<std::string>> tryCatches; // the catch types of the try blocks whose BODY is being emitted (this function only): a Warning thrown there is caught for sure (S15)
+	bool anyWarnThrow = false; // the file has a throw of a Warning
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
 	int zeroSign = 0; // the VM keeps one constant for 0.0 and -0.0 per function (the first one added): every zero literal takes its sign
 
@@ -1180,7 +1183,40 @@ public:
 		for (Stmt *s : program) {
 			if (s->type == StmtType::FUNC) funcs.push_back(static_cast<FuncStmt *>(s));
 		}
+		{
+			auto scanW = [&](const std::vector<Stmt *> &body) {
+				visitStmts(body, [&](Stmt *st) {
+					if (st->type != StmtType::THROW) return;
+					auto *t = static_cast<ThrowStmt *>(st);
+					if (!t->errorType.empty() ? isWarnName(t->errorType) : (t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name))) anyWarnThrow = true;
+				}, [](Expr *) {});
+			};
+			scanW(program);
+			for (CInfo *ci : classOrder) for (FuncStmt *f : ci->methods) scanW(f->body);
+			for (FuncStmt *f : funcs) scanW(f->body);
+		}
 		checkDestructors(program, funcs);
+		// S15 n23 / n24: the VM defines the top level in order. A function used as a value before its `define` is a NameError there; a name imported from a library and then
+		// defined by the file is a type-lock error. Neither is matched.
+		{
+			std::map<std::string, int> defLine;
+			std::set<std::string> imported;
+			for (Stmt *st : program) {
+				if (st->type == StmtType::FUNC) defLine[static_cast<FuncStmt *>(st)->name] = st->line;
+				else if (st->type == StmtType::IMPORT && static_cast<ImportStmt *>(st)->libName.find(".ymm") == std::string::npos) for (auto &sy : static_cast<ImportStmt *>(st)->symbols) imported.insert(sy);
+			}
+			for (Stmt *st : program) {
+				if (st->type == StmtType::FUNC && imported.count(static_cast<FuncStmt *>(st)->name)) unsup("a name imported from a library and defined by the file", st->line, st->col);
+				if (st->type == StmtType::CLASS && imported.count(static_cast<ClassStmt *>(st)->name)) unsup("a name imported from a library and defined by the file", st->line, st->col);
+				if (st->type == StmtType::LET) {
+					auto *l = static_cast<LetStmt *>(st);
+					if (imported.count(l->name)) unsup("a name imported from a library and defined by the file", st->line, st->col);
+					visit(l->value, [&](Expr *x) {
+						if (x->type == ExprType::VAR && defLine.count(static_cast<VarExpr *>(x)->name) && defLine[static_cast<VarExpr *>(x)->name] > st->line) unsup("a function used as a value before its definition (the VM raises NameError)", x->line, x->col);
+					});
+				}
+			}
+		}
 		std::map<std::string, int> counts;
 		for (FuncStmt *f : funcs) {
 			FnInfo fi;
@@ -1721,6 +1757,7 @@ public:
 	void emitFunc(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		std::string prologue;
+		tryCatches.clear();
 		refNames.clear();
 		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
 			auto name = [&](Expr *e) {
@@ -1895,6 +1932,7 @@ public:
 		std::string v = convE(l->value, k, sk, l->sty);
 		tupSinkExpr = nullptr;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
+		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
@@ -2205,7 +2243,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		if (!t->elseBlock.empty()) pre += I + "    bool " + okv + " = false;\n";
 		if (fin) o += I + "    try {\n";
 		o += I + "    try {\n";
-		scoped(t->tryBlock, o, d + 2);
+		{
+			std::vector<std::string> cts;
+			for (auto &c : t->catches) { if (c.types.empty()) cts.push_back("Error"); for (auto &n : c.types) cts.push_back(n); }
+			tryCatches.push_back(cts);
+			scoped(t->tryBlock, o, d + 2);
+			tryCatches.pop_back();
+		}
 		if (!t->elseBlock.empty()) o += I + "        " + okv + " = true;\n";
 		o += I + "    }";
 		if (!t->catches.empty()) {
@@ -2280,10 +2324,38 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (std::string(e->name) == "Warning") return true;
 		return false;
 	}
+	std::vector<std::string> errLineage(const std::string &n) { // the class, its user ancestors, the built-in ones
+		std::vector<std::string> r;
+		std::string b = n;
+		auto c = classes.find(n);
+		if (c != classes.end()) {
+			const CInfo *ci = &c->second;
+			for (; ci->par; ci = ci->par) r.push_back(ci->name);
+			r.push_back(ci->name);
+			b = ci->errRoot;
+		}
+		for (const ErrorTypeInfo *e = findErrorType(b); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr) r.push_back(e->name);
+		r.push_back("Error");
+		return r;
+	}
 	void throwStmt(ThrowStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
-		if (!t->errorType.empty() && isWarnName(t->errorType)) unsup("throw of a Warning", t->line, t->col);
-		if (t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name)) unsup("throw of a Warning", t->line, t->col);
+		{
+			std::string wn;
+			if (!t->errorType.empty() && isWarnName(t->errorType)) wn = t->errorType;
+			else if (t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name)) wn = classOfType(t->message->sty)->name;
+			if (!wn.empty()) { // shown and the next statement runs, unless a handler matches: only a `catch` of the enclosing try body (same function) is certain
+				std::vector<std::string> lin = errLineage(wn);
+				bool caught = false;
+				for (auto &cts : tryCatches) for (auto &n : cts) if (std::find(lin.begin(), lin.end(), n) != lin.end()) caught = true;
+				if (!caught) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+			}
+			if (wn.empty() && t->errorType.empty() && anyWarnThrow && t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
+				bool caught = false;
+				for (auto &cts : tryCatches) for (auto &n : cts) if (n == "Error") caught = true;
+				if (!caught) unsup("rethrow of a caught error in a file that throws Warnings (a Warning is not rethrown by the VM)", t->line, t->col);
+			}
+		}
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
@@ -2349,7 +2421,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
-		Sink sk{vi->locked ? "ys::S_LOCKED" : "ys::S_TYPED", v->name, a->line, a->col};
+		Sink sk{vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
 			if (a->op == TokenType::ASSIGN) {
 				Em e = ex(a->value);
@@ -4298,7 +4370,12 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			if (p.mode == CopyMode::REF) {
 				// a plain (or `$`) argument of a METHOD call to an `@` parameter is a copy in the VM: the caller keeps its value (S15 n17); not matched
 				// (a plain function call binds a reference by itself when the callee declared `@`; a method call does not)
-				if (fi.cls && !fi.isCtor && !(x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF)) unsup("argument to a reference parameter that is not written with @", line, col);
+				bool passRef = false; // a reference parameter of the caller handed on as it is: the VM passes the reference
+				if (x->type == ExprType::VAR && cur && cur->f) for (auto &cp : cur->f->params) if (cp.name == static_cast<VarExpr *>(x)->name && cp.mode == CopyMode::REF) passRef = true;
+				// measured: with a plain argument a scalar or string is a copy, a list / dict / set is shared by in-place changes but not by an assignment to the parameter
+				bool contParam = isList(ar.want) || ar.want == K::G || ar.want == K::D || ar.want == K::SE;
+				if (contParam && !reassigns(fd->body, p.name)) passRef = true;
+				if (fi.cls && !fi.isCtor && !passRef && !(x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF)) unsup("argument to a reference parameter that is not written with @", line, col);
 				if (x->type == ExprType::OWNERSHIP) x = static_cast<OwnershipExpr *>(x)->expr;
 				if (x->type != ExprType::VAR) unsup("reference argument that is not a variable", line, col);
 				if (constNames.count(static_cast<VarExpr *>(x)->name)) unsup("a const variable passed with @ (the VM raises ConstError)", line, col);
@@ -4460,6 +4537,8 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	auto savedRef = refNames;
 	auto savedErr = errVars;
 	int savedZero = zeroSign, savedTry = tryDepth;
+	auto savedTryCatches = tryCatches;
+	tryCatches.clear();
 	Expr *savedDiscard = discardExpr;
 	Guard savedGuard = guard;
 	hideLo = 1;
@@ -4529,6 +4608,7 @@ Em Emitter::lambdaExpr(LambdaExpr *l) {
 	errVars = savedErr;
 	zeroSign = savedZero;
 	tryDepth = savedTry;
+	tryCatches = savedTryCatches;
 	discardExpr = savedDiscard;
 	guard = savedGuard;
 	return Em{code, K::FN, false, ft};
@@ -4543,6 +4623,13 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (a->type == ExprType::SPREAD) unsup("spread argument", c->line, c->col);
 	auto named = [&](Expr *a) { return a->type == ExprType::BINARY && static_cast<BinExpr *>(a)->op == TokenType::COLON; };
 	std::string where = loc(c);
+	// an `@x` written at the call belongs to the callee's `@` parameter only (for any other the VM aliases or types the argument in ways the types do not show:
+	// `typeof(@s)`, checker finding F4); a deep-copy argument to an `@` parameter is a copy. Not matched: refused (S15)
+	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
+		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		bool refParam = c->res->decl && i < c->res->decl->params.size() && c->res->decl->params[i].mode == CopyMode::REF;
+		if ((c->modes[i] == CopyMode::REF) != refParam) unsup(c->modes[i] == CopyMode::REF ? "an @ argument to a parameter that is not a reference parameter" : "a deep-copy argument to a reference parameter", c->line, c->col);
+	}
 	switch (c->res->kind) {
 	case Resolved::UserFunction: case Resolved::ImportedFunction: {
 		auto it = fns.find(c->res->decl);
@@ -4578,8 +4665,8 @@ Em Emitter::callExpr(CallExpr *c) {
 			for (size_t i = 0; i < c->args.size(); i++) {
 				Em v = ex(c->args[i]);
 				std::string t = tmp();
-				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar or string is copied now (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
-				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
+				// ys::IT: a BigInt temporary is freed if a later argument raises. A scalar is copied now (a string stays shared: a later argument can change it in place) (`println(c.tick().n, c.tick().n)`: the VM pushes the value of each argument in turn, S15 n05)
+				s += (v.big ? "ys::IT " : (v.k == K::I || v.k == K::F || v.k == K::B) ? "auto " : "auto &&") + t + " = " + v.c + "; ";
 				post += (i ? "ys::out_sp(); ys::out(" : "ys::out(") + fmtAny(Em{t, v.k, v.big}, c->line, c->col) + "); ";
 			}
 			s += post;
@@ -4655,6 +4742,9 @@ Em Emitter::callExpr(CallExpr *c) {
 
 Em Emitter::methodCall(MethodCallExpr *m) {
 	if (!m->res) unsup("unresolved method call", m->line, m->col);
+	// resize() that shrinks and reserve() that has no effect raise a Warning in the VM (shown, or taken by a `catch Warning`): not matched (S15 n22)
+	if ((m->method == "resize" || m->method == "reserve") && m->res->kind == Resolved::BuiltinMethod) unsup("resize / reserve (the VM raises a Warning)", m->line, m->col);
+	if (m->method == "flatten" && m->res->kind == Resolved::BuiltinMethod && isPlace(m->object)) unsup("flatten() changes its receiver in place (and its type; S15 n18)", m->line, m->col);
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
@@ -4835,6 +4925,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		return fromV(call, m->sty, m->line, m->col);
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
+	if (m->object->type == ExprType::INDEX && recv.k == K::S && static_cast<IndexExpr *>(m->object)->base->sty && kindOf(static_cast<IndexExpr *>(m->object)->base->sty) == K::D) unsup("string method on a dict value (the VM changes the stored string in place; S15 n16)", m->line, m->col);
 	if (m->object->type == ExprType::GET && recv.k == K::S) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);
 	if ((m->object->type == ExprType::CALL || m->object->type == ExprType::METHOD_CALL) && m->object->res && (m->object->res->kind == Resolved::Method || m->object->res->kind == Resolved::UserFunction || m->object->res->kind == Resolved::ImportedFunction || m->object->res->kind == Resolved::SuperCall) && (recv.k == K::S || (m->res->sig.size() && m->res->sig[0] == '!')))
 		unsup("in-place method on the result of a user call (the VM returns the very object)", m->line, m->col);

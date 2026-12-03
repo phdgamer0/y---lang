@@ -162,6 +162,14 @@ printf '~ plain\ndefine function main(): { println("v1") }\n' > plain.ymm
 "$ymm" -c plain.ymm >/dev/null 2>&1
 [ "$(head -c 8 plain.ymc | od -An -tu4 | awk '{print $2}')" = 1 ] && [ "$($to "$ymm" plain.ymc 2>&1 </dev/null | head -1)" = "v1" ] && pass=$((pass + 1)) || bad "non-strict .ymc is not version 1"
 
+# refused/*.ymm: programs whose native build would not equal the VM (docs/strict-mode-log-s15.md): the native backend must refuse them, with the reason in <name>.reason
+for f in "$here"/refused/*.ymm; do
+	[ -e "$f" ] || continue
+	want="$(head -1 "${f%.ymm}.reason")"
+	got="$("$ymm" --emit-cpp --strict-report "$f" -o /dev/null 2>&1 </dev/null | grep '^strict-native' | sed -E 's/ at [0-9]+:[0-9]+$//')"
+	[ "$got" = "$want" ] && pass=$((pass + 1)) || bad "refused/$(basename "$f"): the native backend says '$got', expected '$want'"
+done
+
 # the native backend tests (tests/strict/native/run.sh): each program takes the native backend and prints what the VM prints
 if [ "${STRICT_NATIVE:-1}" != 0 ] && command -v python3 >/dev/null && command -v c++ >/dev/null; then
 	nat="$(bash "$here/native/run.sh" "$ymm" 2>&1)" && pass=$((pass + 1)) || { bad "native backend tests (tests/strict/native/run.sh)"; printf '%s\n' "$nat" | tail -20; }

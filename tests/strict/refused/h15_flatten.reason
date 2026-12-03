@@ -1,0 +1,1 @@
+strict-native: no: flatten() changes its receiver in place (and its type; S15 n18)

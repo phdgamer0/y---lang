@@ -655,7 +655,7 @@ struct ErrObj : Obj {
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
-inline std::string fmt_err(const ErrObj &e, const char *cls) { return std::string(cls) + ": " + e.f_message; }
+inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
 template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }

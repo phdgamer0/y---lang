@@ -1,0 +1,15 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function greet(g: str = "hello") -> str: { return g }
+   #protected:
+   #private:
+}
+define class Polite: inherits Base: {
+   #public:
+      define function greet(g: str = "good day") -> str: { return g }
+   #protected:
+   #private:
+}
+define function use(b: Base) -> str: { return b.greet() }
+define function main() -> None: { println(use(Polite())) }

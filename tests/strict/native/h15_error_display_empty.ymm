@@ -1,0 +1,9 @@
+#mode=strict
+define class ConfigError: inherits ValueError: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { throw ConfigError() } catch ConfigError as e do: { println(e) }
+}

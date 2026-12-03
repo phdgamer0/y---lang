@@ -1,0 +1,9 @@
+error[E0051 OverflowError]: range bound is too large (limit 2**53)
+ --> h15_range_bigint.Y:4:13  in main()
+  |
+4 |    for i in big..big + 2 do: println(i)
+  |             ^^^
+  = note: OverflowError (code -3400200): a result is too large to represent
+
+Program crashed: error code -3400200, process exit status 1
+rc=1

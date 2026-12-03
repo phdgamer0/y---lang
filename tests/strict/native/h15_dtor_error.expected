@@ -1,0 +1,9 @@
+done
+warning[E0062 Warning]: __destruct__ of Res failed: DivisionByZeroError: Division by zero
+ --> h15_dtor_error.Y:5:59
+  |
+5 |       define function __destruct__() -> None: { println(1 / self.n) }
+  |                                                           ^
+
+Program finished successfully in X seconds with code 0
+rc=0
