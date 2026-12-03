@@ -64,3 +64,44 @@ See the final report. First blockers of the programs still on the old backend: `
 * Static fields (per-class lazy copies), general destructors, `__clone__`, `list | None`, dicts in fields / lists / results, bigint fields / methods / lambdas.
 * A union of scalars with arithmetic, with `None`, or with `bigint`; `find` and other library results of type `int | str | None`.
 * The numbers in "Results" below are in the final report; see it for the exact commands.
+
+## Results (final binary; the last code change is the `YS_THREAD_MAIN` switch, commit "strict rt: YS_THREAD_MAIN=1 ...")
+* `bash tests/run.sh build/release/ymm`: 231 passed, 0 failed. `bash tests/strict/run.sh`: 125 passed, 0 failed. `bash tests/strict/native/run.sh`: all programs pass, each asserted `strict-native: yes`; 487 `.ymm` files (S10: 421); new programs with an `.expected` file: 66 (6 hand-written `s11_*`, 50 `fuzzu_11_*`, 10 `h11_*`).
+* Fuzz (`scripts/strict_fuzz.py --s11`, VM against native, all on the new backend, 0 differences): seeds 2 to 6 on the binary before the last two small fixes: 248+247+245+242+246 = 1,228 programs (+57 of seed 1); seeds 12 to 16 on the final binary: 241+244+245+240+240 = **1,210 programs** (dropped 19, 16, 15, 20, 20 by the native refusals, mostly "a name declared twice in one scope"). Regression, seed 71, final binary: plain 98, `--classes` 100, `--errors` 100, `--dicts` 100, `--tuples` 100, `--s8` 100, `--s9` 99, `--s10` 100: all equal.
+* `-O0` against `-O3` (`scripts/transpile_opt_check.sh`), all 487 native files in 4 chunks: 123 + 123 + 121 + 120 same, 0 different. This ran on the binary BEFORE the `YS_THREAD_MAIN` switch (the default path is unchanged by it; not re-run).
+* Sanitizers (`YS_LEAKS=1 scripts/strict_sanitize.py`), all 487 files, final binary: clean 486, 1 report (`obj_mutual`, a reference cycle, by decision, as in S10). A first run on the ucontext main stack gave 5 false reports (`recursion_limit`, `recursion_uncaught`, ...: AddressSanitizer cannot follow a `makecontext` stack through a thrown error); `YS_THREAD_MAIN=1` (set by the script) puts main back on a thread under the sanitizer.
+* `ymm --emit-cpp` of the 219 non-strict programs of `example programs` and `tests/transpile` byte-identical (exit status and C++ text) to a build of `d9e6264` (`scratch11/emitcmp.py`, 219 same, 0 different). Run on the binary before the last two small strict-only fixes.
+
+### Speed table (`scripts/strict_bench.py --runs 1 --no-o0`, one run, wall times noisy, instructions in millions; machine shared)
+| program | VM | old | new | hand C++ | new / hand (ins) |
+|---|---|---|---|---|---|
+| bigint_fact | 178 | 167 | 162 | 150 | 1.08 |
+| cached_sq | 6479 | 1891 | 196 | 145 | 1.35 |
+| collatz | 34279 | 374 | 437 | 164 | 2.66 |
+| dict_count | 1729 | 1946 | 26 | 21 | 1.25 |
+| dict_lists (NEW) | 521 | 892 | 45 | 35 | 1.29 |
+| dict_str_count | 1342 | 1156 | 82 | 55 | 1.50 |
+| errors | 31109 | 16548 | 4410 | 1742 | 2.53 |
+| fib | 16705 | 1050 | 691 | 221 | 3.13 |
+| float_kernel | 67468 | 53371 | 454 | 193 | 2.36 |
+| float_loop | 2852 | 25 | 25 | 24 | 1.00 |
+| lambda_apply | 20911 | 51872 | 289 | 136 | 2.12 |
+| linked_list | 21680 | 35272 | 606 (was 714) | 205 | 2.96 |
+| list_build_sum | 1694 | 3454 | 36 | 16 | 2.15 |
+| list_tuples | 6149 | 9076 | 219 (229) | 74 | 2.95 |
+| loop_sum | 11262 | 515 | 904 | 424 | 2.13 |
+| matrix_nested | 2162 | 1589 | 92 (93) | 33 | 2.83 |
+| method_calls | 8851 | 27775 | 100 (118) | 46 | 2.16 |
+| nested_loops | 4732 | 72 | 73 | 67 | 1.08 |
+| object_tree | 9808 | 23593 | 142 (219) | 58 | 2.44 |
+| optional_scan | 12905 | 11246 | 64 | 52 | 1.24 |
+| particles | 7678 | 15484 | 48 (52) | 26 | 1.87 |
+| prime_sieve | 2695 | 2993 | 47 | 15 | 3.15 |
+| state_machine | 5830 | 12423 | 26 | 16 | 1.61 |
+| string_build | 743 | 1013 | 57 | 18 | 3.15 |
+| string_list | 2107 | 1770 | 272 (292) | 102 | 2.67 |
+| tuple_step | 28492 | 25797 | 50 | 28 | 1.74 |
+| variadic_calls | 43198 | 36659 | 2586 | 1746 | 1.48 |
+| while_loop | 12166 | 159 | 164 | 184 | 0.89 |
+| destruct_heavy (NEW, `strict_fallback/`, old backend, new = fallback) | 3728 | 5379 | 5379 | 5 | n/a |
+"was" = before this stage (same method). No benchmark got more instructions than before (largest difference: errors -0.9%). `fib`, `prime_sieve`, `string_build` stay slightly above 3x (not targets). The destructor-heavy program cannot be native yet (several objects with `__destruct__`), so it runs on the old backend: 0.58 s against 0.01 s of hand C++.
