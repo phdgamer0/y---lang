@@ -1,0 +1,34 @@
+#mode=strict
+define class V: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __equals__(o: V) -> bool: { return false }
+      define function __identical__(o: V) -> bool: { return false }
+   #protected:
+   #private:
+}
+define class W: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __differs__(o: W) -> bool: { return false }
+      define function __distinct__(o: W) -> bool: { return false }
+   #protected:
+   #private:
+}
+define class U: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := V(1)
+   let b := V(1)
+   println(a == b, a != b, a === b, a !== b)
+   let c := W(1)
+   let d := W(1)
+   println(c == d, c != d, c === d, c !== d)
+}

@@ -466,7 +466,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-			"__has__", "__call__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
+"__has__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -1938,6 +1938,34 @@ Em Emitter::binExpr(BinExpr *b) {
 		}
 		if (!classOfType(b->left->sty)) unsup("operator receiver", b->line, b->col);
 		return bindCall(it->second, {b->right}, b->line, b->col, objRef(b->left), it->second.cpp, it->second.ret);
+	}
+	if (b->left && !b->unary && (b->op == TokenType::EQ || b->op == TokenType::NEQ || b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) &&
+		((b->left->sty && (classOfType(b->left->sty) || b->left->sty->k == TK::Class)) || (b->right->sty && (classOfType(b->right->sty) || b->right->sty->k == TK::Class)))) {
+		// the VM tries the left operand's method of that name, then the right operand's, then the default comparison (probed in docs/strict-mode-log-s5.md)
+		const char *nm = b->op == TokenType::EQ ? "__equals__" : b->op == TokenType::NEQ ? "__differs__" : b->op == TokenType::STRICT_EQ ? "__identical__" : "__distinct__";
+		bool anyDefines = false;
+		for (auto &kv : classes) for (FuncStmt *f : kv.second.methods) if (f->name == nm) anyDefines = true;
+		if (anyDefines) {
+			auto ok = [&](Expr *x) { return x->sty && x->sty->k == TK::Class && classOfType(x->sty); }; // a plain class type (never None)
+			auto fits = [&](Expr *arg, FnInfo *fi) {
+				if (!arg->sty || !classOfType(arg->sty) || arg->sty->k != TK::Class || fi->f->params.size() != 1) return false;
+				const SType *pc = classOfType(fi->f->params[0].sty);
+				return pc && isAncestor(&classes[pc->name], &classes[arg->sty->name]);
+			};
+			FnInfo *lm = ok(b->left) ? dunderOn(b->left->sty, nm) : nullptr;
+			if (!lm && b->left->sty && classOfType(b->left->sty) && !ok(b->left)) unsup("operator method on a value that may be None", b->line, b->col);
+			if (lm) {
+				if (!fits(b->right, lm)) unsup("operand of " + std::string(nm) + " of another class", b->line, b->col);
+				return bindCall(*lm, {b->right}, b->line, b->col, objRef(b->left), lm->cpp, lm->ret);
+			}
+			FnInfo *rm = ok(b->right) ? dunderOn(b->right->sty, nm) : nullptr;
+			if (!rm && b->right->sty && classOfType(b->right->sty) && !ok(b->right)) unsup("operator method on a value that may be None", b->line, b->col);
+			if (rm) {
+				if (effectful(b->left) && effectful(b->right)) unsup("operator method on the right operand with effects on both sides", b->line, b->col);
+				if (!fits(b->left, rm)) unsup("operand of " + std::string(nm) + " of another class", b->line, b->col);
+				return bindCall(*rm, {b->left}, b->line, b->col, objRef(b->right), rm->cpp, rm->ret);
+			}
+		}
 	}
 	if (!b->left) { // unary ! and !!
 		Em v = ex(b->right);
