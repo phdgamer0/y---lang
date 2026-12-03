@@ -1,0 +1,10 @@
+#mode=strict
+define class Loop: {
+   #public:
+      define function __display__() -> str: { return f"Loop {self}" }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   try: { println(Loop()) } catch Error as e do: { println(e) }
+}

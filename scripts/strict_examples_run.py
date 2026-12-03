@@ -223,6 +223,7 @@ def main():
                 n += 1
         write_manifest(rows)
         print("wave done, %d/%d" % (n, len(todo)), file=sys.stderr, flush=True)
+    write_manifest(rows)
     c = collections.Counter(r[0] for r in rows.values())
     print(dict(c), "native", sum(1 for r in rows.values() if r[0] == "strict" and r[1] == "yes"))
 

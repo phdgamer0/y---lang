@@ -147,7 +147,8 @@ def check_row(args):
         if not os.path.exists(sf):
             return row, "missing strict file"
         with open(sf, encoding="utf-8") as f:
-            if not f.readline().startswith("#mode=strict"):
+            l1 = f.readline()
+            if not (l1.startswith("#mode=strict") or (l1.startswith("#!") and f.readline().startswith("#mode=strict"))):     # a shebang must stay first
                 return row, "no #mode=strict first line"
         try:
             r = verify(ymm, rel, sf)

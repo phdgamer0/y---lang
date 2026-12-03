@@ -7,3 +7,4 @@ example programs/functions_varargs_spread.ymm	dynamic-by-purpose	deliberate Type
 example programs/dictionaries.ymm	failed	checker refuses dict.sorted_by_value() with 1 argument that the VM accepts (checker signature gap)
 example programs/errors_try_catch_finally.ymm	failed	lookup(items, key) is called with a list and with a dict: no single parameter type exists
 example programs/stack_and_queue.ymm	failed	the Stack holds int and str values: no single element type (`list[int | str]` would need push/pop result types int | str)
+book/ch13/random_range.ymm	skip	output is random (the original differs between runs; it passed one comparison by chance)

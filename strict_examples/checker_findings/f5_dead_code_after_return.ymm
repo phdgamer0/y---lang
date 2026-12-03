@@ -1,0 +1,6 @@
+#mode=strict
+define function f() -> int: {
+   return 7
+   println("after")
+}
+define function main() -> None: { println(f()) }

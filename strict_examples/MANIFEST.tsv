@@ -3427,7 +3427,7 @@ book/ch13/r5.ymm	strict	yes
 book/ch13/random_deck.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/random_dice.ymm	strict	no	expression kind at 7:39
 book/ch13/random_errors.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/random_range.ymm	strict	no	library result of type set[int] at 5:26
+book/ch13/random_range.ymm	skip	no	output is random (the original differs between runs; it passed one comparison by chance)
 book/ch13/random_tour.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/range_builder.ymm	strict	no	built-in function range at 3:12
 book/ch13/range_limits.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'range': got 0
