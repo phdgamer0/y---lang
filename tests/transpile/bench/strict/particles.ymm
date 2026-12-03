@@ -1,0 +1,33 @@
+#mode=strict
+~ 500 particles with float fields updated 2000 steps
+define class Particle: {
+   #public:
+      let self.x: float = 0.0
+      let self.y: float = 0.0
+      let self.vx: float = 0.0
+      let self.vy: float = 0.0
+      define function __construct__(i: int) -> object: {
+         self.x = i * 0.5
+         self.y = i * 0.25
+         self.vx = 1.0 + i * 0.001
+         self.vy = 0.5 - i * 0.0005
+      }
+      define function step(dt: float) -> None: {
+         self.x += self.vx * dt
+         self.y += self.vy * dt
+         if self.x > 100.0: { self.vx = -self.vx }
+         if self.y > 100.0 or self.y < 0.0: { self.vy = -self.vy }
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let ps: list[Particle] = []
+   for i in 0..500 do: { ps.append(Particle(i)) }
+   for s in 0..2000 do: {
+      for p in ps do: { p.step(0.01) }
+   }
+   let t := 0.0
+   for p in ps do: { t += p.x + p.y }
+   println(int(t * 1000.0))
+}

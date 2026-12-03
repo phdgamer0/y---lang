@@ -1,0 +1,46 @@
+#mode=strict
+~ build a binary search tree of 100k keys, then walk it
+define class Tree: {
+   #public:
+      let self.key: int = 0
+      let self.left: Tree | None = None
+      let self.right: Tree | None = None
+      define function __construct__(key: int) -> object: { self.key = key }
+      define function insert(k: int) -> None: {
+         if k < self.key: {
+            let l: Tree | None = self.left
+            if l is None: { self.left = Tree(k) } else: { l.insert(k) }
+         } else: {
+            let r: Tree | None = self.right
+            if r is None: { self.right = Tree(k) } else: { r.insert(k) }
+         }
+      }
+      define function sum() -> int: {
+         let t := self.key
+         let l: Tree | None = self.left
+         let r: Tree | None = self.right
+         if l is not None: { t += l.sum() }
+         if r is not None: { t += r.sum() }
+         return t
+      }
+      define function height() -> int: {
+         let hl := 0
+         let hr := 0
+         let l: Tree | None = self.left
+         let r: Tree | None = self.right
+         if l is not None: { hl = l.height() }
+         if r is not None: { hr = r.height() }
+         return 1 + (hl if hl > hr else hr)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := Tree(500000)
+   let x := 12345
+   for i in 0..100000 do: {
+      x = (x * 1103515245 + 12345) % 1000003
+      t.insert(x)
+   }
+   println(t.sum(), t.height())
+}

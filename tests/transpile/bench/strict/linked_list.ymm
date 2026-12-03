@@ -1,0 +1,35 @@
+#mode=strict
+~ a singly linked list of 1M nodes: build by push, traverse three times
+define class Node: {
+   #public:
+      let self.value: int = 0
+      let self.next: Node | None = None
+      define function __construct__(value: int) -> object: { self.value = value }
+   #protected:
+   #private:
+}
+define class Stack: {
+   #public:
+      let self.head: Node | None = None
+      define function push(v: int) -> None: {
+         let n := Node(v)
+         n.next = self.head
+         self.head = n
+      }
+      define function sum() -> int: {
+         let total := 0
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            total += cur.value
+            cur = cur.next
+         }
+         return total
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let s := Stack()
+   for i in 0..1000000 do: { s.push(i) }
+   println(s.sum() + s.sum() + s.sum())
+}
