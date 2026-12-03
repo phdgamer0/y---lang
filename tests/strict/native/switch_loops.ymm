@@ -1,0 +1,90 @@
+#mode=strict
+define class State: inherits Enum: {
+   #public:
+      let IDLE
+      let RUN
+      let STOP
+      let DONE
+   #protected:
+   #private:
+}
+define function walk(n: int) -> str: {
+   switch n: {
+      case 1 then do: { return "one" }
+      case 2 then do: { return "two" }
+      case 6 do: { return "six" }
+      default do: { return "many" }
+   }
+}
+define function machine(limit: int) -> int: {
+   let state: State = State.IDLE
+   let steps := 0
+   let acc := 0
+   while true do: {
+      switch state: {
+         case State.IDLE then do: { state = State.RUN }
+         case State.RUN then do: {
+            steps += 1
+            acc += steps * steps
+            if steps >= limit: { state = State.STOP }
+         }
+         case State.STOP then do: { state = State.DONE }
+         default do: { break }
+      }
+      if state === State.DONE: { break }
+   }
+   return acc
+}
+define function main() -> None: {
+   for d in [1, 2, 3, 6] do: { print(walk(d), " ") }
+   println()
+   for i in 0..6 do: {
+      switch i: {
+         case 1 then do: { println("a") break }
+         case 2 then do: { continue }
+         case 3 then do: { println("c") break }
+         default do: { println("d", i) break }
+      }
+      println("after", i)
+   }
+   for cmd in ["go", "stop", "?"] do: {
+      switch cmd: {
+         case "go" then do: { println("moving") break }
+         case "stop" do: { println("holding") break }
+         default do: { println("unknown", cmd) break }
+      }
+   }
+   println(machine(5))
+   let n := 0
+   do: {
+      n += 1
+      switch n: {
+         case 2 do: { continue }
+         default do: { println("n", n) break }
+      }
+   } while n < 4
+   let k := 0
+   while k < 5 do: {
+      k += 1
+      for j in 0..3 do: {
+         switch j: {
+            case 1 do: { break }
+            default do: { println("k", k, "j", j) break }
+         }
+      }
+      switch k: {
+         case 3 do: { continue }
+         default do: { break }
+      }
+      println("end", k)
+   }
+   switch 2.5: {
+      case 2 do: { println("two") break }
+      default do: { println("float") break }
+   }
+   let big := 9223372036854775807
+   switch big + 1: {
+      case 9223372036854775807 do: { println("same") break }
+      default do: { println("grown") break }
+   }
+}

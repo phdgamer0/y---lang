@@ -3,6 +3,7 @@
 // the first construct outside it is reported and the caller uses the old backend for the whole file.
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
+#include "ylang/strict_sigs.hpp" // strictEnumUnder
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <cmath>
 #include <cstring>
@@ -21,6 +22,7 @@ struct Unsup {
 
 enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL }; // G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
+std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
 const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or `C | None`
 	if (!t) return nullptr;
@@ -46,9 +48,11 @@ K kindOf(TypeP t) {
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
 	case TK::Class: case TK::Union: return classOfType(t) ? K::O : K::X;
+	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::List:
 		if (t->args.size() == 1) {
 			if (classOfType(t->args[0])) return K::LO;
+			if (t->args[0]->k == TK::Enum) { K e = kindOf(t->args[0]); return e == K::I ? K::LI : e == K::S ? K::G : K::X; }
 			if (t->args[0]->k == TK::Int) return K::LI;
 			if (t->args[0]->k == TK::Float) return K::LF;
 			if (t->args[0]->k == TK::Bool) return K::LB;
@@ -213,7 +217,7 @@ public:
 	FnInfo *cur = nullptr;
 	int uniq = 0;
 	bool hasMain = false;
-	struct LoopCtx { std::string skipStep; }; // C++ statement a `skip n` performs: advance by n steps, then continue
+	struct LoopCtx { std::string skipStep; bool isSwitch = false; std::string label; }; // skipStep: C++ statement a `skip n` performs; a switch is a `for (;;)` entry; label: the end of the body a `continue` inside a switch jumps to
 	std::vector<LoopCtx> loops;
 	int tryDepth = 0;
 	Expr *discardExpr = nullptr; // the expression of the ExprStmt being emitted: its value is not used
@@ -316,6 +320,13 @@ public:
 			break;
 		}
 		case StmtType::WHILE: E(static_cast<WhileStmt *>(s)->condition); B(static_cast<WhileStmt *>(s)->body); break;
+		case StmtType::SWITCH: {
+			auto *w = static_cast<SwitchStmt *>(s);
+			E(w->target);
+			for (auto &c : w->cases) { E(c.value); B(c.body); }
+			B(w->defaultBody);
+			break;
+		}
 		case StmtType::DO_WHILE: E(static_cast<DoWhileStmt *>(s)->condition); B(static_cast<DoWhileStmt *>(s)->body); break;
 		case StmtType::FOR: {
 			auto *f = static_cast<ForStmt *>(s);
@@ -478,9 +489,55 @@ public:
 		if (!f) { if (descDefines(c, n)) unsup("operator method " + n + " defined only in a subclass", 0, 0); return nullptr; }
 		return &fns[f];
 	}
+	struct EnumVal { bool isStr = false; long long i = 0; std::string s; };
+	std::map<std::string, std::vector<std::pair<std::string, EnumVal>>> enumMembers; // enum class -> its members (inherited ones first)
+	std::map<std::string, ClassStmt *> enumDecls;
+	void collectEnum(ClassStmt *c) {
+		if (enumMembers.count(c->name)) return;
+		std::vector<std::pair<std::string, EnumVal>> mem;
+		long long next = 0;
+		if (c->parents[0] != "Enum") {
+			ClassStmt *p = enumDecls[c->parents[0]];
+			collectEnum(p);
+			mem = enumMembers[p->name];
+			for (auto &m : mem) if (!m.second.isStr) next = std::max(next, m.second.i + 1);
+			if (!mem.empty() && !mem.back().second.isStr) next = mem.back().second.i + 1;
+		}
+		for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+			for (Stmt *m : *body) {
+				if (m->type != StmtType::LET) unsup("enum member", m->line, m->col);
+				auto *l = static_cast<LetStmt *>(m);
+				EnumVal v;
+				if (!l->value) v.i = next++;
+				else if (l->value->type == ExprType::STRING) { v.isStr = true; v.s = static_cast<StringExpr *>(l->value)->val; }
+				else {
+					Value f;
+					if (!foldConst(l->value, f) || f.type != ValueType::INT) unsup("enum member value", l->line, l->col);
+					v.i = f.iVal;
+					next = v.i + 1;
+				}
+				mem.push_back({l->name, v});
+			}
+		enumMembers[c->name] = mem;
+		gEnumKind[c->name] = mem.empty() ? K::I : mem[0].second.isStr ? K::S : K::I;
+	}
 	void collectClasses(const std::vector<Stmt *> &program) {
-		for (Stmt *s : program)
+		for (Stmt *s : program) // enum classes first: they are not objects
 			if (s->type == StmtType::CLASS) {
+				auto *c = static_cast<ClassStmt *>(s);
+				if (c->parents.size() == 1 && c->parents[0] == "Enum") enumDecls[c->name] = c;
+			}
+		for (bool more = true; more;) {
+			more = false;
+			for (Stmt *s : program)
+				if (s->type == StmtType::CLASS) {
+					auto *c = static_cast<ClassStmt *>(s);
+					if (c->parents.size() == 1 && enumDecls.count(c->parents[0]) && !enumDecls.count(c->name)) { enumDecls[c->name] = c; more = true; }
+				}
+		}
+		for (auto &kv : enumDecls) collectEnum(kv.second);
+		for (Stmt *s : program)
+			if (s->type == StmtType::CLASS && !enumDecls.count(static_cast<ClassStmt *>(s)->name)) {
 				auto *c = static_cast<ClassStmt *>(s);
 				CInfo &ci = classes[c->name];
 				ci.decl = c;
@@ -562,6 +619,7 @@ public:
 
 	bool run(const std::vector<Stmt *> &program, const std::string &script, std::string &cpp) {
 		gUserClasses.clear();
+		gEnumKind.clear();
 		push(); // globals
 		collectClasses(program);
 		computeBoxed(program);
@@ -1066,7 +1124,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *w = static_cast<WhileStmt *>(s);
 			out += I + "while (" + condOf(w->condition) + ") {\n";
 			loops.push_back({});
-			scoped(w->body, out, d + 1);
+			{ std::string b; scoped(w->body, b, d + 1); wrapBody(b, out, d + 1); }
 			loops.pop_back();
 			out += I + "}\n";
 			return;
@@ -1076,7 +1134,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			// `continue` in a do-while jumps to the condition, as in C++
 			out += I + "do {\n";
 			loops.push_back({});
-			scoped(w->body, out, d + 1);
+			{ std::string b; scoped(w->body, b, d + 1); wrapBody(b, out, d + 1); }
 			loops.pop_back();
 			out += I + "} while (" + condOf(w->condition) + ");\n";
 			return;
@@ -1084,7 +1142,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case StmtType::FOR: forStmt(static_cast<ForStmt *>(s), out, d); return;
 		case StmtType::FOR_EACH: forEach(static_cast<ForEachStmt *>(s), out, d); return;
 		case StmtType::BREAK: out += I + "break;\n"; return;
-		case StmtType::CONTINUE: out += I + "continue;\n"; return;
+		case StmtType::CONTINUE: {
+			size_t j = loops.size();
+			while (j > 0 && loops[j - 1].isSwitch) j--;
+			if (j == 0) unsup("continue outside a loop", s->line, s->col);
+			if (j == loops.size()) out += I + "continue;\n";
+			else { // `continue` in a switch continues the enclosing loop: jump to the end of its body
+				if (loops[j - 1].label.empty()) loops[j - 1].label = "cont_" + std::to_string(++uniq);
+				out += I + "goto " + loops[j - 1].label + ";\n";
+			}
+			return;
+		}
+		case StmtType::SWITCH: switchStmt(static_cast<SwitchStmt *>(s), out, d); return;
 		case StmtType::SKIP: {
 			auto *sk = static_cast<SkipStmt *>(s);
 			if (loops.empty() || loops.back().skipStep.empty()) unsup("skip outside a range/list loop", s->line, s->col);
@@ -1438,7 +1507,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		out += I + "    for (; " + (f->condition ? condOf(f->condition) : std::string("true")) + "; " + steps + ") {\n";
 		loops.push_back({});
-		scoped(f->body, out, d + 2);
+		{ std::string b; scoped(f->body, b, d + 2); wrapBody(b, out, d + 2); }
 		loops.pop_back();
 		out += I + "    }\n";
 		out += I + "}\n";
@@ -1457,10 +1526,42 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
+	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
+	void wrapBody(const std::string &body, std::string &out, int d) {
+		if (loops.back().label.empty()) { out += body; return; }
+		out += ind(d) + "{\n" + body + ind(d) + "}\n" + ind(d) + loops.back().label + ": ;\n";
+	}
 	void bodyOf(ForEachStmt *f, std::string &out, int d) {
 		auto it = compBodies.find(f);
 		if (it != compBodies.end()) it->second(out, d);
-		else block(f->body, out, d);
+		else { std::string b; push(); block(f->body, b, d); pop(); wrapBody(b, out, d); }
+	}
+	void switchStmt(SwitchStmt *sw, std::string &out, int d) {
+		std::string I = ind(d);
+		Em T = ex(sw->target);
+		if (!(T.k == K::I || T.k == K::F || T.k == K::B || T.k == K::S)) unsup("switch on this type", sw->line, sw->col);
+		std::string t = tmp();
+		std::string ty = T.big ? "ys::I" : T.k == K::B ? "bool" : T.k == K::I ? "long long" : T.k == K::F ? "double" : "std::string";
+		// the VM re-evaluates the subject after a body that does not leave: the switch is a loop
+		out += I + "for (;;) {\n" + I + "    " + ty + " " + t + " = " + T.c + ";\n";
+		Em tv{t, T.k, T.big, T.ty};
+		loops.push_back({"", true});
+		bool first = true;
+		for (auto &c : sw->cases) {
+			Em C = ex(c.value);
+			std::string cond = binary(TokenType::STRICT_EQ, tv, C, false, false, c.value, nullptr, c.value->line, c.value->col, sw->target->sty, c.value->sty).c;
+			out += I + "    " + (first ? "if" : "else if") + " (" + cond + ") {\n";
+			first = false;
+			scoped(c.body, out, d + 2);
+			out += I + "    }\n";
+		}
+		out += I + "    " + (first ? "" : "else ") + "{\n";
+		scoped(sw->defaultBody, out, d + 2);
+		out += I + "    }\n";
+		std::string lab = loops.back().label; // a switch entry never takes a label itself
+		loops.pop_back();
+		out += I + "}\n";
+		(void)lab;
 	}
 	std::string fmtAny(const Em &v, int line, int col) {
 		switch (v.k) {
@@ -1676,6 +1777,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			r.big = false;
 			return r;
 		}
+			if (g->object->type == ExprType::VAR && g->object->sty && g->object->sty->k == TK::ClassObj && enumMembers.count(static_cast<VarExpr *>(g->object)->name)) {
+				for (auto &m : enumMembers[static_cast<VarExpr *>(g->object)->name])
+					if (m.first == g->name) return m.second.isStr ? Em{strLit(m.second.s), K::S} : Em{intLit(m.second.i), K::I};
+				unsup("enum member " + g->name, e->line, e->col);
+			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
 				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);

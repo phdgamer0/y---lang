@@ -1,0 +1,50 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+      let BLUE = 10
+      let CYAN
+   #protected:
+   #private:
+}
+define class Warm: inherits Color: {
+   #public:
+      let ORANGE
+      let PINK = 3
+      let TAN
+   #protected:
+   #private:
+}
+define class St: inherits Enum: {
+   #public:
+      let OK = "ok"
+      let BAD = "bad"
+   #protected:
+   #private:
+}
+define function label(c: Color) -> str: {
+   switch c: {
+      case Color.RED then do: { return "red" }
+      case Color.GREEN then do: { return "green" }
+      case Color.BLUE do: { return "blue" }
+      default do: { return "other" }
+   }
+}
+define function code(s: St) -> int: {
+   switch s: {
+      case St.OK do: { return 200 }
+      default do: { return 500 }
+   }
+}
+define function main() -> None: {
+   println(Color.RED, Color.GREEN, Color.BLUE, Color.CYAN, Warm.ORANGE, Warm.PINK, Warm.TAN, Warm.RED, St.OK)
+   let c: Color = Color.GREEN
+   println(label(c), label(Color.BLUE), label(Color.CYAN))
+   println(code(St.OK), code(St.BAD))
+   println(c + 1, c === 1, c === Color.GREEN, Color.BLUE * 2)
+   let all: list[Color] = [Color.RED, Color.BLUE]
+   println(all, all[1] === Color.BLUE)
+   let w: Warm = Warm.PINK
+   println(w, Warm.TAN)
+}

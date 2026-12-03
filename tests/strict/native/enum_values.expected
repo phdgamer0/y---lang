@@ -1,0 +1,16 @@
+warning[W0003 shadowed-builtin]: 'all' hides the built-in of the same name
+  --> enum_values.Y:46:8
+   |
+46 |    let all: list[Color] = [Color.RED, Color.BLUE]
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'all' reach this variable instead
+
+warning: enum_values.Y (1 warning)
+0 1 10 11 12 3 4 0 ok
+green blue other
+200 500
+2 true true 20
+[0, 10] true
+3 4
+Program finished successfully in X seconds with code 0
+rc=0
