@@ -7,7 +7,7 @@ usage: scripts/strict_examples_run.py [-j N] [--set A|B|all] [--only SUBSTRING] 
   converted either. A conversion that does not pass is kept in build/s14_fail/ (not in strict_examples/) for hand work.
 The manifest is rewritten after every wave (modules first, then the programs that import them).
 """
-import argparse, collections, concurrent.futures as cf, os, re, shutil, sys, tempfile
+import argparse, collections, concurrent.futures as cf, os, re, shutil, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -106,9 +106,10 @@ def classify(reason, o, text):
         return "failed", reason
     if code == "S0023" and "`[]`" in msg:
         return "dynamic-by-purpose", "an empty collection literal with no static element type: " + msg[:100]
-    deliberate = o[2] != 0 or "catch" in text or (code in ("S0011", "S0012") and "delete" in text)
+    shows_error = bool(re.search(r"(?i)error|cannot|can't|invalid|not allowed|locked|const|missing|too (many|deep)|out of range|overflow|denied", o[0]))
+    deliberate = o[2] != 0 or ("catch" in text and shows_error) or (code in ("S0011", "S0012") and "delete" in text)
     if deliberate and code in DYNAMIC and not (name == "type-mismatch" and not re.search(r"cannot assign|cannot initialise", msg)):
-        extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else " (the original catches an error)"
+        extra = (" (the original ends with " + oerr.group(1) + ")") if oerr else " (the original catches an error and prints it)"
         return "dynamic-by-purpose", "the program %s: %s%s" % (DYNAMIC[code], msg[:100], extra)
     return "failed", reason
 
@@ -154,6 +155,13 @@ def one(task):
         shutil.move(sf, os.path.join(FAIL, rel))
     if r["checker"] is not None:
         st, why = classify("checker: " + r["checker"][:300], o, text)
+        mo = re.search(r"S000[45] [\w-]+\]: (?:parameter '(\w+)' of )?'(\w+)'", r["checker"])
+        if mo and st == "failed":
+            seen = (T.LAST_HINTS.get(threading.get_ident()) or {}).get((mo.group(2), mo.group(1) or "->"))
+            if seen:
+                why += " [the traced run saw: %s]" % ", ".join(seen)
+            elif seen is not None:
+                why += " [the traced run never reached it]"
         return rel, [st, "no", why[:200]]
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as t2:      # is the original itself deterministic?
         C.stage(os.path.dirname(sp), t2)

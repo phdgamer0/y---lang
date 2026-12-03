@@ -12,7 +12,8 @@ usage: scripts/to_strict.py FILE.ymm [-o OUT.ymm]              convert one file 
        scripts/to_strict.py --check DIR_OR_FILE...             convert every file, report: checker, same output on the VM, histogram
 Both need a ymm binary (--ymm, default build/release/ymm). A program that needs input gets an empty stdin.
 """
-import argparse, collections, os, re, subprocess, sys, tempfile
+import argparse, collections, os, re, subprocess, sys, tempfile, threading
+LAST_HINTS = {}
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TRACE_MARK = "\x01T|"
@@ -814,6 +815,7 @@ def convert(ymm, t, src_dir=None, importers=None):
     else:
         lines.insert(at, "#mode=strict")
     text = "\n".join(lines)
+    LAST_HINTS[threading.get_ident()] = hints
     if src_dir and not os.environ.get("TS_NOREPAIR"):
         text = repair(ymm, text, src_dir, t, hints)
     return text
