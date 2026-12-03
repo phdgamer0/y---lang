@@ -21,7 +21,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL }; // G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P }; // P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -40,6 +40,20 @@ const SType *classOfType(TypeP t) { // the class a value of type t holds: `C` or
 	return nullptr;
 }
 
+K kindOf(TypeP t);
+// the scalar type T of `T | None` (int, float, bool, str, enum), else null
+TypeP optInner(TypeP t) {
+	if (!t || t->k != TK::Union || t->args.size() != 2) return nullptr;
+	TypeP x = nullptr;
+	bool none = false;
+	for (auto *a : t->args) {
+		if (a->k == TK::None) none = true;
+		else x = a;
+	}
+	if (!none || !x) return nullptr;
+	K k = kindOf(x);
+	return (x->k == TK::Int || x->k == TK::Float || x->k == TK::Bool || x->k == TK::Str || (x->k == TK::Enum && (k == K::I || k == K::S))) ? x : nullptr;
+}
 K kindOf(TypeP t) {
 	if (!t) return K::X;
 	switch (t->k) {
@@ -48,7 +62,8 @@ K kindOf(TypeP t) {
 	case TK::Bool: return K::B;
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
-	case TK::Class: case TK::Union: return classOfType(t) ? K::O : K::X;
+	case TK::Class: return classOfType(t) ? K::O : K::X;
+	case TK::Union: return classOfType(t) ? K::O : optInner(t) ? K::P : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::List:
 		if (t->args.size() == 1) {
@@ -72,6 +87,7 @@ bool isCellKind(K k) { return k == K::S || k == K::LI || k == K::LF || k == K::L
 // the C++ type of a value of static type t (an element of a list is stored as std::shared_ptr of this when it is a string or a list)
 std::string cppT(TypeP t) {
 	switch (kindOf(t)) {
+	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
 	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
 	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return "long long";
@@ -250,7 +266,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P) ? cppT(t) : cppOf(k); }
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
@@ -795,7 +811,7 @@ public:
 		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + " {\n";
 		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
-			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G))
+			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G || k == K::P))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -821,7 +837,7 @@ public:
 				K k = kindOf(l->sty);
 				if (k == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk) + ";\n";
+				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk, l->sty) + ";\n";
 			}
 			cur = nullptr;
 			pop();
@@ -1018,7 +1034,8 @@ public:
 		if (fi.isCtor) defs += "    ys_init_" + fi.cls->name + "();\n";
 		else if (fi.cls && needsKeep(f)) defs += "    auto _keep = shared_from_this();\n";
 		defs += prologue + body;
-		if (fi.ret != K::N) defs += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
+		if (fi.ret == K::P) defs += "    return std::nullopt;\n";
+		else if (fi.ret != K::N) defs += "    ys::raise(\"TypeError\", \"Return type mismatch in '" + f->name + "': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
 		defs += "}\n";
 		cur = nullptr;
 	}
@@ -1045,7 +1062,13 @@ public:
 	}
 
 	// the value of e converted for a store into a variable of kind `want`
-	std::string conv(Em e, K want, const Sink &sk, int line, int col) {
+	std::string conv(Em e, K want, const Sink &sk, int line, int col, TypeP wty = nullptr) {
+		if (want == K::P) { // `T | None`: None, an optional of the same type, or a T
+			if (!wty || !optInner(wty)) unsup("optional store without its type", line, col);
+			if (e.k == K::NL) return cppT(wty) + "()";
+			if (e.k == K::P) return e.c;
+			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), sk, line, col) + ")";
+		}
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";
 			if (e.k != K::I) unsup("conversion to int", line, col);
@@ -1064,7 +1087,7 @@ public:
 		if (want != e.k) unsup("value of another type in a store", line, col);
 		return e.c;
 	}
-	std::string convE(Expr *x, K want, const Sink &sk) { return conv(ex(x), want, sk, x->line, x->col); }
+	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
 
 	void letStmt(LetStmt *l, std::string &out, bool global) {
 		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
@@ -1072,7 +1095,7 @@ public:
 			K fk = kindOf(l->sty);
 			if (fk == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
-			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + convE(l->value, fk, sk) + ";\n";
+			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + convE(l->value, fk, sk, l->sty) + ";\n";
 			return;
 		}
 		K k = kindOf(l->sty);
@@ -1092,7 +1115,8 @@ public:
 		}
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
-		std::string v = convE(l->value, k, sk);
+		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
+		std::string v = convE(l->value, k, sk, l->sty);
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, false, l->sty);
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
@@ -1131,7 +1155,8 @@ public:
 				vals.push_back(conv(e, K::I, sk, l->line, l->col));
 			} else {
 				dyns.push_back(false);
-				vals.push_back(convE(l->values[i], k, sk));
+				if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
+				vals.push_back(convE(l->values[i], k, sk, l->stys[i]));
 			}
 		}
 		std::string t0 = std::to_string(uniq);
@@ -1165,6 +1190,7 @@ public:
 		case K::F: return "((" + v.c + ") != 0.0)";
 		case K::S: return "(!(" + v.c + ").empty())";
 		case K::O: return "((" + v.c + ") != nullptr)";
+		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: return "(!(" + v.c + ").empty())";
 		default: unsup("truth value of this type", 0, 0);
@@ -1221,7 +1247,7 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			if (shared) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
-		out += I + "return " + convE(r->value, cur->ret, sk) + ";\n";
+		out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
 			return;
 		}
 		case StmtType::IF: {
@@ -1458,7 +1484,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		std::string place = vi->boxed ? "(*" + vi->cpp + ")" : vi->cpp;
 		auto store = [&](const std::string &val) { return vi->boxed ? vi->cpp + " = ys::mkc<" + cppK(k, vi->ty) + ">(" + val + ")" : vi->cpp + " = " + val; }; // a boxed name is rebound: the list keeps the old object
-		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk));
+		if (a->op == TokenType::ASSIGN) return store(convE(a->value, k, sk, vi->ty));
 		if (k == K::S && !vi->boxed && a->op == TokenType::PLUS_EQ && !(vi->global && effectful(a->value))) {
 			Em rhs = ex(a->value); // in place: `s = s + x` would copy the whole string every time
 			return vi->cpp + " += " + fmtAny(rhs, a->line, a->col);
@@ -1500,10 +1526,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			if (!g->object->sty || !classOfType(g->object->sty)) unsup("assignment to this attribute", a->line, a->col);
 			if (!simpleObj(g->object)) unsup("field assignment through a computed object", a->line, a->col);
 			K fk = kindOf(tg->sty);
-			if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO)) unsup("field of this type", a->line, a->col);
+			if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::P)) unsup("field of this type", a->line, a->col);
 			std::string place = guardObj(g->object, a->op == TokenType::ASSIGN ? 's' : 'g', g->name, a->line, a->col) + "->f_" + g->name;
 			Sink sk{"ys::S_FIELD", g->name, a->line, a->col};
-			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk) + ";\n";
+			if (a->op == TokenType::ASSIGN) out += I + place + " = " + convE(a->value, fk, sk, tg->sty) + ";\n";
 			else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + place + " += " + fmtAny(ex(a->value), a->line, a->col) + ";\n";
 			else {
 				Em cur2{place, fk, false, tg->sty};
@@ -1608,7 +1634,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				VarInfo *vi = find(static_cast<VarExpr *>(m->targets[i])->name);
 				if (vi) { sk.name = static_cast<VarExpr *>(m->targets[i])->name; if (vi->locked) sk.kind = "ys::S_LOCKED"; }
 			} else sk.kind = "ys::S_ELEM";
-			out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + conv(v, k, sk, m->line, m->col) + ";\n";
+			out += I + "    " + cppK(k, m->targets[i]->sty) + " " + t + " = " + conv(v, k, sk, m->line, m->col, m->targets[i]->sty) + ";\n";
 			ts.push_back(t);
 			ks.push_back(k);
 		}
@@ -1721,6 +1747,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::O: return "ys::fmt_o(" + v.c + ")";
 			case K::LO: return "ys::fmt_lo(" + v.c + ")";
 			case K::NL: return "std::string(\"None\")";
+			case K::P: return "ys::fmt_opt(" + v.c + ")";
 			default: unsup("a value of this type in a string", line, col);
 		}
 	}
@@ -1833,6 +1860,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
 		if (vi->dyn) return Em{"ys::clone(" + vi->cpp + ")", K::I, true};
 		if (vi->boxed) return Em{"(*" + vi->cpp + ")", vi->k};
+		if (vi->k == K::P) { // the checker narrowed the name: the node has the plain type
+			K want = kindOf(e->sty);
+			if (want == K::NL) return Em{"nullptr", K::NL};
+			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
+		}
 		return Em{vi->cpp, vi->k};
 	}
 	case ExprType::BINARY: return binExpr(static_cast<BinExpr *>(e));
@@ -1856,6 +1888,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (k == K::X || k == K::N) unsup("conditional of type " + e->sty->str(), e->line, e->col);
 		Em r;
 		r.k = k;
+		if (k == K::P) {
+				Sink sk{"ys::S_TYPED", "", e->line, e->col};
+				std::string T = cppT(e->sty);
+				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + conv(a, K::P, sk, e->line, e->col, e->sty) + ") : " + T + "(" + conv(b, K::P, sk, e->line, e->col, e->sty) + "))", K::P, false, e->sty};
+			}
 		if (k == K::O) {
 				std::string T = cppT(e->sty);
 				Sink sk{"ys::S_TYPED", "", e->line, e->col};
@@ -1950,7 +1987,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G || fk == K::P)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{guardObj(g->object, 'g', g->name, g->line, g->col) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);
@@ -2127,6 +2164,8 @@ Em Emitter::binExpr(BinExpr *b) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
 			Em L = ex(b->left);
+			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
+				return Em{std::string(neg ? "(" : "(!") + "(" + L.c + ").has_value())", K::B};
 			if (L.k != K::O) unsup("`is` on this type", b->line, b->col);
 			if (r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{"((" + L.c + ")" + (neg ? " != " : " == ") + "nullptr)", K::B};
@@ -2303,7 +2342,7 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}), K::B};
 	}
 	case TokenType::EQ: case TokenType::NEQ: {
-		auto tr = [&](const std::string &c, const Em &v) { return truthy(Em{c, v.k, v.big}); };
+		auto tr = [&](const std::string &c, const Em &v) { return truthy(Em{c, v.k, v.big, v.ty}); };
 		bool neq = op == TokenType::NEQ;
 		return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + tr(a, L) + (neq ? " != " : " == ") + tr(c, R) + ")"; }), K::B};
 	}
@@ -2314,6 +2353,15 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 					std::string r = L.k == K::NL && R.k == K::NL ? "true" : L.k == K::NL ? "((" + c + ") == nullptr)" : R.k == K::NL ? "((" + a + ") == nullptr)" : "ys::oeq(" + a + ", " + c + ")";
 					return neq ? "(!" + r + ")" : r;
 				}), K::B};
+			}
+			if (L.k == K::P || R.k == K::P) { // an optional against None, an optional of the same type, or its plain value
+				auto kd = [&](const Em &v) { return v.k == K::P ? kindOf(optInner(v.ty)) : v.k; };
+				if (L.k == K::NL || R.k == K::NL) {
+					const Em &o = L.k == K::P ? L : R;
+					return Em{"({ (void)(" + L.c + "); (void)(" + R.c + "); " + (neq ? "(" : "(!") + "(" + (L.k == K::P ? L.c : R.c) + ").has_value()); })", K::B};
+				}
+				if (kd(L) != kd(R) || L.big || R.big || !(kd(L) == K::I || kd(L) == K::F || kd(L) == K::B || kd(L) == K::S)) unsup("=== of an optional against this operand", line, col);
+				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return "(" + a + (neq ? " != " : " == ") + c + ")"; }), K::B};
 			}
 			if (L.k == K::LO && R.k == K::LO)
 				return Em{seq(L.c, tyOf(L), R.c, tyOf(R), [&](std::string a, std::string c) { return std::string(neq ? "(!ys::feq(" : "(ys::feq(") + a + ", " + c + "))"; }), K::B};
@@ -2603,6 +2651,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 				if (x->type != ExprType::VAR) unsup("reference argument that is not a variable", line, col);
 				VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
 				if (!vi || vi->k != ar.want) unsup("reference argument of another type", line, col);
+				if (vi->k == K::P) unsup("reference argument of an optional type (the checker's narrowing would not hold)", line, col);
 				if (vi->boxed) unsup("reference argument that is put in a list", line, col);
 				ar.ref = true;
 				ar.refName = vi->cpp;
@@ -2638,7 +2687,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			std::vector<std::string> conv2(np);
 			for (size_t i = 0; i < np; i++) {
 				if (args[i].ref) continue;
-				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col);
+				std::string cv = conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy);
 				if (args[i].e.big || args[i].want != args[i].e.k) {
 					std::string t = tmp();
 					pre += cppK(args[i].want, args[i].wantTy) + " " + t + " = " + cv + "; ";
@@ -2649,7 +2698,7 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 			for (size_t i = 0; i < np; i++) call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv2[i]);
 		} else {
 			for (size_t i = 0; i < np; i++)
-				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv(args[i].e, args[i].want, args[i].sk, line, col));
+				call += (i ? ", " : "") + (args[i].ref ? args[i].refName : conv(args[i].e, args[i].want, args[i].sk, line, col, args[i].wantTy));
 		}
 		call += ")";
 		Em r;

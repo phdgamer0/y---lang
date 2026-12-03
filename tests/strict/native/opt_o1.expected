@@ -1,0 +1,17 @@
+None true false true false
+4 false true false false
+5 8
+4 None 1 None
+yes None 3 3 9 4
+YES 3
+5.0 0.0 0.0
+empty box 7 None 7 7 None None 1.5 None
+box 3 3 lbl None true
+None true 4 yes None
+0 true false false true true
+2.0 true
+None true
+true false true true
+None 4
+Program finished successfully in X seconds with code 0
+rc=0

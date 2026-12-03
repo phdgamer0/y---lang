@@ -12,6 +12,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <typeinfo>
@@ -410,6 +411,19 @@ template <class T> inline V mcall(const T &recv, const char *name, std::initiali
 	V r = vof(recv);
 	return call_method(r, name, args, line, col);
 }
+
+// ---------------------------------------------------------------------------------------------------- `T | None` (docs/strict-mode-log-s6.md)
+template <class T> inline T unopt(const std::optional<T> &o) { if (__builtin_expect(!o, 0)) raise("TypeError", "internal: an optional that was narrowed holds None", 0, 0); return *o; }
+inline bool tv(i64 x) { return x != 0; }
+inline bool tv(double x) { return x != 0.0; }
+inline bool tv(bool x) { return x; }
+inline bool tv(const std::string &x) { return !x.empty(); }
+template <class T> inline bool opt_truthy(const std::optional<T> &o) { return o && tv(*o); }
+inline std::string fmt_x(i64 v) { return fmt_i(v); }
+inline std::string fmt_x(double v) { return fmt_f(v); }
+inline std::string fmt_x(bool v) { return fmt_b(v); }
+inline std::string fmt_x(const std::string &v) { return v; }
+template <class T> inline std::string fmt_opt(const std::optional<T> &o) { return o ? fmt_x(*o) : std::string("None"); }
 
 // ---------------------------------------------------------------------------------------------------- objects (docs/strict-mode-log-s5.md)
 // A class instance is shared everywhere the VM shares it (`let b := a`, parameters, fields, list elements...): every object is held through a
