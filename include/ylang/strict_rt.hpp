@@ -93,7 +93,7 @@ std::string slow_str(I a);
 bool slow_truthy(I a);
 void big_free(Big *b);
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD }; // S_O*: the target is `int | None`
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {
@@ -505,5 +505,52 @@ template <class T> inline T *nn_call(const std::shared_ptr<T> &p, const char *na
 template <class T> inline T *nn_set(const std::shared_ptr<T> &p, int line, int col) { if (__builtin_expect(!p, 0)) raise_none_set(line, col); return p.get(); }
 template <class T> inline std::string typeof_o(const std::shared_ptr<T> &p) { return p ? "instance" : "None"; }
 template <class T, class U> inline bool is_a(const std::shared_ptr<U> &p) { return p && dynamic_cast<const T *>(p.get()) != nullptr; }
+
+// ---------------------------------------------------------------------------------------------------- dicts (docs/strict-mode-log-s7.md)
+// The VM's dict is std::unordered_map<Value, Value, ValueHash, ValueEqual> and prints in hash order. A typed std::unordered_map with the
+// same hash for int and str keys, the same insertion sequence and the same libstdc++ has the same bucket count and the same node order
+// (fuzzed in scripts/strict_fuzz.py --dicts). The hash functor is not noexcept on purpose: like ValueHash it makes libstdc++ cache the codes.
+template <class T> struct DH;
+template <> struct DH<i64> { std::size_t operator()(const i64 &k) const { return std::hash<i64>{}(k) + 0x9e3779b9; } };
+template <> struct DH<std::string> { std::size_t operator()(const std::string &k) const { return std::hash<std::string>{}(k) + 0x9e3779b9; } };
+template <class K, class V> using Dict = std::unordered_map<K, V, DH<K>>;
+inline std::string dfmt(i64 v) { return std::to_string(v); }
+inline std::string dfmt(double v) { return fmt_f(v); }
+inline std::string dfmt(bool v) { return v ? "true" : "false"; }
+inline std::string dfmt(const std::string &v) { return "\"" + v + "\""; }
+template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
+	if (d.empty()) return "{:}";
+	std::string r = "{";
+	bool first = true;
+	for (auto &kv : d) { if (!first) r += ", "; first = false; r += dfmt(kv.first) + " : " + dfmt(kv.second); }
+	return r + "}";
+}
+inline std::string dkey_str(i64 k) { return std::to_string(k); }
+inline std::string dkey_str(const std::string &k) { return k; }
+[[noreturn]] void raise_key(const std::string &key, bool del, int line, int col); // "Key not found: k" / "Cannot delete key k: it is not in the dictionary"
+template <class K, class V> inline const V &dat(const Dict<K, V> &d, const K &k, int line, int col) {
+	auto it = d.find(k);
+	if (__builtin_expect(it == d.end(), 0)) raise_key(dkey_str(k), false, line, col);
+	return it->second;
+}
+template <class K, class V> inline V &dat(Dict<K, V> &d, const K &k, int line, int col) {
+	auto it = d.find(k);
+	if (__builtin_expect(it == d.end(), 0)) raise_key(dkey_str(k), false, line, col);
+	return it->second;
+}
+template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, int col) { return dat(d, k, line, col); } // a temporary dict: read by value
+template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
+	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);
+}
+template <class K, class V> inline bool dhas_key(const K &k, const Dict<K, V> &d) { return d.find(k) != d.end(); }
+template <class K, class V> inline std::optional<V> dget(const Dict<K, V> &d, const K &k) { auto it = d.find(k); if (it == d.end()) return std::nullopt; return it->second; }
+template <class K, class V> inline V dget(const Dict<K, V> &d, const K &k, const V &dflt) { auto it = d.find(k); return it == d.end() ? dflt : it->second; }
+template <class K, class V> inline std::vector<std::pair<K, V>> dsnap(const Dict<K, V> &d) { return std::vector<std::pair<K, V>>(d.begin(), d.end()); } // a loop runs over a snapshot (probed)
+inline void dpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
+inline void dpush(std::vector<double> &v, double x) { v.push_back(x); }
+inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
+inline void dpush(std::vector<std::shared_ptr<std::string>> &v, const std::string &x) { v.push_back(std::make_shared<std::string>(x)); }
+template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
+template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
 } // namespace ys
 #endif

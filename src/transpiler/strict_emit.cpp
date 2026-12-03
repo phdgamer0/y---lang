@@ -21,7 +21,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER }; // ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D }; // D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -65,6 +65,10 @@ K kindOf(TypeP t) {
 	case TK::Class: return classOfType(t) ? K::O : K::X;
 	case TK::Union: return classOfType(t) ? K::O : optInner(t) ? K::P : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
+	case TK::Dict:
+		if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) &&
+			(t->args[1]->k == TK::Int || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str)) return K::D;
+		return K::X;
 	case TK::List:
 		if (t->args.size() == 1) {
 			if (classOfType(t->args[0])) return K::LO;
@@ -88,6 +92,7 @@ bool isCellKind(K k) { return k == K::S || k == K::LI || k == K::LF || k == K::L
 std::string cppT(TypeP t) {
 	switch (kindOf(t)) {
 	case K::P: return "std::optional<" + cppT(optInner(t)) + ">";
+	case K::D: return "ys::Dict<" + cppT(t->args[0]) + ", " + cppT(t->args[1]) + ">";
 	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
 	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
 	case K::I: return "long long";
@@ -266,7 +271,7 @@ public:
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D) ? cppT(t) : cppOf(k); }
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
@@ -329,6 +334,7 @@ public:
 		case StmtType::EXPR: E(static_cast<ExprStmt *>(s)->expr); break;
 		case StmtType::ASSERT: E(static_cast<AssertStmt *>(s)->condition); E(static_cast<AssertStmt *>(s)->message); break;
 		case StmtType::THROW: E(static_cast<ThrowStmt *>(s)->message); break;
+		case StmtType::DELETE: E(static_cast<DeleteStmt *>(s)->target); break;
 		case StmtType::SKIP: E(static_cast<SkipStmt *>(s)->count); break;
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
@@ -974,6 +980,7 @@ public:
 		};
 		visitStmts(body, [&](Stmt *s) {
 			if (s->type == StmtType::ASSIGN) root(static_cast<AssignStmt *>(s)->target);
+			else if (s->type == StmtType::DELETE) root(static_cast<DeleteStmt *>(s)->target);
 			else if (s->type == StmtType::MULTI_ASSIGN) for (auto *t : static_cast<MultiAssignStmt *>(s)->targets) root(t);
 			else if (s->type == StmtType::FOR_EACH) {
 				auto *f = static_cast<ForEachStmt *>(s);
@@ -1003,6 +1010,7 @@ public:
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
 			return t + " &v_" + p.name;
 		}
+		if (k == K::D) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
 		if (boxed) return t + " pi_" + p.name; // copied into a shared cell at the top of the function
 		if (isCellKind(k)) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
 		return t + " v_" + p.name;
@@ -1108,6 +1116,7 @@ public:
 			if (e.k == K::NL) return "nullptr";
 		}
 		if (want != e.k) unsup("value of another type in a store", line, col);
+		if (want == K::D && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
 		return e.c;
 	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
@@ -1151,6 +1160,7 @@ public:
 			val = "ys::mkc<" + ty + ">(" + val0 + ")";
 			ty = "std::shared_ptr<" + ty + ">";
 		}
+		if (global && k == K::D) unsup("dict held in a global variable (a function could change it while a caller reads it)", line, col);
 		if (global && dyn) dynGlobals.push_back(vi.cpp);
 		if (global && (k == K::O || k == K::LO)) objGlobals.push_back(vi.cpp);
 		if (global) {
@@ -1215,7 +1225,7 @@ public:
 		case K::O: return "((" + v.c + ") != nullptr)";
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
-		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: return "(!(" + v.c + ").empty())";
+		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: return "(!(" + v.c + ").empty())";
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
@@ -1253,6 +1263,17 @@ public:
 			discardExpr = x;
 			Em e = ex(x, true);
 			out += I + "(void)(" + e.c + ");\n";
+			return;
+		}
+		case StmtType::DELETE: {
+			Expr *tg = static_cast<DeleteStmt *>(s)->target;
+			if (tg->type != ExprType::INDEX) unsup("delete of this target", s->line, s->col);
+			auto *ix = static_cast<IndexExpr *>(tg);
+			if (!ix->base->sty || kindOf(ix->base->sty) != K::D || ix->base->type != ExprType::VAR) unsup("delete of this target", s->line, s->col);
+			Em base = ex(ix->base), idx = ex(ix->index);
+			if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", s->line, s->col);
+			Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
+			out += I + "ys::ddel(" + base.c + ", " + conv(idx, idx.k, ksk, s->line, s->col) + ", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
 			return;
 		}
 		case StmtType::ASSIGN: assign(static_cast<AssignStmt *>(s), out, d); return;
@@ -1565,6 +1586,30 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			auto *ix = static_cast<IndexExpr *>(tg);
 			Em base = ex(ix->base);
 			if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("slice assignment", a->line, a->col);
+			if (base.k == K::D) { // key first, then the old value (compound), then the right-hand side, then the store: probed in docs/strict-mode-log-s7.md
+				if (ix->base->type != ExprType::VAR) unsup("store into a dict that is not a variable", a->line, a->col);
+				TypeP kt = base.ty->args[0], vt = base.ty->args[1];
+				K kk = kindOf(kt), vk = kindOf(vt);
+				Em idx = ex(ix->index);
+				if (idx.k != kk || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", a->line, a->col);
+				Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
+				Sink vsk{kk == K::S ? "ys::S_DVALS" : "ys::S_DVALI", "", a->line, a->col};
+				std::string key = tmp(), val = tmp();
+				out += I + "{\n" + I + "    " + cppT(kt) + " " + key + " = " + conv(idx, kk, ksk, ix->line, ix->col) + ";\n";
+				if (a->op == TokenType::ASSIGN) {
+					out += I + "    " + cppT(vt) + " " + val + " = " + convE(a->value, vk, vsk, vt) + ";\n";
+				} else {
+					bool userCall = false;
+					visit(a->value, [&](Expr *x) { if ((x->type == ExprType::CALL || x->type == ExprType::METHOD_CALL) && (!x->res || (x->res->kind != Resolved::Builtin && x->res->kind != Resolved::BuiltinMethod))) userCall = true; });
+					if (userCall) unsup("compound store into a dict element with a user call on the right", a->line, a->col);
+					out += I + "    " + cppT(vt) + " " + val + "_c = ys::dat(" + base.c + ", " + key + ", " + std::to_string(a->line) + ", " + std::to_string(a->col) + ");\n";
+					Em cur2{val + "_c", vk, false, vt};
+					Em res = compound(a, cur2);
+					out += I + "    " + cppT(vt) + " " + val + " = " + conv(res, vk, vsk, a->line, a->col, vt) + ";\n";
+				}
+				out += I + "    " + base.c + "[std::move(" + key + ")] = std::move(" + val + ");\n" + I + "}\n";
+				return;
+			}
 			if (base.k == K::LO) {
 				if (a->op != TokenType::ASSIGN) unsup("compound assignment on an object element", a->line, a->col);
 				Em idx = ex(ix->index);
@@ -1767,6 +1812,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::LF: return "ys::fmt_lf(" + v.c + ")";
 			case K::LB: return "ys::fmt_lb(" + v.c + ")";
 			case K::G: return "ys::fmt_g(" + v.c + ")";
+			case K::D: return "ys::fmt_d(" + v.c + ")";
 			case K::O: return "ys::fmt_o(" + v.c + ")";
 			case K::LO: return "ys::fmt_lo(" + v.c + ")";
 			case K::NL: return "std::string(\"None\")";
@@ -1904,6 +1950,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (v.k == K::O || v.k == K::LO) v.c = "ys::dp(" + v.c + ")";
 			else if (v.k == K::G) v.c = "ys::deep(" + v.c + ")"; // `$` copies the elements too
 			else if (isList(v.k) || v.k == K::S) v.c = std::string(cppOf(v.k)) + "(" + v.c + ")";
+			else if (v.k == K::D) v.c = cppT(v.ty) + "(" + v.c + ")";
 			return v;
 	}
 	case ExprType::TERNARY: {
@@ -1933,6 +1980,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		} else {
 			if (a.k != k || b.k != k) unsup("conditional with mixed types", e->line, e->col);
 			if (k == K::G) unsup("conditional that yields a list of lists or strings", e->line, e->col);
+			if (k == K::D) unsup("conditional that yields a dict", e->line, e->col);
 			r.c = "(" + condOf(t->condition) + " ? " + std::string(cppOf(k)) + "(" + a.c + ") : " + std::string(cppOf(k)) + "(" + b.c + "))";
 		}
 		return r;
@@ -1983,6 +2031,19 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			s += ek == K::B ? "(ys::B8)(" + v + ")" : v;
 		}
 		return Em{s + "}", k};
+	}
+	case ExprType::DICT: {
+		auto *dl = static_cast<DictExpr *>(e);
+		if (kindOf(e->sty) != K::D) unsup("dict literal of type " + e->sty->str(), e->line, e->col);
+		K kk = kindOf(e->sty->args[0]), vk = kindOf(e->sty->args[1]);
+		Sink sk{"ys::S_TYPED", "", e->line, e->col};
+		std::string r = tmp(), s = "({ " + cppT(e->sty) + " " + r + ";";
+		for (auto &kv : dl->items) {
+			Em k = ex(kv.first), v = ex(kv.second);
+			if ((k.big && !safeInt(kv.first)) || (v.big && !safeInt(kv.second))) unsup("dict literal with an int expression that can overflow (the VM words the error as a dict type mismatch)", e->line, e->col);
+			s += " { " + cppT(e->sty->args[0]) + " _k = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " _v = " + conv(v, vk, sk, kv.second->line, kv.second->col) + "; " + r + "[std::move(_k)] = std::move(_v); }"; // key before value, as the VM
+		}
+		return Em{s + " " + r + "; })", K::D, false, e->sty};
 	}
 	case ExprType::GET: {
 		auto *g = static_cast<GetExpr *>(e);
@@ -2094,6 +2155,13 @@ Em Emitter::indexExpr(IndexExpr *ix) {
 	}
 	Em base = ex(ix->base);
 	Em idx = ex(ix->index);
+	if (base.k == K::D) {
+		TypeP vt = base.ty->args[1];
+		if (idx.k != kindOf(base.ty->args[0]) || (idx.big && !safeInt(ix->index))) unsup("dict key of this kind", ix->line, ix->col);
+		if (effectful(ix->base) && effectful(ix->index)) unsup("dict index with effects on both sides", ix->line, ix->col);
+		Sink ksk{"ys::S_TYPED", "", ix->line, ix->col};
+		return Em{"ys::dat(" + base.c + ", " + conv(idx, idx.k, ksk, ix->line, ix->col) + ", " + where + ")", kindOf(vt), false, vt};
+	}
 	if (idx.k == K::B) unsup("bool index", ix->line, ix->col);
 	if (idx.k != K::I) unsup("index of this type", ix->line, ix->col);
 	std::string iv = idx.c;
@@ -2222,6 +2290,7 @@ Em Emitter::binExpr(BinExpr *b) {
 Em Emitter::binary(TokenType op, Em L, Em R, bool lEff, bool rEff, Expr *rexpr, Expr *lexpr, int line, int col, TypeP lt, TypeP rt) {
 	std::string where = std::to_string(line) + ", " + std::to_string(col);
 	if (L.k == K::ER || R.k == K::ER) unsup("operator on a caught error value", line, col);
+	if ((L.k == K::D || R.k == K::D) && op != TokenType::IS_IN && op != TokenType::IS_NOT_IN) unsup("operator on a dict", line, col);
 	// an operand with a call (a method can change a variable in place) against an operand that reads variables or has effects
 	auto hasCallIn = [&](Expr *x) { bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::CALL || y->type == ExprType::METHOD_CALL) r = true; }); return r; };
 	auto readsVars = [&](Expr *x) { if (!x) return true; bool r = false; visit(x, [&](Expr *y) { if (y->type == ExprType::VAR) r = true; }); return r; };
@@ -2417,7 +2486,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 	case TokenType::IS_IN: case TokenType::IS_NOT_IN: {
 		bool neg = op == TokenType::IS_NOT_IN;
 		std::string fn;
-		if (R.k == K::S && L.k == K::S) fn = "ys::str_has";
+		if (R.k == K::D) {
+			if (L.big || L.k != kindOf(R.ty->args[0])) unsup("`is in` a dict with this key", line, col);
+			fn = "ys::dhas_key";
+		} else if (R.k == K::S && L.k == K::S) fn = "ys::str_has";
 		else if (R.k == K::LI && L.k == K::I && !L.big) fn = "ys::list_has<long long>";
 		else if (R.k == K::LI && L.k == K::I) fn = "ys::list_has_big";
 		else if (R.k == K::LF && L.k == K::F) fn = "ys::list_has<double>";
@@ -2458,6 +2530,29 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
+	if (f->collections.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D) { // a loop runs over a snapshot of the pairs (probed: docs/strict-mode-log-s7.md)
+		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
+		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		Em c = ex(f->collections[0]);
+		TypeP dt = c.ty;
+		std::string snap = tmp(), kv = tmp();
+		out += I + "{\n" + I + "    auto " + snap + " = ys::dsnap(" + c.c + ");\n";
+		out += I + "    for (auto &" + kv + " : " + snap + ") {\n";
+		push();
+		for (size_t i = 0; i < f->loopVars.size(); i++) {
+			TypeP want = dt->args[f->loopVars.size() == 1 ? 0 : i];
+			if (f->varStys[i] != want && cppT(f->varStys[i]) != cppT(want)) unsup("dict loop variable type", f->line, f->col);
+			VarInfo &vi = declare(f->loopVars[i], kindOf(want), false, f->line, f->col, want);
+			if (vi.boxed) unsup("dict loop variable that is put in a list", f->line, f->col);
+			out += I + "        " + cppT(want) + " " + vi.cpp + " = " + kv + (f->loopVars.size() == 1 || i == 0 ? ".first" : ".second") + ";\n";
+		}
+		loops.push_back({});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (f->loopVars.size() != 1 || f->collections.size() != 1) unsup("for over several collections", f->line, f->col);
 	if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 	Expr *col = f->collections[0];
@@ -2786,7 +2881,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		}
 		if (n == "length" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
-			if (v.k == K::S || isList(v.k) || v.k == K::G || v.k == K::LO) return Em{"((long long)(" + v.c + ").size())", K::I};
+			if (v.k == K::S || isList(v.k) || v.k == K::G || v.k == K::LO || v.k == K::D) return Em{"((long long)(" + v.c + ").size())", K::I};
 			unsup("length of this type", c->line, c->col);
 		}
 		if ((n == "int" || n == "float" || n == "bool" || n == "string") && c->args.size() == 1) {
@@ -2916,6 +3011,38 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		if (lv && mn == "pop" && m->args.empty()) return Em{"ys::list_pop(" + recv.c + ", " + where + ")", K::O, false, et};
 		if (mn == "copy" && m->args.empty()) return Em{cppT(recv.ty) + "(" + recv.c + ")", K::LO, false, recv.ty};
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
+	}
+	if (recv.k == K::D) {
+		const std::string &mn = m->method;
+		TypeP kt = recv.ty->args[0], vt = recv.ty->args[1];
+		K kk = kindOf(kt), vk = kindOf(vt);
+		Sink sk{"ys::S_PARAM", "", m->line, m->col};
+		if (mn == "keys" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI)) unsup("dict keys() of this type", m->line, m->col);
+			return Em{"ys::dkeys<" + cppT(m->sty) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "values" && m->args.empty()) {
+			K rk = kindOf(m->sty);
+			if (!(rk == K::G || rk == K::LI || rk == K::LF || rk == K::LB)) unsup("dict values() of this type", m->line, m->col);
+			return Em{"ys::dvalues<" + (rk == K::LB ? std::string("std::vector<ys::B8>") : cppT(m->sty)) + ">(" + recv.c + ")", rk, false, m->sty};
+		}
+		if (mn == "clear" && m->args.empty() && isPlace(m->object) && m == discardExpr) return Em{"(" + recv.c + ".clear(), 0)", K::N};
+		if (mn == "get" && (m->args.size() == 1 || m->args.size() == 2)) {
+			Em k = ex(m->args[0]);
+			if (k.k != kk || k.big) unsup("dict get() with this key", m->line, m->col);
+			if (m->args.size() == 2) {
+				if (kindOf(m->sty) != vk) unsup("dict get() with a default of another type", m->line, m->col);
+				Em dv = ex(m->args[1]);
+				if (dv.big && !safeInt(m->args[1])) unsup("dict get() with a default that can overflow", m->line, m->col);
+				std::string r = tmp(), tk = tmp(), td = tmp();
+				return Em{"({ auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; " + cppT(vt) + " " + td + " = " + conv(dv, vk, sk, m->line, m->col) + "; ys::dget(" + r + ", " + tk + ", " + td + "); })", vk, false, vt};
+			}
+			if (kindOf(m->sty) != K::P) unsup("dict get() result type", m->line, m->col);
+			std::string r = tmp(), tk = tmp();
+			return Em{"({ auto &&" + r + " = " + recv.c + "; " + cppT(kt) + " " + tk + " = " + k.c + "; ys::dget(" + r + ", " + tk + "); })", K::P, false, m->sty};
+		}
+		unsup("dict method " + mn, m->line, m->col);
 	}
 	if (!(recv.k == K::S || isList(recv.k) || recv.k == K::G)) unsup("method on this type", m->line, m->col);
 	if (m->object->type == ExprType::GET && recv.k == K::S) unsup("string method on a field (the VM does not change a field string in place consistently)", m->line, m->col);

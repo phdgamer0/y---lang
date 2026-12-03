@@ -71,6 +71,9 @@ long long err_code(const char *type) {
 [[noreturn]] void raise_recursion() {
 	raise("RecursionError", "Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.");
 }
+[[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
+	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
+}
 [[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
@@ -92,6 +95,8 @@ long long err_code(const char *type) {
 	case S_ORETURN: raise("TypeError", "Type mismatch for the return value of '" + n + "': expected int()|None(), got bigint()", line, col);
 	case S_OFIELD: raise("TypeError", "Type mismatch for field '" + n + "': expected int()|None(), got bigint()", line, col);
 	case S_ELEM: raise("TypeError", "Cannot put bigint() into list()[int()]", line, col);
+	case S_DVALS: raise("TypeError", "Cannot put bigint() into dict()[string(), int()] as a value", line, col);
+	case S_DVALI: raise("TypeError", "Cannot put bigint() into dict()[int(), int()] as a value", line, col);
 	case S_INDEX: raise("IndexError", "List index out of range", line, col);
 	default: raise("ValueError", "range bound is too large (limit 2**53)", line, col);
 	}
