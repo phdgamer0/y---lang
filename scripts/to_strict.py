@@ -1,70 +1,671 @@
 #!/usr/bin/env python3
-"""Mechanical start of a move to `#mode=strict`: adds the pragma and rewrites `let x = v` to `let x := v`.
-It invents no types: parameters and return types stay as they are. With --check it only reports how many
-programs of the folders pass the S1 checks after the rewrite and which errors are the commonest.
+"""Move a dynamic y-- program to `#mode=strict` with the types read from a traced run.
 
-usage: scripts/to_strict.py [--ymm build/release/ymm] --check DIR_OR_FILE...      (report)
-       scripts/to_strict.py FILE.ymm [-o OUT.ymm]                                 (convert one file)
+The VM is the oracle: a copy of the program is instrumented (every parameter, every `return`, every `let x = ...`, every
+`let self.f = ...`, every `append` / `add` / `d[k] = v` reports the type of the value it saw), run on the VM, and the observed types
+are written into the program: `-> T` on functions, `: T` on parameters, `let x: T = ...`, `let self.f: T = ...`.
+A place that held several types gets a union when the checker allows one (`T | None`, a common base class), else it is left
+untyped (the checker then reports it). Nothing is invented: a function that was never called keeps what it had, except `-> None`
+when no `return value` is in it.
+
+usage: scripts/to_strict.py FILE.ymm [-o OUT.ymm]              convert one file (runs the VM on a traced copy)
+       scripts/to_strict.py --check DIR_OR_FILE...             convert every file, report: checker, same output on the VM, histogram
+Both need a ymm binary (--ymm, default build/release/ymm). A program that needs input gets an empty stdin.
 """
 import argparse, collections, os, re, subprocess, sys, tempfile
 
-LET = re.compile(r"^(\s*let\s+(?:const\s+)?[A-Za-z_][\w.]*)\s*=(?![=>])", re.M)
+HERE = os.path.dirname(os.path.abspath(__file__))
+TRACE_MARK = "\x01T|"
 
-def convert(text):
-    text = LET.sub(r"\1 :=", text)
+# ---------------------------------------------------------------- lexical helpers
+def mask(t):
+    """Same length as t: contents of strings and comments are blanks (newlines kept)."""
+    out = list(t)
+    i, n = 0, len(t)
+    while i < n:
+        c = t[i]
+        if c in "\"'":
+            j = i + 1
+            while j < n and t[j] != c and t[j] != "\n":
+                if t[j] == "\\":
+                    j += 1
+                j += 1
+            for k in range(i + 1, min(j, n)):
+                out[k] = " "
+            i = j + 1
+        elif c == "`":
+            j = t.find("`", i + 1)
+            j = n - 1 if j < 0 else j
+            for k in range(i, j + 1):
+                if t[k] != "\n":
+                    out[k] = " "
+            i = j + 1
+        elif c == "~" and (i + 1 >= n or t[i + 1] in " \t\n~") and (i == 0 or t[i - 1] in " \t\n"):
+            j = t.find("\n", i)
+            j = n if j < 0 else j
+            for k in range(i, j):
+                out[k] = " "
+            i = j
+        else:
+            i += 1
+    return "".join(out)
+
+def match(m, i, o, c):
+    """index of the bracket closing the one at m[i]"""
+    d = 0
+    for j in range(i, len(m)):
+        if m[j] == o:
+            d += 1
+        elif m[j] == c:
+            d -= 1
+            if d == 0:
+                return j
+    return -1
+
+def expr_end(m, i):
+    """end of the expression starting at i: stops at a newline or an unbalanced closer at depth 0"""
+    d = 0
+    for j in range(i, len(m)):
+        c = m[j]
+        if c in "([{":
+            d += 1
+        elif c in ")]}":
+            if d == 0:
+                return j
+            d -= 1
+        elif c == "\n" and d == 0:
+            return j
+        elif c == ";" and d == 0:
+            return j
+    return len(m)
+
+def split_top(m, s, e, sep=","):
+    parts, d, last = [], 0, s
+    for j in range(s, e):
+        c = m[j]
+        if c in "([{":
+            d += 1
+        elif c in ")]}":
+            d -= 1
+        elif c == sep and d == 0:
+            parts.append((last, j))
+            last = j + 1
+    parts.append((last, e))
+    return parts
+
+FUNC = re.compile(r"\bdefine\s+((?:(?:private|public|protected|static|const|cached|override|final)\s+)*)function\s+(\w+)\s*\(")
+LAMBDA = re.compile(r"\bdefine\s+lambda\s+function\s*\(")
+CLASS = re.compile(r"\bdefine\s+class\s+(\w+)\s*:\s*(?:inherits\s+([\w.,\s]+?)\s*:\s*)?\{")
+LET = re.compile(r"\blet\s+((?:(?:const|private|public|protected|static)\s+)*)([A-Za-z_][\w.]*(?:\s*,\s*[A-Za-z_][\w.]*)*)\s*=(?![=>])")
+PARAM = re.compile(r"^(\*{0,2}|@|\$)\s*(const\s+)?(\w+)\s*(:\s*(.+?))?\s*(=\s*(.+))?$", re.S)
+
+class Func:
+    pass
+
+def parse(t, m):
+    classes = []
+    for c in CLASS.finditer(m):
+        o = c.end() - 1
+        classes.append((c.group(1), c.group(2), o, match(m, o, "{", "}")))
+    funcs = []
+    for mo in FUNC.finditer(m):
+        f = Func()
+        f.name = mo.group(2)
+        f.lambda_ = False
+        po = mo.end() - 1
+        pc = match(m, po, "(", ")")
+        f.po, f.pc = po, pc
+        bo = m.find("{", pc)
+        f.bo = bo
+        f.bc = match(m, bo, "{", "}")
+        tail = m[pc + 1:bo]
+        mt = re.match(r"^\s*(->\s*(.*?))?\s*:\s*$", tail, re.S)
+        f.tail = (pc + 1, bo)
+        f.ret = mt.group(2) if mt and mt.group(1) else None
+        f.hasret = bool(mt and mt.group(1))
+        f.start = mo.start()
+        f.cls = None
+        for c in classes:
+            if c[2] < f.start < c[3]:
+                f.cls = c[0]
+        f.params = []
+        for (s, e) in split_top(m, po + 1, pc):
+            if not m[s:e].strip():
+                continue
+            p = PARAM.match(t[s:e].strip())
+            if p:
+                f.params.append((s, e, p.group(1), p.group(3), p.group(5), p.group(7)))
+            else:
+                f.params.append((s, e, None, None, None, None))
+        funcs.append(f)
+    for mo in LAMBDA.finditer(m):
+        f = Func()
+        f.lambda_ = True
+        f.name = "lambda"
+        po = mo.end() - 1
+        f.po, f.pc = po, match(m, po, "(", ")")
+        f.bo = m.find("{", f.pc)
+        f.bc = match(m, f.bo, "{", "}")
+        f.start = mo.start()
+        f.cls = None
+        f.params = []
+        funcs.append(f)
+    funcs.sort(key=lambda f: f.start)
+    for i, f in enumerate(funcs):
+        f.id = i
+    return classes, funcs
+
+def inner(funcs, pos):
+    best = None
+    for f in funcs:
+        if f.bo < pos < f.bc and (best is None or f.bo > best.bo):
+            best = f
+    return best
+
+def class_at(classes, pos):
+    best = None
+    for c in classes:
+        if c[2] < pos < c[3] and (best is None or c[2] > best[2]):
+            best = c
+    return best
+
+# ---------------------------------------------------------------- instrumentation
+TRACE_FUNCS = '''
+define function __join(names): {
+   let seen = {}
+   let out = []
+   for n in names do: {
+      if n is not in seen: { seen[n] = true
+         out.append(n) }
+   }
+   if length(out) === 0: { return "?" }
+   return out.join("|")
+}
+define function __d(v): {
+   let t = typeof(v)
+   if t === "integer": {
+      if v > 9223372036854775807 or v < -9223372036854775807: { return "bigint" }
+      return "int"
+   }
+   if t === "float": { return "float" }
+   if t === "string": { return "str" }
+   if t === "boolean": { return "bool" }
+   if t === "None": { return "None" }
+   if t === "list" or t === "set": {
+      let parts = []
+      let i = 0
+      for e in v do: {
+         if i < 8: { parts.append(__d(e)) }
+         i = i + 1
+      }
+      return t + "[" + __join(parts) + "]"
+   }
+   if t === "tuple": {
+      let parts = []
+      for e in v do: { parts.append(__d(e)) }
+      return "tuple[" + parts.join(",") + "]"
+   }
+   if t === "dictionary": {
+      let ks = []
+      let vs = []
+      let i = 0
+      for k, e in v do: {
+         if i < 8: { ks.append(__d(k))
+            vs.append(__d(e)) }
+         i = i + 1
+      }
+      return "dict[" + __join(ks) + "," + __join(vs) + "]"
+   }
+   if t === "instance": { return v.__class_name__ }
+   return t
+}
+define function __tr(key, v): {
+   println("\\x01T|" + key + "|" + __d(v))
+   return v
+}
+'''
+TRACE_FUNCS = TRACE_FUNCS.replace("\\x01", "\x01")
+
+class Site:
+    pass
+
+def instrument(t):
+    """returns (traced text, structure) ; structure has the sites for the rewrite"""
+    m = mask(t)
+    classes, funcs = parse(t, m)
+    edits = []          # (pos, end, text)
+    sites = []          # let / field sites
+    ret_nonempty = collections.defaultdict(int)
+    for f in funcs:
+        if f.lambda_:
+            continue
+        pre = ""
+        for (s, e, kind, name, ty, dflt) in f.params:
+            if name:
+                v = name if kind in ("", "@", "$", None) else name
+                pre += "\n__tr(\"d%d:p:%s\", %s)" % (f.id, name, v)
+        if pre:
+            edits.append((f.bo + 1, f.bo + 1, pre + "\n"))
+    for mo in re.finditer(r"\breturn\b", m):
+        f = inner(funcs, mo.start())
+        if f is None or f.lambda_:
+            continue
+        s = mo.end()
+        e = expr_end(m, s)
+        if not m[s:e].strip():
+            edits.append((mo.start(), mo.start(), "__tr(\"d%d:ret\", None)\n" % f.id))
+        else:
+            ret_nonempty[f.id] += 1
+            edits.append((s, e, " __tr(\"d%d:ret\", (%s))" % (f.id, t[s:e].strip())))
+    for mo in LET.finditer(m):
+        f = inner(funcs, mo.start())
+        name = mo.group(2)
+        s = mo.end()
+        e = expr_end(m, s)
+        if not t[s:e].strip():
+            continue
+        st = Site()
+        st.id = len(sites)
+        st.name, st.start, st.eq = name, mo.start(), (mo.end() - 1)
+        st.fid = f.id if f else None
+        st.lambda_ = bool(f and f.lambda_)
+        c = class_at(classes, mo.start())
+        st.cls = c[0] if c else None
+        st.mods = mo.group(1)
+        st.tw = (s, e)
+        sites.append(st)
+        st.multi = "," in name
+        if st.multi or (st.lambda_ and f is not None):
+            continue
+        edits.append((s, e, " __tr(\"s%d\", (%s))" % (st.id, t[s:e].strip())))
+    # appends, adds, d[k] = v  (element types of empty literals)
+    for mo in re.finditer(r"\b(self\.\w+|\w+)\.(append|add)\(", m):
+        po = mo.end() - 1
+        pc = match(m, po, "(", ")")
+        a, b = split_top(m, po + 1, pc)[0]
+        f = inner(funcs, mo.start())
+        if f is None or f.lambda_ or not t[a:b].strip():
+            continue
+        edits.append((a, b, "__tr(\"e:%d:%s\", (%s))" % (f.id, mo.group(1), t[a:b].strip())))
+    for mo in re.finditer(r"(?m)^(\s*)(self\.\w+|\w+)\[", m):
+        bo = mo.end() - 1
+        bc = match(m, bo, "[", "]")
+        if bc < 0:
+            continue
+        rest = m[bc + 1:bc + 6]
+        mm = re.match(r"\s*=(?!=)", rest)
+        f = inner(funcs, mo.start())
+        if not mm or f is None or f.lambda_:
+            continue
+        s = bc + 1 + mm.end()
+        e = expr_end(m, s)
+        if not t[s:e].strip():
+            continue
+        edits.append((s, e, " __tr(\"v:%d:%s\", (%s))" % (f.id, mo.group(2), t[s:e].strip())))
+        edits.append((bo + 1, bc, "__tr(\"k:%d:%s\", (%s))" % (f.id, mo.group(2), t[bo + 1:bc].strip())))
+    text = TRACE_FUNCS + "\n" + apply(t, edits)
+    return text, (m, classes, funcs, sites, ret_nonempty)
+
+def apply(t, edits):
+    # drop edits nested in another edit (keep the outer one is wrong for traces: keep both by processing inner first is complex)
+    edits = sorted(edits, key=lambda x: (x[0], x[1]))
+    res, last = [], 0
+    for (s, e, r) in edits:
+        if s < last:
+            continue        # overlapping: skipped (the site stays untraced)
+        res.append(t[last:s])
+        res.append(r)
+        last = e
+    res.append(t[last:])
+    return "".join(res)
+
+# ---------------------------------------------------------------- type algebra
+def split_args(s):
+    out, d, cur = [], 0, ""
+    for c in s:
+        if c == "[":
+            d += 1
+        elif c == "]":
+            d -= 1
+        if c == "," and d == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += c
+    out.append(cur)
+    return out
+
+def parse_ty(s):
+    s = s.strip()
+    if "|" in s and not s.startswith(("list[", "dict[", "set[", "tuple[")) or (("|" in s) and top_bar(s)):
+        parts = [p for p in top_split(s, "|")]
+        return ("union", [parse_ty(p) for p in parts])
+    i = s.find("[")
+    if i > 0 and s.endswith("]"):
+        return (s[:i], [parse_ty(a) for a in split_args(s[i + 1:-1])])
+    return (s, [])
+
+def top_bar(s):
+    d = 0
+    for c in s:
+        d += (c == "[") - (c == "]")
+        if c == "|" and d == 0:
+            return True
+    return False
+
+def top_split(s, sep):
+    out, d, cur = [], 0, ""
+    for c in s:
+        d += (c == "[") - (c == "]")
+        if c == sep and d == 0:
+            out.append(cur)
+            cur = ""
+        else:
+            cur += c
+    out.append(cur)
+    return out
+
+def show(t):
+    h, a = t
+    if h == "union":
+        return " | ".join(show(x) for x in a)
+    return h + ("[" + ", ".join(show(x) for x in a) + "]" if a else "")
+
+BAD = ("function", "range", "?", "instance", "dictionary", "tuple[]", "object")
+
+class Unify:
+    def __init__(self, parents):
+        self.parents = parents          # class -> parent list
+
+    def ancestors(self, c):
+        out, work = [], [c]
+        while work:
+            x = work.pop(0)
+            if x not in out:
+                out.append(x)
+                work.extend(self.parents.get(x, []))
+        return out
+
+    def two(self, a, b):
+        if a == b:
+            return a
+        if a[0] == "?":
+            return b
+        if b[0] == "?":
+            return a
+        if a[0] == b[0] and len(a[1]) == len(b[1]) and a[0] in ("list", "set", "dict", "tuple"):
+            args = []
+            for x, y in zip(a[1], b[1]):
+                u = self.two(x, y)
+                if u is None:
+                    return None
+                args.append(u)
+            return (a[0], args)
+        if a[0] in self.parents and b[0] in self.parents:      # two user classes: nearest common ancestor
+            for x in self.ancestors(a[0]):
+                if x in self.ancestors(b[0]):
+                    return (x, [])
+        return None
+
+    def many(self, tys):
+        """one type from several observations or None"""
+        none = any(x == ("None", []) for x in tys)
+        rest = [x for x in tys if x != ("None", [])]
+        cur = None
+        for x in rest:
+            if cur is None:
+                cur = x
+            else:
+                cur = self.two(cur, x)
+                if cur is None:
+                    return None
+        if cur is None:
+            return ("None", []) if none else None
+        if self.hole(cur):
+            return None
+        if none:
+            return ("union", [cur, ("None", [])])
+        return cur
+
+    def hole(self, t):
+        if t[0] in BAD:
+            return True
+        return any(self.hole(x) for x in t[1])
+
+def class_parents(t, m):
+    ps = {}
+    for c in CLASS.finditer(m):
+        ps[c.group(1)] = [x.strip() for x in c.group(2).split(",")] if c.group(2) else []
+    return ps
+
+# ---------------------------------------------------------------- run
+def run(ymm, path, timeout=60, cwd=None):
+    try:
+        r = subprocess.run([ymm, path], cwd=cwd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL, errors="replace")
+        return r.stdout, r.stderr, r.returncode
+    except subprocess.TimeoutExpired:
+        return "", "timeout", 124
+
+def norm(out):
+    return re.sub(r"^Program finished successfully.*\n?", "", out, flags=re.M)
+
+def observe(ymm, text, workdir, src_dir):
+    """run the traced copy; returns dict key -> set of type strings; and the output of the run"""
+    p = os.path.join(workdir, "trace.ymm")
+    open(p, "w", encoding="utf-8").write(text)
+    out, err, rc = run(ymm, p, cwd=src_dir if src_dir else workdir)
+    obs = collections.defaultdict(set)
+    for line in out.split("\n"):
+        if line.startswith(TRACE_MARK):
+            k, _, v = line[len(TRACE_MARK):].partition("|")
+            obs[k].add(v)
+    return obs, rc
+
+def literal_type(s):
+    s = s.strip()
+    if re.fullmatch(r"-?\d+", s):
+        return "int" if abs(int(s)) < 2**63 else "bigint"
+    if re.fullmatch(r"-?\d+\.\d*(e-?\d+)?", s):
+        return "float"
+    if s in ("true", "false"):
+        return "bool"
+    if s == "None":
+        return "None"
+    if re.fullmatch(r'f?"[^"]*"', s):
+        return "str"
+    return None
+
+def convert(ymm, t, src_dir=None):
+    """returns the strict text and a note"""
+    t = t.replace("\r\n", "\n")
+    traced, (m, classes, funcs, sites, retn) = instrument(t)
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
+        obs, rc = observe(ymm, traced, d, src_dir)
+    uni = Unify(class_parents(t, m))
+
+    def ty_of(key):
+        if key not in obs:
+            return None
+        r = uni.many([parse_ty(x) for x in obs[key]])
+        return r
+
+    def elem_fix(site_key_scope, name, ty):
+        """fill list[?] / set[?] / dict[?,?] from the append / add / d[k] = v observations"""
+        if ty is None:
+            return None
+        h, a = ty
+        if h in ("list", "set") and a == [("?", [])]:
+            e = ty_of("e:%d:%s" % (site_key_scope, name))
+            return (h, [e]) if e else None
+        if h == "dict" and a == [("?", []), ("?", [])]:
+            k, v = ty_of("k:%d:%s" % (site_key_scope, name)), ty_of("v:%d:%s" % (site_key_scope, name))
+            return ("dict", [k, v]) if k and v else None
+        return ty
+
+    edits = []
+    # lets and fields
+    for st in sites:
+        if st.lambda_:
+            continue
+        if st.multi:
+            edits.append((st.eq, st.eq + 1, ":="))
+            continue
+        ty = None
+        raw = obs.get("s%d" % st.id)
+        if raw is not None:
+            ty0 = uni.many([parse_ty(x) for x in raw]) if True else None
+            if ty0 is None and any(parse_ty(x)[0] != "?" for x in raw):
+                # a hole inside: try to fill empty collections
+                alls = [parse_ty(x) for x in raw]
+                ty0 = None
+            ty = ty0
+            if ty is None:
+                alls = [parse_ty(x) for x in raw]
+                u = None
+                for x in alls:
+                    u = x if u is None else (uni.two(u, x) if u else None)
+                if u is not None and u[0] in ("list", "set", "dict"):
+                    scope = st.fid if st.fid is not None else -1
+                    nm = st.name
+                    ty = elem_fix(scope, nm, u)
+        if ty is not None and ty != ("None", []) or (ty is not None and ty == ("None", [])):
+            if ty[0] == "None":
+                ty = None
+        if ty is not None:
+            # replace `let NAME =` with `let NAME: T =`
+            edits.append((st.eq, st.eq + 1, ": %s =" % show(ty)))
+        else:
+            # inferred declaration when the value is readable by the checker
+            edits.append((st.eq, st.eq + 1, ":="))
+    # functions
+    for f in funcs:
+        if f.lambda_:
+            continue
+        # return type
+        if not f.hasret:
+            r = ty_of("d%d:ret" % f.id)
+            has_value = retn.get(f.id, 0) > 0
+            if f.name == "__construct__":
+                rs = "object"
+            elif f.name == "__destruct__" or not has_value:
+                rs = "None"
+            elif r is not None:
+                rs = show(r)
+            else:
+                rs = None
+            if rs:
+                a, b = f.tail
+                edits.append((f.pc + 1, f.pc + 1, " -> " + rs))
+        for (s, e, kind, name, ty, dflt) in f.params:
+            if name is None or ty:
+                continue
+            r = ty_of("d%d:p:%s" % (f.id, name))
+            if r is None and dflt:
+                lt = literal_type(dflt)
+                r = parse_ty(lt) if lt else None
+            if r is None:
+                continue
+            if kind == "*":
+                inner_t = r[1][0] if r[0] == "list" and r[1] else r
+                r = inner_t
+            elif kind == "**":
+                r = r[1][1] if r[0] == "dict" and len(r[1]) == 2 else r
+            # `name` or `@name` followed by the type before any default
+            ps = t[s:e]
+            mo = re.search(r"\b%s\b" % re.escape(name), ps)
+            at = s + mo.end()
+            edits.append((at, at, ": " + show(r)))
+    text = apply(t, edits)
     lines = text.split("\n")
     at = 1 if lines and lines[0].startswith("#!") else 0
     lines.insert(at, "#mode=strict")
     return "\n".join(lines)
 
+# ---------------------------------------------------------------- driver
 def files(paths):
     for p in paths:
         if os.path.isdir(p):
-            for root, _, names in os.walk(p):
-                for n in sorted(names):
-                    if n.endswith(".ymm"):
-                        yield os.path.join(root, n)
+            for name in sorted(os.listdir(p)):
+                if name.endswith(".ymm"):
+                    yield os.path.join(p, name)
         else:
             yield p
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
-    ap.add_argument("--ymm", default=os.path.join(os.path.dirname(__file__), "..", "build", "release", "ymm"))
+    ap.add_argument("--ymm", default=os.path.join(HERE, "..", "build", "release", "ymm"))
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--keep", help="with --check: folder to keep the converted programs that pass in")
     ap.add_argument("-o")
     a = ap.parse_args()
+    ymm = os.path.abspath(a.ymm)
     if not a.check:
         src = open(a.paths[0], encoding="utf-8").read()
-        (open(a.o, "w", encoding="utf-8") if a.o else sys.stdout).write(convert(src))
+        res = convert(ymm, src, os.path.dirname(os.path.abspath(a.paths[0])))
+        (open(a.o, "w", encoding="utf-8") if a.o else sys.stdout).write(res)
         return
-    total, passed, kinds, first = 0, 0, collections.Counter(), collections.Counter()
-    with tempfile.TemporaryDirectory() as d:
+    stats = collections.Counter()
+    kinds, first = collections.Counter(), collections.Counter()
+    rows = []
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
         for f in files(a.paths):
             try:
                 src = open(f, encoding="utf-8").read()
             except UnicodeDecodeError:
                 continue
+            if re.search(r"^\s*#mode\s*=", src, re.M):
+                continue
+            stats["total"] += 1
+            sdir = os.path.dirname(os.path.abspath(f))
+            try:
+                conv = convert(ymm, src, sdir)
+            except Exception as ex:      # converter bug: counts as failed
+                stats["converter crash"] += 1
+                rows.append((f, "crash", str(ex)))
+                continue
             tmp = os.path.join(d, "t.ymm")
-            open(tmp, "w", encoding="utf-8").write(convert(src))
-            r = subprocess.run([os.path.abspath(a.ymm), "-c", "t.ymm"], cwd=d, capture_output=True, text=True, timeout=60)
-            total += 1
+            open(tmp, "w", encoding="utf-8").write(conv)
+            r = subprocess.run([ymm, "-c", "t.ymm"], cwd=d, capture_output=True, text=True, timeout=60, errors="replace")
             errs = re.findall(r"^error\[(S\d+ [\w-]+)\]", r.stderr, re.M)
-            other = r.returncode != 0 and not errs
-            if r.returncode == 0:
-                passed += 1
             for e in errs:
                 kinds[e] += 1
             if errs:
                 first[errs[0]] += 1
-            if other:
-                kinds["(other error: syntax or compile)"] += 1
-    print(f"{passed} of {total} programs pass the S1 checks after the rewrite")
-    print("errors by kind (all errors, all files):")
+            if r.returncode != 0:
+                if not errs:
+                    first["(other: syntax or compile)"] += 1
+                rows.append((f, "check", errs[0] if errs else "other"))
+                continue
+            stats["pass checker"] += 1
+            # same output on the VM, run from the source's folder (imports, files)
+            cp = os.path.join(sdir, "__conv_tmp.ymm")
+            try:
+                open(cp, "w", encoding="utf-8").write(conv)
+                o1 = run(ymm, os.path.abspath(f), cwd=sdir)
+                o2 = run(ymm, cp, cwd=sdir)
+            finally:
+                if os.path.exists(cp):
+                    os.remove(cp)
+            same = norm(o1[0]) == norm(o2[0]) and o1[2] == o2[2]
+            if same:
+                stats["same output on the VM"] += 1
+                rows.append((f, "same", ""))
+                if a.keep:
+                    os.makedirs(a.keep, exist_ok=True)
+                    open(os.path.join(a.keep, os.path.basename(f)), "w", encoding="utf-8").write(conv)
+            else:
+                rows.append((f, "differs", ""))
+    for k in ("total", "pass checker", "same output on the VM", "converter crash"):
+        print(f"{stats[k]:5d}  {k}")
+    print("checker errors by kind (all errors, all failing files):")
     for k, n in kinds.most_common():
         print(f"  {n:6d}  {k}")
     print("first error of each failing file:")
     for k, n in first.most_common():
         print(f"  {n:6d}  {k}")
+    if os.environ.get("TS_ROWS"):
+        for r in rows:
+            print(*r)
 
 main()
