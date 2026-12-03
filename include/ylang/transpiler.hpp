@@ -182,9 +182,11 @@ struct CppTranspiler {
 std::string emitNativeRaw(Expr *e, bool checked);
 	// an int expression over native leaves whose + - * may overflow into a BigInt: native steps with the boxed code as the fallback (analysis.cpp)
 	bool noOpt = false; // set while the fallback of such an expression is emitted
+	int optBudget = 0;
+	int optOpsTop(Expr *e, bool &ovf);
 	int optOps(Expr *e, bool &ovf); // operator count of an optimistic int tree (leaf 0), -1 if e is not one
 	bool optCompare(Expr *e);
-	std::string optEmit(Expr *e, std::string &steps, int &n, const std::string &slow);
+	std::string optEmit(Expr *e, std::string &steps, int &n, std::string &decls);
 	std::string optLambda(Expr *e, const char *rtype);
 	bool ckInner = false; // emitNativeRaw: this node is an operand of a + - * in a checked int store (see there)
 	std::string operand(Expr *e);

@@ -771,7 +771,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 			return emitNative(e, false);
 		if (!noOpt && !g_usesPos) { // an int expression over native leaves: native steps, the boxed code when one overflows
 			bool ovf = false;
-			if (int ops = optOps(e, ovf); ovf && ops >= 2)
+			if (int ops = optOpsTop(e, ovf); ovf && ops >= 2)
 				return optLambda(e, "Value");
 		}
 		if (bin->op == TokenType::MINUS && bin->unary) // an object answers with __negative__
