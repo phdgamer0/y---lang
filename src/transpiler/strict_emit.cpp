@@ -1072,7 +1072,11 @@ public:
 			if (!wty || !optInner(wty)) unsup("optional store without its type", line, col);
 			if (e.k == K::NL) return cppT(wty) + "()";
 			if (e.k == K::P) return e.c;
-			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), sk, line, col) + ")";
+			Sink osk = sk; // the VM words a failed store into `int | None` differently from one into `int`
+			std::string kd = sk.kind;
+			osk.kind = kd == "ys::S_TYPED" ? "ys::S_OTYPED" : kd == "ys::S_PARAM" ? "ys::S_OPARAM" : kd == "ys::S_RETURN" ? "ys::S_ORETURN" : kd == "ys::S_FIELD" ? "ys::S_OFIELD" : sk.kind;
+			if (osk.kind == "ys::S_LOCKED" || osk.kind == "ys::S_ELEM") unsup("optional store through this sink", line, col);
+			return cppT(wty) + "(" + conv(e, kindOf(optInner(wty)), osk, line, col) + ")";
 		}
 		if (want == K::I) {
 			if (e.k == K::B) return "(long long)(" + e.c + ")";

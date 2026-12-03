@@ -86,6 +86,10 @@ long long err_code(const char *type) {
 	case S_PARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int(), got bigint()", line, col);
 	case S_RETURN: raise("TypeError", "Return type mismatch in '" + n + "': expected int(), got bigint()", line, col);
 	case S_FIELD: raise("TypeError", "Cannot change type of locked field '" + n + "': it holds int(), got bigint()", line, col);
+	case S_OTYPED:
+	case S_OPARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int()|None(), got bigint()", line, col);
+	case S_ORETURN: raise("TypeError", "Type mismatch for the return value of '" + n + "': expected int()|None(), got bigint()", line, col);
+	case S_OFIELD: raise("TypeError", "Type mismatch for field '" + n + "': expected int()|None(), got bigint()", line, col);
 	case S_ELEM: raise("TypeError", "Cannot put bigint() into list()[int()]", line, col);
 	case S_INDEX: raise("IndexError", "List index out of range", line, col);
 	default: raise("ValueError", "range bound is too large (limit 2**53)", line, col);

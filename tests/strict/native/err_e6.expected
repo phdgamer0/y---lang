@@ -1,0 +1,26 @@
+warning[W0001 unused-variable]: 'other' is never read
+  --> err_e6.Y:38:27
+   |
+38 |          } catch Error as other do: {
+   |                           ^^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_other`
+38 ~          } catch Error as _other do: {
+
+warning: err_e6.Y (1 warning)
+net 77 retry after 1
+2 net
+30 ["try 1", "try 2", "try 3"]
+done 20
+["try 1", "retry caught 1", "try 2"]
+error[Retry]: retry after 1
+  --> err_e6.Y:29:35  in run()
+   |
+29 |          if self.tries < limit: { throw Retry(self.tries) }
+   |                                   ^^^^^
+   = note: Retry (code 77) inherits AppError -> Error
+   = called from:
+       main() at err_e6.Y:55:5
+
+Program crashed: error code 77, process exit status 1
+rc=1

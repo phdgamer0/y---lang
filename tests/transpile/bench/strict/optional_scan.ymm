@@ -1,0 +1,15 @@
+#mode=strict
+~ `int | None` results in a hot loop
+define function half(n: int) -> int | None: {
+   if n % 2 === 0: { return n // 2 }
+   return None
+}
+define function main() -> None: {
+   let acc := 0
+   let nones := 0
+   for i in 0..5000000 do: {
+      let h: int | None = half(i)
+      if h is None: { nones += 1 } else: { acc += h }
+   }
+   println(acc, nones)
+}

@@ -1,0 +1,14 @@
+2.5 kg | no reading | 1.0 ?
+None 2 3 3 None
+none red other blue
+10 blue true false
+None none
+6 None None
+32.0 9.0 1.0
+9
+2
+x false true
+4611686018427387904
+overflow Type mismatch for 'big': expected int()|None(), got bigint()
+Program finished successfully in X seconds with code 0
+rc=0
