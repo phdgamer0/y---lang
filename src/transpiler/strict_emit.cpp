@@ -3672,6 +3672,58 @@ void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 		out += I + "    }\n" + I + "}\n";
 		return;
 	}
+	if (f->collections.size() >= 2) {
+		// `for a, b in xs, ys`: by index; the lengths of all collections are tested at EVERY step, so a body that changes one of them changes the count
+		// of rounds (probed: docs/strict-mode-log-s13.md). Lists of scalars / strings / objects and strings; a list the body reassigns is refused.
+		if (f->loopVars.size() != f->collections.size() || f->varStys.size() != f->loopVars.size()) unsup("for over several collections with another number of variables", f->line, f->col);
+		for (size_t i = 0; i < f->isRef.size(); i++) if (f->isRef[i]) unsup("for with a reference variable", f->line, f->col);
+		if (compBodies.count(f)) unsup("comprehension over several collections", f->line, f->col);
+		std::string ii = tmp();
+		out += I + "{\n";
+		std::vector<std::string> refs, elems;
+		std::vector<K> ks;
+		std::string cond;
+		std::vector<TypeP> ets;
+		for (size_t i = 0; i < f->collections.size(); i++) {
+			Expr *col = f->collections[i];
+			Em c = ex(col);
+			bool plainVar = col->type == ExprType::VAR;
+			if (plainVar && reassigns(f->body, static_cast<VarExpr *>(col)->name)) unsup("loop over a list the body reassigns", f->line, f->col);
+			if (c.k == K::S) {
+				if (plainVar && mutatedNames(f->body).count(static_cast<VarExpr *>(col)->name)) unsup("loop over a string the body changes", f->line, f->col);
+				plainVar = false;
+			} else if (!(c.k == K::LI || c.k == K::LF || c.k == K::LB || c.k == K::LO || (c.k == K::G && !bigT(c.ty->args[0])))) unsup("for over several collections of this type", f->line, f->col);
+			std::string ref = c.c;
+			if (!plainVar) {
+				ref = tmp();
+				out += I + "    " + (c.k == K::S ? std::string("const std::string") : cppK(c.k, c.ty)) + " " + ref + " = " + c.c + ";\n";
+			}
+			refs.push_back(ref);
+			ks.push_back(c.k);
+			ets.push_back(c.k == K::G ? c.ty->args[0] : nullptr);
+			cond += (i ? " && " : "") + ii + " < " + ref + ".size()";
+		}
+		out += I + "    for (size_t " + ii + " = 0; " + cond + "; ++" + ii + ") {\n";
+		push();
+		for (size_t i = 0; i < f->loopVars.size(); i++) {
+			K vk = kindOf(f->varStys[i]);
+			const std::string ref = refs[i], at = ref + "[" + ii + "]";
+			K want = ks[i] == K::S ? K::S : ks[i] == K::LO ? K::O : ks[i] == K::G ? kindOf(ets[i]) : elemOf(ks[i]);
+			if (vk != want) unsup("list loop variable type", f->line, f->col);
+			VarInfo &vi = declare(f->loopVars[i], vk, false, f->line, f->col, ks[i] == K::G ? ets[i] : ks[i] == K::LO ? f->varStys[i] : nullptr);
+			if (vi.boxed) unsup("loop variable that is put in a list", f->line, f->col);
+			if (ks[i] == K::S) out += I + "        std::string " + vi.cpp + "(1, " + at + ");\n";
+			else if (ks[i] == K::G) out += I + "        " + cppT(ets[i]) + " " + vi.cpp + " = ys::dr(" + at + ");\n";
+			else if (ks[i] == K::LO) out += I + "        " + cppT(f->varStys[i]) + " " + vi.cpp + " = " + at + ";\n";
+			else out += I + "        " + cppOf(vk) + " " + vi.cpp + " = " + (vk == K::B ? "(bool)" : "") + at + ";\n";
+		}
+		loops.push_back({});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (f->loopVars.size() != 1 || f->collections.size() != 1) unsup("for over several collections", f->line, f->col);
 	if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
 	Expr *col = f->collections[0];
