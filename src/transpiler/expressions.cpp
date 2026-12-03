@@ -806,6 +806,26 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		}
 		string left = operand(bin->left);
 		string right = operand(bin->right);
+		{ // a typed string operand is a std::string: the helpers take Values
+			auto strNative = [&](Expr *x) {
+				if (!x)
+					return false;
+				if (exprType(x, false) == "std::string")
+					return true;
+				if (x->type == ExprType::VAR) {
+					if (auto *nv = lookupNativeVar(static_cast<VarExpr *>(x)->name))
+						return baseCppType(nv->cppType) == "std::string";
+				} else if (x->type == ExprType::CALL) {
+					auto it = findUserFn(static_cast<CallExpr *>(x)->name);
+					return it != userFunctions.end() && !it->second.returnsRef && it->second.returnTypeStr == "std::string";
+				}
+				return false;
+			};
+			if (strNative(bin->left))
+				left = "__y_val(" + left + ")";
+			if (strNative(bin->right))
+				right = "__y_val(" + right + ")";
+		}
 		switch (bin->op) {
 		case TokenType::PLUS:
 			return "__y_add(" + left + ", " + right + ")";
