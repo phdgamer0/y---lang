@@ -1,14 +1,31 @@
 #!/usr/bin/env bash
-# Run benchmark programs on one CPU core that nothing else may use, at real-time priority, and print
+# Run benchmark programs on one CPU core that nothing else may use, at real-time priority, and write
 # instructions, cycles and best wall time for each configuration. Needs root (cgroup limits, chrt, cpufreq).
 #
-# usage: sudo scripts/bench_isolated.sh <ymm binary> <base ymm binary or -> <program.ymm>...
-#   configurations run for each program: base binary (if given), then the binary with no variables,
-#   with YMM_NOCYCLE=1, and with YMM_NOCYCLE=1 YMM_NOGC=1
-# output: a markdown table on stdout; redirect it to a file.
+# usage, from any folder:
+#   sudo /path/to/scripts/bench_isolated.sh                      everything found by itself (see below)
+#   sudo /path/to/scripts/bench_isolated.sh <ymm> <base ymm or -> <program.ymm>...
+# With no arguments: the prototype is the worktree on branch proto/no-cycles (else this repository), its
+# build/release/ymm is measured against this repository's build/release/ymm on its tests/nocycle_bench/*.ymm,
+# and the table goes to ~/nocycle_isolated.md of the calling user (errors to ~/nocycle_isolated.err).
+# configurations for each program: base binary (if given), then the binary with no variables,
+# with YMM_NOCYCLE=1, and with YMM_NOCYCLE=1 YMM_NOGC=1. RUNS=n sets the runs per configuration (5).
 set -u
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
-[ $# -ge 3 ] || { sed -n 2,8p "$0" >&2; exit 1; }
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+if [ $# -eq 0 ]; then
+	proto=$repo
+	for h in "$repo"/.git/worktrees/*/HEAD; do # no git call: root does not own the repository
+		[ -f "$h" ] && grep -q 'refs/heads/proto/no-cycles$' "$h" && proto=$(dirname "$(cat "$(dirname "$h")/gitdir")")
+	done
+	home=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
+	set -- "$proto/build/release/ymm" "$repo/build/release/ymm" "$proto"/tests/nocycle_bench/*.ymm
+	[ -x "$1" ] || { echo "no prototype binary at $1" >&2; exit 1; }
+	[ -f "$3" ] || { echo "no benchmark programs in $proto/tests/nocycle_bench" >&2; exit 1; }
+	exec > "$home/nocycle_isolated.md" 2> "$home/nocycle_isolated.err"
+	[ -n "${SUDO_USER:-}" ] && chown "$SUDO_USER" "$home/nocycle_isolated.md" "$home/nocycle_isolated.err"
+fi
+[ $# -ge 3 ] || { sed -n 2,12p "$0" >&2; exit 1; }
 ymm=$(realpath "$1"); base=$2; shift 2
 [ "$base" = - ] || base=$(realpath "$base")
 core=$(( $(nproc) - 1 ))
