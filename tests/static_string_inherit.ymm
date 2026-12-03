@@ -1,0 +1,16 @@
+~ `+=` on a static string read through a subclass or an instance must not change the parent's string
+define class K0: { #public: let obj.t = "b" #protected: #private: }
+define class K1: inherits K0: { #public: #protected: #private: }
+define class K2: inherits K0: { #public: #protected: #private: }
+define function main(): {
+  let k = K2()
+  K0.t += "!"
+  K1.t += "?"
+  K1.t += "?"
+  k.t += "#"
+  K0.t += "!"
+  println(K0.t)
+  println(K1.t)
+  println(K2.t)
+  println(k.t)
+}

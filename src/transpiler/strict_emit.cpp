@@ -1376,7 +1376,7 @@ public:
 					bool top = own || first;
 					fwd += "inline bool slit_" + cn + "() { return " + (top ? slot + ".lit" : slot + ".has ? " + slot + ".lit : slit_" + pn + "()") + "; }\n";
 					fwd += "inline void sinp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; } else sinp_" + pn + "(x);") + " }\n";
-					fwd += "inline void sapp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; return; } if (slit_" + pn + "()) " + slot + ".v = sget_" + pn + "() + x; else { sinp_" + pn + "(x); " + slot + ".v = sget_" + pn + "(); } " + slot + ".has = true; " + slot + ".lit = false;") + " }\n";
+					fwd += "inline void sapp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; return; } " + slot + ".v = sget_" + pn + "() + x; " + slot + ".has = true; " + slot + ".lit = false;") + " }\n";
 					st += std::string("    ") + (first ? "virtual " : "") + "void ys_sapp_" + n + "(const std::string &x)" + (first ? "" : " override") + ";\n";
 					d += "void " + C + "::ys_sapp_" + n + "(const std::string &x) { sapp_" + cn + "(x); }\n";
 				}
