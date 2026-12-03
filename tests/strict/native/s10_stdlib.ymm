@@ -1,0 +1,21 @@
+#mode=strict
+~ library imports through the VM's library bridge: the call is made as the VM makes it
+import Math
+import * from Random
+import Hypot, Gcd, Lcm from Math
+import Time
+import Os
+
+define function main() -> None: {
+   println(Hypot(3, 4), Gcd(12, 18), Lcm(4, 6), Math.Factorial(6), Math.Comb(5, 2), Math.Clamp(15, 0, 10))
+   println(RandChoice(["only"]), RandChoice([7]), length(Sample([1, 2, 3, 4], 3)), length(Sample(["a", "b"], 2)))
+   for i in 0..5 do: {
+      let f: float = RandFloat()
+      if f < 0.0 or f >= 1.0: { println("bad", f) }
+   }
+   let t0: float = Time.Now()
+   println(Time.Now() >= t0, Time.Clock() >= 0.0, length(Os.Cwd()) > 0, Os.IsDir("."), Os.IsFile("."))
+   println(Math.Mean([1, 2, 3, 4]), Math.StdDev([2, 4, 4, 4, 5, 5, 7, 9]), Math.ConvertToBase("ff", 16, 2))
+   try: { println(Math.Factorial(-1)) } catch Error as e do: { println("E", e.message) }
+   try: { println(Sample([1, 2], 5)) } catch Error as e do: { println("E", e.message) }
+}

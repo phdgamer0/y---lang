@@ -1213,7 +1213,7 @@ public:
 		case StmtType::FUNC: case StmtType::CLASS: return;
 		case StmtType::IMPORT: {
 			auto *im = static_cast<ImportStmt *>(s);
-			static const std::set<std::string> ok = {"Math"};
+			static const std::set<std::string> ok = {"Math", "Random", "Time", "Os"};
 			if (modId.count(im->libName)) { top += "    " + fileImport(im, false) + "\n"; return; }
 			if (!ok.count(im->libName)) unsup("import of " + im->libName, s->line, s->col);
 			return;
@@ -3966,6 +3966,13 @@ Em Emitter::callExpr(CallExpr *c) {
 		std::string list;
 		for (size_t i = 0; i < c->args.size(); i++) list += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
 		return fromV("ys::call_func(" + quote(n) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
+	}
+	case Resolved::ModuleFunction: { // `import Hypot, Gcd from Math` / `import * from Random`: the plain name calls the library function, as `Math.Hypot(...)` does
+		for (auto *a : c->args)
+			if (named(a)) unsup("named argument to a library function", c->line, c->col);
+		std::string list;
+		for (size_t i = 0; i < c->args.size(); i++) list += (i ? ", " : "") + vOf(ex(c->args[i]), c->line, c->col);
+		return fromV("ys::call_mod(" + quote(c->res->owner) + ", " + quote(c->res->name) + ", {" + list + "}, " + where + ")", c->sty, c->line, c->col);
 	}
 	default: unsup("call kind", c->line, c->col);
 	}
