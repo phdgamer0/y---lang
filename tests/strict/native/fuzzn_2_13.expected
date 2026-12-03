@@ -1,0 +1,54 @@
+warning[W0001 unused-variable]: 'e1' is never read
+  --> fuzzn_2_13.Y:27:69
+   |
+27 |    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e1`
+27 ~    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as _e1 do: { println("E") } }
+
+warning[W0029 duplicate-key]: key "apple" appears twice in this literal
+  --> fuzzn_2_13.Y:29:54
+   |
+29 |    let dd2: dict[str, int] = {"fig": 7, "apple": 76, "apple": 48, "zed": 57, "a": 86, "a": 49}
+   |                                                      ^^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_2_13.Y:29:87
+   |
+29 |    let dd2: dict[str, int] = {"fig": 7, "apple": 76, "apple": 48, "zed": 57, "a": 86, "a": 49}
+   |                                                                                       ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_2_13.Y (3 warnings)
+true
+false
+false
+9223372036854775800
+true
+-1.3176245766935393e+18
+0
+-64563604257983430649
+-9223372036854775807 false 85070591730234615847396907784232501249 9.223372036854776e+18 -7 9223372036854775807|    -7
+[3.0, -9223372036854775807, 1000, 3.0, -1.5] 6 3.0 -0.5 -0.5 true
+-1.844674407370955e+19 [6.0, -1.8446744073709552e+19, 2000, 6.0, -3.0]
+[("fig", 7), ("apple", 48), ("zed", 57), ("a", 49)] 4 ("fig", 7)
+fig 7
+apple 48
+zed 57
+a 49
+[("a", 49), ("apple", 48), ("fig", 7), ("zed", 57)] [("a", 49), ("zed", 57), ("apple", 48), ("fig", 7)]
+2 8 2 5 49 6
+<function> <function> <function addk> function
+false
+false
+false
+-3.0 false 9.0 0.5 2.5 3.0|   2.5
+true
+false
+true
+1.0
+-2 false 4 0 2 2|     2
+Program finished successfully in X seconds with code 0
+rc=0

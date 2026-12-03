@@ -5,7 +5,9 @@
 // It includes NO VM header: plain C++ types, inline fast paths, and declarations of out-of-line slow paths that
 // libylang_core.so implements (src/strict_rt.cpp). Generated code includes only this file.
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -300,6 +302,7 @@ std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
 template <class T> inline std::shared_ptr<T> mkc(T v) { return std::make_shared<T>(std::move(v)); }
 template <class T> inline T &dr(const std::shared_ptr<T> &p) { return *p; }
 template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a pointer that is a temporary: read the value now
+template <class T> inline T cp(const std::shared_ptr<T> &p) { return *p; } // an immutable element, by value
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
 template <class T> inline T deep(const T &x) { return x; }
@@ -359,6 +362,12 @@ public:
 	static V of(const std::vector<double> &x) { return lf(x); }
 	static V of(const std::vector<B8> &x) { return lb(x); }
 	static V newlist();
+	static V native(std::function<V(const std::vector<V> &)> f); // a callable the VM's methods (map, sort_by...) can call
+	static bool is_float(const V &v);
+	static bool is_none(const V &v);
+	static V tup(const std::vector<V> &e); // a tuple value
+	static size_t tlen(const V &t);
+	static V tat(const V &t, size_t i);
 	static void push(V &list, const V &e);
 	static size_t len(const V &list);
 	static V at(const V &list, size_t i);
@@ -383,9 +392,44 @@ void read_back(const V &v, std::vector<i64> &dst);
 void read_back(const V &v, std::vector<double> &dst);
 void read_back(const V &v, std::vector<B8> &dst);
 // lists of cells (strings and lists as elements) cross the boundary element by element
+// ---------------------------------------------------------------------------------------------------- `int | float` (docs/strict-mode-log-s8.md)
+// A number that is an int (possibly a BigInt, held as an I) or a float; every operator picks the VM's rule for the pair of kinds that meet.
+struct Num {
+	bool isF = false;
+	I i{0, nullptr};
+	double f = 0;
+	Num() {}
+	Num(long long v) : i{v, nullptr} {}
+	Num(double d) : isF(true), f(d) {}
+	Num(I x) : i(x) {} // takes the box
+	Num(const Num &o) : isF(o.isF), i(clone(o.i)), f(o.f) {}
+	Num(Num &&o) noexcept : isF(o.isF), i(o.i), f(o.f) { o.i = I{0, nullptr}; }
+	Num &operator=(const Num &o) { if (this != &o) { Num t(o); std::swap(isF, t.isF); std::swap(i, t.i); std::swap(f, t.f); } return *this; }
+	Num &operator=(Num &&o) noexcept { if (this != &o) { if (i.b) big_free(i.b); isF = o.isF; i = o.i; f = o.f; o.i = I{0, nullptr}; } return *this; }
+	~Num() { if (i.b) big_free(i.b); }
+};
+Num nbin(int op, const Num &a, const Num &b, int line, int col); // the VM's operator for these two kinds
+bool ncmp(int op /*0 < 1 <= 2 > 3 >=*/, const Num &a, const Num &b);
+bool nstrict(const Num &a, const Num &b); // `===`: the same kind and the same value
+inline bool operator==(const Num &a, const Num &b) { return nstrict(a, b); }
+bool ntruthy(const Num &a);
+Num nneg(const Num &a);
+std::string fmt_num(const Num &a);
+inline Num num_store(const Num &a) { if (a.isF || !a.i.b) return a; return Num(slow_tof(clone(a.i))); }
+inline Num num_store(I a) { if (!a.b) return Num(a); return Num(slow_tof(a)); }
+inline double num_f(const Num &a) { if (__builtin_expect(!a.isF, 0)) raise("TypeError", "internal: an int where a float was expected", 0, 0); return a.f; }
+inline I num_I(const Num &a) { if (__builtin_expect(a.isF, 0)) raise("TypeError", "internal: a float where an int was expected", 0, 0); return clone(a.i); }
+inline long long num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0)) raise("TypeError", "internal: not a small int", 0, 0); return a.i.v; }
 template <class T> inline V vof(const T &x) { return V::of(x); }
+template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
+inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
+template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
+inline void read_back(const V &v, Num &dst) { dst = V::is_float(v) ? Num(as_f(v)) : Num(as_I(v)); }
+inline void read_back(const V &v, i64 &dst) { dst = as_int(v, S_ELEM, "", 0, 0); }
+inline void read_back(const V &v, double &dst) { dst = as_f(v); }
+inline void read_back(const V &v, bool &dst) { dst = as_b(v); }
 template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr<S>> &dst) {
 	size_t n = V::len(v);
 	std::vector<std::shared_ptr<S>> r;
@@ -394,6 +438,22 @@ template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr
 	dst = std::move(r);
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
+template <class T> inline std::optional<T> from_opt(const V &v) { if (V::is_none(v)) return std::nullopt; return from<T>(v); } // `T | None` from the library
+// ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
+// A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the
+// name the VM prints: `<function name>` for a named function, `<function>` for a lambda.
+template <class Sig> struct Fn;
+template <class R, class... A> struct Fn<R(A...)> {
+	std::function<R(A...)> f;
+	const char *name;
+	R operator()(A... a) const { return f(std::forward<A>(a)...); }
+};
+template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
+template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
+	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
+	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));
+}
+template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }); }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
@@ -435,6 +495,13 @@ inline bool tv(double x) { return x != 0.0; }
 inline bool tv(bool x) { return x; }
 inline bool tv(const std::string &x) { return !x.empty(); }
 template <class T> inline bool opt_truthy(const std::optional<T> &o) { return o && tv(*o); }
+// a tuple literal with an int element that outgrew 64 bits, stored through a typed name or returned (the VM's wording; the boxes are freed)
+[[noreturn]] void raise_tuple_big_(const std::string &pre, const std::string &expected, const std::vector<std::string> &names, const std::vector<I> &vals, int line, int col);
+inline void raise_tuple_big(const char *pre, const char *expected, std::initializer_list<const char *> names, std::initializer_list<I> vals, int line, int col) {
+	bool bad = false;
+	for (const I &v : vals) bad = bad || v.b != nullptr;
+	if (__builtin_expect(bad, 0)) raise_tuple_big_(pre, expected, std::vector<std::string>(names.begin(), names.end()), std::vector<I>(vals), line, col);
+}
 inline std::string fmt_x(i64 v) { return fmt_i(v); }
 inline std::string fmt_x(double v) { return fmt_f(v); }
 inline std::string fmt_x(bool v) { return fmt_b(v); }
@@ -449,6 +516,7 @@ struct Memo { std::unordered_map<const Obj *, std::shared_ptr<Obj>> m; }; // one
 struct Obj : std::enable_shared_from_this<Obj> {
 	virtual ~Obj() {}
 	virtual std::string ys_str() const { return "<instance>"; }
+	virtual const char *ys_cname() const { return ""; }
 	virtual std::string ys_lstr() const { return ys_str(); } // the text inside a printed list
 	virtual std::shared_ptr<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
@@ -529,6 +597,11 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 	return r + "}";
 }
 template <class K> inline Set<K> scopy(const Set<K> &s) { Set<K> r; for (auto &e : s) r.insert(e); return r; } // `$s`: the VM's deepCopy re-inserts in iteration order
+template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
+inline std::string skey_str(i64 k) { return std::to_string(k); }
+inline std::string skey_str(const std::string &k) { return k; }
+[[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
+template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
@@ -544,6 +617,7 @@ template <class... T> inline std::string dfmt(const std::tuple<T...> &t) { // a 
 	if (sizeof...(T) == 1) r += ",";
 	return r + ")";
 }
+template <class T0, class... T> inline std::array<T0, 1 + sizeof...(T)> tarr(const std::tuple<T0, T...> &t) { return std::apply([](const auto &...e) { return std::array<T0, 1 + sizeof...(T)>{e...}; }, t); }
 template <class... T> inline long long tlen(const std::tuple<T...> &) { return (long long)sizeof...(T); }
 template <size_t I, class T> inline std::tuple_element_t<I, std::decay_t<T>> tget(T &&t) { return std::get<I>(std::forward<T>(t)); } // by value: the tuple may be a temporary
 inline std::string dkey_str(i64 k) { return std::to_string(k); }
@@ -577,5 +651,12 @@ inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<std::shared_ptr<std::string>> &v, const std::string &x) { v.push_back(std::make_shared<std::string>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
+inline void lpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
+inline void lpush(std::vector<double> &v, double x) { v.push_back(x); }
+inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }
+template <class T> inline void lpush(std::vector<std::shared_ptr<T>> &v, T x) { v.push_back(std::make_shared<T>(std::move(x))); }
+// `list.map(f)` on a list of objects: f runs on each element in order (a snapshot of the handles)
+template <class L, class E, class F> inline L list_map(const std::vector<E> &v, const F &f) { std::vector<E> snap(v); L r; r.reserve(snap.size()); for (const E &e : snap) lpush(r, f(e)); return r; }
+template <class L, class K, class V> inline L ditems(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) r.push_back(std::make_shared<typename L::value_type::element_type>(kv.first, kv.second)); return r; }
 } // namespace ys
 #endif

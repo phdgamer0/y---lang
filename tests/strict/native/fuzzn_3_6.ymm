@@ -1,0 +1,43 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 6
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let lt0: list[tuple[str, int]] = [("pear", 1099511627776), ("a", 1099511627776), ("zed", 100), ("zed", -5), ("apple", 8)]
+   lt0.append(("fig", 2))
+   println(lt0, length(lt0), lt0[0], lt0[-1], lt0[0][1])
+   for a0, b0 in lt0 do: { println(a0, b0) }
+   for e0 in lt0 do: { println(e0) }
+   println(("pear", 1099511627776) is in lt0, ("zed", 100) is not in lt0)
+   println(lt0.sorted(), lt0.reversed(), lt0.copy(), lt0 === lt0.copy(), lt0 + lt0)
+   lt0.reverse()
+   println(lt0.first(), lt0.last(), lt0[0..2])
+   let f1 := define lambda function(a: int) -> int: { return a * 9 + -7 + gk }
+   let g1: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -7 }
+   println(f1(14), g1(gk), applyf(f1, 0), applyf(g1, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f1, g1, addk, typeof(f1))
+   let nl2: list[int | float] = [-7, 0, -0.5, 0.0, 2]
+   nl2.append(numop(1, 2.5))
+   nl2.append(0)
+   println(nl2, length(nl2), nl2[0], nl2[-1], nl2.pop(), nl2 === nl2.copy())
+   let acc2: int | float = 0
+   for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+   println(acc2, nl2.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let cw3: list[str] = ["zed", "kiwi", "kiwi"]
+   let cx3: list[int] = [54, -21, 88, -37, 1]
+   println({w: length(w) for w in cw3}, {x % 5: x for x in cx3 if x !== 0}, {length(w) for w in cw3}, {x % 7 for x in cx3})
+   let cd3: dict[str, int] = {w: length(w) for w in cw3}
+   println({k: v for k, v in cd3}, {v: k for k, v in cd3}, {x: y for x in [1, 2] for y in [3, 4]})
+   let xs4: list[int] = [-55, -9, 8589934592, 23, 8589934592]
+   println(xs4.pairs(), xs4.zip(xs4.reversed()), xs4.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs4.pairs()])
+   let pr4: list[tuple[int, int]] = xs4.pairs()
+   pr4.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr4)
+   if length(xs4) > 1: { println(xs4.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+}

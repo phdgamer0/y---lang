@@ -1,0 +1,87 @@
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_10.Y:40:73
+   |
+40 |    let dd5: dict[str, int] = {"pear": 60, "fig": 67, "a": 93, "bb": 33, "pear": 89, "a": 47, "zed": 14, "bb": 14}
+   |                                                                         ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_3_10.Y:40:85
+   |
+40 |    let dd5: dict[str, int] = {"pear": 60, "fig": 67, "a": 93, "bb": 33, "pear": 89, "a": 47, "zed": 14, "bb": 14}
+   |                                                                                     ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_10.Y:40:105
+   |
+40 |    let dd5: dict[str, int] = {"pear": 60, "fig": 67, "a": 93, "bb": 33, "pear": 89, "a": 47, "zed": 14, "bb": 14}
+   |                                                                                                         ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_10.Y:44:52
+   |
+44 |    let dd6: dict[str, int] = {"bb": 25, "x y": 48, "bb": 27, "bb": 44, "pear": 62}
+   |                                                    ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_10.Y:44:62
+   |
+44 |    let dd6: dict[str, int] = {"bb": 25, "x y": 48, "bb": 27, "bb": 44, "pear": 62}
+   |                                                              ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0001 unused-variable]: 'e9' is never read
+  --> fuzzn_3_10.Y:65:69
+   |
+65 |    for x9 in nl9 do: { try: { acc9 = acc9 + x9 * 2 } catch Error as e9 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e9`
+65 ~    for x9 in nl9 do: { try: { acc9 = acc9 + x9 * 2 } catch Error as _e9 do: { println("E") } }
+
+warning: fuzzn_3_10.Y (6 warnings)
+{"fig" : 3, "zed" : 3, "pear" : 4, "x y" : 3} {2 : -78, 1 : 1} {4, 3} {6, 3, 1}
+{"x y" : 3, "pear" : 4, "zed" : 3, "fig" : 3} {4 : "pear", 3 : "x y"} {2 : 4, 1 : 4}
+-17 3 -9 3 49 3
+<function> <function> <function addk> function
+1428571428
+true
+1428571428.5714285
+-10000000000.0 false 1e+20 9999999993.0 7 10000000000.0|     7
+E Division by zero
+false
+false
+false
+E Division by zero
+1000.0
+false
+-1000 false 1000000 1000.0 0.0 1000|   0.0
+137 11 1 11 49 3
+<function> <function> <function addk> function
+[("fig", 67), ("pear", 89), ("a", 47), ("zed", 14), ("bb", 14)] 5 ("fig", 67)
+fig 67
+pear 89
+a 47
+zed 14
+bb 14
+[("a", 47), ("bb", 14), ("fig", 67), ("pear", 89), ("zed", 14)] [("bb", 14), ("zed", 14), ("a", 47), ("pear", 89), ("fig", 67)]
+[("x y", 48), ("bb", 44), ("pear", 62)] 3 ("x y", 48)
+x y 48
+bb 44
+pear 62
+[("bb", 44), ("pear", 62), ("x y", 48)] [("pear", 62), ("bb", 44), ("x y", 48)]
+false
+true
+true
+false
+-2
+-2 false 4 3 -1 2|    -1
+-42 -6 -6 -6 49 3
+<function> <function> <function addk> function
+[3, 9223372036854775807, -1.5] 4 3 -9223372036854775807 -9223372036854775807 true
+1.8446744073709552e+19 [6, 1.8446744073709552e+19, -3.0]
+Program finished successfully in X seconds with code 0
+rc=0

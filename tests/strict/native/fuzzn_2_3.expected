@@ -1,0 +1,63 @@
+warning[W0001 unused-variable]: 'e1' is never read
+  --> fuzzn_2_3.Y:21:69
+   |
+21 |    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e1`
+21 ~    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as _e1 do: { println("E") } }
+
+warning: fuzzn_2_3.Y (1 warning)
+[1024, 1, 0, 0, 8464, 961] [70, 8, 6, 6, 190, 68] [1, 31] 156
+["32!", "1!", "0!", "0!", "92!", "31!"] [true, false, false, false, true, true] [8.0, 0.25, 0.0, 0.0, 23.0, 7.75]
+[92, 32, 31, 1, 0, 0] 92
+[-9223372036854775807, -9223372036854775807, -1.5] 4 -9223372036854775807 7 7 true
+-3.6893488147419103e+19 [-1.8446744073709552e+19, -1.8446744073709552e+19, -3.0]
+[("zed", 76)] 1 ("zed", 76)
+zed 76
+[("zed", 76)] [("zed", 76)]
+false
+true
+3.0
+false
+E Division by zero
+E Modulo by zero
+0.0
+-3 false 9 3.0 0.0 3|   0.0
+true
+-0.5
+true
+-0.0
+true
+false
+false
+0.0 true 0.0 0.5 -0.5 0.0|  -0.5
+{"x y" : 3, "pear" : 4, "apple" : 5} {1 : 1, 0 : -60, 2 : 8589934592} {4, 3, 5} {3, 0, 1}
+{"apple" : 5, "pear" : 4, "x y" : 3} {5 : "apple", 4 : "pear", 3 : "x y"} {2 : 4, 1 : 4}
+[(1099511627776, "apple"), (100, "zed"), (1099511627776, "zed"), (1099511627776, "apple"), (-3, "apple")] 5 (1099511627776, "apple") (-3, "apple") apple
+1099511627776 apple
+100 zed
+1099511627776 zed
+1099511627776 apple
+-3 apple
+(1099511627776, "apple")
+(100, "zed")
+(1099511627776, "zed")
+(1099511627776, "apple")
+(-3, "apple")
+true true
+[(-3, "apple"), (100, "zed"), (1099511627776, "apple"), (1099511627776, "apple"), (1099511627776, "zed")] [(-3, "apple"), (1099511627776, "apple"), (1099511627776, "zed"), (100, "zed"), (1099511627776, "apple")] [(1099511627776, "apple"), (100, "zed"), (1099511627776, "zed"), (1099511627776, "apple"), (-3, "apple")] true [(1099511627776, "apple"), (100, "zed"), (1099511627776, "zed"), (1099511627776, "apple"), (-3, "apple"), (1099511627776, "apple"), (100, "zed"), (1099511627776, "zed"), (1099511627776, "apple"), (-3, "apple")]
+(-3, "apple") (1099511627776, "apple") [(-3, "apple"), (1099511627776, "apple")]
+Element not found in set: 31 62 14
+{355, 28, 2, 358, 7, 18, -5, 25} 8
+355
+28
+2
+358
+7
+18
+-5
+25
+{1004, 1002, 355, 28, 2, 358, 7, 18, -5, 1000, 25}
+Program finished successfully in X seconds with code 0
+rc=0

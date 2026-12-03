@@ -1,0 +1,42 @@
+generation 0
+. # . . . .
+. . # . . .
+# # # . . .
+. . . . . .
+. . . . . .
+. . . . . .
+alive: 5
+generation 1
+. . . . . .
+# . # . . .
+. # # . . .
+. # . . . .
+. . . . . .
+. . . . . .
+alive: 5
+generation 2
+. . . . . .
+. . # . . .
+# . # . . .
+. # # . . .
+. . . . . .
+. . . . . .
+alive: 5
+generation 3
+. . . . . .
+. # . . . .
+. . # # . .
+. # # . . .
+. . . . . .
+. . . . . .
+alive: 5
+generation 4
+. . . . . .
+. . # . . .
+. . . # . .
+. # # # . .
+. . . . . .
+. . . . . .
+alive: 5
+Program finished successfully in X seconds with code 0
+rc=0

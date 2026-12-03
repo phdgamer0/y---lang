@@ -1,0 +1,126 @@
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_3_3.Y:20:42
+   |
+20 |    let dd1: dict[str, int] = {"zed": 79, "zed": 38, "zed": 15, "x y": 6, "bb": 12, "x y": 68, "x y": 27}
+   |                                          ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_3_3.Y:20:53
+   |
+20 |    let dd1: dict[str, int] = {"zed": 79, "zed": 38, "zed": 15, "x y": 6, "bb": 12, "x y": 68, "x y": 27}
+   |                                                     ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "x y" appears twice in this literal
+  --> fuzzn_3_3.Y:20:84
+   |
+20 |    let dd1: dict[str, int] = {"zed": 79, "zed": 38, "zed": 15, "x y": 6, "bb": 12, "x y": 68, "x y": 27}
+   |                                                                                    ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "x y" appears twice in this literal
+  --> fuzzn_3_3.Y:20:95
+   |
+20 |    let dd1: dict[str, int] = {"zed": 79, "zed": 38, "zed": 15, "x y": 6, "bb": 12, "x y": 68, "x y": 27}
+   |                                                                                               ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: element 2 appears twice in this literal
+  --> fuzzn_3_3.Y:49:43
+   |
+49 |    let st6: set[int] = {17, 8, 2, 27, 31, 2, 26}
+   |                                           ^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "bb" appears twice in this literal
+  --> fuzzn_3_3.Y:60:52
+   |
+60 |    let st7: set[str] = {"apple", "zed", "bb", "a", "bb", "a", "x y"}
+   |                                                    ^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "a" appears twice in this literal
+  --> fuzzn_3_3.Y:60:58
+   |
+60 |    let st7: set[str] = {"apple", "zed", "bb", "a", "bb", "a", "x y"}
+   |                                                          ^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning: fuzzn_3_3.Y (7 warnings)
+[(1099511627776, -2.25), (100, -2.25), (100, 3.0), (100, 1.5), (9, 0.0)] 5 (1099511627776, -2.25) (9, 0.0) -2.25
+1099511627776 -2.25
+100 -2.25
+100 3.0
+100 1.5
+9 0.0
+(1099511627776, -2.25)
+(100, -2.25)
+(100, 3.0)
+(100, 1.5)
+(9, 0.0)
+true true
+[(9, 0.0), (100, -2.25), (100, 1.5), (100, 3.0), (1099511627776, -2.25)] [(9, 0.0), (100, 1.5), (100, 3.0), (100, -2.25), (1099511627776, -2.25)] [(1099511627776, -2.25), (100, -2.25), (100, 3.0), (100, 1.5), (9, 0.0)] true [(1099511627776, -2.25), (100, -2.25), (100, 3.0), (100, 1.5), (9, 0.0), (1099511627776, -2.25), (100, -2.25), (100, 3.0), (100, 1.5), (9, 0.0)]
+(9, 0.0) (1099511627776, -2.25) [(9, 0.0), (100, 1.5)]
+[("zed", 15), ("bb", 12), ("x y", 27)] 3 ("zed", 15)
+zed 15
+bb 12
+x y 27
+[("bb", 12), ("x y", 27), ("zed", 15)] [("x y", 27), ("bb", 12), ("zed", 15)]
+[0, 4900, 121] [8, -132, -14] [-11] -81
+["0!", "-70!", "-11!"] [false, false, false] [0.0, -17.5, -2.75]
+[0, -11, -70] None
+[("bb", 90), ("apple", 67), ("x y", 9), ("zed", 3)] 4 ("bb", 90)
+bb 90
+apple 67
+x y 9
+zed 3
+[("apple", 67), ("bb", 90), ("x y", 9), ("zed", 3)] [("zed", 3), ("x y", 9), ("apple", 67), ("bb", 90)]
+[(-3, 3.0), (1099511627776, 3.0)] 2 (-3, 3.0) (1099511627776, 3.0) 3.0
+-3 3.0
+1099511627776 3.0
+(-3, 3.0)
+(1099511627776, 3.0)
+true false
+[(-3, 3.0), (1099511627776, 3.0)] [(1099511627776, 3.0), (-3, 3.0)] [(-3, 3.0), (1099511627776, 3.0)] true [(-3, 3.0), (1099511627776, 3.0), (-3, 3.0), (1099511627776, 3.0)]
+(1099511627776, 3.0) (-3, 3.0) [(1099511627776, 3.0), (-3, 3.0)]
+(-3, 3.0) [(1099511627776, 3.0)]
+{"kiwi" : 4, "fig" : 3} {2 : 8589934592, 4 : 19, 1 : 1} {4, 3} {5, 1}
+{"fig" : 3, "kiwi" : 4} {3 : "fig", 4 : "kiwi"} {2 : 4, 1 : 4}
+Element not found in set: 218 52 14
+{241, 129, 17, 359, 8, 27, 31, 2, 234, 26} 10
+241
+129
+17
+359
+8
+27
+31
+2
+234
+26
+{1005, 1002, 26, 1001, 234, 2, 31, 1006, 27, 8, 359, 1003, 17, 129, 241}
+{"apple", "zed", "a", "x y"} 4
+apple
+zed
+a
+x y
+[("a", 83), ("bb", 58)] 2 ("a", 83)
+a 83
+bb 58
+[("a", 83), ("bb", 58)] [("bb", 58), ("a", 83)]
+true
+false
+true
+-1000 false 1000000 -9999999000.0 5000000000.0 1000|10000000000.0
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_3_3.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_3_3.Y:78:16
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

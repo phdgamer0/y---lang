@@ -1,0 +1,26 @@
+#mode=strict
+define function f(x: int) -> int: { println("f", x)
+   return x * 10 }
+define function g(x: int) -> int: { println("g", x)
+   return x }
+define function main() -> None: {
+   let a := {k % 3: k for k in range(10)}
+   println(a)
+   let b := {f(k): g(k) for k in [3, 1, 2]}
+   println(b)
+   let words := ["pear", "fig", "apple", "kiwi", "banana", "cherry", "plum"]
+   let c := {w: length(w) for w in words}
+   println(c)
+   let d := {length(w): w for w in words if length(w) > 3}
+   println(d)
+   let big := {i * 7: i for i in range(40)}
+   println(big)
+   let e: dict[str, int] = {}
+   println({k: v for k, v in c})
+   println({v: k for k, v in c})
+   let n := {x: y for x in [1, 2] for y in [3, 4]}
+   println(n)
+   let s := {x % 4 for x in range(10)}
+   println(s)
+   println({k: 1 for k in e})
+}

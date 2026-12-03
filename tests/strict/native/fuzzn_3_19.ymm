@@ -1,0 +1,61 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 2
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let ys0: list[int] = [8589934592, 5, 0]
+   println(ys0.map(sq), ys0.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys0.select(isodd), ys0.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys0.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys0.map(define lambda function(n: int) -> bool: { return n > 3 }), ys0.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys0.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys0, ys0.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let na1: int | float = -7
+   let nb1: int | float = 3
+   try: { println(na1 === nb1) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(na1 == nb1) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(na1 !== nb1) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(na1 % nb1) } catch Error as e1 do: { println("E", e1.message) }
+   try: { println(-na1, !na1, na1 ** 2, numop(na1, nb1), half(nb1), f"{na1}|{nb1:>6}") } catch Error as e1b do: { println("E", e1b.message) }
+   let na2: int | float = -0.5
+   let nb2: int | float = 7
+   try: { println(na2 >= nb2) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(na2 * nb2) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(na2 <= nb2) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(na2 != nb2) } catch Error as e2 do: { println("E", e2.message) }
+   try: { println(-na2, !na2, na2 ** 2, numop(na2, nb2), half(nb2), f"{na2}|{nb2:>6}") } catch Error as e2b do: { println("E", e2b.message) }
+   let st3: set[int] = {36, 32, 24, 6, 34, 28, 23, 32}
+   st3.add(198)
+   st3.add(124)
+   st3.add(58)
+   st3.discard(282)
+   try: { st3.remove(375) } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   println(st3, length(st3))
+   for z3 in st3 do: { println(z3) }
+   for z3 in st3 do: { if z3 < 50: { st3.add(z3 % 7 + 1000) } }
+   println(st3)
+   let dd4: dict[str, int] = {"kiwi": 77, "a": 58, "x y": 99, "fig": 4, "fig": 18, "a": 13, "kiwi": 2, "apple": 45}
+   println(dd4.items(), length(dd4.items()), dd4.items()[0])
+   for k4, v4 in dd4.items() do: { println(k4, v4) }
+   println(dd4.items().sorted(), dd4.items().reversed())
+   let xs5: list[int] = [0, 0, 10, 8589934592, 0]
+   println(xs5.pairs(), xs5.zip(xs5.reversed()), xs5.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs5.pairs()])
+   let pr5: list[tuple[int, int]] = xs5.pairs()
+   pr5.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr5)
+   if length(xs5) > 1: { println(xs5.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let ys6: list[int] = [-6, 0, 0, 0, 85]
+   println(ys6.map(sq), ys6.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys6.select(isodd), ys6.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys6.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys6.map(define lambda function(n: int) -> bool: { return n > 3 }), ys6.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys6.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys6, ys6.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let cw7: list[str] = ["zed", "fig", "apple"]
+   let cx7: list[int] = [0, -77]
+   println({w: length(w) for w in cw7}, {x % 5: x for x in cx7 if x !== 0}, {length(w) for w in cw7}, {x % 7 for x in cx7})
+   let cd7: dict[str, int] = {w: length(w) for w in cw7}
+   println({k: v for k, v in cd7}, {v: k for k, v in cd7}, {x: y for x in [1, 2] for y in [3, 4]})
+}

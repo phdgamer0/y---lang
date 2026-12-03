@@ -1,0 +1,80 @@
+warning[W0001 unused-variable]: 'e1' is never read
+  --> fuzzn_3_11.Y:26:69
+   |
+26 |    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as e1 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e1`
+26 ~    for x1 in nl1 do: { try: { acc1 = acc1 + x1 * 2 } catch Error as _e1 do: { println("E") } }
+
+warning[W0029 duplicate-key]: key "x y" appears twice in this literal
+  --> fuzzn_3_11.Y:64:63
+   |
+64 |    let dd8: dict[str, int] = {"x y": 75, "pear": 16, "a": 89, "x y": 89, "bb": 64, "bb": 91, "pear": 5, "zed": 69}
+   |                                                               ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_11.Y:64:84
+   |
+64 |    let dd8: dict[str, int] = {"x y": 75, "pear": 16, "a": 89, "x y": 89, "bb": 64, "bb": 91, "pear": 5, "zed": 69}
+   |                                                                                    ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_11.Y:64:94
+   |
+64 |    let dd8: dict[str, int] = {"x y": 75, "pear": 16, "a": 89, "x y": 89, "bb": 64, "bb": 91, "pear": 5, "zed": 69}
+   |                                                                                              ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_3_11.Y (4 warnings)
+true
+-9.223372036854776e+18
+-9.223372036854776e+18
+false
+false
+false
+9.223372036854776e+18
+-2.5 false 6.25 9.223372036854776e+18 -9223372036854775807 2.5|-9223372036854775807
+[-0.5, 2.5, 3.0, -1.5] 5 -0.5 10000000000.0 10000000000.0 true
+7.0 [-1.0, 5.0, 6.0, -3.0]
+true
+E Division by zero
+-0.0
+-0.5
+-0.5
+0.5 false 0.25 -0.5 0.0 -0.5|   0.0
+[0] [5] [] 0
+["0!"] [false] [0.0]
+[0] None
+{"x y" : 3} {2 : 12, 0 : 25, 3 : -2} {3} {1, 4, 5}
+{"x y" : 3} {3 : "x y"} {2 : 4, 1 : 4}
+[0, 1] [5, 7] [1] 1
+["0!", "1!"] [false, false] [0.0, 0.25]
+[1, 0] None
+Element not found in set: kiwi 53 14
+{"fig", "pear", "a", "zed"} 4
+fig
+pear
+a
+zed
+85 2 8 -1 49 6
+<function> <function> <function addk> function
+[("a", 89), ("x y", 89), ("bb", 91), ("pear", 5), ("zed", 69)] 5 ("a", 89)
+a 89
+x y 89
+bb 91
+pear 5
+zed 69
+[("a", 89), ("bb", 91), ("pear", 5), ("x y", 89), ("zed", 69)] [("zed", 69), ("pear", 5), ("bb", 91), ("x y", 89), ("a", 89)]
+false 25 <function isodd> <function sq> function
+false
+false
+0
+0.0
+-3.0
+3.0
+0.0 true 0.0 -3.0 3 0.0|     3
+Program finished successfully in X seconds with code 0
+rc=0

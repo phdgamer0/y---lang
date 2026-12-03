@@ -1,0 +1,10 @@
+#mode=strict
+~ function values: two lambdas passed to a function and called through the parameter (native since stage S8)
+define function apply(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function main() -> None: {
+   let inc := define lambda function(a: int) -> int: { return a + 3 }
+   let dbl := define lambda function(a: int) -> int: { return a * 2 % 1000003 }
+   let acc := 0
+   for i in 0..3000000 do: { acc = (acc + apply(inc, i) + apply(dbl, i)) % 1000000007 }
+   println(acc)
+}

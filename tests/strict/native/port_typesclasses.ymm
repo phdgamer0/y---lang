@@ -1,0 +1,26 @@
+#mode=strict
+~ the type dump with classes, unions, narrowing, comprehensions and a lambda
+define class Pt: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __plus__(o: Pt) -> Pt: { return Pt(self.x + o.x) }
+      define function get() -> int | None: { return self.x if self.x > 0 else None }
+   #protected:
+   #private:
+}
+
+define function main() -> None: {
+   let p := Pt(1) + Pt(2)
+   let v: int | None = p.get()
+   if v is not None: {
+      let w := v + 1
+      println(w)
+   }
+   let sq := [n * n for n in range(0, 4) if n > 0]
+   let up := define lambda function(s: str) -> str: { return s.upper(false) }
+   let pairs := {k: len2(k) for k in ["a", "bb"]}
+   println(p.x, sq, up("x"), pairs)
+}
+
+define function len2(s: str) -> int: { return length(s) * 2 }

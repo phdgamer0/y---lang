@@ -1,0 +1,60 @@
+warning[W0001 unused-variable]: 'e2' is never read
+  --> fuzzn_2_8.Y:37:69
+   |
+37 |    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e2`
+37 ~    for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as _e2 do: { println("E") } }
+
+warning[W0001 unused-variable]: 'e3' is never read
+  --> fuzzn_2_8.Y:44:69
+   |
+44 |    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as e3 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e3`
+44 ~    for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as _e3 do: { println("E") } }
+
+warning: fuzzn_2_8.Y (2 warnings)
+4.5
+false
+true
+1.25
+5.0
+0.5
+true
+-2.5 false 6.25 0.5 2 2.5|     2
+[("pear", 100), ("a", 100), ("pear", 5), ("pear", 1099511627776), ("pear", 4), ("zed", 3)] 6 ("pear", 100) ("zed", 3) 100
+pear 100
+a 100
+pear 5
+pear 1099511627776
+pear 4
+zed 3
+("pear", 100)
+("a", 100)
+("pear", 5)
+("pear", 1099511627776)
+("pear", 4)
+("zed", 3)
+true true
+[("a", 100), ("pear", 4), ("pear", 5), ("pear", 100), ("pear", 1099511627776), ("zed", 3)] [("zed", 3), ("pear", 4), ("pear", 1099511627776), ("pear", 5), ("a", 100), ("pear", 100)] [("pear", 100), ("a", 100), ("pear", 5), ("pear", 1099511627776), ("pear", 4), ("zed", 3)] true [("pear", 100), ("a", 100), ("pear", 5), ("pear", 1099511627776), ("pear", 4), ("zed", 3), ("pear", 100), ("a", 100), ("pear", 5), ("pear", 1099511627776), ("pear", 4), ("zed", 3)]
+("zed", 3) ("pear", 100) [("zed", 3), ("pear", 4)]
+("pear", 100) [("zed", 3), ("pear", 4), ("pear", 1099511627776), ("pear", 5), ("a", 100)]
+[1000, 3, 2, 1000, 7, -1.5] 7 1000 9223372036854775807 9223372036854775807 true
+4021.0 [2000, 6, 4, 2000, 14, -3.0]
+[0.0, 0, -1.5] 4 0.0 3 3 true
+-3.0 [0.0, 0, -3.0]
+{298, 11, 6, -5, 9, 5, 31} 7
+298
+11
+6
+-5
+9
+5
+31
+{1003, 1005, 1002, 1004, 298, 11, 6, -5, 9, 1006, 5, 31}
+false 36 <function isodd> <function sq> function
+Program finished successfully in X seconds with code 0
+rc=0

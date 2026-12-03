@@ -1,0 +1,70 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 4
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let na0: int | float = 1000
+   let nb0: int | float = 2
+   try: { println(na0 !== nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 > nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 == nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 < nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 === nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 // nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 <= nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(na0 >= nb0) } catch Error as e0 do: { println("E", e0.message) }
+   try: { println(-na0, !na0, na0 ** 2, numop(na0, nb0), half(nb0), f"{na0}|{nb0:>6}") } catch Error as e0b do: { println("E", e0b.message) }
+   let fn1: function[(int) -> bool] = isodd
+   let fg1: function[(int) -> int] = sq
+   println(fn1(8), fg1(-3), fn1, fg1, typeof(fn1))
+   let nl2: list[int | float] = [-7, 3.0, -9223372036854775807, 1000, -0.5]
+   nl2.append(numop(1, 2.5))
+   nl2.append(0.1)
+   println(nl2, length(nl2), nl2[0], nl2[-1], nl2.pop(), nl2 === nl2.copy())
+   let acc2: int | float = 0
+   for x2 in nl2 do: { try: { acc2 = acc2 + x2 * 2 } catch Error as e2 do: { println("E") } }
+   println(acc2, nl2.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let st3: set[int] = {20, 20, 30, -4}
+   try: { st3.remove(245) } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   try: { st3.remove(281) } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   st3.discard(237)
+   println(st3, length(st3))
+   for z3 in st3 do: { println(z3) }
+   for z3 in st3 do: { if z3 < 50: { st3.add(z3 % 7 + 1000) } }
+   println(st3)
+   let dd4: dict[str, int] = {"a": 76}
+   println(dd4.items(), length(dd4.items()), dd4.items()[0])
+   for k4, v4 in dd4.items() do: { println(k4, v4) }
+   println(dd4.items().sorted(), dd4.items().reversed())
+   let st5: set[int] = {14, 36, 1, 10}
+   st5.add(330)
+   st5.add(77)
+   println(st5, length(st5))
+   for z5 in st5 do: { println(z5) }
+   for z5 in st5 do: { if z5 < 50: { st5.add(z5 % 7 + 1000) } }
+   println(st5)
+   let nl6: list[int | float] = [0, -9223372036854775807, 7]
+   nl6.append(numop(1, 2.5))
+   nl6.append(7)
+   println(nl6, length(nl6), nl6[0], nl6[-1], nl6.pop(), nl6 === nl6.copy())
+   let acc6: int | float = 0
+   for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   println(acc6, nl6.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let st7: set[str] = {"bb", "a", "pear", "fig", "bb"}
+   st7.add("fig")
+   st7.discard("fig")
+   st7.add("x y")
+   println(st7, length(st7))
+   for z7 in st7 do: { println(z7) }
+   let st8: set[int] = {10, 13, 2, -2, -4}
+   st8.add(391)
+   println(st8, length(st8))
+   for z8 in st8 do: { println(z8) }
+   for z8 in st8 do: { if z8 < 50: { st8.add(z8 % 7 + 1000) } }
+   println(st8)
+}

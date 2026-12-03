@@ -1,0 +1,75 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 9
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let lt0: list[tuple[float, str]] = [(3.0, "bb")]
+   lt0.append((1.5, "fig"))
+   println(lt0, length(lt0), lt0[0], lt0[-1], lt0[0][1])
+   for a0, b0 in lt0 do: { println(a0, b0) }
+   for e0 in lt0 do: { println(e0) }
+   println((3.0, "bb") is in lt0, (-2.25, "apple") is not in lt0)
+   println(lt0.sorted(), lt0.reversed(), lt0.copy(), lt0 === lt0.copy(), lt0 + lt0)
+   lt0.reverse()
+   println(lt0.first(), lt0.last(), lt0[0..2])
+   let fn1: function[(int) -> bool] = isodd
+   let fg1: function[(int) -> int] = sq
+   println(fn1(4), fg1(-1), fn1, fg1, typeof(fn1))
+   let f2 := define lambda function(a: int) -> int: { return a * 3000000000 + -9 + gk }
+   let g2: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -9 }
+   println(f2(16), g2(gk), applyf(f2, 2), applyf(g2, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f2, g2, addk, typeof(f2))
+   let st3: set[str] = {"pear", "zed", "zed", "kiwi", "fig"}
+   st3.discard("pear")
+   try: { st3.remove("x y") } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   println(st3, length(st3))
+   for z3 in st3 do: { println(z3) }
+   let nl4: list[int | float] = [1, -9223372036854775807]
+   nl4.append(numop(1, 2.5))
+   nl4.append(9223372036854775807)
+   println(nl4, length(nl4), nl4[0], nl4[-1], nl4.pop(), nl4 === nl4.copy())
+   let acc4: int | float = 0
+   for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as e4 do: { println("E") } }
+   println(acc4, nl4.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let lt5: list[tuple[int, float]] = [(100, -2.25), (6, 3.0)]
+   lt5.append((1099511627776, -2.25))
+   println(lt5, length(lt5), lt5[0], lt5[-1], lt5[0][1])
+   for a5, b5 in lt5 do: { println(a5, b5) }
+   for e5 in lt5 do: { println(e5) }
+   println((100, -2.25) is in lt5, (-3, -2.25) is not in lt5)
+   println(lt5.sorted(), lt5.reversed(), lt5.copy(), lt5 === lt5.copy(), lt5 + lt5)
+   lt5.reverse()
+   println(lt5.first(), lt5.last(), lt5[0..2])
+   let nl6: list[int | float] = [-0.5, 3, 2]
+   nl6.append(numop(1, 2.5))
+   nl6.append(-7)
+   println(nl6, length(nl6), nl6[0], nl6[-1], nl6.pop(), nl6 === nl6.copy())
+   let acc6: int | float = 0
+   for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   println(acc6, nl6.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let ys7: list[int] = [-38, 0, 1, -26, 8]
+   println(ys7.map(sq), ys7.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys7.select(isodd), ys7.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys7.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys7.map(define lambda function(n: int) -> bool: { return n > 3 }), ys7.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys7.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys7, ys7.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let dd8: dict[str, int] = {"zed": 61}
+   println(dd8.items(), length(dd8.items()), dd8.items()[0])
+   for k8, v8 in dd8.items() do: { println(k8, v8) }
+   println(dd8.items().sorted(), dd8.items().reversed())
+   let fn9: function[(int) -> bool] = isodd
+   let fg9: function[(int) -> int] = sq
+   println(fn9(5), fg9(2), fn9, fg9, typeof(fn9))
+   let st10: set[int] = {10, 4, -4, 3}
+   st10.add(123)
+   st10.add(246)
+   st10.discard(147)
+   println(st10, length(st10))
+   for z10 in st10 do: { println(z10) }
+   for z10 in st10 do: { if z10 < 50: { st10.add(z10 % 7 + 1000) } }
+   println(st10)
+}

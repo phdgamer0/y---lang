@@ -1,0 +1,27 @@
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_2_6.Y:26:99
+   |
+26 |    let dd2: dict[str, int] = {"kiwi": 49, "pear": 74, "apple": 42, "x y": 22, "a": 60, "fig": -3, "a": 14, "zed": 59}
+   |                                                                                                   ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_2_6.Y (1 warning)
+false
+0.1
+0
+0.1
+true
+false
+false
+-0.1 false 0.010000000000000002 -0.9 1 0.1|     1
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_2_6.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_2_6.Y:22:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

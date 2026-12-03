@@ -1,0 +1,23 @@
+#mode=strict
+define function main() -> None: {
+   let s: set[int] = {3, 4}
+   s.add(7)
+   s.add(3)
+   s.add(100)
+   println(s, length(s), 7 is in s, 8 is in s)
+   for x in s do: { println(x) }
+   let n := 0
+   for x in s do: { n += x
+      if x < 50: { s.add(x % 7 + 1000) } }
+   println(n, s)
+   let t: set[str] = {"a", "b"}
+   t.add("zz")
+   t.add("a")
+   for w in t do: { println(w) }
+   println(t)
+   s.remove(3)
+   println(s)
+   s.discard(99)
+   println(s)
+   s.remove(99)
+}

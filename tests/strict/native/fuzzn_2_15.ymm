@@ -1,0 +1,72 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 5
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let lt0: list[tuple[float, str]] = [(0.0, "a"), (1.5, "zed"), (1.5, "bb"), (0.0, "x y")]
+   lt0.append((-2.25, "zed"))
+   println(lt0, length(lt0), lt0[0], lt0[-1], lt0[0][1])
+   for a0, b0 in lt0 do: { println(a0, b0) }
+   for e0 in lt0 do: { println(e0) }
+   println((0.0, "a") is in lt0, (3.0, "a") is not in lt0)
+   println(lt0.sorted(), lt0.reversed(), lt0.copy(), lt0 === lt0.copy(), lt0 + lt0)
+   lt0.reverse()
+   println(lt0.first(), lt0.last(), lt0[0..2])
+   let pp0 := lt0.pop()
+   println(pp0, lt0)
+   let st1: set[str] = {"a", "zed", "zed", "zed", "kiwi"}
+   st1.discard("a")
+   try: { st1.remove("bb") } catch KeyError as e1 do: { println(e1.message, e1.line, e1.col) }
+   try: { st1.remove("kiwi") } catch KeyError as e1 do: { println(e1.message, e1.line, e1.col) }
+   st1.discard("apple")
+   st1.discard("bb")
+   println(st1, length(st1))
+   for z1 in st1 do: { println(z1) }
+   let lt2: list[tuple[int, float]] = [(1099511627776, 0.0), (-2, 3.0), (-4, 0.0)]
+   lt2.append((1099511627776, 3.0))
+   println(lt2, length(lt2), lt2[0], lt2[-1], lt2[0][1])
+   for a2, b2 in lt2 do: { println(a2, b2) }
+   for e2 in lt2 do: { println(e2) }
+   println((1099511627776, 0.0) is in lt2, (1099511627776, 0.0) is not in lt2)
+   println(lt2.sorted(), lt2.reversed(), lt2.copy(), lt2 === lt2.copy(), lt2 + lt2)
+   lt2.reverse()
+   println(lt2.first(), lt2.last(), lt2[0..2])
+   let pp2 := lt2.pop()
+   println(pp2, lt2)
+   let fn3: function[(int) -> bool] = isodd
+   let fg3: function[(int) -> int] = sq
+   println(fn3(8), fg3(-4), fn3, fg3, typeof(fn3))
+   let dd4: dict[str, int] = {"a": 82, "a": 11, "apple": 58, "pear": 84, "bb": 46, "bb": 13, "bb": 91}
+   println(dd4.items(), length(dd4.items()), dd4.items()[0])
+   for k4, v4 in dd4.items() do: { println(k4, v4) }
+   println(dd4.items().sorted(), dd4.items().reversed())
+   let cw5: list[str] = ["a", "a", "fig", "kiwi", "apple", "fig"]
+   let cx5: list[int] = [28, 0, 0, 29, 0, 1]
+   println({w: length(w) for w in cw5}, {x % 5: x for x in cx5 if x !== 0}, {length(w) for w in cw5}, {x % 7 for x in cx5})
+   let cd5: dict[str, int] = {w: length(w) for w in cw5}
+   println({k: v for k, v in cd5}, {v: k for k, v in cd5}, {x: y for x in [1, 2] for y in [3, 4]})
+   let dd6: dict[str, int] = {"a": 9, "bb": -1, "kiwi": 21, "apple": 88}
+   println(dd6.items(), length(dd6.items()), dd6.items()[0])
+   for k6, v6 in dd6.items() do: { println(k6, v6) }
+   println(dd6.items().sorted(), dd6.items().reversed())
+   let xs7: list[int] = [1, -3, 1]
+   println(xs7.pairs(), xs7.zip(xs7.reversed()), xs7.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs7.pairs()])
+   let pr7: list[tuple[int, int]] = xs7.pairs()
+   pr7.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr7)
+   if length(xs7) > 1: { println(xs7.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let na8: int | float = -0.5
+   let nb8: int | float = 0.1
+   try: { println(na8 == nb8) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(na8 > nb8) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(na8 !== nb8) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(na8 <= nb8) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(na8 + nb8) } catch Error as e8 do: { println("E", e8.message) }
+   try: { println(-na8, !na8, na8 ** 2, numop(na8, nb8), half(nb8), f"{na8}|{nb8:>6}") } catch Error as e8b do: { println("E", e8b.message) }
+}

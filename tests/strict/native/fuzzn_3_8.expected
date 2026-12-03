@@ -1,0 +1,101 @@
+warning[W0001 unused-variable]: 'e6' is never read
+  --> fuzzn_3_8.Y:56:69
+   |
+56 |    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as e6 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e6`
+56 ~    for x6 in nl6 do: { try: { acc6 = acc6 + x6 * 2 } catch Error as _e6 do: { println("E") } }
+
+warning[W0001 unused-variable]: 'e8' is never read
+  --> fuzzn_3_8.Y:74:69
+   |
+74 |    for x8 in nl8 do: { try: { acc8 = acc8 + x8 * 2 } catch Error as e8 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e8`
+74 ~    for x8 in nl8 do: { try: { acc8 = acc8 + x8 * 2 } catch Error as _e8 do: { println("E") } }
+
+warning[W0029 duplicate-key]: element "apple" appears twice in this literal
+  --> fuzzn_3_8.Y:80:50
+   |
+80 |    let st10: set[str] = {"apple", "zed", "kiwi", "apple", "zed", "bb"}
+   |                                                  ^^^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: element "zed" appears twice in this literal
+  --> fuzzn_3_8.Y:80:59
+   |
+80 |    let st10: set[str] = {"apple", "zed", "kiwi", "apple", "zed", "bb"}
+   |                                                           ^^^^^
+   = help: a set keeps one copy; remove the repeat
+
+warning: fuzzn_3_8.Y (4 warnings)
+[(1099511627776, "apple"), (1099511627776, "pear"), (8, "zed")] 3 (1099511627776, "apple") (8, "zed") apple
+1099511627776 apple
+1099511627776 pear
+8 zed
+(1099511627776, "apple")
+(1099511627776, "pear")
+(8, "zed")
+true true
+[(8, "zed"), (1099511627776, "apple"), (1099511627776, "pear")] [(8, "zed"), (1099511627776, "pear"), (1099511627776, "apple")] [(1099511627776, "apple"), (1099511627776, "pear"), (8, "zed")] true [(1099511627776, "apple"), (1099511627776, "pear"), (8, "zed"), (1099511627776, "apple"), (1099511627776, "pear"), (8, "zed")]
+(8, "zed") (1099511627776, "apple") [(8, "zed"), (1099511627776, "pear")]
+false
+true
+0.2
+1.9
+true
+true
+-2 false 4 1.9 0.1 2|   0.1
+false
+2.5
+false
+true
+false
+0.5 false 0.25 -3.5 3.0 -0.5|   3.0
+22 6 16 3 49 6
+<function> <function> <function addk> function
+[(22, -9), (-9, 0), (0, 0), (0, 48), (48, -11), (-11, 1), (1, 1)] [(22, 1), (-9, 1), (0, -11), (0, 48), (48, 0), (-11, 0), (1, -9), (1, 22)] [(22, -9), (-9, 0)]
+[(2, 4), (3, 6), (4, 8), (5, 10)] [2, 1, 0, 0, 3, 4, 1]
+[(48, -11), (22, -9), (1, 1), (0, 0), (0, 48), (-9, 0), (-11, 1)]
+(0, 48)
+false 36 <function isodd> <function sq> function
+[-9223372036854775807, 0.0, -1.5] 4 -9223372036854775807 3.0 3.0 true
+-1.8446744073709552e+19 [-1.8446744073709552e+19, 0.0, -3.0]
+-4.611686018427388e+18
+-4611686018427387904
+true
+true
+false
+false
+true
+-9223372036854775805
+9223372036854775807 false 85070591730234615847396907784232501249 -9.223372036854776e+18 2 -9223372036854775807|     2
+[3.0, -7, -1.5] 4 3.0 10000000000.0 10000000000.0 true
+-11.0 [6.0, -14, -3.0]
+[("x y", 79), ("fig", 54), ("a", 92), ("pear", 42)] 4 ("x y", 79)
+x y 79
+fig 54
+a 92
+pear 42
+[("a", 92), ("fig", 54), ("pear", 42), ("x y", 79)] [("pear", 42), ("a", 92), ("fig", 54), ("x y", 79)]
+Element not found in set: pear 82 15
+{"x y", "a", "kiwi", "apple", "zed", "bb"} 6
+x y
+a
+kiwi
+apple
+zed
+bb
+true
+-3.6893488147419105e+18
+true
+-9.223372036854776e+18
+true
+2.0
+-2.305843009213694e+19
+true
+9223372036854775807 false 85070591730234615847396907784232501249 -9.223372036854776e+18 2.5 -9223372036854775807|   2.5
+Program finished successfully in X seconds with code 0
+rc=0

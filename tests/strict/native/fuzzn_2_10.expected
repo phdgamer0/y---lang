@@ -1,0 +1,65 @@
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_2_10.Y:23:62
+   |
+23 |    let dd2: dict[str, int] = {"x y": 4, "bb": 8, "pear": 13, "bb": 64, "pear": 20, "zed": 61, "zed": 76}
+   |                                                              ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_2_10.Y:23:72
+   |
+23 |    let dd2: dict[str, int] = {"x y": 4, "bb": 8, "pear": 13, "bb": 64, "pear": 20, "zed": 61, "zed": 76}
+   |                                                                        ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "zed" appears twice in this literal
+  --> fuzzn_2_10.Y:23:95
+   |
+23 |    let dd2: dict[str, int] = {"x y": 4, "bb": 8, "pear": 13, "bb": 64, "pear": 20, "zed": 61, "zed": 76}
+   |                                                                                               ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0001 unused-variable]: 'e5' is never read
+  --> fuzzn_2_10.Y:47:69
+   |
+47 |    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as e5 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e5`
+47 ~    for x5 in nl5 do: { try: { acc5 = acc5 + x5 * 2 } catch Error as _e5 do: { println("E") } }
+
+warning: fuzzn_2_10.Y (4 warnings)
+Element not found in set: 300 13 14
+{30, -5, 36, -2, 24, 13, 0} 7
+30
+-5
+36
+-2
+24
+13
+0
+{1000, 1006, 1003, 1002, 1005, 30, -5, 36, -2, 24, 1001, 13, 0}
+{"kiwi" : 4, "fig" : 3, "pear" : 4, "apple" : 5, "x y" : 3} {1 : 1} {4, 5, 3} {1, 0}
+{"x y" : 3, "apple" : 5, "pear" : 4, "fig" : 3, "kiwi" : 4} {5 : "apple", 3 : "x y", 4 : "pear"} {2 : 4, 1 : 4}
+[("x y", 4), ("bb", 64), ("pear", 20), ("zed", 76)] 4 ("x y", 4)
+x y 4
+bb 64
+pear 20
+zed 76
+[("bb", 64), ("pear", 20), ("x y", 4), ("zed", 76)] [("zed", 76), ("pear", 20), ("bb", 64), ("x y", 4)]
+false
+true
+0
+-1000 false 1000000 1000 0 1000|     0
+[(1099511627776, "pear"), (-4, "pear")] 2 (1099511627776, "pear") (-4, "pear") pear
+1099511627776 pear
+-4 pear
+(1099511627776, "pear")
+(-4, "pear")
+true true
+[(-4, "pear"), (1099511627776, "pear")] [(-4, "pear"), (1099511627776, "pear")] [(1099511627776, "pear"), (-4, "pear")] true [(1099511627776, "pear"), (-4, "pear"), (1099511627776, "pear"), (-4, "pear")]
+(-4, "pear") (1099511627776, "pear") [(-4, "pear"), (1099511627776, "pear")]
+[0.0, -1, -1.5] 4 0.0 -0.5 -0.5 true
+-5.0 [0.0, -2, -3.0]
+Program finished successfully in X seconds with code 0
+rc=0

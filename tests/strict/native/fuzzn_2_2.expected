@@ -1,0 +1,23 @@
+warning[W0001 unused-variable]: 'e0' is never read
+  --> fuzzn_2_2.Y:16:69
+   |
+16 |    for x0 in nl0 do: { try: { acc0 = acc0 + x0 * 2 } catch Error as e0 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e0`
+16 ~    for x0 in nl0 do: { try: { acc0 = acc0 + x0 * 2 } catch Error as _e0 do: { println("E") } }
+
+warning: fuzzn_2_2.Y (1 warning)
+[1000, -1.5] 3 1000 0.1 0.1 true
+1997.0 [2000, -3.0]
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_2_2.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_2_2.Y:19:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

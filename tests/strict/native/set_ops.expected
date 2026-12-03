@@ -1,0 +1,21 @@
+{100, 7, 3, 4} 4 true false
+100
+7
+3
+4
+114 {1003, 1000, 100, 7, 1004, 3, 4}
+zz
+a
+b
+{"zz", "a", "b"}
+{1003, 1000, 100, 7, 1004, 4}
+{1003, 1000, 100, 7, 1004, 4}
+error[E0032 KeyError]: Element not found in set: 99
+  --> set_ops.Y:22:5  in main()
+   |
+22 |    s.remove(99)
+   |     ^
+   = note: KeyError (code -3090000): a key is not in the dictionary
+
+Program crashed: error code -3090000, process exit status 1
+rc=1

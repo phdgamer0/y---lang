@@ -1,0 +1,12 @@
+#mode=strict
+let gl := define lambda function(x: int) -> int: { return x * 3 }
+let total: int = 0
+define function a(x: int) -> int: { return x + 1 }
+define function useg(n: int) -> int: { return gl(n) + total }
+define function main() -> None: {
+   println(gl(2), useg(4), gl)
+   total = 10
+   println(useg(4))
+   let nested := define lambda function(n: int) -> int: { return gl(n) + a(n) }
+   println(nested(5))
+}

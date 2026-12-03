@@ -1,0 +1,39 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 5
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let ys0: list[int] = [21, -39, 20, 8589934592, 0]
+   println(ys0.map(sq), ys0.map(define lambda function(n: int) -> int: { return n * 2 + gk }), ys0.select(isodd), ys0.fold(0, define lambda function(acc: int, n: int) -> int: { return acc + n }))
+   println(ys0.map(define lambda function(n: int) -> str: { return string(n) + "!" }), ys0.map(define lambda function(n: int) -> bool: { return n > 3 }), ys0.map(define lambda function(n: int) -> float: { return n / 4 }))
+   ys0.sort_by(define lambda function(n: int) -> int: { return -n })
+   println(ys0, ys0.find(define lambda function(n: int) -> bool: { return n > 2 }))
+   let xs1: list[int] = [0, 92, 1]
+   println(xs1.pairs(), xs1.zip(xs1.reversed()), xs1.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs1.pairs()])
+   let pr1: list[tuple[int, int]] = xs1.pairs()
+   pr1.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr1)
+   if length(xs1) > 1: { println(xs1.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let st2: set[int] = {25, 3}
+   try: { st2.remove(182) } catch KeyError as e2 do: { println(e2.message, e2.line, e2.col) }
+   println(st2, length(st2))
+   for z2 in st2 do: { println(z2) }
+   for z2 in st2 do: { if z2 < 50: { st2.add(z2 % 7 + 1000) } }
+   println(st2)
+   let st3: set[str] = {"kiwi", "a", "x y"}
+   try: { st3.remove("bb") } catch KeyError as e3 do: { println(e3.message, e3.line, e3.col) }
+   st3.add("zed")
+   st3.add("apple")
+   println(st3, length(st3))
+   for z3 in st3 do: { println(z3) }
+   let f4 := define lambda function(a: int) -> int: { return a * -5 + -7 + gk }
+   let g4: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -7 }
+   println(f4(-3), g4(gk), applyf(f4, 2), applyf(g4, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f4, g4, addk, typeof(f4))
+}

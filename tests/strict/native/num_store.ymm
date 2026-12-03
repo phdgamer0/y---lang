@@ -1,0 +1,41 @@
+#mode=strict
+define function ident(a: int | float) -> int | float: { return a }
+define function mkbig() -> int | float: { return 9223372036854775807 + 10 }
+define function pass_through(a: int | float) -> None: { println(a) }
+define function main() -> None: {
+   let m: int | float = 9223372036854775807
+   let x: int | float = m + 1
+   println(x)
+   let y: int | float = m + 1
+   println(y)
+   println(m + 1)
+   println(ident(m + 1))
+   println(mkbig())
+   pass_through(m + 1)
+   let l: list[int | float] = [m + 1, 5]
+   println(l)
+   l.append(m + 2)
+   println(l)
+   l[0] = m * 3
+   println(l)
+   let z: int | float = 1
+   z = m + 1
+   println(z)
+   z += m
+   println(z)
+   let w: int | float = 5
+   w = w * 4611686018427387904
+   println(w)
+   let t: int | float = m
+   t += 1
+   println(t)
+   println(typeof(x), typeof(y))
+   let b: int = 9223372036854775807
+   let c: int | float = b
+   c = c * 2
+   println(c)
+   let q: list[int] = [1]
+   let d: int | float = q[0]
+   d = d * 4611686018427387904 * 4
+   println(d)
+}

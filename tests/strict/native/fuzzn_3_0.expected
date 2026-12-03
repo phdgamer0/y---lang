@@ -1,0 +1,77 @@
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_0.Y:11:54
+   |
+11 |    let dd0: dict[str, int] = {"zed": 97, "pear": 40, "pear": 7, "apple": 0, "bb": 93, "a": 65, "pear": 99, "a": 84}
+   |                                                      ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "pear" appears twice in this literal
+  --> fuzzn_3_0.Y:11:96
+   |
+11 |    let dd0: dict[str, int] = {"zed": 97, "pear": 40, "pear": 7, "apple": 0, "bb": 93, "a": 65, "pear": 99, "a": 84}
+   |                                                                                                ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_3_0.Y:11:108
+   |
+11 |    let dd0: dict[str, int] = {"zed": 97, "pear": 40, "pear": 7, "apple": 0, "bb": 93, "a": 65, "pear": 99, "a": 84}
+   |                                                                                                            ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
+  --> fuzzn_3_0.Y:27:43
+   |
+27 |    let dd3: dict[str, int] = {"kiwi": 63, "kiwi": 37, "kiwi": 41, "zed": 34, "bb": 71, "a": 41}
+   |                                           ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
+  --> fuzzn_3_0.Y:27:55
+   |
+27 |    let dd3: dict[str, int] = {"kiwi": 63, "kiwi": 37, "kiwi": 41, "zed": 34, "bb": 71, "a": 41}
+   |                                                       ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_3_0.Y (5 warnings)
+[("zed", 97), ("bb", 93), ("apple", 0), ("pear", 99), ("a", 84)] 5 ("zed", 97)
+zed 97
+bb 93
+apple 0
+pear 99
+a 84
+[("a", 84), ("apple", 0), ("bb", 93), ("pear", 99), ("zed", 97)] [("a", 84), ("pear", 99), ("apple", 0), ("bb", 93), ("zed", 97)]
+Element not found in set: 291 19 14
+{248, 124, 134, 32, 16, -1, 23, 26, 0} 9
+248
+124
+134
+32
+16
+-1
+23
+26
+0
+{1000, 0, 26, 23, -1, 32, 1004, 134, 1005, 124, 16, 248, 1002, 1006}
+false 1 <function isodd> <function sq> function
+[("kiwi", 41), ("zed", 34), ("bb", 71), ("a", 41)] 4 ("kiwi", 41)
+kiwi 41
+zed 34
+bb 71
+a 41
+[("a", 41), ("bb", 71), ("kiwi", 41), ("zed", 34)] [("a", 41), ("bb", 71), ("zed", 34), ("kiwi", 41)]
+[(1.5, "zed"), (-2.25, "zed"), (3.0, "a"), (1.5, "a")] 4 (1.5, "zed") (1.5, "a") zed
+1.5 zed
+-2.25 zed
+3.0 a
+1.5 a
+(1.5, "zed")
+(-2.25, "zed")
+(3.0, "a")
+(1.5, "a")
+true true
+[(-2.25, "zed"), (1.5, "a"), (1.5, "zed"), (3.0, "a")] [(1.5, "a"), (3.0, "a"), (-2.25, "zed"), (1.5, "zed")] [(1.5, "zed"), (-2.25, "zed"), (3.0, "a"), (1.5, "a")] true [(1.5, "zed"), (-2.25, "zed"), (3.0, "a"), (1.5, "a"), (1.5, "zed"), (-2.25, "zed"), (3.0, "a"), (1.5, "a")]
+(1.5, "a") (1.5, "zed") [(1.5, "a"), (3.0, "a")]
+(1.5, "zed") [(1.5, "a"), (3.0, "a"), (-2.25, "zed")]
+Program finished successfully in X seconds with code 0
+rc=0

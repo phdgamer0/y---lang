@@ -1,0 +1,46 @@
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_2_0.Y:11:52
+   |
+11 |    let dd0: dict[str, int] = {"a": 80, "kiwi": 43, "a": -1, "bb": 25, "fig": 19, "bb": 7, "zed": 9, "x y": 99}
+   |                                                    ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_2_0.Y:11:82
+   |
+11 |    let dd0: dict[str, int] = {"a": 80, "kiwi": 43, "a": -1, "bb": 25, "fig": 19, "bb": 7, "zed": 9, "x y": 99}
+   |                                                                                  ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0001 unused-variable]: 'e4' is never read
+  --> fuzzn_2_0.Y:33:69
+   |
+33 |    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as e4 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e4`
+33 ~    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as _e4 do: { println("E") } }
+
+warning: fuzzn_2_0.Y (3 warnings)
+[("kiwi", 43), ("a", -1), ("fig", 19), ("bb", 7), ("zed", 9), ("x y", 99)] 6 ("kiwi", 43)
+kiwi 43
+a -1
+fig 19
+bb 7
+zed 9
+x y 99
+[("a", -1), ("bb", 7), ("fig", 19), ("kiwi", 43), ("x y", 99), ("zed", 9)] [("x y", 99), ("zed", 9), ("bb", 7), ("fig", 19), ("a", -1), ("kiwi", 43)]
+{"x y" : 3, "a" : 1, "bb" : 2, "fig" : 3, "kiwi" : 4} {:} {1, 2, 3, 4} {0}
+{"kiwi" : 4, "fig" : 3, "bb" : 2, "a" : 1, "x y" : 3} {4 : "kiwi", 2 : "bb", 1 : "a", 3 : "fig"} {2 : 4, 1 : 4}
+true 16 <function isodd> <function sq> function
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_2_0.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_2_0.Y:24:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

@@ -1,0 +1,90 @@
+#mode=strict
+~ generated: stage S8
+let gk: int = 1
+define function applyf(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function addk(a: int) -> int: { return a + gk }
+define function sq(a: int) -> int: { return a * a }
+define function isodd(a: int) -> bool: { return a % 2 === 1 }
+define function numop(a: int | float, b: int | float) -> int | float: { return a - b }
+define function half(a: int | float) -> int | float: { return a / 2 if a > 100 else a }
+define function main() -> None: {
+   let fn0: function[(int) -> bool] = isodd
+   let fg0: function[(int) -> int] = sq
+   println(fn0(3), fg0(2), fn0, fg0, typeof(fn0))
+   let fn1: function[(int) -> bool] = isodd
+   let fg1: function[(int) -> int] = sq
+   println(fn1(3), fg1(5), fn1, fg1, typeof(fn1))
+   let st2: set[int] = {26, 31, 16, 9, 38, 1, 24, 11}
+   st2.add(240)
+   try: { st2.remove(256) } catch KeyError as e2 do: { println(e2.message, e2.line, e2.col) }
+   st2.discard(338)
+   st2.add(250)
+   try: { st2.remove(223) } catch KeyError as e2 do: { println(e2.message, e2.line, e2.col) }
+   st2.add(22)
+   println(st2, length(st2))
+   for z2 in st2 do: { println(z2) }
+   for z2 in st2 do: { if z2 < 50: { st2.add(z2 % 7 + 1000) } }
+   println(st2)
+   let nl3: list[int | float] = [1000]
+   nl3.append(numop(1, 2.5))
+   nl3.append(0.1)
+   println(nl3, length(nl3), nl3[0], nl3[-1], nl3.pop(), nl3 === nl3.copy())
+   let acc3: int | float = 0
+   for x3 in nl3 do: { try: { acc3 = acc3 + x3 * 2 } catch Error as e3 do: { println("E") } }
+   println(acc3, nl3.map(define lambda function(v: int | float) -> int | float: { return v * 2 }))
+   let cw4: list[str] = ["kiwi", "a", "pear", "apple", "a", "x y", "zed"]
+   let cx4: list[int] = [8]
+   println({w: length(w) for w in cw4}, {x % 5: x for x in cx4 if x !== 0}, {length(w) for w in cw4}, {x % 7 for x in cx4})
+   let cd4: dict[str, int] = {w: length(w) for w in cw4}
+   println({k: v for k, v in cd4}, {v: k for k, v in cd4}, {x: y for x in [1, 2] for y in [3, 4]})
+   let f5 := define lambda function(a: int) -> int: { return a * 3000000000 + -4 + gk }
+   let g5: function[(int) -> int] = define lambda function(a: int) -> int: { return a - -4 }
+   println(f5(18), g5(gk), applyf(f5, 5), applyf(g5, 2), applyf(sq, 7), applyf(addk, 1))
+   println(f5, g5, addk, typeof(f5))
+   let dd6: dict[str, int] = {"zed": 76, "pear": 98, "bb": 57, "zed": 27, "pear": 60, "fig": 96, "fig": 17}
+   println(dd6.items(), length(dd6.items()), dd6.items()[0])
+   for k6, v6 in dd6.items() do: { println(k6, v6) }
+   println(dd6.items().sorted(), dd6.items().reversed())
+   let fn7: function[(int) -> bool] = isodd
+   let fg7: function[(int) -> int] = sq
+   println(fn7(5), fg7(-1), fn7, fg7, typeof(fn7))
+   let lt8: list[tuple[int, float]] = [(-4, 3.0), (100, 3.0), (100, -2.25)]
+   lt8.append((1099511627776, 0.0))
+   println(lt8, length(lt8), lt8[0], lt8[-1], lt8[0][1])
+   for a8, b8 in lt8 do: { println(a8, b8) }
+   for e8 in lt8 do: { println(e8) }
+   println((-4, 3.0) is in lt8, (100, 3.0) is not in lt8)
+   println(lt8.sorted(), lt8.reversed(), lt8.copy(), lt8 === lt8.copy(), lt8 + lt8)
+   lt8.reverse()
+   println(lt8.first(), lt8.last(), lt8[0..2])
+   let pp8 := lt8.pop()
+   println(pp8, lt8)
+   let na9: int | float = 2.5
+   let nb9: int | float = -0.5
+   try: { println(na9 === nb9) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(na9 // nb9) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(na9 < nb9) } catch Error as e9 do: { println("E", e9.message) }
+   try: { println(-na9, !na9, na9 ** 2, numop(na9, nb9), half(nb9), f"{na9}|{nb9:>6}") } catch Error as e9b do: { println("E", e9b.message) }
+   let dd10: dict[str, int] = {"a": 31}
+   println(dd10.items(), length(dd10.items()), dd10.items()[0])
+   for k10, v10 in dd10.items() do: { println(k10, v10) }
+   println(dd10.items().sorted(), dd10.items().reversed())
+   let xs11: list[int] = [0, 18, 1, 8589934592, 1]
+   println(xs11.pairs(), xs11.zip(xs11.reversed()), xs11.pairs().take(2))
+   println([(x, x * 2) for x in range(0, 6) if x > 1], [e[0] % 5 for e in xs11.pairs()])
+   let pr11: list[tuple[int, int]] = xs11.pairs()
+   pr11.sort_by(define lambda function(e: tuple[int, int]) -> int: { return -e[0] })
+   println(pr11)
+   if length(xs11) > 1: { println(xs11.pairs().max_by(define lambda function(e: tuple[int, int]) -> int: { return e[1] })) }
+   let na12: int | float = -1
+   let nb12: int | float = 7
+   try: { println(na12 == nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 <= nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 % nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 + nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 >= nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 / nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 // nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(na12 * nb12) } catch Error as e12 do: { println("E", e12.message) }
+   try: { println(-na12, !na12, na12 ** 2, numop(na12, nb12), half(nb12), f"{na12}|{nb12:>6}") } catch Error as e12b do: { println("E", e12b.message) }
+}

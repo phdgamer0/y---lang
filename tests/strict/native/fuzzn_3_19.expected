@@ -1,0 +1,40 @@
+warning[W0029 duplicate-key]: element 32 appears twice in this literal
+  --> fuzzn_3_19.Y:30:52
+   |
+30 |    let st3: set[int] = {36, 32, 24, 6, 34, 28, 23, 32}
+   |                                                    ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0029 duplicate-key]: key "fig" appears twice in this literal
+  --> fuzzn_3_19.Y:40:73
+   |
+40 |    let dd4: dict[str, int] = {"kiwi": 77, "a": 58, "x y": 99, "fig": 4, "fig": 18, "a": 13, "kiwi": 2, "apple": 45}
+   |                                                                         ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "a" appears twice in this literal
+  --> fuzzn_3_19.Y:40:84
+   |
+40 |    let dd4: dict[str, int] = {"kiwi": 77, "a": 58, "x y": 99, "fig": 4, "fig": 18, "a": 13, "kiwi": 2, "apple": 45}
+   |                                                                                    ^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "kiwi" appears twice in this literal
+  --> fuzzn_3_19.Y:40:93
+   |
+40 |    let dd4: dict[str, int] = {"kiwi": 77, "a": 58, "x y": 99, "fig": 4, "fig": 18, "a": 13, "kiwi": 2, "apple": 45}
+   |                                                                                             ^^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning: fuzzn_3_19.Y (4 warnings)
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_3_19.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_3_19.Y:12:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

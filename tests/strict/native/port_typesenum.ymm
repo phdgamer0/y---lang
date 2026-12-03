@@ -1,0 +1,25 @@
+#mode=strict
+define class Color: inherits Enum: {
+   #public:
+      let RED
+      let GREEN
+   #protected:
+   #private:
+}
+define class Status: inherits Enum: {
+   #public:
+      let OK = "ok"
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c: Color = Color.RED
+   let n: int = c + 1
+   let s: Status = Status.OK
+   let all_colors: list[Color] = Color.values()
+   let pairs: list[tuple[str, Color]] = Color.items()
+   let g: Color = Color.value("GREEN")
+   let same: bool = c === Color.GREEN
+   let found: bool = Color.has(1)
+   println(c, n, s, all_colors, pairs, g, same, found)
+}

@@ -1,0 +1,7 @@
+Type mismatch for the return value of 'mk': expected tuple()[int(), string()], got tuple()[bigint(), string()] 3 4
+Type mismatch for 'w': expected tuple()[int(), string()], got tuple()[bigint(), string()] 11 11
+(-5, "x") (6, 1.5, -4)
+Type mismatch for the return value of 'mk2': expected tuple()[int(), float(), int()], got tuple()[bigint(), float(), bigint()] 6 4
+Type mismatch for the return value of 'mk2': expected tuple()[int(), float(), int()], got tuple()[int(), float(), bigint()] 6 4
+Program finished successfully in X seconds with code 0
+rc=0

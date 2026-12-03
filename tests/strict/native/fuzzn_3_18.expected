@@ -1,0 +1,91 @@
+warning[W0029 duplicate-key]: key "fig" appears twice in this literal
+  --> fuzzn_3_18.Y:11:71
+   |
+11 |    let dd0: dict[str, int] = {"bb": 49, "fig": 97, "a": 24, "zed": 3, "fig": 88, "kiwi": 68, "bb": 5}
+   |                                                                       ^^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: key "bb" appears twice in this literal
+  --> fuzzn_3_18.Y:11:94
+   |
+11 |    let dd0: dict[str, int] = {"bb": 49, "fig": 97, "a": 24, "zed": 3, "fig": 88, "kiwi": 68, "bb": 5}
+   |                                                                                              ^^^^
+   = help: the later value replaces the earlier one; remove one of the two entries
+
+warning[W0029 duplicate-key]: element 25 appears twice in this literal
+  --> fuzzn_3_18.Y:15:52
+   |
+15 |    let st1: set[int] = {12, 35, 25, 11, 4, 31, 33, 25}
+   |                                                    ^^
+   = help: a set keeps one copy; remove the repeat
+
+warning[W0001 unused-variable]: 'e4' is never read
+  --> fuzzn_3_18.Y:47:69
+   |
+47 |    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as e4 do: { println("E") } }
+   |                                                                     ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e4`
+47 ~    for x4 in nl4 do: { try: { acc4 = acc4 + x4 * 2 } catch Error as _e4 do: { println("E") } }
+
+warning[W0001 unused-variable]: 'e11' is never read
+  --> fuzzn_3_18.Y:93:74
+   |
+93 |    for x11 in nl11 do: { try: { acc11 = acc11 + x11 * 2 } catch Error as e11 do: { println("E") } }
+   |                                                                          ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e11`
+93 ~    for x11 in nl11 do: { try: { acc11 = acc11 + x11 * 2 } catch Error as _e11 do: { println("E") } }
+
+warning: fuzzn_3_18.Y (5 warnings)
+[("a", 24), ("zed", 3), ("fig", 88), ("kiwi", 68), ("bb", 5)] 5 ("a", 24)
+a 24
+zed 3
+fig 88
+kiwi 68
+bb 5
+[("a", 24), ("bb", 5), ("fig", 88), ("kiwi", 68), ("zed", 3)] [("bb", 5), ("kiwi", 68), ("fig", 88), ("zed", 3), ("a", 24)]
+{169, 127, 74, 35, 11, 4, 31, 33, 12, 25} 10
+169
+127
+74
+35
+11
+4
+31
+33
+12
+25
+{1005, 25, 12, 1000, 31, 33, 4, 35, 74, 11, 127, 169, 1004, 1003}
+Element not found in set: 156 29 14
+{361, 230, -4, 11, 27, 14, 67, 314, 28, 15, 43, 4} 12
+361
+230
+-4
+11
+27
+14
+67
+314
+28
+15
+43
+4
+{1006, 1004, 4, 1001, 15, 28, 314, 67, 1003, 1000, 43, 14, 11, -4, 27, 230, 361}
+false
+true
+9999999000.0
+-10000000000.0 false 1e+20 9999999000.0 500.0 10000000000.0|  1000
+[1000, 2.5, 10000000000.0, -1.5] 5 1000 -7 -7 true
+20000002002.0 [2000, 5.0, 20000000000.0, -3.0]
+error[E0017 TypeError]: Return type mismatch in 'sq': expected int(), got bigint()
+ --> fuzzn_3_18.Y:6:38  in sq()
+  |
+6 | define function sq(a: int) -> int: { return a * a }
+  |                                      ^^^^^^
+  = note: TypeError (code -3030000): a value has the wrong type for the operation
+  = called from:
+      main() at fuzzn_3_18.Y:50:15
+
+Program crashed: error code -3030000, process exit status 1
+rc=1
