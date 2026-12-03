@@ -1,0 +1,9 @@
+#mode=strict
+define function f() -> int: {
+    return 1
+    println("after return")
+}
+define function main() -> None: {
+    println(f())
+    let unused : int = 3
+}

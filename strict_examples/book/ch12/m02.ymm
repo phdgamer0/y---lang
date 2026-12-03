@@ -1,0 +1,5 @@
+#mode=strict
+import twice from "sloppy.ymm"
+define function main() -> None: {
+   println(twice(4))
+}

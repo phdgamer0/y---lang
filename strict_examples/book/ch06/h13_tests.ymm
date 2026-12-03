@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   println("abc123".isalnum(), "abc".isalpha(), "12".isdecimal())
+   println("ab".islower(), "AB".isupper(), "aB".islower(), "".isalpha())
+   println("a".ascii(), "A".ascii(), "0".ascii())
+   try: { println("ab".ascii()) } catch ArgumentError as e do: { println(e.message) }
+}

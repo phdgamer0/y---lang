@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   let name := input("name? ")
+   let age := input("age? ", 0)
+   println(name, age)
+}

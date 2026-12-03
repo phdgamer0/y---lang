@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> int: {
+   while true do: {
+      println("loop")
+      break
+   }
+   println("done")
+   return 0
+   println("never")
+}

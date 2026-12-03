@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> int: {
+   println("before")
+   return 7
+   println("after")
+}

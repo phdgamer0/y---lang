@@ -1,0 +1,15 @@
+#mode=strict
+define function ask_number(prompt: str) -> bigint: {
+   while true do: {
+      try: {
+         return input(prompt, 0)
+      } catch ValueError do: {
+         println("not a number, try again")
+      }
+   }
+}
+
+define function main() -> None: {
+   let n := ask_number("n? ")
+   println("got", n)
+}

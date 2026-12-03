@@ -1,0 +1,22 @@
+#mode=strict
+define function sign(n: int) -> str: {
+   if n < 0: {
+      return "negative"
+   } elif n === 0: {
+      return "zero"
+   } else: {
+      return "positive"
+   }
+   println("after the if")
+}
+define function early(n: int) -> None: {
+   if n > 5: {
+      return
+      println("never")
+   }
+   println("small")
+}
+define function main() -> None: {
+   println(sign(-3))
+   early(1)
+}

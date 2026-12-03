@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+define function main() -> None: {
+    println(Math.Floor(2.5), Math.Gcd(12, 18), Math.Floor(3.5))
+    println(Math.Abs(-2 ** 63))
+}

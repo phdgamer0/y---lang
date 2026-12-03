@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let s : str = "hello world"
+   println(($s).pad_left(13, "."), ($s).pad_right(13, "."), "42".zfill(5), "-42".zfill(5), "ab".repeat(3))
+   println(($s).title(), ($s).swapcase(), "  hi  ".trim(), "xxhixx".trim("x"), "  hi".trim_left(), "hi  ".trim_right())
+   println(($s).remove_prefix("hello "), ($s).remove_suffix(" world"), ($s).replace("o", "0"), ($s).replace_first("o", "0"), ($s).replace_last("o", "0"))
+   println(($s).insert(5, ","), ($s).remove("o"), ($s).truncate(8), ($s).truncate(8, "~"), ($s).wrap(6))
+   println("helloWorld".snake_case(), "helloWorld".kebab_case(), "hello_world".camel_case(), "Hello, World!".slug())
+   println("a\tb".escape(), length("a\\tb".unescape()))
+   println(s)
+}

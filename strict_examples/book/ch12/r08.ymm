@@ -1,0 +1,12 @@
+#mode=strict
+define function main() -> int: {
+   let i : int = 0
+   while i < 3 do: {
+      i++
+      continue
+      i--
+   }
+   println(i)
+   return 0
+   let late := 1
+}
