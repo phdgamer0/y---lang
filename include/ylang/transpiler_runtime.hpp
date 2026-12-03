@@ -1729,6 +1729,18 @@ inline void __y_import_scratch(const char *lib, std::initializer_list<const char
 }
 
 inline bool __y_list_functional(const std::string &method, const Value &list, const Value &fn0, Value &result);
+// The VM pops the nearest handler before it pops the stack slots of the failed call, so an object that dies there (the
+// half-built instance of a constructor that threw) does not see that handler: a Warning from its destructor goes to the
+// handlers further out only. Native releases such objects in a catch clause of its own while this hides the innermost try.
+struct __YHideTry {
+    bool hidden = false;
+    CallFrame saved;
+    __YHideTry() {
+        auto &fr = transpiled_vm.frames;
+        if (!fr.empty() && !fr.back().function && !fr.back().handlerStack.empty()) { saved = std::move(fr.back()); fr.pop_back(); hidden = true; }
+    }
+    ~__YHideTry() { if (hidden) transpiled_vm.frames.push_back(std::move(saved)); }
+};
 struct __YLease {
     static inline std::vector<std::unique_ptr<VM>> pool;
     static inline size_t depth = 0;
@@ -1909,10 +1921,12 @@ struct __YOp {
         if (!built) build();
         __YLease lease;
         VM &vm = *lease.vm;
+        const size_t base = vm.stack.size();
         vm.stack.push_back(self);
         vm.stack.push_back(objCls);
         for (size_t i = 0; i < n; i++) vm.stack.push_back(args[i]);
-        vm.run(caller);
+        try { vm.run(caller); }
+        catch (...) { __YHideTry hide; vm.stack.resize(base); throw; } // the half-built object of a failed constructor dies as the error leaves
         return vm.stack.back();
     }
     Value operator()(const Value *args, size_t n) { return run(Value::None(), __y_any_class(), args, n); }
@@ -2561,7 +2575,8 @@ inline Value __y_call_vm(const Value &callee, const std::vector<Value> &args, __
                     if (p.type != ValueType::NOTYPE) a.isLocked = true;
                     full.push_back(std::move(a));
                 }
-                nm->cell->body(full, 0, 0);
+                try { nm->cell->body(full, 0, 0); }
+                catch (...) { __YHideTry hide; full.clear(); instance = Value::None(); throw; } // see __YHideTry
                 return instance;
             }
         }
@@ -2896,7 +2911,16 @@ inline void __y_define_class(const std::shared_ptr<Env> &env, const char *name, 
 }
 // a destructor that failed under a `catch Warning` waits for the next point where the VM raises it (end of a try, a
 // return, a delete); here those points call this
-inline void __y_pending() { if (g_pendingWarning) transpiled_vm.raisePendingWarning(); }
+// a Warning that nothing catches is shown and the program goes on (the run loop of the VM does the same with the throw)
+inline void __y_pending() {
+    if (!g_pendingWarning) return;
+    try { transpiled_vm.raisePendingWarning(); }
+    catch (LangError &e) {
+        if (!isWarningError(e) || warningCaught(e)) throw;
+        std::cout.flush();
+        renderDiagnostic(std::cerr, toDiagnostic(e, true), "", __y_script_name);
+    }
+}
 template <class F> inline decltype(auto) __y_pend(F &&f) {
     if constexpr (std::is_void_v<decltype(f())>) { f(); __y_pending(); }
     else { decltype(auto) r = f(); __y_pending(); return r; }

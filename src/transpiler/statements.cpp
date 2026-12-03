@@ -1053,7 +1053,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		const size_t tryAt = output.size();
 		output += "    try {\n";
 		if (programHasDelete)
-			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n    {\n"; // the block's locals die before the pending destructor failure is raised
+			output += "    __YTryDepth _td_" + std::to_string(opCounter++) + ";\n";
 		if (!tstmt->catches.empty()) { // let a Warning (and a failing destructor) see this try's catch types
 			std::string types;
 			for (const auto &cb : tstmt->catches)
@@ -1064,6 +1064,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    static Chunk *_tc_" + id + " = __y_try_chunk({" + types + "});\n    __YTryReg _tr_" + id + "(_tc_" + id + ");\n";
 			}
 		}
+		if (programHasDelete)
+			output += "    {\n"; // the block's locals die before the pending destructor failure is raised, which still sees this try's catch types
 		output += beginScope("env_restorer");
 		ntTryStack.push_back(nt);
 		for (auto stmt : tstmt->tryBlock)
