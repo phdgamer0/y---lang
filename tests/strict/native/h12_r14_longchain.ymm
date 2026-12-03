@@ -1,0 +1,13 @@
+#mode=strict
+~ round 14: long operator chains (more than the optimistic-tree budget keep the boxed code) and trees at the budget
+define function main() -> None: {
+   let a: int = 9223372036854775807
+   let b: int = 3
+   println(b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b)
+   println(b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b > 100)
+   println(a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a > 0)
+   println(b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b + b === 60)
+   println((a + a + a + a + a + a + a + a + a + a) % 7)
+   println((b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b) % 1000)
+   println(b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b * b > 0)
+}

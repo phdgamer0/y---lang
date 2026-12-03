@@ -310,6 +310,11 @@ inline size_t at_idx(i64 i, size_t n, int line, int col) { // list index (negati
 	return (size_t)i;
 }
 size_t at_idx_big(I i, size_t n, int line, int col);
+// `f(*xs)`: the VM refuses more than 255 spread arguments
+template <class V> inline V &&spread_check(V &&v, int line, int col) {
+	if (__builtin_expect(v.size() > 255, 0)) raise("TooManyArgumentsError", "Too many arguments in a call with '*' / '**' (" + std::to_string(v.size()) + "; the limit is 255)", line, col);
+	return std::forward<V>(v);
+}
 template <class T> inline T &at(std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline const T &at(const std::vector<T> &v, i64 i, int line, int col) { return v[at_idx(i, v.size(), line, col)]; }
 template <class T> inline T &at(std::vector<T> &v, I i, int line, int col) { return v[at_idx_big(i, v.size(), line, col)]; }
@@ -729,6 +734,9 @@ template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line
 template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { Set<K> out = x; out.insert(y.begin(), y.end()); return out; }
 template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
 template <class K> inline Set<K> set_inter(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (y.count(v)) out.insert(v); return out; }
+template <class K> inline bool set_subset(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (!y.count(v)) return false; return true; }
+template <class K> inline bool set_superset(const Set<K> &x, const Set<K> &y) { return set_subset(y, x); }
+template <class K> inline bool set_disjoint(const Set<K> &x, const Set<K> &y) { for (auto &v : x) if (y.count(v)) return false; return true; }
 template <class K> inline Set<K> set_symdiff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); for (auto &v : y) if (!x.count(v)) out.insert(v); return out; }
 // mode 0 `<` proper subset, 1 `<=`, 2 `>`, 3 `>=` (the VM's setOrder)
 template <class K> inline bool set_ord(int mode, const Set<K> &x, const Set<K> &y) {
@@ -763,6 +771,7 @@ inline void dpush(std::vector<B8> &v, bool x) { v.push_back(x); }
 inline void dpush(std::vector<std::shared_ptr<std::string>> &v, const std::string &x) { v.push_back(std::make_shared<std::string>(x)); }
 template <class L, class K, class V> inline L dkeys(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.first); return r; }
 template <class L, class K, class V> inline L dvalues(const Dict<K, V> &d) { L r; r.reserve(d.size()); for (auto &kv : d) dpush(r, kv.second); return r; }
+template <class L, class K> inline L set_to_list(const Set<K> &s) { std::vector<K> v(s.begin(), s.end()); std::sort(v.begin(), v.end()); L r; r.reserve(v.size()); for (auto &e : v) dpush(r, e); return r; } // the VM sorts (to_list of a set)
 inline void lpush(std::vector<i64> &v, i64 x) { v.push_back(x); }
 inline void lpush(std::vector<double> &v, double x) { v.push_back(x); }
 inline void lpush(std::vector<B8> &v, bool x) { v.push_back(x); }

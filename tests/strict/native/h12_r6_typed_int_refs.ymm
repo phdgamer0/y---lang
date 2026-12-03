@@ -1,0 +1,12 @@
+#mode=strict
+define function f(@a: int) -> None: { a++ }
+define function g(@a: int) -> None: { a += 1 }
+define function main() -> None: {
+   let x: int = 9223372036854775807
+   try: { f(@x) } catch TypeError as e do: { println(e.message) }
+   try: { g(@x) } catch TypeError as e do: { println(e.message) }
+   println(x)
+   let y: int = -9223372036854775807 - 1
+   try: { y-- } catch TypeError as e do: { println(e.message) }
+   println(y)
+}

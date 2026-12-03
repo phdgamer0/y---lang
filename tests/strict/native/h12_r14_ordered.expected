@@ -1,0 +1,8 @@
+3000000000 3000000000 2000000000000000000 2000000000
+10000000001000000000 25000000005000000000000000000000000000 10000000000000000000
+type: Return type mismatch in 'sum2': expected int(), got bigint()
+type: Return type mismatch in 'sum2': expected int(), got bigint()
+18
+true true
+Program finished successfully in X seconds with code 0
+rc=0

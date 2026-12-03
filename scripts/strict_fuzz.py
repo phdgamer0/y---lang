@@ -1533,6 +1533,48 @@ class GU:
         return "\n".join(out) + "\n"
 
 
+class GM:
+    """stage S12: set methods (union intersection difference symmetric_difference, the subset tests, to_list, is_empty, copy) on int and str sets"""
+    def __init__(self, rng):
+        self.r = rng
+
+    def lit(self, t):
+        r = self.r
+        if t == "int":
+            return "{" + ", ".join(str(r.choice([0, 1, 2, 3, 5, 7, 9, 10, 31, 32, 100, 255, 1000, -4, 2**40, 2**62])) for _ in range(r.randint(1, 7))) + "}"
+        return "{" + ", ".join('"%s"' % r.choice(["a", "b", "c", "xy", "hello", "", "Z", "q1", "long string"]) for _ in range(r.randint(1, 6))) + "}"
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "define function main() -> None: {"]
+        names = []
+        for i in range(r.randint(2, 4)):
+            t = r.choice(["int", "str"])
+            names.append((f"s{i}", t))
+            out.append(f"   let s{i}: set[{t}] = {self.lit(t)}")
+        for k in range(r.randint(4, 10)):
+            a = r.choice(names)
+            same = [n for n in names if n[1] == a[1]]
+            b = r.choice(same)
+            m = r.choice(["union", "intersection", "difference", "symmetric_difference", "issubset", "issuperset", "isdisjoint", "is_subset", "is_superset", "is_disjoint"])
+            c = r.choice(["print", "chain", "list"])
+            if m.startswith("is"):
+                out.append(f"   println({a[0]}.{m}({b[0]}))")
+            elif c == "print":
+                out.append(f"   println({a[0]}.{m}({b[0]}))")
+            elif c == "chain":
+                d = r.choice(same)
+                out.append(f"   println({a[0]}.{m}({b[0]}).{r.choice(['union', 'intersection', 'difference'])}({d[0]}).to_list())")
+            else:
+                out.append(f"   println({a[0]}.{m}({b[0]}).to_list(), {a[0]}.is_empty())")
+            if r.random() < 0.3:
+                out.append(f"   let c{k} := {a[0]}.copy()")
+                out.append(f"   c{k}.add({'1' if a[1] == 'int' else chr(34) + 'k' + chr(34)})")
+                out.append(f"   println(length(c{k}), length({a[0]}), c{k}.to_list(), c{k}, {a[0]}.copy())")
+        out.append("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1546,6 +1588,7 @@ def main():
     ap.add_argument("--s9", action="store_true", help="generate stage S9 programs: bigint, cached, slices, imports (writes mod_s9_fz.ymm into the output folder)")
     ap.add_argument("--s10", action="store_true", help="generate stage S10 programs: variadic / keyword parameters, tuple +, set operators, list ordering, and/or operands, __to_bool__ / __lacks__")
     ap.add_argument("--s11", action="store_true", help="generate stage S11 programs: unions of scalars, __traverse__")
+    ap.add_argument("--s12", action="store_true", help="generate stage S12 programs: set methods")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1556,8 +1599,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

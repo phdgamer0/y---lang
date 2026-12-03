@@ -1,0 +1,23 @@
+#mode=strict
+~ stage 12: set algebra and tests as methods (the VM's own loops and order), to_list sorted, is_empty, copy
+define function main() -> None: {
+   let a: set[int] = {5, 1, 9, 3, 100, 2}
+   let b: set[int] = {3, 4, 100, 7, 1}
+   let e: set[int] = a.difference(a)
+   println(a.union(b))
+   println(a.intersection(b))
+   println(a.difference(b))
+   println(a.symmetric_difference(b))
+   println(a.union(e), a.intersection(e), e.difference(a), e.symmetric_difference(b))
+   println(a.issubset(b), {1, 3}.issubset(b), e.issubset(a), a.is_subset(a))
+   println(a.issuperset(b), b.issuperset({1, 3}), a.issuperset(e), a.is_superset(a))
+   println(a.isdisjoint(b), a.isdisjoint({8}), e.isdisjoint(e), a.is_disjoint(b))
+   println(a.to_list(), b.to_list(), e.to_list())
+   println(a.is_empty(), e.is_empty(), a.copy())
+   let s: set[str] = {"x", "b", "a"}
+   println(s.union({"q"}), s.to_list(), s.is_empty())
+   println(s.intersection({"a", "z"}).to_list(), s.difference({"a"}).to_list())
+   let c := a.copy()
+   c.add(77)
+   println(length(a), length(c), a.union(c).to_list())
+}

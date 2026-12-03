@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   println("[\q] [\x41] [\101] [\x48\x69]")
+   println(length("\r"), length("\0"), length("\x41"), length("\033"))
+   println(length("\a\b\f\v\r\0"))
+   println("\x41" === "A", "\101" === "A", "\n" === "\x0a", "\t" === "\011")
+   println("a\\nb", length("a\\nb"))
+}
