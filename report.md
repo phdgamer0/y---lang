@@ -913,8 +913,8 @@ and cycles stay on the fallback: emitting them wrongly is worse than emitting th
 Decision D60: a single `shared_ptr` with non-atomic counts would close the two speed misses, but only when the
 program has no threads; left for the stage that measures it with a profile.
 
-## Strict mode stage S6: errors, optional scalars, None guards (branch `strict/s6`, not merged)
-Written by the S6 agent; to be checked and merged by the owner's agent. Details and measurements: `docs/strict-mode-log-s6.md`.
+## Strict mode stage S6: errors, optional scalars, None guards merged (2026-12-03, `feature-transpiler`)
+Section text by the S6 agent; after the merge I ran `tests/run.sh` (228 passed, 0 failed), `tests/strict/run.sh` (123 passed) and the native tests (191 programs pass). Its fuzz, sanitizer and speed numbers are its own. Details and measurements: `docs/strict-mode-log-s6.md`.
 Now native in strict files: classes inheriting `Error` or any built-in error type (throw, catch by class / parent / built-in ancestor /
 several types, rethrow, finally, else, uncaught header and exit status), `T | None` for int, float, bool, str and enum types, a guard that turns a
 None handle into the VM's `AttributeError` (field read, store, method call), enum helpers (`name`, `names`, `values`, `has`, `count`, `value`),
@@ -927,6 +927,9 @@ produced invalid C++; `ys::range_list` was declared and never defined; a derived
 (found by the fuzzer; now falls back).
 Finding for the owner: the VM's dict is an `std::unordered_map`, so a dict prints in hash order, not insertion order; a native dict must use the
 same container and hash to print the same text.
-Proposed decision D61 (the owner decides): the next strict agent starts with dicts through the VM's own `DictObject` (held as a boxed value, operations through the VM
-library) rather than a typed C++ map, because the print order cannot be matched otherwise; then tuples (first-element ordering), lambdas,
-`int | float`.
+Decision D61 (taken by me, the owner may overrule): the next strict agent (`strict/s7`) does dicts through the VM's own
+dict object, held as a boxed value, because a typed C++ map cannot print in the VM's hash order; then tuples
+(first-element ordering), sets, `int | float`, lambdas and function values, `list | None`. This is correct but not
+fast (`dict_count`: 1,949 Mi against 21 Mi hand C++). Open for the owner: if the VM's dict kept insertion order, a
+typed native map would match it and be fast; that changes what every dict prints today, so I did not do it.
+Coverage count note: the S6 agent counts 31 strict programs, S5 counted 29; 9 are native either way.
