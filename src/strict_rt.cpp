@@ -82,6 +82,7 @@ long long err_code(const char *type) {
 	}
 	raise("TypeError", pre + "expected " + expected + ", got " + got + "]", line, col);
 }
+[[noreturn]] void raise_set_missing(const std::string &key, int line, int col) { raise("KeyError", "Element not found in set: " + key, line, col); }
 [[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }

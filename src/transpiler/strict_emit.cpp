@@ -2817,6 +2817,25 @@ bool reassigns(const std::vector<Stmt *> &body, const std::string &name) {
 
 void Emitter::forEach(ForEachStmt *f, std::string &out, int d) {
 	std::string I = ind(d);
+	if (f->collections.size() == 1 && f->loopVars.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::SE) { // over a snapshot of the elements, in the set's order
+		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
+		Em c = ex(f->collections[0]);
+		TypeP want = c.ty->args[0];
+		if (f->varStys.size() != 1 || cppT(f->varStys[0]) != cppT(want)) unsup("set loop variable type", f->line, f->col);
+		std::string snap = tmp(), ii = tmp();
+		out += I + "{\n" + I + "    auto " + snap + " = ys::ssnap(" + c.c + ");\n";
+		out += I + "    for (size_t " + ii + " = 0; " + ii + " < " + snap + ".size(); ++" + ii + ") {\n";
+		push();
+		VarInfo &vi = declare(f->loopVars[0], kindOf(want), false, f->line, f->col, want);
+		if (vi.boxed) unsup("set loop variable that is put in a list", f->line, f->col);
+		out += I + "        " + cppT(want) + " " + vi.cpp + " = " + snap + "[" + ii + "];\n";
+		loops.push_back({ii + " += "});
+		bodyOf(f, out, d + 2);
+		loops.pop_back();
+		pop();
+		out += I + "    }\n" + I + "}\n";
+		return;
+	}
 	if (f->collections.size() == 1 && f->collections[0]->sty && kindOf(f->collections[0]->sty) == K::D) { // a loop runs over a snapshot of the pairs (probed: docs/strict-mode-log-s7.md)
 		if (f->loopVars.size() > 2 || f->varStys.size() != f->loopVars.size()) unsup("dict loop variables", f->line, f->col);
 		if (f->isRef.size() && f->isRef[0]) unsup("for with a reference variable", f->line, f->col);
@@ -3541,6 +3560,21 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			return Em{"ys::list_map<" + cppT(m->sty) + ">(" + recv.c + ", " + f.c + ")", rk, false, m->sty};
 		}
 		unsup("list method " + mn + " on a list of objects", m->line, m->col);
+	}
+	if (recv.k == K::SE) { // add / remove / discard as statements on a variable or field (the VM's setAdd is an insert; a loop runs over a snapshot)
+		const std::string &mn = m->method;
+		TypeP et = recv.ty->args[0];
+		K ek = kindOf(et);
+		if ((mn == "add" || mn == "remove" || mn == "discard") && m->args.size() == 1 && isPlace(m->object) && m == discardExpr) {
+			Em a = ex(m->args[0]);
+			if (a.k != ek || (a.big && !safeInt(m->args[0]))) unsup("set element of this kind", m->line, m->col);
+			Sink sk{"ys::S_TYPED", "", m->line, m->col};
+			std::string v = conv(a, ek, sk, m->line, m->col);
+			if (mn == "add") return Em{"(" + recv.c + ".insert(" + v + "), 0)", K::N};
+			if (mn == "discard") return Em{"(" + recv.c + ".erase(" + v + "), 0)", K::N};
+			return Em{"(ys::sremove(" + recv.c + ", " + v + ", " + where + "), 0)", K::N};
+		}
+		unsup("set method " + mn, m->line, m->col);
 	}
 	if (recv.k == K::D) {
 		const std::string &mn = m->method;

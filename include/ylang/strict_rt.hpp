@@ -592,6 +592,11 @@ template <class K> inline std::string fmt_set(const Set<K> &s) {
 	return r + "}";
 }
 template <class K> inline Set<K> scopy(const Set<K> &s) { Set<K> r; for (auto &e : s) r.insert(e); return r; } // `$s`: the VM's deepCopy re-inserts in iteration order
+template <class K> inline std::vector<K> ssnap(const Set<K> &s) { return std::vector<K>(s.begin(), s.end()); }
+inline std::string skey_str(i64 k) { return std::to_string(k); }
+inline std::string skey_str(const std::string &k) { return k; }
+[[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
+template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
 template <class K, class V> inline std::string fmt_d(const Dict<K, V> &d) {
 	if (d.empty()) return "{:}";
