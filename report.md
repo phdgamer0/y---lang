@@ -1226,3 +1226,23 @@ Rule: a strict version counts only if its output on the VM equals the original's
 hand work on what fails, converter improved where a pattern repeats. Programs that test dynamic behaviour on
 purpose are listed with the reason, not forced. A manifest records for each program: strict yes/no, native
 yes/no, refusal reason. The refusal reasons of that large set then decide the next backend stage.
+
+## Static string fix, VS Code extension, book highlighter (2026-12-03, owner's requests)
+
+Static string bug (owner: "fix the static string bug in the vm"). Cause: `OP_IADD` appends to a string in place
+when two owners hold it, assuming these are the target and the stack copy. For `K1.t += "?"` with `t` inherited
+from `K0`, the two owners were `K0`'s slot and the copy, so the parent's string changed. The same happened for
+`instance.t += "?"` on a class's static field. Fix in `src/vm.cpp`: the string last read from a static field
+through a subclass or an instance is never appended in place (a pointer that is only compared). The strict native
+backend follows (its `lit` model of the bug is gone from the append path). Test `tests/static_string_inherit`;
+`tests/strict/native/h13_static_str.expected` changed in two lines, which encoded the bug. Checked by me:
+`tests/run.sh` 232 passed, 0 failed; native tests pass; transpile suite clean; the old backend gives the VM's
+output on the new test.
+Decision D74: the fix costs one non-in-place append when the parent's own string is appended right after such a
+read (the marker can stay on it). Accepted: the result is the same, only that one append copies.
+VS Code extension (repo `phdgamer0/vscode-support-for-y--`, branch `update-syntax-1.1`, not `main`): grammar
+rewritten for the current language, 15 snippets (each compiled with `ymm`), 6 example programs (each run),
+version 1.1.0. The grammar was not run through a TextMate tokenizer (installing one was refused by the permission
+system); only JSON validity, regex compilation and include names were checked.
+Book: mdBook uses highlight.js, so the TextMate grammar cannot be loaded there. `book/ymm-highlight.js` was
+brought in line (None, str, object, `#mode=`) and `docs/book` rebuilt with mdbook 0.5.4.
