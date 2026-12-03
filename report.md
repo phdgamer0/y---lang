@@ -1311,3 +1311,40 @@ result, a wrong native program does not. Some refusals are by name and wider tha
 `let const` names of the whole file; the destructor test checks only division, modulo and index): to narrow in a
 later stage, by count. Next strict stage: breadth by count, reference expressions first, and the owner's ruling
 that an overflowing comprehension gets `list[bigint]`.
+
+## Transpiler round 17: merged and measured; checkpoint (2026-12-04, `feature-transpiler`)
+
+Branch `tp17/diffs` (9 commits), log `docs/transpiler-log-round17.md`. Merged with `--no-ff`, no conflict. My own
+run after the merge: `tests/run.sh` 232 passed; `tests/strict/run.sh` 144 passed; `tests/strict/native/run.sh`
+all pass; `tests/transpile/run.sh` 176 + 11 (was 168 + 11), no failures. Corpus (`build/round17m.json`): pass
+3,749, vm_skip 91, module 30, by_nature 5, cpp_error 1 (`ch01/p5/l3.ymm`, see below; after the repair the two
+folders give pass 270, vm_skip 17, so the corpus is back at 3,750 as in round 16).
+Agent's numbers, not rerun by me: generator differences plus native timeouts over 15 seeds of 300 programs:
+fresh 301-305 from 7 + 2 to 1 + 2; 101-105 from 6 + 1 to 3 + 1; 201-205 from 12 + 1 to 2 + 3 (the "before" of the
+last two are round 16's numbers). Fixed: destructor of a half-built object (6 of 8), a failing parameter check is
+held back until every argument is evaluated (4 of 4), `r = @x.f` on a typed variable, `@obj.f` to a typed `@`
+parameter, inlined `finally` of an outer `try` inside an inner `try`. Old-backend strict programs: 517 of 520
+(round 16: 373 of 382). Benchmarks: within 0.12% with one library for both; up to +1.69% (`string_build`,
+identical generated C++) between two builds of `libylang_core.so`: the same library build effect S15 saw on
+`bigint_fact`. Cost: about 20 hours; the proof ran three times.
+Left: recursion limit reached at another point (2, by nature); exceptions through deep recursion are slow
+natively and time out (5: each throw unwinds up to 20,000 y-- frames of 3 to 5 C++ frames; no small fix);
+argument order with a user `__plus__` (1); two comparison operands that both raise (1); destructor timing (2, not
+reduced). Speed leftovers of round 14: not started. `-0.0` constant: VM side, still open.
+Finding (mine): the cpp_error row was our own tooling. `scripts/strict_examples_check.py` linked files over
+200 KB into its work folder and `verify()` copied the strict version over the link, so 8 original book examples
+(`ch01/p5/l2`, `l3`, `n_blk`; `ch01/p6/ops1e5`, `nest_blk10000`, `many_fn`, `long_str`, `long_ident`) were
+overwritten with their strict versions, 5 during S14 and 3 by my own S15 check. `l3.ymm` then went to the native
+backend and its 100,000-line `main` does not compile in 5 minutes. Repair: the script copies every file now; the
+8 files were restored by removing what the converter adds (pragma line, `-> None` / `-> int`, one `: str` /
+`: int`), each gives the same VM result as its strict version; rerun of the check: 3,870 rows, 0 failures, and
+the originals keep their checksums. `ylang-book-work` has no version control, so byte-equality with the lost
+originals cannot be shown. Not changed: `scripts/transpile_check.py` still links big files and sub-folders into
+its sandbox; a program that writes into such a file would change the original.
+Decision D77: no round 18 is launched. The owner asked to see round 17 first, then said to stop after it and mark
+a checkpoint. What a further round could fix is about 4 programs in 4,500; the timeouts need another way of
+handling exceptions and destructors natively, which is not a fix round. Tag `checkpoint/2026-12-04`.
+State at the checkpoint: no agent running. `proto/no-cycles` (local branch and worktree, not merged, not pushed)
+holds the `CycleError` prototype, write-up `docs/no-cycles-prototype.md` there. Open for the owner: round 18 or
+not; `CycleError` as a rule and in which modes; F4. Not started: VM round with the rulings of 2026-12-03, strict
+stage 16.

@@ -15,7 +15,6 @@ REPO = os.path.dirname(HERE)
 SE = os.path.join(REPO, "strict_examples")
 BOOK = os.environ.get("BOOK_EXAMPLES", "/home/phd/Desktop/CppStuff/Projects/y--lang/ylang-book-work/examples")
 SRC_A = os.path.join(REPO, "example programs")
-BIG = 200_000
 
 def src_path(rel):
     """manifest source path -> absolute path. `example programs/x` (A) or `book/chNN/x` (B)"""
@@ -29,7 +28,7 @@ def strict_path(rel):
     return os.path.join(SE, "examples", rel[len("example programs/"):])
 
 def stage(srcdir, dst):
-    """private copy of a folder: small files copied, big ones linked (they are only read)"""
+    """private copy of a folder. Every file is copied: a link here let verify() write a strict version into the original"""
     os.makedirs(dst, exist_ok=True)
     for name in os.listdir(srcdir):
         s, d = os.path.join(srcdir, name), os.path.join(dst, name)
@@ -37,10 +36,7 @@ def stage(srcdir, dst):
             if os.path.isdir(s) and not os.path.islink(s):
                 stage(s, d)
             elif os.path.isfile(s):
-                if os.path.getsize(s) > BIG:
-                    os.symlink(s, d)
-                else:
-                    shutil.copyfile(s, d)
+                shutil.copyfile(s, d)
         except OSError:
             pass
 
