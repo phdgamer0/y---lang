@@ -61,7 +61,7 @@ Instructions of the native `-O3` benchmarks (`perf stat -e instructions:u`, mill
 | b_recobj | 2050 | 1792 | -12.6% |
 | h_treerec | 1475 | 1327 | -10.0% |
 | loop_sum_untyped | 1005 | 945 | -6.0% |
-| fib_untyped | 1224 | 1245 | +1.7% |
+| fib_untyped | 1224 | 1238 | +1.1% |
 | n_queens | 2492 | 2521 | +1.2% |
 | every other program (22) | | | within 0.3% |
 
@@ -82,4 +82,5 @@ Not done (no measured gain; the time went to the causes above): a C++ `switch` f
 
 ## Checks (final binary)
 
-Filled in by the hand-back report of the round; see below the commit `docs: round 15 checks`.
+`tests/run.sh` 231 passed, 0 failed; `tests/strict/run.sh` 123 passed; `tests/transpile/run.sh` 151 + 11 pass; corpus (`example programs` and book `ch*`, 3,870 programs): pass 3,745, vm_skip 90, module 30, by_nature 5, nothing else (the task text expected 3,750 / 91: the folder has 3,870 programs now and no program fails); `tests` folder: only `nested_function_scope`, `enum_local_type`, `gc_cycle_destructor_timing` and the new `transpile_todo/r15_const_arg_unknown_trigger` differ; `transpile_opt_check.sh`: 152 same, 1 skipped (`rt_references`).
+Not run: sanitizers, Clang, the generator `--order` mode, the generator on new seeds after the fixes.
