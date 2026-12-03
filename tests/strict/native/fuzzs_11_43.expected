@@ -1,0 +1,88 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_43.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0005 self-comparison]: 'oa1' is compared with itself
+  --> fuzzs_11_43.Y:62:69
+   |
+62 |    try: { println(oa1 < ob1, oa1 <= ob1, oa1 > ob1, oa1 >= ob1, oa1 <= oa1, oa1 < oa1) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa1' is compared with itself
+  --> fuzzs_11_43.Y:62:81
+   |
+62 |    try: { println(oa1 < ob1, oa1 <= ob1, oa1 > ob1, oa1 >= ob1, oa1 <= oa1, oa1 < oa1) } catch Error as e1 do: { println("E", e1.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa6' is compared with itself
+  --> fuzzs_11_43.Y:71:69
+   |
+71 |    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa6' is compared with itself
+  --> fuzzs_11_43.Y:71:81
+   |
+71 |    try: { println(oa6 < ob6, oa6 <= ob6, oa6 > ob6, oa6 >= ob6, oa6 <= oa6, oa6 < oa6) } catch Error as e6 do: { println("E", e6.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_43.Y (5 warnings)
+false false false false true false
+x y 1 {:} 0
+1
+{,} {10, 0, -1} {10, 0, -1, 40} {10, 0, -1, 40} {40} {10, 0, -1}
+va 2 100 0
+300
+zed 2 {"q" : 100, "bb" : 0, "mid" : 40, "k" : 40} 4
+182
+false false false false true false
+110.25
+2
+tb 1
+a yes
+tb 1
+sub tb 2
+false false
+has 1
+lacks 0
+true false
+sub tb 2
+true <Bx instance>
+tb 1
+a yes
+tb 1
+sub tb 5
+false true
+has 2
+lacks 0
+false false
+sub tb 5
+true <Sub instance>
+
+tb 2
+a yes
+tb 2
+tb 2
+tb 2
+false <Bx instance> <Bx instance>
+has 1
+lacks 0
+false false
+tb 1
+true <Bx instance>
+1
+va 10 5 0
+1005
+4.0
+4.0
+Program finished successfully in X seconds with code 0
+rc=0

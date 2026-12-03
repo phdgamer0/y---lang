@@ -1,0 +1,20 @@
+#mode=strict
+~ a variadic function called 2 million times with 3 arguments and a keyword one with 2 keywords (native since stage S10; dict-of-lists and destructors are not native, so they have no benchmark)
+define function total(base: int, *xs: int) -> int: {
+   let t := base
+   for x in xs do: { t += x }
+   return t
+}
+define function weighted(n: int, **w: int) -> int: {
+   let t := n
+   for k, v in w do: { t += v }
+   return t
+}
+define function main() -> None: {
+   let acc := 0
+   for i in 0..2000000 do: {
+      acc = (acc + total(i, 1, 2, 3)) % 1000000007
+      acc = (acc + weighted(i, a=1, b=2)) % 1000000007
+   }
+   println(acc)
+}

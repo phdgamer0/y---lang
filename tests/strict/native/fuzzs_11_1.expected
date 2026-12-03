@@ -1,0 +1,70 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_1.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_1.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_1.Y:68:69
+   |
+68 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_1.Y:68:81
+   |
+68 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0001 unused-variable]: 'rr12' is never read
+  --> fuzzs_11_1.Y:77:15
+   |
+77 |    try: { let rr12 := ax12 and bx12 } catch Error as e12 do: { println("E", e12.message) }
+   |               ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr12`
+77 ~    try: { let _rr12 := ax12 and bx12 } catch Error as e12 do: { println("E", e12.message) }
+
+warning[W0001 unused-variable]: 'rr14' is never read
+  --> fuzzs_11_1.Y:81:15
+   |
+81 |    try: { let rr14 := ax14 & bx14 } catch Error as e14 do: { println("E", e14.message) }
+   |               ^^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr14`
+81 ~    try: { let _rr14 := ax14 & bx14 } catch Error as e14 do: { println("E", e14.message) }
+
+warning: fuzzs_11_1.Y (6 warnings)
+3 3 {:}
+3
+0
+ppx ypzed
+{:}
+
+va 3 100 0
+400
+px ybbx yqx ybb
+false false false false true false
+(10.25, "kiwi", 1.5, false, 2, true)
+true true false false
+a 1 {"beta" : 1, "x" : 5, "bb" : 2, "w" : 7, "k" : 40, "alpha" : 5} 6
+61
+0
+10.25 float
+3 integer
+Program finished successfully in X seconds with code 0
+rc=0

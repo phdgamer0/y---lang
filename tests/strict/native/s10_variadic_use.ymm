@@ -1,0 +1,17 @@
+#mode=strict
+define function total(*xs: int) -> int: {
+  let s: int = 0
+  for x in xs do: { s += x }
+  return s
+}
+define function first(*xs: str) -> int: {
+  return length(xs[0])
+}
+define function lens(*xs: str) -> list[int]: {
+  return [length(x) for x in xs]
+}
+define function main() -> None: {
+  println(total(1, 2, 3), total())
+  println(first("abc", "b"))
+  println(lens("aa", "b"))
+}

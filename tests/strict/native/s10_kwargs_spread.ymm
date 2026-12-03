@@ -1,0 +1,24 @@
+#mode=strict
+define function t(label: str, **attrs: int) -> int: {
+   println(label, attrs, length(attrs))
+   return 0
+}
+define function u(*xs: int, **kw: int) -> None: {
+   println(length(xs), kw)
+   for x in xs do: { println(x) }
+}
+define function f(n: int) -> int: {
+   println("f", n)
+   return n
+}
+define function main() -> None: {
+   t("a", **{"p": 1, "q": 2, "r": 3})
+   t("a", w=0, **{"p": 1, "q": 2}, z=5)
+   t("a", **{"p": 1}, **{"q": 2})
+   t("a", **{"p": f(1), "q": f(2)}, k=f(3))
+   u(1, 2, k=1)
+   u(*[1, 2], **{"a": 1, "b": 2})
+   u(**{"a": 1, "b": 2})
+   u()
+   t("a", zz=f(9), aa=f(8))
+}

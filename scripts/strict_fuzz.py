@@ -1224,6 +1224,198 @@ class GB:
         return "\n".join(out) + "\n"
 
 
+class GS:
+    """Stage S10 programs: variadic and keyword-collecting parameters (spread, omit, named), tuple +, set operators and inclusion,
+    list ordering, `and` / `or` that yield an operand, classes with __to_bool__ / __lacks__ / __has__ and a one-object __destruct__."""
+    INTS = [0, 1, -1, 2, 3, 5, 7, 10, 40, 100]
+    FLOATS = ["0.0", "1.5", "-2.5", "2.0", "0.5", "10.25", "3.0"]
+    STRS = ['"a"', '"bb"', '"zed"', '"x y"', '""', '"kiwi"', '"p"', '"q"']
+    KEYS = ["alpha", "beta", "zeta", "k", "x", "y", "z", "mid", "w", "p", "q", "r", "aa", "bb"]
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def ints(self, lo, hi):
+        return [self.r.choice(self.INTS) for _ in range(self.r.randint(lo, hi))]
+
+    def T(self, L, code):
+        self.n += 1
+        L(f"   try: {{ {code} }} catch Error as e{self.n} do: {{ println(\"E\", e{self.n}.message) }}")
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S10"]
+        L = out.append
+        use_class = r.random() < 0.6
+        L("define function va(a: int, b: int = 5, *xs: int) -> int: {")
+        L("   let t := a * 100 + b")
+        L("   for x in xs do: { t += x }")
+        L("   println(\"va\", a, b, length(xs))")
+        L("   if length(xs) > 1: { t += xs[1] }")
+        L("   return t")
+        L("}")
+        L("define function vf(*xs: float) -> float: {")
+        L("   let t := 0.0")
+        L("   for x in xs do: { t += x }")
+        L("   return t")
+        L("}")
+        L("define function vs(sep: str, *xs: str) -> str: {")
+        L("   let parts: list[str] = []")
+        L("   for x in xs do: { parts.append(x) }")
+        L("   return parts.join(sep)")
+        L("}")
+        L("define function vb(*xs: bool) -> int: {")
+        L("   let n := 0")
+        L("   for x in xs do: { if x: { n += 1 } }")
+        L("   return n")
+        L("}")
+        L("define function kw(label: str, n: int = 1, **opts: int) -> int: {")
+        L("   println(label, n, opts, length(opts))")
+        L("   let t := n")
+        L("   for k, v in opts do: { t += v }")
+        L("   return t")
+        L("}")
+        L("define function kws(**o: str) -> None: {")
+        L("   println(o)")
+        L("   for k, v in o do: { print(k, v, \"\") }")
+        L("   println()")
+        L("}")
+        L("define function both(a: int, *xs: int, **o: int) -> int: {")
+        L("   println(a, length(xs), o)")
+        L("   return a + length(o)")
+        L("}")
+        if use_class:
+            L("define class Bx: {")
+            L("   #public:")
+            L("      let self.n: int = 0")
+            L("      define function __construct__(n: int) -> object: { self.n = n }")
+            L("      define function __to_bool__() -> bool: { println(\"tb\", self.n) return self.n > 0 }")
+            L("      define function __has__(x: int) -> bool: { println(\"has\", x) return x === self.n }")
+            L("      define function __lacks__(x: int) -> bool: { println(\"lacks\", x) return x > self.n }")
+            L("   #protected:")
+            L("   #private:")
+            L("}")
+            L("define class Sub: inherits Bx: {")
+            L("   #public:")
+            L("      define function __construct__(n: int) -> object: { super().__construct__(n) }")
+            L("      define function __to_bool__() -> bool: { println(\"sub tb\", self.n) return self.n < 3 }")
+            L("   #protected:")
+            L("   #private:")
+            L("}")
+        L("define function main() -> None: {")
+        L("   let sp: list[int] = [4, 5, 6]")
+        L("   let spf: list[float] = [1.5, 2.5]")
+        T = lambda c: self.T(L, c)
+        for _ in range(r.randint(8, 16)):
+            k = r.choice(["va", "vf", "vs", "vb", "kw", "kws", "both", "tup", "set", "setord", "lord", "andor", "andor2", "cls"] if use_class else
+                         ["va", "vf", "vs", "vb", "kw", "kws", "both", "tup", "set", "setord", "lord", "andor", "andor2"])
+            s = self.n + 1
+            if k == "va":
+                form = r.choice(["plain", "spread", "named", "omit", "defname"])
+                a = r.choice(self.INTS)
+                if form == "plain": T(f"println(va({a}{''.join(', ' + str(x) for x in self.ints(0, 4))}))")
+                elif form == "spread": T(f"println(va({a}, {r.choice(self.INTS)}, *sp))")
+                elif form == "named": T(f"println(va(b={r.choice(self.INTS)}, a={a}))")
+                elif form == "omit": T(f"println(va({a}, omit{''.join(', ' + str(x) for x in self.ints(0, 3))}))")
+                else: T(f"println(va({a}, b={r.choice(self.INTS)}))")
+            elif k == "vf":
+                form = r.choice(["plain", "spread", "mix"])
+                if form == "plain": T(f"println(vf({', '.join(r.choice(self.FLOATS) for _ in range(r.randint(0, 4)))}))")
+                elif form == "spread": T("println(vf(*spf))")
+                else: T(f"println(vf({r.choice(self.INTS)}, {r.choice(self.FLOATS)}, {r.choice(self.INTS)}))")
+            elif k == "vs":
+                T(f"println(vs({r.choice(self.STRS)}{''.join(', ' + r.choice(self.STRS) for _ in range(r.randint(0, 4)))}))")
+            elif k == "vb":
+                T(f"println(vb({', '.join(r.choice(['true', 'false', '1 < 2', '3 < 2']) for _ in range(r.randint(0, 5)))}))")
+            elif k == "kw":
+                ks = r.sample(self.KEYS, r.randint(0, 4))
+                args = [f"{kk}={r.choice(self.INTS)}" for kk in ks]
+                if r.random() < 0.4: args.insert(r.randint(0, len(args)), f"n={r.choice(self.INTS)}")
+                if r.random() < 0.3:
+                    sk = r.sample(self.KEYS, r.randint(1, 3))
+                    sk = [x for x in sk if x not in ks]
+                    if sk:
+                        args.insert(r.randint(0, len(args)), "**{" + ", ".join(f'"{x}": {r.choice(self.INTS)}' for x in sk) + "}")
+                lab = r.choice(self.STRS)
+                if r.random() < 0.3: args.insert(0, f"label={lab}")
+                else: args.insert(0, lab)
+                T(f"println(kw({', '.join(args)}))")
+            elif k == "kws":
+                ks = r.sample(self.KEYS, r.randint(0, 5))
+                T(f"kws({', '.join(f'{kk}={r.choice(self.STRS)}' for kk in ks)})")
+            elif k == "both":
+                T(f"println(both({r.choice(self.INTS)}{''.join(', ' + str(x) for x in self.ints(0, 3))}{''.join(', ' + kk + '=' + str(r.choice(self.INTS)) for kk in r.sample(self.KEYS, r.randint(0, 3)))}))")
+            elif k == "tup":
+                def t():
+                    items = []
+                    for _ in range(r.randint(1, 3)):
+                        items.append(r.choice([str(r.choice(self.INTS)), r.choice(self.FLOATS), r.choice(self.STRS), r.choice(["true", "false"])]))
+                    return "(" + ", ".join(items) + ("," if len(items) == 1 else "") + ")"
+                T(f"println({t()} + {t()}{(' + ' + t()) if r.random() < 0.4 else ''})")
+            elif k == "set":
+                def st():
+                    if r.random() < 0.5:
+                        return "{" + ", ".join(str(x) for x in sorted(set(self.ints(1, 5)))) + "}"
+                    return "{" + ", ".join(sorted(set(r.choice(self.STRS) for _ in range(r.randint(1, 4))))) + "}"
+                if r.random() < 0.5:
+                    a = "{" + ", ".join(str(x) for x in sorted(set(self.ints(1, 6)))) + "}"
+                    b = "{" + ", ".join(str(x) for x in sorted(set(self.ints(1, 6)))) + "}"
+                else:
+                    a = "{" + ", ".join(sorted(set(r.choice(self.STRS) for _ in range(r.randint(1, 5))))) + "}"
+                    b = "{" + ", ".join(sorted(set(r.choice(self.STRS) for _ in range(r.randint(1, 5))))) + "}"
+                ty = "set[int]" if a[1] != '"' else "set[str]"
+                L(f"   let sa{s}: {ty} = {a}")
+                L(f"   let sb{s}: {ty} = {b}")
+                T(f"println(sa{s} - sb{s}, sb{s} - sa{s}, sa{s} + sb{s}, sa{s} || sb{s}, sa{s} && sb{s}, sa{s} ^^ sb{s})")
+            elif k == "setord":
+                a = "{" + ", ".join(str(x) for x in sorted(set(self.ints(1, 4)))) + "}"
+                b = "{" + ", ".join(str(x) for x in sorted(set(self.ints(1, 4)))) + "}"
+                L(f"   let oa{s}: set[int] = {a}")
+                L(f"   let ob{s}: set[int] = {b}")
+                T(f"println(oa{s} < ob{s}, oa{s} <= ob{s}, oa{s} > ob{s}, oa{s} >= ob{s}, oa{s} <= oa{s}, oa{s} < oa{s})")
+            elif k == "lord":
+                kind = r.choice(["int", "float", "bool"])
+                def lst():
+                    n = r.randint(0, 4)
+                    if kind == "int": return "[" + ", ".join(str(r.choice([0, 1, 2, 3])) for _ in range(n)) + "]"
+                    if kind == "float": return "[" + ", ".join(r.choice(["0.0", "1.5", "2.5", "1.0"]) for _ in range(n)) + "]"
+                    return "[" + ", ".join(r.choice(["true", "false"]) for _ in range(n)) + "]"
+                L(f"   let la{s}: list[{kind}] = {lst()}")
+                L(f"   let lb{s}: list[{kind}] = {lst()}")
+                T(f"println(la{s} < lb{s}, la{s} <= lb{s}, la{s} > lb{s}, la{s} >= lb{s})")
+            elif k == "andor":
+                vals = [(r.choice(self.INTS), "int"), (r.choice(self.FLOATS), "float")]
+                (a, ta), (b, tb) = r.choice(vals), r.choice(vals)
+                op = r.choice(["and", "or", "&", "|"])
+                L(f"   let ax{s}: {ta} = {a}")
+                L(f"   let bx{s}: {tb} = {b}")
+                if ta == tb:
+                    T(f"let rr{s} := ax{s} {op} bx{s}")
+                    T(f"println(ax{s} {op} bx{s}, typeof(ax{s} {op} bx{s}))")
+                else:
+                    L(f"   let rr{s}: int | float = ax{s} {op} bx{s}")
+                    T(f"println(rr{s}, typeof(rr{s}))")
+            elif k == "andor2":
+                op = r.choice(["and", "or"])
+                a, b = r.choice(self.STRS), r.choice(self.STRS)
+                L(f"   let sx{s}: str = {a}")
+                L(f"   let sy{s}: str = {b}")
+                T(f"println(sx{s} {op} sy{s}, (sx{s} {op} sy{s}) === sx{s}, sx{s} {op} sy{s} {op} \"fin\")")
+            elif k == "cls":
+                c1 = r.choice(["Bx", "Sub"])
+                c2 = r.choice(["Bx", "Sub"])
+                L(f"   let ca{s} := {c1}({r.choice([0, 1, 2, 5])})")
+                L(f"   let cb{s} := {c2}({r.choice([0, 1, 2, 5])})")
+                T(f"if ca{s}: {{ println(\"a yes\") }} else: {{ println(\"a no\") }}")
+                if c1 == c2: T(f"println(!ca{s}, ca{s} and cb{s}, ca{s} or cb{s})")
+                else: T(f"println(!ca{s}, !cb{s})")
+                T(f"println({r.choice([0, 1, 2, 5])} is in ca{s}, {r.choice([0, 1, 2, 5])} is not in cb{s})")
+                T(f"println(ca{s} == cb{s}, ca{s} if cb{s} else cb{s})")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1235,6 +1427,7 @@ def main():
     ap.add_argument("--tuples", action="store_true", help="generate tuple and set programs (stage S7)")
     ap.add_argument("--s8", action="store_true", help="generate stage S8 programs: lists of tuples, lambdas, int | float, comprehensions, sets")
     ap.add_argument("--s9", action="store_true", help="generate stage S9 programs: bigint, cached, slices, imports (writes mod_s9_fz.ymm into the output folder)")
+    ap.add_argument("--s10", action="store_true", help="generate stage S10 programs: variadic / keyword parameters, tuple +, set operators, list ordering, and/or operands, __to_bool__ / __lacks__")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1245,8 +1438,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

@@ -1,0 +1,60 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_18.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_18.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0001 unused-variable]: 'rr1' is never read
+  --> fuzzs_11_18.Y:62:15
+   |
+62 |    try: { let rr1 := ax1 or bx1 } catch Error as e1 do: { println("E", e1.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr1`
+62 ~    try: { let _rr1 := ax1 or bx1 } catch Error as e1 do: { println("E", e1.message) }
+
+warning[W0001 unused-variable]: 'rr3' is never read
+  --> fuzzs_11_18.Y:66:15
+   |
+66 |    try: { let rr3 := ax3 | bx3 } catch Error as e3 do: { println("E", e3.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr3`
+66 ~    try: { let _rr3 := ax3 | bx3 } catch Error as e3 do: { println("E", e3.message) }
+
+warning: fuzzs_11_18.Y (4 warnings)
+2.0 float
+1 integer
+2
+va 100 10 0
+10010
+8.0
+sub tb 5
+a no
+sub tb 5
+sub tb 5
+sub tb 5
+true <Sub instance> <Sub instance>
+has 0
+lacks 5
+false false
+sub tb 5
+true <Sub instance>
+2
+0.5
+{"q" : "kiwi", "y" : "kiwi", "z" : "kiwi"}
+q kiwi y kiwi z kiwi 
+Program finished successfully in X seconds with code 0
+rc=0

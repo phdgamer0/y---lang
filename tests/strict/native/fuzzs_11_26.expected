@@ -1,0 +1,64 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_26.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_26.Y:42:8
+   |
+42 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+42 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa4' is compared with itself
+  --> fuzzs_11_26.Y:48:69
+   |
+48 |    try: { println(oa4 < ob4, oa4 <= ob4, oa4 > ob4, oa4 >= ob4, oa4 <= oa4, oa4 < oa4) } catch Error as e4 do: { println("E", e4.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa4' is compared with itself
+  --> fuzzs_11_26.Y:48:81
+   |
+48 |    try: { println(oa4 < ob4, oa4 <= ob4, oa4 > ob4, oa4 >= ob4, oa4 <= oa4, oa4 < oa4) } catch Error as e4 do: { println("E", e4.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_26.Y:53:69
+   |
+53 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_26.Y:53:81
+   |
+53 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_26.Y (6 warnings)
+5 2 {"aa" : 2, "y" : 1, "bb" : 40}
+8
+0 3 {:}
+0
+
+true true false false true false
+{"aa" : "kiwi", "p" : "q"}
+aa kiwi p q 
+(100, -2.5, 0.0)
+false false false false true false
+
+{"aa" : "x y", "alpha" : "kiwi", "p" : "a", "q" : "kiwi", "y" : "x y"}
+aa x y alpha kiwi p a q kiwi y x y 
+zedbb
+
+Program finished successfully in X seconds with code 0
+rc=0

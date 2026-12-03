@@ -1,0 +1,6 @@
+#mode=strict
+import fail, ok from "mod_s10_err.ymm"
+define function main() -> None: {
+   println(ok(1))
+   println(fail(5))
+}

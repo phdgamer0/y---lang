@@ -1,0 +1,6 @@
+#mode=strict
+define function fail(n: int) -> int: {
+   let xs: list[int] = [1]
+   return xs[n]
+}
+define function ok(n: int) -> int: { return n + 1 }

@@ -1,0 +1,30 @@
+#mode=strict
+~ the one shape of __destruct__ that is native: one object, created by a top-level let of main
+define class Resource: {
+   #public:
+      let self.id: int = 0
+      let self.log: list[str] = []
+      define function __construct__(id: int) -> object: { self.id = id  println("open", id) }
+      define function use(n: int) -> int: { return self.id * n }
+      define function __destruct__() -> None: { println("close", self.id) }
+   #protected:
+   #private:
+}
+
+define function work(n: int) -> int: {
+   let t := 0
+   for i in 0..n do: { t += i }
+   return t
+}
+
+define function main() -> None: {
+   println("start")
+   let res := Resource(7)
+   println(work(4), res.use(3), res.id)
+   try: {
+      let xs: list[int] = [1]
+      println(xs[3])
+   } catch IndexError as e do: { println("caught", e.message) }
+   if res.id > 5: { println("big") }
+   println("end", res.id)
+}

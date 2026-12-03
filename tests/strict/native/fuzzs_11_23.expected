@@ -1,0 +1,104 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_23.Y:58:8
+   |
+58 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+58 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_23.Y:59:8
+   |
+59 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+59 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0005 self-comparison]: 'oa2' is compared with itself
+  --> fuzzs_11_23.Y:66:69
+   |
+66 |    try: { println(oa2 < ob2, oa2 <= ob2, oa2 > ob2, oa2 >= ob2, oa2 <= oa2, oa2 < oa2) } catch Error as e2 do: { println("E", e2.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa2' is compared with itself
+  --> fuzzs_11_23.Y:66:81
+   |
+66 |    try: { println(oa2 < ob2, oa2 <= ob2, oa2 > ob2, oa2 >= ob2, oa2 <= oa2, oa2 < oa2) } catch Error as e2 do: { println("E", e2.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa3' is compared with itself
+  --> fuzzs_11_23.Y:69:69
+   |
+69 |    try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa3' is compared with itself
+  --> fuzzs_11_23.Y:69:81
+   |
+69 |    try: { println(oa3 < ob3, oa3 <= ob3, oa3 > ob3, oa3 >= ob3, oa3 <= oa3, oa3 < oa3) } catch Error as e3 do: { println("E", e3.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa13' is compared with itself
+  --> fuzzs_11_23.Y:88:78
+   |
+88 |    try: { println(oa13 < ob13, oa13 <= ob13, oa13 > ob13, oa13 >= ob13, oa13 <= oa13, oa13 < oa13) } catch Error as e13 do: { println("E", e13.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa13' is compared with itself
+  --> fuzzs_11_23.Y:88:92
+   |
+88 |    try: { println(oa13 < ob13, oa13 <= ob13, oa13 > ob13, oa13 >= ob13, oa13 <= oa13, oa13 < oa13) } catch Error as e13 do: { println("E", e13.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa18' is compared with itself
+  --> fuzzs_11_23.Y:99:78
+   |
+99 |    try: { println(oa18 < ob18, oa18 <= ob18, oa18 > ob18, oa18 >= ob18, oa18 <= oa18, oa18 < oa18) } catch Error as e18 do: { println("E", e18.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa18' is compared with itself
+  --> fuzzs_11_23.Y:99:92
+   |
+99 |    try: { println(oa18 < ob18, oa18 <= ob18, oa18 > ob18, oa18 >= ob18, oa18 <= oa18, oa18 < oa18) } catch Error as e18 do: { println("E", e18.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_23.Y (10 warnings)
+10 integer
+false false false false true false
+false false false false true false
+2 3 {:}
+2
+100 0 {"mid" : 1, "aa" : -1}
+102
+kiwi 1 {"bb" : -1, "aa" : 7, "r" : 10} 3
+17
+sub tb 0
+a yes
+sub tb 0
+tb 0
+false true
+has 0
+lacks 5
+true true
+tb 0
+true <Bx instance>
+{"", "a"} {"zed"} {"zed", "a", "", "bb"} {"zed", "a", "", "bb"} {"bb"} {"zed", "", "a"}
+-1 integer
+false false false false true false
+false false true true
+{100, 40, 10} {5} {5, 2, 7, 10, 40, 100} {5, 2, 7, 10, 40, 100} {7, 2} {5, 100, 40, 10}
+1
+(true, 3.0, "a", "a", false, true)
+false false false false true false
+Program finished successfully in X seconds with code 0
+rc=0

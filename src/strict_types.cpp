@@ -391,7 +391,7 @@ void StrictTc::scanCtorFields(ClassData *cd) {
 				VarInfo vi;
 				vi.kind = VarInfo::Param;
 				TypeP pt = ci->params[i].type;
-				vi.type = ci->params[i].variadic ? tList(pt) : ci->params[i].kwargs ? tDict(tStr(), pt) : pt;
+				vi.type = ci->params[i].variadic ? tVarTuple(pt) : ci->params[i].kwargs ? tDict(tStr(), pt) : pt;
 				declare(ci->params[i].name, vi);
 			}
 			VarInfo self;
@@ -879,7 +879,10 @@ void StrictTc::checkMultiLet(MultiLetStmt *m) {
 	if (m->unpack && m->values.size() >= 1 && m->values[0]) {
 		TypeP src = expr(m->values[0]);
 		std::vector<TypeP> el;
-		if (src->k == TK::Tuple) {
+		if (src->k == TK::Tuple && src->flex) {
+			for (size_t k = 0; k < m->names.size(); k++)
+				el.push_back(src->args[0]);
+		} else if (src->k == TK::Tuple) {
 			if (src->args.size() != m->names.size())
 				err("bad-subscript", "cannot unpack " + src->str() + " into " + std::to_string(m->names.size()) + " names", m->line, m->col, "", "")
 					.helps.push_back("the tuple has " + std::to_string(src->args.size()) + " elements");
@@ -1068,7 +1071,9 @@ void StrictTc::checkMultiAssign(MultiAssignStmt *m) {
 		TypeP src = expr(m->values[0]);
 		for (size_t k = 0; k < m->targets.size(); k++) {
 			TypeP et = tInvalid();
-			if (src->k == TK::Tuple) {
+			if (src->k == TK::Tuple && src->flex)
+				et = src->args[0];
+			else if (src->k == TK::Tuple) {
 				if (src->args.size() != m->targets.size() && k == 0)
 					err("bad-subscript", "cannot unpack " + src->str() + " into " + std::to_string(m->targets.size()) + " targets", m->line, m->col, "", "");
 				et = k < src->args.size() ? src->args[k] : tInvalid();
@@ -1146,7 +1151,7 @@ void StrictTc::checkForEach(ForEachStmt *f) {
 				}
 			} else if (ct->k != TK::Invalid) {
 				TypeP e = strictIterElem(ct);
-				if (e && e->k == TK::Tuple && e->args.size() == vars.size())
+				if (e && e->k == TK::Tuple && !e->flex && e->args.size() == vars.size())
 					for (size_t k = 0; k < vars.size(); k++)
 						vars[k] = e->args[k];
 				else if (e && e->k != TK::Invalid && e->k != TK::Tuple && e->k != TK::List) {
@@ -1448,7 +1453,7 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 		VarInfo vi;
 		vi.kind = VarInfo::Param;
 		TypeP pt = p.sty ? p.sty : tInvalid();
-		vi.type = p.isVariadic ? tList(pt) : p.isKwargs ? tDict(tStr(), pt) : pt;
+		vi.type = p.isVariadic ? tVarTuple(pt) : p.isKwargs ? tDict(tStr(), pt) : pt;
 		vi.isConst = p.isConst;
 		vi.isRefParam = p.mode == CopyMode::REF;
 		declare(p.name, vi);

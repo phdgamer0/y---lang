@@ -1,0 +1,8 @@
+#mode=strict
+define function mut(*xs: int) -> list[int]: {
+  xs.append(99)
+  return xs
+}
+define function main() -> None: {
+  println(mut(1, 2))
+}

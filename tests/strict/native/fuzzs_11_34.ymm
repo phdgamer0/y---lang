@@ -1,0 +1,62 @@
+#mode=strict
+~ generated: stage S10
+define function va(a: int, b: int = 5, *xs: int) -> int: {
+   let t := a * 100 + b
+   for x in xs do: { t += x }
+   println("va", a, b, length(xs))
+   if length(xs) > 1: { t += xs[1] }
+   return t
+}
+define function vf(*xs: float) -> float: {
+   let t := 0.0
+   for x in xs do: { t += x }
+   return t
+}
+define function vs(sep: str, *xs: str) -> str: {
+   let parts: list[str] = []
+   for x in xs do: { parts.append(x) }
+   return parts.join(sep)
+}
+define function vb(*xs: bool) -> int: {
+   let n := 0
+   for x in xs do: { if x: { n += 1 } }
+   return n
+}
+define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   println(label, n, opts, length(opts))
+   let t := n
+   for k, v in opts do: { t += v }
+   return t
+}
+define function kws(**o: str) -> None: {
+   println(o)
+   for k, v in o do: { print(k, v, "") }
+   println()
+}
+define function both(a: int, *xs: int, **o: int) -> int: {
+   println(a, length(xs), o)
+   return a + length(o)
+}
+define function main() -> None: {
+   let sp: list[int] = [4, 5, 6]
+   let spf: list[float] = [1.5, 2.5]
+   try: { println(va(40, 1, *sp)) } catch Error as e1 do: { println("E", e1.message) }
+   let sx2: str = ""
+   let sy2: str = "a"
+   try: { println(sx2 and sy2, (sx2 and sy2) === sx2, sx2 and sy2 and "fin") } catch Error as e2 do: { println("E", e2.message) }
+   let sx3: str = "p"
+   let sy3: str = ""
+   try: { println(sx3 or sy3, (sx3 or sy3) === sx3, sx3 or sy3 or "fin") } catch Error as e3 do: { println("E", e3.message) }
+   let sa4: set[int] = {-1, 2, 5, 10}
+   let sb4: set[int] = {0, 3, 100}
+   try: { println(sa4 - sb4, sb4 - sa4, sa4 + sb4, sa4 || sb4, sa4 && sb4, sa4 ^^ sb4) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(va(b=5, a=100)) } catch Error as e5 do: { println("E", e5.message) }
+   let ax6: float = 0.5
+   let bx6: int = 5
+   let rr6: int | float = ax6 & bx6
+   try: { println(rr6, typeof(rr6)) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(va(5, 7)) } catch Error as e7 do: { println("E", e7.message) }
+   let sa8: set[int] = {-1, 2, 10}
+   let sb8: set[int] = {-1, 40, 100}
+   try: { println(sa8 - sb8, sb8 - sa8, sa8 + sb8, sa8 || sb8, sa8 && sb8, sa8 ^^ sb8) } catch Error as e8 do: { println("E", e8.message) }
+}

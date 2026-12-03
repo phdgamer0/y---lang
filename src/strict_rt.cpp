@@ -56,13 +56,17 @@ long long err_code(const char *type) {
 	std::vector<std::string> lin = o->ys_lineage();
 	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
 	e.lineage = lin;
+	if (gCurFile) e.file = gCurFile;
 	Error r;
 	r.p = std::make_shared<LangError>(e);
 	r.obj = o;
 	throw r;
 }
+const char *gCurFile = nullptr;
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
-	throw wrap(makeError(type, msg, line, col));
+	LangError e = makeError(type, msg, line, col);
+	if (gCurFile) e.file = gCurFile;
+	throw wrap(e);
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }

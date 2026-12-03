@@ -1,0 +1,26 @@
+#mode=strict
+define function t(label: str, **attrs: int) -> int: {
+   println(label, attrs, length(attrs))
+   let s := 0
+   for k, v in attrs do: { s += v }
+   return s
+}
+define function u(a: int, *xs: int, **kw: str) -> int: {
+   println(a, length(xs), kw)
+   return length(kw)
+}
+define function w(**kw: float) -> None: {
+   println(kw)
+}
+define function main() -> None: {
+   println(t("a"))
+   println(t("a", x=1))
+   println(t("a", x=1, y=2, z=3))
+   println(t("a", zeta=1, alpha=2, mid=3, b=4, c=5, d=6, e=7, f=8, g=9, h=10))
+   println(t(label="c", k=5))
+   println(t(k=5, label="c"))
+   println(u(1, 2, 3, k="4"))
+   println(u(1, p="q", r="s"))
+   w(a=1, b=2.5)
+   w()
+}

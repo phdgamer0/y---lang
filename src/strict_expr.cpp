@@ -435,7 +435,7 @@ TypeP StrictTc::comprehension(CompExpr *c, TypeP expected) {
 				types[1] = it->args[1];
 			} else {
 				TypeP el = strictIterElem(it);
-				if (el && el->k == TK::Tuple && el->args.size() == vs.size())
+				if (el && el->k == TK::Tuple && !el->flex && el->args.size() == vs.size())
 					types = el->args;
 				else if (el && el->k == TK::List)
 					types.assign(vs.size(), el->args[0]);
@@ -534,6 +534,8 @@ TypeP StrictTc::index(IndexExpr *e) {
 		if (base->k == TK::Range)
 			return tInt();
 		if (base->k == TK::Tuple) {
+			if (base->flex)
+				return base->args[0];
 			Expr *ie = e->index;
 			bool neg = false;
 			long long v = 0;
@@ -985,6 +987,9 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 			return L == R ? L : bad("the lists have different element types (" + L->args[0]->str() + " and " + R->args[0]->str() + ")");
 		if (L->k == TK::Set && R->k == TK::Set)
 			return L == R ? L : bad("the sets have different element types");
+		if (L->k == TK::Tuple && R->k == TK::Tuple && (L->flex || R->flex)) {
+			return bad("a variadic tuple (" + L->str() + ") has no static length: use `.to_list()` first");
+		}
 		if (L->k == TK::Tuple && R->k == TK::Tuple) {
 			std::vector<TypeP> el = L->args;
 			el.insert(el.end(), R->args.begin(), R->args.end());
@@ -1066,6 +1071,8 @@ TypeP StrictTc::binaryTypes(TokenType op, TypeP L, TypeP R, BinExpr *node, bool 
 	case TokenType::BITWISE_AND:
 	case TokenType::BITWISE_OR:
 	case TokenType::BITWISE_XOR:
+		if ((op == TokenType::BITWISE_AND || op == TokenType::BITWISE_OR || op == TokenType::BITWISE_XOR) && L->k == TK::Set && R->k == TK::Set) // `||` union, `&&` intersection, `^^` symmetric difference
+			return L == R ? L : bad("the sets have different element types");
 		if (L->k != TK::Float && R->k != TK::Float && ln && rn)
 			return numRank(L) == 2 || numRank(R) == 2 ? tBigInt() : tInt();
 		return bad("bit operations need ints");

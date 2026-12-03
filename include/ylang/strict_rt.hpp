@@ -62,6 +62,13 @@ struct Frame {
 	}
 	~Frame() { --depth; }
 };
+// the file whose code is running when it is not the main program (an imported strict module): errors raised there name it, as the VM does
+extern const char *gCurFile;
+struct FileScope {
+	const char *saved;
+	explicit FileScope(const char *f) : saved(gCurFile) { gCurFile = f; }
+	~FileScope() { gCurFile = saved; }
+};
 inline void leaf_check() { if (__builtin_expect(depth >= 20000, 0)) raise_recursion(); }
 
 // ---------------------------------------------------------------------------------------------------- ints with growth
@@ -678,6 +685,30 @@ template <class K, class V> inline V dat(Dict<K, V> &&d, const K &k, int line, i
 template <class K, class V> inline void ddel(Dict<K, V> &d, const K &k, int line, int col) {
 	if (__builtin_expect(d.erase(k) == 0, 0)) raise_key(dkey_str(k), true, line, col);
 }
+// set operators: the loops of the VM's EvaluateConstBinary (same insertion sequence, so the same hash order)
+template <class K> inline Set<K> set_union(const Set<K> &x, const Set<K> &y) { Set<K> out = x; out.insert(y.begin(), y.end()); return out; }
+template <class K> inline Set<K> set_diff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); return out; }
+template <class K> inline Set<K> set_inter(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (y.count(v)) out.insert(v); return out; }
+template <class K> inline Set<K> set_symdiff(const Set<K> &x, const Set<K> &y) { Set<K> out; for (auto &v : x) if (!y.count(v)) out.insert(v); for (auto &v : y) if (!x.count(v)) out.insert(v); return out; }
+// mode 0 `<` proper subset, 1 `<=`, 2 `>`, 3 `>=` (the VM's setOrder)
+template <class K> inline bool set_ord(int mode, const Set<K> &x, const Set<K> &y) {
+	const Set<K> &small = mode < 2 ? x : y, &big = mode < 2 ? y : x;
+	bool sub = small.size() <= big.size();
+	for (auto it = small.begin(); sub && it != small.end(); ++it) sub = big.count(*it) > 0;
+	return sub && (mode == 0 || mode == 2 ? small.size() < big.size() : true);
+}
+// a < b of two lists of numbers or bools (the VM's lessSeq)
+template <class V> inline bool lseq(const V &a, const V &b) {
+	size_t n = std::min(a.size(), b.size());
+	for (size_t i = 0; i < n; i++) {
+		if (a[i] < b[i]) return true;
+		if (b[i] < a[i]) return false;
+	}
+	return a.size() < b.size();
+}
+// the **kw dict of a call: the keywords are inserted in the order written, a `**dict` in its iteration order
+template <class D, class V> inline void kw_add(D &d, const std::string &k, V &&v) { d[k] = std::forward<V>(v); }
+template <class D> inline void kw_add(D &d, const D &src) { for (auto &kv : src) d[kv.first] = kv.second; }
 // `$d`: the VM's deepCopy fills a fresh map in the iteration order of the old one (so the copy can print in another order than the original)
 template <class K, class V> inline Dict<K, V> dcopy(const Dict<K, V> &d) { Dict<K, V> r; for (auto &kv : d) r[kv.first] = kv.second; return r; }
 // `d.clear()`: the VM moves the map out and clears the moved-from one, which leaves a single bucket (clear() alone keeps the bucket count)

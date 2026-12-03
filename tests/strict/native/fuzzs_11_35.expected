@@ -1,0 +1,41 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_35.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_35.Y:53:69
+   |
+53 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                     ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa7' is compared with itself
+  --> fuzzs_11_35.Y:53:81
+   |
+53 |    try: { println(oa7 < ob7, oa7 <= ob7, oa7 > ob7, oa7 >= ob7, oa7 <= oa7, oa7 < oa7) } catch Error as e7 do: { println("E", e7.message) }
+   |                                                                                 ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_35.Y (3 warnings)
+2 3 {"y" : 5, "beta" : 100, "w" : 2}
+5
+40 1 {"mid" : 7, "q" : 100}
+42
+4.0
+(0.0, 5, -2.5, 7, 7, "q")
+(false, -2.5, -2.5, -1)
+{"x y", "p"} {"zed", "bb", ""} {"zed", "bb", "", "p", "x y"} {"zed", "bb", "", "p", "x y"} {,} {"zed", "bb", "", "x y", "p"}
+false false false false true false
+2
+zed false fin
+va 0 2 0
+2
+1.5 float
+{5} {100, 10} {100, 10, -1, 5, 40} {100, 10, -1, 5, 40} {40, -1} {100, 10, 5}
+Program finished successfully in X seconds with code 0
+rc=0

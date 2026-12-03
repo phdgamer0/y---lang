@@ -19,6 +19,7 @@ TypeP tSet(TypeP e);
 TypeP tVector(TypeP e);
 TypeP tDict(TypeP k, TypeP v);
 TypeP tTuple(const std::vector<TypeP> &e);
+TypeP tVarTuple(TypeP e);
 TypeP tClass(const std::string &name);
 TypeP tClassObj(const std::string &name);
 TypeP tEnum(const std::string &name);	// a member of enum `name`

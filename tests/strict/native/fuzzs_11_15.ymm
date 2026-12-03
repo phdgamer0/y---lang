@@ -1,0 +1,75 @@
+#mode=strict
+~ generated: stage S10
+define function va(a: int, b: int = 5, *xs: int) -> int: {
+   let t := a * 100 + b
+   for x in xs do: { t += x }
+   println("va", a, b, length(xs))
+   if length(xs) > 1: { t += xs[1] }
+   return t
+}
+define function vf(*xs: float) -> float: {
+   let t := 0.0
+   for x in xs do: { t += x }
+   return t
+}
+define function vs(sep: str, *xs: str) -> str: {
+   let parts: list[str] = []
+   for x in xs do: { parts.append(x) }
+   return parts.join(sep)
+}
+define function vb(*xs: bool) -> int: {
+   let n := 0
+   for x in xs do: { if x: { n += 1 } }
+   return n
+}
+define function kw(label: str, n: int = 1, **opts: int) -> int: {
+   println(label, n, opts, length(opts))
+   let t := n
+   for k, v in opts do: { t += v }
+   return t
+}
+define function kws(**o: str) -> None: {
+   println(o)
+   for k, v in o do: { print(k, v, "") }
+   println()
+}
+define function both(a: int, *xs: int, **o: int) -> int: {
+   println(a, length(xs), o)
+   return a + length(o)
+}
+define class Bx: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __to_bool__() -> bool: { println("tb", self.n) return self.n > 0 }
+      define function __has__(x: int) -> bool: { println("has", x) return x === self.n }
+      define function __lacks__(x: int) -> bool: { println("lacks", x) return x > self.n }
+   #protected:
+   #private:
+}
+define class Sub: inherits Bx: {
+   #public:
+      define function __construct__(n: int) -> object: { super().__construct__(n) }
+      define function __to_bool__() -> bool: { println("sub tb", self.n) return self.n < 3 }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let sp: list[int] = [4, 5, 6]
+   let spf: list[float] = [1.5, 2.5]
+   try: { kws(p="bb") } catch Error as e1 do: { println("E", e1.message) }
+   let sx2: str = "bb"
+   let sy2: str = "x y"
+   try: { println(sx2 or sy2, (sx2 or sy2) === sx2, sx2 or sy2 or "fin") } catch Error as e2 do: { println("E", e2.message) }
+   let sx3: str = "p"
+   let sy3: str = "bb"
+   try: { println(sx3 or sy3, (sx3 or sy3) === sx3, sx3 or sy3 or "fin") } catch Error as e3 do: { println("E", e3.message) }
+   try: { println(vs("bb", "a", "p", "")) } catch Error as e4 do: { println("E", e4.message) }
+   try: { println(vs("kiwi", "x y")) } catch Error as e5 do: { println("E", e5.message) }
+   try: { println(vs("")) } catch Error as e6 do: { println("E", e6.message) }
+   try: { println(vs("q", "q", "x y", "q")) } catch Error as e7 do: { println("E", e7.message) }
+   try: { println(kw("bb")) } catch Error as e8 do: { println("E", e8.message) }
+   let sx9: str = "q"
+   let sy9: str = "kiwi"
+   try: { println(sx9 or sy9, (sx9 or sy9) === sx9, sx9 or sy9 or "fin") } catch Error as e9 do: { println("E", e9.message) }
+}

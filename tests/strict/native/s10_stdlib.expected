@@ -1,0 +1,8 @@
+5.0 6 12 720 10 10
+only 7 3 2
+true true true true false
+2.5 2.0 11111111
+E Math.Factorial() needs 0 <= n <= 20000, got -1
+E Sample larger than population
+Program finished successfully in X seconds with code 0
+rc=0

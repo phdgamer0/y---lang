@@ -1,0 +1,73 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_10.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_10.Y:42:8
+   |
+42 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+42 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning[W0001 unused-variable]: 'rr1' is never read
+  --> fuzzs_11_10.Y:45:15
+   |
+45 |    try: { let rr1 := ax1 or bx1 } catch Error as e1 do: { println("E", e1.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr1`
+45 ~    try: { let _rr1 := ax1 or bx1 } catch Error as e1 do: { println("E", e1.message) }
+
+warning[W0001 unused-variable]: 'rr3' is never read
+  --> fuzzs_11_10.Y:49:15
+   |
+49 |    try: { let rr3 := ax3 and bx3 } catch Error as e3 do: { println("E", e3.message) }
+   |               ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_rr3`
+49 ~    try: { let _rr3 := ax3 and bx3 } catch Error as e3 do: { println("E", e3.message) }
+
+warning[W0005 self-comparison]: 'oa15' is compared with itself
+  --> fuzzs_11_10.Y:71:78
+   |
+71 |    try: { println(oa15 < ob15, oa15 <= ob15, oa15 > ob15, oa15 >= ob15, oa15 <= oa15, oa15 < oa15) } catch Error as e15 do: { println("E", e15.message) }
+   |                                                                              ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'oa15' is compared with itself
+  --> fuzzs_11_10.Y:71:92
+   |
+71 |    try: { println(oa15 < ob15, oa15 <= ob15, oa15 > ob15, oa15 >= ob15, oa15 <= oa15, oa15 < oa15) } catch Error as e15 do: { println("E", e15.message) }
+   |                                                                                            ^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzs_11_10.Y (6 warnings)
+2.0 float
+1 integer
+0
+103.0
+3 3 {"q" : 10, "bb" : 0, "beta" : 1}
+6
+10 integer
+0 2 {"aa" : 7, "bb" : 3, "q" : 2}
+3
+2.0
+kiwi true kiwi
+va 2 3 0
+203
+10.25 float
+va 3 3 0
+303
+false false true true true false
+{"w" : "", "x" : "q"}
+w  x q 
+kiwi
+Program finished successfully in X seconds with code 0
+rc=0

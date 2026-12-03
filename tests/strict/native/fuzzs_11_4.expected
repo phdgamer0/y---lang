@@ -1,0 +1,34 @@
+warning[W0001 unused-variable]: 'sp' is never read
+  --> fuzzs_11_4.Y:41:8
+   |
+41 |    let sp: list[int] = [4, 5, 6]
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_sp`
+41 ~    let _sp: list[int] = [4, 5, 6]
+
+warning[W0001 unused-variable]: 'spf' is never read
+  --> fuzzs_11_4.Y:42:8
+   |
+42 |    let spf: list[float] = [1.5, 2.5]
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_spf`
+42 ~    let _spf: list[float] = [1.5, 2.5]
+
+warning: fuzzs_11_4.Y (2 warnings)
+3.0
+10 1 {"r" : -1, "p" : 5}
+12
+113.25
+va 0 2 0
+2
+(0.0, true, "q", 0, false)
+va 2 3 1
+206
+kiwix yx yx y
+14.75
+va 10 10 0
+1010
+Program finished successfully in X seconds with code 0
+rc=0
