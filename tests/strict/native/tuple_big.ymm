@@ -1,0 +1,16 @@
+#mode=strict
+define function mk(a: int) -> tuple[int, str]: {
+   return (-a, "x")
+}
+define function mk2(a: int, b: int) -> tuple[int, float, int]: {
+   return (a * 2, 1.5, -b)
+}
+define function main() -> None: {
+   let m := -9223372036854775807 - 1
+   try: { println(mk(m)) } catch TypeError as e do: { println(e.message, e.line, e.col) }
+   try: { let w: tuple[int, str] = (-m, "a")
+      println(w) } catch TypeError as e do: { println(e.message, e.line, e.col) }
+   println(mk(5), mk2(3, 4))
+   try: { println(mk2(m, m)) } catch TypeError as e do: { println(e.message, e.line, e.col) }
+   try: { println(mk2(1, m)) } catch TypeError as e do: { println(e.message, e.line, e.col) }
+}

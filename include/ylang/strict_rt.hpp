@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -360,6 +361,7 @@ public:
 	static V of(const std::vector<double> &x) { return lf(x); }
 	static V of(const std::vector<B8> &x) { return lb(x); }
 	static V newlist();
+	static V native(std::function<V(const std::vector<V> &)> f); // a callable the VM's methods (map, sort_by...) can call
 	static V tup(const std::vector<V> &e); // a tuple value
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
@@ -403,6 +405,21 @@ template <class S> inline void read_back(const V &v, std::vector<std::shared_ptr
 	dst = std::move(r);
 }
 template <class T> inline T from(const V &v) { T r; read_back(v, r); return r; }
+// ---------------------------------------------------------------------------------------------------- function values (docs/strict-mode-log-s8.md)
+// A strict lambda sees only its parameters and the globals (the checker refuses a captured local), so a function value is a plain callable plus the
+// name the VM prints: `<function name>` for a named function, `<function>` for a lambda.
+template <class Sig> struct Fn;
+template <class R, class... A> struct Fn<R(A...)> {
+	std::function<R(A...)> f;
+	const char *name;
+	R operator()(A... a) const { return f(std::forward<A>(a)...); }
+};
+template <class R, class... A> inline std::string fmt_fn(const Fn<R(A...)> &x) { return *x.name ? std::string("<function ") + x.name + ">" : std::string("<function>"); }
+template <class R, class... A, size_t... Ix> inline V vfn_call(const Fn<R(A...)> &fn, const std::vector<V> &a, std::index_sequence<Ix...>) {
+	if constexpr (std::is_void<R>::value) { fn.f(from<std::decay_t<A>>(a[Ix])...); return V::none(); }
+	else return vof(fn.f(from<std::decay_t<A>>(a[Ix])...));
+}
+template <class R, class... A> inline V vfn(const Fn<R(A...)> &fn) { return V::native([fn](const std::vector<V> &a) -> V { return vfn_call(fn, a, std::index_sequence_for<A...>{}); }); }
 template <class T> inline std::string fmt_g(const T &x) { return V::str(vof(x)); }
 template <class T> inline T list_pop(std::vector<T> &v, int line, int col) {
 	if (__builtin_expect(v.empty(), 0)) {
@@ -444,6 +461,13 @@ inline bool tv(double x) { return x != 0.0; }
 inline bool tv(bool x) { return x; }
 inline bool tv(const std::string &x) { return !x.empty(); }
 template <class T> inline bool opt_truthy(const std::optional<T> &o) { return o && tv(*o); }
+// a tuple literal with an int element that outgrew 64 bits, stored through a typed name or returned (the VM's wording; the boxes are freed)
+[[noreturn]] void raise_tuple_big_(const std::string &pre, const std::string &expected, const std::vector<std::string> &names, const std::vector<I> &vals, int line, int col);
+inline void raise_tuple_big(const char *pre, const char *expected, std::initializer_list<const char *> names, std::initializer_list<I> vals, int line, int col) {
+	bool bad = false;
+	for (const I &v : vals) bad = bad || v.b != nullptr;
+	if (__builtin_expect(bad, 0)) raise_tuple_big_(pre, expected, std::vector<std::string>(names.begin(), names.end()), std::vector<I>(vals), line, col);
+}
 inline std::string fmt_x(i64 v) { return fmt_i(v); }
 inline std::string fmt_x(double v) { return fmt_f(v); }
 inline std::string fmt_x(bool v) { return fmt_b(v); }

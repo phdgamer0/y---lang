@@ -74,6 +74,14 @@ long long err_code(const char *type) {
 [[noreturn]] void raise_key(const std::string &key, bool del, int line, int col) {
 	raise("KeyError", del ? "Cannot delete key " + key + ": it is not in the dictionary" : "Key not found: " + key, line, col);
 }
+[[noreturn]] void raise_tuple_big_(const std::string &pre, const std::string &expected, const std::vector<std::string> &names, const std::vector<I> &vals, int line, int col) {
+	std::string got = "tuple()[";
+	for (size_t i = 0; i < names.size(); i++) {
+		got += (i ? ", " : "") + (vals[i].b ? std::string("bigint()") : names[i]);
+		if (vals[i].b) big_free(vals[i].b);
+	}
+	raise("TypeError", pre + "expected " + expected + ", got " + got + "]", line, col);
+}
 [[noreturn]] void raise_index(int line, int col) { raise("IndexError", "List index out of range", line, col); }
 [[noreturn]] void raise_zero_div(int line, int col) { raise("DivisionByZeroError", "Division by zero", line, col); }
 [[noreturn]] void raise_zero_mod(int line, int col) { raise("DivisionByZeroError", "Modulo by zero", line, col); }
@@ -460,6 +468,15 @@ V V::lb(const std::vector<B8> &x) {
 	return mk(Value::List(e));
 }
 V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+V V::native(std::function<V(const std::vector<V> &)> f) {
+	return mk(Value::Native([f](const std::vector<Value> &a, int, int) -> Value {
+		std::vector<V> v;
+		v.reserve(a.size());
+		for (const Value &x : a) v.push_back(mk(x));
+		V r = f(v);
+		return *vp(r);
+	}));
+}
 V V::tup(const std::vector<V> &e) {
 	std::vector<Value> x;
 	x.reserve(e.size());

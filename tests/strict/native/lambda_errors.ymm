@@ -1,0 +1,15 @@
+#mode=strict
+define function try_it(h: function[(int) -> int], v: int) -> int: {
+   try: { return h(v) } catch DivisionByZeroError as e do: { println(e.message, e.line, e.col) }
+   return -1
+}
+define function show(n: int) -> None: { println("show", n) }
+define function main() -> None: {
+   let g := define lambda function(a: int) -> int: { return 10 // a }
+   println(try_it(g, 0), try_it(g, 5))
+   let p: function[(int) -> None] = show
+   p(3)
+   let q := define lambda function(a: int, b: float) -> float: { return a * b }
+   println(q(2, 1.5), q)
+   println(g(0))
+}

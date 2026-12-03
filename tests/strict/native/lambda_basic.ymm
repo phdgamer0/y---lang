@@ -1,0 +1,17 @@
+#mode=strict
+let g: int = 100
+let calls := 0
+define function twice(x: int) -> int: { return x * 2 }
+define function main() -> None: {
+   let k := define lambda function(a: int) -> int: { return a + g }
+   g = 5
+   println(k(1))
+   let fn: function[(int) -> int] = twice
+   println(fn(4), fn)
+   let f := define lambda function(a: int) -> int: { return a + 1 }
+   println(f, typeof(f))
+   let up := define lambda function(s: str) -> str: { return s.upper(false) }
+   println(up("abc"))
+   let comp: function[(int) -> function[(int) -> int]] = define lambda function(a: int) -> function[(int) -> int]: { return define lambda function(b: int) -> int: { return b + 1 } }
+   println(comp(1)(2), comp)
+}

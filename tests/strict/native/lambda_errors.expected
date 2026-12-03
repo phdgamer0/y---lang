@@ -1,0 +1,15 @@
+Division by zero 8 64
+-1 2
+show 3
+3.0 <function>
+error[E0050 DivisionByZeroError]: Division by zero
+ --> lambda_errors.Y:8:64
+  |
+8 |    let g := define lambda function(a: int) -> int: { return 10 // a }
+  |                                                                ^^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+  = called from:
+      main() at lambda_errors.Y:14:12
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

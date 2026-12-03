@@ -21,7 +21,7 @@ struct Unsup {
 };
 [[noreturn]] void unsup(const std::string &what, int line, int col) { throw Unsup{what, line, col}; }
 
-enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE }; // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
+enum class K { I, F, B, S, N, LI, LF, LB, G, X, O, LO, NL, P, ER, D, T, SE, FN }; // FN: a function value (ys::Fn: captureless, a lambda sees only its parameters and the globals); // SE: a set[int | str] (ys::Set, the VM's hash); T: a tuple of int, float, bool, str or tuples (a std::tuple); D: a dict[K, V] (K int or str, V int, float, bool or str) held as ys::Dict, the VM's hash and order; ER: a caught error held as a ys::Error (printing and `.message`/`.code`/`.line`/`.col` only); P: `T | None` for an int, float, bool, str or enum T (a std::optional of the scalar); G: a list whose elements are cells (strings or lists); O: a class instance (or None: the null handle); LO: a list of them; NL: the literal None
 
 std::map<std::string, K> gEnumKind; // enum class -> the kind its members have at run time (int or str)
 std::set<std::string> gUserClasses; // classes the emitter compiles (filled before any type is looked at)
@@ -65,6 +65,13 @@ K kindOf(TypeP t) {
 	case TK::Class: return classOfType(t) ? K::O : K::X;
 	case TK::Union: return classOfType(t) ? K::O : optInner(t) ? K::P : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
+	case TK::Func: {
+		if (!t->ret) return K::X;
+		K r = kindOf(t->ret);
+		if (r == K::X || r == K::NL) return K::X;
+		for (auto *a : t->args) { K ak = kindOf(a); if (ak == K::X || ak == K::N || ak == K::NL || ak == K::ER) return K::X; }
+		return K::FN;
+	}
 	case TK::Set:
 		return t->args.size() == 1 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str) ? K::SE : K::X;
 	case TK::Tuple: {
@@ -107,6 +114,14 @@ std::string cppT(TypeP t) {
 		std::string r = "std::tuple<";
 		for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + cppT(t->args[i]);
 		return r + ">";
+	}
+	case K::FN: {
+		std::string r = "ys::Fn<" + (kindOf(t->ret) == K::N ? std::string("void") : cppT(t->ret)) + "(";
+		for (size_t i = 0; i < t->args.size(); i++) {
+			K ak = kindOf(t->args[i]);
+			r += (i ? ", " : "") + (ak == K::I || ak == K::F || ak == K::B ? cppT(t->args[i]) : "const " + cppT(t->args[i]) + " &");
+		}
+		return r + ")>";
 	}
 	case K::O: return "std::shared_ptr<C_" + classOfType(t)->name + ">";
 	case K::LO: return "std::vector<std::shared_ptr<C_" + classOfType(t->args[0])->name + ">>";
@@ -278,15 +293,17 @@ public:
 	// ---------------------------------------------------------------------------------------------- scopes
 	void push() { scopes.emplace_back(); }
 	void pop() { scopes.pop_back(); }
+	size_t hideLo = 0, hideHi = 0; // scopes [hideLo, hideHi) belong to a function around the lambda being emitted: invisible (a lambda sees its parameters and the globals)
 	VarInfo *find(const std::string &n) {
 		for (size_t i = scopes.size(); i-- > 0;) {
+			if (i >= hideLo && i < hideHi) continue;
 			auto it = scopes[i].find(n);
 			if (it != scopes[i].end()) return &it->second;
 		}
 		return nullptr;
 	}
 	std::set<std::string> boxedNames; // names that appear where the VM shares a string or list with a list element
-	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE) ? cppT(t) : cppOf(k); }
+	std::string cppK(K k, TypeP t) { return (k == K::G || k == K::O || k == K::LO || k == K::P || k == K::D || k == K::T || k == K::SE || k == K::FN) ? cppT(t) : cppOf(k); }
 	VarInfo &declare(const std::string &n, K k, bool locked, int line, int col, TypeP ty = nullptr) {
 		if (scopes.back().count(n)) unsup("a name declared twice in one scope: '" + n + "'", line, col);
 		VarInfo v;
@@ -1027,7 +1044,7 @@ public:
 			if (boxed) unsup("a reference parameter that is put in a list", line, col);
 			return t + " &v_" + p.name;
 		}
-		if (k == K::D || k == K::T || k == K::SE) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
+		if (k == K::D || k == K::T || k == K::SE || k == K::FN) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
 		if (boxed) return t + " pi_" + p.name; // copied into a shared cell at the top of the function
 		if (isCellKind(k)) return mut.count(p.name) ? t + " v_" + p.name : "const " + t + " &v_" + p.name;
 		return t + " v_" + p.name;
@@ -1133,7 +1150,7 @@ public:
 			if (e.k == K::NL) return "nullptr";
 		}
 		if (want != e.k) unsup("value of another type in a store", line, col);
-		if ((want == K::D || want == K::T || want == K::SE) && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
+		if ((want == K::D || want == K::T || want == K::SE || want == K::FN) && (!wty || !e.ty || cppT(wty) != cppT(e.ty))) unsup("dict stored into a dict of another type", line, col);
 		return e.c;
 	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
@@ -1165,7 +1182,9 @@ public:
 		Sink sk{"ys::S_TYPED", l->name, l->line, l->col};
 		if (locked) sk.kind = "ys::S_LOCKED";
 		if (locked && k == K::P) unsup("inferred optional variable (the VM locks it to the type of its first value)", l->line, l->col);
+		if (!locked && l->value->type == ExprType::TUPLE) { tupSinkExpr = l->value; tupSinkPre = "Type mismatch for '" + l->name + "': "; tupSinkLine = l->line; tupSinkCol = l->col; }
 		std::string v = convE(l->value, k, sk, l->sty);
+		tupSinkExpr = nullptr;
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, false, l->sty);
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
@@ -1261,7 +1280,7 @@ public:
 		case K::P: return "ys::opt_truthy(" + v.c + ")";
 		case K::NL: return "false";
 		case K::LO: case K::LI: case K::LF: case K::LB: case K::G: case K::D: case K::SE: return "(!(" + v.c + ").empty())";
-		case K::T: return "((void)(" + v.c + "), true)";
+		case K::T: case K::FN: return "((void)(" + v.c + "), true)";
 		default: unsup("truth value of this type", 0, 0);
 		}
 	}
@@ -1327,7 +1346,9 @@ public:
 if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && kindOf(static_cast<IndexExpr *>(rv)->base->sty) == K::G) shared = true;
 			if (shared) unsup("return of a string or list that is shared with a list", s->line, s->col);
 		}
+		if (r->value->type == ExprType::TUPLE) { tupSinkExpr = r->value; tupSinkPre = "Type mismatch for the return value of '" + cur->f->name + "': "; tupSinkLine = s->line; tupSinkCol = s->col; }
 		out += I + "return " + convE(r->value, cur->ret, sk, cur->retTy) + ";\n";
+		tupSinkExpr = nullptr;
 			return;
 		}
 		case StmtType::IF: {
@@ -1800,6 +1821,28 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	}
 	Em ex0(Expr *e, bool discard);
 	Em compExpr(CompExpr *c);
+	Em lambdaExpr(LambdaExpr *l);
+	// a tuple literal that is the value of a `return` or of a typed `let`: an int element that outgrows 64 bits makes the VM raise a tuple type mismatch with a text
+	// that depends on that statement (docs/strict-mode-log-s8.md); everywhere else such a literal makes the file fall back
+	const Expr *tupSinkExpr = nullptr;
+	std::string tupSinkPre;
+	int tupSinkLine = 0, tupSinkCol = 0;
+	std::string vmTypeWord(TypeP t) {
+		switch (t->k) {
+		case TK::Int: return "int()";
+		case TK::Float: return "float()";
+		case TK::Bool: return "bool()";
+		case TK::Str: return "string()";
+		case TK::Tuple: {
+			std::string r = "tuple()[";
+			for (size_t i = 0; i < t->args.size(); i++) r += (i ? ", " : "") + vmTypeWord(t->args[i]);
+			return r + "]";
+		}
+		default: unsup("type text of " + t->str(), 0, 0);
+		}
+	}
+	Em namedFnValue(const std::string &name, Expr *e);
+	Em callValue(CallExpr *c);
 	std::map<const ForEachStmt *, std::function<void(std::string &, int)>> compBodies;
 	// a loop body; when a `continue` inside a switch jumps to its end the body gets its own scope and the label
 	void wrapBody(const std::string &body, std::string &out, int d) {
@@ -1851,6 +1894,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			case K::D: return "ys::fmt_d(" + v.c + ")";
 			case K::SE: return "ys::fmt_set(" + v.c + ")";
 			case K::T: return "ys::dfmt(" + v.c + ")";
+			case K::FN: return "ys::fmt_fn(" + v.c + ")";
 			case K::O: return "ys::fmt_o(" + v.c + ")";
 			case K::LO: return "ys::fmt_lo(" + v.c + ")";
 			case K::NL: return "std::string(\"None\")";
@@ -1908,6 +1952,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		switch (v.k) {
 		case K::I: case K::F: case K::B: case K::S: case K::LI: case K::LF: case K::LB: return "ys::V::of(" + v.c + ")";
 		case K::G: return "ys::vof(" + v.c + ")";
+		case K::T: return "ys::vof(" + v.c + ")";
+		case K::FN: return "ys::vfn(" + v.c + ")";
 		default: unsup("argument of this type for a library call", line, col);
 		}
 	}
@@ -1964,6 +2010,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		if (v->name == "None" && e->sty && e->sty->k == TK::None) return Em{"nullptr", K::NL};
 		if (v->name == "self" && cur && cur->cls) return Em{"std::static_pointer_cast<C_" + cur->cls->name + ">(shared_from_this())", K::O, false, e->sty};
 		VarInfo *vi = find(v->name);
+		if (!vi && e->sty && e->sty->k == TK::Func) return namedFnValue(v->name, e);
 		if (!vi) unsup("name '" + v->name + "'", e->line, e->col);
 		if (vi->k == K::X && errVars.count(v->name)) return Em{vi->cpp, K::ER};
 		if (vi->k == K::X) unsup("use of an error value", e->line, e->col);
@@ -1976,6 +2023,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		}
 		return Em{vi->cpp, vi->k};
 	}
+	case ExprType::LAMBDA: return lambdaExpr(static_cast<LambdaExpr *>(e));
 	case ExprType::BINARY: return binExpr(static_cast<BinExpr *>(e));
 	case ExprType::CALL: return callExpr(static_cast<CallExpr *>(e));
 	case ExprType::METHOD_CALL: return methodCall(static_cast<MethodCallExpr *>(e));
@@ -2092,10 +2140,40 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		auto *tl = static_cast<TupleExpr *>(e);
 		if (kindOf(e->sty) != K::T || tl->elements.size() != e->sty->args.size()) unsup("tuple literal of type " + e->sty->str(), e->line, e->col);
 		Sink sk{"ys::S_TYPED", "", e->line, e->col};
+		bool anyBig = false;
+		std::vector<size_t> bigAt;
+		for (size_t i = 0; i < tl->elements.size(); i++) { // does an element's value outgrow 64 bits? (the static type does not say)
+			Em v0 = ex(tl->elements[i]);
+			if (v0.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
+		}
+		if (anyBig) {
+			if (e != tupSinkExpr) unsup("tuple element that can overflow (the VM words the error as a tuple type mismatch)", e->line, e->col);
+			for (auto *a : e->sty->args) if (a->k == TK::Enum || a->k == TK::Tuple) unsup("overflowing tuple with enum or nested tuple elements", e->line, e->col);
+			// every element is evaluated in order into a temporary; a boxed int among them raises the VM's error, which names the statement
+			std::string r = tmp(), s2 = "({ ", names, flags, built;
+			for (size_t i = 0; i < tl->elements.size(); i++) {
+				Em v = ex(tl->elements[i]);
+				std::string t = r + "e" + std::to_string(i);
+				bool isBig = std::find(bigAt.begin(), bigAt.end(), i) != bigAt.end();
+				TypeP et = e->sty->args[i];
+				if (isBig) {
+					s2 += "ys::I " + t + " = " + v.c + "; ";
+					flags += (i ? ", " : "") + t;
+					built += (i ? ", " : "") + t + ".v";
+				} else {
+					s2 += cppT(et) + " " + t + " = " + conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et) + "; ";
+					flags += (i ? ", " : "") + std::string("ys::mk(0)");
+					built += (i ? ", " : "") + std::string("std::move(") + t + ")";
+				}
+				names += (i ? ", " : "") + quote(vmTypeWord(et));
+			}
+			s2 += "ys::raise_tuple_big(" + quote(tupSinkPre) + ", " + quote(vmTypeWord(e->sty)) + ", {" + names + "}, {" + flags + "}, " + std::to_string(tupSinkLine) + ", " + std::to_string(tupSinkCol) + "); ";
+			return Em{s2 + cppT(e->sty) + "{" + built + "}; })", K::T, false, e->sty};
+		}
 		std::string s = cppT(e->sty) + "{";
 		for (size_t i = 0; i < tl->elements.size(); i++) {
 			Em v = ex(tl->elements[i]);
-			if (v.big && !safeInt(tl->elements[i])) unsup("tuple element that can overflow (the VM words the error as a tuple type mismatch)", e->line, e->col);
+			if (v.big && !safeInt(tl->elements[i])) { anyBig = true; bigAt.push_back(i); }
 			TypeP et = e->sty->args[i];
 			s += (i ? ", " : "") + conv(v, kindOf(et), sk, tl->elements[i]->line, tl->elements[i]->col, et); // braced list: left to right
 		}
@@ -3006,7 +3084,154 @@ struct Arg { Em e; K want = K::X; TypeP wantTy = nullptr; Sink sk; bool ref = fa
 		return r;
 }
 
+// `f(args)` through a function value (a variable, a parameter, or the result of another call)
+Em Emitter::callValue(CallExpr *c) {
+	Em fv;
+	if (c->callee) fv = ex(c->callee);
+	else {
+		VarInfo *vi = find(c->name);
+		if (!vi || vi->k != K::FN) unsup("call of this name", c->line, c->col);
+		fv = Em{vi->cpp, K::FN, false, vi->ty};
+	}
+	if (fv.k != K::FN || !fv.ty || fv.ty->args.size() != c->args.size()) unsup("call of this value", c->line, c->col);
+	std::vector<Em> as;
+	int eff = 0;
+	for (size_t i = 0; i < c->args.size(); i++) {
+		if (c->args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(c->args[i])->op == TokenType::COLON) unsup("named argument to a function value", c->line, c->col);
+		Em a = ex(c->args[i]);
+		if (a.big && !safeInt(c->args[i])) unsup("int argument that can overflow, to a function value (the error names the parameter)", c->line, c->col);
+		if (effectful(c->args[i])) eff++;
+		as.push_back(a);
+	}
+	bool temps = eff >= 2 || (c->callee && eff >= 1);
+	std::string pre, call = "(" + fv.c + ")(";
+	std::vector<std::string> cv(c->args.size());
+	for (size_t i = 0; i < c->args.size(); i++) {
+		TypeP want = fv.ty->args[i];
+		Sink sk{"ys::S_PARAM", "", c->line, c->col};
+		cv[i] = conv(as[i], kindOf(want), sk, c->line, c->col, want);
+		if (temps) { std::string t = tmp(); pre += cppT(want) + " " + t + " = " + cv[i] + "; "; cv[i] = t; }
+	}
+	for (size_t i = 0; i < cv.size(); i++) call += (i ? ", " : "") + cv[i];
+	call += ")";
+	return Em{temps ? "({ " + pre + call + "; })" : call, kindOf(fv.ty->ret), false, fv.ty->ret};
+}
+
+// a named function used as a value
+Em Emitter::namedFnValue(const std::string &name, Expr *e) {
+	FnInfo *found = nullptr;
+	int n = 0;
+	for (auto &kv : fns)
+		if (!kv.second.cls && kv.second.f->name == name) { found = &kv.second; n++; }
+	if (n != 1) unsup("function value from '" + name + "' (not one function of that name)", e->line, e->col);
+	for (auto &p : found->f->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs) unsup("function value with a reference or variadic parameter", e->line, e->col);
+	if (kindOf(e->sty) != K::FN || cppT(e->sty->ret) != cppT(found->f->retSty) || e->sty->args.size() != found->f->params.size()) unsup("function value of another type", e->line, e->col);
+	for (size_t i = 0; i < e->sty->args.size(); i++) if (cppT(e->sty->args[i]) != cppT(found->f->params[i].sty)) unsup("function value of another type", e->line, e->col);
+	std::string T = cppT(e->sty), ps, as;
+	for (size_t i = 0; i < e->sty->args.size(); i++) {
+		K ak = kindOf(e->sty->args[i]);
+		ps += (i ? ", " : "") + (ak == K::I || ak == K::F || ak == K::B ? cppT(e->sty->args[i]) : "const " + cppT(e->sty->args[i]) + " &") + " a" + std::to_string(i);
+		as += (i ? ", " : "") + std::string("a") + std::to_string(i);
+	}
+	std::string R = kindOf(e->sty->ret) == K::N ? "void" : cppT(e->sty->ret);
+	return Em{T + "{[](" + ps + ") -> " + R + " { return " + found->cpp + "(" + as + "); }, " + quote(name) + "}", K::FN, false, e->sty};
+}
+
+// `define lambda function(...) -> T: { ... }`: a captureless C++ lambda; the checker refuses a captured local, so the body sees its parameters and the globals
+Em Emitter::lambdaExpr(LambdaExpr *l) {
+	TypeP ft = l->sty;
+	if (!ft || kindOf(ft) != K::FN || !l->retSty) unsup("lambda of type " + (ft ? ft->str() : std::string("?")), l->line, l->col);
+	if (l->isCached) unsup("cached lambda", l->line, l->col);
+	if (l->returnsRef) unsup("lambda returning a reference", l->line, l->col);
+	for (auto &p : l->params) if (p.mode == CopyMode::REF || p.isVariadic || p.isKwargs || p.defaultValue) unsup("lambda with a reference, variadic or default parameter", l->line, l->col);
+	auto *fs = new FuncStmt("", l->params, {}, l->body, ValueType::NOTYPE, false, false);
+	fs->line = l->line; fs->col = l->col;
+	fs->retSty = l->retSty;
+	FnInfo fi;
+	fi.f = fs;
+	fi.ret = kindOf(l->retSty);
+	fi.retTy = l->retSty;
+	fi.leaf = !hasCalls(fs);
+	if (fi.ret == K::X || fi.ret == K::D) unsup("lambda result type " + l->retSty->str(), l->line, l->col);
+	// the state of the enclosing function: the body starts afresh, with the globals only
+	FnInfo *savedCur = cur;
+	size_t savedLo = hideLo, savedHi = hideHi;
+	auto savedLoops = loops;
+	auto savedRef = refNames;
+	auto savedErr = errVars;
+	int savedZero = zeroSign, savedTry = tryDepth;
+	Expr *savedDiscard = discardExpr;
+	Guard savedGuard = guard;
+	hideLo = 1;
+	hideHi = scopes.size();
+	loops.clear();
+	errVars.clear();
+	refNames.clear();
+	guard = Guard();
+	auto mut = mutatedNames(fs->body);
+	visitStmts(fs->body, [](Stmt *) {}, [&](Expr *x) {
+		auto name = [&](Expr *e) {
+			if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
+			if (e && e->type == ExprType::VAR) refNames.insert(static_cast<VarExpr *>(e)->name);
+		};
+		if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) name(x);
+		const std::vector<Expr *> *args = nullptr;
+		if (x->type == ExprType::CALL && x->res && x->res->decl) args = &static_cast<CallExpr *>(x)->args;
+		else if (x->type == ExprType::METHOD_CALL && x->res && x->res->decl) args = &static_cast<MethodCallExpr *>(x)->args;
+		if (args)
+			for (size_t i = 0; i < args->size() && i < x->res->decl->params.size(); i++)
+				if (x->res->decl->params[i].mode == CopyMode::REF) name((*args)[i]);
+	});
+	push();
+	std::string ps, prologue;
+	for (size_t i = 0; i < l->params.size(); i++) {
+		const ParamSpec &p = l->params[i];
+		K k = kindOf(p.sty);
+		if (k == K::X || k == K::N || !p.sty) unsup("lambda parameter type", l->line, l->col);
+		VarInfo v;
+		v.cpp = "v_" + p.name;
+		v.k = k;
+		v.ty = p.sty;
+		bool scalar = k == K::I || k == K::F || k == K::B;
+		v.boxed = isCellKind(k) && boxedNames.count(p.name);
+		std::string t = cppT(p.sty);
+		if (scalar) ps += (i ? ", " : "") + t + " v_" + p.name;
+		else {
+			ps += (i ? ", " : "") + std::string("const ") + t + " &pi_" + p.name;
+			if (v.boxed) prologue += "        auto v_" + p.name + " = ys::mkc<" + t + ">(pi_" + p.name + ");\n";
+			else if (mut.count(p.name)) prologue += "        " + t + " v_" + p.name + " = pi_" + p.name + ";\n";
+			else prologue += "        const " + t + " &v_" + p.name + " = pi_" + p.name + ";\n";
+		}
+		scopes.back()[p.name] = v;
+	}
+	cur = &fi;
+	zeroSign = 0;
+	tryDepth = 0;
+	std::string body;
+	block(fs->body, body, 3);
+	pop();
+	std::string R = fi.ret == K::N ? "void" : cppK(fi.ret, fi.retTy);
+	std::string code = cppT(ft) + "{[](" + ps + ") -> " + R + " {\n";
+	code += fi.leaf ? "        ys::leaf_check();\n" : "        ys::Frame _frame;\n";
+	code += prologue + body;
+	if (fi.ret == K::P) code += "        return std::nullopt;\n";
+	else if (fi.ret != K::N) code += "        ys::raise(\"TypeError\", \"Return type mismatch in 'lambda': expected " + typeWord(fi.ret) + ", got None()\", 0, 0);\n";
+	code += "    }, \"\"}";
+	cur = savedCur;
+	hideLo = savedLo;
+	hideHi = savedHi;
+	loops = savedLoops;
+	refNames = savedRef;
+	errVars = savedErr;
+	zeroSign = savedZero;
+	tryDepth = savedTry;
+	discardExpr = savedDiscard;
+	guard = savedGuard;
+	return Em{code, K::FN, false, ft};
+}
+
 Em Emitter::callExpr(CallExpr *c) {
+	if (c->res && c->res->kind == Resolved::FunctionValue) return callValue(c);
 	if (c->callee) unsup("call of a value", c->line, c->col);
 	if (!c->res) unsup("unresolved call", c->line, c->col);
 	for (auto *a : c->args)
@@ -3093,6 +3318,7 @@ Em Emitter::callExpr(CallExpr *c) {
 			if (v.k == K::T) return Em{"((void)(" + v.c + "), std::string(\"tuple\"))", K::S};
 			if (v.k == K::D) return Em{"((void)(" + v.c + "), std::string(\"dictionary\"))", K::S};
 			if (v.k == K::SE) return Em{"((void)(" + v.c + "), std::string(\"set\"))", K::S};
+			if (v.k == K::FN) return Em{"((void)(" + v.c + "), std::string(\"function\"))", K::S};
 		}
 		if (n == "abs" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);
