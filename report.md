@@ -933,3 +933,47 @@ dict object, held as a boxed value, because a typed C++ map cannot print in the 
 fast (`dict_count`: 1,949 Mi against 21 Mi hand C++). Open for the owner: if the VM's dict kept insertion order, a
 typed native map would match it and be fast; that changes what every dict prints today, so I did not do it.
 Coverage count note: the S6 agent counts 31 strict programs, S5 counted 29; 9 are native either way.
+
+## Transpiler round 14 (old backend speed): merged and measured (2026-12-03, `feature-transpiler`)
+Merged `tp14/speed`. My checks on the merged tree: `tests/run.sh` 228 passed, 0 failed; `tests/transpile` clean;
+full corpus 3,750 pass, 91 vm_skip, 30 module, 5 by nature: the same counts as before the round
+(`build/round14.json` against `build/round14m.json`). I did not rerun the `tests` folder native check or the
+benchmarks; the numbers below are the agent's (instructions in millions, before / after):
+nested_loops 1,156 / 72; prime_sieve 1,542 / 632; list_build_sum 988 / 378; method_calls 1,192 / 498;
+comprehension 551 / 286; typed kernel 2,536 / 1,147; fib_typed 1,513 / 1,051; object update 1,680 / 1,097.
+No benchmark rose by more than 0.3%. Full table: `docs/transpiler-log-round14.md`.
+What was done: native int expression trees with one shared overflow fallback per statement (capped at 48
+operators after a first form made four long-sum programs time out in the C++ compiler); typed locals stay native
+when a store cannot be typed; in-place `x++`, `+=`, element store and `append`; per-site direct method call;
+comprehensions over `range` without the range list. Partly: `switch` folds enum members and int literals to
+constants but is still a compare chain, not a C++ `switch`. Not done: `//`, `**`, `<<` and floats natively;
+`self.f = self.f + v`; string literals built once.
+Generator (agent): 1,423 of 1,500 pass, 68 differ, all 68 differ at the base commit too. The agent attributes 42
+to the VM raising `Cannot assign to const variable` for `let const` in a loop body; I could not reproduce that
+with a simple `for` or `while`, and none of the 68 is minimised. Open.
+VM bug found by the agent, confirmed and fixed by me: `{i: [j for j in range(i)] for i in range(3)}` lost the
+first element of each inner list, because the key of a dict comprehension was on the stack without being counted
+while the value was compiled (`src/compiler.cpp`, `pushTemp`/`popTemps`; test `tests/dict_comp_nested.ymm`).
+`tests/run.sh` is now 229 passed.
+
+## Strict mode stage S7: dicts, tuples, set literals: merged (2026-12-03, `feature-transpiler`)
+Merged `strict/s7`. My checks: `tests/run.sh` 229 passed, 0 failed; `tests/strict/run.sh` 123 passed; native
+tests 251 programs pass (191 before).
+Now native: `dict[K, V]` with int or str keys and scalar or str values (index, compound store, `delete`, `get`,
+`keys`, `values`, `clear`, `is in`, loops, `$d`, printing, KeyError text); tuples of scalars and nested tuples
+(literal index, unpacking, `===`, first-element ordering); `set[int]` / `set[str]` literals with `is in`.
+D61 was overtaken: the agent used a typed `std::unordered_map` with the VM's own hash and showed the same print
+order on 1,400 fuzzed dict programs (the brief allowed this on proof). To match, it follows VM quirks: a dict
+literal is filled in reverse source order, `$d` re-inserts in iteration order, `clear()` drops to one bucket.
+Speed (agent, instructions in millions, VM / old / new / hand C++): dict_count 1,742 / 1,947 / 26 / 21;
+dict_str_count 1,354 / 1,166 / 82 / 55; tuple_step 29,191 / 25,581 / 50 / 28.
+Short of the plan: 10 of 31 strict programs native (target 18). Not started: `int | float`, lambdas and function
+values, `list[tuple]`, dicts in lists/fields/globals or returned from functions, `list | None`, variadics,
+`__traverse__`. The agent ran -O0 against -O3 only on the 60 new tests and sanitizers on 16 of them.
+Decision D62: the match with the VM's dict order depends on the same libstdc++ `unordered_map` on both sides;
+accepted, since VM and native output are built by the same compiler here, and the fallback is one flag away.
+Decision D63: next strict agent (`strict/s8`) takes the blockers by count: `list[tuple]` and tuple loops (4
+programs), lambdas and function values (3), `int | float` (2), then dict values that are lists, dicts returned
+from functions, variadics, `__traverse__`; and must run sanitizers and -O0/-O3 on all native tests.
+Decision D64: next old-backend round (`tp15`) minimises the 68 generator differences first (they are the only
+known differences left), then the round 14 leftovers (C++ `switch`, `//` `**` `<<`, floats, string literals).
