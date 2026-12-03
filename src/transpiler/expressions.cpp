@@ -196,7 +196,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						return "__y_val(" + transpileExpr(argExpr) + ")";
 					}
 				} else if (exprType(argExpr, true) == baseCppType(paramType)) {
-					return emitNative(argExpr, true); // typed param: an overflow is a type error, as in the VM
+					// typed param: an overflow is a type error, as in the VM (an int parameter's binding names it: `Type mismatch for 'b': expected int(), got bigint()`)
+					if (baseCppType(paramType) == "long long" && !curParamName.empty())
+						g_ckName = curParamName;
+					std::string nat = emitNative(argExpr, true);
+					g_ckName.clear();
+					return nat;
 				} else if (paramType == "long long" || paramType == "const long long") {
 					return "__y_arg_int(" + transpileExpr(argExpr) + ", " + cppStr(curParamName) + ")";
 				} else if (paramType == "double" || paramType == "const double") {

@@ -1,0 +1,19 @@
+~ round 14 item 8: an int argument expression that overflows names the parameter (the VM's binding error), a BigInt returned from `-> int`
+define function f(a, b: int, c): { return b }
+define function g(n: int) -> int: { return n + 1 }
+define function h(x: int, y: int) -> int: { return x * y }
+define function k(x) -> int: { return x }
+define function main(): {
+   let m = 9223372036854775807
+   let n: int = 9223372036854775807
+   try: { println(f(1, 9223372036854775807 * 4611686018427387904, 2)) } catch Error as e do: { println("1", e.message) }
+   try: { println(f(1, n + 1, 2)) } catch Error as e do: { println("2", e.message) }
+   try: { println(f(1, n * n - 1, 2)) } catch Error as e do: { println("3", e.message) }
+   try: { println(f(1, m + 1, 2)) } catch Error as e do: { println("4", e.message) }
+   try: { println(g(n)) } catch Error as e do: { println("5", e.message) }
+   try: { println(h(n, 2)) } catch Error as e do: { println("6", e.message) }
+   try: { println(h(3, 4)) } catch Error as e do: { println("7", e.message) }
+   try: { println(k(m + 1)) } catch Error as e do: { println("8", e.message) }
+   try: { println(k(m)) } catch Error as e do: { println("9", e.message) }
+   try: { println(f(1, n - 1 + 1, 2)) } catch Error as e do: { println("10", e.message) }
+}
