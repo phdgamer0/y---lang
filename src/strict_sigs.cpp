@@ -408,6 +408,10 @@ static const char *kRows = R"ROWS(
 .length(sized) -> int
 .input() -> str
 .input(any) -> str
+.input(any, bool) -> bool
+.input(any, int) -> int
+.input(any, float) -> float
+.input(any, any) -> str
 .int() -> int
 .int(any) -> int
 .float(any) -> float
@@ -512,6 +516,7 @@ seq[T].group_by(function[(T) -> U]) -> dict[U, list[T]]
 seq[T].fold(U, function[(U, T) -> U]) -> U
 seq[T].reduce(function[(T, T) -> T]) -> T
 seq[T].reduce(U, function[(U, T) -> U]) -> U
+seq[T].scan(function[(U, T) -> U], U) -> list[U]
 seq[T].each(function[(T) -> None]) -> list[T]
 seq[T].partition(function[(T) -> bool]) -> list[list[T]]
 seq[T].to_list() -> list[T]
@@ -618,6 +623,8 @@ str.append(str) -> str
 str.indent(int) -> str
 str.wrap(int) -> str
 str.truncate(int) -> str
+str.truncate(int, str) -> str
+str.ascii() -> int
 str.repeat(int) -> str
 str.reserve(int) -> str
 str.resize(int) -> str
@@ -702,6 +709,7 @@ dict[K, V].map_keys(function[(K) -> U]) -> dict[U, V]
 dict[K, V].map_values(function[(V) -> U]) -> dict[K, U]
 dict[K, V].merge_with(dict[K, V], function[(V, V) -> V]) -> dict[K, V]
 dict[K, V].sorted_by_value() -> list[tuple[K, V]]
+dict[K, V].sorted_by_value(bool) -> list[tuple[K, V]]
 dict[K, V].sorted_keys() -> list[K]
 dict[K, V].to_list() -> list[tuple[K, V]]
 
@@ -774,6 +782,7 @@ num.to_binary() -> str
 num.to_hex() -> str
 num.to_octal() -> str
 num.to_string() -> str
+num.to_string(int) -> str
 
 # ---- range
 range.min() -> int
@@ -783,6 +792,7 @@ range.step() -> int
 # ---- module Math (see strict_sigs.cpp for what is not covered)
 @Math.Abs(int) -> int
 @Math.Abs(float) -> float
+@Math.Abs(bigint) -> bigint
 @Math.Floor(num) -> int
 @Math.Ceil(num) -> int
 @Math.Trunc(num) -> int

@@ -1,0 +1,10 @@
+#mode=strict
+define function f(factor: int) -> list[int]: {
+   let r: list[int] = []
+   for v in [1, 2] do: {
+      let factor: int = factor * 2
+      r.append(v * factor)
+   }
+   return r
+}
+define function main() -> None: { println(f(3)) }

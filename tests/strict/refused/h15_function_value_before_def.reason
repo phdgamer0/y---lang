@@ -1,0 +1,1 @@
+strict-native: no: a function used as a value before its definition (the VM raises NameError)

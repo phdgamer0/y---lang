@@ -708,13 +708,18 @@ bool StrictTc::terminates(const std::vector<Stmt *> &body) {
 	return false;
 }
 // can control reach the end of this body? (false when unsure: the VM raises at run time anyway)
-bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) { return !body.empty() && [&] {
+// any statement of the body that always leaves (code after it is dead code: the unreachable-code warning is enough, S15 F5)
+bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) {
 	Stmt *last = nullptr;
 	for (Stmt *s : body)
 		if (s)
 			last = s;
-	if (!last)
-		return false;
+	for (Stmt *s : body)
+		if (s && alwaysLeaves(s, s == last))
+			return true;
+	return false;
+}
+bool StrictTc::alwaysLeaves(Stmt *last, bool isLast) { return [&] {
 	switch (last->type) {
 	case StmtType::RETURN:
 	case StmtType::THROW:
@@ -730,7 +735,7 @@ bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) { return !body.emp
 	}
 	case StmtType::WHILE: {
 		auto *w = static_cast<WhileStmt *>(last);
-		return w->condition && w->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(w->condition)->value;
+		return isLast && w->condition && w->condition->type == ExprType::BOOL && static_cast<BoolExpr *>(w->condition)->value;
 	}
 	case StmtType::EXPR: {
 		auto *e = static_cast<ExprStmt *>(last)->expr;
@@ -738,7 +743,7 @@ bool StrictTc::alwaysReturns(const std::vector<Stmt *> &body) { return !body.emp
 	}
 	case StmtType::SWITCH:
 	case StmtType::TRY:
-		return true; // unsure: accept
+		return isLast; // unsure: accept (only as the last statement)
 	default:
 		return false;
 	}

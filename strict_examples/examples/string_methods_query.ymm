@@ -1,0 +1,46 @@
+#mode=strict
+`
+  Strings: indexing, searching and testing.
+  Shows: indexing and slicing, repetition, in/is in, find/rfind/count/index,
+  before/after/between/partition, character-class tests, split/join, lines,
+  words, and functional methods on the characters.
+  Methods that change a string work in place; copy first with ($s).method().
+`
+
+define function main() -> None: {
+   let s : str = "the quick brown fox jumps over the lazy dog"
+
+   ~ Indexing, negative indexing and slices (end exclusive).
+   println(s[0], s[-1], s[4:9], s[-8:], length(s))
+   println("ab" * 3, "x" + "y", "fox" is in s, "cat" is not in s)
+
+   ~ Searching: find gives -1 when missing, index raises ValueError.
+   println(s.find("the"), s.rfind("the"), s.count("o"), s.contains("quick"))
+   try: { s.index("cat") } catch ValueError as e do: { println("index failed:", e.message) }
+   println(s.starts_with("the"), s.ends_with("dog"))
+
+   ~ Cutting around a marker.
+   let line : str = "key=value=more"
+   println(line.before("="), line.after("="), line.partition("="), line.rpartition("="))
+   println("<b>bold</b>".between("<b>", "</b>"), line.split_at(3))
+
+   ~ Character classes (false for the empty string).
+   println("abc".isalpha(), "123".isdigit(), "a1".is_alnum(), "  ".isspace(), "Abc".is_upper(), "-1.5".is_numeric())
+   println("A man, a plan, a canal: Panama".is_palindrome())
+
+   ~ Splitting and joining.
+   let words : list[str] = s.split(" ")
+   println(words, length(words))
+   println(words[0:3].join("-"), [1, 2, 3].join(", "))
+   println("a,b,,c".split(","), "  many   spaces here ".split(), "line1\nline2\r\nline3".lines())
+   println("abc".split(""), length(s.words()))
+
+   ~ Strings are collections of characters: functional methods work on them.
+   println("hello world".select(define lambda function(c: str) -> bool: { return c is not in "aeiou" }))
+   println("hello".map(define lambda function(c: str) -> str: { return c.upper() }))
+   println("abc123".Any_Of(define lambda function(c: str) -> bool: { return c.isdigit() }))
+   println("hello".chars(), "hello".char_codes(), "a".ascii(), chr(98), ord("c"))
+
+   ~ Conversions.
+   println("42".to_int(), "ff".to_int(16), "2.5".to_float(), "levenshtein".levenshtein("frankenstein"))
+}

@@ -1,0 +1,3 @@
+RecursionError: __display__ calls itself without end (the object is converted to text inside its own __display__)
+Program finished successfully in X seconds with code 0
+rc=0

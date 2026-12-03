@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let x := input("n", 0) println(x) println(typeof(x)) }

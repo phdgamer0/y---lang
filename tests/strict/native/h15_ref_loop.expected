@@ -1,0 +1,10 @@
+Cannot put bigint() into list()[int()]
+[2, 3, 9223372036854775807]
+[3.0, 5.0]
+[false, true]
+[10, 20, 3]
+10
+20
+3
+Program finished successfully in X seconds with code 0
+rc=0

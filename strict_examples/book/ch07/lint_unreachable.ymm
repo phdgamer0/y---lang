@@ -1,0 +1,12 @@
+#mode=strict
+define function f() -> int: {
+    return 1
+    println("after return")
+}
+define function main() -> None: {
+    println(f())
+    for i in range(2) do: {
+        break
+        println("after break", i)
+    }
+}

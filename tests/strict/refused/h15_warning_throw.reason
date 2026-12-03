@@ -1,0 +1,1 @@
+strict-native: no: throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)

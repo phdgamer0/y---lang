@@ -1,0 +1,17 @@
+#mode=strict
+define function main() -> None: {
+   let xs: list[int] = [1, 2, 9223372036854775807]
+   try: { for @v in xs do: { v += 1 } } catch Error as e do: { println(e.message) }
+   println(xs)
+   let fs: list[float] = [1.5, 2.5]
+   for @f in fs do: { f = f * 2.0 }
+   println(fs)
+   let bs: list[bool] = [true, false]
+   for @b in bs do: { b = not b }
+   println(bs)
+   let ys: list[int] = [1, 2, 3]
+   for @y in ys do: { y = y * 10
+ if y === 20: { break } }
+   println(ys)
+   for @y in ys do: { println(y) }
+}

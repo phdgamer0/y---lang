@@ -1,0 +1,1 @@
+strict-native: no: enum with a private or protected member (the VM hides it from names() / count() and refuses access)

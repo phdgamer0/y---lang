@@ -1,0 +1,1 @@
+strict-native: no: a const list / dict of lists, strings or objects copied (the VM marks its inner values const)

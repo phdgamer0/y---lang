@@ -1,0 +1,9 @@
+#mode=strict
+define class Perm: inherits Enum: {
+   #public:
+      let READ: int = 1
+   #private:
+      let HIDDEN: int = 8
+   #protected:
+}
+define function main() -> None: { println(Perm.names(), Perm.count()) }

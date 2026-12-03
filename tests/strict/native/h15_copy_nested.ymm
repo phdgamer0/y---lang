@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let a: list[int] = [1]
+   let c: list[list[list[int]]] = [[a]]
+   let e: list[list[list[int]]] = $c
+   e[0][0].append(7)
+   println(a)
+}

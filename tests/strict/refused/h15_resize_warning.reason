@@ -1,0 +1,1 @@
+strict-native: no: resize / reserve (the VM raises a Warning)

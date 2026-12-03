@@ -1,0 +1,17 @@
+#mode=strict
+~ S15: input with a type sample, and the method signatures the book programs use
+import Math
+define function ask() -> int: { return input("n> ", 0) }
+define function ask_s() -> str: { return input("s> ", "") }
+define function add(a: int, b: int) -> int: { return a + b }
+define function main() -> None: {
+   let d: dict[str, int] = {"b": 2, "a": 1, "c": 3}
+   println(d.sorted_by_value(true))
+   println("hello world".truncate(8, "~"))
+   println((3.14159).to_string(2), (255).to_string(1))
+   let big: bigint = 10 ** 20
+   println(Math.Abs(0 - big))
+   let xs: list[int] = [3, 1, 2]
+   println(xs.scan(add, 0))
+   println("A".ascii())
+}

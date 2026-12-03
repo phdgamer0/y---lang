@@ -293,6 +293,12 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 	TypeP el = nullptr;
 	bool bad = false;
 	for (auto *x : e->elements) {
+		if (want && x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) { // S15 F3: the VM refuses a reference in a typed list
+			expr(static_cast<OwnershipExpr *>(x)->expr);
+			err("type-mismatch", "a reference (@x) cannot be put in a list: a typed list holds values (the VM raises TypeError)", x->line, x->col, "", "reference value");
+			bad = true;
+			continue;
+		}
 		TypeP t = expr(x, want);
 		if (t->k == TK::Invalid) {
 			bad = true;

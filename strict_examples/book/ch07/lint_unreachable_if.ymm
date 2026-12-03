@@ -1,0 +1,20 @@
+#mode=strict
+define function sign(n: int) -> str: {
+    if n < 0: {
+        return "neg"
+    } else: {
+        return "other"
+    }
+    println("never")
+}
+define function main() -> None: {
+    println(sign(1))
+    for i in range(3) do: {
+        if i === 1: {
+            continue
+        } else: {
+            break
+        }
+        println("dead")
+    }
+}

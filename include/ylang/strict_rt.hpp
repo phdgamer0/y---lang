@@ -67,6 +67,13 @@ struct Error {
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 [[noreturn]] void rethrow(const Error &e);
+// objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
+extern thread_local int disp_depth;
+struct DispGuard {
+	DispGuard() { if (__builtin_expect(disp_depth > 100, 0)) raise("RecursionError", "__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0); ++disp_depth; }
+	~DispGuard() { --disp_depth; }
+};
+void dtor_failed(const char *cls, const Error &e); // an error inside __destruct__: shown as a Warning, execution goes on
 long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"
@@ -76,6 +83,7 @@ long long err_code(const char *type); // the default code of a built-in error ty
 [[noreturn]] void raise_assert(const std::string &msg, bool hasMsg, int line, int col);
 int run_main(const char *script, void (*body)()); // runs on a big stack; prints an uncaught error like the VM; returns the exit status
 void flush();
+[[noreturn]] void exit_program(i64 code, int line, int col); // `exit(n)`: output flushed, no finally block runs (the VM's exit)
 
 // ---------------------------------------------------------------------------------------------------- frames
 extern long depth; // starts at 1: the VM counts the frame of the script itself
@@ -372,9 +380,20 @@ template <class T> inline T dr(std::shared_ptr<T> &&p) { return *p; } // a point
 template <class T> inline T cp(const std::shared_ptr<T> &p) { return *p; } // an immutable element, by value
 // `$x`: a deep copy
 template <class T> inline const T &cv(const T &x) { return x; }
-template <class T> inline T deep(const T &x) { return x; }
-template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
-template <class S> inline std::vector<S> deep(const std::vector<S> &v) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e)); return r; }
+// the VM's deep copy keeps the sharing inside the copy: `$[x, x]` holds ONE new list twice (a memo of the cells met), and goes down to any depth
+struct DMemo { std::unordered_map<const void *, std::shared_ptr<void>> m; };
+template <class T> inline T deep(const T &x, DMemo &) { return x; }
+template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m);
+template <class T> inline std::shared_ptr<T> deep(const std::shared_ptr<T> &p, DMemo &m) {
+	auto it = m.m.find(p.get());
+	if (it != m.m.end()) return std::static_pointer_cast<T>(it->second);
+	auto np = std::make_shared<T>();
+	m.m[p.get()] = np;
+	*np = deep(*p, m);
+	return np;
+}
+template <class S> inline std::vector<S> deep(const std::vector<S> &v, DMemo &m) { std::vector<S> r; r.reserve(v.size()); for (const S &e : v) r.push_back(deep(e, m)); return r; }
+template <class T> inline T deep(const T &x) { DMemo m; return deep(x, m); }
 // the VM's `*` and `extend` copy the elements; `+` and slices share them
 template <class T> inline T cellcopy(const T &x) { return x; }
 template <class T> inline std::shared_ptr<T> cellcopy(const std::shared_ptr<T> &p) { return std::make_shared<T>(deep(*p)); }
@@ -637,15 +656,30 @@ struct ErrObj : Obj {
 	std::string ys_lstr() const override { auto l = ys_lineage(); return (l.empty() ? std::string("Error") : l[0]) + ": " + f_message; } // in a list an error never uses __display__
 };
 [[noreturn]] void throw_obj(const sp<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
-inline std::string fmt_err(const ErrObj &e, const char *cls) { return std::string(cls) + ": " + e.f_message; }
+inline std::string fmt_err(const ErrObj &e, const char *cls) { return e.f_message.empty() ? std::string(cls) : std::string(cls) + ": " + e.f_message; } // an empty message prints the class alone (S15 n20)
 template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
+// a pair of objects being compared right now that is met again counts as equal (the VM's EqGuard, objects.cpp): objects that refer to themselves
+struct OeqGuard {
+	static std::vector<std::pair<const void *, const void *>> &active() { static thread_local std::vector<std::pair<const void *, const void *>> v; return v; }
+	bool owns = false;
+	bool enter(const void *a, const void *b) {
+		auto &v = active();
+		for (auto &p : v) if (p.first == a && p.second == b) return false;
+		v.emplace_back(a, b);
+		return owns = true;
+	}
+	~OeqGuard() { if (owns) active().pop_back(); }
+};
 template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
 	if (!a || !b) return !a && !b;
 	if ((const void *)a.get() == (const void *)b.get()) return true;
-	return typeid(*a) == typeid(*b) && a->ys_ideq(*b);
+	if (typeid(*a) != typeid(*b)) return false;
+	OeqGuard g;
+	if (!g.enter(a.get(), b.get())) return true;
+	return a->ys_ideq(*b);
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }

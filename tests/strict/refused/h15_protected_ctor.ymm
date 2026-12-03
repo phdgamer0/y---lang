@@ -1,0 +1,10 @@
+#mode=strict
+define class Base: {
+   #public:
+   #protected:
+      define function __construct__() -> object: { let self.n: int = 1 }
+   #private:
+}
+define function main() -> None: {
+   try: { let _b := Base() } catch AccessError as e do: { println(e.message) }
+}

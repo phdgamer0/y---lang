@@ -1,0 +1,8 @@
+#mode=strict
+define function f() -> int: {
+   return 1
+   println("never")
+}
+define function main() -> None: {
+   println(f())
+}

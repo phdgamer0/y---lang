@@ -1,0 +1,6 @@
+#mode=strict
+import Math
+
+define function main() -> None: {
+   println(Math.Abs(-100000000000000000000000000))
+}
