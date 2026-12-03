@@ -11,7 +11,7 @@ define function g(*xs: float) -> float: {
    return t
 }
 define function h(*xs: str) -> str: {
-   return "-".join([s.upper(false) for s in xs])
+   return [s.upper(false) for s in xs].join("-")
 }
 define function k(*xs: bool) -> int: {
    let n := 0
