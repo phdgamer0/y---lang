@@ -67,6 +67,13 @@ struct Error {
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 [[noreturn]] void rethrow(const Error &e);
+// objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
+extern thread_local int disp_depth;
+struct DispGuard {
+	DispGuard() { if (__builtin_expect(disp_depth > 100, 0)) raise("RecursionError", "__display__ calls itself without end (the object is converted to text inside its own __display__)", 0, 0); ++disp_depth; }
+	~DispGuard() { --disp_depth; }
+};
+void dtor_failed(const char *cls, const Error &e); // an error inside __destruct__: shown as a Warning, execution goes on
 long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"
@@ -642,10 +649,25 @@ template <class T> inline sp<T> err_init(sp<T> o) { return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m) { o->f_message = std::move(m); return o; }
 template <class T> inline sp<T> err_init(sp<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
+// a pair of objects being compared right now that is met again counts as equal (the VM's EqGuard, objects.cpp): objects that refer to themselves
+struct OeqGuard {
+	static std::vector<std::pair<const void *, const void *>> &active() { static thread_local std::vector<std::pair<const void *, const void *>> v; return v; }
+	bool owns = false;
+	bool enter(const void *a, const void *b) {
+		auto &v = active();
+		for (auto &p : v) if (p.first == a && p.second == b) return false;
+		v.emplace_back(a, b);
+		return owns = true;
+	}
+	~OeqGuard() { if (owns) active().pop_back(); }
+};
 template <class T, class U> inline bool oeq(const sp<T> &a, const sp<U> &b) {
 	if (!a || !b) return !a && !b;
 	if ((const void *)a.get() == (const void *)b.get()) return true;
-	return typeid(*a) == typeid(*b) && a->ys_ideq(*b);
+	if (typeid(*a) != typeid(*b)) return false;
+	OeqGuard g;
+	if (!g.enter(a.get(), b.get())) return true;
+	return a->ys_ideq(*b);
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool feq(const sp<T> &a, const sp<T> &b) { return oeq(a, b); }

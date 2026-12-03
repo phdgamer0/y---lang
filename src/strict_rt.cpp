@@ -696,6 +696,16 @@ bool ucmp(int tok, const Un &a, const Un &b, int line, int col) { return as_b(bi
 bool ustrict(const Un &a, const Un &b) { return ucmp((int)TokenType::STRICT_EQ, a, b, 0, 0); }
 
 // ------------------------------------------------------------------------------------------------ the program
+thread_local int disp_depth = 0;
+// an error inside __destruct__: the VM shows it as a Warning and goes on (vm_ops.cpp runDestructor)
+void dtor_failed(const char *cls, const Error &e) {
+	const LangError &l = le(e);
+	LangError w("Warning", std::string("__destruct__ of ") + cls + " failed: " + l.type + ": " + l.message, -7000000, l.line, l.col);
+	w.file = l.file;
+	std::cout.flush();
+	fflush(stdout);
+	renderDiagnostic(std::cerr, toDiagnostic(w, true), "", gScript);
+}
 static int reportUncaught(const Error &e) {
 	std::cout.flush();
 	fflush(stdout);

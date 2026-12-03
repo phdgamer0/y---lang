@@ -1254,6 +1254,21 @@ public:
 					bad("method call or lambda in the constructor / destructor", x->line, x->col);
 			});
 		}
+		// an error in the destructor is a Warning that the VM shows (or hands to a waiting `catch Warning`: not matched)
+		bool canFail = false, catchesWarn = false;
+		visitStmts(dt->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::INDEX) canFail = true;
+			if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) canFail = true; }
+		});
+		for (FuncStmt *f : all)
+			visitStmts(f->body, [&](Stmt *st) {
+				if (st->type == StmtType::TRY)
+					for (auto &c : static_cast<TryStmt *>(st)->catches) {
+						if (c.types.empty()) catchesWarn = true;
+						for (auto &n : c.types) if (n == "Error" || isWarnName(n)) catchesWarn = true;
+					}
+			}, [](Expr *) {});
+		if (canFail && catchesWarn) bad("a destructor that can fail in a file with a catch of Error or Warning", dt->line, dt->col);
 		int sites = 0;
 		for (FuncStmt *f : all)
 			visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
@@ -1387,7 +1402,7 @@ public:
 			}
 		}
 		for (FuncStmt *f : ci.methods)
-			if (f->name == "__destruct__") st += "    ~" + C + "() { " + fns[f].cpp + "(); }\n"; // checkDestructors: the one matched shape
+			if (f->name == "__destruct__") st += "    ~" + C + "() { try { " + fns[f].cpp + "(); } catch (ys::Error &_de) { ys::dtor_failed(" + quote(ci.name) + ", _de); } }\n"; // checkDestructors: the one matched shape
 		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    const char *ys_cname() const override { return " + quote(ci.name) + "; }\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    ys::sp<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
@@ -1422,7 +1437,7 @@ public:
 			FuncStmt *use = disp ? disp : isErr ? nullptr : tos; // an error instance ignores __to_string__ (probed)
 			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
 			d += "std::string " + C + "::ys_str() const {\n";
-			if (use) d += "    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
+			if (use) d += "    ys::DispGuard _dg;\n    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
 			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
@@ -2187,8 +2202,19 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			"AssertionError", "RecursionError", "RangeError", "ArgumentError", "EmptyContainerError", "FormatError", "OverflowError", "CastError", "NameError", "NotImplementedError", "InvalidStateError", "MemoryError", "IOError", "ConstError"};
 		return names.count(n) > 0 || findErrorType(n) != nullptr;
 	}
+	// a Warning (the type or a descendant, built-in or a user class): the VM shows it and goes on with the next statement unless a `catch` takes it. Not matched: refused (S15, n08)
+	bool isWarnName(const std::string &n) {
+		std::string b = n;
+		auto c = classes.find(n);
+		if (c != classes.end()) { const CInfo *ci = &c->second; while (ci->par) ci = ci->par; b = ci->errRoot; }
+		for (const ErrorTypeInfo *e = findErrorType(b); e; e = e->parent[0] ? findErrorType(e->parent) : nullptr)
+			if (std::string(e->name) == "Warning") return true;
+		return false;
+	}
 	void throwStmt(ThrowStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
+		if (!t->errorType.empty() && isWarnName(t->errorType)) unsup("throw of a Warning", t->line, t->col);
+		if (t->errorType.empty() && t->message && t->message->sty && classOfType(t->message->sty) && isWarnName(classOfType(t->message->sty)->name)) unsup("throw of a Warning", t->line, t->col);
 		if (t->errorType.empty()) {
 			// `throw e` of a caught error
 			if (t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
