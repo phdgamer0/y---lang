@@ -13,6 +13,7 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <typeinfo>
 #include <unordered_map>
 #include <vector>
@@ -440,9 +441,15 @@ template <class T, class U> inline bool oeq(const std::shared_ptr<T> &a, const s
 }
 template <class T> inline bool feq(const T &a, const T &b) { return a == b; }
 template <class T> inline bool feq(const std::shared_ptr<T> &a, const std::shared_ptr<T> &b) { return oeq(a, b); }
-template <class T> inline bool feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+template <class T> inline std::enable_if_t<std::is_base_of<Obj, T>::value, bool> feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
 	if (a.size() != b.size()) return false;
 	for (size_t i = 0; i < a.size(); i++) if (!oeq(a[i], b[i])) return false;
+	return true;
+}
+// a list of cells (strings or lists, held as shared_ptr): equal by value
+template <class T> inline std::enable_if_t<!std::is_base_of<Obj, T>::value, bool> feq(const std::vector<std::shared_ptr<T>> &a, const std::vector<std::shared_ptr<T>> &b) {
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++) if (!feq(*a[i], *b[i])) return false;
 	return true;
 }
 template <class T> inline std::string fmt_o(const std::shared_ptr<T> &p) { return p ? p->ys_str() : std::string("None"); }

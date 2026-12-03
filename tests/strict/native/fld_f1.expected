@@ -1,0 +1,16 @@
+["one", "two"] ["x", "y"] [[1, 2], [3]] 2 ann one 6
+["one", "TWO", "three"] 3 [[1, 2, 9], [3]] 15
+["one", "TWO", "three"] ["one", "TWO", "three", "four"] [[1, 2, 9], [3]] [[1, 2, 9], [100]]
+false true
+["q"] ["e1"] zed 1
+Q
+["one", "TWO", "three"] ["one", "TWO", "three", "local"]
+error[E0031 IndexError]: List index out of range
+  --> fld_f1.Y:55:19  in main()
+   |
+55 |    println(b.names[5])
+   |                   ^
+   = note: IndexError (code -3080000): an index is out of range
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

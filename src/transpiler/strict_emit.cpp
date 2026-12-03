@@ -203,6 +203,7 @@ struct CInfo {
 	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
 	CInfo *par = nullptr;
 	std::vector<LetStmt *> fields;
+	std::vector<LetStmt *> cfields; // `let self.x` statements at the top of a constructor body: the field exists once the statement ran
 	std::vector<FuncStmt *> methods; // includes constructors
 	std::vector<FuncStmt *> ctors;
 	int depth = 0;
@@ -572,7 +573,10 @@ public:
 						if (n.size() > 4 && n.compare(0, 2, "__") == 0 && n.compare(n.size() - 2, 2, "__") == 0 && !allowedMagic(n))
 							unsup("magic method " + n, f->line, f->col);
 						ci.methods.push_back(f);
-						if (n == "__construct__") ci.ctors.push_back(f);
+						if (n == "__construct__") {
+							ci.ctors.push_back(f);
+							collectCtorFields(ci, f);
+						}
 					} else
 						unsup("class member", m->line, m->col);
 				}
@@ -604,6 +608,7 @@ public:
 				unsup("class " + ci->name + ": some ancestors have a constructor and some do not", ci->decl->line, ci->decl->col);
 		}
 	}
+	std::vector<LetStmt *> allFields(const CInfo &ci) { std::vector<LetStmt *> r = ci.fields; r.insert(r.end(), ci.cfields.begin(), ci.cfields.end()); return r; }
 	bool isErrC(const CInfo *c) { while (c->par) c = c->par; return !c->errRoot.empty(); } // a class inheriting a built-in error (directly or through user classes)
 	// `C(args)`: a constructor call; a class with no user constructor in an error chain takes the built-in (message, code) ones
 	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col) {
@@ -621,6 +626,30 @@ public:
 			a += ", " + v.c;
 		}
 		return Em{"ys::err_init(" + a + ")", K::O};
+	}
+	void collectCtorFields(CInfo &ci, FuncStmt *f) {
+		// every `let self.x` of the body must be a top-level statement, and nothing may read `self.x` before it
+		std::set<std::string> seen;
+		std::set<std::string> declared;
+		for (Stmt *st : f->body) {
+			if (st->type == StmtType::LET && static_cast<LetStmt *>(st)->name.compare(0, 5, "self.") == 0) {
+				auto *l = static_cast<LetStmt *>(st);
+				std::string n = l->name.substr(5);
+				if (!l->value || !l->sty) unsup("field without a value or a type", l->line, l->col);
+				if (declared.count(n) || seen.count(n)) unsup("field " + n + " declared twice or read before its let", l->line, l->col);
+				for (auto *x = &ci; x; x = x->par)
+					for (LetStmt *o : x->fields) if (o->name == l->name) unsup("field " + n + " declared in the class body and in a constructor", l->line, l->col);
+				declared.insert(n);
+				visit(l->value, [&](Expr *x) { if (x->type == ExprType::GET && static_cast<GetExpr *>(x)->name == n) seen.insert(n); });
+				bool dup = false;
+				for (LetStmt *o : ci.cfields) if (o->name == l->name) dup = true;
+				if (!dup) ci.cfields.push_back(l);
+				continue;
+			}
+			visitStmt(st, [&](Stmt *x) {
+				if (x->type == StmtType::LET && static_cast<LetStmt *>(x)->name.compare(0, 5, "self.") == 0) unsup("let self.x inside a nested block of a constructor", x->line, x->col);
+			}, [&](Expr *x) { if (x->type == ExprType::GET) seen.insert(static_cast<GetExpr *>(x)->name); });
+		}
 	}
 	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
@@ -764,9 +793,9 @@ public:
 		fwd += "struct " + C + ";\n";
 		const bool isErr = isErrC(&ci);
 		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + " {\n";
-		for (LetStmt *l : ci.fields) {
+		for (LetStmt *l : allFields(ci)) {
 			K k = kindOf(l->sty);
-			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO))
+			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO || k == K::G))
 				unsup("field of type " + l->sty->str(), l->line, l->col);
 			st += "    " + cppK(k, l->sty) + " f_" + l->name.substr(5) + "{};\n";
 		}
@@ -790,6 +819,7 @@ public:
 			if (!ci.errRoot.empty()) body += "    this->f_message = std::string(); this->f_code = ys::err_code(" + quote(ci.errRoot) + "); this->f_line = 0; this->f_col = 0;\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
+				if (k == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
 				body += "    this->f_" + l->name.substr(5) + " = " + convE(l->value, k, sk) + ";\n";
 			}
@@ -819,7 +849,7 @@ public:
 			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
 			if (isErr) d += " && f_message == x.f_message && f_code == x.f_code && f_line == x.f_line && f_col == x.f_col";
 			for (CInfo *x : chain)
-				for (LetStmt *l : x->fields) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
+				for (LetStmt *l : allFields(*x)) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
 			d += ";\n}\n";
 		}
 		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
@@ -842,9 +872,10 @@ public:
 			for (CInfo *x : chain) d += "    o->ys_deepen_" + x->name + "(m);\n";
 			d += "    return o;\n}\n";
 			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &m) {\n";
-			for (LetStmt *l : ci.fields) {
+			for (LetStmt *l : allFields(ci)) {
 				K k = kindOf(l->sty);
 				if (k == K::O || k == K::LO) d += "    f_" + l->name.substr(5) + " = ys::dp(f_" + l->name.substr(5) + ", m);\n";
+				else if (k == K::G) d += "    f_" + l->name.substr(5) + " = ys::deep(f_" + l->name.substr(5) + ");\n";
 			}
 			d += "}\n";
 		}
@@ -1036,6 +1067,14 @@ public:
 	std::string convE(Expr *x, K want, const Sink &sk) { return conv(ex(x), want, sk, x->line, x->col); }
 
 	void letStmt(LetStmt *l, std::string &out, bool global) {
+		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
+			if (!cur || !cur->isCtor || !cur->cls) unsup("let self.x outside a constructor", l->line, l->col);
+			K fk = kindOf(l->sty);
+			if (fk == K::G && l->value->type != ExprType::LIST) unsup("list-of-strings field initialised from a non-literal (element sharing not probed)", l->line, l->col);
+			Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
+			out += ind(1) + "this->f_" + l->name.substr(5) + " = " + convE(l->value, fk, sk) + ";\n";
+			return;
+		}
 		K k = kindOf(l->sty);
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
@@ -1892,7 +1931,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			}
 			if (g->object->sty && classOfType(g->object->sty)) {
 				K fk = kindOf(e->sty);
-				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
+				if (!(fk == K::I || fk == K::F || fk == K::B || fk == K::S || fk == K::LI || fk == K::LF || fk == K::LB || fk == K::O || fk == K::LO || fk == K::G)) unsup("field of type " + (e->sty ? e->sty->str() : std::string("?")), e->line, e->col);
 				return Em{objRef(g->object) + "->f_" + g->name, fk, false, e->sty};
 			}
 		unsup("attribute ." + g->name, e->line, e->col);

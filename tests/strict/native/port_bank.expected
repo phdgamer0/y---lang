@@ -1,0 +1,10 @@
+$74.50 $525.50
+bob earns $15.76
+alice overdrawn: $-4.00
+refused: short by 100 cents | code 2001
+transfer failed: bob's account is closed
+alice unchanged by the failed transfer: true
+alice log: ["withdraw $25.50", "withdraw $74.50", "withdraw $4.00", "withdraw $1.00", "deposit $1.00"]
+bob log: ["deposit $25.50", "deposit $15.76"]
+Program finished successfully in X seconds with code 0
+rc=0
