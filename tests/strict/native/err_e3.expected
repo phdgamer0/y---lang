@@ -1,0 +1,33 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> err_e3.Y:25:41
+   |
+25 |    try: { throw y } catch ValueError as e then do: { println("no") } catch Error as e do: { println("ok") }
+   |                                         ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+25 ~    try: { throw y } catch ValueError as _e then do: { println("no") } catch Error as e do: { println("ok") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> err_e3.Y:25:85
+   |
+25 |    try: { throw y } catch ValueError as e then do: { println("no") } catch Error as e do: { println("ok") }
+   |                                                                                     ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+25 ~    try: { throw y } catch ValueError as e then do: { println("no") } catch Error as _e do: { println("ok") }
+
+warning: err_e3.Y (2 warnings)
+viaComma? 5 19 11
+viaComma2? 5
+m 4
+yy? 8
+ok
+error[A3]: final
+  --> err_e3.Y:26:4  in main()
+   |
+26 |    throw A3, "final"
+   |    ^^^^^
+   = note: A3 (code -3050000) inherits ValueError -> RuntimeError -> Error
+
+Program crashed: error code -3050000, process exit status 1
+rc=1

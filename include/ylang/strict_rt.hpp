@@ -23,8 +23,10 @@ typedef unsigned char B8; // list[bool] element
 
 // ---------------------------------------------------------------------------------------------------- errors
 // An error raised by the program or by the library. The payload is the VM's LangError (opaque here).
+struct Obj;
 struct Error {
 	std::shared_ptr<void> p;
+	std::shared_ptr<Obj> obj; // an instance of a user class that inherits Error (docs/strict-mode-log-s6.md); null for a built-in error
 	bool is(const char *type) const;	// the error is `type` or a descendant of it (the VM's hierarchy)
 	std::string message() const;
 	std::string type() const;
@@ -34,6 +36,7 @@ struct Error {
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 [[noreturn]] void rethrow(const Error &e);
+long long err_code(const char *type); // the default code of a built-in error type
 [[noreturn]] void raise_recursion();
 [[noreturn]] void raise_index(int line, int col);			// "List index out of range"
 [[noreturn]] void raise_zero_div(int line, int col);			// "Division by zero"
@@ -418,6 +421,17 @@ struct Obj : std::enable_shared_from_this<Obj> {
 	virtual std::shared_ptr<Obj> ys_clone(Memo &) const { return nullptr; }
 	virtual bool ys_ideq(const Obj &) const { return true; }
 };
+// the root of a user class that inherits a built-in error: the fields the VM's Error instances have
+struct ErrObj : Obj {
+	std::string f_message;
+	long long f_code = 0, f_line = 0, f_col = 0;
+	virtual std::vector<std::string> ys_lineage() const { return {}; } // this class, its user ancestors, then the built-in ones
+};
+[[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col); // `throw obj`: the VM's throwErrorValue
+inline std::string fmt_err(const ErrObj &e, const char *cls) { return std::string(cls) + ": " + e.f_message; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o) { return o; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o, std::string m) { o->f_message = std::move(m); return o; }
+template <class T> inline std::shared_ptr<T> err_init(std::shared_ptr<T> o, std::string m, long long c) { o->f_message = std::move(m); o->f_code = c; return o; }
 // `a === b` on objects: the same object, or the same class with equal fields (deeply)
 template <class T, class U> inline bool oeq(const std::shared_ptr<T> &a, const std::shared_ptr<U> &b) {
 	if (!a || !b) return !a && !b;

@@ -1,0 +1,86 @@
+#mode=strict
+define class BaseErr: inherits Error: {
+   #public:
+      let self.tag: str = "base"
+      define function __construct__(msg: str, tag: str) -> object: { super().__construct__(msg, 40)  self.tag = tag }
+      define function describe() -> str: { return f"[{self.tag}] {self.message} ({self.code})" }
+   #protected:
+   #private:
+}
+define class LeftErr: inherits BaseErr: {
+   #public:
+      define function __construct__(msg: str) -> object: { super().__construct__(msg, "left") }
+   #protected:
+   #private:
+}
+define class RightErr: inherits BaseErr: {
+   #public:
+      define function __construct__(msg: str) -> object: { super().__construct__(msg, "right") }
+      define function describe() -> str: { return "R:" + self.message }
+   #protected:
+   #private:
+}
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      define function bump(limit: int) -> int: {
+         self.n += 1
+         if self.n > limit: { throw LeftErr(f"limit {limit} passed at {self.n}") }
+         return self.n
+      }
+   #protected:
+   #private:
+}
+define function pick(i: int) -> int: {
+   if i === 1: { throw LeftErr("one") }
+   if i === 2: { throw RightErr("two") }
+   if i === 3: { throw ValueError, "three" }
+   if i === 4: { throw RightErr, "four" }
+   return i * 10
+}
+define function run(i: int) -> str: {
+   try: {
+      return f"ok {pick(i)}"
+   } catch LeftErr, RightErr as e then do: {
+      return e.describe()
+   } catch Error as e do: {
+      return "other " + e.message
+   }
+}
+define function cleanup(i: int) -> int: {
+   let log: list[int] = []
+   try: {
+      log.append(1)
+      pick(i)
+      log.append(2)
+   } catch BaseErr as e do: {
+      log.append(3)
+      println("in catch", e.describe())
+   } else do: {
+      log.append(4)
+   } finally do: {
+      log.append(5)
+      println("finally", log)
+   }
+   return length(log)
+}
+define function main() -> None: {
+   for i in [0, 1, 2, 3, 4] do: { println(run(i)) }
+   println(cleanup(0), cleanup(1), cleanup(2))
+   try: { println(cleanup(3)) } catch ValueError as e do: { println("escaped", e.message) }
+   let c := Counter()
+   try: {
+      for k in [1, 2, 3, 4, 5] do: { println(c.bump(3)) }
+   } catch LeftErr as e do: { println(e.message, e.line > 0, e.tag) }
+   let errs: list[BaseErr] = [LeftErr("a"), RightErr("b")]
+   for er in errs do: { println(er.describe(), er) }
+   try: {
+      try: { pick(1) } catch BaseErr as e do: { println("rethrow") throw e }
+   } catch LeftErr as e2 do: { println("outer", e2.message, e2.line, e2.col) }
+   let q := LeftErr("quiet")
+   q.message = "loud"
+   q.code = 5
+   println(q.describe(), q === LeftErr("loud"), q === $q)
+   println(q.tag)
+   c.bump(0)
+}

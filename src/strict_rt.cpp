@@ -27,6 +27,8 @@ static Error wrap(const LangError &e) {
 }
 static const LangError &le(const Error &e) { return *static_cast<const LangError *>(e.p.get()); }
 bool Error::is(const char *type) const {
+	for (const auto &n : le(*this).lineage)
+		if (n == type) return true;
 	std::string t = le(*this).type;
 	while (!t.empty()) {
 		if (t == type) return true;
@@ -36,11 +38,28 @@ bool Error::is(const char *type) const {
 	}
 	return false;
 }
-std::string Error::message() const { return le(*this).message; }
+std::string Error::message() const { return obj ? static_cast<ErrObj *>(obj.get())->f_message : le(*this).message; }
 std::string Error::type() const { return le(*this).type; }
-long long Error::code() const { return le(*this).code; }
-int Error::line() const { return le(*this).line; }
-int Error::col() const { return le(*this).col; }
+long long Error::code() const { return obj ? static_cast<ErrObj *>(obj.get())->f_code : le(*this).code; }
+int Error::line() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_line : le(*this).line; }
+int Error::col() const { return obj ? (int)static_cast<ErrObj *>(obj.get())->f_col : le(*this).col; }
+long long err_code(const char *type) {
+	const ErrorTypeInfo *i = findErrorType(type);
+	return i ? i->code : -1000000;
+}
+// the VM's throwErrorValue for an instance: a position already stored in the object (line, col > 0) is kept (a rethrow)
+[[noreturn]] void throw_obj(const std::shared_ptr<ErrObj> &o, int line, int col) {
+	if (!o) raise("TypeError", "only errors can be thrown, got None", line, col);
+	if (o->f_line <= 0) o->f_line = line;
+	if (o->f_col <= 0) o->f_col = col;
+	std::vector<std::string> lin = o->ys_lineage();
+	LangError e(lin.empty() ? "Error" : lin[0], o->f_message, o->f_code, (int)o->f_line, (int)o->f_col);
+	e.lineage = lin;
+	Error r;
+	r.p = std::make_shared<LangError>(e);
+	r.obj = o;
+	throw r;
+}
 [[noreturn]] void raise(const char *type, const std::string &msg, int line, int col) {
 	throw wrap(makeError(type, msg, line, col));
 }

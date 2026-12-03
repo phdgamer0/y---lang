@@ -1,0 +1,33 @@
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
+  --> err_e2.Y:15:23
+   |
+15 |       define function __construct__(a: int) -> object: { self.extra = a }
+   |                       ^^^^^^^^^^^^^
+   = help: the fields 'Error' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Error'
+  --> err_e2.Y:29:23
+   |
+29 |       define function __construct__(a: str) -> object: { self.message = a + "!"  self.code = 3 }
+   |                       ^^^^^^^^^^^^^
+   = help: the fields 'Error' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning: err_e2.Y (2 warnings)
+true -1000000 0 0
+m -1000000 0 0
+v -3050000
+caught VE v 40 11
+disp hi zz
+zz
+q! 3
+changed
+47 11
+changed 3 46 11
+changed
+9 true -1000000
+[P1: x, P1: y]
+false true
+true
+k
+Program finished successfully in X seconds with code 0
+rc=0

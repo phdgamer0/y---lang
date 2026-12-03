@@ -4,6 +4,7 @@
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
 #include "ylang/strict_sigs.hpp" // strictEnumUnder
+#include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
 #include "ylang/objects.hpp" // Value and EvaluateConstBinary: literal-only operations are folded by the VM compiler, which rounds signed zeros differently from run-time arithmetic
 #include <cmath>
 #include <cstring>
@@ -199,6 +200,7 @@ struct FnInfo {
 struct CInfo {
 	ClassStmt *decl = nullptr;
 	std::string name, parent; // parent: a user class or ""
+	std::string errRoot; // the built-in error type this class (the root of its chain) inherits, else ""
 	CInfo *par = nullptr;
 	std::vector<LetStmt *> fields;
 	std::vector<FuncStmt *> methods; // includes constructors
@@ -549,9 +551,13 @@ public:
 			ClassStmt *c = ci.decl;
 			if (c->parents.size() > 1) unsup("multiple inheritance", c->line, c->col);
 			if (c->parents.size() == 1) {
-				if (!classes.count(c->parents[0])) unsup("class inheriting " + c->parents[0], c->line, c->col);
-				ci.parent = c->parents[0];
-				ci.par = &classes[ci.parent];
+				if (!classes.count(c->parents[0])) {
+					if (!isBuiltinErr(c->parents[0])) unsup("class inheriting " + c->parents[0], c->line, c->col);
+					ci.errRoot = c->parents[0];
+				} else {
+					ci.parent = c->parents[0];
+					ci.par = &classes[ci.parent];
+				}
 			}
 			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
 				for (Stmt *m : *body) {
@@ -597,6 +603,24 @@ public:
 			} else
 				unsup("class " + ci->name + ": some ancestors have a constructor and some do not", ci->decl->line, ci->decl->col);
 		}
+	}
+	bool isErrC(const CInfo *c) { while (c->par) c = c->par; return !c->errRoot.empty(); } // a class inheriting a built-in error (directly or through user classes)
+	// `C(args)`: a constructor call; a class with no user constructor in an error chain takes the built-in (message, code) ones
+	Em newObject(CInfo &ci, FuncStmt *d, const std::vector<Expr *> &args, int line, int col) {
+		auto fa = ci.factories.find(d);
+		if (fa == ci.factories.end()) unsup("constructor not found", line, col);
+		if (d) return bindCall(fns[d], args, line, col, "", fa->second, K::O);
+		if (args.empty()) return Em{fa->second + "()", K::O};
+		if (!isErrC(&ci) || args.size() > 2) unsup("arguments to a class without a constructor", line, col);
+		std::string a = fa->second + "()";
+		for (size_t i = 0; i < args.size(); i++) {
+			if (args[i]->type == ExprType::BINARY && static_cast<BinExpr *>(args[i])->op == TokenType::COLON) unsup("named argument to an error constructor", line, col);
+			Em v = ex(args[i]);
+			if (i == 0 && v.k != K::S) unsup("error message that is not a string", line, col);
+			if (i == 1 && (v.k != K::I || v.big)) unsup("error code that is not a plain int", line, col);
+			a += ", " + v.c;
+		}
+		return Em{"ys::err_init(" + a + ")", K::O};
 	}
 	bool ancHasCtor(CInfo *ci) { for (CInfo *x = ci->par; x; x = x->par) if (!x->ctors.empty()) return true; return false; }
 	// the constructors `new` of class ci runs: its own, else the nearest ancestor's (empty: none)
@@ -738,7 +762,8 @@ public:
 	void emitClass(CInfo &ci, std::string &fwd, std::string &structs, std::string &d) {
 		const std::string C = "C_" + ci.name;
 		fwd += "struct " + C + ";\n";
-		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : std::string("ys::Obj")) + " {\n";
+		const bool isErr = isErrC(&ci);
+		std::string st = "struct " + C + " : " + (ci.par ? "C_" + ci.par->name : ci.errRoot.empty() ? std::string("ys::Obj") : std::string("ys::ErrObj")) + " {\n";
 		for (LetStmt *l : ci.fields) {
 			K k = kindOf(l->sty);
 			if (!(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB || k == K::O || k == K::LO))
@@ -750,6 +775,7 @@ public:
 			FnInfo &fi = fns[f];
 			st += std::string("    ") + (fi.isVirtual ? "virtual " : "") + (fi.isCtor ? std::string("void") : cppK(fi.ret, fi.retTy)) + " " + fi.cpp + "(" + fi.params + ");\n";
 		}
+		if (isErr) st += "    std::vector<std::string> ys_lineage() const override;\n";
 		st += "    bool ys_ideq(const ys::Obj &) const override;\n    std::string ys_str() const override;\n    std::shared_ptr<ys::Obj> ys_clone(ys::Memo &) const override;\n    void ys_deepen_" + ci.name + "(ys::Memo &);\n};\n";
 		structs += st;
 		// field initialisers: run at the start of every constructor of this class (docs/strict-mode-log-s5.md)
@@ -761,6 +787,7 @@ public:
 			cur = &initFi;
 			zeroSign = 0;
 			std::string body;
+			if (!ci.errRoot.empty()) body += "    this->f_message = std::string(); this->f_code = ys::err_code(" + quote(ci.errRoot) + "); this->f_line = 0; this->f_col = 0;\n";
 			for (LetStmt *l : ci.fields) {
 				K k = kindOf(l->sty);
 				Sink sk{"ys::S_FIELD", l->name.substr(5), l->line, l->col};
@@ -781,6 +808,7 @@ public:
 			if (use && kindOf(use->retSty) != K::S) unsup("__display__ / __to_string__ that does not return a string", use->line, use->col);
 			d += "std::string " + C + "::ys_str() const {\n";
 			if (use) d += "    return const_cast<" + C + " *>(this)->C_" + fns[use].cls->name + "::" + fns[use].cpp + "();\n";
+			else if (isErr) d += "    return ys::fmt_err(*this, " + quote(ci.name) + ");\n";
 			else d += "    return \"<" + ci.name + " instance>\";\n";
 			d += "}\n";
 		}
@@ -789,9 +817,22 @@ public:
 			d += "bool " + C + "::ys_ideq(const ys::Obj &o) const {\n    if (typeid(*this) != typeid(o)) return false;\n    auto &x = static_cast<const " + C + " &>(o);\n    return true";
 			std::vector<CInfo *> chain;
 			for (CInfo *x = &ci; x; x = x->par) chain.insert(chain.begin(), x);
+			if (isErr) d += " && f_message == x.f_message && f_code == x.f_code && f_line == x.f_line && f_col == x.f_col";
 			for (CInfo *x : chain)
 				for (LetStmt *l : x->fields) d += " && ys::feq(f_" + l->name.substr(5) + ", x.f_" + l->name.substr(5) + ")";
 			d += ";\n}\n";
+		}
+		if (isErr) { // the class, its user ancestors, then the built-in ones (the VM's class chain of an error instance)
+			std::string lin;
+			CInfo *x = &ci;
+			for (; x; x = x->par) lin += (lin.empty() ? "" : ", ") + quote(x->name);
+			for (x = &ci; x->par; x = x->par) {}
+			for (std::string b = x->errRoot; !b.empty();) {
+				lin += ", " + quote(b);
+				const ErrorTypeInfo *ei = findErrorType(b);
+				b = ei ? ei->parent : std::string();
+			}
+			d += "std::vector<std::string> " + C + "::ys_lineage() const { return {" + lin + "}; }\n";
 		}
 		// `$x`: a copy of the object whose object fields are copied too
 		{
@@ -1249,9 +1290,12 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			pop();
 		}
 		out += I + "{\n";
+		const std::string okv = "_ok" + std::to_string(++uniq); // `else` runs only when the try block finished without an error
+		if (!t->elseBlock.empty()) out += I + "    bool " + okv + " = false;\n";
 		if (fin) out += I + "    try {\n";
 		out += I + "    try {\n";
 		scoped(t->tryBlock, out, d + 2);
+		if (!t->elseBlock.empty()) out += I + "        " + okv + " = true;\n";
 		out += I + "    }";
 		if (!t->catches.empty()) {
 			out += " catch (ys::Error &_e) {\n";
@@ -1259,14 +1303,18 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			for (auto &c : t->catches) {
 				std::string cond;
 				for (auto &n : c.types) {
-					if (!isBuiltinErr(n)) unsup("catch of " + n, c.line, c.col);
+					if (!isBuiltinErr(n) && !(classes.count(n) && isErrC(&classes[n]))) unsup("catch of " + n, c.line, c.col);
 					cond += (cond.empty() ? "" : " || ") + std::string("_e.is(") + quote(n) + ")";
 				}
 				if (cond.empty()) cond = "true";
 				out += I + "        " + (first ? "if" : "else if") + " (" + cond + ") {\n";
 				first = false;
 				push();
-				if (!c.binding.empty()) {
+				if (!c.binding.empty() && c.sty && c.sty->k == TK::Class && classes.count(c.sty->name) && isErrC(&classes[c.sty->name])) {
+					// the bound value is the thrown instance itself
+					VarInfo &v = declare(c.binding, K::O, false, c.line, c.col, c.sty);
+					out += I + "            " + cppT(c.sty) + " " + v.cpp + " = std::static_pointer_cast<C_" + c.sty->name + ">(_e.obj);\n";
+				} else if (!c.binding.empty()) {
 					VarInfo v;
 					v.cpp = "v_" + c.binding;
 					v.k = K::X;
@@ -1284,7 +1332,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		} else
 			out += " catch (ys::Error &) { throw; }\n";
 		if (!t->elseBlock.empty()) {
-			out += I + "    {\n";
+			out += I + "    if (" + okv + ") {\n";
 			scoped(t->elseBlock, out, d + 2);
 			out += I + "    }\n";
 		}
@@ -1298,7 +1346,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	bool isBuiltinErr(const std::string &n) {
 		static const std::set<std::string> names = {"Error", "RuntimeError", "TypeError", "ValueError", "IndexError", "LookupError", "KeyError", "DivisionByZeroError", "MathError",
 			"AssertionError", "RecursionError", "RangeError", "ArgumentError", "EmptyContainerError", "FormatError", "OverflowError", "CastError", "NameError", "NotImplementedError", "InvalidStateError", "MemoryError", "IOError", "ConstError"};
-		return names.count(n) > 0;
+		return names.count(n) > 0 || findErrorType(n) != nullptr;
 	}
 	void throwStmt(ThrowStmt *t, std::string &out, int d) {
 		std::string I = ind(d);
@@ -1308,7 +1356,23 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				out += I + "ys::rethrow(v_" + static_cast<VarExpr *>(t->message)->name + ");\n";
 				return;
 			}
+			if (t->message && t->message->sty && classOfType(t->message->sty) && isErrC(&classes[classOfType(t->message->sty)->name])) {
+				Em o = ex(t->message);
+				out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+				return;
+			}
 			unsup("throw of a value", t->line, t->col);
+		}
+		if (classes.count(t->errorType)) { // `throw C, msg` builds C(msg)
+			CInfo &ci = classes[t->errorType];
+			if (!isErrC(&ci)) unsup("throw of " + t->errorType, t->line, t->col);
+			std::vector<FuncStmt *> cts = effectiveCtors(&ci);
+			if (cts.size() > 1) unsup("throw of a class with overloaded constructors", t->line, t->col);
+			std::vector<Expr *> args;
+			if (t->message) args.push_back(t->message);
+			Em o = newObject(ci, cts.empty() ? nullptr : cts[0], args, t->line, t->col);
+			out += I + "ys::throw_obj(" + o.c + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+			return;
 		}
 		if (!isBuiltinErr(t->errorType)) unsup("throw of " + t->errorType, t->line, t->col);
 		std::string msg = "std::string()";
@@ -1808,6 +1872,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			std::string base = "v_" + static_cast<VarExpr *>(g->object)->name;
 			if (g->name == "message") return Em{base + ".message()", K::S};
 			if (g->name == "code") return Em{"ys::mk(" + base + ".code())", K::I, true};
+			if (g->name == "line") return Em{"(long long)" + base + ".line()", K::I};
+			if (g->name == "col") return Em{"(long long)" + base + ".col()", K::I};
 			unsup("error attribute ." + g->name, e->line, e->col);
 		}
 		if (g->object->sty && g->object->sty->k == TK::Module) {
@@ -2564,13 +2630,7 @@ Em Emitter::callExpr(CallExpr *c) {
 		auto ci = classes.find(c->res->owner);
 		if (ci == classes.end()) unsup("constructor of a class outside the file", c->line, c->col);
 		FuncStmt *d = const_cast<FuncStmt *>(c->res->decl);
-		auto fa = ci->second.factories.find(d);
-		if (fa == ci->second.factories.end()) unsup("constructor not found", c->line, c->col);
-		if (!d) {
-			if (!c->args.empty()) unsup("arguments to a class without a constructor", c->line, c->col);
-			return Em{fa->second + "()", K::O, false, c->sty};
-		}
-		return bindCall(fns[d], c->args, c->line, c->col, "", fa->second, K::O);
+		return newObject(ci->second, d, c->args, c->line, c->col);
 	}
 	case Resolved::Builtin: {
 		const std::string &n = c->res->name;
@@ -2632,6 +2692,20 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 	std::string where = loc(m);
 	for (auto *a : m->args)
 		if (a->type == ExprType::SPREAD) unsup("spread argument", m->line, m->col);
+	if (m->res->kind == Resolved::SuperCall && m->method == "__construct__" && cur && cur->cls && cur->isCtor && isErrC(cur->cls) && !cur->cls->par && (!m->res->decl || !fns.count(m->res->decl))) {
+		// the built-in Error constructor: (message[, code])
+		if (m->args.empty() || m->args.size() > 2) unsup("Error constructor with this many arguments", m->line, m->col);
+		Em msg = ex(m->args[0]);
+		if (msg.k != K::S) unsup("error message that is not a string", m->line, m->col);
+		std::string r = "({ this->f_message = " + msg.c + ";";
+		if (m->args.size() == 2) {
+			if (m->args[1]->type == ExprType::BINARY && static_cast<BinExpr *>(m->args[1])->op == TokenType::COLON) unsup("named argument to an error constructor", m->line, m->col);
+			Em code = ex(m->args[1]);
+			if (code.k != K::I || code.big) unsup("error code that is not a plain int", m->line, m->col);
+			r += " this->f_code = " + code.c + ";";
+		}
+		return Em{r + " })", K::N};
+	}
 	if (m->res->kind == Resolved::Method || m->res->kind == Resolved::SuperCall) {
 		auto it = fns.find(m->res->decl);
 		if (it == fns.end() || !it->second.cls) unsup("method outside the file", m->line, m->col);
