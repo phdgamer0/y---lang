@@ -1011,6 +1011,20 @@ public:
 	void emitFunc(FnInfo &fi) {
 		FuncStmt *f = fi.f;
 		std::string prologue;
+		refNames.clear();
+		visitStmts(f->body, [](Stmt *) {}, [&](Expr *x) {
+			auto name = [&](Expr *e) {
+				if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr;
+				if (e && e->type == ExprType::VAR) refNames.insert(static_cast<VarExpr *>(e)->name);
+			};
+			if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) name(x);
+			const std::vector<Expr *> *args = nullptr;
+			if (x->type == ExprType::CALL && x->res && x->res->decl) args = &static_cast<CallExpr *>(x)->args;
+			else if (x->type == ExprType::METHOD_CALL && x->res && x->res->decl) args = &static_cast<MethodCallExpr *>(x)->args;
+			if (args)
+				for (size_t i = 0; i < args->size() && i < x->res->decl->params.size(); i++)
+					if (x->res->decl->params[i].mode == CopyMode::REF) name((*args)[i]);
+		});
 		push();
 		for (size_t i = 0; i < f->params.size(); i++) {
 			const ParamSpec &p = f->params[i];
@@ -1780,13 +1794,13 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		return "(" + ex(x).c + ")";
 	}
 	// can the handle x be None at run time (declared `C | None`)? The checker narrows plain variables, and a `f(@x)` call can still clear one
+	// Only a plain name can be narrowed (every other `C | None` access is refused by the checker), and a narrowed name can only become None behind the
+	// checker's back when a call clears it through `@name`, or when it is a global another function resets: those get the guard, the rest do not (speed).
+	std::set<std::string> refNames; // the names the current function passes as `@name`
 	bool mayBeNull(Expr *x) {
-		if (x->type == ExprType::VAR) {
-			if (static_cast<VarExpr *>(x)->name == "self") return false;
-			VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
-			return vi && vi->ty && vi->ty->k == TK::Union;
-		}
-		return x->sty && x->sty->k == TK::Union;
+		if (x->type != ExprType::VAR || static_cast<VarExpr *>(x)->name == "self") return false;
+		VarInfo *vi = find(static_cast<VarExpr *>(x)->name);
+		return vi && vi->ty && vi->ty->k == TK::Union && (vi->global || refNames.count(static_cast<VarExpr *>(x)->name));
 	}
 	// the receiver of a field access: a null handle raises the VM's AttributeError (kind: 'g' read, 's' store; the position the VM reports)
 	std::string guardObj(Expr *x, char kind, const std::string &name, int line, int col) {
