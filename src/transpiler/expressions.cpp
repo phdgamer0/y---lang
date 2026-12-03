@@ -390,7 +390,7 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				};
 				for (size_t k = 0; k < pieces.size(); k++) {
 					const auto &pc = pieces[k];
-					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || (keptScalar(k) && pc.second != INT_MAX))
+					if (pc.first.find("__y_arg_") != std::string::npos || pc.first.find("__y_ckn_") != std::string::npos || pc.first.find("__y_wf_") != std::string::npos || pc.first.find("__y_to_int_n(") != std::string::npos || pc.first.find("__y_get_index(") != std::string::npos || (keptScalar(k) && pc.second != INT_MAX))
 						fallible++;
 				}
 				if (seqCall || fallible >= 2) {
