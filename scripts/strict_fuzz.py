@@ -842,6 +842,84 @@ class GD:
         return "\n".join(out) + "\n"
 
 
+class GT:
+    """Tuple and set programs (stage S7): tuple literals of int / float / bool / str (and nested), index (also negative), unpacking, printing,
+    ===, ==, ordering by the first element, tuples through functions; set literals in any order with hash-order printing, `is in`, copies."""
+    SC = {"int": lambda r: str(r.choice([0, 1, -1, 7, 100, 2**40, -2**40, 2**62, 5])),
+          "float": lambda r: r.choice(["0.0", "-0.0", "1.5", "-2.25", "1e10", "3.0", "0.1"]),
+          "bool": lambda r: r.choice(["true", "false"]),
+          "str": lambda r: r.choice(['""', '"a"', '"x y"', '"q\\"z"', '"héllo"'])}
+
+    def __init__(self, rng):
+        self.r = rng
+
+    def ttype(self, depth=0):
+        r = self.r
+        n = r.randint(1, 4)
+        return [("tuple", self.ttype(depth + 1)) if depth < 1 and r.random() < 0.15 else r.choice(list(self.SC)) for _ in range(n)]
+
+    def tname(self, t):
+        return "tuple[" + ", ".join(self.tname(x[1]) if isinstance(x, tuple) else x for x in t) + "]"
+
+    def tlit(self, t):
+        return "(" + ", ".join(self.tlit(x[1]) if isinstance(x, tuple) else self.SC[x](self.r) for x in t) + (",)" if len(t) == 1 else ")")
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: tuples and sets"]
+        types = [self.ttype() for _ in range(r.randint(1, 3))]
+        for n, t in enumerate(types):
+            nm = self.tname(t)
+            out.append(f"define function mk{n}() -> {nm}: {{\n   return {self.tlit(t)}\n}}")
+            out.append(f"define function id{n}(t: {nm}) -> {nm}: {{\n   return t\n}}")
+        out.append("define function main() -> None: {")
+        L = out.append
+        for step in range(r.randint(6, 18)):
+            n = r.randrange(len(types))
+            t, nm = types[n], self.tname(types[n])
+            op = r.choice(["print", "idx", "unpack", "cmp", "eq", "call", "len", "assign", "set", "str"])
+            if op == "print":
+                L(f"   let a{step}: {nm} = {self.tlit(t)}")
+                L(f"   println(a{step}, typeof(a{step}))")
+            elif op == "idx":
+                i = r.randrange(len(t))
+                neg = r.random() < 0.4
+                L(f"   let a{step}: {nm} = {self.tlit(t)}")
+                L(f"   println(a{step}[{i - len(t) if neg else i}])")
+            elif op == "unpack" and all(not isinstance(x, tuple) for x in t) and len(t) > 1:
+                names = ", ".join(f"u{step}_{k}" for k in range(len(t)))
+                L(f"   let {names} = mk{n}()")
+                L(f"   println({names})")
+            elif op == "cmp":
+                x, y = self.tlit(t), self.tlit(t)
+                if not isinstance(t[0], tuple):
+                    o = r.choice(["<", "<=", ">", ">="])
+                    L(f"   println({x} {o} {y}, {x} {r.choice(['<', '>'])} {y})")
+            elif op == "eq":
+                L(f"   let b{step}: {nm} = mk{n}()")
+                L(f"   println(b{step} === {self.tlit(t)}, b{step} !== {self.tlit(t)}, b{step} == {self.tlit(t)}, b{step} != {self.tlit(t)}, b{step} === id{n}(b{step}))")
+            elif op == "call":
+                L(f"   println(id{n}({self.tlit(t)}), length(mk{n}()))")
+            elif op == "len":
+                L(f"   println(length({self.tlit(t)}), {self.tlit(t)} ? 1 : 2)" if False else f"   if mk{n}(): {{ println(\"t\") }} else: {{ println(\"f\") }}")
+            elif op == "assign":
+                L(f"   let c{step} := mk{n}()")
+                L(f"   c{step} = {self.tlit(t)}")
+                L(f"   println(c{step})")
+            elif op == "set":
+                kt = r.choice(["int", "str"])
+                items = [self.SC[kt](r) if kt == "str" else str(r.choice([r.randint(-5, 30), r.randint(0, 10**5), r.randint(-2**40, 2**40)])) for _ in range(r.randint(1, 25))]
+                L(f"   let s{step}: set[{kt}] = {{{', '.join(items)}}}")
+                probe = items[0] if r.random() < 0.6 else (self.SC[kt](r) if kt == "str" else "12345")
+                L(f"   println(s{step}, length(s{step}), {probe} is in s{step}, {probe} is not in s{step}, $s{step})")
+                L(f"   let t{step} := s{step}")
+                L(f"   println(t{step}, typeof(t{step}))")
+            elif op == "str":
+                L(f"   println(string({self.tlit(t)}), f\"{{{self.tlit(t)}}}\")")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -850,6 +928,7 @@ def main():
     ap.add_argument("--classes", action="store_true", help="generate class programs (stage S5)")
     ap.add_argument("--errors", action="store_true", help="generate error-class / optional / enum-helper programs (stage S6)")
     ap.add_argument("--dicts", action="store_true", help="generate dict programs (stage S7)")
+    ap.add_argument("--tuples", action="store_true", help="generate tuple and set programs (stage S7)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -857,8 +936,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ('fd' if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:
