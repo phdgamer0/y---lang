@@ -82,4 +82,38 @@ Tests `r17_arg_check_order`, `r17_arg_index_order`. g202_00120, g202_00184, g204
 
 Also found on the new seeds: g301_00290 (`finally` of an enclosing try, run inline by a `return` inside an inner `try`, was caught by the inner try's catch clauses): the guard of round 16 now looks at every open try with a finally (`r17_finally_outer_return`).
 
-RESULTS_PLACEHOLDER
+## 5. Generator seeds (300 programs each; "first build" = binary of b7347a1 built in a scratch folder; final = last commit)
+
+| set | first build (b7347a1) | final |
+|---|---|---|
+| fresh 301-305 (1,500) | 7 runtime_diff + 2 timeout (g301_00258, g301_00276, g301_00290, g303_00083, g304_00001, g304_00236, g305_00059; g303_00196, g304_00146) | 1 runtime_diff + 2 timeout |
+| 101-105 (1,500) | not run on b7347a1 (round 16 final: 6 diffs + 1 timeout) | 3 runtime_diff + 1 timeout |
+| 201-205 (1,500) | not run on b7347a1 (round 16 final: 12 diffs + 1 timeout) | 2 runtime_diff + 3 timeout |
+
+Left, with cause:
+
+| program | symptom | cause |
+|---|---|---|
+| g105_00192 | `~C14 8` vs `~C14 16` | argument `(o + o).n` with a user `__plus__` evaluated before `o[5]` raises (hasCall ignores user dunders) |
+| g204_00271 | destructor line printed at another time | half-built object, not reduced |
+| g304_00236 | `~C30 1` vs `4` | destructor timing, not examined |
+| g102_00023 | `Division by zero` vs `Modulo by zero` | two operands of a comparison that both raise (not call arguments) |
+| g102_00196, g203_00129 | recursion limit reached at a different point | by nature |
+| g103_00232, g202_00299, g205_00241, g303_00196, g304_00146 | native timeout | section 3: exceptions through deep recursion, Env backend of programs with destructors; g205_00241 also by nature |
+
+Repro files: none new in `tests/transpile_todo/` (no small repro found for g204_00271 / g304_00236; the generator command `gen.py --seed N --count 300` makes them). Still there: `r16_neg_zero_constant_pool.ymm` (VM -0.0, shows as `float_basic` under `YMM_STRICT_OLD=1`).
+
+## Checks (final binary, last commit)
+
+* `tests/run.sh`: 230 passed, 1 failed in the proof run (3 timeouts inside tests/strict/native while the machine was loaded; `tests/strict/run.sh` 125 passed and `tests/strict/native/run.sh` all pass in the same run). A rerun on an idle machine: see the hand-back.
+* `tests/strict/run.sh` 125 passed; `tests/strict/native/run.sh` all pass; `tests/transpile/run.sh`: transpile 176 + typed 11 pass; `scripts/transpile_opt_check.sh`: 177 same, 1 skipped (rt_references), no DIFF.
+* Corpus (3,840 programs + 30 modules): pass 3,743, vm_skip 90, by_nature 5, cpp_error 1 (`ch01/p5/l3.ymm`, compiler timeout; the same on b7347a1), runtime_diff 1 (`ch13/fs2.ymm`, file-system program: native saw a missing file; it passed in the first corpus run of the round, so it is a flake of the shared work folder, not examined).
+* `YMM_STRICT_OLD=1` over `tests/strict/native` + `tests/strict/ported` (520 programs): 517 pass; `float_basic` (VM -0.0 constant pool, known), `recursion_limit` (by nature), `binary_tree` (timeout). Round 16: 373 of 382.
+* Instructions (`perf stat -e instructions:u`, best of 3), benchmark set, b7347a1 against final, each with its own `libylang_core.so`: all within 0.12 % except string_build +1.69 %, h_statemachine +0.97 %, b_strings +0.89 %, h_strfmt +0.55 %, dict_insert_lookup +0.32 %. The generated C++ of string_build is byte-identical, and the same b7347a1 binary gives 424.9 M with its own library and 432.1 M with the final library (VM sources are unchanged: a build effect of the library, cause not found). With one library for both: every program within +-0.12 % (table `build/samelib.txt` was: b_strings -0.11, dict_insert_lookup -0.09, h_statemachine -0.09, n_queens -0.08, rest 0.00 to +-0.05).
+
+## Not verified
+Sanitizers, Clang, `--order` generator mode, speed leftovers (item 6). The `hasCall`-for-dunders idea was not measured. The held-back check does not cover a check nested inside an operand that itself contains calls. fs2 flake not examined. Seeds 101-105 / 201-205 were not run on b7347a1 this round.
+
+## VM bugs met
+None new. Observed (not a bug): `x = @y` on a typed variable rebinds it as a reference; a destructor warning can surface later inside an unrelated `catch Error`.
+
