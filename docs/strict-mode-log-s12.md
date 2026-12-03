@@ -85,7 +85,7 @@ first error of each failing file:
        2  S0007 bare-collection-type
        2  S0024 possibly-none
 ```
-(The `S0018 unknown-name` count, 446 errors, is mostly the `cannot find the module` and library names of programs that import files and is left out of the first-error list when it is not the first error.)
+(The line for `S0018 unknown-name`, about 446 errors, was left out of the list above by the filter that made it; I did not break it down.)
 
 ## 2. Hardening: the 44 converted programs, native against the VM
 
