@@ -20,7 +20,7 @@ os.makedirs(S, exist_ok=True)
 files = []
 for p in a.paths:
     files += sorted(glob.glob(p + "/*.ymm")) if os.path.isdir(p) else [p]
-env = dict(os.environ, TMPDIR=S, ASAN_OPTIONS="detect_leaks=" + os.environ.get("YS_LEAKS", "0") + ":abort_on_error=0", UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1")
+env = dict(os.environ, YS_THREAD_MAIN="1", TMPDIR=S, ASAN_OPTIONS="detect_leaks=" + os.environ.get("YS_LEAKS", "0") + ":abort_on_error=0", UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1")
 
 
 def one(f):

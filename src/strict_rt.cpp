@@ -736,7 +736,7 @@ int run_main(const char *script, void (*body)()) {
 #if !defined(_WIN32)
 	const size_t sz = (size_t)1 << 30;
 	void *stk = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0);
-	if (stk != MAP_FAILED && getcontext(&gBodyCtx) == 0) {
+	if (!getenv("YS_THREAD_MAIN") && stk != MAP_FAILED && getcontext(&gBodyCtx) == 0) {
 		gBodyCtx.uc_stack.ss_sp = stk;
 		gBodyCtx.uc_stack.ss_size = sz;
 		gBodyCtx.uc_link = &gMainCtx;
