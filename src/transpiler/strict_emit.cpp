@@ -707,8 +707,12 @@ public:
 							// a static field: an own slot per class (docs/strict-mode-log-s13.md); the initial value is a literal of a scalar kind
 							K sk0 = kindOf(l->sty);
 							if (!l->value || !l->sty || bigT(l->sty) || !(sk0 == K::I || sk0 == K::F || sk0 == K::B || sk0 == K::S)) unsup("static field of this type or without a type", l->line, l->col);
-							ExprType vt = l->value->type;
-							if (!(vt == ExprType::NUMBER || vt == ExprType::STRING || vt == ExprType::BOOL)) unsup("static field initialised by a non-literal", l->line, l->col);
+							bool lit = true; // a literal, or `-3` / `2 * 5` (constant + - * only: nothing that can raise)
+							visit(l->value, [&](Expr *x) {
+								if (x->type == ExprType::BINARY) { auto op = static_cast<BinExpr *>(x)->op; if (op != TokenType::PLUS && op != TokenType::MINUS && op != TokenType::STAR) lit = false; }
+								else if (!(x->type == ExprType::NUMBER || x->type == ExprType::STRING || x->type == ExprType::BOOL)) lit = false;
+							});
+							if (!lit) unsup("static field initialised by a non-literal", l->line, l->col);
 							for (LetStmt *o : ci.statics) if (o->name == l->name) unsup("static field declared twice", l->line, l->col);
 							ci.statics.push_back(l);
 							continue;
@@ -1331,7 +1335,18 @@ public:
 				}
 				fwd += "inline ys::SSlot<" + T + "> " + slot + (own ? "{true, " + init + "}" : std::string()) + ";\n";
 				fwd += "inline " + T + " sget_" + ci.name + "_" + n + "() { return " + (own ? slot + ".v" : slot + ".has ? " + slot + ".v : sget_" + ci.par->name + "_" + n + "()") + "; }\n";
-				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); }\n";
+				fwd += "inline void sset_" + ci.name + "_" + n + "(" + T + " v) { " + slot + ".has = true; " + slot + ".v = std::move(v); " + slot + ".lit = true; }\n";
+				if (k == K::S) {
+					// `+=` on a string (probed: docs/strict-mode-log-s13.md): a slot's string starts as the program's constant (`lit`); the first `+=` makes a new string, the later ones append IN
+					// PLACE. A class with no slot of its own takes a copy of the result; when the owner's string is no longer the constant, the append changes the owner's string too.
+					const std::string cn = ci.name + "_" + n, pn = ci.par ? ci.par->name + "_" + n : "";
+					bool top = own || first;
+					fwd += "inline bool slit_" + cn + "() { return " + (top ? slot + ".lit" : slot + ".has ? " + slot + ".lit : slit_" + pn + "()") + "; }\n";
+					fwd += "inline void sinp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; } else sinp_" + pn + "(x);") + " }\n";
+					fwd += "inline void sapp_" + cn + "(const std::string &x) { " + (top ? slot + ".v += x; " + slot + ".lit = false;" : "if (" + slot + ".has) { " + slot + ".v += x; " + slot + ".lit = false; return; } if (slit_" + pn + "()) " + slot + ".v = sget_" + pn + "() + x; else { sinp_" + pn + "(x); " + slot + ".v = sget_" + pn + "(); } " + slot + ".has = true; " + slot + ".lit = false;") + " }\n";
+					st += std::string("    ") + (first ? "virtual " : "") + "void ys_sapp_" + n + "(const std::string &x)" + (first ? "" : " override") + ";\n";
+					d += "void " + C + "::ys_sapp_" + n + "(const std::string &x) { sapp_" + cn + "(x); }\n";
+				}
 				st += std::string("    ") + (first ? "virtual " : "") + T + " ys_sget_" + n + "() const" + (first ? "" : " override") + ";\n";
 				st += std::string("    ") + (first ? "virtual " : "") + "void ys_sset_" + n + "(" + T + " v)" + (first ? "" : " override") + ";\n";
 				d += T + " " + C + "::ys_sget_" + n + "() const { return sget_" + ci.name + "_" + n + "(); }\n";
@@ -2270,8 +2285,10 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				// the VM names the class that is written: the run-time class for `obj`, the named class for `Class.f`
 				Sink sk{"ys::S_FIELD", sr.mode == 0 ? "(std::string(this->ys_cname()) + " + quote("." + g->name) + ").c_str()" : sr.cls->name + "." + g->name, a->line, a->col};
 				sk.raw = sr.mode == 0;
+				if (a->op == TokenType::ASSIGN && fk == K::S && a->value->type != ExprType::STRING) unsup("assignment of a non-literal string to a static field (is it the program's constant or a new string?)", a->line, a->col);
 				if (a->op == TokenType::ASSIGN) out += I + wr + "(" + convE(a->value, fk, sk, tg->sty) + ");\n";
-				else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + wr + "(" + rd + " + " + fmtAny(ex(a->value), a->line, a->col) + ");\n";
+				else if (fk == K::S && a->op == TokenType::PLUS_EQ) out += I + (sr.mode == 0 ? "this->ys_sapp_" + g->name : "sapp_" + sr.cls->name + "_" + g->name) + "(" + fmtAny(ex(a->value), a->line, a->col) + ");\n";
+				else if (fk == K::S) unsup("compound assignment other than += on a static string field", a->line, a->col);
 				else {
 					Em cur2{rd, fk, false, tg->sty};
 					Em res = compound(a, cur2);

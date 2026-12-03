@@ -1,0 +1,36 @@
+#mode=strict
+define class K0: {
+   #public:
+      let obj.s: str = "a"
+      let obj.t: str = "b"
+      let obj.u: str = "c"
+      let obj.v: str = "d"
+      define function addt() -> None: { obj.t += "T" }
+      define function addu() -> None: { obj.u += "U" }
+   #protected:
+   #private:
+}
+define class K1: inherits K0: {
+   #public:
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   K1.s += "?"
+   println("P1", K0.s, K1.s)
+   K0.t += "!"
+   println("P2a", K0.t, K1.t)
+   K1.t += "?"
+   println("P2b", K0.t, K1.t)
+   let a := K0()
+   a.addu()
+   println("P3a", K0.u, K1.u)
+   let b := K1()
+   b.addu()
+   println("P3b", K0.u, K1.u)
+   println("P4a", K0.v, K1.v)
+   K0.v = "x"
+   println("P4b", K0.v, K1.v)
+   K1.v += "y"
+   println("P4c", K0.v, K1.v)
+}
