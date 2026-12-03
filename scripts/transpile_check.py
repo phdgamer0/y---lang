@@ -2,7 +2,7 @@
 """Check `ymm --emit-cpp` against the VM on many programs.
 
 usage: transpile_check.py --ymm build/release/ymm [-j N] [--json results.json] [--md report.md]
-                          [--scratch DIR] [--strict] [--expected | --write-expected] PATH...
+                          [--scratch DIR] [--strict] [--native] [--expected | --write-expected] PATH...
 
 PATH is a .ymm file or a directory (searched recursively). For every program the VM is run (the
 reference), the C++ is emitted into the scratch dir (never next to the source), compiled with a
@@ -14,6 +14,8 @@ Classes: pass, unsupported, cpp_error, runtime_diff, native_crash, timeout, vm_s
 A timeout (VM, compiler or native) is retried once, alone, after the parallel phase.
 (module = helper file that another program imports; listed but not counted.)
 Exit status: 0, or with --strict 1 if any counted program is not `pass`.
+Backend: a `#mode=strict` program is built either by the native backend (src/transpiler/strict_emit.cpp, the C++ includes strict_rt.hpp: `new`)
+or by the old one (`old`, a silent fallback). The report counts both; --native turns a strict program on the old backend into `unsupported`.
 """
 import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
@@ -154,6 +156,7 @@ SLOTS = threading.BoundedSemaphore(1 << 20)
 INCLUDE_LINE = '#include "ylang/transpiler_runtime.hpp"'
 STRICT_LINE = '#include "ylang/strict_rt.hpp"'  # the native backend for `#mode=strict` files includes only this
 MAIN_HEAD = "int main(int argc, char* argv[])"
+BACKEND = {}  # program path -> "new" / "old": which backend emitted its C++ (only `#mode=strict` programs are looked at)
 
 
 class Batcher:
@@ -278,6 +281,15 @@ def compile_single(env, cpp_path, text):
 
 def check(env, path, is_module):
     rec = check_expected(env, path, is_module) if env.expected else check_one(env, path, is_module)
+    if not is_module and os.path.abspath(path) in BACKEND:
+        try:
+            strict = re.match(r"\s*#mode\s*=\s*strict", open(path, encoding="utf-8", errors="replace").read()) is not None
+        except OSError:
+            strict = False
+        if strict:
+            rec["backend"] = BACKEND[os.path.abspath(path)]
+            if getattr(env, "native", False) and rec["backend"] == "old" and rec["class"] == "pass":
+                rec["class"], rec["reason"] = "unsupported", "strict file fell back to the old backend (--native)"
     for suffix, why in BY_NATURE.items():
         # random output matches the VM only by chance: never count that as a pass
         if path.endswith(suffix) and (rec["class"] not in ("pass", "module") or (why == "random output" and rec["class"] == "pass")):
@@ -297,7 +309,9 @@ def build_native(env, path, name, sdir, cleanup):
     erc, _, eerr = run([env.ymm, "--emit-cpp", name, "-o", cpp], sb2, 120)
     if erc != 0:
         return erc, eerr, None, ""
-    bin_, cerr = compile_cpp(env, cpp, open(cpp, encoding="utf-8", errors="replace").read())
+    text = open(cpp, encoding="utf-8", errors="replace").read()
+    BACKEND[os.path.abspath(path)] = "new" if STRICT_LINE in text else "old"
+    bin_, cerr = compile_cpp(env, cpp, text)
     return 0, eerr, bin_, cerr
 
 
@@ -550,6 +564,9 @@ def report(recs, elapsed):
     out = [f"programs counted: {len(counted)} (modules not counted: {len(recs) - len(counted)}), wall time {elapsed:.0f}s", "",
            "| class | programs |", "|---|---:|"]
     out += [f"| {c} | {cnt.get(c, 0)} |" for c in CLASSES]
+    nb = collections.Counter(r.get("backend") for r in counted if r.get("backend"))
+    if nb:
+        out += ["", f"strict programs: {nb.get('new', 0)} on the new (native) backend, {nb.get('old', 0)} on the old backend"]
     # per top-level folder
     byroot = collections.defaultdict(collections.Counter)
     for r in counted:
@@ -589,12 +606,14 @@ def main():
     ap.add_argument("--json", default=None)
     ap.add_argument("--md", default=None)
     ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--native", action="store_true", help="a `#mode=strict` program that the native backend did not take (old backend) is not a pass")
     ap.add_argument("--batch", type=int, default=int(os.environ.get("YMM_CHECK_BATCH", "16")), help="programs per compiler process (1 = one each; default $YMM_CHECK_BATCH or 16)")
     ap.add_argument("--expected", action="store_true", help="compare the native output with <name>.expected instead of running the VM (tests/transpile/run.sh)")
     ap.add_argument("--write-expected", action="store_true", help="write <name>.expected from the VM (tests/run.sh format) for every program")
     a = ap.parse_args()
     env = Env(a.ymm, a.scratch or os.environ.get("YMM_CHECK_SCRATCH") or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.ymm)))), "build", "transpile_check"))
     env.expected = "write" if a.write_expected else "check" if a.expected else None
+    env.native = a.native
     global SLOTS
     os.environ.setdefault("YLANG_HOME", env.repo)  # cppCompile() in a native program finds the headers although the scratch dir is elsewhere
     SLOTS = threading.BoundedSemaphore(a.j)
