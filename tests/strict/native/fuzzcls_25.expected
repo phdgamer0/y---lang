@@ -1,0 +1,28 @@
+warning[W0001 unused-variable]: 'o1' is never read
+  --> fuzzcls_25.Y:49:8
+   |
+49 |    let o1 := K0(2147483648)
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o1`
+49 ~    let _o1 := K0(2147483648)
+
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_25.Y:53:8
+   |
+53 |    let nd1 := Node(100)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+53 ~    let _nd1 := Node(100)
+
+warning: fuzzcls_25.Y (2 warnings)
+true true instance <K0 instance>
+3
+0
+0 1 false true true
+E Cannot change type of locked field 'fj': it holds int(), got bigint()
+N100 true true
+2
+Program finished successfully in X seconds with code 0
+rc=0

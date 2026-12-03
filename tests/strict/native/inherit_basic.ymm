@@ -1,0 +1,45 @@
+#mode=strict
+define function tr(s: str, v: int) -> int: { println("init", s) return v }
+define class A: {
+   #public:
+      let self.a: int = tr("A.a", 1)
+      define function __construct__(x: int) -> object: { println("A ctor", self.a, x) self.a = x }
+      define function who() -> str: { return "A" }
+      define function hello() -> str: { return "hello " + self.who() }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      let self.b: int = tr("B.b", 2)
+      define function __construct__(x: int) -> object: { println("B ctor start", self.b) super().__construct__(x + 1) println("B ctor end", self.a, self.b) }
+      define function who() -> str: { return "B" }
+   #protected:
+   #private:
+}
+define class C: inherits A: {
+   #public:
+      let self.c: int = tr("C.c", 3)
+   #protected:
+   #private:
+}
+define class E: {
+   #public:
+      let self.e: int = tr("E.e", 5)
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := B(10)
+   println(b.hello(), b.a, b.b)
+   let c := C(20)
+   println(c.hello(), c.a, c.c)
+   let e := E()
+   println(e.e)
+   let x: A = b
+   println(x.who(), x.hello(), typeof(x))
+   let l: list[A] = [b, c, A(1)]
+   for it in l do: { println(it.who()) }
+   println(b is B, b is A, c is B, x is B)
+   println(l)
+}

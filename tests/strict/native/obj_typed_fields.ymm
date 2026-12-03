@@ -1,0 +1,42 @@
+#mode=strict
+define class T: {
+   #public:
+      let self.i: int = 0
+      let self.f: float = 1.5
+      let self.b: bool = false
+      let self.s: str = "s"
+      let self.li: list[int] = [1]
+      let self.lf: list[float] = [0.5]
+      let self.lb: list[bool] = [true]
+      define function __construct__() -> object: { }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let t := T()
+   t.f = 3
+   t.i += 5
+   t.b = true
+   t.s += "x"
+   t.s = t.s + "y"
+   t.li.append(2)
+   t.lf.append(1.5)
+   t.lb.append(false)
+   t.li[0] = 9
+   println(t.i, t.f, t.b, t.s, t.li, t.lf, t.lb)
+   t.f += 1
+   t.f *= 2
+   println(t.f)
+   try: { t.i = 9223372036854775807 t.i += 1 } catch TypeError as e do: { println(e.message) }
+   try: { t.i = t.i * 2 } catch TypeError as e do: { println(e.message) }
+   println(t.i)
+   let k := t.li
+   k.append(1)
+   println(t.li, k)
+   let s2 := t.s
+   t.s += "!"
+   println(s2, t.s)
+   t.i = 4611686018427387904
+   t.i = t.i + 4611686018427387903
+   println(t.i)
+}

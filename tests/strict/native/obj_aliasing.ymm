@@ -1,0 +1,95 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      let self.s: str = "a"
+      let self.l: list[int] = [1]
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function me() -> P: { return self }
+      define function bump() -> None: { self.x += 1 }
+   #protected:
+   #private:
+}
+define class H: {
+   #public:
+      let self.p: P = P(0)
+      let self.keep: list[P] = []
+      define function __construct__(p: P) -> object: { self.p = p }
+      define function stash(q: P) -> None: { self.keep.append(q) }
+   #protected:
+   #private:
+}
+define function plain(p: P) -> None: { p.x = 100 }
+define function refp(@p: P) -> None: { p.x = 200 }
+define function rebind(p: P) -> None: { p = P(7) }
+define function rebindr(@p: P) -> None: { p = P(8) }
+define function ret(p: P) -> P: { return p }
+define function main() -> None: {
+   let a := P(1)
+   let b := a
+   b.x = 2
+   println("let b := a:", a.x, b.x, a === b)
+   let c: P = a
+   c.x = 3
+   println("let c: P = a:", a.x, c.x, a === c)
+   let d := $a
+   d.x = 4
+   println("$a:", a.x, d.x, a === d, a == d)
+   plain(a)
+   println("plain:", a.x)
+   refp(a)
+   println("ref:", a.x)
+   rebind(a)
+   println("rebind plain:", a.x)
+   rebindr(a)
+   println("rebind ref:", a.x)
+   let r := ret(a)
+   r.x = 11
+   println("ret:", a.x, r.x)
+   let h := H(a)
+   h.p.x = 12
+   println("field:", a.x, h.p.x)
+   let e := P(5)
+   h.stash(e)
+   e.x = 6
+   println("stash:", h.keep[0].x)
+   let l: list[P] = [a, e]
+   a.x = 20
+   println("literal:", l[0].x)
+   l.append(a)
+   a.x = 21
+   println("append:", l[2].x)
+   let f := l[0]
+   f.x = 22
+   println("read back :=:", a.x, f.x)
+   let g: P = l[1]
+   g.x = 23
+   println("read back typed:", e.x, g.x)
+   for it in l do: { it.x = 99 }
+   println("for var:", a.x, e.x)
+   let comp := [q for q in l]
+   comp[0].x = 31
+   println("comp:", a.x)
+   let m := a.me()
+   m.x = 41
+   println("self ret:", a.x)
+   println(a === a, a === e, a == e, a !== e)
+   let z := P(1)
+   let y := z
+   z = P(2)
+   println("reassign:", z.x, y.x)
+   let sa := a.s
+   a.s += "x"
+   println(sa, a.s)
+   let ll := a.l
+   a.l.append(5)
+   println(ll, a.l)
+   println(a, typeof(a))
+   println(string(a))
+   let cl := l.copy()
+   cl[0].x = 77
+   println("copy:", l[0].x)
+   let dd := $l
+   dd[0].x = 88
+   println("deep:", l[0].x, dd[0].x)
+}

@@ -1,0 +1,42 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_30.Y:65:8
+   |
+65 |    let nd0 := Node(1)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+65 ~    let _nd0 := Node(1)
+
+warning[W0001 unused-variable]: 'nd2' is never read
+  --> fuzzcls_30.Y:67:8
+   |
+67 |    let nd2 := Node(4611686018427387904)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd2`
+67 ~    let _nd2 := Node(4611686018427387904)
+
+warning[W0005 self-comparison]: 'nd1' is compared with itself
+  --> fuzzcls_30.Y:68:44
+   |
+68 |    try: { println(pick(nd1.next, nd1), nd1 === nd1, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_30.Y (3 warnings)
+N1 true true
+E List index out of range
+3 3 true
+[<K0:4>, <K0:13>, <K1:6074001003>]
+4 true
+true true instance <K1:6074001003>
+[<K0:5>, <K0:14>, <K1:6074001005>, <K1:6074001005>]
+5
+K0:14 114 114 K0
+mid 0
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

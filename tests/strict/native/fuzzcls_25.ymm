@@ -1,0 +1,65 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.fj: int = 9
+      let self.fi: int = 3
+      define function __construct__(k: int = 1) -> object: {
+         self.fj = k * 2
+      }
+      define function geti() -> int: { return self.fj }
+      define function step(d: int) -> int: { self.fj += d  return self.fj }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define class K1: {
+   #public:
+      let self.ff: float = 1.5
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K1" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K0()
+   let o1 := K0(2147483648)
+   let o2 := K0()
+   let o3 := K0(0)
+   let nd0 := Node(100)
+   let nd1 := Node(100)
+   let nd2 := Node(100)
+   try: { println(o3 is K0, o3 is K0, typeof(o3), o3) } catch Error as e do: { println("E", e.message) }
+   try: { println(o0.fi) } catch Error as e do: { println("E", e.message) }
+   try: { println(o3.fj) } catch Error as e do: { println("E", e.message) }
+   let cp0 := $o3
+   try: { cp0.step(1) println(o3.geti(), cp0.geti(), o3 === cp0, o3 !== cp0, o3 == cp0) } catch Error as e do: { println("E", e.message) }
+   let al1 := o2
+   try: { al1.step(9223372036854775807) println(o2.geti(), al1.geti(), o2 === al1) } catch Error as e do: { println("E", e.message) }
+   try: { o0.fi += 100 } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd2.next, nd0), nd2 === nd0, nd2 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { println(o2.fj) } catch Error as e do: { println("E", e.message) }
+}

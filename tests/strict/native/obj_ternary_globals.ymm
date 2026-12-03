@@ -1,0 +1,21 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define function pickp(c: bool, a: P, b: P) -> P: { return a if c else b }
+define function main() -> None: {
+   let a := P(1)
+   let b := P(2)
+   let r := pickp(true, a, b)
+   r.x = 50
+   println(a, b, pickp(false, a, b))
+   let n: P | None = a if a.x > 3 else None
+   println(n)
+   let m: P | None = b if b.x > 30 else None
+   println(m)
+}

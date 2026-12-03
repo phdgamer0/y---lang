@@ -1,0 +1,42 @@
+warning[W0001 unused-variable]: 'o0' is never read
+  --> fuzzcls_3.Y:72:8
+   |
+72 |    let o0 := K2(0)
+   |        ^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_o0`
+72 ~    let _o0 := K2(0)
+
+warning[W0005 self-comparison]: 'nd1' is compared with itself
+  --> fuzzcls_3.Y:79:44
+   |
+79 |    try: { println(pick(nd1.next, nd1), nd1 === nd1, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'nd0' is compared with itself
+  --> fuzzcls_3.Y:83:44
+   |
+83 |    try: { println(pick(nd0.next, nd0), nd0 === nd0, nd0 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_3.Y (3 warnings)
+2 3 false true true
+true true instance <K0 instance>
+N7 true true
+12 N7
+2 3 false true true
+N7 true true
+2 3 false true true
+2147483650 2147483650 true
+12 N7
+K0:2147483650 2147483653 2147483653 K0
+2147483650 2147483650 true
+mid 0
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

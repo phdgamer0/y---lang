@@ -1,0 +1,22 @@
+#mode=strict
+define class Item: {
+   #public:
+      let self.n: int = 0
+      define function __construct__(n: int) -> object: { self.n = n }
+      define function __display__() -> str: { return f"I{self.n}" }
+   #protected:
+   #private:
+}
+define function make(k: int) -> list[Item]: { return [Item(i) for i in 0..k] }
+define function main() -> None: {
+   let xs := make(5)
+   let evens := [x for x in xs if x.n % 2 === 0]
+   println(xs, evens, length(evens))
+   evens[0].n = 100
+   println(xs[0])
+   let ns := [x.n % 7 for x in xs]
+   println(ns)
+   let pairs := [Item(a.n + b.n) for a in xs for b in evens if a.n < 2]
+   println(pairs)
+   println(length(make(0)), make(0))
+}

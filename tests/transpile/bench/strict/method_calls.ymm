@@ -1,0 +1,15 @@
+#mode=strict
+~ a counter object in a hot loop: 3M method calls
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      define function add(k: int) -> None: { self.n += k }
+      define function get() -> int: { return self.n }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let c := Counter()
+   for i in 0..3000000 do: { c.add(i % 7) }
+   println(c.get())
+}

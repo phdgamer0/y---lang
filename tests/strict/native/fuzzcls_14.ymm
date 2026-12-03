@@ -1,0 +1,95 @@
+#mode=strict
+define class Mode: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.fj: int = 2
+      let self.fs: str = ""
+      let self.fq: list[float] = []
+      define function __construct__(k: int = 1) -> object: {
+         self.fj = k * 2
+      }
+      define function geti() -> int: { return self.fj }
+      define function step(d: int) -> int: { self.fj += d  return self.fj }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+   #protected:
+   #private:
+}
+define class K1: {
+   #public:
+      let self.fs: str = "héllo"
+      let self.ff: float = 0.0
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K1" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+   #protected:
+   #private:
+}
+define class K2: inherits K1: {
+   #public:
+      let self.fl: list[int] = []
+      define function __construct__(k: int = 1) -> object: {
+         super().__construct__(k + 1)
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K2" + super().tag() }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K0(k: 2147483648)
+   let o1 := K2(1)
+   let nd0 := Node(5)
+   let nd1 := Node((-1))
+   try: { o1.ff = 7.0 } catch Error as e do: { println("E", e.message) }
+   let al0 := o1
+   try: { al0.step(6) println(o1.geti(), al0.geti(), o1 === al0) } catch Error as e do: { println("E", e.message) }
+   try: { o0.fq = [(-0.5)] } catch Error as e do: { println("E", e.message) }
+   try: { println(o1.fl) } catch Error as e do: { println("E", e.message) }
+   let al1 := o1
+   try: { al1.step(2) println(o1.geti(), al1.geti(), o1 === al1) } catch Error as e do: { println("E", e.message) }
+   try: { o1.fl = [3037000500, 1] } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd1.next, nd0), nd1 === nd0, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   let md: Mode = Mode.HIGH
+   for n in 0..4 do: {
+      switch md: {
+         case Mode.LOW then do: { md = Mode.MID  println("low", n) }
+         case Mode.MID then do: { md = Mode.HIGH  println("mid", n) }
+         case Mode.HIGH do: { println("high", n)  break }
+         default do: { break }
+      }
+   }
+}

@@ -1,0 +1,25 @@
+#mode=strict
+define class Adder: {
+   #public:
+      let self.base: int = 0
+      define function __construct__(b: int) -> object: { self.base = b }
+      define function __call__(x: int) -> int: { return self.base + x }
+   #protected:
+   #private:
+}
+define class Grid: {
+   #public:
+      let self.cells: list[int] = [1, 2, 3]
+      define function __at__(i: int) -> int: { return self.cells[i] * 10 }
+      define function __has__(v: int) -> bool: { return v is in self.cells }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Adder(10)
+   let b := Adder(-1)
+   println(a(5), b(5), a(a(1)))
+   let g := Grid()
+   println(g[0], g[2], 2 is in g, 9 is in g, 9 is not in g)
+   try: { println(g[7]) } catch IndexError as e do: { println("idx") }
+}

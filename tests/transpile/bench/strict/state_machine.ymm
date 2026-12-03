@@ -1,0 +1,23 @@
+#mode=strict
+~ an enum-driven state machine: a switch that loops until a case breaks
+define class State: inherits Enum: {
+   #public:
+      let A
+      let B
+      let C
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let count := 0
+   for i in 0..1000000 do: {
+      let st: State = State.A
+      switch st: {
+         case State.A then do: { st = State.B  count += 1 }
+         case State.B then do: { st = State.C  count += 2 }
+         case State.C do: { count += i % 3  break }
+         default do: { break }
+      }
+   }
+   println(count)
+}

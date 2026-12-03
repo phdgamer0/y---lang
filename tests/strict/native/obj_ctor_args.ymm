@@ -1,0 +1,25 @@
+#mode=strict
+define function say(s: str, v: int) -> int: { println("eval", s) return v }
+define class K: {
+   #public:
+      let self.a: int = 0
+      let self.b: int = 0
+      let self.c: float = 0.5
+      define function __construct__(a: int, b: int = 7, c: float = 2.0) -> object: { self.a = a self.b = b self.c = c }
+      define function __display__() -> str: { return f"K({self.a},{self.b},{self.c})" }
+   #protected:
+   #private:
+}
+define class Bare: {
+   #public:
+      let self.v: int = say("Bare.v", 3)
+      let self.w: int = say("Bare.w", 4)
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   println(K(1), K(1, 2), K(1, 2, 3.5), K(1, c: 9.0), K(b: say("b", 5), a: say("a", 6)))
+   let x := Bare()
+   println(x.v, x.w)
+   println(K(say("p1", 1), say("p2", 2), 1.5))
+}

@@ -1,0 +1,14 @@
+[P0, P1, P2, P3, P4] 5
+[P0, P100, P1, P2, P3, P4]
+P4 5
+[P3, P2, P1, P100, P0]
+P0 P3
+idx List index out of range
+set List assignment index out of range
+ins Index out of bounds
+[P-1, P1] [P3, P-1, P1, P100, P0]
+[] 0
+pop pop from empty list
+[] false false
+Program finished successfully in X seconds with code 0
+rc=0

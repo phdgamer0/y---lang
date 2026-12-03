@@ -1,0 +1,40 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_7.Y:76:8
+   |
+76 |    let nd0 := Node((-5))
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+76 ~    let _nd0 := Node((-5))
+
+warning[W0005 self-comparison]: 'nd2' is compared with itself
+  --> fuzzcls_7.Y:80:44
+   |
+80 |    try: { println(pick(nd2.next, nd2), nd2 === nd2, nd2 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'nd1' is compared with itself
+  --> fuzzcls_7.Y:83:44
+   |
+83 |    try: { println(pick(nd1.next, nd1), nd1 === nd1, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_7.Y (3 warnings)
+[<K2K1:-3>, <K1:5>]
+N-9 true true
+[<K2K1:-2>, <K1:6>]
+-8
+N9223372036854775807 true true
+9223372036854775798 N-9
+K2K1:-2 3 3 K2K1
+true
+low 0
+mid 0
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

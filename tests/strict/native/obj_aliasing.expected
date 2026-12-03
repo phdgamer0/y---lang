@@ -1,0 +1,42 @@
+warning[W0024 unused-parameter]: parameter 'p' is never read
+  --> obj_aliasing.Y:24:24
+   |
+24 | define function rebind(p: P) -> None: { p = P(7) }
+   |                        ^
+   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0005 self-comparison]: 'a' is compared with itself
+  --> obj_aliasing.Y:76:14
+   |
+76 |    println(a === a, a === e, a == e, a !== e)
+   |              ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: obj_aliasing.Y (2 warnings)
+let b := a: 2 2 true
+let c: P = a: 3 3 true
+$a: 3 4 false true
+plain: 100
+ref: 200
+rebind plain: 200
+rebind ref: 8
+ret: 11 11
+field: 12 12
+stash: 6
+literal: 20
+append: 21
+read back :=: 22 22
+read back typed: 23 23
+for var: 99 99
+comp: 31
+self ret: 41
+true false true true
+reassign: 2 1
+a ax
+[1] [1, 5]
+<P instance> instance
+<P instance>
+copy: 77
+deep: 77 88
+Program finished successfully in X seconds with code 0
+rc=0

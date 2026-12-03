@@ -1,0 +1,16 @@
+a b c  c b a  3
+a b 1
+c  c 
+c 0
+caught pop from empty deque
+error[E0031 IndexError]: pop from empty deque
+  --> doubly_linked.Y:31:26  in pop_front()
+   |
+31 |          if h is None: { throw IndexError, "pop from empty deque" }
+   |                          ^^^^^
+   = note: IndexError (code -3080000): an index is out of range
+   = called from:
+       main() at doubly_linked.Y:69:5
+
+Program crashed: error code -3080000, process exit status 1
+rc=1

@@ -1,0 +1,14 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_6.Y:68:8
+   |
+68 |    let nd0 := Node(100)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+68 ~    let _nd0 := Node(100)
+
+warning: fuzzcls_6.Y (1 warning)
+K2:4 1 1 K2
+3037000495 N-5
+Program finished successfully in X seconds with code 0
+rc=0

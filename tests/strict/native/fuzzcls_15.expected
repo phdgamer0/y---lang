@@ -1,0 +1,24 @@
+warning[W0005 self-comparison]: 'nd2' is compared with itself
+  --> fuzzcls_15.Y:67:44
+   |
+67 |    try: { println(pick(nd2.next, nd2), nd2 === nd2, nd2 is Node) } catch Error as e do: { println("E", e.message) }
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning: fuzzcls_15.Y (1 warning)
+true true instance <K1K0:6074001002>
+[<K0:-9>, <K1K0:-3>, <K0:7>, <K1K0:6074001003>]
+K1K0:6074001003 4611686024501388907 4611686024501388907 K1K0
+7
+N-5 true true
+-10 N-5
+5 true
+K1K0:-3 -2 -2 K1K0
+7 7 true
+K0:7 5 5 K0
+[<K0:-8>, <K1K0:-1>, <K0:6>, <K1K0:1>, <K1K0:1>]
+2147483654 2147483654 true
+N1 false true
+-9 N-5
+Program finished successfully in X seconds with code 0
+rc=0

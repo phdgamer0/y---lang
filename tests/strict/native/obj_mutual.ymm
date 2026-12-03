@@ -1,0 +1,33 @@
+#mode=strict
+define class Parent: {
+   #public:
+      let self.name: str = ""
+      let self.kids: list[Child] = []
+      define function __construct__(name: str) -> object: { self.name = name }
+      define function adopt(c: Child) -> None: { self.kids.append(c) c.parent = self }
+      define function count() -> int: { return length(self.kids) }
+   #protected:
+   #private:
+}
+define class Child: {
+   #public:
+      let self.id: int = 0
+      let self.parent: Parent | None = None
+      define function __construct__(id: int) -> object: { self.id = id }
+      define function owner() -> str: {
+         let p: Parent | None = self.parent
+         if p is None: { return "orphan" }
+         return p.name
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let p := Parent("mum")
+   let c1 := Child(1)
+   let c2 := Child(2)
+   println(c1.owner())
+   p.adopt(c1)
+   p.adopt(c2)
+   println(c1.owner(), c2.owner(), p.count(), p.kids[1].id)
+}

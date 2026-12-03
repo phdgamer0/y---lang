@@ -1,0 +1,92 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.value: int = 0
+      let self.next: Node | None = None
+      define function __construct__(value: int) -> object: { self.value = value }
+      define function __display__() -> str: { return f"[{self.value}]" }
+   #protected:
+   #private:
+}
+define class LinkedList: {
+   #public:
+      let self.head: Node | None = None
+      let self.size: int = 0
+      define function push_front(v: int) -> None: {
+         let n := Node(v)
+         n.next = self.head
+         self.head = n
+         self.size += 1
+      }
+      define function push_back(v: int) -> None: {
+         let n := Node(v)
+         self.size += 1
+         if self.head is None: { self.head = n  return }
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            let nx: Node | None = cur.next
+            if nx is None: { cur.next = n  return }
+            cur = nx
+         }
+      }
+      define function sum() -> int: {
+         let total := 0
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            total += cur.value
+            cur = cur.next
+         }
+         return total
+      }
+      define function reverse() -> None: {
+         let prev: Node | None = None
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            let nx: Node | None = cur.next
+            cur.next = prev
+            prev = cur
+            cur = nx
+         }
+         self.head = prev
+      }
+      define function to_list() -> list[int]: {
+         let out: list[int] = []
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            out.append(cur.value)
+            cur = cur.next
+         }
+         return out
+      }
+      define function find(v: int) -> Node | None: {
+         let cur: Node | None = self.head
+         while cur is not None do: {
+            if cur.value === v: { return cur }
+            cur = cur.next
+         }
+         return None
+      }
+      define function length_rec(n: Node | None) -> int: {
+         if n is None: { return 0 }
+         return 1 + self.length_rec(n.next)
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let l := LinkedList()
+   for i in 1..6 do: { l.push_back(i) }
+   l.push_front(0)
+   println(l.to_list(), l.size, l.sum())
+   l.reverse()
+   println(l.to_list())
+   let f: Node | None = l.find(3)
+   if f is not None: { println("found", f, f.value) } else: { println("missing") }
+   let g: Node | None = l.find(99)
+   println(g is None, g)
+   println(l.head)
+   println(l.length_rec(l.head))
+   let big := LinkedList()
+   for i in 0..5000 do: { big.push_front(i) }
+   println(big.sum(), big.length_rec(big.head))
+}

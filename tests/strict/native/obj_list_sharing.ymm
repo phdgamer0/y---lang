@@ -1,0 +1,39 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := P(1)
+   let b := P(2)
+   let l: list[P] = [a, b]
+   a.x = 10
+   println(l)
+   l.append(a)
+   a.x = 11
+   println(l)
+   let f := l[0]
+   f.x = 12
+   println(a, f)
+   for it in l do: { it.x += 1 }
+   println(a, b, l)
+   let comp := [q for q in l]
+   comp[1].x = 99
+   println(b, comp)
+   let cp := l.copy()
+   cp[0].x = 5
+   println(l[0])
+   let dd := $l
+   dd[0].x = 77
+   println(l[0], dd[0], dd)
+   let m := l
+   m.append(P(3))
+   println(length(l), length(m))
+   l[0] = P(4)
+   println(l, a)
+   println(l[-1], l[1])
+}

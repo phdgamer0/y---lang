@@ -1,0 +1,36 @@
+one  two  many  six  
+d 0
+after 0
+a
+after 1
+c
+after 3
+d 4
+after 4
+d 5
+after 5
+moving
+holding
+unknown ?
+55
+n 1
+n 3
+n 4
+k 1 j 0
+k 1 j 2
+end 1
+k 2 j 0
+k 2 j 2
+end 2
+k 3 j 0
+k 3 j 2
+k 4 j 0
+k 4 j 2
+end 4
+k 5 j 0
+k 5 j 2
+end 5
+float
+grown
+Program finished successfully in X seconds with code 0
+rc=0

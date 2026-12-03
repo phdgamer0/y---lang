@@ -1,0 +1,21 @@
+#mode=strict
+define class Name: {
+   #public:
+      let self.first: str = "ada"
+      let self.last: str = "lovelace"
+      define function full() -> str: { return self.first + " " + self.last }
+      define function rename(f: str) -> None: { self.first = f }
+   #protected:
+   #private:
+}
+define function show(s: str) -> str: { return s + "!" }
+define function main() -> None: {
+   let n := Name()
+   let f := n.first
+   n.rename("grace")
+   n.last += "-hopper"
+   println(f, n.first, n.full(), show(n.last), length(n.last))
+   n.first = n.first + n.first
+   println(n.full(), n.first[0], n.first[1..3])
+   println(n.first === "gracegrace", n.first < n.last)
+}

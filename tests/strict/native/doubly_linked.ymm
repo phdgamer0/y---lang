@@ -1,0 +1,70 @@
+#mode=strict
+define class DNode: {
+   #public:
+      let self.value: str = ""
+      let self.prev: DNode | None = None
+      let self.next: DNode | None = None
+      define function __construct__(value: str) -> object: { self.value = value }
+   #protected:
+   #private:
+}
+define class Deque: {
+   #public:
+      let self.head: DNode | None = None
+      let self.tail: DNode | None = None
+      let self.count: int = 0
+      define function push_back(v: str) -> None: {
+         let n := DNode(v)
+         self.count += 1
+         let t: DNode | None = self.tail
+         if t is None: {
+            self.head = n
+            self.tail = n
+            return
+         }
+         t.next = n
+         n.prev = t
+         self.tail = n
+      }
+      define function pop_front() -> str: {
+         let h: DNode | None = self.head
+         if h is None: { throw IndexError, "pop from empty deque" }
+         let nx: DNode | None = h.next
+         self.head = nx
+         if nx is None: { self.tail = None } else: { nx.prev = None }
+         self.count -= 1
+         return h.value
+      }
+      define function forward() -> str: {
+         let out := ""
+         let cur: DNode | None = self.head
+         while cur is not None do: {
+            out += cur.value + " "
+            cur = cur.next
+         }
+         return out
+      }
+      define function backward() -> str: {
+         let out := ""
+         let cur: DNode | None = self.tail
+         while cur is not None do: {
+            out += cur.value + " "
+            cur = cur.prev
+         }
+         return out
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let d := Deque()
+   d.push_back("a")
+   d.push_back("b")
+   d.push_back("c")
+   println(d.forward(), d.backward(), d.count)
+   println(d.pop_front(), d.pop_front(), d.count)
+   println(d.forward(), d.backward())
+   println(d.pop_front(), d.count)
+   try: { d.pop_front() } catch IndexError as e do: { println("caught", e.message) }
+   d.pop_front()
+}

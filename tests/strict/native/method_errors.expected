@@ -1,0 +1,17 @@
+ok insufficient funds: 30 < 100 [1, 1]
+ctor: negative opening balance
+div: Division by zero
+rec: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
+30 7.5
+Cannot change type of locked field 'bal': it holds int(), got bigint()
+error[E0012 RuntimeError]: insufficient funds: 30 < 1000
+  --> method_errors.Y:11:29  in withdraw()
+   |
+11 |          if n > self.bal: { throw RuntimeError, f"insufficient funds: {self.bal} < {n}" }
+   |                             ^^^^^
+   = note: RuntimeError (code -3000000): something went wrong while the program ran
+   = called from:
+       main() at method_errors.Y:33:5
+
+Program crashed: error code -3000000, process exit status 1
+rc=1

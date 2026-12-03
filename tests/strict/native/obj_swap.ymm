@@ -1,0 +1,24 @@
+#mode=strict
+define class P: {
+   #public:
+      let self.x: int = 0
+      define function __construct__(x: int) -> object: { self.x = x }
+      define function __display__() -> str: { return f"P{self.x}" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := P(1)
+   let b := P(2)
+   a, b = b, a
+   println(a, b)
+   let t := a
+   a = b
+   b = t
+   println(a, b)
+   let l: list[P] = [a, b]
+   let tmp := l[0]
+   l[0] = l[1]
+   l[1] = tmp
+   println(l)
+}

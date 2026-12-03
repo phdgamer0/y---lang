@@ -1,0 +1,30 @@
+#mode=strict
+define function tr(s: str, v: int) -> int: { println("init", s) return v }
+define class A: {
+   #public:
+      let self.a: int = tr("A.a", 1)
+      define function who() -> str: { return "A" }
+   #protected:
+   #private:
+}
+define class B: inherits A: {
+   #public:
+      let self.b: int = tr("B.b", 2)
+      define function who() -> str: { return "B" }
+   #protected:
+   #private:
+}
+define class C: inherits B: {
+   #public:
+      let self.c: int = tr("C.c", 3)
+      define function __construct__() -> object: { println("C ctor") }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let b := B()
+   println(b.a, b.b)
+   let c := C()
+   println(c.c)
+   println(c.a)
+}

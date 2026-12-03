@@ -1,0 +1,11 @@
+init A.a
+init B.b
+1 2
+init A.a
+init B.b
+init C.c
+C ctor
+3
+1
+Program finished successfully in X seconds with code 0
+rc=0

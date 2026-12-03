@@ -1,0 +1,44 @@
+#mode=strict
+define class V: {
+   #public:
+      let self.x: int = 0
+      let self.y: int = 0
+      define function __construct__(x: int, y: int = 0) -> object: { self.x = x self.y = y }
+      define function __plus__(o: V) -> V: { return V(self.x + o.x, self.y + o.y) }
+      define function __minus__(o: V) -> V: { return V(self.x - o.x, self.y - o.y) }
+      define function __times__(k: int) -> V: { return V(self.x * k, self.y * k) }
+      define function __r_times__(k: int) -> V: { return V(self.x * k, self.y * k) }
+      define function __negative__() -> V: { return V(-self.x, -self.y) }
+      define function __less__(o: V) -> bool: { return self.x < o.x }
+      define function __greater__(o: V) -> bool: { return self.x > o.x }
+      define function __less_eq__(o: V) -> bool: { return self.x <= o.x }
+      define function __greater_eq__(o: V) -> bool: { return self.x >= o.x }
+      define function __plus_eq__(o: V) -> None: { self.x += o.x * 100 }
+      define function __increment__() -> None: { self.x += 1000 }
+      define function __decrement__() -> None: { self.x -= 1000 }
+      define function __call__(k: int) -> int: { return self.x * k + self.y }
+      define function __at__(i: int) -> int: { return self.x if i === 0 else self.y }
+      define function __has__(v: int) -> bool: { return self.x === v or self.y === v }
+      define function __display__() -> str: { return f"V({self.x}, {self.y})" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := V(1, 2)
+   let b := V(10, 20)
+   println(a + b, b - a, a * 3, 4 * a, -a)
+   println(a < b, a > b, a <= b, a >= b)
+   let c := a
+   c += b
+   println(a, c, a === c)
+   c++
+   println(c)
+   c--
+   println(c, c(2), c[0], c[1])
+   println(2 is in a, 7 is in a, 2 is not in a)
+   println(a === V(101, 2), a === V(1, 2), a !== V(1, 2))
+   let l: list[V] = [V(1), V(2)]
+   l[1] += V(1)
+   println(l, l[0] + l[1])
+   println((a + b) + (b + a))
+}

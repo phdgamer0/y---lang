@@ -1,0 +1,60 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.ff: float = 0.0
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K0(7)
+   let o1 := K0(k: 3)
+   let o2 := K0(k: 2)
+   let o3 := K0()
+   let lst: list[K0] = [o0, o1, o2, o3]
+   let nd0 := Node(4611686018427387904)
+   let nd1 := Node(0)
+   let nd2 := Node((-1))
+   let nd3 := Node(3037000500)
+   try: { nd2.next = nd3 println(nd2.total(), nd2.next) } catch Error as e do: { println("E", e.message) }
+   let cp0 := $o1
+   try: { cp0.step(1) println(o1.geti(), cp0.geti(), o1 === cp0, o1 !== cp0, o1 == cp0) } catch Error as e do: { println("E", e.message) }
+   let al1 := o3
+   try: { al1.step(3) println(o3.geti(), al1.geti(), o3 === al1) } catch Error as e do: { println("E", e.message) }
+   let al2 := o3
+   try: { al2.step((-5)) println(o3.geti(), al2.geti(), o3 === al2) } catch Error as e do: { println("E", e.message) }
+   try: { o3.ff += 2.0 } catch Error as e do: { println("E", e.message) }
+   try: { println(o2.ff) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1 is K0, o1 is K0, typeof(o1), o1) } catch Error as e do: { println("E", e.message) }
+   let cp3 := $o2
+   try: { cp3.step(1) println(o2.geti(), cp3.geti(), o2 === cp3, o2 !== cp3, o2 == cp3) } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd3.next, nd3), nd3 === nd3, nd3 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { o3.ff += 1e10 } catch Error as e do: { println("E", e.message) }
+   let cp4 := $o2
+   try: { cp4.step(1) println(o2.geti(), cp4.geti(), o2 === cp4, o2 !== cp4, o2 == cp4) } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd1.next, nd3), nd1 === nd3, nd1 is Node) } catch Error as e do: { println("E", e.message) }
+}

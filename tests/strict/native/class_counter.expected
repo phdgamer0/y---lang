@@ -1,0 +1,9 @@
+Counter(a=1) Counter(a=1) true 1 [1]
+11 11
+Counter(c=7) Counter(c=7) Counter(c=7) instance
+<Plain instance> 3.0 [<Plain instance>, <Plain instance>]
+11 12
+Cannot change type of locked field 'n': it holds int(), got bigint()
+11
+Program finished successfully in X seconds with code 0
+rc=0

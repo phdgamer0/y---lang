@@ -1,0 +1,30 @@
+warning[W0001 unused-variable]: 'nd0' is never read
+  --> fuzzcls_2.Y:49:8
+   |
+49 |    let nd0 := Node(1)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd0`
+49 ~    let _nd0 := Node(1)
+
+warning: fuzzcls_2.Y (1 warning)
+2 true
+3 true
+100 100 true
+[<K0 instance>, <K0 instance>, <K0 instance>]
+true true instance <K0 instance>
+4 true
+true true instance <K0 instance>
+-2 -2 true
+K0:102 4
+K0:102 103 103 K0
+K0:98 4
+E List index out of range
+low 0
+mid 0
+high 0
+high 1
+high 2
+high 3
+Program finished successfully in X seconds with code 0
+rc=0

@@ -1,0 +1,7 @@
+Box(P5,[P5],t,1) Box(P7,[P7],u,2)
+Box(P8,[P8],t,1) P8
+false true true
+true
+false Box(P8,[P8],t,1) Box(P8,[P8, P9],t,1)
+Program finished successfully in X seconds with code 0
+rc=0

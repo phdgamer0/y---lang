@@ -1,0 +1,30 @@
+warning[W0001 unused-variable]: 'nd1' is never read
+  --> fuzzcls_26.Y:42:8
+   |
+42 |    let nd1 := Node(7)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd1`
+42 ~    let _nd1 := Node(7)
+
+warning[W0001 unused-variable]: 'nd3' is never read
+  --> fuzzcls_26.Y:44:8
+   |
+44 |    let nd3 := Node(100)
+   |        ^^^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_nd3`
+44 ~    let _nd3 := Node(100)
+
+warning: fuzzcls_26.Y (2 warnings)
+error[E0017 TypeError]: Cannot change type of locked field 'fj': it holds int(), got bigint()
+  --> fuzzcls_26.Y:22:18  in __construct__()
+   |
+22 |          self.fj = k * 2
+   |                  ^
+   = note: TypeError (code -3030000): a value has the wrong type for the operation
+   = called from:
+       main() at fuzzcls_26.Y:38:14
+
+Program crashed: error code -3030000, process exit status 1
+rc=1

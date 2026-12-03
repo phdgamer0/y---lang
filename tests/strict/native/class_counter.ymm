@@ -1,0 +1,42 @@
+#mode=strict
+define class Counter: {
+   #public:
+      let self.n: int = 0
+      let self.name: str = "c"
+      let self.hist: list[int] = []
+      define function __construct__(name: str, start: int = 0) -> object: { self.name = name self.n = start }
+      define function bump(by: int = 1) -> int: {
+         self.n += by
+         self.hist.append(self.n)
+         return self.n
+      }
+      define function me() -> Counter: { return self }
+      define function __display__() -> str: { return f"Counter({self.name}={self.n})" }
+   #protected:
+   #private:
+}
+define class Plain: {
+   #public:
+      let self.x: float = 1.5
+   #protected:
+   #private:
+}
+define function use(c: Counter) -> int: { return c.bump(10) }
+define function main() -> None: {
+   let a := Counter("a")
+   let b := a
+   b.bump()
+   println(a, b, a === b, a.n, a.hist)
+   println(use(a), a.n)
+   let c := Counter(start: 5, name: "c")
+   c.me().bump(2)
+   println(c, string(c), f"{c}", typeof(c))
+   let p := Plain()
+   p.x = 3
+   println(p, p.x, [p, p])
+   let d := $a
+   d.bump()
+   println(a.n, d.n)
+   try: { a.n = a.n * 9223372036854775807 } catch TypeError as e do: { println(e.message) }
+   println(a.n)
+}

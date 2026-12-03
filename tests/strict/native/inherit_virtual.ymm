@@ -1,0 +1,67 @@
+#mode=strict
+define class Shape: {
+   #public:
+      let self.name: str = "shape"
+      define function __construct__(name: str) -> object: { self.name = name }
+      define function area() -> float: { return 0.0 }
+      define function describe() -> str: { return f"{self.name}:{self.area()}:{self.tag()}" }
+      define function tag() -> str: { return "S" }
+   #protected:
+   #private:
+}
+define class Rect: inherits Shape: {
+   #public:
+      let self.w: float = 0.0
+      let self.h: float = 0.0
+      define function __construct__(w: float, h: float) -> object: {
+         super().__construct__("rect")
+         self.w = w
+         self.h = h
+      }
+      define function area() -> float: { return self.w * self.h }
+      define function tag() -> str: { return "R" + super().tag() }
+   #protected:
+   #private:
+}
+define class Square: inherits Rect: {
+   #public:
+      define function __construct__(s: float) -> object: {
+         super().__construct__(s, s)
+         self.name = "square"
+      }
+      define function tag() -> str: { return "Q" + super().tag() }
+   #protected:
+   #private:
+}
+define class Circle: inherits Shape: {
+   #public:
+      let self.r: float = 1.0
+      define function __construct__(r: float) -> object: {
+         super().__construct__("circle")
+         self.r = r
+      }
+      define function area() -> float: { return 3.0 * self.r * self.r }
+   #protected:
+   #private:
+}
+define function total(xs: list[Shape]) -> float: {
+   let t := 0.0
+   for s in xs do: { t += s.area() }
+   return t
+}
+define function big(s: Shape) -> bool: { return s.area() > 10.0 }
+define function main() -> None: {
+   let xs: list[Shape] = [Shape("blob"), Rect(2.0, 3.0), Square(4.0), Circle(2.0)]
+   for s in xs do: { println(s.describe()) }
+   println(total(xs))
+   let q := Square(1.5)
+   let p: Shape = q
+   println(p.area(), big(p), big(Square(5.0)), p is Square, p is Rect, p is Circle, q is Shape)
+   println(typeof(p), xs[2] is Rect, xs[0] is Rect)
+   let ys: list[Shape] = []
+   ys.append(Circle(1.0))
+   ys.append(xs[1])
+   xs[1].name = "renamed"
+   println(ys[1].describe(), length(ys))
+   println(xs)
+}

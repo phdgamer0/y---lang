@@ -1,0 +1,65 @@
+#mode=strict
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.fl: list[int] = [(-8), 9223372036854775807, 4611686018427387904]
+      let self.fi: int = 1
+      let self.fs: str = ""
+      define function __construct__(k: int = 1) -> object: {
+         self.fi = k * 2
+      }
+      define function geti() -> int: { return self.fi }
+      define function step(d: int) -> int: { self.fi += d  return self.fi }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+      define function __display__() -> str: { return "<" + self.desc() + ">" }
+      define function __plus__(o: K0) -> K0: { return K0(self.geti() + o.geti()) }
+   #protected:
+   #private:
+}
+define class K1: {
+   #public:
+      let self.fs: str = "a"
+      let self.fl: list[int] = [2147483648, 4, 4611686018427387904]
+      let self.fb: bool = false
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K1" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K0(3)
+   let o1 := K1(k: 4)
+   let nd0 := Node(2)
+   let nd1 := Node(5)
+   let nd2 := Node(9223372036854775807)
+   let cp0 := $o1
+   try: { cp0.step(1) println(o1.geti(), cp0.geti(), o1 === cp0, o1 !== cp0, o1 == cp0) } catch Error as e do: { println("E", e.message) }
+   let al1 := o1
+   try: { al1.step(7) println(o1.geti(), al1.geti(), o1 === al1) } catch Error as e do: { println("E", e.message) }
+   try: { o0.fl = [(-2), 3, 3037000500] } catch Error as e do: { println("E", e.message) }
+   try: { println(pick(nd0.next, nd0), nd0 === nd0, nd0 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1.fb) } catch Error as e do: { println("E", e.message) }
+}

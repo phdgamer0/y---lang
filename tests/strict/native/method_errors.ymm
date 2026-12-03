@@ -1,0 +1,34 @@
+#mode=strict
+define class Acct: {
+   #public:
+      let self.bal: int = 0
+      let self.log: list[int] = []
+      define function __construct__(b: int) -> object: {
+         if b < 0: { throw ValueError, "negative opening balance" }
+         self.bal = b
+      }
+      define function withdraw(n: int) -> int: {
+         if n > self.bal: { throw RuntimeError, f"insufficient funds: {self.bal} < {n}" }
+         self.bal -= n
+         return self.bal
+      }
+      define function ratio(d: int) -> float: { return self.bal / d }
+      define function deep(n: int) -> int: { return self.deep(n + 1) }
+      define function safe(n: int) -> str: {
+         let r := "ok"
+         try: { self.withdraw(n) } catch RuntimeError as e do: { r = e.message } finally do: { self.log.append(1) }
+         return r
+      }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Acct(50)
+   println(a.safe(20), a.safe(100), a.log)
+   try: { Acct(-1) } catch ValueError as e do: { println("ctor:", e.message) }
+   try: { a.ratio(0) } catch DivisionByZeroError as e do: { println("div:", e.message) }
+   try: { a.deep(0) } catch RecursionError as e do: { println("rec:", e.message) }
+   println(a.bal, a.ratio(4))
+   try: { a.bal = a.bal + 9223372036854775807 } catch TypeError as e do: { println(e.message) }
+   a.withdraw(1000)
+}

@@ -1,0 +1,76 @@
+#mode=strict
+define class Mode: inherits Enum: {
+   #public:
+      let LOW
+      let MID = 5
+      let HIGH
+   #protected:
+   #private:
+}
+define class Node: {
+   #public:
+      let self.v: int = 0
+      let self.next: Node | None = None
+      define function __construct__(v: int) -> object: { self.v = v }
+      define function total() -> int: {
+         let t := self.v
+         let c: Node | None = self.next
+         while c is not None do: { t += c.v  c = c.next }
+         return t
+      }
+      define function __display__() -> str: { return f"N{self.v}" }
+   #protected:
+   #private:
+}
+define class K0: {
+   #public:
+      let self.ff: float = 1e10
+      let self.fq: list[float] = []
+      define function __construct__(k: int = 1) -> object: {
+      }
+      define function geti() -> int: { return 0 }
+      define function step(d: int) -> int: { return d }
+      define function tag() -> str: { return "K0" }
+      define function desc() -> str: { return self.tag() + ":" + string(self.geti()) }
+   #protected:
+   #private:
+}
+define function pick(a: Node | None, b: Node) -> Node: {
+   if a is not None: { return a }
+   return b
+}
+define function main() -> None: {
+   let o0 := K0(k: 100)
+   let o1 := K0(8)
+   let lst: list[K0] = [o0, o1]
+   let nd0 := Node(8)
+   let nd1 := Node(7)
+   let nd2 := Node(7)
+   let nd3 := Node(3)
+   try: { println(pick(nd3.next, nd2), nd3 === nd2, nd3 is Node) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1.desc(), o1.step(2), o1.geti(), o1.tag()) } catch Error as e do: { println("E", e.message) }
+   try: { for it in lst do: { it.step(1) } println(lst) } catch Error as e do: { println("E", e.message) }
+   try: { lst.append(o0) println(length(lst), lst[-1] === o0) } catch Error as e do: { println("E", e.message) }
+   try: { println(lst[0].desc(), length(lst)) } catch Error as e do: { println("E", e.message) }
+   try: { o0.fq = [1e10, (-0.5)] } catch Error as e do: { println("E", e.message) }
+   let al1 := o0
+   try: { al1.step(4) println(o0.geti(), al1.geti(), o0 === al1) } catch Error as e do: { println("E", e.message) }
+   let al2 := o1
+   try: { al2.step(1) println(o1.geti(), al2.geti(), o1 === al2) } catch Error as e do: { println("E", e.message) }
+   let al3 := o0
+   try: { al3.step(2147483648) println(o0.geti(), al3.geti(), o0 === al3) } catch Error as e do: { println("E", e.message) }
+   try: { println(o0 is K0, o0 is K0, typeof(o0), o0) } catch Error as e do: { println("E", e.message) }
+   try: { lst.append(o0) println(length(lst), lst[-1] === o0) } catch Error as e do: { println("E", e.message) }
+   try: { nd1.next = nd3 println(nd1.total(), nd1.next) } catch Error as e do: { println("E", e.message) }
+   try: { for it in lst do: { it.step(1) } println(lst) } catch Error as e do: { println("E", e.message) }
+   try: { println(o1 is K0, o1 is K0, typeof(o1), o1) } catch Error as e do: { println("E", e.message) }
+   let md: Mode = Mode.HIGH
+   for n in 0..4 do: {
+      switch md: {
+         case Mode.LOW then do: { md = Mode.MID  println("low", n) }
+         case Mode.MID then do: { md = Mode.HIGH  println("mid", n) }
+         case Mode.HIGH do: { println("high", n)  break }
+         default do: { break }
+      }
+   }
+}

@@ -397,11 +397,187 @@ class G:
                 f"      println({acc})", "   } catch Error as e do: { println(\"E\", e.message) }"]
 
 
+class GC:
+    """Programs with classes (docs/strict-mode-log-s5.md): fields of every supported type, methods that call each other, single inheritance with
+    overriding and super(), objects in lists, optional links (no cycles), aliasing, `$` copies, `===`, enums and switch."""
+    FIELDS = [("fi", "int"), ("fj", "int"), ("ff", "float"), ("fb", "bool"), ("fs", "str"), ("fl", "list[int]"), ("fq", "list[float]")]
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def lit(self, t):
+        r = self.r
+        if t == "int":
+            v = r.choice([0, 1, 2, 3, 7, 100, 2**31, 2**62, 2**63 - 1, -5, 3037000500]) if r.random() < 0.6 else r.randint(-9, 9)
+            return f"({v})" if v < 0 else str(v)
+        if t == "float":
+            return r.choice(["0.0", "1.5", "2.0", "(-0.5)", "1e10", "0.1", "7.0"])
+        if t == "bool":
+            return r.choice(["true", "false"])
+        if t == "str":
+            return '"' + r.choice(["", "a", "xy", "héllo", "A b"]) + '"'
+        if t == "list[int]":
+            return "[" + ", ".join(self.lit("int") for _ in range(r.randint(0, 3))) + "]"
+        if t == "list[float]":
+            return "[" + ", ".join(self.lit("float") for _ in range(r.randint(0, 3))) + "]"
+        raise ValueError(t)
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict"]
+        use_enum = r.random() < 0.5
+        if use_enum:
+            out += ["define class Mode: inherits Enum: {", "   #public:", "      let LOW", "      let MID = 5", "      let HIGH", "   #protected:", "   #private:", "}"]
+        # node class with an optional link
+        out += ["define class Node: {", "   #public:", "      let self.v: int = 0", "      let self.next: Node | None = None",
+                "      define function __construct__(v: int) -> object: { self.v = v }",
+                "      define function total() -> int: {", "         let t := self.v", "         let c: Node | None = self.next",
+                "         while c is not None do: { t += c.v  c = c.next }", "         return t", "      }",
+                "      define function __display__() -> str: { return f\"N{self.v}\" }", "   #protected:", "   #private:", "}"]
+        nclass = r.randint(1, 3)
+        classes = []  # (name, parent, fields)
+        for ci in range(nclass):
+            name = f"K{ci}"
+            parent = classes[-1][0] if ci > 0 and r.random() < 0.7 else None
+            pf = classes[-1][2] if parent else []
+            own = r.sample(self.FIELDS, r.randint(1, 4))
+            own = [f for f in own if f[0] not in [x[0] for x in pf]]
+            if not own:
+                own = [("fz%d" % ci, "int")]
+            classes.append((name, parent, pf + own, own))
+        for name, parent, allf, own in classes:
+            out.append(f"define class {name}:" + (f" inherits {parent}:" if parent else "") + " {")
+            out.append("   #public:")
+            for fn, ft in own:
+                out.append(f"      let self.{fn}: {ft} = {self.lit(ft)}")
+            if r.random() < 0.5 and any(t == "list[int]" for _, t in allf) is False:
+                pass
+            # constructor: takes the first int-like own field
+            ints = [fn for fn, ft in own if ft == "int"]
+            params = ["k: int = 1"]
+            out.append(f"      define function __construct__({', '.join(params)}) -> object: {{")
+            if parent:
+                out.append("         super().__construct__(k + 1)")
+            for fn in ints[:1]:
+                out.append(f"         self.{fn} = k * 2")
+            out.append("      }")
+            first_int = next((fn for fn, ft in allf if ft == "int"), None)
+            out.append(f"      define function geti() -> int: {{ return {'self.' + first_int if first_int else '0'} }}")
+            if first_int:
+                out.append(f"      define function step(d: int) -> int: {{ self.{first_int} += d  return self.{first_int} }}")
+            else:
+                out.append("      define function step(d: int) -> int: { return d }")
+            if parent and r.random() < 0.6:
+                out.append("      define function tag() -> str: { return \"" + name + "\" + super().tag() }")
+            else:
+                out.append("      define function tag() -> str: { return \"" + name + "\" }")
+            out.append("      define function desc() -> str: { return self.tag() + \":\" + string(self.geti()) }")
+            if r.random() < 0.5:
+                out.append("      define function __display__() -> str: { return \"<\" + self.desc() + \">\" }")
+            if r.random() < 0.4 and first_int:
+                out.append(f"      define function __plus__(o: {name}) -> {name}: {{ return {name}(self.geti() + o.geti()) }}")
+            out.append("   #protected:")
+            out.append("   #private:")
+            out.append("}")
+        # remove duplicate tag definitions for derived classes: a derived class overrides tag with super
+        src = "\n".join(l for l in out if l != "")
+        # derived classes override tag() calling super
+        out2 = []
+        cur = None
+        for l in src.split("\n"):
+            out2.append(l)
+        out = out2
+        out.append("define function pick(a: Node | None, b: Node) -> Node: {")
+        out.append("   if a is not None: { return a }")
+        out.append("   return b")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        names = [c[0] for c in classes]
+        objs = []
+        for i in range(r.randint(2, 4)):
+            c = r.choice(names)
+            v = f"o{i}"
+            arg = r.choice(["", self.lit("int"), "k: " + self.lit("int")])
+            out.append(f"   let {v} := {c}({arg})")
+            objs.append((v, c))
+        base = classes[0][0]
+        # a list of the root class holding every instance of a class that descends from it (K0 is the root of the chain only when all derive)
+        chain_ok = all(c[1] is not None for c in classes[1:]) and len(classes) > 0
+        lst = None
+        if chain_ok:
+            out.append(f"   let lst: list[{base}] = [" + ", ".join(v for v, c in objs) + "]")
+            lst = "lst"
+        nodes = []
+        for i in range(r.randint(2, 4)):
+            nodes.append(f"nd{i}")
+            out.append(f"   let nd{i} := Node({self.lit('int')})")
+
+        def T(code):
+            out.append("   try: { " + code + " } catch Error as e do: { println(\"E\", e.message) }")
+
+        for _ in range(r.randint(8, 18)):
+            v, c = r.choice(objs)
+            k = r.randint(0, 11)
+            allf = next(x for x in classes if x[0] == c)[2]
+            fn, ft = r.choice(allf)
+            if k == 0:
+                T(f"println({v}.{fn})")
+            elif k == 1:
+                T(f"{v}.{fn} = {self.lit(ft)}")
+            elif k == 2 and ft in ("int", "float", "str"):
+                T(f"{v}.{fn} += {self.lit(ft)}")
+            elif k == 3:
+                w = f"al{self.n}"; self.n += 1
+                v2, c2 = r.choice(objs)
+                T(f"println({v}.desc(), {v}.step({self.lit('int')}), {v}.geti(), {v}.tag())")
+            elif k == 4:
+                w = f"al{self.n}"; self.n += 1
+                out.append(f"   let {w} := {v}")
+                T(f"{w}.step({self.lit('int')}) println({v}.geti(), {w}.geti(), {v} === {w})")
+            elif k == 5:
+                w = f"cp{self.n}"; self.n += 1
+                out.append(f"   let {w} := ${v}")
+                T(f"{w}.step(1) println({v}.geti(), {w}.geti(), {v} === {w}, {v} !== {w}, {v} == {w})")
+            elif k == 6 and lst:
+                T(f"println({lst}[{r.randint(-5, 5)}].desc(), length({lst}))")
+            elif k == 7 and lst:
+                T(f"for it in {lst} do: {{ it.step(1) }} println({lst})")
+            elif k == 8 and lst:
+                T(f"{lst}.append({v}) println(length({lst}), {lst}[-1] === {v})")
+            elif k == 9:
+                i = r.randint(0, len(nodes) - 1)
+                j = r.randint(i + 1, len(nodes) - 1) if i + 1 < len(nodes) else None
+                if j is not None:
+                    T(f"{nodes[i]}.next = {nodes[j]} println({nodes[i]}.total(), {nodes[i]}.next)")
+                else:
+                    T(f"{nodes[i]}.next = None println({nodes[i]}.total(), {nodes[i]}.next is None)")
+            elif k == 10:
+                a, b = r.choice(nodes), r.choice(nodes)
+                T(f"println(pick({a}.next, {b}), {a} === {b}, {a} is Node)")
+            elif k == 11:
+                T(f"println({v} is {c}, {v} is {base}, typeof({v}), {v})")
+        if use_enum:
+            m = r.choice(["Mode.LOW", "Mode.MID", "Mode.HIGH"])
+            out.append(f"   let md: Mode = {m}")
+            out.append("   for n in 0..4 do: {")
+            out.append("      switch md: {")
+            out.append("         case Mode.LOW then do: { md = Mode.MID  println(\"low\", n) }")
+            out.append("         case Mode.MID then do: { md = Mode.HIGH  println(\"mid\", n) }")
+            out.append("         case Mode.HIGH do: { println(\"high\", n)  break }")
+            out.append("         default do: { break }")
+            out.append("      }")
+            out.append("   }")
+        out.append("}")
+        return "\n".join(l for l in out if l != "") + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--count", type=int, default=100)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--classes", action="store_true", help="generate class programs (stage S5)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -409,8 +585,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = G(rng).program()
-        name = os.path.join(a.out, f"fz_{a.seed}_{i}.ymm")
+        src = (GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, f"{'fc' if a.classes else 'fz'}_{a.seed}_{i}.ymm")
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

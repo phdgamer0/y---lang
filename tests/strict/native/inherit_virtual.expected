@@ -1,0 +1,11 @@
+blob:0.0:S
+rect:6.0:RS
+square:16.0:QRS
+circle:12.0:S
+34.0
+2.25 false true true true false true
+instance true false
+renamed:6.0:RS 2
+[<Shape instance>, <Rect instance>, <Square instance>, <Circle instance>]
+Program finished successfully in X seconds with code 0
+rc=0

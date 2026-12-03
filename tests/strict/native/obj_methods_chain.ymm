@@ -1,0 +1,19 @@
+#mode=strict
+define class Acc: {
+   #public:
+      let self.total: int = 0
+      let self.calls: int = 0
+      define function add(n: int) -> Acc: { self.total += n self.calls += 1 return self }
+      define function twice() -> Acc: { self.add(self.total) return self }
+      define function result() -> int: { return self.total * 10 + self.calls }
+      define function __display__() -> str: { return f"Acc({self.total}/{self.calls})" }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Acc()
+   let b := a.add(1).add(2).twice()
+   println(a, b, a === b, a.result())
+   let c := Acc().add(5)
+   println(c, Acc().add(1).add(1).result())
+}
