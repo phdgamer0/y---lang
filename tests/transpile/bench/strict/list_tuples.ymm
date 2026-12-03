@@ -1,0 +1,11 @@
+#mode=strict
+~ a list of tuples built with append and walked with unpacking (native since stage S8)
+define function main() -> None: {
+   let ps: list[tuple[int, int]] = []
+   for i in 0..200000 do: { ps.append((i, i * 3 % 1000)) }
+   let total := 0
+   for round in 0..20 do: {
+      for a, b in ps do: { total = (total + a * b) % 1000000007 }
+   }
+   println(total, length(ps))
+}

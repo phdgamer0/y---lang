@@ -1,0 +1,16 @@
+#mode=strict
+define function a(x: int) -> int: { return x + 1 }
+define function b(x: int) -> int: { return x * 2 }
+define function pick(n: int) -> function[(int) -> int]: { return a if n > 0 else b }
+define function main() -> None: {
+   let f := a
+   println(f(1), f)
+   f = b
+   println(f(5), f)
+   let g: function[(int) -> int] = a
+   g = define lambda function(x: int) -> int: { return x - 1 }
+   println(g(5), g)
+   println(pick(1)(3), pick(0)(3), pick(1))
+   let h: function[(int) -> int] = f
+   println(h(2), h)
+}

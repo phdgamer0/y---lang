@@ -2101,7 +2101,12 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		} else {
 			if (a.k != k || b.k != k) unsup("conditional with mixed types", e->line, e->col);
 			if (k == K::G) unsup("conditional that yields a list of lists or strings", e->line, e->col);
-			if (k == K::D || k == K::T || k == K::SE) unsup("conditional that yields a dict, set or tuple", e->line, e->col);
+			if (k == K::D || k == K::T || k == K::SE || k == K::LO) unsup("conditional that yields a dict, set, tuple or list of objects", e->line, e->col);
+			if (k == K::FN) {
+				if (!a.ty || !b.ty || cppT(a.ty) != cppT(e->sty) || cppT(b.ty) != cppT(e->sty)) unsup("conditional of function values of different types", e->line, e->col);
+				std::string T = cppT(e->sty);
+				return Em{"(" + condOf(t->condition) + " ? " + T + "(" + a.c + ") : " + T + "(" + b.c + "))", K::FN, false, e->sty};
+			}
 			r.c = "(" + condOf(t->condition) + " ? " + std::string(cppOf(k)) + "(" + a.c + ") : " + std::string(cppOf(k)) + "(" + b.c + "))";
 		}
 		return r;
