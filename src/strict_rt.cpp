@@ -224,6 +224,7 @@ std::string slow_str(I a) {
 	if (a.b) big_free(a.b);
 	return s;
 }
+I big_lit(const char *dec) { return fromValue(Value::BigInt(std::string(dec))); }
 I to_bg(I x) { return x.b ? x : I{0, mkbig(Value::BigInt((long long)x.v))}; }
 I slow_clone(I a) { return I{a.v, mkbig(bigv(a.b))}; }
 bool slow_truthy(I a) {

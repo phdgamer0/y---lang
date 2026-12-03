@@ -2173,6 +2173,10 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			errno = 0;
 			char *end = nullptr;
 			long long v = strtoll(raw.c_str(), &end, 0);
+			if (errno == ERANGE && !raw.empty() && raw.find_first_not_of("0123456789") == std::string::npos && n->raw == raw) { // does not fit 64 bits: a BigInt constant (the VM's stoll throws and it builds one)
+				Em big{"ys::big_lit(" + quote(raw) + ")", K::I, true, e->sty};
+				return big;
+			}
 			if (errno != 0 || (end && *end)) unsup("integer literal " + raw, e->line, e->col);
 			r.c = intLit(v);
 			r.k = K::I;
@@ -2221,6 +2225,11 @@ Em Emitter::ex0(Expr *e, bool discard) {
 		auto *t = static_cast<TernaryExpr *>(e);
 		Em a = ex(t->trueBranch), b = ex(t->falseBranch);
 		K k = kindOf(e->sty);
+		if (k == K::X && e->sty && e->sty->k == TK::Union && e->sty->args.size() == 2 && ((e->sty->args[0]->k == TK::Int && e->sty->args[1]->k == TK::BigInt) || (e->sty->args[0]->k == TK::BigInt && e->sty->args[1]->k == TK::Int)) && a.k == K::I && b.k == K::I) {
+			// `int | bigint`: the value of the branch taken, an int or a BigInt as it is
+			Em u{"(" + condOf(t->condition) + " ? " + asI(a) + " : " + asI(b) + ")", K::I, true, nullptr};
+			return u;
+		}
 		if (k == K::X || k == K::N) unsup("conditional of type " + e->sty->str(), e->line, e->col);
 		Em r;
 		r.k = k;
@@ -3846,6 +3855,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 			if (o.k != K::G) unsup("extend with this type", m->line, m->col);
 			return Em{"(ys::list_extend_c(" + recv.c + ", " + o.c + "), 0)", K::N};
 		}
+		if (lvalue && mn == "pop" && m->args.empty() && bigT(et)) return Em{"ys::num_I(ys::dr(ys::list_pop(" + recv.c + ", " + where + ")))", K::I, true, et};
 		if (lvalue && mn == "pop" && m->args.empty()) return Em{"ys::dr(ys::list_pop(" + recv.c + ", " + where + "))", ek, false, et}; // the VM returns a copy
 		if (mn == "sorted" && m->args.empty() && ek == K::S) return Em{"ys::list_sorted_str(" + recv.c + ")", K::G, false, recv.ty};
 		if (mn == "copy" && m->args.empty()) return Em{"std::vector<" + std::string("std::shared_ptr<") + cppT(et) + ">>(" + recv.c + ")", K::G, false, recv.ty};
