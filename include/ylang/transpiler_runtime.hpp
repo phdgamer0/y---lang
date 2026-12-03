@@ -155,6 +155,7 @@ inline long long __y_ffloordiv(double a, double b) {
     if (q >= 9223372036854775808.0 || q < -9223372036854775808.0) __y_int_overflow(); // only reached when the result is stored into a typed int
     return (long long)q;
 }
+inline double __y_negd(double x) { return x == 0.0 ? 0.0 : -x; }
 inline double __y_fmod(double a, double b) {
     if (b == 0.0) throw DivisionByZeroError("Modulo by zero", 0, 0);
     double r = std::fmod(a, b);
@@ -1748,7 +1749,7 @@ struct __YLease {
     }
 };
 
-inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args) {
+inline Value __y_method_call(const std::string& method, Value obj, std::vector<Value> args, int line = 0, int col = 0) {
     if (obj.type == ValueType::REFERENCE && obj.get_ptr_safe()) { bool c = obj.isConst; obj = *obj.get_ptr_safe(); if (c) obj.isConst = true; } // `let const r = @l`: the reference's const stays
     if (obj.type == ValueType::CLASS) { // a built-in module (Math.Sqrt(...)): its functions are static fields
         auto *cls = static_cast<ClassObject *>(obj.ref.get());
@@ -1773,6 +1774,7 @@ inline Value __y_method_call(const std::string& method, Value obj, std::vector<V
     }
     ValueExpr dummyObject(obj);
     MethodCallExpr mockAST(&dummyObject, method, exprArgs);
+    mockAST.line = line; mockAST.col = col; // the call site: an error of the method names it, as the VM does
     return transpiled_vm.methodResolver(&mockAST);
 }
 
@@ -2377,7 +2379,7 @@ inline Value __y_invoke(__YOp &op, Value obj, std::vector<Value> args) {
             static_cast<ListObject *>(o.ref.get())->elements.push_back(std::move(args[0]));
             return o;
         }
-        return __y_method_call(op.name, obj, std::move(args));
+        return __y_method_call(op.name, obj, std::move(args), op.line, op.col);
     }
     if (args.size() > 255) throw TooManyArgumentsError("Too many arguments", 0, 0);
     { Value out; if (__y_invoke_fast(op, obj, args.data(), args.size(), out)) return out; }

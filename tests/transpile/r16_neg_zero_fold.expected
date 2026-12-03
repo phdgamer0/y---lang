@@ -1,0 +1,21 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+ --> r16_neg_zero_fold.Y:8:36
+  |
+8 |    println(string(n), n === 0.0, n == 0.0, typeof(n))
+  |                                    ^^
+  = help: `x == 0.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+  = suggestion: compare the values with `===`
+8 ~    println(string(n), n === 0.0, n === 0.0, typeof(n))
+
+warning: r16_neg_zero_fold.Y (1 warning)
+0.0 0.0 0.0 -0.0 0.0 -0.0 0.0 0.0 0.0 0.0
+0.0 0.0 0 -0.0 0.0 0.0
+error[E0050 DivisionByZeroError]: Division by zero
+ --> r16_neg_zero_fold.Y:7:14  in main()
+  |
+7 |    println(1 / n, 1.0 / -z)
+  |              ^
+  = note: DivisionByZeroError (code -3400100): a number was divided by zero
+
+Program crashed: error code -3400100, process exit status 1
+rc=1

@@ -1,0 +1,5 @@
+~ 0.0 and -0.0 are different constants: a folded product keeps the sign of its result
+define function main(): {
+   let z = 0.0
+   println(0.0, 0.0 * -1.0, -1.0 * 0.0, z * -1.0, 0.0, -(0.0), 0.0 - 0.0)
+}

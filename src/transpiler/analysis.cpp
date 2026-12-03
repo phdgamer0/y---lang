@@ -291,6 +291,8 @@ bool ints = lt == "long long" && rt == "long long";
 		case TokenType::PLUS:
 			return ints ? ckCall("add", L, R) : "(" + asDouble(L, lt) + " + " + asDouble(R, rt) + ")";
 		case TokenType::MINUS:
+			if (!ints && b->unary) // the VM negates a float as 0 - x (-0.0 stays 0.0); the C++ compiler folds `0.0 - x` into `-x`
+				return "__y_negd(" + asDouble(R, rt) + ")";
 			return ints ? ckCall("sub", L, R) : "(" + asDouble(L, lt) + " - " + asDouble(R, rt) + ")";
 		case TokenType::STAR:
 			return ints ? ckCall("mul", L, R) : "(" + asDouble(L, lt) + " * " + asDouble(R, rt) + ")";

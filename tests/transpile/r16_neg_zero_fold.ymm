@@ -1,0 +1,9 @@
+define function main(): {
+   let z = 0.0
+   let n = -z
+   let m = 3.0
+   println(n, -z, -(z * 1.0), z * -1.0, -0.0, 0.0 * -1.0, n * 1.0, -m + 3.0, 0 - 0.0, -(0.0))
+   println(0.0 % -5.5, -0.0 % 5.5, 0.0 // -2.0, -1.0 * 0.0, n + 0.0, n - 0.0)
+   println(1 / n, 1.0 / -z)
+   println(string(n), n === 0.0, n == 0.0, typeof(n))
+}

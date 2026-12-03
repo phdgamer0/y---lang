@@ -1137,7 +1137,7 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 // each operator, call and assignment is wrapped by __Y_AT / __Y_AT_STMT (defined in the generated file), and the innermost wrapper
 // fills in a position that is still 0. Other programs are emitted without wrappers (the text must stay identical for repeated statements).
 bool wantsPosExpr(Expr *e) {
-	if (e->type == ExprType::CALL)
+	if (e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)
 		return true;
 	if (e->type != ExprType::BINARY)
 		return false;
@@ -1150,7 +1150,7 @@ bool wantsPosExpr(Expr *e) {
 }
 std::string CppTranspiler::emitNative(Expr *e, bool checked) {
 	std::string code = emitNativeRaw(e, checked);
-	if (!g_usesPos || !wantsPosExpr(e) || e->type == ExprType::CALL)
+	if (!g_usesPos || !wantsPosExpr(e) || e->type == ExprType::CALL || e->type == ExprType::METHOD_CALL)
 		return code;
 	if (!g_ckName.empty()) { // an overflow of a store into a typed int is the store's error (its position), not the operator's
 		TokenType op = static_cast<BinExpr *>(e)->op;

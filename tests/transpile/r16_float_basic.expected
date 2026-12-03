@@ -1,0 +1,59 @@
+warning[W0005 self-comparison]: 'nan' is compared with itself
+  --> r16_float_basic.Y:10:32
+   |
+10 |    println(inf, -inf, nan, nan == nan, nan === nan, nan < 1, nan > 1, inf > 1e308, -inf < -1e308)
+   |                                ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'nan' is compared with itself
+  --> r16_float_basic.Y:10:44
+   |
+10 |    println(inf, -inf, nan, nan == nan, nan === nan, nan < 1, nan > 1, inf > 1e308, -inf < -1e308)
+   |                                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'nan' is compared with itself
+  --> r16_float_basic.Y:11:16
+   |
+11 |    println(nan != nan, nan !== nan, 1 == nan, 0.0 == 0.0, 0.0 === -0.0)
+   |                ^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0005 self-comparison]: 'nan' is compared with itself
+  --> r16_float_basic.Y:11:28
+   |
+11 |    println(nan != nan, nan !== nan, 1 == nan, 0.0 == 0.0, 0.0 === -0.0)
+   |                            ^^^
+   = help: the result never depends on the value; compare it with something else
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r16_float_basic.Y:11:39
+   |
+11 |    println(nan != nan, nan !== nan, 1 == nan, 0.0 == 0.0, 0.0 === -0.0)
+   |                                       ^^
+   = help: `x == 1` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+11 ~    println(nan != nan, nan !== nan, 1 === nan, 0.0 == 0.0, 0.0 === -0.0)
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r16_float_basic.Y:11:51
+   |
+11 |    println(nan != nan, nan !== nan, 1 == nan, 0.0 == 0.0, 0.0 === -0.0)
+   |                                                   ^^
+   = help: `x == 0.0` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+11 ~    println(nan != nan, nan !== nan, 1 == nan, 0.0 === 0.0, 0.0 === -0.0)
+
+warning: r16_float_basic.Y (6 warnings)
+0.30000000000000004 0.30000000000000004 -0.1 2.0 0.3333333333333333 0.6666666666666666 2.5 1e+21 1e-07 1e+16 1000000000000000.0 123456789.12345679
+100.0 inf -inf 5e-324 1.7976931348623157e+308 0.7999999999999999 0.09999999999999998
+inf -inf nan true false false false true true
+false true true true true
+0.0 0.0 -0.0 0.0 -0.0 0.0
+1234567.891 0.000123 1.2345678901234567e+19 0.30000000000000004 3.141592653589793 2.718281828459045
+1.0 2.5 -3.0 1.0 15.0 1e+100 1.2345678901234567
+1.25
+1.5625
+3 1.0 1024.0 1.4142135623730951 3.0 nan
+Program finished successfully in X seconds with code 0
+rc=0

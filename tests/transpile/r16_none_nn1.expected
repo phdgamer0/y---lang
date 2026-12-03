@@ -1,0 +1,18 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> r16_none_nn1.Y:22:40
+   |
+22 |       println(y is None, y === None, y == None)
+   |                                        ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+22 ~       println(y is None, y === None, y === None)
+
+warning: r16_none_nn1.Y (1 warning)
+Cannot read property 'value' of None 16 23
+None() has no method 'get' 17 24
+Cannot set property on non-object 18 22
+Cannot read property 'value' of None 19 22
+Cannot read property 'value' of None 20 26
+false false false
+Program finished successfully in X seconds with code 0
+rc=0

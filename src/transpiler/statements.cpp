@@ -116,7 +116,7 @@ void CppTranspiler::transpileStmt(Stmt *s) {
 }
 
 void CppTranspiler::transpileStmtAt(Stmt *s) {
-	if (!g_usesPos || !s || s->type != StmtType::ASSIGN) {
+	if (!g_usesPos || !s || (s->type != StmtType::ASSIGN && s->type != StmtType::DELETE)) {
 		transpileStmtRaw(s);
 		return;
 	}
