@@ -69,3 +69,57 @@ whose right-hand side calls a user function, dict / set / tuple equality other t
 2. (probe) the VM fills a dict literal in reverse source order; the first native version inserted in source order. Fixed.
 3. (probe) `$d` re-inserts in iteration order. Fixed (`ys::dcopy`).
 4. (probe) a dict returned from a function that the compiler folds at compile time comes back re-inserted: such functions fall back. Not a bug of the VM that this stage can fix.
+
+## Coverage of the strict programs (`scratch`-style loop over `tests/strict/ported/*.ymm`, `ok_*.ymm`, `types_*.ymm` with `--strict-report`; the loop sees 33 files, 2 of them dynamic: `ok_dynamic_pragma`, `ok_import_from_dynamic`)
+
+Native now: **10 of the 31 strict programs** (S6: 9): the 9 of S6 and `ok_basic` (dict parameter, tuple result and unpacking, `set[str]` literal, comprehension over a literal list). Target 18 NOT reached.
+First blocker of each program still on the old backend:
+
+| program | first blocker |
+|---|---|
+| `base_conversion`, `memoized_fibonacci_bigint`, `matrix_multiplication`, `ok_operators`, `types_basic` | `bigint` (fallback by decision) |
+| `ok_classes_typed` | `__destruct__` (fallback by decision) |
+| `ok_imports`, `ok_imports_typed`, `ok_modules` | imports (fallback by decision) |
+| `classes_inheritance_super`, `rpn_calculator` | `int \| float` (not started) |
+| `game_of_life`, `ok_lambda`, `types_classes` | lambdas, `function[...]` values (not started) |
+| `word_frequency` | `list[tuple[str, int]]` (`dict.items()`) |
+| `ok_collections` | `dict[str, list[int]]` |
+| `prime_sieve`, `ok_enum_types`, `types_enum` | `list[tuple[...]]` (`pairs()`, `Color.items()`) |
+| `stack_and_queue` | `__traverse__` |
+| `ok_functions` | variadic parameters |
+
+## Results (final binary, run after the last code change)
+
+* `bash tests/run.sh build/release/ymm`: 228 passed, 0 failed. `bash tests/strict/run.sh build/release/ymm`: 123 passed, 0 failed. `bash tests/strict/native/run.sh build/release/ymm`: all 251 programs pass (191 before); **60 new**, each asserted
+  by the runner to report `strict-native: yes`: `dict_basic`, `dict_errors`, `dict_loops`, `tuple_basic`, `set_basic`, `port_okbasic` (ok_basic of the strict suite), 40 `fuzzdict_*` and 14 `fuzztup_*` kept from the fuzzer.
+* Fuzz (`scripts/strict_fuzz.py --dicts`, `--tuples`, compared with the VM through `scripts/transpile_check.py`): dicts, seeds 2 to 5, 350 each = **1,400 programs, 0 differences** (seed 2 had 11 differences before the `clear()` fix; seeds 1 to 2 found
+  the literal and `$d` order rules while the first versions were written and are not counted); tuples and sets, seeds 2 and 3, 350 each = **700 programs, 0 differences**. Total new fuzzed programs equal to the VM: 2,100.
+* `-O0` against `-O3` (`scripts/transpile_opt_check.sh`): the 60 new tests, 60 same, 0 different. The 191 older native tests were NOT re-run at both levels (a first run over all 251 was stopped after about 40 programs: 2 compiles per program on the shared machine took
+  hours; the 60 were run alone).
+* Sanitizers (`YS_LEAKS=1 scripts/strict_sanitize.py`): 16 programs (the 6 hand-written new tests, 6 `fuzzdict_*`, 4 `fuzztup_*`): clean. The other new tests and the 191 older ones were NOT run again.
+* `ymm --emit-cpp` of the 232 non-strict programs of `example programs` and `tests/transpile`: byte-identical to the output of a copy of the 970ede1 binary (`scratch` copy made before the first change), run after the last change.
+
+### Speed (`scripts/strict_bench.py --runs 3`, machine shared, wall times noisy; instructions in millions)
+
+| program | VM | old backend | new backend | hand C++ | new / hand |
+|---|---|---|---|---|---|
+| dict_count (300k `d[k] = d.get(k, 0) + i`, int keys) | 0.175s 1742Mi | 0.254s 1947Mi | 0.016s 26Mi | 0.016s 21Mi | 1.03x time, 1.25x ins |
+| dict_str_count (200k updates, str keys) | 0.162s 1354Mi | 0.146s 1166Mi | 0.020s 82Mi | 0.018s 55Mi | 1.13x time, 1.50x ins |
+| tuple_step (3M calls with a `tuple[float, float]` argument and result) | 2.933s 29191Mi | 3.066s 25581Mi | 0.210s 50Mi | 0.206s 28Mi | 1.02x time, 1.74x ins |
+
+`tuple_step` runs into denormals after a few hundred steps (the values halve), which is why it takes 0.2s natively for 3M steps; hand C++ and native pay the same. The hand version prints with `%g` and the y-- text differs (`1.5e-323` against `1.4822e-323`), so its output is not compared.
+There is NO lambda benchmark: lambdas are not native. `dict_count` went from "same as the old backend" (S6: 95x the hand-written map) to 1.03x.
+
+## Bugs found
+
+See above (`clear()`, literal order, `$d`, compile-time folding of dict-returning functions). Also: the unpacked `let a, b = t` has `values` padded with null in the AST (a first emitter check rejected every unpacking); a hand-written test that defined `swap` hits the shadowed-built-in warning
+and its warning text carries the temporary file name (renamed).
+
+## Not verified
+
+* A dict argument passed as a `const &` parameter while the callee also receives the same dict as `@d` (`f(d, @d)`): the native callee would see the change; same limit as lists in S4, no test.
+* Dict keys that are not int or str, bigint keys (fall back, not probed beyond the texts above); NaN as a tuple element in `===`; float tuple elements ordering with NaN.
+* The order of a dict that went through other VM routes than the ones fuzzed: `update`, `pop`, `items()`, comprehension (all fall back).
+* Whether the compile-time folding rule for functions returning a dict also applies to methods called on constants (those fall back too).
+* The 191 older native tests with the final binary at `-O0` / `-O3` and under the sanitizers (see above); `tests/strict/run.sh` and `tests/run.sh` were run once, after the last code change.
+* Items 3 (`int | float`), 4 (lambdas, function values), most of 5 (sets beyond literals, `list | None`, variadics, `__traverse__`) and 6 were not started.
