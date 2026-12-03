@@ -1,0 +1,150 @@
+~ round 14 item 3: in-place helpers for boxed ints and list elements, each with its fallback
+define class Counter: {
+   #public:
+      define function __construct__(): { self.n = 0 }
+      define function __increment__(): { self.n += 10 }
+      define function __decrement__(): { self.n -= 10 }
+      define function __plus_eq__(o): { self.n += o }
+      define function __truthy__(): { return self.n > 15 }
+   #private:
+   #protected:
+}
+define function incs(): {
+   let a = 9223372036854775806
+   a++
+   println(a)
+   a++
+   println(a)
+   a++
+   println(a)
+   let b = -9223372036854775807
+   b--
+   b--
+   println(b)
+   let f = 1.5
+   f++
+   f--
+   f--
+   println(f)
+   let c = Counter()
+   c++
+   c++
+   c--
+   println(c.n)
+   let d = 5
+   d += 3
+   d += 2.5
+   d += 1
+   println(d)
+   let e = 9223372036854775800
+   for i in range(5) do: { e += 3 }
+   println(e)
+   let s = "ab"
+   let t = s
+   s += "c"
+   s += s
+   println(s, t)
+   let u = 1
+   u += u
+   u += u
+   println(u)
+}
+define function elems(): {
+   let xs = [0, 1, true, false, None, "s", "", [], [1], 2.5, 0.0, Counter(), 9223372036854775807]
+   let hits = 0
+   for i in range(length(xs)) do: {
+      if xs[i]: { hits++ }
+      if xs[i - length(xs)]: { hits++ }
+   }
+   println(hits)
+   let k = 3
+   if xs[k]: { println("k yes") } else: { println("k no") }
+   try: { if xs[99]: { println("never") } } catch IndexError as e do: { println("idx", e.message) }
+   let ds = {"a": 1, "b": 0}
+   if ds["a"]: { println("a yes") }
+   if ds["b"]: { println("b yes") } else: { println("b no") }
+   let str = "abc"
+   if str[1]: { println("str yes") }
+}
+define function sums(): {
+   let ys = [1, 2, 3, 2.5, 9223372036854775807, 4, "x"]
+   let acc = 0
+   for i in range(4) do: { acc += ys[i] }
+   println(acc)
+   let big = 0
+   for i in range(5) do: { big += ys[i] }
+   println(big)
+   big += ys[5]
+   println(big)
+   try: { big += ys[6] } catch TypeError as e do: { println("type", e.message) }
+   let z = 0
+   for i in range(3) do: { z += ys[-1 - i] }
+}
+define function stores(): {
+   let xs = [1, "a", [1, 2], {"k": 1}, None, 2.5, true]
+   let i = 0
+   while i < length(xs) do: {
+      xs[i] = i
+      i++
+   }
+   println(xs)
+   let ys = [1, 2, 3]
+   ys[0] = false
+   ys[1] = 2.5
+   ys[2] = None
+   println(ys)
+   let t = [10, 20]
+   let ws = [t, t]
+   ws[0] = 5
+   t[0] = 11
+   println(ws, t)
+   let ds = {"a": 1}
+   ds["a"] = true
+   ds["b"] = 2
+   println(ds)
+   let ts: list[int] = [1, 2, 3]
+   ts[1] = 7
+   try: { ts[0] = 2.5 } catch TypeError as e do: { println("typed", e.message) }
+   println(ts)
+   try: { ts[5] = 1 } catch IndexError as e do: { println("range", e.message) }
+}
+define function appends(): {
+   let xs = []
+   for i in range(5) do: { xs.append(i * 2) }
+   let ys = xs
+   xs.append(99)
+   println(xs, ys)
+   let n = xs.append(7)
+   println(length(n), length(xs))
+   let t: list[int] = []
+   t.append(1)
+   try: { t.append("no") } catch TypeError as e do: { println("typed", e.message) }
+   println(t)
+   let tup = (1, 2)
+   try: { tup.append(3) } catch Error as e do: { println("tuple", e.message) }
+   let s = "ab"
+   try: { s.append("c") println(s) } catch Error as e do: { println("string", e.message) }
+   let copy = [1]
+   copy.append(copy)
+   println(length(copy))
+   let nested = [[]]
+   nested[0].append(5)
+   nested.append(nested[0])
+   println(nested)
+   let c = Counter()
+   let objs = []
+   objs.append(c)
+   c.n = 4
+   println(objs[0].n)
+   let ws = []
+   let k = 0
+   while k < 3 do: { ws.append(k) k++ }
+   println(ws)
+}
+define function main(): {
+   incs()
+   elems()
+   sums()
+   stores()
+   appends()
+}

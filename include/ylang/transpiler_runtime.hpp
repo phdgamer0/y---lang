@@ -1441,6 +1441,14 @@ inline Value __y_index_ref(Value base, const Value &index0) {
     return r;
 }
 // `base[index] = val`, the checks and errors of OP_SET_INDEX (the base may be a reference or a const variable's value)
+// `dst = o` for two values that hold no heap object (the common element store): the flags and the 8-byte union, no reference count
+inline void __y_assign_scalar(Value &dst, const Value &o) {
+    if (!dst.ref && !o.ref) {
+        dst.type = o.type; dst.isConst = o.isConst; dst.isLocked = o.isLocked; dst.isAddress = o.isAddress;
+        std::memcpy(&dst.iVal, &o.iVal, sizeof(dst.iVal));
+    } else
+        dst = o;
+}
 inline void __y_set_index(const Value& base0, const Value& index0, const Value& val) {
     if (!base0.isConst && base0.type == ValueType::LIST && index0.type == ValueType::INT) { // an element of a list, in range: OP_SET_INDEX's checks without the copies
         auto *list = static_cast<ListObject *>(base0.ref.get());
@@ -1448,7 +1456,7 @@ inline void __y_set_index(const Value& base0, const Value& index0, const Value& 
         if (idx >= 0 && idx < (long long)list->elements.size()) {
             if (list->elemSpec) checkElementWrite(base0, val, 0, 0);
             if (val.type == ValueType::REFERENCE) checkRefLoop(val, &list->elements[idx], 0, 0);
-            list->elements[idx] = val;
+            __y_assign_scalar(list->elements[idx], val);
             return;
         }
     }
@@ -3201,8 +3209,67 @@ inline long long __y_length_ll(const Value &v) {
     }
     return __y_call(__y_get(y_transpile_globals, "length"), {v}).iVal; // the built-in always answers with an int (or throws)
 }
+// `x++;` / `x--;` as a statement on a local kept as a Value: a plain int steps in place
+inline void __y_inc_local(Value &var) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress && var.iVal != LLONG_MAX) { ++var.iVal; return; }
+    Value tmp = __y_inc_stmt(__y_rd(var)); __y_assign_local(var, tmp);
+}
+inline void __y_dec_local(Value &var) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress && var.iVal != LLONG_MIN) { --var.iVal; return; }
+    Value tmp = __y_dec(__y_rd(var)); __y_assign_local(var, tmp);
+}
+// the element `base[index]` of a list read in place (nullptr: not a list, not an int index, out of range)
+template <class I> inline const Value *__y_peek_index(const Value &base, const I &index) {
+    if constexpr (std::is_same_v<I, Value> || std::is_same_v<I, long long>) {
+        if (base.type != ValueType::LIST) return nullptr;
+        long long i;
+        if constexpr (std::is_same_v<I, Value>) { if (index.type != ValueType::INT) return nullptr; i = index.iVal; } else i = index;
+        const auto &el = static_cast<ListObject *>(base.ref.get())->elements;
+        if (i < 0) i += (long long)el.size();
+        return i >= 0 && i < (long long)el.size() ? &el[i] : nullptr;
+    }
+    return nullptr;
+}
+// `if xs[i]:` without copying the element
+template <class I> inline bool __y_index_truthy(const Value &base, const I &index, int line, int col) {
+    if (const Value *e = __y_peek_index(base, index)) {
+        if (e->type == ValueType::BOOL) return e->bVal;
+        if (e->type == ValueType::INT) return e->iVal != 0;
+    }
+    return __y_is_truthy(__y_get_index(base, index, line, col));
+}
+// `s += xs[i]` without copying the element
+template <class I> inline void __y_iadd_to_ix(Value &var, const Value &base, const I &index, int line, int col) {
+    if (var.type == ValueType::INT && !var.isConst && !var.isAddress)
+        if (const Value *e = __y_peek_index(base, index))
+            if (e->type == ValueType::INT) {
+                long long r;
+                if (!__builtin_add_overflow(var.iVal, e->iVal, &r)) { var.iVal = r; return; }
+            }
+    __y_iadd_to(var, __y_get_index(base, index, line, col));
+}
+// `xs.append(v)` on a list local: the resolver's own append without the receiver copy and the argument vector (anything else: the general call)
+inline bool __y_append_fast(const Value &recv, Value &arg) {
+    const Value &o = __y_rd(recv);
+    if (o.type == ValueType::LIST && !o.isConst && !recv.isConst && !static_cast<ListObject *>(o.ref.get())->elemSpec) {
+        static_cast<ListObject *>(o.ref.get())->elements.push_back(std::move(arg));
+        return true;
+    }
+    return false;
+}
+inline void __y_append_stmt(__YOp &op, const Value &recv, Value arg) {
+    if (!__y_append_fast(recv, arg)) __y_invoke(op, recv, {std::move(arg)});
+}
+inline Value __y_append_val(__YOp &op, const Value &recv, Value arg) {
+    if (__y_append_fast(recv, arg)) return __y_rd(recv);
+    return __y_invoke(op, recv, {std::move(arg)});
+}
 // `s += x` on a local kept as a Value: a string nobody else holds grows in place, everything else is the plain path
 inline void __y_iadd_to(Value &var, const Value &rhs) {
+    if (var.type == ValueType::INT && rhs.type == ValueType::INT && !var.isConst && !var.isAddress) { // a plain int grows in place (overflow: the general path makes the BigInt)
+        long long r;
+        if (!__builtin_add_overflow(var.iVal, rhs.iVal, &r)) { var.iVal = r; return; }
+    }
     if (var.type == ValueType::STRING && rhs.type == ValueType::STRING && !var.isConst && var.ref.use_count() == 1 && !static_cast<StringObject *>(var.ref.get())->literal) {
         static_cast<StringObject *>(var.ref.get())->value += static_cast<StringObject *>(rhs.ref.get())->value;
         return;

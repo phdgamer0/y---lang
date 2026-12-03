@@ -249,6 +249,7 @@ std::string emitNativeRaw(Expr *e, bool checked);
 	int retSpecDepth = -1;										  // funcDepth of that function (a lambda inside it returns for itself)
 	std::string pendingLambdaEnv; // the C++ Env a nested function definition's body starts in ("": a fresh one)
 	std::string pendingLambdaName; // the name a nested function definition gives its FunctionObject
+	bool stmtCall = false; // transpiling `o.m(...);` as a statement: its value is unused
 	bool stmtIncDec = false; // transpiling `x++;` as a statement
 	AccessLevel sectionAccess = AccessLevel::PUBLIC; // access of the class section the method being emitted sits in
 	std::string newOp(const char *opcode, int nargs, const std::string &name, const std::string &imm, int line, int col, const std::string &spec = "");

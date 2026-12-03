@@ -581,6 +581,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	}
 	case ExprType::METHOD_CALL: {
 		auto mc = static_cast<MethodCallExpr *>(e);
+		const bool isStmtCall = stmtCall; // the value of `xs.append(v);` is unused (only the statement's own call, not one in its arguments)
+		stmtCall = false;
 		string objStr = "__y_val(" + transpileExpr(mc->object) + ")";
 		if (mc->object->type == ExprType::VAR) { // a const receiver keeps its flag: a method that may mutate is refused
 			const std::string &rn = static_cast<VarExpr *>(mc->object)->name;
@@ -615,6 +617,11 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		for (size_t i = 0; i < argCodes.size(); i++)
 			argsStr += (i ? ", " : "") + argCodes[i];
 		std::string op = newOp("OP_INVOKE", 1 + (int)mc->args.size(), mc->method, std::to_string(mc->args.size()), e->line, e->col);
+		if (mc->method == "append" && mc->args.size() == 1 && !hasSpread && !programHasDelete && mc->object->type == ExprType::VAR && objStr.rfind("__y_val(__y_rd(", 0) == 0 &&
+			 objStr.back() == ')' && !hasCall(mc->args[0]) && !hasIncDec(mc->args[0])) { // a list held in a boxed local: no receiver copy, no argument vector
+			const std::string recvRef = objStr.substr(8, objStr.size() - 9);
+			return std::string(isStmtCall ? "__y_append_stmt(" : "__y_append_val(") + op + ", " + recvRef + ", " + argCodes[0] + ")";
+		}
 		const bool tmpRecv = programHasDelete && tempObject(mc->object); // the VM drops a temporary receiver when the call returns
 		const std::string recv = tmpRecv ? "_rcv" : objStr;
 		std::string inv = hasSpread ? "__y_invoke(" + op + ", " + recv + ", __y_spread_args({" + argsStr + "}, " + std::to_string(e->line) + ", " + std::to_string(e->col) + "))" : "__y_invoke(" + op + ", " + recv + ", {" + argsStr + "})";
@@ -654,6 +661,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 				if (nv->cppType == "Value") {
 					std::string helper = incDec->isIncrement ? (stmtIncDec ? "__y_inc_stmt" : "__y_inc") : "__y_dec";
 					const std::string asg = nv->isParam ? "__y_assign_param" : "__y_assign_local"; // a parameter keeps the flags of its argument
+					if (stmtIncDec && !nv->isParam) // the value is unused: a plain int steps in place
+						return std::string(incDec->isIncrement ? "__y_inc_local(" : "__y_dec_local(") + cpp + ")";
 					if (incDec->isPrefix || stmtIncDec)
 						return "[&]() { Value tmp = " + helper + "(__y_rd(" + cpp + ")); " + asg + "(" + cpp + ", tmp); return tmp; }()";
 					return std::string("[&]() { Value old; Value tmp = __y_incdec_post(__y_rd(") + cpp + "), " + (incDec->isIncrement ? "true" : "false") + ", old); " + asg + "(" + cpp + ", tmp); return old; }()";
@@ -1027,7 +1036,10 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		auto b = static_cast<BoolExpr *>(e);
 		return b->value ? "true" : "false";
 	}
-	return "__y_is_truthy(" + transpileExpr(e) + ")";
+	std::string code = transpileExpr(e);
+	if (e->type == ExprType::INDEX && code.rfind("__y_get_index(", 0) == 0 && code.find("[&]") == std::string::npos) // `if xs[i]`: the element is read in place
+		return "__y_index_truthy(" + code.substr(14);
+	return "__y_is_truthy(" + code + ")";
 }
 
 // Source positions of run-time errors. The VM stamps an error with the position of the instruction that raised it; the native helpers

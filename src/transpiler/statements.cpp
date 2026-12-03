@@ -413,6 +413,13 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				if (nv->cppType == "Value") {
 					std::string val = "__y_val(" + (assign->op == TokenType::ASSIGN ? letValue(assign->value, transpileExpr(assign->value)) : transpileExpr(assign->value)) + ")"; // `b = a` copies like `let b = a`
 					if (assign->op == TokenType::PLUS_EQ && nv->si.spec.empty() && !nv->isParam) { // `s += x` appends in place when nothing else holds the string
+						const std::string rhsCode = val.substr(8, val.size() - 9); // val is "__y_val(<code>)"
+						if (assign->value->type == ExprType::VAR && rhsCode.rfind("__y_rd(", 0) == 0 && rhsCode != "__y_rd(" + cpp + ")") // another boxed local, read in place
+							val = rhsCode;
+						else if (assign->value->type == ExprType::INDEX && rhsCode.rfind("__y_get_index(", 0) == 0 && rhsCode.back() == ')' && rhsCode.find("[&]") == std::string::npos) { // an element, read in place
+							output += "    __y_iadd_to_ix(" + cpp + ", " + rhsCode.substr(14) + ";\n";
+							break;
+						}
 						output += "    __y_iadd_to(" + cpp + ", " + val + ");\n";
 						break;
 					}
@@ -1096,8 +1103,10 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 	case StmtType::EXPR: {
 		auto exprStmt = reinterpret_cast<struct ExprStmt *>(s);
 		stmtIncDec = exprStmt->expr->type == ExprType::INC_DEC; // the value of `x++;` is unused
+		stmtCall = exprStmt->expr->type == ExprType::METHOD_CALL;
 		std::string code = transpileExpr(exprStmt->expr);
 		stmtIncDec = false;
+		stmtCall = false;
 		output += "    " + code + ";\n";
 		break;
 	}
