@@ -1,0 +1,54 @@
+#mode=strict
+define class Cfg: {
+   #public:
+      define function __construct__(name: str, port: int | None = None) -> object: {
+         let self.name: str = name
+         let self.port: int | None = port
+         let self.debug: bool | None = None
+         let self.ratio: float | None = 0.25
+         let self.history: list[int] = []
+      }
+      define function port_or(d: int) -> int: {
+         let p: int | None = self.port
+         if p is None: { return d }
+         return p
+      }
+      define function bump() -> bool | None: {
+         let d: bool | None = self.debug
+         if d is None: { self.debug = true return None }
+         self.debug = not d
+         return self.debug
+      }
+   #protected:
+   #private:
+}
+define class CfgError: inherits Error: {
+   #public:
+      define function __construct__(cfg: Cfg, why: str) -> object: {
+         super().__construct__(f"{cfg.name}: {why}")
+         let self.port: int | None = cfg.port
+         let self.attempt: int = 0
+      }
+   #protected:
+   #private:
+}
+define function load(c: Cfg) -> Cfg: {
+   if c.port is None: { throw CfgError(c, "no port") }
+   return c
+}
+define function main() -> None: {
+   let a := Cfg("alpha", 80)
+   let b := Cfg("beta")
+   println(a.port, b.port, a.port_or(1), b.port_or(1), a.debug, a.ratio, a.history)
+   println(a.bump(), a.bump(), a.bump(), a.debug, b.bump())
+   a.port = None
+   b.port = 8080
+   a.ratio = 2
+   println(a.port, b.port, a.ratio, a.port_or(5), b.port_or(5))
+   for c in [a, b] do: {
+      try: { let l := load(c) println("loaded", l.name, l.port) }
+      catch CfgError as e do: { println("failed", e.message, e.port, e.attempt, e.code) }
+   }
+   let ce := CfgError(b, "x")
+   println(ce.port, ce.attempt, ce === CfgError(b, "x"), ce)
+}

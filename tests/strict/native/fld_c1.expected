@@ -1,0 +1,7 @@
+cat/4/1 owl/2/2:tweet ["fur"] ["night", "wise"] tweet 2
+owl/2/2:tweet owl/2/3:hoot false true
+["fur", "z"] ["night", "wise", "z"] ["night", "wise", "copy", "z"]
+[<Animal instance>, <Bird instance>, <Bird instance>]
+["day", "wise", "z"] ["night", "wise", "copy", "z"]
+Program finished successfully in X seconds with code 0
+rc=0

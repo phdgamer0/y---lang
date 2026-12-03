@@ -1,0 +1,42 @@
+#mode=strict
+define class Animal: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         let self.name: str = name
+         let self.legs: int = 4
+         let self.tags: list[str] = []
+      }
+      define function tag(t: str) -> None: { self.tags.append(t) }
+      define function label() -> str: { return f"{self.name}/{self.legs}/{length(self.tags)}" }
+   #protected:
+   #private:
+}
+define class Bird: inherits Animal: {
+   #public:
+      define function __construct__(name: str) -> object: {
+         super().__construct__(name)
+         self.legs = 2
+         let self.song: str = "tweet"
+      }
+      define function label() -> str: { return super().label() + ":" + self.song }
+   #protected:
+   #private:
+}
+define function main() -> None: {
+   let a := Animal("cat")
+   let b := Bird("owl")
+   a.tag("fur")
+   b.tag("night")
+   b.tag("wise")
+   println(a.label(), b.label(), a.tags, b.tags, b.song, b.legs)
+   let c := $b
+   c.tag("copy")
+   c.song = "hoot"
+   println(b.label(), c.label(), b === c, $b === b)
+   let zoo: list[Animal] = [a, b, c]
+   for z in zoo do: { z.tag("z") }
+   println(zoo[0].tags, zoo[1].tags, zoo[2].tags)
+   println(zoo)
+   b.tags[0] = "day"
+   println(b.tags, c.tags)
+}
