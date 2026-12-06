@@ -23,6 +23,6 @@ NoType
 [2, 3, 4]
 NoType
 []
-NoType true
+Reference false
 Program finished successfully in X seconds with code 0
 rc=0

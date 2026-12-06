@@ -10,9 +10,9 @@ NoType
 NoType
 NoType
 [42]
-[NoType]
-[NoType, NoType, NoType]
-NoType
+[42]
+[0, 1, 4]
+1
 NoType
 NoType
 Program finished successfully in X seconds with code 0
