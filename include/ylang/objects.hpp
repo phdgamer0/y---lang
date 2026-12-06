@@ -661,30 +661,54 @@ struct ListRefObject : RefObject {
 	void checkStore(const Value &v, int l, int c) override;
 	void breakCycles() override { auto t_ = std::move(list); }
 };
+// where the references to one local keep its value once the local's scope ends
+struct LocalCell {
+	Value v;
+	bool closed = false;
+};
 // which variable each VM stack slot holds, so a reference to a local can tell it died
 struct StackLife {
 	std::vector<Value> *stack;
 	std::vector<uint64_t> gen; // per slot; 0 = no live reference was taken to the variable there
+	std::vector<std::shared_ptr<LocalCell>> cell; // per slot, shared with the references taken to it
 	uint64_t next = 0;
 	bool any = false; // no reference to a local taken yet: nothing to clear
 	explicit StackLife(std::vector<Value> *s) : stack(s) {}
-	void kill(size_t from) { // the variables in slots >= from are going away
+	void kill(size_t from) { // the variables in slots >= from are going away: a value still referenced moves to its cell
 		if (any)
-			for (size_t i = from; i < gen.size() && i < stack->size(); i++)
+			for (size_t i = from; i < gen.size(); i++) {
 				gen[i] = 0;
+				if (i < cell.size() && cell[i]) {
+					if (cell[i].use_count() > 1 && i < stack->size()) {
+						cell[i]->v = (*stack)[i];
+						cell[i]->closed = true;
+					}
+					cell[i].reset();
+				}
+			}
+	}
+	void drop(size_t i) { // the variable in slot i is deleted: its references die with it
+		if (i < gen.size())
+			gen[i] = 0;
+		if (i < cell.size())
+			cell[i].reset();
 	}
 };
 struct StackRefObject : RefObject { // @local
 	std::weak_ptr<StackLife> life;
+	std::shared_ptr<LocalCell> cell;
 	size_t index;
 	uint64_t gen;
-	StackRefObject(const std::shared_ptr<StackLife> &l, size_t i, uint64_t g) : life(l), index(i), gen(g) {}
+	StackRefObject(const std::shared_ptr<StackLife> &l, const std::shared_ptr<LocalCell> &c, size_t i, uint64_t g) : life(l), cell(c), index(i), gen(g) {}
 	Value *get_ptr() override {
+		if (cell->closed)
+			return &cell->v;
 		auto l = life.lock();
 		if (!l || index >= l->stack->size() || index >= l->gen.size() || l->gen[index] != gen)
 			return deadRefTarget();
 		return &(*l->stack)[index];
 	}
+	void breakCycles() override { cell->v = Value(); }
 };
 struct VectorRefObject : RefObject { // @v[i]
 	std::shared_ptr<HeapObject> vec;

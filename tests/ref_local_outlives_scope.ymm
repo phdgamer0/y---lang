@@ -1,0 +1,52 @@
+~ references to locals keep the value alive after the scope ends (2048 bug, 2026-12-06): fields, defaults, delete
+let const POS:= <1, 2>
+define class D:{
+   #public:
+      define function __construct__(n): { let self.n := n }
+      define function __destruct__(): { println("destruct", self.n) }
+   #private:
+   #protected:
+}
+define class G:{
+   #public:
+      define function __construct__(@const pos: vector(POS)):{
+         let private const self.pos := @pos
+      }
+      define function x(): { return self.pos[0] + self.pos[1] }
+      define function keep2():{
+         let a := [1]
+         let self.r1 := @a
+         let self.r2 := @a
+      }
+      define function bump(): { self.r1.append(2) }
+      define function keep_obj():{
+         let o := D(1)
+         let self.o := @o
+      }
+      define function del_local():{
+         let b := [3]
+         let self.rb := @b
+         delete b
+      }
+   #private:
+   #protected:
+}
+define function main():{
+   let g = G()
+   println("default", g.x())
+   g.keep2()
+   g.bump()
+   println("shared", g.r1, g.r2)
+   println("before keep_obj")
+   g.keep_obj()
+   println("after keep_obj", g.o.n)
+   println("o still alive", g.o.n)
+   g.del_local()
+   println("deleted", g.rb)
+   for i in range(3) do: {
+      let t := [i]
+      let k := @t
+      g.r1 := @k
+   }
+   println("loop", g.r1)
+}

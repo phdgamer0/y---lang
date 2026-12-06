@@ -130,6 +130,9 @@ void VM::markObject(HeapObject *obj) {
 			} else if (auto *vr = dynamic_cast<VarRefObject *>(obj)) {
 				if (vr->env)
 					markEnv(vr->env.get());
+			} else if (auto *sr = dynamic_cast<StackRefObject *>(obj)) {
+				if (sr->cell->closed)
+					markValue(sr->cell->v); // the value of a local whose scope ended, kept by its references
 			}
 			break;
 		}

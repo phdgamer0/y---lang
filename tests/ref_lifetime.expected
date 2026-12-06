@@ -16,12 +16,12 @@ warning[W0001 unused-variable]: 'reuse' is never read
 
 warning: ref_lifetime.Y (2 warnings)
 [alive, 7]
-[NoType, NoType]
-NoType
+[alive, 7]
+alive
 NoType
 [1, 2]
 2
 [42]
-[NoType]
+[42]
 Program finished successfully in X seconds with code 0
 rc=0

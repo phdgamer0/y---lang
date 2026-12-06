@@ -2028,8 +2028,12 @@ void VM::run(Chunk &chunk) {
 									life.gen.resize(idx + 1, 0);
 								if (!life.gen[idx])
 									life.gen[idx] = ++life.next;
+								if (idx >= life.cell.size())
+									life.cell.resize(idx + 1);
+								if (!life.cell[idx])
+									life.cell[idx] = std::make_shared<LocalCell>();
 								life.any = true;
-								Value r = Value::FromExisting(std::make_shared<StackRefObject>(stackLife, idx, life.gen[idx]), ValueType::REFERENCE);
+								Value r = Value::FromExisting(std::make_shared<StackRefObject>(stackLife, life.cell[idx], idx, life.gen[idx]), ValueType::REFERENCE);
 								r.isConst = ptr->isConst;
 								stack.push_back(r);
 							}
@@ -4782,8 +4786,7 @@ void VM::run(Chunk &chunk) {
 						*target = Value::NoType();
 						if (auto *sr = dynamic_cast<StackRefObject *>(refVal.ref.get())) // other references to the deleted local must not revive it
 							if (auto sl = sr->life.lock())
-								if (sr->index < sl->gen.size())
-									sl->gen[sr->index] = 0;
+								sl->drop(sr->index);
 						if (actualVal.type == ValueType::INSTANCE)
 							deleteInstance(actualVal); // __destruct__ now, other references die
 						stack.push_back(Value::None());
@@ -4998,7 +5001,7 @@ void VM::run(Chunk &chunk) {
 #define QKILL_TEMP(idx) \
 	do {                 \
 		StackLife &L_ = *stackLife; \
-		if (L_.any && (idx) < L_.gen.size()) L_.gen[idx] = 0; \
+		if (L_.any && (idx) < L_.gen.size()) L_.kill(idx); \
 	} while (false)
 				OP(OP_Q_GET2) : {
 					{
