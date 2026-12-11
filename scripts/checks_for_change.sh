@@ -11,6 +11,9 @@ cd "$here" || exit 1
 base=origin/feature-transpiler dry=0
 for a in "$@"; do [ "$a" = --dry-run ] && dry=1 || base=$a; done
 ymm=build/release/ymm
+# program sandboxes on the real disk: the default /tmp is a small RAM disk that a full run (12 jobs) can fill
+export YMM_CHECK_RUN="${YMM_CHECK_RUN:-$here/build/check_run}"
+mkdir -p "$YMM_CHECK_RUN"
 changed=$( { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
 [ -n "$changed" ] || { echo "nothing changed since $base"; exit 0; }
 

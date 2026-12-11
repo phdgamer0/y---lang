@@ -1422,3 +1422,25 @@ raw alias; `$dict`/`$set` copies reverse the order.
 Decision D80: one stage fixes the open list and the 4 differences (native memory safety first; nested functions local
 per the owner's ruling; `typeof` of a dead reference is `NoType` in both, my default, owner may overrule), next to
 S18, which does the owner's narrowing design.
+
+## Strict mode stage S18: type tests, narrowing with `as`, class unions, W0044: merged (2026-12-12, `feature-transpiler`)
+
+Branch `strict/s18` (9 commits), log `docs/strict-mode-log-s18.md`; the owner's design of 2026-12-11. Merged with
+`--no-ff`. My run of everything: `tests/run.sh` 244 passed; `tests/transpile/run.sh` 178 + 11; `tests/strict/run.sh`
+178; `tests/strict/native/run.sh` all pass; strict examples `ALL 3870 2226 1493 1016 124 20 484`, 0 failures;
+`strict_native_all.py` no difference; corpus `{'pass': 3749, 'vm_skip': 88, 'module': 30, 'runtime_diff': 4,
+'by_nature': 5}` (the same 4 as before the merge, fixed by `vm/refs-followup`). Two earlier runs of mine failed with
+"checker error" in hundreds of strict tests: `OSError(28, 'No space left on device')` on `/tmp` (a 7.8 GB tmpfs) where
+`scripts/transpile_check.py` puts its program sandboxes; 2.9 GB of them were left by killed runs. Fixed:
+`scripts/checks_for_change.sh` now sets `YMM_CHECK_RUN=build/check_run`; stale sandboxes removed.
+Built: `x is int` (and the other built-in type names) is a type test in both modes through a hidden native
+`__istype` (a user variable called `list` cannot change it; `int` also matches a BigInt); `typeof(v) === "..."`
+narrows; `if/elif/while v is T as n` with `as n`, `as const n`, `as @n`, `as @const n`, `as $n` in both modes (desugared
+to the matching `let` as the first statement of the block); natively `std::get` by value or by reference, one
+`std::holds_alternative` per test (the as-form and plain narrowing run the same instructions); safety errors S0035
+`unsafe-narrowing` and S0036 `narrow-alias`; unions of unrelated classes as `std::variant` of handles; lint W0044
+`never-changed` on by default with `ymm fix` adding `const`. Output changes: `ch07/w03.ymm` (it showed the old `false`);
+46 example programs got the `const` fix because the example check requires empty stderr; 1,461 of 3,743 book
+programs get at least one W0044 warning. Agent's numbers, not rerun by me: fuzz 1,870 programs, 0 differences.
+Found: the old backend could not compile a `const` collection parameter (fixed); `let const z = 0.0; z * -1` prints
+`0.0` (folding loses the sign of zero: the `-0.0` item of the owner's rulings).
