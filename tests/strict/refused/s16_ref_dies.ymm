@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let l : list[int] = [1, 2, 3]  let q : int = @l[2]  l.pop()  println(typeof(q)) }

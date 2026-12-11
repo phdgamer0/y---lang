@@ -2559,7 +2559,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
-		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->viaRef ? "ys::S_LOCKREF" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
+		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->viaRef && (vi->isAlias || a->op == TokenType::ASSIGN) ? "ys::S_LOCKREF" : vi->viaRef ? "ys::S_LOCKED" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
 			if (a->op == TokenType::ASSIGN) {
 				Em e = ex(a->value);

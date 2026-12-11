@@ -1,0 +1,6 @@
+#mode=strict
+define class Mine: inherits Warning: { #public: #protected: #private: }
+define function main() -> None: {
+   throw Mine, "careful"
+   println("after the warning")
+}

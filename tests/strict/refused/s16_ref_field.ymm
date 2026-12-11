@@ -1,0 +1,3 @@
+#mode=strict
+define class P: { #public: define function __construct__() -> object: { let self.x : int = 1 } #private: #protected: }
+define function main() -> None: { let p : P = P()  let r : int = @p.x  r = 4  println(p.x) }
