@@ -699,8 +699,8 @@ struct VectorRefObject : RefObject { // @v[i]
 struct VarRefObject : RefObject {
 	std::shared_ptr<Env> env;
 	std::string name;
-	VarRefObject(std::shared_ptr<Env> e, const std::string &n)
-		 : env(e), name(n) {}
+	unsigned gen = 0; // Var::delGen when the reference was made
+	VarRefObject(std::shared_ptr<Env> e, const std::string &n);
 	Value *get_ptr() override;
 	void breakCycles() override { auto t_ = std::move(env); }
 };
@@ -1020,6 +1020,7 @@ struct Var {
 	Value *alias = nullptr;
 	bool isConst = false;
 	bool isLocked = false;
+	unsigned delGen = 0; // bumped by `delete x`: references made before it (VarRefObject) are dead
 };
 struct LValue {
 	Value *ref = nullptr;
@@ -1106,10 +1107,16 @@ struct Env {
 	}
 };
 
+inline VarRefObject::VarRefObject(std::shared_ptr<Env> e, const std::string &n) : env(e), name(n) {
+	if (env && env->exists(name))
+		gen = env->lookup(name).delGen;
+}
 inline Value *VarRefObject::get_ptr() {
-	if (!env->exists(name))
+	if (!env || !env->exists(name))
 		return deadRefTarget(); // deleted; lookup would hand back a shared dummy
 	auto &var = env->lookup(name);
+	if (var.delGen != gen)
+		return deadRefTarget(); // `delete name` ran since: the name may hold a value again, this reference stays dead
 	if (var.alias)
 		return var.alias;
 	if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe())

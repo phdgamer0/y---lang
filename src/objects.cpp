@@ -1210,7 +1210,8 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 		if (it != vars.end()) {
 			Var &existing = it->second;
 			if (v.type == ValueType::REFERENCE && v.get_ptr_safe()) {
-				existing.alias = v.get_ptr_safe();
+				// a reference object (`@xs[i]`, a field, a dict entry) is kept: it knows when its target dies or moves, a raw pointer would dangle
+				existing.alias = v.ref && v.ref->type == ValueType::REFERENCE ? nullptr : v.get_ptr_safe();
 				existing.value = v;
 				existing.isLocked = locked;
 				existing.isConst = isConstVar;
@@ -1251,7 +1252,7 @@ void Env::set(const string &n, Value v, bool locked, bool isConstVar) {
 		v.isConst = isConstVar;
 		if (locked && v.ref)
 			v.ref->typeLocked = true;
-		Value *target = (v.type == ValueType::REFERENCE && v.get_ptr_safe()) ? v.get_ptr_safe() : nullptr;
+		Value *target = (v.type == ValueType::REFERENCE && v.get_ptr_safe() && !(v.ref && v.ref->type == ValueType::REFERENCE)) ? v.get_ptr_safe() : nullptr;
 		vars[n] = Var{v, target, isConstVar, locked};
 	}
 

@@ -3519,6 +3519,22 @@ void VM::run(Chunk &chunk) {
 							val.isConst = target->isConst; // flags first: the store may run a __destruct__ that frees the slot (an element of a list it empties)
 							val.isLocked = target->isLocked;
 							*target = val;
+						} else if (v.value.type == ValueType::REFERENCE && v.value.ref && v.value.ref->type == ValueType::REFERENCE && val.type != ValueType::REFERENCE) {
+							// a global that holds a reference object (`let r = @xs[0]` at the top level): a plain value is written through it,
+							// as for a local; through a dead reference it is dropped
+							if (v.value.isConst)
+								throw ConstError("Cannot assign to const reference '" + name + "'", line, col);
+							Value *target = v.value.get_ptr_safe();
+							if (!target)
+								throw RuntimeError("Null pointer dereference.", line, col);
+							if (target->isConst)
+								throw ConstError("Cannot assign to const variable '" + name + "' via reference", line, col);
+							if ((target->isLocked || v.value.isLocked) && target->type != ValueType::NOTYPE && target->type != val.type)
+								throw TypeError("Cannot change type of locked variable '" + name + "' via reference", line, col);
+							static_cast<RefObject *>(v.value.ref.get())->checkStore(val, line, col);
+							val.isConst = target->isConst;
+							val.isLocked = target->isLocked;
+							*target = val;
 						} else {
 							if (v.isConst)
 								throw ConstError(
@@ -3564,6 +3580,27 @@ void VM::run(Chunk &chunk) {
 								Var aliasVar;
 								aliasVar.value = Value::FromExisting(std::make_shared<ListRefObject>(std::static_pointer_cast<ListObject>(base.ref), (int)i), ValueType::REFERENCE);
 								globals->vars[newVarName] = aliasVar;
+							} else if (base.type == ValueType::DICT) { // the same references OP_REF_INDEX makes
+								auto dictObj = std::static_pointer_cast<DictObject>(base.ref);
+								if (dictObj->items.find(index) == dictObj->items.end())
+									throw KeyError("Cannot take a reference to a missing dictionary key", line, col);
+								Var aliasVar;
+								aliasVar.value = Value::FromExisting(std::make_shared<DictRefObject>(dictObj, index), ValueType::REFERENCE);
+								aliasVar.value.isConst = base.isConst;
+								globals->vars[newVarName] = aliasVar;
+							} else if (base.type == ValueType::VECTOR) {
+								auto *vec = static_cast<VectorObject *>(base.ref.get());
+								long long i = index.asInt();
+								if (i < 0)
+									i += (long long)vec->elements.size();
+								if (i < 0 || i >= (long long)vec->elements.size())
+									throw IndexError("Vector index out of range", line, col);
+								Var aliasVar;
+								aliasVar.value = Value::FromExisting(std::make_shared<VectorRefObject>(base.ref, (int)i), ValueType::REFERENCE);
+								aliasVar.value.isConst = base.isConst;
+								globals->vars[newVarName] = aliasVar;
+							} else {
+								throw OwnershipError("Cannot take reference of this type (" + typeSpecName(base.type) + " elements cannot be referenced)", line, col);
 							}
 						}
 					}
@@ -4785,6 +4822,9 @@ void VM::run(Chunk &chunk) {
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();
+						if (auto *vr = dynamic_cast<VarRefObject *>(refVal.ref.get())) // a global: the references made before must not see a later value of the name
+							if (vr->env && vr->env->exists(vr->name))
+								vr->env->lookup(vr->name).delGen++;
 						if (auto *sr = dynamic_cast<StackRefObject *>(refVal.ref.get())) // other references to the deleted local must not revive it
 							if (auto sl = sr->life.lock())
 								if (sr->index < sl->gen.size())

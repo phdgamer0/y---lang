@@ -317,7 +317,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (scopeDepth == 0 && let->value &&
 			 let->value->type == ExprType::OWNERSHIP) {
 			auto o = static_cast<OwnershipExpr *>(let->value);
-			if (o->mode == CopyMode::REF) {
+			if (o->mode == CopyMode::REF && (dynamic_cast<IndexExpr *>(o->expr) || dynamic_cast<VarExpr *>(o->expr))) {
 				auto idx = dynamic_cast<IndexExpr *>(o->expr);
 				if (idx) { // DEFINE_REF pops the base and the index, so they go first
 					compile(idx->base);
@@ -973,7 +973,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				Expr *valExpr = m->values[i];
 				if (valExpr && valExpr->type == ExprType::OWNERSHIP &&
 					 static_cast<OwnershipExpr *>(valExpr)->mode ==
-						 CopyMode::REF) {
+						 CopyMode::REF &&
+					 (dynamic_cast<IndexExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr) || dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr))) {
 					auto o = static_cast<OwnershipExpr *>(valExpr);
 					auto idx = dynamic_cast<IndexExpr *>(o->expr);
 					if (idx) { // DEFINE_REF pops the base and the index, so they go first
