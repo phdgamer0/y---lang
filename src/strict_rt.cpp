@@ -445,10 +445,10 @@ void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
-std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
-	if (s.v == 0) raise("ValueError", "range step must not be zero", line, col);
+	if (s.v == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
 	double st = (double)s.v, start = (double)a.v, end = (double)b.v;
 	std::vector<i64> r;
 	if ((st > 0 && start > end) || (st < 0 && start < end)) return r;

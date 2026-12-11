@@ -368,7 +368,7 @@ template <class T, class... E> inline bool tup_has(const T &x, const std::tuple<
 template <class T> inline bool list_has(const T &x, const std::vector<T> &v) { return std::find(v.begin(), v.end(), x) != v.end(); }
 // `range(a, b, step)` bounds as the VM checks them
 void range_check(i64 a, i64 b, i64 s, int line, int col, bool call = false); // call: from range(...), not from a..b
-std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col);
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call = false); // call: from range(...) (its own step message)
 
 
 // ---------------------------------------------------------------------------------------------------- shared cells (docs/strict-mode-log-s4.md)

@@ -482,6 +482,8 @@ seq[T].stddev() -> float
 seq[T].variance() -> float
 seq[T].product() -> T
 seq[T].minmax() -> tuple[T, T]
+seq[T].sorted() -> self
+seq[T].sorted(bool) -> self
 seq[T].join() -> str
 seq[T].join(str) -> str
 seq[T].first() -> T
@@ -535,8 +537,6 @@ list[T].diff() -> list[T]
 list[T].zip(iter[U]) -> list[tuple[T, U]]
 list[list[U]].flatten() -> list[U]
 list[T].flatten() -> list[T]
-list[T].sorted() -> list[T]
-list[T].sorted(bool) -> list[T]
 list[T].sorted_by(function[(T) -> U]) -> list[T]
 list[T].reversed() -> list[T]
 list[T].map(function[(T) -> U]) -> list[U]
@@ -562,6 +562,8 @@ list[T].compact() -> list[T]
 !list[T].append(T) -> self
 !list[T].sort() -> self
 !list[T].sort(bool) -> self
+!list[T].sort(bool, bool) -> self
+!list[T].sort(bool, bool, function[(T, T) -> bool]) -> self
 !list[T].sort_by(function[(T) -> U]) -> self
 !list[T].dedup() -> self
 !list[T].insert_sorted(T) -> self
@@ -655,6 +657,8 @@ str.is_palindrome() -> bool
 str.is_space() -> bool
 str.is_upper() -> bool
 str.chars() -> list[str]
+str.chars(int) -> list[str]
+str.chars(int, int) -> list[str]
 str.split() -> list[str]
 str.split(str) -> list[str]
 str.words() -> list[str]
@@ -759,6 +763,7 @@ num.degrees() -> float
 num.radians() -> float
 num.digit_sum() -> int
 num.digits() -> list[int]
+num.base(int) -> str
 int.divmod(int) -> tuple[int, int]
 num.factorial() -> int
 num.gcd(int) -> int
@@ -788,6 +793,7 @@ num.to_string(int) -> str
 range.min() -> int
 range.max() -> int
 range.step() -> int
+range.reverse() -> range
 
 # ---- module Math (see strict_sigs.cpp for what is not covered)
 @Math.Abs(int) -> int

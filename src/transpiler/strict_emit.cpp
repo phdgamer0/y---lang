@@ -260,6 +260,8 @@ struct VarInfo {
 	bool lockedDecl = false; // `let x: int := v`: typed AND locked: a failed store words its error as for a locked variable (S15 n21)
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
+	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
+	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
 
@@ -301,6 +303,7 @@ public:
 	FnInfo *cur = nullptr;
 	int uniq = 0;
 	bool hasMain = false;
+	std::string mainArg; // the C++ type of the one parameter of main (an empty list is passed)
 	struct ModInfo { std::string path; std::vector<Stmt *> program; int id = 0; std::string body; };
 	std::vector<ModInfo> mods; // strict modules the file imports (docs/strict-mode-log-s9.md), each emitted once as `ymod_<id>()` that runs its top level when first imported
 	std::map<std::string, int> modId;
@@ -1226,7 +1229,14 @@ public:
 			fi.ret = kindOf(f->retSty);
 			fi.retTy = f->retSty;
 			if (f->name == "main") {
-				if (!f->params.empty()) unsup("main with parameters", f->line, f->col);
+				// S16: `main(args: list[...])`: the VM passes the list of the script's own arguments, empty when the program runs without any
+				if (!f->params.empty()) {
+					auto &p0 = f->params[0];
+					K pk = kindOf(p0.sty);
+					if (f->params.size() != 1 || p0.isVariadic || p0.isKwargs || p0.mode == CopyMode::REF || p0.defaultValue || !(pk == K::LI || pk == K::LF || pk == K::LB || pk == K::G) || bigT(p0.sty) || (pk == K::G && bigT(p0.sty->args[0])))
+						unsup("main with parameters", f->line, f->col);
+					mainArg = cppK(pk, p0.sty);
+				}
 				hasMain = true;
 			}
 			fi.leaf = !hasCalls(f);
@@ -1307,7 +1317,7 @@ public:
 			o << " } } _free;\n";
 		}
 		o << top;
-		if (hasMain) o << "    f_main_0();\n";
+		if (hasMain) o << "    f_main_0(" << (mainArg.empty() ? "" : mainArg + "{}") << ");\n";
 		o << "}\nint main(int argc, char* argv[]) { (void)argc; (void)argv; return ys::run_main(" << quote(script + ".ymm") << ", y_top); }\n";
 		cpp = o.str();
 		return true;
@@ -1793,6 +1803,7 @@ public:
 				v.ty = dt;
 				v.k = kindOf(dt);
 			}
+			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -1914,6 +1925,7 @@ public:
 		K k = kindOf(l->sty);
 		if (k == K::X || k == K::N) unsup("variable type " + (l->sty ? l->sty->str() : std::string("?")), l->line, l->col);
 		if (!l->value) unsup("declaration without a value", l->line, l->col);
+		if (l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF) { aliasLet(l, out, global); return; }
 		bool locked = l->spec == nullptr; // `:=`
 		if (locked && k == K::I) {
 			Em e = ex(l->value);
@@ -1935,8 +1947,99 @@ public:
 		finishLet(l->name, k, locked, v, l->line, l->col, out, global, bigT(l->sty) && !locked, l->sty);
 		if (l->isLocked && !locked && !bigT(l->sty)) scopes.back()[l->name].lockedDecl = true;
 	}
+	// `let r = @x` (S16): r is another name of the local variable x (a C++ reference), for a plain variable of the same function that stays alive as long as r
+	// (no `delete`, which strict refuses for names) and is never rebound by `r = @y`. A reference to an element or a field, or to a variable that can die first, is refused.
+	// `let r = @l[i]` of a local list of int / float / bool (S16): r is the element, a C++ reference into the vector. The VM's reference dies when the list shrinks or is
+	// replaced; so every mention of `l` in the function must be one that keeps the vector as it is (an index, println / length, a method that is not in place), and the
+	// function calls no user code (a list that came in by sharing could change under it).
+	void elemAlias(LetStmt *l, OwnershipExpr *o, std::string &out) {
+		auto *ix = static_cast<IndexExpr *>(o->expr);
+		if (ix->base->type != ExprType::VAR || ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE) unsup("reference expression", l->line, l->col);
+		const std::string &ln = static_cast<VarExpr *>(ix->base)->name;
+		VarInfo *lv = ln == "self" ? nullptr : find(ln);
+		if (!lv || lv->global || !lv->aliasOk || lv->boxed || lv->isAlias || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB)) unsup("reference into this list", l->line, l->col);
+		K ek = elemOf(lv->k);
+		if (kindOf(l->sty) != ek || (l->sty && l->sty->k == TK::Union) || constNames.count(ln) || constNames.count(l->name)) unsup("reference of this type", l->line, l->col);
+		bool bad = false;
+		std::set<Expr *> okUse;
+		int decls = 0;
+		for (auto &p : cur->f->params) if (p.name == ln || p.name == l->name) decls++;
+		visitStmts(cur->f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == ln || static_cast<LetStmt *>(st)->name == l->name)) decls++;
+			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == ln || n == l->name) decls++; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == ln || n == l->name) decls++; }
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && (static_cast<VarExpr *>(a->target)->name == ln || (static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP))) bad = true;
+			} else if (st->type == StmtType::MULTI_ASSIGN) {
+				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && (static_cast<VarExpr *>(t)->name == ln || static_cast<VarExpr *>(t)->name == l->name)) bad = true;
+			} else if (st->type == StmtType::DELETE) {
+				Expr *t = static_cast<DeleteStmt *>(st)->target;
+				if (t->type == ExprType::VAR || t->type == ExprType::INDEX) bad = true;
+			}
+		}, [&](Expr *x) {
+			if (x->type == ExprType::INDEX && static_cast<IndexExpr *>(x)->base->type == ExprType::VAR) okUse.insert(static_cast<IndexExpr *>(x)->base);
+			else if (x->type == ExprType::CALL) {
+				auto *c = static_cast<CallExpr *>(x);
+				if (!c->callee && (c->name == "println" || c->name == "print" || c->name == "length")) for (auto *a : c->args) okUse.insert(a);
+			} else if (x->type == ExprType::METHOD_CALL) {
+				auto *m = static_cast<MethodCallExpr *>(x);
+				if (m->res && !m->res->sig.empty() && m->res->sig[0] != '!' && m->res->kind != Resolved::Method) okUse.insert(m->object);
+			}
+			if (x->res && (x->res->kind == Resolved::Method || x->res->kind == Resolved::SuperCall || x->res->kind == Resolved::UserFunction || x->res->kind == Resolved::ImportedFunction || x->res->kind == Resolved::Constructor || x->res->kind == Resolved::Magic || x->res->kind == Resolved::MagicReverse)) bad = true;
+		});
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) {
+			if (x->type == ExprType::VAR && static_cast<VarExpr *>(x)->name == ln && !okUse.count(x)) bad = true;
+			if (x->type == ExprType::LAMBDA) bad = true;
+		});
+		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
+		Em idx = ex(ix->index);
+		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
+		VarInfo &vi = declare(l->name, ek, false, l->line, l->col, nullptr);
+		vi.refElem = true;
+		vi.isAlias = true;
+		vi.aliasOk = false;
+		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
+	}
+	void aliasLet(LetStmt *l, std::string &out, bool global) {
+		auto *o = static_cast<OwnershipExpr *>(l->value);
+		if (global || !cur || !cur->f) unsup("reference expression at the top level", l->line, l->col);
+		if (o->expr->type == ExprType::INDEX) { elemAlias(l, o, out); return; }
+		if (o->expr->type != ExprType::VAR) unsup("reference expression", l->line, l->col);
+		const std::string &xn = static_cast<VarExpr *>(o->expr)->name;
+		VarInfo *xv = xn == "self" ? nullptr : find(xn);
+		if (!xv || xv->global || !xv->aliasOk || xv->boxed || xv->dyn || xv->typedBig || xv->bound != INFINITY) unsup("reference to this variable", l->line, l->col);
+		K k = kindOf(l->sty);
+		if (k != xv->k || cppK(k, l->sty) != cppK(xv->k, xv->ty) || k == K::P || k == K::X || (l->sty && l->sty->k == TK::Union) || (xv->ty && xv->ty->k == TK::Union)) unsup("reference of this type", l->line, l->col);
+		if (constNames.count(xn) || constNames.count(l->name)) unsup("reference to or of a const variable", l->line, l->col);
+		int decls = 0;
+		bool rebound = false;
+		for (auto &p : cur->f->params) if (p.name == xn || p.name == l->name) decls++;
+		visitStmts(cur->f->body, [&](Stmt *st) {
+			if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == xn || static_cast<LetStmt *>(st)->name == l->name)) decls++;
+			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == xn || n == l->name) decls++; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == xn || n == l->name) decls++; }
+			else if (st->type == StmtType::ASSIGN) {
+				auto *a = static_cast<AssignStmt *>(st);
+				if (a->target->type == ExprType::VAR && static_cast<VarExpr *>(a->target)->name == l->name && a->value && a->value->type == ExprType::OWNERSHIP) rebound = true;
+			} else if (st->type == StmtType::MULTI_ASSIGN) {
+				for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) if (t->type == ExprType::VAR && static_cast<VarExpr *>(t)->name == l->name) rebound = true;
+			}
+		}, [](Expr *) {});
+		if (decls > 2 || (xn == l->name && decls > 1)) unsup("a name of a reference declared more than once", l->line, l->col);
+		if (rebound) unsup("reference variable that is assigned a reference again", l->line, l->col);
+		VarInfo copy = *xv;
+		VarInfo &vi = declare(l->name, copy.k, copy.locked, l->line, l->col, copy.ty);
+		std::string cpp = vi.cpp;
+		vi = copy;
+		vi.cpp = cpp;
+		vi.isAlias = true;
+		vi.aliasOk = true;
+		out += ind(1) + cppK(copy.k, copy.ty) + " &" + vi.cpp + " = " + copy.cpp + ";\n";
+	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
 		VarInfo &vi = declare(name, k, locked, line, col, sty);
+		vi.aliasOk = !global;
 		vi.dyn = dyn;
 		vi.typedBig = dyn && bigT(sty);
 		std::string ty = dyn ? "ys::IOwn" : cppK(k, sty);
@@ -2101,6 +2204,16 @@ public:
 				unsup("return of a variable or element that is not a number, bool or object inside try with finally (the VM returns the very object: the finally block's change shows in the result)", s->line, s->col);
 			if (!fins.empty() && (cur->wide || bigT(cur->retTy))) unsup("return of this result type inside try with finally", s->line, s->col);
 			if (cur->ret == K::N) unsup("value returned from a None function", s->line, s->col);
+		if (r->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(r->value)->mode == CopyMode::REF) {
+			// `return @x` of a local variable or a by-value parameter: the VM raises OwnershipError when the return runs
+			Expr *rx = static_cast<OwnershipExpr *>(r->value)->expr;
+			VarInfo *rv = rx->type == ExprType::VAR ? find(static_cast<VarExpr *>(rx)->name) : nullptr;
+			bool refParam = false;
+			if (rv) for (auto &p : cur->f->params) if (p.name == static_cast<VarExpr *>(rx)->name && p.mode == CopyMode::REF) refParam = true;
+			if (!rv || rv->global || rv->isAlias || refParam || !rv->aliasOk || !fins.empty()) unsup("function returning a reference", s->line, s->col);
+			out += I + "ys::raise(\"OwnershipError\", \"Cannot return a reference to a local variable\", " + std::to_string(s->line) + ", " + std::to_string(s->col) + ");\n";
+			return;
+		}
 		Sink sk{"ys::S_RETURN", cur->f->name, s->line, s->col};
 		if (isCellKind(cur->ret)) {
 			// the VM returns the very object: a caller's `let r := f()` would share it with the list it came from
@@ -2313,7 +2426,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 	std::set<std::string> errVars;
 	bool isBuiltinErr(const std::string &n) {
 		static const std::set<std::string> names = {"Error", "RuntimeError", "TypeError", "ValueError", "IndexError", "LookupError", "KeyError", "DivisionByZeroError", "MathError",
-			"AssertionError", "RecursionError", "RangeError", "ArgumentError", "EmptyContainerError", "FormatError", "OverflowError", "CastError", "NameError", "NotImplementedError", "InvalidStateError", "MemoryError", "IOError", "ConstError"};
+			"AssertionError", "RecursionError", "RangeError", "ArgumentError", "EmptyContainerError", "FormatError", "OverflowError", "CastError", "NameError", "NotImplementedError", "InvalidStateError", "MemoryError", "IOError", "ConstError", "OwnershipError"};
 		return names.count(n) > 0 || findErrorType(n) != nullptr;
 	}
 	// a Warning (the type or a descendant, built-in or a user class): the VM shows it and goes on with the next statement unless a `catch` takes it. Not matched: refused (S15, n08)
@@ -4739,6 +4852,16 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em st{"ys::mk(1)", K::I, true};
 			if (r->step) { Em s2 = ex(r->step); if (s2.k != K::I) unsup("range step", c->line, c->col); st = Em{asI(s2), K::I, true}; }
 			return Em{"ys::range_list(" + asI(a) + ", " + asI(b) + ", " + st.c + ", " + (r->endInclusive ? "true" : "false") + ", " + where + ")", K::LI};
+		}
+		if (n == "list" && c->args.size() == 1 && c->args[0]->type == ExprType::CALL && kindOf(c->sty) == K::LI) { // list(range(a, b, s)) (S16)
+			auto *rc = static_cast<CallExpr *>(c->args[0]);
+			if (rc->name == "range" && !rc->callee && rc->res && rc->res->kind == Resolved::Builtin && rc->args.size() >= 1 && rc->args.size() <= 3) {
+				for (auto *x : rc->args) if (x->type == ExprType::BINARY && static_cast<BinExpr *>(x)->op == TokenType::COLON) unsup("named range argument", c->line, c->col);
+				std::vector<Em> as;
+				for (auto *x : rc->args) { as.push_back(ex(x)); if (as.back().k != K::I) unsup("range bound", c->line, c->col); }
+				std::string A = as.size() == 1 ? "ys::mk(0)" : asI(as[0]), B = as.size() == 1 ? asI(as[0]) : asI(as[1]), S = as.size() == 3 ? asI(as[2]) : "ys::mk(1)";
+				return Em{"ys::range_list(" + A + ", " + B + ", " + S + ", false, " + where + ", true)", K::LI};
+			}
 		}
 		if (n == "typeof" && c->args.size() == 1) {
 			Em v = ex(c->args[0]);

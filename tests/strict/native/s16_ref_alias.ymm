@@ -1,0 +1,33 @@
+#mode=strict
+define function main() -> None: {
+   let x : int = 1
+   let r : int = @x
+   r += 10
+   r++
+   let r2 := @r
+   r2 = 5
+   println(x, r, r2)
+   let l : list[int] = [1, 2, 3]
+   let rl : list[int] = @l
+   rl.append(4)
+   l = [9]
+   println(l, rl)
+   let s : str = "abc"
+   let rs : str = @s
+   rs.upper()
+   println(s)
+   let fs : list[float] = [1.5, 2.5]
+   let fe : float = @fs[1]
+   fe = fe * 2
+   let bs : list[bool] = [true, false]
+   let be : bool = @bs[1]
+   be = true
+   let ns : list[int] = [4, 5, 6]
+   let q := @ns[2]
+   q += 100
+   ns[0] = 7
+   println(fs, bs, ns, q, length(ns))
+   try: { let z := @ns[10]  println(z) } catch IndexError as e do: { println("idx", e.message) }
+   for i in 0..3 do: { let w : int = @x  w += i }
+   println(x)
+}

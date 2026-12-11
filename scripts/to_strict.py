@@ -302,6 +302,7 @@ def instrument(t):
         st.tw = (s, e)
         st.scope = ("C" + (st.cls or "?")) if name.startswith("self.") else (str(f.id) if f else "G")
         sites.append(st)
+        st.unpack = "," in name and len(split_top(m, s, e)) == 1  # S16: `let a, b = pair` stays untyped and unlocked (the VM refuses `:=` for one value)
         st.multi = "," in name or bool(re.search(r"\bfor\s*$", m[max(0, mo.start() - 8):mo.start()]))
         if st.multi or (st.lambda_ and f is not None):
             continue
@@ -644,6 +645,8 @@ def convert(ymm, t, src_dir=None, importers=None):
         if st.lambda_:
             continue
         if st.multi:
+            if getattr(st, "unpack", False):
+                continue
             edits.append((st.eq, st.eq + 1, ":="))
             continue
         ty = None
@@ -752,6 +755,8 @@ def convert(ymm, t, src_dir=None, importers=None):
             else:
                 lts = {literal_type(x) for x in f.returns}
                 rs = lts.pop() if len(lts) == 1 and None not in lts else None
+            if rs == "bigint" and "===" in t:
+                rs = None  # S16 F1: the VM does not keep `f(x) === 15` true for a result typed bigint
             if rs:
                 RT[f.id] = rs
         for f in funcs:

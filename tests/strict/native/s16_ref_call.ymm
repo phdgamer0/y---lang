@@ -1,0 +1,14 @@
+#mode=strict
+define function bump(@n: int) -> None: { n += 1 }
+define function main() -> None: {
+   let x : int = 1
+   let r : int = @x
+   bump(@r)
+   bump(@x)
+   r *= 3
+   println(x, r)
+   let l : list[int] = [1, 2, 3]
+   let rl := @l
+   rl[0] = 40
+   println(l)
+}

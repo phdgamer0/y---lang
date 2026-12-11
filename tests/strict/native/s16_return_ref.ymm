@@ -1,0 +1,17 @@
+#mode=strict
+define function mk() -> int: {
+   let local : int = 5
+   return @local
+}
+define function pass(v: int) -> int: { return @v }
+define function maybe(n: int) -> int: {
+   let t : int = n * 2
+   if n > 5: { return @t }
+   return t
+}
+define function main() -> None: {
+   try: { println(mk()) } catch RuntimeError as e do: { println("caught", e.message) }
+   try: { println(pass(3)) } catch OwnershipError as e do: { println("caught2", e.message) }
+   println(maybe(2))
+   println(maybe(9))
+}
