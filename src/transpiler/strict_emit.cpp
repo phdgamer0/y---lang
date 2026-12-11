@@ -2061,6 +2061,11 @@ public:
 		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
 		if (effectful(src) && src->type != ExprType::GET) unsup("`as` binding of a value with effects", l->line, l->col);
 		Em L = ex(src);
+		bool raw = false;
+		if (src->type == ExprType::VAR) { // the variable itself, not the checker's narrowed view of it (a temporary): a reference must bind to the variable
+			VarInfo *rv = find(static_cast<VarExpr *>(src)->name);
+			if (rv && !rv->boxed && !rv->dyn && (rv->k == K::U || rv->k == K::P)) { L = Em{rv->cpp, rv->k, false, rv->k == K::U ? rv->ty : nullptr}; raw = true; }
+		}
 		std::string get;
 		bool lval = true;
 		if (L.k == K::U) {
@@ -2068,7 +2073,7 @@ public:
 			else if (nt->k == TK::Class || nk != K::U) get = "std::get<" + altCpp(nt) + ">(" + L.c + ")";
 			else unsup("`as` binding of this union", l->line, l->col);
 		} else if (L.k == K::P) {
-			if (nk == K::U || kindOf(st) != K::P) unsup("`as` binding of this optional", l->line, l->col);
+			if (nk == K::U || (!raw && kindOf(st) != K::P)) unsup("`as` binding of this optional", l->line, l->col);
 			get = "(*" + L.c + ")";
 		} else if (L.k == K::NM) {
 			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
