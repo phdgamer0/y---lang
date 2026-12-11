@@ -56,6 +56,15 @@ warning[W0015 empty-catch]: errors caught here are silently ignored
    |                        ^^^^^
    = help: handle the error, or at least print it: catch ZeroDivisionError as e do: { println(e) }
 
+warning[W0044 never-changed]: 'print2' is never changed
+  --> lints.Y:15:8
+   |
+15 |    let print2 = 1
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const print2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const print2`
+15 ~    let const print2 = 1
+
 warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
   --> lints.Y:17:8
    |
@@ -63,7 +72,16 @@ warning[W0003 shadowed-builtin]: 'length' hides the built-in of the same name
    |        ^^^^^^
    = help: rename it; while it exists, calls to the built-in 'length' reach this variable instead
 
-warning: lints.Y (9 warnings)
+warning[W0044 never-changed]: 'length' is never changed
+  --> lints.Y:17:8
+   |
+17 |    let length = 3
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const length = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const length`
+17 ~    let const length = 3
+
+warning: lints.Y (11 warnings)
 same
 always
 rt

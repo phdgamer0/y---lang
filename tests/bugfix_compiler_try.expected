@@ -1,3 +1,30 @@
+warning[W0044 never-changed]: 'local' is never changed
+  --> bugfix_compiler_try.Y:43:8
+   |
+43 |    let local = 40
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const local = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const local`
+43 ~    let const local = 40
+
+warning[W0044 never-changed]: 'inner' is never changed
+  --> bugfix_compiler_try.Y:45:11
+   |
+45 |       let inner = 2
+   |           ^^^^^ only read
+   = help: a variable that is only read can be `let const inner = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const inner`
+45 ~       let const inner = 2
+
+warning[W0044 never-changed]: 'flag' is never changed
+  --> bugfix_compiler_try.Y:51:27
+   |
+51 | define function else_runs(flag): {
+   |                           ^^^^ only read
+   = help: write `const flag` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const flag`
+51 ~ define function else_runs(const flag): {
+
 warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
   --> bugfix_compiler_try.Y:78:7
    |
@@ -12,7 +39,97 @@ warning[W0034 return-in-finally]: a return inside finally discards any error on 
    |       ^^^^^^
    = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
 
-warning: bugfix_compiler_try.Y (2 warnings)
+warning[W0044 never-changed]: 'v' is never changed
+   --> bugfix_compiler_try.Y:107:8
+    |
+107 |    for v in [1, 2, 3] do: {
+    |        ^ only read
+    = help: write `for const v in ...`
+    = suggestion: make it const: `for const`
+107 ~    for const v in [1, 2, 3] do: {
+
+warning[W0044 never-changed]: 'tmp' is never changed
+   --> bugfix_compiler_try.Y:109:14
+    |
+109 |          let tmp = v * 10
+    |              ^^^ only read
+    = help: a variable that is only read can be `let const tmp = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const tmp`
+109 ~          let const tmp = v * 10
+
+warning[W0044 never-changed]: 'after' is never changed
+   --> bugfix_compiler_try.Y:118:8
+    |
+118 |    let after = "after"
+    |        ^^^^^ only read
+    = help: a variable that is only read can be `let const after = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const after`
+118 ~    let const after = "after"
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> bugfix_compiler_try.Y:134:8
+    |
+134 |    for v in [1, 2] do: {
+    |        ^ only read
+    = help: write `for const v in ...`
+    = suggestion: make it const: `for const`
+134 ~    for const v in [1, 2] do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> bugfix_compiler_try.Y:147:8
+    |
+147 |    for i in [1, 2] do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+147 ~    for const i in [1, 2] do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+   --> bugfix_compiler_try.Y:148:11
+    |
+148 |       for j in [1, 2, 3] do: {
+    |           ^ only read
+    = help: write `for const j in ...`
+    = suggestion: make it const: `for const`
+148 ~       for const j in [1, 2, 3] do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> bugfix_compiler_try.Y:159:8
+    |
+159 |    for i in range(3) do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+159 ~    for const i in range(3) do: {
+
+warning[W0044 never-changed]: 'i' is never changed
+   --> bugfix_compiler_try.Y:177:8
+    |
+177 |    for i in range(3) do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+177 ~    for const i in range(3) do: {
+
+warning[W0044 never-changed]: 'v' is never changed
+   --> bugfix_compiler_try.Y:188:8
+    |
+188 |    for v in [1, 2] do: {
+    |        ^ only read
+    = help: write `for const v in ...`
+    = suggestion: make it const: `for const`
+188 ~    for const v in [1, 2] do: {
+
+warning[W0044 never-changed]: 'name' is never changed
+   --> bugfix_compiler_try.Y:202:21
+    |
+202 | define function run(name): {
+    |                     ^^^^ only read
+    = help: write `const name` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const name`
+202 ~ define function run(const name): {
+
+warning: bugfix_compiler_try.Y (15 warnings)
 no_catch: finally
 no_catch escaped: boom
 no_match: finally

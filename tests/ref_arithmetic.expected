@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'b' is never changed
+ --> ref_arithmetic.Y:3:8
+  |
+3 |    let b = @a + 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~    let const b = @a + 1
+
+warning: ref_arithmetic.Y (1 warning)
 2
 -1
 Program finished successfully in X seconds with code 0

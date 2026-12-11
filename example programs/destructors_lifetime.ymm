@@ -18,7 +18,7 @@ define class Resource: {
 }
 
 define function scoped(): {
-   let temp = Resource("temp")
+   let const temp = Resource("temp")
    println("working with", temp.name)
 }   ~ temp is released when the function returns
 
@@ -40,6 +40,6 @@ define function main(): {
    delete r
    println("-- after delete r")
 
-   let held = Resource("held until the end")
+   let const held = Resource("held until the end")
    println("-- end of main", held.name, also.name)
 }

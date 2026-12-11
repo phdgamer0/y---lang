@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'y' is never changed
+  --> bugfix_runtime_destructors.Y:72:8
+   |
+72 |    let y = x
+   |        ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+72 ~    let const y = x
+
+warning: bugfix_runtime_destructors.Y (1 warning)
 in scope
 destruct scope-local
 after scope

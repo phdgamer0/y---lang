@@ -31,7 +31,7 @@ define class Warm: inherits Color: {
    #private:
 }
 
-define function paint(c): {
+define function paint(const c): {
    switch c: {
       case Color.RED then do: { return "red paint" }
       case Color.GREEN do: { return "green paint" }

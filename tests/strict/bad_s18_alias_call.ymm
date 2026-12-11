@@ -1,0 +1,9 @@
+#mode=strict
+define function set_text(@s: int | str) -> None: { s = "text" }
+define function main() -> None: {
+   let v: int | str = 5
+   if v is int as @n: {
+      set_text(@v)
+      println(n)
+   }
+}

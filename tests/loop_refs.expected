@@ -12,7 +12,16 @@ warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
    |              ^
    = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
 
-warning: loop_refs.Y (2 warnings)
+warning[W0044 never-changed]: 'g' is never changed
+  --> loop_refs.Y:23:9
+   |
+23 |    for @g in grow do: { if g < 4: { grow.append(g + 1) } }
+   |         ^ only read
+   = help: write `for @const g in ...`
+   = suggestion: make it const: `@const `
+23 ~    for @const g in grow do: { if g < 4: { grow.append(g + 1) } }
+
+warning: loop_refs.Y (3 warnings)
 [1, 2, 3]
 [10, 20, 30]
 const ref blocked 10

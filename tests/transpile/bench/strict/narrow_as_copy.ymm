@@ -1,0 +1,20 @@
+#mode=strict
+~ `if v is int as n` / `elif v is str as s` on a union in a hot loop: n is the value, s a const reference when it is never written
+define function score(v: int | str) -> int: {
+   if v is int as n: { return n % 7 }
+   elif v is str as s: { return length(s) }
+   return 0
+}
+define function main() -> None: {
+   let a: int | str = 1
+   let b: int | str = "hello"
+   let acc := 0
+   for i in 0..4000000 do: {
+      acc += score(a) + score(b)
+      if i % 1000 === 0: {
+         a = i
+         b = "k" + string(i % 5)
+      }
+   }
+   println(acc)
+}

@@ -41,6 +41,8 @@ const std::vector<LintInfo> &strictTable() {
 		{"bad-subscript", "an index, slice, unpack or loop over a type that does not allow it"},
 		{"not-callable", "a call of a value that is not a function"},
 		{"duplicate-overload", "two definitions with the same name and the same parameter types"},
+		{"unsafe-narrowing", "a type test narrows a name that something else can change (a global, a reference parameter, a name with `@x` taken)"},
+		{"narrow-alias", "an `as @n` reference into a union that something could change to another alternative"},
 	};
 	return table;
 }
@@ -301,7 +303,7 @@ struct Checker {
 	void checkLet(LetStmt *l, Ctx &c, bool inForInit) {
 		if (inForInit)
 			return; // loop variables have no place for a type
-		bool typed = l->spec != nullptr || (l->isLocked && l->value);
+		bool typed = l->spec != nullptr || (l->isLocked && l->value) || l->asNarrow; // `as n`: the type comes from the test
 		bool field = isSelfField(l->name);
 		if (!typed && !(c.enumClass && c.classBody)) {
 			bool classLevel = c.classBody;

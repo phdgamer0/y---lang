@@ -5,6 +5,42 @@ warning[W0024 unused-parameter]: parameter 'a' is never read
   |                        ^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix_calls_args.Y:6:20
+  |
+6 | define function kw(a, b = 2, **extra): { println(a, b, extra) }
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+6 ~ define function kw(const a, b = 2, **extra): { println(a, b, extra) }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bugfix_calls_args.Y:6:23
+  |
+6 | define function kw(a, b = 2, **extra): { println(a, b, extra) }
+  |                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+6 ~ define function kw(a, const b = 2, **extra): { println(a, b, extra) }
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix_calls_args.Y:7:21
+  |
+7 | define function two(a, b): { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+7 ~ define function two(const a, b): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bugfix_calls_args.Y:7:24
+  |
+7 | define function two(a, b): { return a + b }
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+7 ~ define function two(a, const b): { return a + b }
+
 warning[W0024 unused-parameter]: parameter 'x' is never read
  --> bugfix_calls_args.Y:8:20
   |
@@ -54,6 +90,15 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
    |                        ^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
+warning[W0044 never-changed]: 'args' is never changed
+  --> bugfix_calls_args.Y:13:22
+   |
+13 | define function main(args): {
+   |                      ^^^^ only read
+   = help: write `const args` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const args`
+13 ~ define function main(const args): {
+
 warning[W0036 argument-count]: 'two' is called with 1 argument, but it takes 2
   --> bugfix_calls_args.Y:28:10
    |
@@ -82,7 +127,25 @@ warning[W0036 argument-count]: 'two' is called with 3 arguments, but it takes 2
    |          ^^^
    = help: the definition is on line 7; this call raises an argument error when it runs
 
-warning: bugfix_calls_args.Y (12 warnings)
+warning[W0044 never-changed]: 'f' is never changed
+  --> bugfix_calls_args.Y:35:7
+   |
+35 |   let f = two
+   |       ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+35 ~   let const f = two
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> bugfix_calls_args.Y:36:7
+   |
+36 |   let g = two
+   |       ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+36 ~   let const g = two
+
+warning: bugfix_calls_args.Y (19 warnings)
 []
 100
 [1, 9]

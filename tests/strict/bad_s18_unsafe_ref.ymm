@@ -1,0 +1,9 @@
+#mode=strict
+define function clear(@n: int | None) -> None: { n = None }
+define function main() -> None: {
+   let x: int | None = 5
+   if x is not None: {
+      clear(@x)
+      println(x + 1)
+   }
+}

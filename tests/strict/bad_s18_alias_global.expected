@@ -1,0 +1,9 @@
+error[S0036 narrow-alias]: `as @n` cannot reference 'g': it is a global, any function can change it
+ --> bad_s18_alias_global.Y:4:7
+  |
+4 |    if g is int as @n: {
+  |       ^ not a local
+  = help: copy it instead: `as n`
+
+error: could not compile bad_s18_alias_global.Y (1 error)
+rc=1

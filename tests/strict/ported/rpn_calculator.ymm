@@ -2,7 +2,7 @@
 ~ Strict port of example programs/rpn_calculator.ymm: same output.
 ~ The value stack holds `int | float` (no generics, and 10 / 4 mixes with 1 + 2 * 3).
 
-define function precedence(op: str) -> int: {
+define function precedence(const op: str) -> int: {
    switch op: {
       case "+" then do: { return 1 }
       case "-" then do: { return 1 }
@@ -54,7 +54,7 @@ define function to_rpn(tokens: list[str]) -> list[str]: {
    return out
 }
 
-define function apply_op(op: str, a: int | float, b: int | float) -> int | float: {
+define function apply_op(const op: str, const a: int | float, const b: int | float) -> int | float: {
    switch op: {
       case "+" then do: { return a + b }
       case "-" then do: { return a - b }

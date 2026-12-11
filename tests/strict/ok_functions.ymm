@@ -1,40 +1,40 @@
 #mode=strict
 ~ functions: defaults, named arguments, *rest, **opts, omit, overloads, function values, narrowing, recursion
-define function greet(name: str, greeting: str = "hello", punct: str = "!") -> str: {
+define function greet(const name: str, const greeting: str = "hello", const punct: str = "!") -> str: {
    return f"{greeting}, {name}{punct}"
 }
 
 define function total(*nums: int) -> int: {
    let t := 0
-   for n in nums do: { t += n }
+   for const n in nums do: { t += n }
    return t
 }
 
-define function tag(label: str, **attrs: str) -> str: {
+define function tag(const label: str, **attrs: str) -> str: {
    let parts: list[str] = []
    for k, v in attrs do: { parts.append(f"{k}={v}") }
    return label + ":" + parts.sorted().join(",")
 }
 
-define function describe(x: int) -> str: { return "int " + string(x) }
-define function describe(x: str) -> str: { return "str " + x }
-define function describe(x: float) -> str: { return "float " + string(x) }
-define function describe(x: list[int]) -> str: { return "list of " + string(length(x)) }
+define function describe(const x: int) -> str: { return "int " + string(x) }
+define function describe(const x: str) -> str: { return "str " + x }
+define function describe(const x: float) -> str: { return "float " + string(x) }
+define function describe(const x: list[int]) -> str: { return "list of " + string(length(x)) }
 
-define function apply(f: function[(int) -> int], x: int) -> int: { return f(x) }
+define function apply(const f: function[(int) -> int], x: int) -> int: { return f(x) }
 define function compose(_f: function[(int) -> int], _g: function[(int) -> int]) -> function[(int) -> int]: {
    return define lambda function(x: int) -> int: { return x }
 }
-define function twice(x: int) -> int: { return x * 2 }
+define function twice(const x: int) -> int: { return x * 2 }
 
 define function fib(n: int) -> int: {
    if n < 2: { return n }
    return fib(n - 1) + fib(n - 2)
 }
 
-define cached function slow_sq(n: int) -> int: { return n * n }
+define cached function slow_sq(const n: int) -> int: { return n * n }
 
-define function first_word(s: str) -> str | None: {
+define function first_word(const s: str) -> str | None: {
    let ws := s.words()
    if length(ws) === 0: { return None }
    return ws[0]
@@ -60,7 +60,7 @@ define function main() -> None: {
    println(describe(1), describe("a"), describe(2.5), describe([1, 2]))
    println(apply(twice, 4), apply(define lambda function(n: int) -> int: { return n + 1 }, 4), fib(15), slow_sq(9), slow_sq(9))
    let f: function[(int) -> int] = twice
-   let g := compose(f, twice)
+   let const g := compose(f, twice)
    println(f(5), g(5))
    println(first_word("hello world"), first_word(""), shout(first_word("a b")), shout(None), clamp_to(5, 3), clamp_to(None, 3), clamp_to(2, 3))
    let n := 0

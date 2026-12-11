@@ -37,8 +37,8 @@ define class Rect: inherits Shape: {
       define function area() -> float: { return self.w * self.h }
       define function bigger(o: Rect) -> bool: { return self.area() > o.area() }
       define function __less__(o: Rect) -> bool: { return self.area() < o.area() }
-      define function __plus__(o: Rect) -> Rect: { return Rect(self.w + o.w, self.h + o.h) }
-      define function __at__(i: int) -> float: { return self.w if i === 0 else self.h }
+      define function __plus__(const o: Rect) -> Rect: { return Rect(self.w + o.w, self.h + o.h) }
+      define function __at__(const i: int) -> float: { return self.w if i === 0 else self.h }
       define function __display__() -> str: { return f"Rect({self.w}x{self.h})" }
    #protected:
    #private:
@@ -83,19 +83,19 @@ define function main() -> None: {
    for s in shapes do: { println(s.describe(), area_of(s)) }
    println(r.bigger(r2), r < r2, r + r2, r[0], r[1], Shape.count, Shape.SIDES, r is Rect, r is Shape)
    println(Color.RED, Color.BLUE, Color.names(), Color.values(), Color.name(10), Color.has(3), Color.count())
-   let c: int = Color.GREEN
+   let const c: int = Color.GREEN
    println(c + 1)
 
    let head: Node | None = None
    let n1 := Node(1)
    head = n1
-   let walk: Node | None = head
+   let const walk: Node | None = head
    if walk is not None: { println(walk.value) }
-   let first: Node | None = head
+   let const first: Node | None = head
    if first is None: { println("empty") } else: { println(first.value + 1) }
 
    try: { println(risky(5)) println(risky(-1)) } catch AppError as e do: { println("caught", e.message, e.code) }
    try: { risky(-2) } catch ValueError, AppError as e do: { println(e.message) }
-   let res := Resource(1)
+   let const res := Resource(1)
    println("end", res.id)
 }

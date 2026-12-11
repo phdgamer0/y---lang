@@ -1,86 +1,86 @@
 #mode=strict
 ~ operator typing: every row of the table in docs/strict-mode-log-s2.md, checked against typeof at run time
-define function show(label: str, v: int) -> None: { println(label, v) }
+define function show(const label: str, const v: int) -> None: { println(label, v) }
 
 define class Vec: {
    #public:
       let self.x: int = 0
       let self.y: int = 0
       define function __construct__(x: int, y: int) -> object: { self.x = x  self.y = y }
-      define function __plus__(o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
-      define function __times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
-      define function __r_times__(k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __plus__(const o: Vec) -> Vec: { return Vec(self.x + o.x, self.y + o.y) }
+      define function __times__(const k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
+      define function __r_times__(const k: int) -> Vec: { return Vec(self.x * k, self.y * k) }
       define function __negative__() -> Vec: { return Vec(-self.x, -self.y) }
-      define function __less__(o: Vec) -> bool: { return self.x < o.x }
+      define function __less__(const o: Vec) -> bool: { return self.x < o.x }
       define function __display__() -> str: { return f"Vec({self.x}, {self.y})" }
    #protected:
    #private:
 }
 
 define function main() -> None: {
-   let a: int = 7
-   let b: int = 2
-   let f: float = 2.5
-   let s: str = "ab"
-   let big: bigint = 10
-   let flag: bool = true
-   let xs: list[int] = [1, 2]
-   let t: tuple[int, str] = (1, "a")
-   let st: set[int] = {1, 2}
+   let const a: int = 7
+   let const b: int = 2
+   let const f: float = 2.5
+   let const s: str = "ab"
+   let const big: bigint = 10
+   let const flag: bool = true
+   let const xs: list[int] = [1, 2]
+   let const t: tuple[int, str] = (1, "a")
+   let const st: set[int] = {1, 2}
 
-   let i1 := a + b
-   let i2 := a - b * 2
-   let i3 := a // b
-   let i4 := a % b
-   let i5 := a ** 2
-   let i6 := a << 2
-   let i7 := a >> 1
-   let i8 := a && b
-   let f1 := a / b
-   let f2 := a + f
-   let f3 := f * 2
-   let f4 := f % 2
-   let f5 := f ** 2
-   let f6 := a ** -1
-   let i9 := f // b
-   let g1 := big + a
-   let g2 := a * big
-   let g3 := big // b
-   let g4 := big / a
-   let g5 := big + f
-   let s1 := s + "c"
-   let s2 := s + 1
-   let s3 := 1 + s
-   let s4 := s * 3
-   let s5 := s + xs
-   let l1 := xs + [3]
-   let l2 := xs * 2
-   let t1 := t + (2.5,)
-   let st1 := st - {1}
-   let b1 := a < b
-   let b2 := s < "b"
-   let b3 := flag < true
-   let b4 := a === b
-   let b5 := a == f
-   let b6 := a is in xs
-   let b7 := "a" is in s
-   let b8 := !a
-   let b9 := xs < [1, 2, 3]
-   let b10 := t < (2, "b")
-   let n1 := -a
-   let n2 := -f
-   let n3 := -flag
-   let n4 := !!a
-   let n5 := flag + flag
-   let c1: int | float = a and f
-   let c2: int | bool = flag or a
-   let c3 := a xor b
-   let u1 := a & b
-   let v1 := Vec(1, 2) + Vec(3, 4)
-   let v2 := Vec(1, 2) * 3
-   let v3 := 3 * Vec(1, 2)
-   let v4 := -Vec(1, 2)
-   let v5 := Vec(1, 2) < Vec(2, 0)
+   let const i1 := a + b
+   let const i2 := a - b * 2
+   let const i3 := a // b
+   let const i4 := a % b
+   let const i5 := a ** 2
+   let const i6 := a << 2
+   let const i7 := a >> 1
+   let const i8 := a && b
+   let const f1 := a / b
+   let const f2 := a + f
+   let const f3 := f * 2
+   let const f4 := f % 2
+   let const f5 := f ** 2
+   let const f6 := a ** -1
+   let const i9 := f // b
+   let const g1 := big + a
+   let const g2 := a * big
+   let const g3 := big // b
+   let const g4 := big / a
+   let const g5 := big + f
+   let const s1 := s + "c"
+   let const s2 := s + 1
+   let const s3 := 1 + s
+   let const s4 := s * 3
+   let const s5 := s + xs
+   let const l1 := xs + [3]
+   let const l2 := xs * 2
+   let const t1 := t + (2.5,)
+   let const st1 := st - {1}
+   let const b1 := a < b
+   let const b2 := s < "b"
+   let const b3 := flag < true
+   let const b4 := a === b
+   let const b5 := a == f
+   let const b6 := a is in xs
+   let const b7 := "a" is in s
+   let const b8 := !a
+   let const b9 := xs < [1, 2, 3]
+   let const b10 := t < (2, "b")
+   let const n1 := -a
+   let const n2 := -f
+   let const n3 := -flag
+   let const n4 := !!a
+   let const n5 := flag + flag
+   let const c1: int | float = a and f
+   let const c2: int | bool = flag or a
+   let const c3 := a xor b
+   let const u1 := a & b
+   let const v1 := Vec(1, 2) + Vec(3, 4)
+   let const v2 := Vec(1, 2) * 3
+   let const v3 := 3 * Vec(1, 2)
+   let const v4 := -Vec(1, 2)
+   let const v5 := Vec(1, 2) < Vec(2, 0)
    println(typeof(i1), typeof(i2), typeof(i3), typeof(i4), typeof(i5), typeof(i6), typeof(i7), typeof(i8))
    println(typeof(f1), typeof(f2), typeof(f3), typeof(f4), typeof(f5), typeof(f6), typeof(i9))
    println(typeof(g1), typeof(g2), typeof(g3), typeof(g4), typeof(g5))

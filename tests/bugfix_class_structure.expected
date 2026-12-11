@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'n' is never changed
+   --> bugfix_class_structure.Y:119:8
+    |
+119 |    let n = NoCtor()
+    |        ^ only read
+    = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const n`
+119 ~    let const n = NoCtor()
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> bugfix_class_structure.Y:121:8
+    |
+121 |    let k = Kid(3)
+    |        ^ only read
+    = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const k`
+121 ~    let const k = Kid(3)
+
+warning[W0044 never-changed]: 'k2' is never changed
+   --> bugfix_class_structure.Y:123:8
+    |
+123 |    let k2 = Kid(4)
+    |        ^^ only read
+    = help: a variable that is only read can be `let const k2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const k2`
+123 ~    let const k2 = Kid(4)
+
+warning[W0044 never-changed]: 'g' is never changed
+   --> bugfix_class_structure.Y:139:8
+    |
+139 |    let g = T(5).get
+    |        ^ only read
+    = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const g`
+139 ~    let const g = T(5).get
+
+warning: bugfix_class_structure.Y (4 warnings)
 int string float list
 int float object
 'Plain' has no __construct__, so it takes no arguments (got 1)

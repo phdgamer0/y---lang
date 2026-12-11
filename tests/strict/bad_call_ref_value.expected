@@ -5,6 +5,15 @@ error[S0019 bad-call]: cannot call 'bump': 'n' is a reference parameter (@n): pa
   |    ^^^^
   = help: the definition is bump(n: int) -> None
 
+warning[W0044 never-changed]: 'fn' is never changed
+ --> bad_call_ref_value.Y:5:8
+  |
+5 |    let fn: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+  |        ^^ only read
+  = help: a variable that is only read can be `let const fn = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const fn`
+5 ~    let const fn: function[(int) -> int] = define lambda function(a: int) -> int: { return a }
+
 error[S0019 bad-call]: cannot call 'fn': it has the type function[(int) -> int], which takes 1 argument, got 2
  --> bad_call_ref_value.Y:6:12
   |
@@ -18,11 +27,20 @@ error[S0017 type-mismatch]: cannot pass this to 'fn': found str, expected int
   |               ^^^ str
   = help: the only implicit conversion is int to float (and int to bigint)
 
+warning[W0044 never-changed]: 'k' is never changed
+ --> bad_call_ref_value.Y:8:8
+  |
+8 |    let k := 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const k`
+8 ~    let const k := 5
+
 error[S0033 not-callable]: 'k' is a int, not a function
  --> bad_call_ref_value.Y:9:4
   |
 9 |    k(1)
   |    ^ int
 
-error: could not compile bad_call_ref_value.Y (4 errors)
+error: could not compile bad_call_ref_value.Y (4 errors, 2 warnings)
 rc=1

@@ -21,7 +21,7 @@ define function main(): {
    println(f"{1234567:,} {255:x} {255:X} {5:b} {0.075:.1%}")
 
    ~ The width itself may come from a variable.
-   let w = 10
+   let const w = 10
    println(f"[{name:{w}}] [{pi:{w}.{2}f}]")
 
    ~ Braces are doubled to print them; quotes of the other kind work inside.
@@ -39,4 +39,4 @@ define function main(): {
    try: { println(f"{name:.2f}") } catch Error as e do: { println("error:", e.message) }
 }
 
-define function len_of(s): { return length(s) }
+define function len_of(const s): { return length(s) }

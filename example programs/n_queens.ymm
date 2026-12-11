@@ -7,9 +7,9 @@
 `
 
 ~ Can a queen go in (row, col) given the queens already placed in rows 0..row-1?
-define function is_safe(queens, row, col): {
-   for r in 0..row do: {
-      let c = queens[r]
+define function is_safe(queens, const row, const col): {
+   for const r in 0..row do: {
+      let const c = queens[r]
       if c === col or abs(c - col) === row - r: { return false }
    }
    return true
@@ -34,10 +34,10 @@ define function solve(n, @queens, @first): {
    return count
 }
 
-define function draw(n, queens): {
-   for r in 0..n do: {
+define function draw(const n, const queens): {
+   for const r in 0..n do: {
       let line = ""
-      for c in 0..n do: { line += "Q " if queens[r] === c else ". " }
+      for const c in 0..n do: { line += "Q " if queens[r] === c else ". " }
       println(line)
    }
 }
@@ -46,7 +46,7 @@ define function main(): {
    for n in 1...8 do: {
       let first = []
       let placed = []
-      let total = solve(n, @placed, @first)
+      let const total = solve(n, @placed, @first)
       println(f"{n} queens: {total} solutions")
       if n === 6: { draw(n, first) }
    }

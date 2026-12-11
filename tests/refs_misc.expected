@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'y' is never changed
+  --> refs_misc.Y:12:25
+   |
+12 |   define function d(@x, y = 5): { x = x + y }
+   |                         ^ only read
+   = help: write `const y` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const y`
+12 ~   define function d(@x, const y = 5): { x = x + y }
+
 warning[W0001 unused-variable]: 'c' is never read
   --> refs_misc.Y:22:9
    |
@@ -21,7 +30,16 @@ warning[W0002 undefined-name]: 'c' is not defined
    |                                           ^ not found in this scope
    = help: define it with `let c = ...` before this line
 
-warning: refs_misc.Y (3 warnings)
+warning[W0044 never-changed]: 'g' is never changed
+  --> refs_misc.Y:26:7
+   |
+26 |   let g = mk()
+   |       ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+26 ~   let const g = mk()
+
+warning: refs_misc.Y (5 warnings)
 2
 [3, 2]
 7

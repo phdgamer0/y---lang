@@ -646,24 +646,22 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 		narrowFor(b->right, neg, pos);
 		return;
 	}
-	if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && b->left && b->left->type == ExprType::VAR) {
-		const std::string &n = static_cast<VarExpr *>(b->left)->name;
+	TestInfo ti;
+	if (parseTest(c, ti)) { // S18: `x is int`, `typeof(x) === "integer"`, `x !== None`, `x is Circle`
+		if (!ti.src || ti.src->type != ExprType::VAR)
+			return;
+		const std::string &n = static_cast<VarExpr *>(ti.src)->name;
 		VarInfo *vi = lookup(n);
 		if (!vi)
 			return;
 		TypeP cur = varType(n, vi);
-		bool negated = b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_NEQ;
-		auto &yes = negated ? neg : pos;
-		auto &no = negated ? pos : neg;
-		if (isNone(b->right) && cur->hasNone()) {
-			yes[n] = tNone();
-			no[n] = tWithoutNone(cur);
-		} else if (b->right && b->right->type == ExprType::VAR && cur->k == TK::Union) {
-			// `x is Circle`: narrows a union of classes
-			const std::string &cn = static_cast<VarExpr *>(b->right)->name;
-			if (findClass(cn))
-				yes[n] = tClass(cn);
-		}
+		TypeP y = narrowedBy(cur, ti, true), no = narrowedBy(cur, ti, false);
+		if (y != cur || no != cur)
+			narrowAt[n] = {b->line, b->col};
+		if (y != cur)
+			pos[n] = y;
+		if (no != cur)
+			neg[n] = no;
 		return;
 	}
 	if (b->op == TokenType::AND && b->left && b->right) {
@@ -681,8 +679,13 @@ void StrictTc::narrowFor(Expr *c, std::map<std::string, TypeP> &pos, std::map<st
 	}
 }
 void StrictTc::applyNarrow(const std::map<std::string, TypeP> &m) {
-	for (auto &kv : m)
+	for (auto &kv : m) {
 		setNarrow(kv.first, kv.second);
+		VarInfo *vi = lookup(kv.first);
+		auto at = narrowAt.find(kv.first);
+		if (vi && at != narrowAt.end() && !fn.name.empty())
+			pendingNarrow.push_back({kv.first, at->second.first, at->second.second, vi->kind == VarInfo::Global, vi->isRefParam});
+	}
 }
 
 // ------------------------------------------------------------------ flow helpers
@@ -865,6 +868,8 @@ void StrictTc::checkLet(LetStmt *l) {
 		t = declared;
 		if (l->value)
 			checkAgainst(l->value, declared, "initialise '" + nm + "'");
+	} else if (vt && l->asNarrow) {
+		t = asTest ? narrowedBy(vt, *asTest, true) : vt; // `if v is int as n:` n has the narrowed type (a union stays a union)
 	} else if (vt) {
 		t = vt;
 		if (t->k == TK::None) {
@@ -1320,10 +1325,7 @@ void StrictTc::stmt(Stmt *s) {
 		checkCondition(i->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(i->condition, pos, neg);
-		push();
-		applyNarrow(pos);
-		block(i->body, false);
-		pop();
+		narrowedBlock(i->body, i->condition, pos);
 		std::map<std::string, TypeP> chainNeg = neg;
 		bool allTerminate = terminates(i->body);
 		for (auto &e : i->elifs) {
@@ -1332,10 +1334,7 @@ void StrictTc::stmt(Stmt *s) {
 			checkCondition(e.first);
 			std::map<std::string, TypeP> p2, n2;
 			narrowFor(e.first, p2, n2);
-			push();
-			applyNarrow(p2);
-			block(e.second, false);
-			pop();
+			narrowedBlock(e.second, e.first, p2);
 			for (auto &kv : n2)
 				chainNeg[kv.first] = kv.second;
 			pop();
@@ -1363,12 +1362,9 @@ void StrictTc::stmt(Stmt *s) {
 		checkCondition(w->condition);
 		std::map<std::string, TypeP> pos, neg;
 		narrowFor(w->condition, pos, neg);
-		push();
-		applyNarrow(pos);
 		fn.loopDepth++;
-		block(w->body, false);
+		narrowedBlock(w->body, w->condition, pos);
 		fn.loopDepth--;
-		pop();
 		break;
 	}
 	case StmtType::DO_WHILE: {
@@ -1497,7 +1493,14 @@ void StrictTc::checkFunc(FuncStmt *f, ClassData *cls) {
 				checkAgainst(p.defaultValue, p.sty, "use as the default of '" + p.name + "'");
 			(void)dt;
 		}
+	auto savedPending = std::move(pendingNarrow);
+	auto savedAs = std::move(asRefAll);
+	pendingNarrow.clear();
+	asRefAll.clear();
 	block(f->body, false);
+	finishNarrowing(f);
+	pendingNarrow = std::move(savedPending);
+	asRefAll = std::move(savedAs);
 	if (!fn.isCtor && fn.ret->k != TK::None && fn.ret->k != TK::Invalid && f->name != "__destruct__" && !alwaysReturns(f->body))
 		err("missing-return-value", "'" + f->name + "' is declared `-> " + fn.ret->str() + "` but can reach its end without returning a value", f->nameLine ? f->nameLine : f->line, f->nameLine ? f->nameCol : f->col, f->name, "may fall off the end")
 			.helps.push_back("add a `return` on every path, or declare the function `-> None`");

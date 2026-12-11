@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'i' is never changed
+ --> bugfix4_front_runtime.Y:9:15
+  |
+9 |    try: { for i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println(e.message) }
+  |               ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+9 ~    try: { for const i in 9223372036854775806...9223372036854775807 do: { println(i) } } catch OverflowError as e do: { println(e.message) }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix4_front_runtime.Y:20:8
+   |
+20 |    let n = 5
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+20 ~    let const n = 5
+
+warning: bugfix4_front_runtime.Y (2 warnings)
 List index out of range
 String index out of range
 List assignment index out of range

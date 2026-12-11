@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix6_b_misc.Y:11:8
+   |
+11 |    let x = 2.0**63
+   |        ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+11 ~    let const x = 2.0**63
+
 warning[W0042 negative-step-range]: this range is empty
   --> bugfix6_b_misc.Y:14:24
    |
@@ -28,7 +37,7 @@ warning[W0001 unused-variable]: 'e' is never read
    = suggestion: mark it as unused on purpose: `_e`
 27 ~    try: { Os.Copy("scratch_b6", "scratch_b6/inner") } catch IOError as _e do: { println("refused") }
 
-warning: bugfix6_b_misc.Y (4 warnings)
+warning: bugfix6_b_misc.Y (5 warnings)
 9223372036854775808 9223372036854775808 9223372036854775808 18446744073709551616 -9223372036854775808 -9223372036854777856
 float
 [1, 8, 2, 3, 4]

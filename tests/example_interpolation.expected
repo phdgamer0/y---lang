@@ -1,3 +1,39 @@
+warning[W0044 never-changed]: 'point' is never changed
+  --> example_interpolation.Y:54:21
+   |
+54 | define function N1f(point:float(), step:float(), func:function()) -> float():{
+   |                     ^^^^^ only read
+   = help: write `const point` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const point`
+54 ~ define function N1f(const point:float(), step:float(), func:function()) -> float():{
+
+warning[W0044 never-changed]: 'step' is never changed
+  --> example_interpolation.Y:54:36
+   |
+54 | define function N1f(point:float(), step:float(), func:function()) -> float():{
+   |                                    ^^^^ only read
+   = help: write `const step` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const step`
+54 ~ define function N1f(point:float(), const step:float(), func:function()) -> float():{
+
+warning[W0044 never-changed]: 'func' is never changed
+  --> example_interpolation.Y:54:50
+   |
+54 | define function N1f(point:float(), step:float(), func:function()) -> float():{
+   |                                                  ^^^^ only read
+   = help: write `const func` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const func`
+54 ~ define function N1f(point:float(), step:float(), const func:function()) -> float():{
+
+warning[W0044 never-changed]: 'iter' is never changed
+  --> example_interpolation.Y:57:57
+   |
+57 | define function richardson(point:float(), step:float(), iter:int(), N1:function(), func:function()) -> float():{
+   |                                                         ^^^^ only read
+   = help: write `const iter` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const iter`
+57 ~ define function richardson(point:float(), step:float(), const iter:int(), N1:function(), func:function()) -> float():{
+
 warning[W0024 unused-parameter]: parameter 'start' is never read
   --> example_interpolation.Y:61:25
    |
@@ -12,7 +48,43 @@ warning[W0024 unused-parameter]: parameter 'end' is never read
    |                                        ^^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning: example_interpolation.Y (2 warnings)
+warning[W0044 never-changed]: 'sKys' is never changed
+  --> example_interpolation.Y:62:8
+   |
+62 |    let sKys = tb.keys().sort()
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const sKys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const sKys`
+62 ~    let const sKys = tb.keys().sort()
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> example_interpolation.Y:63:8
+   |
+63 |    let h = sKys[1] - sKys[0]
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+63 ~    let const h = sKys[1] - sKys[0]
+
+warning[W0044 never-changed]: 'result1' is never changed
+  --> example_interpolation.Y:95:8
+   |
+95 |    let result1 = simpson(0.0, 4.0, tb_one_third)
+   |        ^^^^^^^ only read
+   = help: a variable that is only read can be `let const result1 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const result1`
+95 ~    let const result1 = simpson(0.0, 4.0, tb_one_third)
+
+warning[W0044 never-changed]: 'result2' is never changed
+   --> example_interpolation.Y:105:8
+    |
+105 |    let result2 = simpson(0.0, 3.0, tb_three_eighths)
+    |        ^^^^^^^ only read
+    = help: a variable that is only read can be `let const result2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const result2`
+105 ~    let const result2 = simpson(0.0, 3.0, tb_three_eighths)
+
+warning: example_interpolation.Y (10 warnings)
 21.333333333333332
 20.25
 Program finished successfully in X seconds with code 0

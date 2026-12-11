@@ -43,7 +43,7 @@ define class LinkedList: {
       }
 
       ~ Removes the first node holding value; true if something was removed.
-      define function remove(value): {
+      define function remove(const value): {
          if self.head is None: { return false }
          if self.head.value === value: {
             self.head = self.head.next
@@ -103,6 +103,6 @@ define function main(): {
    println(list(xs))
 
    let total = 0
-   for v in xs do: { total += v }
+   for const v in xs do: { total += v }
    println("sum:", total, "| contains 4:", 4 is in list(xs))
 }

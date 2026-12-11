@@ -1,3 +1,67 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix5_values_refs.Y:3:19
+  |
+3 | define function f(a = 1, b = 2): { return a * 10 + b }
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function f(const a = 1, b = 2): { return a * 10 + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bugfix5_values_refs.Y:3:26
+  |
+3 | define function f(a = 1, b = 2): { return a * 10 + b }
+  |                          ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function f(a = 1, const b = 2): { return a * 10 + b }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix5_values_refs.Y:5:19
+  |
+5 | define function t(x: string()): { return x + "!" }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+5 ~ define function t(const x: string()): { return x + "!" }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix5_values_refs.Y:6:19
+  |
+6 | define function g(x: int(), y: int()): { return x + y }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+6 ~ define function g(const x: int(), y: int()): { return x + y }
+
+warning[W0044 never-changed]: 'y' is never changed
+ --> bugfix5_values_refs.Y:6:29
+  |
+6 | define function g(x: int(), y: int()): { return x + y }
+  |                             ^ only read
+  = help: write `const y` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const y`
+6 ~ define function g(x: int(), const y: int()): { return x + y }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> bugfix5_values_refs.Y:7:19
+  |
+7 | define function g(x: int()): { return x * 10 }
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+7 ~ define function g(const x: int()): { return x * 10 }
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix5_values_refs.Y:30:8
+   |
+30 |    let k = {1: "a", 1.0: "b", true: "c"}
+   |        ^ only read
+   = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const k`
+30 ~    let const k = {1: "a", 1.0: "b", true: "c"}
+
+warning: bugfix5_values_refs.Y (7 warnings)
 Cannot put float() into list()[int()]
 Cannot put string() into list()[int()]
 Cannot put string() into list()[int()]

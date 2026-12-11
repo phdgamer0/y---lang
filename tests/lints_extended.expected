@@ -5,12 +5,39 @@ warning[W0025 unused-import]: 'Math' is imported but never used
   |        ^^^^
   = help: remove the import, or use the name
 
+warning[W0044 never-changed]: 'a' is never changed
+ --> lints_extended.Y:4:21
+  |
+4 | define function add(a, b): { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+4 ~ define function add(const a, b): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> lints_extended.Y:4:24
+  |
+4 | define function add(a, b): { return a + b }
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+4 ~ define function add(a, const b): { return a + b }
+
 warning[W0024 unused-parameter]: parameter 'unused' is never read
  --> lints_extended.Y:5:26
   |
 5 | define function scale(x, unused): {
   |                          ^^^^^^
   = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> lints_extended.Y:5:23
+  |
+5 | define function scale(x, unused): {
+  |                       ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+5 ~ define function scale(const x, unused): {
 
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> lints_extended.Y:6:9
@@ -34,6 +61,15 @@ warning[W0038 missing-super-call]: this constructor never calls the constructor 
 18 |       define function __construct__(): { let self.m = 1 }
    |                       ^^^^^^^^^^^^^
    = help: the fields 'A' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0044 never-changed]: 't' is never changed
+  --> lints_extended.Y:24:8
+   |
+24 |    let t = s.upper()
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+24 ~    let const t = s.upper()
 
 warning[W0022 inplace-result]: 'upper' also changes 's' itself
   --> lints_extended.Y:24:12
@@ -80,6 +116,15 @@ warning[W0021 float-comparison]: exact comparison with the float 0.5
 29 |    elif x === 0.5: { println(2) }
    |           ^^^
    = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) < 1e-9`
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> lints_extended.Y:30:8
+   |
+30 |    let d = {"a": 1, "a": 2}
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+30 ~    let const d = {"a": 1, "a": 2}
 
 warning[W0029 duplicate-key]: key "a" appears twice in this literal
   --> lints_extended.Y:30:21
@@ -148,6 +193,15 @@ warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
    = suggestion: compare the values with `!==`
 37 ~    if x !== "a": { println(0) }
 
+warning[W0044 never-changed]: 'y' is never changed
+  --> lints_extended.Y:38:8
+   |
+38 |    let y = 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+38 ~    let const y = 2
+
 warning[W0042 negative-step-range]: this range is empty
   --> lints_extended.Y:39:28
    |
@@ -162,6 +216,15 @@ warning[W0026 shadowed-variable]: 's' hides the variable of the same name
    |                ^
    = help: the outer 's' (line 23) is untouched and comes back when this block ends; assign with `s = ...` to change it, or pick another name
 
+warning[W0044 never-changed]: 's' is never changed
+  --> lints_extended.Y:40:16
+   |
+40 |    if x: { let s = 2 
+   |                ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+40 ~    if x: { let const s = 2 
+
 warning[W0034 return-in-finally]: a return inside finally discards any error on its way out
   --> lints_extended.Y:42:74
    |
@@ -169,7 +232,7 @@ warning[W0034 return-in-finally]: a return inside finally discards any error on 
    |                                                                          ^^^^^^
    = help: an error raised in the try (or in a catch) disappears without a trace; return after the try statement instead
 
-warning: lints_extended.Y (23 warnings)
+warning: lints_extended.Y (30 warnings)
 lints only
 Program finished successfully in X seconds with code 0
 rc=0

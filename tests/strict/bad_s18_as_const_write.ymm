@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let v: int | str = 5
+   if v is int as const n: {
+      n = 2
+   }
+   if v is int as @const m: {
+      m = 3
+   }
+}

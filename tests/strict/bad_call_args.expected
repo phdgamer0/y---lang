@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_call_args.Y:2:19
+  |
+2 | define function f(a: int, b: int = 1, *rest: int, **opts: str) -> int: { return a + b }
+  |                   ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function f(const a: int, b: int = 1, *rest: int, **opts: str) -> int: { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bad_call_args.Y:2:27
+  |
+2 | define function f(a: int, b: int = 1, *rest: int, **opts: str) -> int: { return a + b }
+  |                           ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function f(a: int, const b: int = 1, *rest: int, **opts: str) -> int: { return a + b }
+
 warning[W0024 unused-parameter]: parameter 'b' is never read
  --> bad_call_args.Y:3:27
   |
@@ -82,5 +100,5 @@ error[S0019 bad-call]: cannot call 'g': 'omit' needs a default: 'b' has none
    |            ^
    = help: the definition is g(a: int, b: int) -> int
 
-error: could not compile bad_call_args.Y (8 errors, 4 warnings)
+error: could not compile bad_call_args.Y (8 errors, 6 warnings)
 rc=1

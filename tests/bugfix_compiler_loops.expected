@@ -1,9 +1,99 @@
+warning[W0044 never-changed]: 'before' is never changed
+ --> bugfix_compiler_loops.Y:3:8
+  |
+3 |    let before = "before"
+  |        ^^^^^^ only read
+  = help: a variable that is only read can be `let const before = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const before`
+3 ~    let const before = "before"
+
+warning[W0044 never-changed]: 'j' is never changed
+ --> bugfix_compiler_loops.Y:4:8
+  |
+4 |    for j in [0, 1, 2, 3, 4] do: {
+  |        ^ only read
+  = help: write `for const j in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const j in [0, 1, 2, 3, 4] do: {
+
+warning[W0044 never-changed]: 'after' is never changed
+ --> bugfix_compiler_loops.Y:8:8
+  |
+8 |    let after = "after"
+  |        ^^^^^ only read
+  = help: a variable that is only read can be `let const after = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const after`
+8 ~    let const after = "after"
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> bugfix_compiler_loops.Y:12:8
+   |
+12 |    for i in [0, 1, 2] do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+12 ~    for const i in [0, 1, 2] do: {
+
+warning[W0044 never-changed]: 'j' is never changed
+  --> bugfix_compiler_loops.Y:13:11
+   |
+13 |       for j in [0, 1, 2] do: {
+   |           ^ only read
+   = help: write `for const j in ...`
+   = suggestion: make it const: `for const`
+13 ~       for const j in [0, 1, 2] do: {
+
+warning[W0044 never-changed]: 'v' is never changed
+  --> bugfix_compiler_loops.Y:21:8
+   |
+21 |    for v in l do: {
+   |        ^ only read
+   = help: write `for const v in ...`
+   = suggestion: make it const: `for const`
+21 ~    for const v in l do: {
+
+warning[W0044 never-changed]: 'tag' is never changed
+  --> bugfix_compiler_loops.Y:29:8
+   |
+29 |    let tag = "t"
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const tag = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const tag`
+29 ~    let const tag = "t"
+
+warning[W0044 never-changed]: 'i' is never changed
+  --> bugfix_compiler_loops.Y:37:8
+   |
+37 |    for i in range(4) do: {
+   |        ^ only read
+   = help: write `for const i in ...`
+   = suggestion: make it const: `for const`
+37 ~    for const i in range(4) do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix_compiler_loops.Y:81:8
+   |
+81 |    let n = 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+81 ~    let const n = 1
+
 warning[W0017 duplicate-case]: this case value already appears on line 83
   --> bugfix_compiler_loops.Y:87:12
    |
 87 |       case 1 do: {
    |            ^
    = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bugfix_compiler_loops.Y:93:8
+   |
+93 |    let s = "a"
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+93 ~    let const s = "a"
 
 warning[W0017 duplicate-case]: this case value already appears on line 95
   --> bugfix_compiler_loops.Y:99:12
@@ -12,7 +102,25 @@ warning[W0017 duplicate-case]: this case value already appears on line 95
    |            ^^^
    = help: the first matching case wins, so this body never runs; remove it or change the value
 
-warning: bugfix_compiler_loops.Y (2 warnings)
+warning[W0044 never-changed]: 'step' is never changed
+   --> bugfix_compiler_loops.Y:110:11
+    |
+110 |       let step = k * 10
+    |           ^^^^ only read
+    = help: a variable that is only read can be `let const step = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const step`
+110 ~       let const step = k * 10
+
+warning[W0044 never-changed]: 'other' is never changed
+   --> bugfix_compiler_loops.Y:115:8
+    |
+115 |    let other = "other"
+    |        ^^^^^ only read
+    = help: a variable that is only read can be `let const other = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const other`
+115 ~    let const other = "other"
+
+warning: bugfix_compiler_loops.Y (14 warnings)
 0
 1
 before after

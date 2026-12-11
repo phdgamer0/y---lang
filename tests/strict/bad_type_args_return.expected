@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> bad_type_args_return.Y:2:22
+  |
+2 | define function half(x: float) -> int: {
+  |                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function half(const x: float) -> int: {
+
 error[S0017 type-mismatch]: cannot return from 'half': found float, expected int
  --> bad_type_args_return.Y:3:13
   |
@@ -33,5 +42,5 @@ error[S0017 type-mismatch]: cannot call 'name': argument 1 ('n') is bool but the
   |                                  ^^^^
   = help: the definition is name(n: int) -> str
 
-error: could not compile bad_type_args_return.Y (5 errors)
+error: could not compile bad_type_args_return.Y (5 errors, 1 warning)
 rc=1

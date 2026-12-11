@@ -147,7 +147,7 @@ printf '#mode=strict\nlet g = 1\ndefine function main() -> None: {\n   let a = 5
 $to "$ymm" fix --dry-run fixme.ymm >/dev/null 2>&1
 cp fixme.ymm fixme_dry.ymm
 $to "$ymm" fix fixme.ymm >/dev/null 2>&1
-if grep -q 'let a := 5' fixme.ymm && grep -q 'let g := 1' fixme.ymm && grep -q 'let b, c := 1, 2' fixme.ymm && grep -q 'let a = 5' fixme_dry.ymm &&
+if grep -q 'let const a := 5' fixme.ymm && grep -q 'let const g := 1' fixme.ymm && grep -q 'let b, c := 1, 2' fixme.ymm && grep -q 'let a = 5' fixme_dry.ymm &&
 	[ "$($to "$ymm" fixme.ymm 2>&1 </dev/null | head -1)" = "5 1 2 1" ]; then pass=$((pass + 1)); else bad "fix: unexpected result:"; cat fixme.ymm; fi
 
 # the REPL refuses the pragma

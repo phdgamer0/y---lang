@@ -52,7 +52,16 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
     = suggestion: compare the values with `===`
 105 ~  println("  Hello, World! 2024 ".slug(), "---".slug() === "", "Already-Slugged".slug(), "snake_case".slug())
 
-warning: stdlib_string_methods.Y (6 warnings)
+warning[W0044 never-changed]: 'up' is never changed
+   --> stdlib_string_methods.Y:118:6
+    |
+118 |  let up = copy.pad_left(6, ".")
+    |      ^^ only read
+    = help: a variable that is only read can be `let const up = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const up`
+118 ~  let const up = copy.pad_left(6, ".")
+
+warning: stdlib_string_methods.Y (7 warnings)
 true false true true false true false
 true false true
 4 8 -1 -1 -1 8 -1 0

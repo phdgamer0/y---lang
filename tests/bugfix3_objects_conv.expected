@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'o' is never changed
+  --> bugfix3_objects_conv.Y:29:8
+   |
+29 |    let o = O()
+   |        ^ only read
+   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o`
+29 ~    let const o = O()
+
+warning: bugfix3_objects_conv.Y (1 warning)
 true
 TypeError: __count__ must return an int, not string
 TypeError: __to_int__ must return an int, not string

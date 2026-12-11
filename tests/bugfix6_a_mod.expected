@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> bugfix6_a_mod.Y:3:21
+  |
+3 | define function add(n): { total += n return total }
+  |                     ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+3 ~ define function add(const n): { total += n return total }
+
+warning: bugfix6_a_mod.Y (1 warning)
 module main
 Program finished successfully in X seconds with code 0
 rc=0

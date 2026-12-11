@@ -5,7 +5,7 @@
   functions, error handling for bad input, and ** being right-associative.
 `
 
-define function precedence(op): {
+define function precedence(const op): {
    switch op: {
       case "+" then do: { return 1 }
       case "-" then do: { return 1 }
@@ -60,7 +60,7 @@ define function to_rpn(tokens): {
    return out
 }
 
-define function apply_op(op, a, b): {
+define function apply_op(const op, const a, const b): {
    switch op: {
       case "+" then do: { return a + b }
       case "-" then do: { return a - b }

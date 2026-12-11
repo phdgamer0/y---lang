@@ -16,18 +16,18 @@ define class Point: {
 }
 
 ~ Overloads: the call picks the version whose parameter types fit best.
-define function describe(x: int()): { return f"int {x}" }
-define function describe(x: string()): { return f"string '{x}'" }
-define function describe(x: list()): { return f"list of {length(x)}" }
-define function describe(x: float()): { return f"float {x}" }
+define function describe(const x: int()): { return f"int {x}" }
+define function describe(const x: string()): { return f"string '{x}'" }
+define function describe(const x: list()): { return f"list of {length(x)}" }
+define function describe(const x: float()): { return f"float {x}" }
 
 ~ A union type accepts either.
-define function double(x: int() | float()) -> int() | float(): { return x * 2 }
+define function double(const x: int() | float()) -> int() | float(): { return x * 2 }
 
-define function area(w: int(), h: int() = 1) -> int(): { return w * h }
+define function area(const w: int(), const h: int() = 1) -> int(): { return w * h }
 
 ~ A class name is a type: subclasses fit, anything else is a TypeError.
-define function norm_squared(p: Point) -> int(): { return p.x * p.x + p.y * p.y }
+define function norm_squared(const p: Point) -> int(): { return p.x * p.x + p.y * p.y }
 
 ~ A declared return type is checked too.
 define function label(n: int()) -> int(): {
@@ -45,6 +45,6 @@ define function main(): {
    try: { label(7) } catch TypeError as e do: { println("return:", e.message) }
 
    ~ Typed variables use the same notation.
-   let origin: Point = Point(0, 0)
+   let const origin: Point = Point(0, 0)
    println(origin.x, typeof(origin), typeof(1), typeof("s"), typeof([1]), typeof(1.5))
 }

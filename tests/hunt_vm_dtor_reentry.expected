@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'what' is never changed
+  --> hunt_vm_dtor_reentry.Y:57:22
+   |
+57 | define function show(what): {
+   |                      ^^^^ only read
+   = help: write `const what` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const what`
+57 ~ define function show(const what): {
+
+warning: hunt_vm_dtor_reentry.Y (1 warning)
 global reassigned: ["global holds 5"]
 element reassigned: ["slot holds 7, length 1"]
 field reassigned: ["field holds 5"]

@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> hunt_vm_fast_paths.Y:5:30
+  |
+5 |       define function append(v): {
+  |                              ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+5 ~       define function append(const v): {
+
+warning[W0044 never-changed]: 'name' is never changed
+  --> hunt_vm_fast_paths.Y:17:23
+   |
+17 | define function tryit(name, f): {
+   |                       ^^^^ only read
+   = help: write `const name` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const name`
+17 ~ define function tryit(const name, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> hunt_vm_fast_paths.Y:17:29
+   |
+17 | define function tryit(name, f): {
+   |                             ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+17 ~ define function tryit(name, const f): {
+
+warning: hunt_vm_fast_paths.Y (3 warnings)
 [1, 2, "s", None] [1, 2, "s", None] 4
 5 true
 const list -> Cannot call mutating method 'append' on const object

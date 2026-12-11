@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> feature_basics.Y:1:21
+  |
+1 | define function add(a:int(), b:int()) -> int(): { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+1 ~ define function add(const a:int(), b:int()) -> int(): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> feature_basics.Y:1:30
+  |
+1 | define function add(a:int(), b:int()) -> int(): { return a + b }
+  |                              ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+1 ~ define function add(a:int(), const b:int()) -> int(): { return a + b }
+
+warning[W0044 never-changed]: 'y' is never changed
+ --> feature_basics.Y:5:8
+  |
+5 |    let y = 2.5
+  |        ^ only read
+  = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const y`
+5 ~    let const y = 2.5
+
+warning[W0044 never-changed]: 's' is never changed
+ --> feature_basics.Y:6:8
+  |
+6 |    let s = "hi"
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+6 ~    let const s = "hi"
+
+warning: feature_basics.Y (4 warnings)
 8
 610
 12.5

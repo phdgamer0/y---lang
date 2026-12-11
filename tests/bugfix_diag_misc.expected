@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'args' is never changed
+ --> bugfix_diag_misc.Y:2:22
+  |
+2 | define function main(args): {
+  |                      ^^^^ only read
+  = help: write `const args` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const args`
+2 ~ define function main(const args): {
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> bugfix_diag_misc.Y:4:8
+  |
+4 |    let e = IndexError("made by hand")
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+4 ~    let const e = IndexError("made by hand")
+
+warning: bugfix_diag_misc.Y (2 warnings)
 list 0
 0 0
 warning[E0062 Warning]: careful now

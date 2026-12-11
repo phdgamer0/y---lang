@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'name' is never changed
+ --> ref_permute_kills.Y:2:23
+  |
+2 | define function probe(name, f): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+2 ~ define function probe(const name, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> ref_permute_kills.Y:2:29
+  |
+2 | define function probe(name, f): {
+  |                             ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+2 ~ define function probe(name, const f): {
+
+warning[W0044 never-changed]: 'name' is never changed
+ --> ref_permute_kills.Y:9:23
+  |
+9 | define function keeps(name, f): {
+  |                       ^^^^ only read
+  = help: write `const name` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const name`
+9 ~ define function keeps(const name, f): {
+
+warning[W0044 never-changed]: 'f' is never changed
+ --> ref_permute_kills.Y:9:29
+  |
+9 | define function keeps(name, f): {
+  |                             ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+9 ~ define function keeps(name, const f): {
+
+warning: ref_permute_kills.Y (4 warnings)
 sort NoType NoType
 reverse NoType NoType
 shuffle NoType NoType

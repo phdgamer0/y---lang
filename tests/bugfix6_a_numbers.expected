@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix6_a_numbers.Y:4:8
+  |
+4 |    let a = -(2**70)
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+4 ~    let const a = -(2**70)
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> bugfix6_a_numbers.Y:7:8
+  |
+7 |    let n = 2.0 ** 63
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+7 ~    let const n = 2.0 ** 63
+
+warning: bugfix6_a_numbers.Y (2 warnings)
 -2 -9223372036854775808 -3 -1
 -1180591620717411303423 -1180591620717411303169 -1180591620717411303424 -1 1180591620717411303433
 -1180591620717411303424 0 1180591620717411303431 3 1

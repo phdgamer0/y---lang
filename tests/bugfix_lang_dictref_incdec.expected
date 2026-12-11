@@ -1,9 +1,135 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix_lang_dictref_incdec.Y:19:35
+   |
+19 |       define function __plus_eq__(k): {
+   |                                   ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+19 ~       define function __plus_eq__(const k): {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix_lang_dictref_incdec.Y:23:36
+   |
+23 |       define function __minus_eq__(k): {
+   |                                    ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+23 ~       define function __minus_eq__(const k): {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix_lang_dictref_incdec.Y:33:32
+   |
+33 |       define function __plus__(k): {
+   |                                ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+33 ~       define function __plus__(const k): {
+
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix_lang_dictref_incdec.Y:37:33
+   |
+37 |       define function __minus__(k): {
+   |                                 ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+37 ~       define function __minus__(const k): {
+
 warning[W0040 loop-variable-reassigned]: the loop variable 'v' is overwritten
   --> bugfix_lang_dictref_incdec.Y:55:7
    |
 55 |       v = 0
    |       ^
    = help: it is a copy of the element: the collection does not change and the next pass replaces the value; loop with `for @v in ...` to change the elements, or use another name
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> bugfix_lang_dictref_incdec.Y:77:8
+   |
+77 |    let r = ++c
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+77 ~    let const r = ++c
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bugfix_lang_dictref_incdec.Y:79:8
+   |
+79 |    let s = c++
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+79 ~    let const s = c++
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bugfix_lang_dictref_incdec.Y:81:8
+   |
+81 |    let t = --c
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+81 ~    let const t = --c
+
+warning[W0044 never-changed]: 'u' is never changed
+  --> bugfix_lang_dictref_incdec.Y:83:8
+   |
+83 |    let u = c--
+   |        ^ only read
+   = help: a variable that is only read can be `let const u = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const u`
+83 ~    let const u = c--
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> bugfix_lang_dictref_incdec.Y:90:8
+   |
+90 |    let q = ++p
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+90 ~    let const q = ++p
+
+warning[W0044 never-changed]: 'q2' is never changed
+  --> bugfix_lang_dictref_incdec.Y:92:8
+   |
+92 |    let q2 = p--
+   |        ^^ only read
+   = help: a variable that is only read can be `let const q2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q2`
+92 ~    let const q2 = p--
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_lang_dictref_incdec.Y:98:8
+   |
+98 |    let b = ++a
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+98 ~    let const b = ++a
+
+warning[W0044 never-changed]: 'b2' is never changed
+   --> bugfix_lang_dictref_incdec.Y:100:8
+    |
+100 |    let b2 = a--
+    |        ^^ only read
+    = help: a variable that is only read can be `let const b2 = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const b2`
+100 ~    let const b2 = a--
+
+warning[W0044 never-changed]: 'j' is never changed
+   --> bugfix_lang_dictref_incdec.Y:106:8
+    |
+106 |    let j = i++ + ++i
+    |        ^ only read
+    = help: a variable that is only read can be `let const j = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const j`
+106 ~    let const j = i++ + ++i
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> bugfix_lang_dictref_incdec.Y:108:8
+    |
+108 |    let k = i-- - --i
+    |        ^ only read
+    = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const k`
+108 ~    let const k = i-- - --i
 
 warning[W0024 unused-parameter]: parameter 'b' is never read
    --> bugfix_lang_dictref_incdec.Y:117:31
@@ -12,7 +138,49 @@ warning[W0024 unused-parameter]: parameter 'b' is never read
     |                               ^
     = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
 
-warning: bugfix_lang_dictref_incdec.Y (2 warnings)
+warning[W0044 never-changed]: 'l' is never changed
+   --> bugfix_lang_dictref_incdec.Y:128:8
+    |
+128 |    let l: list[int] = [1, 2]
+    |        ^ only read
+    = help: a variable that is only read can be `let const l = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const l`
+128 ~    let const l: list[int] = [1, 2]
+
+warning[W0044 never-changed]: 'y' is never changed
+   --> bugfix_lang_dictref_incdec.Y:129:4
+    |
+129 |    y: str = "hello"
+    |    ^ only read
+    = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const y`
+
+warning[W0044 never-changed]: 'm' is never changed
+   --> bugfix_lang_dictref_incdec.Y:131:8
+    |
+131 |    let m: dict[str, int] = {"k": 1}
+    |        ^ only read
+    = help: a variable that is only read can be `let const m = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const m`
+131 ~    let const m: dict[str, int] = {"k": 1}
+
+warning[W0044 never-changed]: 'z' is never changed
+   --> bugfix_lang_dictref_incdec.Y:132:4
+    |
+132 |    z: int() = 7
+    |    ^ only read
+    = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const z`
+
+warning[W0044 never-changed]: 'w' is never changed
+   --> bugfix_lang_dictref_incdec.Y:133:4
+    |
+133 |    w: int(8) = 9
+    |    ^ only read
+    = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const w`
+
+warning: bugfix_lang_dictref_incdec.Y (21 warnings)
 10 20 30
 21
 10 21 30

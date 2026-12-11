@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> nested_recursion.Y:2:22
+  |
+2 |    define function f(n):{
+  |                      ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~    define function f(const n):{
+
+warning: nested_recursion.Y (1 warning)
 3
 Program finished successfully in X seconds with code 0
 rc=0

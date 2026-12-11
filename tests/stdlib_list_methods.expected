@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> stdlib_list_methods.Y:3:24
+  |
+3 | define function double(x): { return x * 2 }
+  |                        ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+3 ~ define function double(const x): { return x * 2 }
+
+warning[W0044 never-changed]: 'x' is never changed
+ --> stdlib_list_methods.Y:4:25
+  |
+4 | define function is_even(x): { return x % 2 == 0 }
+  |                         ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+4 ~ define function is_even(const x): { return x % 2 == 0 }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> stdlib_list_methods.Y:4:44
   |
@@ -7,7 +25,43 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 4 ~ define function is_even(x): { return x % 2 === 0 }
 
-warning: stdlib_list_methods.Y (1 warning)
+warning[W0044 never-changed]: 'a' is never changed
+ --> stdlib_list_methods.Y:5:21
+  |
+5 | define function add(a, b): { return a + b }
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function add(const a, b): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> stdlib_list_methods.Y:5:24
+  |
+5 | define function add(a, b): { return a + b }
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+5 ~ define function add(a, const b): { return a + b }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> stdlib_list_methods.Y:44:6
+   |
+44 |  let g = xs.group_by(is_even)
+   |      ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+44 ~  let const g = xs.group_by(is_even)
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> stdlib_list_methods.Y:46:6
+   |
+46 |  let c = words.count_by(len)
+   |      ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+46 ~  let const c = words.count_by(len)
+
+warning: stdlib_list_methods.Y (7 warnings)
 3 6 [3, 1, 4] [9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6] [] []
 [3, 1] [4, 1, 5, 9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6] [3, 1, 4, 1, 5, 9, 2, 6]
 list.first() on an empty list

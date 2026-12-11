@@ -7,12 +7,12 @@
 define function main(): {
    ~ y-- prints the shortest text that reads back as the same float.
    println(0.1 + 0.2, 1 / 3, 2.0, 1000.0, 1.5e10, 1e-7)
-   let total = 0.1 + 0.2
-   let goal = 0.3
+   let const total = 0.1 + 0.2
+   let const goal = 0.3
    println(total === goal, abs(total - goal) < 1e-9)
 
    ~ Overflowing a float gives infinity.
-   let inf = 1e308 * 10
+   let const inf = 1e308 * 10
    println(inf, -inf, inf > 1e308)
 
    ~ Number methods work on a variable (or a float literal).

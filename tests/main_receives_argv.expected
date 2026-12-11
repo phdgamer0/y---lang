@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> main_receives_argv.Y:1:22
+  |
+1 | define function main(a): { println(a) }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+1 ~ define function main(const a): { println(a) }
+
+warning: main_receives_argv.Y (1 warning)
 []
 Program finished successfully in X seconds with code 0
 rc=0

@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> ref_compare.Y:3:8
+  |
+3 |    let x = @a * 5 - 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const x`
+3 ~    let const x = @a * 5 - 2
+
+warning[W0044 never-changed]: 'e' is never changed
+ --> ref_compare.Y:4:8
+  |
+4 |    let e = @a == 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const e`
+4 ~    let const e = @a == 1
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> ref_compare.Y:4:15
   |
@@ -7,7 +25,16 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 4 ~    let e = @a === 1
 
-warning: ref_compare.Y (1 warning)
+warning[W0044 never-changed]: 'c' is never changed
+ --> ref_compare.Y:5:8
+  |
+5 |    let c = @a < 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const c`
+5 ~    let const c = @a < 2
+
+warning: ref_compare.Y (4 warnings)
 3
 true
 true

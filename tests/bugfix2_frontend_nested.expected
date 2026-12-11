@@ -5,5 +5,14 @@ error[nested-function-clash]: nested function 'speak' has the same name as a glo
   |                    ^^^^^
   = help: rename the nested function; the global one on line 2 would get an extra overload
 
-error: could not compile bugfix2_frontend_nested.Y (1 error)
+warning[W0044 never-changed]: 'n' is never changed
+ --> bugfix2_frontend_nested.Y:4:26
+  |
+4 |    define function speak(n): { println(n) }
+  |                          ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+4 ~    define function speak(const n): { println(n) }
+
+error: could not compile bugfix2_frontend_nested.Y (1 error, 1 warning)
 rc=1

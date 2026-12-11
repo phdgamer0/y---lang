@@ -5,11 +5,29 @@ error[S0031 unsupported-in-strict]: class 'C' has several parents (A, B): multip
   |              ^ multiple inheritance
   = help: C++ does not linearise parents like y--'s method resolution order; use one parent and fields that hold the others
 
+warning[W0044 never-changed]: 'f' is never changed
+  --> bad_unsupported.Y:22:8
+   |
+22 |    let f := m.go
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+22 ~    let const f := m.go
+
 error[S0031 unsupported-in-strict]: 'go' is a method: it cannot be used as a value, call it with `()`
   --> bad_unsupported.Y:22:15
    |
 22 |    let f := m.go
    |               ^^ method
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bad_unsupported.Y:23:8
+   |
+23 |    let t := (x for x in [1, 2])
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+23 ~    let const t := (x for x in [1, 2])
 
 error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
   --> bad_unsupported.Y:23:13
@@ -18,5 +36,5 @@ error[S0031 unsupported-in-strict]: a tuple comprehension has no static length
    |             ^ tuple comprehension
    = help: build a list with `[... for ...]` and call `.to_tuple()` where the length does not matter
 
-error: could not compile bad_unsupported.Y (3 errors)
+error: could not compile bad_unsupported.Y (3 errors, 2 warnings)
 rc=1

@@ -1,5 +1,6 @@
 // Stage S2 of `#mode=strict`: the static type of every expression (operators, literals, indexing, fields).
 #include "strict_internal.hpp"
+#include "ylang/type_test.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -1170,6 +1171,9 @@ TypeP StrictTc::binary(BinExpr *b, TypeP expected) {
 		applyNarrow(b->op == TokenType::AND ? pos : neg);
 		R = expr(b->right);
 		pop();
+	} else if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name)) {
+		R = tBool(); // `x is int`: a type, not a value
+		b->right->sty = R;
 	} else {
 		bool hint = isEmptyLiteral(b->right) && (L->k == TK::List || L->k == TK::Set || L->k == TK::Dict);
 		R = expr(b->right, hint ? L : nullptr);

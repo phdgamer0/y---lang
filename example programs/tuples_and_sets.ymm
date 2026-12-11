@@ -8,14 +8,14 @@
 define function main(): {
    ~ A tuple is an ordered, immutable sequence.
    let point = (3, 4)
-   let single = (7,)
-   let empty = ()
+   let const single = (7,)
+   let const empty = ()
    println(point, single, empty, point[0], length(point), point + (5,))
    try: { point[0] = 9 } catch Error as e do: { println("tuples are fixed:", e.message) }
 
    ~ The comparison operators look at the first element only; tuples work as dict keys.
    println((1, 2) < (1, 3), (1, 2) <= (1, 3), (2,) > (1, 9))
-   let grid = {(0, 0): "origin", (1, 0): "east"}
+   let const grid = {(0, 0): "origin", (1, 0): "east"}
    println(grid[(1, 0)])
 
    ~ Read-only queries return new tuples.

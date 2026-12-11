@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> serialization_constants.Y:1:19
+  |
+1 | define function f(x) -> int(5):{
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+1 ~ define function f(const x) -> int(5):{
+
 warning[W0001 unused-variable]: 'r' is never read
   --> serialization_constants.Y:19:8
    |
@@ -5,7 +14,7 @@ warning[W0001 unused-variable]: 'r' is never read
    |        ^
    = help: remove it, or start its name with '_' if it is unused on purpose
 
-warning: serialization_constants.Y (1 warning)
+warning: serialization_constants.Y (2 warnings)
 semi;colon "quoted" back\slash
 0.30000000000000004
 123456789012345678901234567891

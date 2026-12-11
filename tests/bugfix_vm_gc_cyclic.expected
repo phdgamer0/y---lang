@@ -1,3 +1,49 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> bugfix_vm_gc_cyclic.Y:9:23
+  |
+9 | define function churn(n): {
+  |                       ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+9 ~ define function churn(const n): {
+
+warning[W0044 never-changed]: 'bm' is never changed
+  --> bugfix_vm_gc_cyclic.Y:15:8
+   |
+15 |    let bm = Node(1).bump
+   |        ^^ only read
+   = help: a variable that is only read can be `let const bm = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const bm`
+15 ~    let const bm = Node(1).bump
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bugfix_vm_gc_cyclic.Y:21:8
+   |
+21 |    let c = $l
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+21 ~    let const c = $l
+
+warning[W0044 never-changed]: 'e' is never changed
+  --> bugfix_vm_gc_cyclic.Y:25:8
+   |
+25 |    let e = $d
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+25 ~    let const e = $d
+
+warning[W0044 never-changed]: 's' is never changed
+  --> bugfix_vm_gc_cyclic.Y:30:8
+   |
+30 |    let s = {n}
+   |        ^ only read
+   = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const s`
+30 ~    let const s = {n}
+
+warning: bugfix_vm_gc_cyclic.Y (5 warnings)
 2
 3 4
 3 true false

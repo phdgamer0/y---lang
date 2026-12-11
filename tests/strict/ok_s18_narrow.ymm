@@ -1,0 +1,31 @@
+#mode=strict
+define function show(const v: int | str | None) -> str: {
+    if v is int as const n: {
+        return "int " + string(n + 1)
+    } elif v is str as const s: {
+        return "str " + s + "!"
+    }
+    return "none"
+}
+define function plain(const v: int | str) -> int: {
+    if v is int: {
+        return v + 1
+    }
+    return 0
+}
+define function main() -> None: {
+    println(show(3), show("a"), show(None))
+    println(plain(4), plain("x"))
+    let x: int | str = 5
+    if x is int as @r: {
+        r = r + 10
+    }
+    println(x)
+    if typeof(x) === "integer" as const k: {
+        println(k)
+    }
+    let const y: int | None = 5
+    if y !== None as const w: {
+        println(w + 1)
+    }
+}

@@ -44,6 +44,7 @@ class Parser {
 	Expr *parseTernary();
 	Expr *parseRange();
 	vector<Stmt *> parseBlock();
+	Stmt *parseAsBinding(Expr *cond); // `if v is int as n:`: the binding `let n = v`, or nullptr when no `as` follows
 	Expr *parseOr();
 	Expr *parseXor();
 	Expr *parseAnd();

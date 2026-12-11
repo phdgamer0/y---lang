@@ -1,0 +1,36 @@
+#mode=strict
+~ a union of two classes as std::variant of handles, narrowed with `is Class as c` in a hot loop
+define class Ring: {
+   #public:
+      let self.r: int = 0
+      define function __construct__(r: int) -> object: { self.r = r }
+      define function area() -> int: { return 3 * self.r * self.r }
+   #protected:
+   #private:
+}
+define class Box: {
+   #public:
+      let self.w: int = 0
+      define function __construct__(w: int) -> object: { self.w = w }
+      define function area() -> int: { return self.w * self.w }
+   #protected:
+   #private:
+}
+define function area_of(s: Ring | Box) -> int: {
+   if s is Ring as c: { return c.area() }
+   elif s is Box as b: { return b.area() }
+   return 0
+}
+define function main() -> None: {
+   let a: Ring | Box = Ring(3)
+   let b: Ring | Box = Box(4)
+   let acc := 0
+   for i in 0..3000000 do: {
+      acc += area_of(a) + area_of(b)
+      if i % 1000 === 0: {
+         a = Box(i % 9)
+         b = Ring(i % 5)
+      }
+   }
+   println(acc)
+}

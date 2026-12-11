@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> enum_types.Y:45:23
+   |
+45 | define function maybe(n: Color | None) -> str: {
+   |                       ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+45 ~ define function maybe(const n: Color | None) -> str: {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> enum_types.Y:50:23
+   |
+50 | define function apply(f: function, c: Color): { return f(c) }
+   |                       ^ only read
+   = help: write `const f` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const f`
+50 ~ define function apply(const f: function, c: Color): { return f(c) }
+
+warning[W0044 never-changed]: 't' is never changed
+   --> enum_types.Y:118:8
+    |
+118 |    let t: tuple[Color, Status] = (Color.RED, Status.OK)
+    |        ^ only read
+    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const t`
+118 ~    let const t: tuple[Color, Status] = (Color.RED, Status.OK)
+
+warning[W0044 never-changed]: 'inst' is never changed
+   --> enum_types.Y:132:8
+    |
+132 |    let inst: Color = Color()
+    |        ^^^^ only read
+    = help: a variable that is only read can be `let const inst = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const inst`
+132 ~    let const inst: Color = Color()
+
+warning: enum_types.Y (4 warnings)
 10 integer true 11
 assign 7: Type mismatch for 'c': expected Color, got int() (7)
 assign str: Type mismatch for 'c': expected Color, got string() ("RED")

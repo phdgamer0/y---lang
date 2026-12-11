@@ -1,3 +1,130 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix_lang_spread_comp.Y:2:22
+  |
+2 | define function add3(a, b, c): {
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function add3(const a, b, c): {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bugfix_lang_spread_comp.Y:2:25
+  |
+2 | define function add3(a, b, c): {
+  |                         ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function add3(a, const b, c): {
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> bugfix_lang_spread_comp.Y:2:28
+  |
+2 | define function add3(a, b, c): {
+  |                            ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+2 ~ define function add3(a, b, const c): {
+
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix_lang_spread_comp.Y:5:20
+  |
+5 | define function kw(a, b = 2, c = 3): {
+  |                    ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+5 ~ define function kw(const a, b = 2, c = 3): {
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bugfix_lang_spread_comp.Y:5:23
+  |
+5 | define function kw(a, b = 2, c = 3): {
+  |                       ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+5 ~ define function kw(a, const b = 2, c = 3): {
+
+warning[W0044 never-changed]: 'c' is never changed
+ --> bugfix_lang_spread_comp.Y:5:30
+  |
+5 | define function kw(a, b = 2, c = 3): {
+  |                              ^ only read
+  = help: write `const c` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const c`
+5 ~ define function kw(a, b = 2, const c = 3): {
+
+warning[W0044 never-changed]: 'a' is never changed
+  --> bugfix_lang_spread_comp.Y:17:28
+   |
+17 |       define function sum3(a, b, c): {
+   |                            ^ only read
+   = help: write `const a` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const a`
+17 ~       define function sum3(const a, b, c): {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_lang_spread_comp.Y:17:31
+   |
+17 |       define function sum3(a, b, c): {
+   |                               ^ only read
+   = help: write `const b` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const b`
+17 ~       define function sum3(a, const b, c): {
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bugfix_lang_spread_comp.Y:17:34
+   |
+17 |       define function sum3(a, b, c): {
+   |                                  ^ only read
+   = help: write `const c` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const c`
+17 ~       define function sum3(a, b, const c): {
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> bugfix_lang_spread_comp.Y:37:8
+   |
+37 |    let f = define lambda function(a, b): { return a - b }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+37 ~    let const f = define lambda function(a, b): { return a - b }
+
+warning[W0044 never-changed]: 'q' is never changed
+  --> bugfix_lang_spread_comp.Y:41:8
+   |
+41 |    let q = Pt(*[5], **{"y": 6})
+   |        ^ only read
+   = help: a variable that is only read can be `let const q = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const q`
+41 ~    let const q = Pt(*[5], **{"y": 6})
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> bugfix_lang_spread_comp.Y:49:8
+   |
+49 |    let g = [add3]
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+49 ~    let const g = [add3]
+
+warning[W0044 never-changed]: 'st' is never changed
+  --> bugfix_lang_spread_comp.Y:73:8
+   |
+73 |    let st = {x * y for x in a for y in b}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const st = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const st`
+73 ~    let const st = {x * y for x in a for y in b}
+
+warning[W0044 never-changed]: 'dd' is never changed
+  --> bugfix_lang_spread_comp.Y:75:8
+   |
+75 |    let dd = {x: y for x in a for y in b if x < y}
+   |        ^^ only read
+   = help: a variable that is only read can be `let const dd = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const dd`
+75 ~    let const dd = {x: y for x in a for y in b if x < y}
+
+warning: bugfix_lang_spread_comp.Y (14 warnings)
 123
 239
 123

@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> reflection.Y:32:8
+   |
+32 |    let n = p["public"]["instance"]["n"]
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+32 ~    let const n = p["public"]["instance"]["n"]
+
+warning: reflection.Y (1 warning)
 ["__construct__", "show"] ["hidden"] ["helper"]
 ["n"] ["LIMIT"] ["secret"] ["SALT"]
 {"class" : ["LIMIT"], "instance" : []}

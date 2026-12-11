@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> bad_notype.Y:2:22
+  |
+2 | define function show(x: NoType) -> None: {
+  |                      ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function show(const x: NoType) -> None: {
+
 error[S0006 notype-written]: the type of parameter 'x' of 'show' is written as NoType, which means any value
  --> bad_notype.Y:2:22
   |
@@ -19,6 +28,15 @@ error[S0006 notype-written]: the type of 'v' is written as NoType, which means a
   |        ^ NoType
   = help: strict files have no `any`: write the real type (`int`, `str`, a class name, `int | None`, ...)
 
+warning[W0044 never-changed]: 'xs' is never changed
+  --> bad_notype.Y:10:8
+   |
+10 |    let xs: list[NoType] = [1]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const xs = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const xs`
+10 ~    let const xs: list[NoType] = [1]
+
 error[S0006 notype-written]: the type of 'xs' is written as NoType, which means any value
   --> bad_notype.Y:10:8
    |
@@ -26,5 +44,5 @@ error[S0006 notype-written]: the type of 'xs' is written as NoType, which means 
    |        ^^ NoType
    = help: strict files have no `any`: write the real type (`int`, `str`, a class name, `int | None`, ...)
 
-error: could not compile bad_notype.Y (4 errors)
+error: could not compile bad_notype.Y (4 errors, 2 warnings)
 rc=1

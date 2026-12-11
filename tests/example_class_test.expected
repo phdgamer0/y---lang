@@ -1,3 +1,67 @@
+warning[W0044 never-changed]: 'other' is never changed
+  --> example_class_test.Y:16:32
+   |
+16 |       define function __less__(other:object()):{
+   |                                ^^^^^ only read
+   = help: write `const other` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const other`
+16 ~       define function __less__(const other:object()):{
+
+warning[W0044 never-changed]: 'other' is never changed
+  --> example_class_test.Y:19:32
+   |
+19 |       define function __less__(other:int()):{
+   |                                ^^^^^ only read
+   = help: write `const other` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const other`
+19 ~       define function __less__(const other:int()):{
+
+warning[W0044 never-changed]: 'index' is never changed
+  --> example_class_test.Y:53:30
+   |
+53 |       define function __at__(index):{
+   |                              ^^^^^ only read
+   = help: write `const index` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const index`
+53 ~       define function __at__(const index):{
+
+warning[W0044 never-changed]: 'index' is never changed
+  --> example_class_test.Y:56:31
+   |
+56 |       define function __put__(index, value):{
+   |                               ^^^^^ only read
+   = help: write `const index` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const index`
+56 ~       define function __put__(const index, value):{
+
+warning[W0044 never-changed]: 'multiplier' is never changed
+  --> example_class_test.Y:59:32
+   |
+59 |       define function __call__(multiplier):{
+   |                                ^^^^^^^^^^ only read
+   = help: write `const multiplier` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const multiplier`
+59 ~       define function __call__(const multiplier):{
+
+warning[W0044 never-changed]: 'index' is never changed
+  --> example_class_test.Y:78:35
+   |
+78 |       define function __advance__(index):{
+   |                                   ^^^^^ only read
+   = help: write `const index` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const index`
+78 ~       define function __advance__(const index):{
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> example_class_test.Y:99:8
+   |
+99 |    let n = NAME()
+   |        ^ only read
+   = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const n`
+99 ~    let const n = NAME()
+
+warning: example_class_test.Y (7 warnings)
 you should see this since we explicitly set it as public so the label under it shouldnt matter
 Program finished successfully in X seconds with code 0
 rc=0

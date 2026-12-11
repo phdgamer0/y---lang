@@ -18,12 +18,30 @@ error[S0017 type-mismatch]: cannot call the constructor of 'Rect': argument 1 ('
   |             ^^^^
   = help: the definition is __construct__(w: float, h: float)
 
+warning[W0044 never-changed]: 's' is never changed
+ --> bad_import_types.Y:7:8
+  |
+7 |    let s := scale(r, "x")
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+7 ~    let const s := scale(r, "x")
+
 error[S0017 type-mismatch]: cannot call 'scale': argument 2 ('k') is str but the parameter is float
  --> bad_import_types.Y:7:13
   |
 7 |    let s := scale(r, "x")
   |             ^^^^^
   = help: the definition is scale(r: Rect, k: float) -> Rect
+
+warning[W0044 never-changed]: 'n' is never changed
+ --> bad_import_types.Y:8:8
+  |
+8 |    let n: int = r.area()
+  |        ^ only read
+  = help: a variable that is only read can be `let const n = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const n`
+8 ~    let const n: int = r.area()
 
 error[S0017 type-mismatch]: cannot initialise 'n': found float, expected int
  --> bad_import_types.Y:8:18
@@ -47,5 +65,5 @@ error[S0020 no-such-member]: class 'Rect' has no field 'depth'
 9 |    println(describe(1.5), s, n, r.depth)
   |                                   ^^^^^ no such field
 
-error: could not compile bad_import_types.Y (6 errors, 1 warning)
+error: could not compile bad_import_types.Y (6 errors, 3 warnings)
 rc=1

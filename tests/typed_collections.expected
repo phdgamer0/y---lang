@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 't' is never changed
+  --> typed_collections.Y:26:8
+   |
+26 |    let t: tuple()[int(), str()] = (1, "a")
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+26 ~    let const t: tuple()[int(), str()] = (1, "a")
+
 warning[W0001 unused-variable]: 'u' is never read
   --> typed_collections.Y:28:15
    |
@@ -6,6 +15,15 @@ warning[W0001 unused-variable]: 'u' is never read
    = help: remove it, or start its name with '_' if it is unused on purpose
    = suggestion: mark it as unused on purpose: `_u`
 28 ~    try: { let _u: tuple()[int(), str()] = ("a", 1) } catch TypeError do: { println("tuple order checked") }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> typed_collections.Y:31:8
+   |
+31 |    let f: float() = 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+31 ~    let const f: float() = 1
 
 warning[W0001 unused-variable]: 'bad' is never read
   --> typed_collections.Y:38:15
@@ -16,7 +34,7 @@ warning[W0001 unused-variable]: 'bad' is never read
    = suggestion: mark it as unused on purpose: `_bad`
 38 ~    try: { let _bad: list()[int()] = [1, "oops"] } catch TypeError do: { println("bad initial value") }
 
-warning: typed_collections.Y (2 warnings)
+warning: typed_collections.Y (4 warnings)
 append blocked
 index write blocked
 insert blocked

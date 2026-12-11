@@ -1,9 +1,27 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_untyped_parameter.Y:2:21
+  |
+2 | define function add(a, b: int) -> int: {
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function add(const a, b: int) -> int: {
+
 error[S0004 untyped-parameter]: parameter 'a' of 'add' has no type
  --> bad_untyped_parameter.Y:2:21
   |
 2 | define function add(a, b: int) -> int: {
   |                     ^ no type
   = help: write the type after the name: `a: int`; `*rest: int` and `**opts: str` also take one
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> bad_untyped_parameter.Y:2:24
+  |
+2 | define function add(a, b: int) -> int: {
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+2 ~ define function add(a, const b: int) -> int: {
 
 error[S0004 untyped-parameter]: parameter 'rest' of 'many' has no type
  --> bad_untyped_parameter.Y:5:23
@@ -19,6 +37,15 @@ error[S0004 untyped-parameter]: parameter 'opts' of 'many' has no type
   |                               ^^^^ no type
   = help: write the type after the name: `opts: int`; `*rest: int` and `**opts: str` also take one
 
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_untyped_parameter.Y:9:8
+  |
+9 |    let f := define lambda function(x, y: int) -> int: { return x + y }
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+9 ~    let const f := define lambda function(x, y: int) -> int: { return x + y }
+
 error[S0004 untyped-parameter]: parameter 'x' of 'lambda' has no type
  --> bad_untyped_parameter.Y:9:36
   |
@@ -26,5 +53,5 @@ error[S0004 untyped-parameter]: parameter 'x' of 'lambda' has no type
   |                                    ^ no type
   = help: write the type after the name: `x: int`; `*rest: int` and `**opts: str` also take one
 
-error: could not compile bad_untyped_parameter.Y (4 errors)
+error: could not compile bad_untyped_parameter.Y (4 errors, 3 warnings)
 rc=1

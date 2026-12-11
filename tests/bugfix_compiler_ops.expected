@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> bugfix_compiler_ops.Y:5:35
+  |
+5 |       define function __plus_eq__(k): {
+  |                                   ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+5 ~       define function __plus_eq__(const k): {
+
+warning[W0044 never-changed]: 'k' is never changed
+ --> bugfix_compiler_ops.Y:9:36
+  |
+9 |       define function __minus_eq__(k): {
+  |                                    ^ only read
+  = help: write `const k` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const k`
+9 ~       define function __minus_eq__(const k): {
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix_compiler_ops.Y:57:18
    |
@@ -16,6 +34,15 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 59 ~    println(!!1 === 0)
 
+warning[W0044 never-changed]: 'flag' is never changed
+  --> bugfix_compiler_ops.Y:62:8
+   |
+62 |    let flag = not 1 == 2
+   |        ^^^^ only read
+   = help: a variable that is only read can be `let const flag = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const flag`
+62 ~    let const flag = not 1 == 2
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   --> bugfix_compiler_ops.Y:62:21
    |
@@ -25,7 +52,61 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
    = suggestion: compare the values with `===`
 62 ~    let flag = not 1 === 2
 
-warning: bugfix_compiler_ops.Y (3 warnings)
+warning[W0044 never-changed]: 'a' is never changed
+  --> bugfix_compiler_ops.Y:66:8
+   |
+66 |    let a = 2 ** 70
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+66 ~    let const a = 2 ** 70
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_compiler_ops.Y:67:8
+   |
+67 |    let b = 2 ** 71
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+67 ~    let const b = 2 ** 71
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix_compiler_ops.Y:72:23
+   |
+72 | define function twice(x): {
+   |                       ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+72 ~ define function twice(const x): {
+
+warning[W0044 never-changed]: 'fns' is never changed
+  --> bugfix_compiler_ops.Y:76:8
+   |
+76 |    let fns = [twice, define lambda function(x): { return x + 100 }]
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const fns = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const fns`
+76 ~    let const fns = [twice, define lambda function(x): { return x + 100 }]
+
+warning[W0044 never-changed]: 'table' is never changed
+  --> bugfix_compiler_ops.Y:78:8
+   |
+78 |    let table = {"k": twice}
+   |        ^^^^^ only read
+   = help: a variable that is only read can be `let const table = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const table`
+78 ~    let const table = {"k": twice}
+
+warning[W0044 never-changed]: 't' is never changed
+   --> bugfix_compiler_ops.Y:126:8
+    |
+126 |    let t = ([i * 2 for i in 0..2], [i * 3 for i in 0..2])
+    |        ^ only read
+    = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const t`
+126 ~    let const t = ([i * 2 for i in 0..2], [i * 3 for i in 0..2])
+
+warning: bugfix_compiler_ops.Y (12 warnings)
 0 &= 5 -> 0
 3 &= 5 -> 5
 0 |= 6 -> 6

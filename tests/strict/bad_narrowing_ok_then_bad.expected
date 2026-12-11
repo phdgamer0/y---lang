@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'x' is never changed
+ --> bad_narrowing_ok_then_bad.Y:2:19
+  |
+2 | define function f(x: int | None) -> int: {
+  |                   ^ only read
+  = help: write `const x` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const x`
+2 ~ define function f(const x: int | None) -> int: {
+
 error[S0022 operator-type]: '+' does not work on None and int
  --> bad_narrowing_ok_then_bad.Y:4:13
   |
@@ -12,5 +21,5 @@ error[S0024 possibly-none]: '+' on a value that may be None (int | None)
   |             ^ may be None
   = help: test `x is not None` first
 
-error: could not compile bad_narrowing_ok_then_bad.Y (2 errors)
+error: could not compile bad_narrowing_ok_then_bad.Y (2 errors, 1 warning)
 rc=1

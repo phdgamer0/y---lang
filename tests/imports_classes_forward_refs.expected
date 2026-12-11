@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'g' is never changed
+ --> imports_classes_forward_refs.Y:3:5
+  |
+3 | let g = 3
+  |     ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+3 ~ let const g = 3
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> imports_classes_forward_refs.Y:15:8
+   |
+15 |    let p = P()
+   |        ^ only read
+   = help: a variable that is only read can be `let const p = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const p`
+15 ~    let const p = P()
+
+warning[W0044 never-changed]: 'inner' is never changed
+  --> imports_classes_forward_refs.Y:18:11
+   |
+18 |       let inner = i
+   |           ^^^^^ only read
+   = help: a variable that is only read can be `let const inner = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const inner`
+18 ~       let const inner = i
+
+warning: imports_classes_forward_refs.Y (3 warnings)
 4.0
 true
 7.0

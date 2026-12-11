@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "ylang/type_test.hpp"
 
 std::string CppTranspiler::transpileExprRaw(Expr *e) {
 	g_curTranspiler = this;
@@ -980,6 +981,8 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 		case TokenType::IS:
 		case TokenType::IS_NOT: {
 			bool neg = bin->op == TokenType::IS_NOT;
+			if (bin->right && bin->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(bin->right)->name)) // `x is int`: a type test
+				return std::string("Value::Bool(ylang_tt::valueIsType(__y_val(") + left + "), \"" + (neg ? "!" : "") + static_cast<VarExpr *>(bin->right)->name + "\"))";
 			if (bin->left && bin->right && bin->left->type == ExprType::STRING && bin->right->type == ExprType::STRING && static_cast<StringExpr *>(bin->left)->val == static_cast<StringExpr *>(bin->right)->val)
 				return std::string("Value::Bool(") + (neg ? "false" : "true") + ")"; // equal literals are one constant in the VM's chunk
 			return std::string("Value::Bool(") + (neg ? "!" : "") + "__y_is(__y_val(" + left + "), __y_val(" + right + ")))";
@@ -1236,6 +1239,8 @@ std::string CppTranspiler::transpileCond(Expr *e) {
 		case TokenType::IS:
 		case TokenType::IS_NOT: {
 			bool neg = bin->op == TokenType::IS_NOT;
+			if (bin->right && bin->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(bin->right)->name)) // `x is int`: a type test
+				return std::string("ylang_tt::valueIsType(__y_val(") + left + "), \"" + (neg ? "!" : "") + static_cast<VarExpr *>(bin->right)->name + "\")";
 			if (bin->left && bin->right && bin->left->type == ExprType::STRING && bin->right->type == ExprType::STRING && static_cast<StringExpr *>(bin->left)->val == static_cast<StringExpr *>(bin->right)->val)
 				return neg ? "false" : "true";
 			return std::string(neg ? "!" : "") + "__y_is(__y_val(" + left + "), __y_val(" + right + "))";

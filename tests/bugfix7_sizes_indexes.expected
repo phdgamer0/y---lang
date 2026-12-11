@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'f' is never changed
+ --> bugfix7_sizes_indexes.Y:2:25
+  |
+2 | define function attempt(f): {
+  |                         ^ only read
+  = help: write `const f` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const f`
+2 ~ define function attempt(const f): {
+
+warning: bugfix7_sizes_indexes.Y (1 warning)
 instance reserve() size cannot be negative
 instance reserve() size too large
 instance reserve() size too large

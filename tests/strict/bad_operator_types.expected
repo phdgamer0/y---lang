@@ -1,9 +1,27 @@
+warning[W0044 never-changed]: 'a' is never changed
+  --> bad_operator_types.Y:10:8
+   |
+10 |    let a := "a" - 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const a`
+10 ~    let const a := "a" - 1
+
 error[S0022 operator-type]: '-' does not work on str and int
   --> bad_operator_types.Y:10:17
    |
 10 |    let a := "a" - 1
    |                 ^ unsupported operands
    = help: the VM raises TypeError for these operand types
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bad_operator_types.Y:11:8
+   |
+11 |    let b := [1] + [1.5]
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+11 ~    let const b := [1] + [1.5]
 
 error[S0022 operator-type]: '+' does not work on list[int] and list[float]
   --> bad_operator_types.Y:11:17
@@ -12,12 +30,39 @@ error[S0022 operator-type]: '+' does not work on list[int] and list[float]
    |                 ^ unsupported operands
    = help: the lists have different element types (int and float)
 
+warning[W0044 never-changed]: 'v' is never changed
+  --> bad_operator_types.Y:12:8
+   |
+12 |    let v := V(1)
+   |        ^ only read
+   = help: a variable that is only read can be `let const v = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const v`
+12 ~    let const v := V(1)
+
+warning[W0044 never-changed]: 'c' is never changed
+  --> bad_operator_types.Y:13:8
+   |
+13 |    let c := v + v
+   |        ^ only read
+   = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const c`
+13 ~    let const c := v + v
+
 error[S0022 operator-type]: '+' does not work on V and V
   --> bad_operator_types.Y:13:15
    |
 13 |    let c := v + v
    |               ^ unsupported operands
    = help: class 'V' defines no __plus__
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> bad_operator_types.Y:14:8
+   |
+14 |    let d := 1 < "a"
+   |        ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+14 ~    let const d := 1 < "a"
 
 error[S0022 operator-type]: '<' does not work on int and str
   --> bad_operator_types.Y:14:15
@@ -26,11 +71,29 @@ error[S0022 operator-type]: '<' does not work on int and str
    |               ^ unsupported operands
    = help: only numbers with numbers, str with str, lists, tuples (by first element) and objects with __less__ can be ordered
 
+warning[W0044 never-changed]: 'e' is never changed
+  --> bad_operator_types.Y:15:8
+   |
+15 |    let e := -"s"
+   |        ^ only read
+   = help: a variable that is only read can be `let const e = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const e`
+15 ~    let const e := -"s"
+
 error[S0022 operator-type]: unary '-' needs a number, found str
   --> bad_operator_types.Y:15:13
    |
 15 |    let e := -"s"
    |             ^ str
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> bad_operator_types.Y:16:8
+   |
+16 |    let f := [1] < (1,)
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+16 ~    let const f := [1] < (1,)
 
 error[S0022 operator-type]: '<' does not work on list[int] and tuple[int]
   --> bad_operator_types.Y:16:17
@@ -39,12 +102,30 @@ error[S0022 operator-type]: '<' does not work on list[int] and tuple[int]
    |                 ^ unsupported operands
    = help: only numbers with numbers, str with str, lists, tuples (by first element) and objects with __less__ can be ordered
 
+warning[W0044 never-changed]: 'g' is never changed
+  --> bad_operator_types.Y:17:8
+   |
+17 |    let g := 1.5 << 2
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+17 ~    let const g := 1.5 << 2
+
 error[S0022 operator-type]: '<<' does not work on float and int
   --> bad_operator_types.Y:17:17
    |
 17 |    let g := 1.5 << 2
    |                 ^^ unsupported operands
    = help: bit operations need ints
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> bad_operator_types.Y:18:8
+   |
+18 |    let h := None + 1
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+18 ~    let const h := None + 1
 
 error[S0022 operator-type]: '+' does not work on None and int
   --> bad_operator_types.Y:18:18
@@ -53,6 +134,15 @@ error[S0022 operator-type]: '+' does not work on None and int
    |                  ^ unsupported operands
    = help: None has no operators; test `x is not None` first
 
+warning[W0044 never-changed]: 'i' is never changed
+  --> bad_operator_types.Y:19:8
+   |
+19 |    let i := 3 * "ab"
+   |        ^ only read
+   = help: a variable that is only read can be `let const i = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const i`
+19 ~    let const i := 3 * "ab"
+
 error[S0022 operator-type]: '*' does not work on int and str
   --> bad_operator_types.Y:19:15
    |
@@ -60,5 +150,5 @@ error[S0022 operator-type]: '*' does not work on int and str
    |               ^ unsupported operands
    = help: write the string first: `s * 3`
 
-error: could not compile bad_operator_types.Y (9 errors)
+error: could not compile bad_operator_types.Y (9 errors, 10 warnings)
 rc=1

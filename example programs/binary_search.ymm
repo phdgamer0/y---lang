@@ -8,7 +8,7 @@
 
 let probes = 0
 
-define function binary_search(xs, target): {
+define function binary_search(const xs, const target): {
    let lo, hi = 0, length(xs) - 1
    while lo <= hi do: {
       probes += 1
@@ -30,7 +30,7 @@ define function search_rec(xs, target, lo, hi): {
 }
 
 ~ Lower bound: the first index whose element is >= target (where to insert).
-define function lower_bound(xs, target): {
+define function lower_bound(const xs, const target): {
    let lo, hi = 0, length(xs)
    while lo < hi do: {
       let mid = (lo + hi) // 2

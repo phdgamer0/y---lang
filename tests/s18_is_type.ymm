@@ -1,0 +1,30 @@
+define class Animal: {
+    #public:
+        define function __construct__(): { }
+    #protected:
+    #private:
+}
+define class Dog: inherits Animal: {
+    #public:
+        define function __construct__(): { }
+    #protected:
+    #private:
+}
+define function main(): {
+    let x = 3
+    let list = [1, 2]
+    println(x is int, x is not int, x is float, x is string, x is str, x is bool, x is bigint)
+    println(2.5 is float, "s" is string, "s" is str, true is bool, [1] is list, {1} is set, (1, 2) is tuple, {"a": 1} is dict)
+    println(2 ** 70 is int, 2 ** 70 is bigint, x is not bigint)
+    println(list is list, list is not list, list is not int)
+    println(None is None, x is not None, x is None)
+    println(x is int(), x is not int())
+    let d = Dog()
+    println(d is Dog, d is Animal, d is not Animal, x is Dog)
+    let r = 1..4
+    println(r is range, x is range)
+    if x is int: println("int branch")
+    if x is not str: println("not a str")
+    let t = typeof(x) === "integer"
+    println(t)
+}

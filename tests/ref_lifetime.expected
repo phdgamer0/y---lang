@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'r' is never changed
+  --> ref_lifetime.Y:10:8
+   |
+10 |    let r = leak()
+   |        ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+10 ~    let const r = leak()
+
 warning[W0009 constant-condition]: this if condition is always true
   --> ref_lifetime.Y:23:7
    |
@@ -14,7 +23,7 @@ warning[W0001 unused-variable]: 'reuse' is never read
    = suggestion: mark it as unused on purpose: `_reuse`
 28 ~    let _reuse = 99
 
-warning: ref_lifetime.Y (2 warnings)
+warning: ref_lifetime.Y (3 warnings)
 [alive, 7]
 [NoType, NoType]
 NoType

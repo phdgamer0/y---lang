@@ -6,6 +6,6 @@ define function main() -> None: {
    let r := Rect(2.0, 3.0)
    let big := scale(r, 2.0)
    println(r.area(), big.area(), UNIT, describe(1), describe("a"))
-   let w: float = big.w
+   let const w: float = big.w
    println(w + UNIT)
 }

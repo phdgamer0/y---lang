@@ -24,7 +24,7 @@ define function main(): {
    ~ A small log parser.
    let log = ["2024-03-01 ERROR disk full", "2024-03-02 INFO started", "2024-03-05 ERROR timeout"]
    for line in log do: {
-      let parts = search("(\\d+)-(\\d+)-(\\d+) (\\w+) (.*)", line)
+      let const parts = search("(\\d+)-(\\d+)-(\\d+) (\\w+) (.*)", line)
       if parts[4] === "ERROR": { println("day", parts[3], "->", parts[5]) }
    }
 

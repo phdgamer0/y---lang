@@ -63,6 +63,15 @@ error[S0032 bad-subscript]: a slice of tuple[int, int] has no static length
   |                                             ^ tuple[int, int]
   = help: use `.to_list()` first, or index single elements
 
+warning[W0044 never-changed]: 'i' is never changed
+ --> bad_subscript.Y:7:8
+  |
+7 |    for i in x do: { println(i) }
+  |        ^ only read
+  = help: write `for const i in ...`
+  = suggestion: make it const: `for const`
+7 ~    for const i in x do: { println(i) }
+
 error[S0032 bad-subscript]: cannot loop over a value of type int
  --> bad_subscript.Y:7:13
   |
@@ -76,5 +85,5 @@ error[S0017 type-mismatch]: cannot use this key on a dict[str, int]: found int, 
   |              ^ int
   = help: the only implicit conversion is int to float (and int to bigint)
 
-error: could not compile bad_subscript.Y (8 errors, 3 warnings)
+error: could not compile bad_subscript.Y (8 errors, 4 warnings)
 rc=1

@@ -1,3 +1,228 @@
+warning[W0044 never-changed]: 'x' is never changed
+  --> switch_table.Y:57:25
+   |
+57 | define function tab_lit(x): {
+   |                         ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+57 ~ define function tab_lit(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> switch_table.Y:67:25
+   |
+67 | define function chn_lit(x, never): {
+   |                         ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+67 ~ define function chn_lit(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+  --> switch_table.Y:67:28
+   |
+67 | define function chn_lit(x, never): {
+   |                            ^^^^^ only read
+   = help: write `const never` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const never`
+67 ~ define function chn_lit(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> switch_table.Y:78:26
+   |
+78 | define function tab_enum(x): {
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+78 ~ define function tab_enum(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> switch_table.Y:90:26
+   |
+90 | define function chn_enum(x, never): {
+   |                          ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+90 ~ define function chn_enum(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+  --> switch_table.Y:90:29
+   |
+90 | define function chn_enum(x, never): {
+   |                             ^^^^^ only read
+   = help: write `const never` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const never`
+90 ~ define function chn_enum(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:103:27
+    |
+103 | define function tab_const(x): {
+    |                           ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+103 ~ define function tab_const(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:113:27
+    |
+113 | define function chn_const(x, never): {
+    |                           ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+113 ~ define function chn_const(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:113:30
+    |
+113 | define function chn_const(x, never): {
+    |                              ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+113 ~ define function chn_const(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:124:26
+    |
+124 | define function tab_edge(x): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+124 ~ define function tab_edge(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:131:26
+    |
+131 | define function chn_edge(x, never): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+131 ~ define function chn_edge(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:131:29
+    |
+131 | define function chn_edge(x, never): {
+    |                             ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+131 ~ define function chn_edge(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:139:26
+    |
+139 | define function tab_r255(x): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+139 ~ define function tab_r255(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:146:26
+    |
+146 | define function chn_r255(x, never): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+146 ~ define function chn_r255(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:146:29
+    |
+146 | define function chn_r255(x, never): {
+    |                             ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+146 ~ define function chn_r255(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:154:26
+    |
+154 | define function tab_r256(x): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+154 ~ define function tab_r256(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:161:26
+    |
+161 | define function chn_r256(x, never): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+161 ~ define function chn_r256(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:161:29
+    |
+161 | define function chn_r256(x, never): {
+    |                             ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+161 ~ define function chn_r256(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:169:26
+    |
+169 | define function tab_wide(x): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+169 ~ define function tab_wide(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:178:26
+    |
+178 | define function chn_wide(x, never): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+178 ~ define function chn_wide(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:178:29
+    |
+178 | define function chn_wide(x, never): {
+    |                             ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+178 ~ define function chn_wide(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:188:26
+    |
+188 | define function tab_huge(x): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+188 ~ define function tab_huge(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:195:26
+    |
+195 | define function chn_huge(x, never): {
+    |                          ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+195 ~ define function chn_huge(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:195:29
+    |
+195 | define function chn_huge(x, never): {
+    |                             ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+195 ~ define function chn_huge(x, const never): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:203:25
+    |
+203 | define function tab_dup(x): {
+    |                         ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+203 ~ define function tab_dup(const x): {
+
 warning[W0017 duplicate-case]: this case value already appears on line 205
    --> switch_table.Y:207:12
     |
@@ -5,12 +230,102 @@ warning[W0017 duplicate-case]: this case value already appears on line 205
     |            ^
     = help: the first matching case wins, so this body never runs; remove it or change the value
 
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:211:25
+    |
+211 | define function chn_dup(x, never): {
+    |                         ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+211 ~ define function chn_dup(const x, never): {
+
+warning[W0044 never-changed]: 'never' is never changed
+   --> switch_table.Y:211:28
+    |
+211 | define function chn_dup(x, never): {
+    |                            ^^^^^ only read
+    = help: write `const never` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const never`
+211 ~ define function chn_dup(x, const never): {
+
 warning[W0017 duplicate-case]: this case value already appears on line 213
    --> switch_table.Y:215:12
     |
 215 |       case 1 then do: { return "second 1" }
     |            ^
     = help: the first matching case wins, so this body never runs; remove it or change the value
+
+warning[W0044 never-changed]: 'label' is never changed
+   --> switch_table.Y:221:25
+    |
+221 | define function compare(label, targets, tab, chn): {
+    |                         ^^^^^ only read
+    = help: write `const label` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const label`
+221 ~ define function compare(const label, targets, tab, chn): {
+
+warning[W0044 never-changed]: 'tab' is never changed
+   --> switch_table.Y:221:41
+    |
+221 | define function compare(label, targets, tab, chn): {
+    |                                         ^^^ only read
+    = help: write `const tab` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const tab`
+221 ~ define function compare(label, targets, const tab, chn): {
+
+warning[W0044 never-changed]: 'chn' is never changed
+   --> switch_table.Y:221:46
+    |
+221 | define function compare(label, targets, tab, chn): {
+    |                                              ^^^ only read
+    = help: write `const chn` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const chn`
+221 ~ define function compare(label, targets, tab, const chn): {
+
+warning[W0044 never-changed]: 'a' is never changed
+   --> switch_table.Y:225:11
+    |
+225 |       let a = tab(t)
+    |           ^ only read
+    = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const a`
+225 ~       let const a = tab(t)
+
+warning[W0044 never-changed]: 'b' is never changed
+   --> switch_table.Y:226:11
+    |
+226 |       let b = chn(t, "~never~")
+    |           ^ only read
+    = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const b`
+226 ~       let const b = chn(t, "~never~")
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:237:23
+    |
+237 | define function steps(x): {
+    |                       ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+237 ~ define function steps(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:250:24
+    |
+250 | define function nested(x, y): {
+    |                        ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+250 ~ define function nested(const x, y): {
+
+warning[W0044 never-changed]: 'y' is never changed
+   --> switch_table.Y:250:27
+    |
+250 | define function nested(x, y): {
+    |                           ^ only read
+    = help: write `const y` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const y`
+250 ~ define function nested(x, const y): {
 
 warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
    --> switch_table.Y:252:12
@@ -26,7 +341,133 @@ warning[W0010 switch-without-exit]: this case body never leaves the switch or ch
     |            ^
     = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 
-warning: switch_table.Y (4 warnings)
+warning[W0044 never-changed]: 'i' is never changed
+   --> switch_table.Y:270:8
+    |
+270 |    for i in range(limit) do: {
+    |        ^ only read
+    = help: write `for const i in ...`
+    = suggestion: make it const: `for const`
+270 ~    for const i in range(limit) do: {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:287:30
+    |
+287 | define function default_last(x): {
+    |                              ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+287 ~ define function default_last(const x): {
+
+warning[W0044 never-changed]: 'Color' is never changed
+   --> switch_table.Y:294:24
+    |
+294 | define function shadow(Color, x): {
+    |                        ^^^^^ only read
+    = help: write `const Color` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const Color`
+294 ~ define function shadow(const Color, x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:294:31
+    |
+294 | define function shadow(Color, x): {
+    |                               ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+294 ~ define function shadow(Color, const x): {
+
+warning[W0044 never-changed]: 'BASE' is never changed
+   --> switch_table.Y:300:30
+    |
+300 | define function shadow_const(BASE, x): {
+    |                              ^^^^ only read
+    = help: write `const BASE` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const BASE`
+300 ~ define function shadow_const(const BASE, x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:300:36
+    |
+300 | define function shadow_const(BASE, x): {
+    |                                    ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+300 ~ define function shadow_const(BASE, const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:306:28
+    |
+306 | define function local_enum(x): {
+    |                            ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+306 ~ define function local_enum(const x): {
+
+warning[W0044 never-changed]: 'Color' is never changed
+   --> switch_table.Y:307:8
+    |
+307 |    let Color = Flag
+    |        ^^^^^ only read
+    = help: a variable that is only read can be `let const Color = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const Color`
+307 ~    let const Color = Flag
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:313:23
+    |
+313 | define function later(x): {
+    |                       ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+313 ~ define function later(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:327:32
+    |
+327 | define function private_member(x): {
+    |                                ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+327 ~ define function private_member(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:333:32
+    |
+333 | define function unknown_member(x): {
+    |                                ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+333 ~ define function unknown_member(const x): {
+
+warning[W0044 never-changed]: 'x' is never changed
+   --> switch_table.Y:340:23
+    |
+340 | define function words(x): {
+    |                       ^ only read
+    = help: write `const x` in the parameter list; a write in the body then raises an error at once
+    = suggestion: make it const: `const x`
+340 ~ define function words(const x): {
+
+warning[W0044 never-changed]: 'ints' is never changed
+   --> switch_table.Y:349:8
+    |
+349 |    let ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255, 256, 257, 258, -9223372036854775807, 9223372036854775807]
+    |        ^^^^ only read
+    = help: a variable that is only read can be `let const ints = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const ints`
+349 ~    let const ints = [265, 266, 1, 2, 3, 5, 20, -4, 0, 4, 8, 9, 19, 21, -5, 100, 103, 94, 10, 11, 12, 50, 51, 7, 300, 254, 255, 256, 257, 258, -9223372036854775807, 9223372036854775807]
+
+warning[W0044 never-changed]: 'others' is never changed
+   --> switch_table.Y:350:8
+    |
+350 |    let others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Plain(), Color, Color.RED]
+    |        ^^^^^^ only read
+    = help: a variable that is only read can be `let const others = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const others`
+350 ~    let const others = [1.0, 2.0, 2.5, 3.0, -4.0, 10.0, true, false, "1", "2", "", None, bigint(2), [2], (2,), {1: 2}, {1}, Plain(), Color, Color.RED]
+
+warning: switch_table.Y (53 warnings)
 literals 52 targets, 0 different
 enum members 52 targets, 0 different
 constants 52 targets, 0 different

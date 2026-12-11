@@ -5,6 +5,15 @@ error[S0025 missing-return-value]: 'a' is declared `-> int` but can reach its en
   |                 ^ may fall off the end
   = help: add a `return` on every path, or declare the function `-> None`
 
+warning[W0044 never-changed]: 'n' is never changed
+ --> bad_return_paths.Y:2:19
+  |
+2 | define function a(n: int) -> int: {
+  |                   ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+2 ~ define function a(const n: int) -> int: {
+
 error[S0025 missing-return-value]: 'b' is declared `-> None` but returns a int
  --> bad_return_paths.Y:6:11
   |
@@ -19,5 +28,5 @@ error[S0025 missing-return-value]: 'c' must return a int here
   |    ^^^^^^ no value
   = help: write `return value`, or declare the function `-> None`
 
-error: could not compile bad_return_paths.Y (3 errors)
+error: could not compile bad_return_paths.Y (3 errors, 1 warning)
 rc=1

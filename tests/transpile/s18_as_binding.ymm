@@ -1,0 +1,47 @@
+define function show(v): {
+    if v is int as n: {
+        println("int", n + 1)
+    } elif v is str as s: {
+        println("str", s + "!")
+    } elif v is list as @l: {
+        l.append(9)
+        println("list", l)
+    } else: {
+        println("other", v)
+    }
+}
+define function main(): {
+    show(3)
+    show("a")
+    let xs = [1]
+    show(xs)
+    println(xs)
+    let v = 5
+    if v is int as @n: {
+        n = n + 10
+    }
+    println(v)
+    if v is int as @const n: {
+        v = 40
+        println(n)
+    }
+    if typeof(v) === "integer" as const k: {
+        println(k)
+    }
+    let ys = [[1], [2]]
+    if ys is list as $c: {
+        c.append(3)
+        println(c, ys)
+    }
+    let q = 3
+    while q is int as m do: {
+        println(m)
+        q = "x"
+    }
+    let z = None
+    if z !== None as t: {
+        println("no")
+    } else: {
+        println("none")
+    }
+}

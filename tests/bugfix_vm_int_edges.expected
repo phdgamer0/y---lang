@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'v' is never changed
+  --> bugfix_vm_int_edges.Y:32:8
+   |
+32 |    for v in [mx, mn] do: {
+   |        ^ only read
+   = help: write `for const v in ...`
+   = suggestion: make it const: `for const`
+32 ~    for const v in [mx, mn] do: {
+
 warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
   --> bugfix_vm_int_edges.Y:34:15
    |
@@ -5,7 +14,7 @@ warning[W0010 switch-without-exit]: this case body never leaves the switch or ch
    |               ^
    = help: a switch matches again after each body: end it with `break` or `return`, or change the variable being switched on
 
-warning: bugfix_vm_int_edges.Y (1 warning)
+warning: bugfix_vm_int_edges.Y (2 warnings)
 9223372036854775807
 9223372036854775808
 9223372036854775809

@@ -1,0 +1,8 @@
+#mode=strict
+let g: int | str = 5
+define function main() -> None: {
+   if g is int as @n: {
+      n = n + 1
+   }
+   println(g)
+}

@@ -1,0 +1,37 @@
+warning[W0001 unused-variable]: 'n' is never read
+ --> bad_s18_as_const_write.Y:4:25
+  |
+4 |    if v is int as const n: {
+  |                         ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+
+error[S0026 const-write]: cannot assign to 'n': it is const (ConstError at run time)
+ --> bad_s18_as_const_write.Y:5:7
+  |
+5 |       n = 2
+  |       ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+warning[W0039 const-reassignment]: 'n' is const and cannot be assigned
+ --> bad_s18_as_const_write.Y:5:9
+  |
+5 |       n = 2
+  |         ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+error[S0026 const-write]: cannot assign to 'm': it is const (ConstError at run time)
+ --> bad_s18_as_const_write.Y:8:7
+  |
+8 |       m = 3
+  |       ^ const
+  = help: drop `const` from the declaration, or keep the value as it is
+
+warning[W0039 const-reassignment]: 'm' is const and cannot be assigned
+ --> bad_s18_as_const_write.Y:8:9
+  |
+8 |       m = 3
+  |         ^
+  = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+error: could not compile bad_s18_as_const_write.Y (2 errors, 3 warnings)
+rc=1

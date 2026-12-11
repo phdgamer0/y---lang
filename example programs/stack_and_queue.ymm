@@ -39,7 +39,7 @@ define class Queue: {
 
 ~ Stack use: every closing bracket must match the latest opening one.
 define function balanced(text): {
-   let pairs = {")": "(", "]": "[", "}": "{"}
+   let const pairs = {")": "(", "]": "[", "}": "{"}
    let stack = Stack()
    for ch in text do: {
       if ch is in "([{": { stack.push(ch) }
@@ -55,7 +55,7 @@ define function bfs(graph, start): {
    let seen = [start]
    let queue = Queue().enqueue(start)
    while not queue.is_empty() do: {
-      let node = queue.dequeue()
+      let const node = queue.dequeue()
       for next in graph[node] do: {
          if next is not in seen: { seen.append(next) queue.enqueue(next) }
       }
@@ -68,7 +68,7 @@ define function main(): {
    println(s, s.size(), s.peek())
    println("popped", s.pop())
    println(s)
-   for x in s do: { print(x, " ") }
+   for const x in s do: { print(x, " ") }
    println()
 
    let q = Queue().enqueue("a").enqueue("b").enqueue("c")

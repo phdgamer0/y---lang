@@ -1,0 +1,15 @@
+#mode=strict
+~ `as @r`: a reference into the union, written through in a hot loop (T &r = std::get<T>(v))
+define function main() -> None: {
+   let v: int | str = 0
+   let s: int | str = "ab"
+   let total := 0
+   for i in 0..4000000 do: {
+      if v is int as @r: { r = r + 3 }
+      if s is str as @t: {
+         if i % 500000 === 0: { t = "q" }
+      }
+      if v is int as @const k: { total += k % 11 }
+   }
+   println(total, v, s)
+}

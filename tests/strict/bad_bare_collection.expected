@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'xs' is never changed
+ --> bad_bare_collection.Y:2:23
+  |
+2 | define function total(xs: list) -> int: {
+  |                       ^^ only read
+  = help: write `const xs` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const xs`
+2 ~ define function total(const xs: list) -> int: {
+
 error[S0007 bare-collection-type]: the type of parameter 'xs' of 'total' is a bare 'list': it has no element types
  --> bad_bare_collection.Y:2:23
   |
@@ -12,12 +21,30 @@ error[S0007 bare-collection-type]: the type of the result of 'names' is a bare '
   |                 ^^^^^ dict
   = help: write the element types, for example `dict[str, int]`
 
+warning[W0044 never-changed]: 's' is never changed
+ --> bad_bare_collection.Y:9:8
+  |
+9 |    let s: set = {1}
+  |        ^ only read
+  = help: a variable that is only read can be `let const s = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const s`
+9 ~    let const s: set = {1}
+
 error[S0007 bare-collection-type]: the type of 's' is a bare 'set': it has no element types
  --> bad_bare_collection.Y:9:8
   |
 9 |    let s: set = {1}
   |        ^ set
   = help: write the element types, for example `set[int]`
+
+warning[W0044 never-changed]: 'nested' is never changed
+  --> bad_bare_collection.Y:10:8
+   |
+10 |    let nested: list[list] = [[1]]
+   |        ^^^^^^ only read
+   = help: a variable that is only read can be `let const nested = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const nested`
+10 ~    let const nested: list[list] = [[1]]
 
 error[S0007 bare-collection-type]: the type of 'nested' is a bare 'list': it has no element types
   --> bad_bare_collection.Y:10:8
@@ -26,6 +53,24 @@ error[S0007 bare-collection-type]: the type of 'nested' is a bare 'list': it has
    |        ^^^^^^ list
    = help: write the element types, for example `list[int]`
 
+warning[W0044 never-changed]: 'ok' is never changed
+  --> bad_bare_collection.Y:11:8
+   |
+11 |    let ok: list[list[int]] = [[1]]
+   |        ^^ only read
+   = help: a variable that is only read can be `let const ok = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ok`
+11 ~    let const ok: list[list[int]] = [[1]]
+
+warning[W0044 never-changed]: 't' is never changed
+  --> bad_bare_collection.Y:12:8
+   |
+12 |    let t: tuple = (1, 2)
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+12 ~    let const t: tuple = (1, 2)
+
 error[S0007 bare-collection-type]: the type of 't' is a bare 'tuple': it has no element types
   --> bad_bare_collection.Y:12:8
    |
@@ -33,5 +78,5 @@ error[S0007 bare-collection-type]: the type of 't' is a bare 'tuple': it has no 
    |        ^ tuple
    = help: write the element types, for example `tuple[int, str]`
 
-error: could not compile bad_bare_collection.Y (5 errors)
+error: could not compile bad_bare_collection.Y (5 errors, 5 warnings)
 rc=1

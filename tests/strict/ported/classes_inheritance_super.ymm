@@ -54,7 +54,7 @@ define function main() -> None: {
 
    println(shapes.map(define lambda function(s: Shape) -> int | float: { return s.area() }))
 
-   let sq := shapes[1]
+   let const sq := shapes[1]
    println(sq is Square, sq is Rect, sq is Shape, sq is Circle)
    println(Square.__mro__, Circle.__mro__, sq.__class_name__)
 }

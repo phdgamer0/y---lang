@@ -67,6 +67,24 @@ struct Narrow {
 	std::map<std::string, TypeP> v;
 };
 
+// S18: a type test that narrows (`v is int`, `typeof(v) === "integer"`, `v !== None`, `v is Circle`)
+struct TestInfo {
+	Expr *src = nullptr;
+	bool neg = false;							// the branch that runs when the test is FALSE is the positive one for `x is not T`
+	std::function<bool(TypeP)> pick; // does this union member pass the test
+	std::function<bool(TypeP)> keepNo; // members that can still be there when the test fails (default: those that do not pass)
+};
+struct NarrowRec { // a narrowing that was applied to a plain name: checked when the function is done
+	std::string name;
+	int line, col;
+	bool global, refParam;
+};
+
+struct AsRef {
+	std::string name, alias;
+	int line, col;
+};
+
 struct FnCtx {
 	TypeP ret = nullptr;
 	std::string name;
@@ -150,6 +168,16 @@ struct StrictTc {
 	bool alwaysLeaves(Stmt *s, bool isLast);
 	void narrowFor(Expr *cond, std::map<std::string, TypeP> &pos, std::map<std::string, TypeP> &neg);
 	void applyNarrow(const std::map<std::string, TypeP> &m);
+	// ---- S18 narrowing (strict_narrow.cpp)
+	std::vector<NarrowRec> pendingNarrow;
+	std::vector<AsRef> pendingAsRef, asRefAll;
+	std::map<std::string, std::pair<int, int>> narrowAt; // where the test that produced the narrowing of a name is
+	TestInfo *asTest = nullptr;									 // set while the `as` binding of an if / while is checked
+	bool parseTest(Expr *c, TestInfo &t);
+	TypeP narrowedBy(TypeP t, const TestInfo &ti, bool positive);
+	void narrowedBlock(std::vector<Stmt *> &body, Expr *cond, const std::map<std::string, TypeP> &pos);
+	void finishNarrowing(FuncStmt *f);
+	void aliasWalk(std::vector<Stmt *> &rest, const std::string &v, TypeP narrowed, int line, int col);
 	void checkCondition(Expr *c);
 
 	// ---- expressions

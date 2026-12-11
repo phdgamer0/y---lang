@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'r' is never changed
+ --> return_ref_type_local.Y:6:8
+  |
+6 |    let r = f()
+  |        ^ only read
+  = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const r`
+6 ~    let const r = f()
+
+warning: return_ref_type_local.Y (1 warning)
 error[E0029 OwnershipError]: Cannot return a reference to a local variable
  --> return_ref_type_local.Y:3:4  in f()
   |

@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'b' is never changed
+ --> list_concat.Y:3:8
+  |
+3 |    let b = [3, [4]]
+  |        ^ only read
+  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const b`
+3 ~    let const b = [3, [4]]
+
+warning[W0044 never-changed]: 't' is never changed
+  --> list_concat.Y:14:8
+   |
+14 |    let t = "x" + [1]
+   |        ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+14 ~    let const t = "x" + [1]
+
+warning: list_concat.Y (2 warnings)
 [1, 2, 3, [4]]
 [1, 2]
 [1]

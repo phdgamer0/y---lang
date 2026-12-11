@@ -1,0 +1,27 @@
+error[S0035 unsafe-narrowing]: 'x' cannot be narrowed by this test: a reference to it is taken in this function (`@x`), so its type could change behind the test
+  --> bad_s18_none_nn1.Y:15:9
+   |
+15 |    if x is not None: {
+   |         ^^ not a stable name
+   = help: bind the checked value with `as`: `if x is int as n:` and use n inside
+
+warning[W0044 never-changed]: 'y' is never changed
+  --> bad_s18_none_nn1.Y:22:11
+   |
+22 |       let y: Node | None = a
+   |           ^ only read
+   = help: a variable that is only read can be `let const y = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const y`
+22 ~       let const y: Node | None = a
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> bad_s18_none_nn1.Y:23:40
+   |
+23 |       println(y is None, y === None, y == None)
+   |                                        ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+23 ~       println(y is None, y === None, y === None)
+
+error: could not compile bad_s18_none_nn1.Y (1 error, 2 warnings)
+rc=1

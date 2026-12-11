@@ -57,7 +57,7 @@ define function main(): {
    println(shapes.map(define lambda function(s): { return s.area() }))
 
    ~ Instance-of tests follow the inheritance chain.
-   let sq = shapes[1]
+   let const sq = shapes[1]
    println(sq is Square, sq is Rect, sq is Shape, sq is Circle)
    println(Square.__parents__, Circle.__parents__, sq.__class_name__)
 

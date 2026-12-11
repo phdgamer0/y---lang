@@ -3,6 +3,7 @@
 #include "ylang/compiler.hpp"
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
+#include "ylang/type_test.hpp"
 
 // an operand count is one byte in the bytecode; refuse instead of wrapping modulo 256
 static uint8_t countByte(size_t n, int line, int col) {
@@ -2695,6 +2696,17 @@ void ByteCodeCompiler::compileBinary(BinExpr *b) {
 		if (b->op == TokenType::MINUS && b->unary) {
 			compile(b->right);
 			emitByte(OpCode::OP_NEGATE, b->line, b->col);
+			return;
+		}
+		if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name)) {
+			// `x is int`: a type test, whatever `int` is in scope
+			vector<CopyMode> m(2, CopyMode::SHALLOW);
+			auto *call = new CallExpr("__istype", {b->left, new StringExpr((b->op == TokenType::IS_NOT ? "!" : "") + static_cast<VarExpr *>(b->right)->name)}, m);
+			call->line = b->line;
+			call->col = b->col;
+			call->args[1]->line = b->line;
+			call->args[1]->col = b->col;
+			compile(call);
 			return;
 		}
 		ValueType lt = tryExtractType(b->left);

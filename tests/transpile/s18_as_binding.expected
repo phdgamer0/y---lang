@@ -1,0 +1,67 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> s18_as_binding.Y:2:20
+  |
+2 |     if v is int as n: {
+  |                    ^ only read
+  = help: bind it with `as const n`
+  = suggestion: make it const: `const n`
+2 ~     if v is int as const n: {
+
+warning[W0044 never-changed]: 's' is never changed
+ --> s18_as_binding.Y:4:24
+  |
+4 |     } elif v is str as s: {
+  |                        ^ only read
+  = help: bind it with `as const s`
+  = suggestion: make it const: `const s`
+4 ~     } elif v is str as const s: {
+
+warning[W0044 never-changed]: 'ys' is never changed
+  --> s18_as_binding.Y:31:9
+   |
+31 |     let ys = [[1], [2]]
+   |         ^^ only read
+   = help: a variable that is only read can be `let const ys = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const ys`
+31 ~     let const ys = [[1], [2]]
+
+warning[W0044 never-changed]: 'm' is never changed
+  --> s18_as_binding.Y:37:23
+   |
+37 |     while q is int as m do: {
+   |                       ^ only read
+   = help: bind it with `as const m`
+   = suggestion: make it const: `const m`
+37 ~     while q is int as const m do: {
+
+warning[W0044 never-changed]: 'z' is never changed
+  --> s18_as_binding.Y:41:9
+   |
+41 |     let z = None
+   |         ^ only read
+   = help: a variable that is only read can be `let const z = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const z`
+41 ~     let const z = None
+
+warning[W0001 unused-variable]: 't' is never read
+  --> s18_as_binding.Y:42:22
+   |
+42 |     if z !== None as t: {
+   |                      ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+42 ~     if z !== None as _t: {
+
+warning: s18_as_binding.Y (6 warnings)
+int 4
+str a!
+list [1, 9]
+[1]
+15
+40
+40
+[[1], [2], 3] [[1], [2]]
+3
+none
+Program finished successfully in X seconds with code 0
+rc=0

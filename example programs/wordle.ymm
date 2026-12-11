@@ -25,8 +25,8 @@ let const CLEAR_SCREEN = "\033[H\033[2J"
 
 ~ PARAMETER DEFAULTS & LOCKS: 
 ~ place_holder:string(' ') locks the parameter to a string and sets its default to ' '
-define function Draw_chances(max_chances:int(), Word:string(), place_holder:string(' ')):{
-	let columns := 5
+define function Draw_chances(max_chances:int(), const Word:string(), place_holder:string(' ')):{
+	let const columns := 5
 	
 	~ MULTI-DECLARATION: Declaring multiple variables at once (initializes to NoType).
 	let top_edge, mid_edge, bot_edge
@@ -39,7 +39,7 @@ define function Draw_chances(max_chances:int(), Word:string(), place_holder:stri
 	let row_content_filled = '║'
 	println(top_edge)
 	
-	for i in range(max_chances) do:{
+	for const i in range(max_chances) do:{
 	    ~ RANGE OPERATOR: The '..' operator generates an inline sequence between bounds.
 		for j in i*columns..(i+1)*columns do:{
 			let ch = all_guesses.get(j, place_holder)
@@ -63,7 +63,7 @@ define function Draw_chances(max_chances:int(), Word:string(), place_holder:stri
 
 ~ Reads one guess. When stdin is closed (an unattended run) input() gives None;
 ~ we treat that as "q" so the program quits instead of crashing.
-define function ask(chances:int()):{
+define function ask(const chances:int()):{
 	let answer = input(f"chances: {chances}\nenter the 5 letter word to play or q to exit: ", string())
 	if answer is None: return "q"
 	return answer.lower()

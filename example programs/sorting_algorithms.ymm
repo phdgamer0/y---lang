@@ -8,8 +8,8 @@
 
 ~ Each in-place sort receives the list by reference (@xs) and changes it.
 define function bubble_sort(@xs): {
-   let n = length(xs)
-   for i in 0..n do: {
+   let const n = length(xs)
+   for const i in 0..n do: {
       let swapped = false
       for j in 0..(n - 1 - i) do: {
          if xs[j] > xs[j + 1]: {
@@ -22,7 +22,7 @@ define function bubble_sort(@xs): {
 }
 
 define function insertion_sort(@xs): {
-   for i in 1..length(xs) do: {
+   for const i in 1..length(xs) do: {
       let key = xs[i]
       let j = i - 1
       while j >= 0 and xs[j] > key do: {
@@ -34,7 +34,7 @@ define function insertion_sort(@xs): {
 }
 
 define function selection_sort(@xs): {
-   let n = length(xs)
+   let const n = length(xs)
    for i in 0..n do: {
       let smallest = i
       for j in (i + 1)..n do: {
@@ -63,7 +63,7 @@ define function merge_sort(xs): {
 
 define function quick_sort(xs): {
    if length(xs) <= 1: { return xs }
-   let pivot = xs[length(xs) // 2]
+   let const pivot = xs[length(xs) // 2]
    ~ (A lambda could not see 'pivot': there are no closures, so use plain loops.)
    let smaller, equal, larger = [], [], []
    for x in xs do: {
@@ -76,7 +76,7 @@ define function quick_sort(xs): {
 
 define function main(): {
    let data = [34, 7, 23, 32, 5, 62, 32, 7, 1, 18]
-   let expected = data.sorted()
+   let const expected = data.sorted()
    println("input   :", data)
    println("expected:", expected)
 
@@ -91,9 +91,9 @@ define function main(): {
    selection_sort(@c)
    println("selection", c, c === expected)
 
-   let m = merge_sort(data)
+   let const m = merge_sort(data)
    println("merge    ", m, m === expected)
-   let q = quick_sort(data)
+   let const q = quick_sort(data)
    println("quick    ", q, q === expected)
 
    ~ The original is untouched by the functions that return new lists.

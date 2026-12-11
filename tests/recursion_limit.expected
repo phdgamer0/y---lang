@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> recursion_limit.Y:1:19
+  |
+1 | define function d(n): { if n == 0: return 0 return 1 + d(n-1) }
+  |                   ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+1 ~ define function d(const n): { if n == 0: return 0 return 1 + d(n-1) }
+
 warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
  --> recursion_limit.Y:1:30
   |
@@ -7,7 +16,7 @@ warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
   = suggestion: compare the values with `===`
 1 ~ define function d(n): { if n === 0: return 0 return 1 + d(n-1) }
 
-warning: recursion_limit.Y (1 warning)
+warning: recursion_limit.Y (2 warnings)
 error[E0035 RecursionError]: Maximum recursion depth exceeded (20000 nested calls). Check the base case of the recursive function.
  --> recursion_limit.Y:1:56  in d()
   |

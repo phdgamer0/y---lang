@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'l' is never changed
+ --> enum_types_import.Y:5:25
+  |
+5 | define function name_of(l: Level) -> str: {
+  |                         ^ only read
+  = help: write `const l` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const l`
+5 ~ define function name_of(const l: Level) -> str: {
+
+warning: enum_types_import.Y (1 warning)
 101 high low HIGH
 Type mismatch for 'l': expected Level, got int() (3)
 Type mismatch for 'l': expected Level, got int() (0)

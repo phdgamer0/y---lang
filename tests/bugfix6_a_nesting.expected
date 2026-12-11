@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 't' is never changed
+ --> bugfix6_a_nesting.Y:7:8
+  |
+7 |    let t = (a, 1)
+  |        ^ only read
+  = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const t`
+7 ~    let const t = (a, 1)
+
 warning[W0005 self-comparison]: 'l' is compared with itself
   --> bugfix6_a_nesting.Y:10:21
    |
@@ -19,7 +28,7 @@ warning[W0005 self-comparison]: 't' is compared with itself
    |                     ^
    = help: the result never depends on the value; compare it with something else
 
-warning: bugfix6_a_nesting.Y (3 warnings)
+warning: bugfix6_a_nesting.Y (4 warnings)
 string: RecursionError
 copy: RecursionError
 false

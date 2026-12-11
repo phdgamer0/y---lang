@@ -3,14 +3,14 @@
 
 let const SIZE: int = 6
 
-define function empty_grid(size: int) -> list[list[int]]: {
+define function empty_grid(const size: int) -> list[list[int]]: {
    return [[0 for c in 0..size] for r in 0..size]
 }
 
-define function neighbours(grid: list[list[int]], r: int, c: int) -> int: {
+define function neighbours(const grid: list[list[int]], const r: int, const c: int) -> int: {
    let n := 0
-   for dr in -1...1 do: {
-      for dc in -1...1 do: {
+   for const dr in -1...1 do: {
+      for const dc in -1...1 do: {
          if dr !== 0 or dc !== 0: { n += grid[(r + dr) % SIZE][(c + dc) % SIZE] }
       }
    }
@@ -21,7 +21,7 @@ define function step(grid: list[list[int]]) -> list[list[int]]: {
    let next := empty_grid(SIZE)
    for r in 0..SIZE do: {
       for c in 0..SIZE do: {
-         let n := neighbours(grid, r, c)
+         let const n := neighbours(grid, r, c)
          if grid[r][c] === 1: { next[r][c] = 1 if n === 2 or n === 3 else 0 }
          else: { next[r][c] = 1 if n === 3 else 0 }
       }
@@ -29,7 +29,7 @@ define function step(grid: list[list[int]]) -> list[list[int]]: {
    return next
 }
 
-define function draw(grid: list[list[int]], generation: int) -> None: {
+define function draw(grid: list[list[int]], const generation: int) -> None: {
    println("generation", generation)
    for row in grid do: { println(row.map(define lambda function(cell: int) -> str: { return "#" if cell === 1 else "." }).join(" ")) }
 }
@@ -40,7 +40,7 @@ define function population(grid: list[list[int]]) -> int: {
 
 define function main() -> None: {
    let grid := empty_grid(SIZE)
-   for cell in [(0, 1), (1, 2), (2, 0), (2, 1), (2, 2)] do: { grid[cell[0]][cell[1]] = 1 }
+   for const cell in [(0, 1), (1, 2), (2, 0), (2, 1), (2, 2)] do: { grid[cell[0]][cell[1]] = 1 }
 
    for gen in 0...4 do: {
       draw(grid, gen)

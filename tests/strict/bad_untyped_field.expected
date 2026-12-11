@@ -25,5 +25,14 @@ error[S0002 untyped-field]: field 'self.secret' has no type
    = suggestion: fix the type from the value: `let self.secret := ...`
 11 ~       let self.secret := 0
 
-error: could not compile bad_untyped_field.Y (3 errors)
+warning[W0044 never-changed]: 'b' is never changed
+  --> bad_untyped_field.Y:15:8
+   |
+15 |    let b := Box()
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+15 ~    let const b := Box()
+
+error: could not compile bad_untyped_field.Y (3 errors, 1 warning)
 rc=1

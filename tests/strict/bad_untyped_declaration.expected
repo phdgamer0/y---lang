@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bad_untyped_declaration.Y:3:8
+  |
+3 |    let a = 5
+  |        ^ only read
+  = help: a variable that is only read can be `let const a = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const a`
+3 ~    let const a = 5
+
 error[S0001 untyped-declaration]: variable 'a' has no type
  --> bad_untyped_declaration.Y:3:8
   |
@@ -39,6 +48,33 @@ error[S0001 untyped-declaration]: variable 'e' has no type
   |           ^ no type
   = help: a strict file fixes the type of every variable: write `let e := value` (the type of the value) or `let e: T = value`
 
+warning[W0044 never-changed]: 'f' is never changed
+ --> bad_untyped_declaration.Y:7:8
+  |
+7 |    let f := 1
+  |        ^ only read
+  = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const f`
+7 ~    let const f := 1
+
+warning[W0044 never-changed]: 'g' is never changed
+ --> bad_untyped_declaration.Y:8:8
+  |
+8 |    let g: int = 2
+  |        ^ only read
+  = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const g`
+8 ~    let const g: int = 2
+
+warning[W0044 never-changed]: 'inner' is never changed
+  --> bad_untyped_declaration.Y:11:11
+   |
+11 |       let inner = 3
+   |           ^^^^^ only read
+   = help: a variable that is only read can be `let const inner = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const inner`
+11 ~       let const inner = 3
+
 error[S0001 untyped-declaration]: variable 'inner' has no type
   --> bad_untyped_declaration.Y:11:11
    |
@@ -48,5 +84,5 @@ error[S0001 untyped-declaration]: variable 'inner' has no type
    = suggestion: fix the type from the value: `let inner := ...`
 11 ~       let inner := 3
 
-error: could not compile bad_untyped_declaration.Y (6 errors)
+error: could not compile bad_untyped_declaration.Y (6 errors, 4 warnings)
 rc=1

@@ -1,3 +1,31 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> feature_functions.Y:3:22
+  |
+3 | define function dflt(a, b = 10): { return a + b }
+  |                      ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+3 ~ define function dflt(const a, b = 10): { return a + b }
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> feature_functions.Y:3:25
+  |
+3 | define function dflt(a, b = 10): { return a + b }
+  |                         ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+3 ~ define function dflt(a, const b = 10): { return a + b }
+
+warning[W0044 never-changed]: 'f' is never changed
+  --> feature_functions.Y:12:8
+   |
+12 |    let f = define lambda function(x) -> int(): { return x * 2 }
+   |        ^ only read
+   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const f`
+12 ~    let const f = define lambda function(x) -> int(): { return x * 2 }
+
+warning: feature_functions.Y (3 warnings)
 2
 (1, 2, 3)
 {"k" : 4}

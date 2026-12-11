@@ -12,8 +12,8 @@ define function main(): {
    println(s)
 
    ~ A copy keeps the original untouched.
-   let original = "Hello, World"
-   let shout = ($original).upper()
+   let const original = "Hello, World"
+   let const shout = ($original).upper()
    println(original, shout)
 
    ~ Because methods return the receiver, they chain.

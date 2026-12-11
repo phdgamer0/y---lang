@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> bugfix2_frontend_main_args.Y:2:28
+  |
+2 | define function main(prog, a, b): { println(a) }
+  |                            ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+2 ~ define function main(prog, const a, b): { println(a) }
+
+warning: bugfix2_frontend_main_args.Y (1 warning)
 error[E0020 MissingArgumentError]: Missing required argument 'a'
  --> bugfix2_frontend_main_args.Y:2:1
   |

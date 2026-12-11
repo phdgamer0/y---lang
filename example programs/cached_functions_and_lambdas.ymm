@@ -23,7 +23,7 @@ define cached function fast_fib(n): {
 }
 
 ~ Takes a function as an argument and applies it twice.
-define function twice(f, x): { return f(f(x)) }
+define function twice(const f, x): { return f(f(x)) }
 
 ~ Returns a lambda; the lambda cannot capture n, so it takes it as a parameter.
 define function make_adder(): {
@@ -42,11 +42,11 @@ define function main(): {
 
    let pipeline = [inc, square, inc]
    let v = 2
-   for step in pipeline do: { v = step(v) }
+   for const step in pipeline do: { v = step(v) }
    println(v)
 
    let table = {"sq": square, "inc": inc}
-   for name in table.sorted_keys() do: { println(name, table[name](6)) }
+   for const name in table.sorted_keys() do: { println(name, table[name](6)) }
 
    ~ Calling the result of a call.
    println(make_adder()(40, 2))
@@ -55,6 +55,6 @@ define function main(): {
    println((define lambda function(a, b): { return a * b })(6, 7))
 
    ~ Functions compare by identity.
-   let alias = square
+   let const alias = square
    println(square === alias, square === inc)
 }

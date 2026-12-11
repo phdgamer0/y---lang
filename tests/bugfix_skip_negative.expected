@@ -1,3 +1,13 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> bugfix_skip_negative.Y:4:8
+  |
+4 |    for v in [1, 2, 3] do: {
+  |        ^ only read
+  = help: write `for const v in ...`
+  = suggestion: make it const: `for const`
+4 ~    for const v in [1, 2, 3] do: {
+
+warning: bugfix_skip_negative.Y (1 warning)
 1
 1
 1

@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'a' is never changed
+ --> function_call.Y:1:21
+  |
+1 | define function add(a, b):{
+  |                     ^ only read
+  = help: write `const a` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const a`
+1 ~ define function add(const a, b):{
+
+warning[W0044 never-changed]: 'b' is never changed
+ --> function_call.Y:1:24
+  |
+1 | define function add(a, b):{
+  |                        ^ only read
+  = help: write `const b` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const b`
+1 ~ define function add(a, const b):{
+
+warning: function_call.Y (2 warnings)
 42
 Program finished successfully in X seconds with code 0
 rc=0

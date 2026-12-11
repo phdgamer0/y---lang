@@ -1,3 +1,12 @@
+warning[W0044 never-changed]: 'p' is never changed
+  --> bugfix_gc_cycles.Y:37:8
+   |
+37 |    for p in m do: { if length(p) != 2: { bad += 1 } }
+   |        ^ only read
+   = help: write `for const p in ...`
+   = suggestion: make it const: `for const`
+37 ~    for const p in m do: { if length(p) != 2: { bad += 1 } }
+
 warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
   --> bugfix_gc_cycles.Y:37:34
    |
@@ -7,7 +16,7 @@ warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
    = suggestion: compare the values with `!==`
 37 ~    for p in m do: { if length(p) !== 2: { bad += 1 } }
 
-warning: bugfix_gc_cycles.Y (1 warning)
+warning: bugfix_gc_cycles.Y (2 warnings)
 20000 39999 -1 -1
 0 [4, 5]
 Program finished successfully in X seconds with code 0

@@ -29,8 +29,8 @@ define function main(): {
    let words = ["apple", "avocado", "banana", "blueberry", "cherry", "apricot"]
    let first_letter = define lambda function(w): { return w[0] }
    let groups = words.group_by(first_letter)
-   let counts = words.count_by(first_letter)
-   for k in groups.sorted_keys() do: { println(k, groups[k], counts[k]) }
+   let const counts = words.count_by(first_letter)
+   for const k in groups.sorted_keys() do: { println(k, groups[k], counts[k]) }
    println(words.min_by(define lambda function(w): { return length(w) }), words.max_by(define lambda function(w): { return length(w) }))
    println(words.sum_by(define lambda function(w): { return length(w) }))
 
@@ -39,7 +39,7 @@ define function main(): {
    println(nums.take_while(define lambda function(x): { return x < 4 }), nums.drop_while(define lambda function(x): { return x < 8 }))
 
    ~ Lambdas are ordinary values: keep them in a dict and call by key.
-   let ops = {"double": define lambda function(x): { return x * 2 }, "neg": define lambda function(x): { return -x }}
+   let const ops = {"double": define lambda function(x): { return x * 2 }, "neg": define lambda function(x): { return -x }}
    println(ops["double"](21), ops["neg"](5))
 
    ~ A named (user) function can be passed too.

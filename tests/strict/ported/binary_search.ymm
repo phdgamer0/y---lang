@@ -3,7 +3,7 @@
 
 let probes: int = 0
 
-define function binary_search(xs: list[int], target: int) -> int: {
+define function binary_search(const xs: list[int], const target: int) -> int: {
    let lo, hi := 0, length(xs) - 1
    while lo <= hi do: {
       probes += 1
@@ -23,7 +23,7 @@ define function search_rec(xs: list[int], target: int, lo: int, hi: int) -> int:
    return search_rec(xs, target, lo, mid - 1)
 }
 
-define function lower_bound(xs: list[int], target: int) -> int: {
+define function lower_bound(const xs: list[int], const target: int) -> int: {
    let lo, hi := 0, length(xs)
    while lo < hi do: {
       let mid := (lo + hi) // 2

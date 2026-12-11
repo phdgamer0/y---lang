@@ -1,0 +1,18 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> bad_s18_alias_assign.Y:4:20
+  |
+4 |    if v is int as @n: {
+  |                    ^ only read
+  = help: bind it with `as @const n`
+  = suggestion: make it const: `@const n`
+4 ~    if v is int as @const n: {
+
+error[S0036 narrow-alias]: 'v' is assigned a str while a reference holds it as int
+ --> bad_s18_alias_assign.Y:5:9
+  |
+5 |       v = "text"
+  |         ^ changes the type behind the reference
+  = help: the reference at line 4 (`as @...`) must keep seeing a int; copy the value instead (`as n`), or end the block first
+
+error: could not compile bad_s18_alias_assign.Y (1 error, 1 warning)
+rc=1

@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix3_runtime_values.Y:20:30
+   |
+20 |         define function walk(n): { return self.walk(n + 1) }
+   |                              ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+20 ~         define function walk(const n): { return self.walk(n + 1) }
+
+warning[W0044 never-changed]: 'nan' is never changed
+  --> bugfix3_runtime_values.Y:34:9
+   |
+34 |     let nan = Math.INF - Math.INF
+   |         ^^^ only read
+   = help: a variable that is only read can be `let const nan = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const nan`
+34 ~     let const nan = Math.INF - Math.INF
+
+warning[W0044 never-changed]: 'nan2' is never changed
+  --> bugfix3_runtime_values.Y:35:9
+   |
+35 |     let nan2 = nan + 1
+   |         ^^^^ only read
+   = help: a variable that is only read can be `let const nan2 = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const nan2`
+35 ~     let const nan2 = nan + 1
+
+warning[W0044 never-changed]: 'big' is never changed
+  --> bugfix3_runtime_values.Y:49:9
+   |
+49 |     let big = [1,2,3]
+   |         ^^^ only read
+   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const big`
+49 ~     let const big = [1,2,3]
+
+warning: bugfix3_runtime_values.Y (4 warnings)
 [10, 99, 30]
 false false false false false false
 1200 -1300 0 1200

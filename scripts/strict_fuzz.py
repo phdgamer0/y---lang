@@ -2164,6 +2164,159 @@ class GV:
         return "\n".join(out) + "\n"
 
 
+class GW:
+    """stage S18: narrowing: `is T`, `is not T`, `typeof(x) === "..."`, `x !== None`, the `as` bindings (copy, const, @ reference, @const reference) in if / elif / while,
+    plain narrowing of stable locals, unions of classes narrowed with `is Class as c`"""
+    UN = [["int", "str"], ["int", "bool"], ["str", "bool"], ["int", "float", "str"], ["float", "str"], ["int", "float", "bool"], ["int", "str", "bool"]]
+    LITS = {"int": ["0", "1", "-1", "7", "42", "100"], "str": ['""', '"a"', '"bb"', '"zed"', '"7"'], "bool": ["true", "false"], "float": ["0.0", "1.5", "-2.5", "10.25"]}
+    TNAME = {"int": "int", "str": "str", "bool": "bool", "float": "float", "None": "None"}
+    TYPEOF = {"int": "integer", "str": "string", "bool": "boolean", "float": "float", "None": "None"}
+    # a write through a reference that keeps the alternative
+    REFWRITE = {"int": "{r} = 7", "str": "{r} = {r} + \"x\"", "bool": "{r} = false", "float": "{r} = 2.5"}
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def lit(self, members):
+        return self.r.choice(self.LITS[self.r.choice(members)])
+
+    def tname(self, members, none=False):
+        m = list(members)
+        self.r.shuffle(m)
+        if "int" in m and "float" in m and m.index("float") < m.index("int"):
+            m.remove("int")
+            m.insert(m.index("float"), "int")
+        if none:
+            m.insert(self.r.randint(0, len(m)), "None")
+        return " | ".join(m)
+
+    def test(self, v, t, members_none):
+        """a test of type t on v, returned as (condition text, narrowing target)"""
+        r = self.r
+        form = r.randint(0, 3)
+        if t == "None":
+            return (f"{v} is None" if form < 2 else f"{v} === None" if form == 2 else f"typeof({v}) === \"None\""), None
+        if form == 0:
+            return f"{v} is {self.TNAME[t]}", t
+        if form == 1:
+            return f"typeof({v}) === \"{self.TYPEOF[t]}\"", t
+        if form == 2 and t == "str":
+            return f"{v} is string", t
+        return f"{v} is {self.TNAME[t]}", t
+
+    def body_use(self, name, t, how):
+        """statements that use a narrowed binding"""
+        if t == "int":
+            return f"acc += {name}" if how in ("copy", "const") else f"acc += {name}"
+        if t == "str":
+            return f"acc += length({name})"
+        if t == "bool":
+            return f"acc += 1 if {name} else 2"
+        return f"acc += 3 if {name} > 1.0 else 4"
+
+    def func(self, i, members, none):
+        r = self.r
+        T = self.tname(members, none)
+        L = []
+        L.append(f"define function f{i}(x: {T}) -> str: {{")
+        L.append("   let acc := 0")
+        L.append("   let out := \"\"")
+        alts = list(members) + (["None"] if none else [])
+        r.shuffle(alts)
+        first = True
+        for t in alts[: r.randint(1, len(alts))]:
+            cond, tgt = self.test("x", t, none)
+            kw = "if" if first else "elif"
+            first = False
+            how = r.choice(["plain", "copy", "const", "ref", "refconst"]) if tgt else "plain"
+            def blk(head, stmts):
+                L.append(f"   {head}: {{")
+                for st in stmts:
+                    L.append(f"      {st}")
+                L.append("   }")
+            if tgt is None:
+                blk(f"{kw} {cond}", ["out += \"none;\""])
+                continue
+            nm = f"n{self.n}"
+            self.n += 1
+            if how == "plain":
+                blk(f"{kw} {cond}", [f"out += \"{t};\""])
+            elif how == "copy":
+                blk(f"{kw} {cond} as {nm}", [self.body_use(nm, t, how), f"out += \"{t}c;\""])
+            elif how == "const":
+                blk(f"{kw} {cond} as const {nm}", [self.body_use(nm, t, how), f"out += \"{t}k;\""])
+            elif how == "ref":
+                blk(f"{kw} {cond} as @{nm}", [self.REFWRITE[t].format(r=nm), self.body_use(nm, t, how), f"out += \"{t}r;\""])
+            else:
+                blk(f"{kw} {cond} as @const {nm}", [self.body_use(nm, t, how), f"out += \"{t}q;\""])
+        if r.random() < 0.6:
+            L.append("   else: {\n      out += \"other;\"\n   }")
+        L.append("   return out + string(acc) + \"|\" + string(x)")
+        L.append("}")
+        return T, L
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S18"]
+        L = out.append
+        fs = []
+        for i in range(r.randint(2, 4)):
+            members = r.choice(self.UN)
+            none = r.random() < 0.5
+            T, lines = self.func(i, members, none)
+            for ln in lines:
+                L(ln)
+            fs.append((i, members, none, T))
+        # a class union
+        cu = r.random() < 0.6
+        if cu:
+            L("define class A: {\n   #public:\n      let self.v: int = 0\n      define function __construct__(v: int) -> object: { self.v = v }\n   #protected:\n   #private:\n}")
+            L("define class B: {\n   #public:\n      let self.w: str = \"\"\n      define function __construct__(w: str) -> object: { self.w = w }\n   #protected:\n   #private:\n}")
+            L("define function g(x: A | B | None) -> str: {")
+            L("   if x is A as a: {\n      a.v += 1\n      return \"A\" + string(a.v)\n   }")
+            L("   elif x is B as @b: {\n      b.w += \"!\"\n      return \"B\" + b.w\n   }")
+            L("   return \"none\"")
+            L("}")
+            L("define function h(x: A | B) -> int: {")
+            L("   if x is A: { return 1 }")
+            L("   return 2")
+            L("}")
+        L("define function main() -> None: {")
+        for (i, members, none, T) in fs:
+            vals = [self.lit(members) for _ in range(3)] + (["None"] if none else [])
+            for j, v in enumerate(vals):
+                L(f"   let v{i}_{j}: {T} = {v}")
+                L(f"   println(f{i}(v{i}_{j}), v{i}_{j})")
+        # plain narrowing of a stable local, while with as
+        members = r.choice(self.UN)
+        T = self.tname(members, True)
+        L(f"   let w: {T} = {self.lit(members)}")
+        L("   let steps := 0")
+        pick = r.choice([m for m in members])
+        L(f"   while {self.test('w', pick, True)[0]} as k do: {{")
+        L("      steps += 1")
+        L("      if steps >= 2: {\n         w = None\n      } else: {\n         w = k\n      }")
+        L("   }")
+        L("   println(steps, w)")
+        pick2 = r.choice(members)
+        c2 = self.test("w", pick2, True)[0]
+        L(f"   if {c2}: {{ println(\"again\", w) }}")
+        L(f"   if not ({c2}): {{ println(\"not\", w) }}")
+        if cu:
+            L("   let a: A | B | None = A(3)")
+            L("   let b: A | B | None = B(\"q\")")
+            L("   let c: A | B | None = None")
+            L("   println(g(a), g(b), g(c), g(a))")
+            L("   let d: A | B = B(\"z\")")
+            L("   println(h(d), h(A(1)))")
+            L("   if a is A as @ra: {\n      ra.v = 40\n   }")
+            L("   println(g(a))")
+            L("   if b is not None as keep: {\n      println(g(keep))\n   }")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -2182,6 +2335,7 @@ def main():
     ap.add_argument("--s15", action="store_true", help="generate stage S15 programs: reference loops, throw of Warnings, @ arguments, $ of aliased lists, shadowing initialisers, evaluation order, error texts")
     ap.add_argument("--s16", action="store_true", help="generate stage S16 programs: reference aliases and element references, return @local, swap, list(range), main(args), Warnings met at run time")
     ap.add_argument("--s17", action="store_true", help="generate stage S17 programs: unions as std::variant (None inside a union, widening, narrowing, lists and dicts of unions, inferred union literals)")
+    ap.add_argument("--s18", action="store_true", help="generate stage S18 programs: narrowing with `is T`, typeof, `!== None`, the `as` bindings (copy, const, @, @const) in if / elif / while, unions of classes")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2192,8 +2346,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GW(rng) if a.s18 else GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fw" if a.s18 else "fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

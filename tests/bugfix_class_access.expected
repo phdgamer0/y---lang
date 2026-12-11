@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'n' is never changed
+ --> bugfix_class_access.Y:5:29
+  |
+5 |       define function spend(n): { self.cash -= n }
+  |                             ^ only read
+  = help: write `const n` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const n`
+5 ~       define function spend(const n): { self.cash -= n }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_class_access.Y:78:8
+   |
+78 |    let b = Body()
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+78 ~    let const b = Body()
+
+warning: bugfix_class_access.Y (2 warnings)
 before: Cannot access private field 'cash' of 'Wallet'
 7
 after: still private

@@ -1,3 +1,22 @@
+warning[W0044 never-changed]: 'k' is never changed
+ --> bugfix6_b_nesting.Y:9:15
+  |
+9 |    try: { let k = $h println(typeof(k)) } catch RecursionError as e do: { println("copy:", e.message) }
+  |               ^ only read
+  = help: a variable that is only read can be `let const k = ...`; the compiler then refuses a later write
+  = suggestion: make it const: `let const k`
+9 ~    try: { let const k = $h println(typeof(k)) } catch RecursionError as e do: { println("copy:", e.message) }
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix6_b_nesting.Y:23:8
+   |
+23 |    let b = $a
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+23 ~    let const b = $a
+
+warning: bugfix6_b_nesting.Y (2 warnings)
 copy: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 string: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?
 repr: Maximum nesting depth exceeded (1000 nested containers). Does a container hold itself, or is the nesting far too deep?

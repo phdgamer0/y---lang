@@ -1,3 +1,40 @@
+warning[W0044 never-changed]: 'k' is never changed
+  --> bugfix2_classes_members.Y:49:30
+   |
+49 |       define function __at__(k): { return typeof(k) }
+   |                              ^ only read
+   = help: write `const k` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const k`
+49 ~       define function __at__(const k): { return typeof(k) }
+
+warning[W0044 never-changed]: 'g' is never changed
+  --> bugfix2_classes_members.Y:69:8
+   |
+69 |    let g = t.get
+   |        ^ only read
+   = help: a variable that is only read can be `let const g = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const g`
+69 ~    let const g = t.get
+
+warning[W0044 never-changed]: 'h' is never changed
+  --> bugfix2_classes_members.Y:72:8
+   |
+72 |    let h = T.get
+   |        ^ only read
+   = help: a variable that is only read can be `let const h = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const h`
+72 ~    let const h = T.get
+
+warning[W0044 never-changed]: 'tup' is never changed
+  --> bugfix2_classes_members.Y:74:8
+   |
+74 |    let tup = (N(1), N(2))
+   |        ^^^ only read
+   = help: a variable that is only read can be `let const tup = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const tup`
+74 ~    let const tup = (N(1), N(2))
+
+warning: bugfix2_classes_members.Y (4 warnings)
 A B B
 still private
 2.0 float

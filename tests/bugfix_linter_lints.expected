@@ -12,6 +12,15 @@ warning[W0008 unreachable-code]: this code never runs
    |    ^^^^^^^
    = help: the 'return' on line 22 always leaves the block first
 
+warning[W0044 never-changed]: 'n' is never changed
+  --> bugfix_linter_lints.Y:25:26
+   |
+25 | define function branches(n): {
+   |                          ^ only read
+   = help: write `const n` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const n`
+25 ~ define function branches(const n): {
+
 warning[W0008 unreachable-code]: this code never runs
   --> bugfix_linter_lints.Y:31:4
    |
@@ -53,6 +62,15 @@ warning[W0024 unused-parameter]: parameter 'items' is never read
 47 | define function takes(length, items): {
    |                               ^^^^^
    = help: remove it (and the argument at every call), or start its name with '_' if the signature must stay
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> bugfix_linter_lints.Y:50:23
+   |
+50 | define function loops(x): {
+   |                       ^ only read
+   = help: write `const x` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const x`
+50 ~ define function loops(const x): {
 
 warning[W0010 switch-without-exit]: this case body never leaves the switch or changes its value, so it repeats forever
   --> bugfix_linter_lints.Y:52:12
@@ -112,6 +130,24 @@ warning[W0014 unreachable-catch]: 'catch Both' can never run
    |                                                                         ^^^^
    = help: an earlier 'catch ValueError' already takes every Both; move this catch above it
 
+warning[W0044 never-changed]: 'args' is never changed
+  --> bugfix_linter_lints.Y:74:22
+   |
+74 | define function main(args): {
+   |                      ^^^^ only read
+   = help: write `const args` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const args`
+74 ~ define function main(const args): {
+
+warning[W0044 never-changed]: 'b' is never changed
+  --> bugfix_linter_lints.Y:75:8
+   |
+75 |    let b = Box([1, 2])
+   |        ^ only read
+   = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const b`
+75 ~    let const b = Box([1, 2])
+
 warning[W0006 self-assignment]: 'l[0]' is assigned to itself
   --> bugfix_linter_lints.Y:77:9
    |
@@ -119,7 +155,7 @@ warning[W0006 self-assignment]: 'l[0]' is assigned to itself
    |         ^
    = help: this does nothing; remove it or assign the value you meant
 
-warning: bugfix_linter_lints.Y (17 warnings)
+warning: bugfix_linter_lints.Y (21 warnings)
 always
 [1, 2] [1, 2] None 0
 Program finished successfully in X seconds with code 0

@@ -57,7 +57,7 @@ define function main(): {
    println(scribble(names), names)
 
    ~ Nested containers are copied deeply by $.
-   let grid = [[1, 2], [3, 4]]
+   let const grid = [[1, 2], [3, 4]]
    let grid_copy = $grid
    grid_copy[0][0] = 100
    println(grid, grid_copy)

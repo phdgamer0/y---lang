@@ -1,3 +1,21 @@
+warning[W0044 never-changed]: 'other' is never changed
+  --> example_huffman_tree.Y:29:32
+   |
+29 |       define function __less__(other:object()):{
+   |                                ^^^^^ only read
+   = help: write `const other` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const other`
+29 ~       define function __less__(const other:object()):{
+
+warning[W0044 never-changed]: 'other' is never changed
+  --> example_huffman_tree.Y:44:32
+   |
+44 |       define function __plus__(other:object()):{
+   |                                ^^^^^ only read
+   = help: write `const other` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const other`
+44 ~       define function __plus__(const other:object()):{
+
 warning[W0033 inconsistent-return]: this `return` gives no value, but other returns of the function do
    --> example_huffman_tree.Y:103:13
     |
@@ -5,7 +23,25 @@ warning[W0033 inconsistent-return]: this `return` gives no value, but other retu
     |             ^^^^^^
     = help: a bare return gives None to the caller; return a value on every path, or on none
 
-warning: example_huffman_tree.Y (1 warning)
+warning[W0044 never-changed]: 'codes' is never changed
+   --> example_huffman_tree.Y:164:8
+    |
+164 |    let codes = ht.GenerateCodes()
+    |        ^^^^^ only read
+    = help: a variable that is only read can be `let const codes = ...`; the compiler then refuses a later write
+    = suggestion: make it const: `let const codes`
+164 ~    let const codes = ht.GenerateCodes()
+
+warning[W0044 never-changed]: 'k' is never changed
+   --> example_huffman_tree.Y:165:8
+    |
+165 |    for k in ["A", "B", "C", "D", "E", "F"] do: { println(f"{k} {codes[k]}") }
+    |        ^ only read
+    = help: write `for const k in ...`
+    = suggestion: make it const: `for const`
+165 ~    for const k in ["A", "B", "C", "D", "E", "F"] do: { println(f"{k} {codes[k]}") }
+
+warning: example_huffman_tree.Y (5 warnings)
 A 1100
 B 1101
 C 100

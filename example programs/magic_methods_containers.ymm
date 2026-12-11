@@ -13,9 +13,9 @@ define class Playlist: {
       define function __traverse__(): { return self.songs }
 
       ~ "x is in playlist" asks __has__; "is not in" derives from it.
-      define function __has__(title): { return title is in self.songs }
+      define function __has__(const title): { return title is in self.songs }
 
-      define function __at__(i): { return self.songs[i] }
+      define function __at__(const i): { return self.songs[i] }
       define function __to_string__(): { return "Playlist(" + self.songs.join(", ") + ")" }
       define function __to_int__(): { return length(self.songs) }
       define function __to_bool__(): { return length(self.songs) > 0 }
@@ -37,7 +37,7 @@ define class Playlist: {
 define function main(): {
    let p = Playlist("intro", "theme", "outro")
 
-   for song in p do: { print(song, "; ") }
+   for const song in p do: { print(song, "; ") }
    println()
    println(list(p), p[1], p[-1])
    println("theme" is in p, "remix" is in p, "remix" is not in p)
