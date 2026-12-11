@@ -1,0 +1,10 @@
+#mode=strict
+define function main() -> None: {
+   let by_length := define lambda function(a: str, b: str) -> bool: { return length(a) < length(b) }
+   let words : list[str] = ["pear", "fig", "banana", "kiwi"]
+   words.sort(false, true, by_length)
+   println(words)
+   let pairs : list[tuple[int, str]] = [(2, "b"), (1, "z"), (2, "a")]
+   pairs.sort(false, true, define lambda function(a: tuple[int, str], b: tuple[int, str]) -> bool: { return a[0] < b[0] })
+   println(pairs)
+}

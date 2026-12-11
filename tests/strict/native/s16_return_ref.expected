@@ -1,0 +1,14 @@
+caught Cannot return a reference to a local variable
+caught2 Cannot return a reference to a local variable
+4
+error[E0029 OwnershipError]: Cannot return a reference to a local variable
+ --> s16_return_ref.Y:9:16  in maybe()
+  |
+9 |    if n > 5: { return @t }
+  |                ^^^^^^
+  = note: OwnershipError (code -3070000): a value was used after its owner gave it up
+  = called from:
+      main() at s16_return_ref.Y:16:12
+
+Program crashed: error code -3070000, process exit status 1
+rc=1

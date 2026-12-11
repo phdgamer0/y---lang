@@ -3,6 +3,6 @@ import Regex
 define function apply(f: function, x: int) -> int: { return f(x) }
 define function main() -> None: {
    let t := (3, 1, 2)
-   println(t.sorted(), pair(1, 2), "abc".format())
+   println(t.reversed(), pair(1, 2), "abc".format())
    let g := length
 }

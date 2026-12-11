@@ -1,0 +1,57 @@
+warning[W0001 unused-variable]: 'e' is never read
+  --> s16_warning.Y:15:52
+   |
+15 |    try: { println(legacy(1)) } catch ValueError as e do: { println("not me") }
+   |                                                    ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+15 ~    try: { println(legacy(1)) } catch ValueError as _e do: { println("not me") }
+
+warning[W0001 unused-variable]: 'e' is never read
+  --> s16_warning.Y:17:50
+   |
+17 |    try: { try: { careful() } catch ValueError as e do: { println("inner") } } catch Error as e do: { println("outer", e.message) }
+   |                                                  ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_e`
+17 ~    try: { try: { careful() } catch ValueError as _e do: { println("inner") } } catch Error as e do: { println("outer", e.message) }
+
+warning: s16_warning.Y (2 warnings)
+warning[E0063 DeprecationWarning]: legacy() will be removed
+ --> s16_warning.Y:3:4
+  |
+3 |    throw DeprecationWarning, "legacy() will be removed"
+  |    ^^^^^
+
+8
+before
+warning[E0062 Warning]: careful now
+ --> s16_warning.Y:8:4
+  |
+8 |    throw Warning, "careful now"
+  |    ^^^^^
+
+after
+before
+caught careful now
+warning[E0063 DeprecationWarning]: legacy() will be removed
+ --> s16_warning.Y:3:4
+  |
+3 |    throw DeprecationWarning, "legacy() will be removed"
+  |    ^^^^^
+
+2
+deep legacy() will be removed
+before
+outer careful now
+before
+warning[E0062 Warning]: careful now
+ --> s16_warning.Y:8:4
+  |
+8 |    throw Warning, "careful now"
+  |    ^^^^^
+
+after
+done
+Program finished successfully in X seconds with code 0
+rc=0

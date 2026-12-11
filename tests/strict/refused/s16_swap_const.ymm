@@ -1,0 +1,2 @@
+#mode=strict
+define function main() -> None: { let const a : int = 1  let b : int = 2  swap(@a, @b)  println(a, b) }

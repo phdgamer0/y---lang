@@ -1,0 +1,3 @@
+#mode=strict
+define function bump(@n: int) -> None: { n += 1 }
+define function main() -> None: { let l : list[int] = [1, 2]  let e : int = @l[0]  bump(@e)  println(l) }

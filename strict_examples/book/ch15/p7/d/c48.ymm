@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+    let t : tuple[int, int] = (1, 2)
+    try: { t[0] = 5 } catch TypeError as e do: { println("t") }
+    let q, w = t
+    println(q, w)
+}

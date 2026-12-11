@@ -1,0 +1,3 @@
+#mode=strict
+let counter : int = 1
+define function main() -> None: { let r : int = @counter  r += 1  println(counter) }

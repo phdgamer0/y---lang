@@ -1,0 +1,24 @@
+#mode=strict
+define function main() -> None: {
+   let a : int = 1
+   let b : int = 2
+   swap(@a, @b)
+   println(a, b)
+   swap(@a, @a)
+   let s : str = "x"
+   let t : str = "yz"
+   swap(@s, @t)
+   println(s, t)
+   let x : list[int] = [1]
+   let y : list[int] = [2, 3]
+   swap(@x, @y)
+   println(x, y)
+   let l : list[float] = [1.5, 2.5, 3.5]
+   swap(@l[0], @l[2])
+   println(l)
+   let bs : list[bool] = [true, false]
+   swap(@bs[0], @bs[1])
+   println(bs)
+   try: { swap(@l[0], @l[7]) } catch IndexError as e do: { println("idx", e.message) }
+   println(l)
+}

@@ -1,0 +1,9 @@
+Type mismatch for 'q1': expected int(), got bigint()
+Cannot change type of locked variable via reference: it holds int(), got bigint()
+Type mismatch for 'q3': expected int(), got bigint()
+Cannot change type of locked variable via reference: it holds int(), got bigint()
+Cannot change type of locked variable via reference: it holds int(), got bigint()
+Cannot change type of locked variable via reference: it holds int(), got bigint()
+[4611686018427387905, 5] 4611686018427387904 4611686018427387904
+Program finished successfully in X seconds with code 0
+rc=0

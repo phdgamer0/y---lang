@@ -75,6 +75,17 @@ const char *gCurFile = nullptr;
 	throw wrap(e);
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+std::vector<const std::vector<const char *> *> try_regs;
+void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
+	LangError le = makeError(type, msg, line, col);
+	if (gCurFile) le.file = gCurFile;
+	Error w = wrap(le);
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (w.is(n)) throw w;
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
+}
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
 [[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
@@ -105,6 +116,7 @@ const char *gCurFile = nullptr;
 	std::string n = name ? name : "";
 	switch (sink) {
 	case S_LOCKED: raise("TypeError", "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
+	case S_LOCKREF: raise("TypeError", "Cannot change type of locked variable via reference: it holds int(), got bigint()", line, col);
 	case S_TYPED:
 	case S_PARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int(), got bigint()", line, col);
 	case S_RETURN: raise("TypeError", "Return type mismatch in '" + n + "': expected int(), got bigint()", line, col);
@@ -445,10 +457,10 @@ void range_check(i64 a, i64 b, i64 s, int line, int col, bool call) {
 }
 
 // list(a..b..s): the VM makes the range value (bounds checked), then converts it (more than a million steps is a MemoryError)
-std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col) {
+std::vector<i64> range_list(I a, I b, I s, bool inclusive, int line, int col, bool call) {
 	const i64 lim = (i64)1 << 53;
 	if (a.b || b.b || s.b || a.v > lim || a.v < -lim || b.v > lim || b.v < -lim || s.v > lim || s.v < -lim) raise("OverflowError", "range bound is too large (limit 2**53)", line, col);
-	if (s.v == 0) raise("ValueError", "range step must not be zero", line, col);
+	if (s.v == 0) raise("ValueError", call ? "range() step must not be zero" : "range step must not be zero", line, col);
 	double st = (double)s.v, start = (double)a.v, end = (double)b.v;
 	std::vector<i64> r;
 	if ((st > 0 && start > end) || (st < 0 && start < end)) return r;
