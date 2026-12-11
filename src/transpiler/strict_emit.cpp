@@ -2361,6 +2361,11 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			std::vector<std::string> cts;
 			for (auto &c : t->catches) { if (c.types.empty()) cts.push_back("Error"); for (auto &n : c.types) cts.push_back(n); }
 			tryCatches.push_back(cts);
+			if (anyWarnThrow && !cts.empty()) { // the VM looks for a handler in every frame when a Warning is thrown (S16)
+				std::string id = std::to_string(++uniq), names;
+				for (auto &n : cts) names += (names.empty() ? "" : ", ") + quote(n);
+				o += I + "        static const std::vector<const char *> _tc" + id + " = {" + names + "};\n" + I + "        ys::TryReg _tr" + id + "(&_tc" + id + ");\n";
+			}
 			scoped(t->tryBlock, o, d + 2);
 			tryCatches.pop_back();
 		}
@@ -2462,7 +2467,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 				std::vector<std::string> lin = errLineage(wn);
 				bool caught = false;
 				for (auto &cts : tryCatches) for (auto &n : cts) if (std::find(lin.begin(), lin.end(), n) != lin.end()) caught = true;
-				if (!caught) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
+				if (!caught && !(t->errorType.size() && !classes.count(t->errorType) && isBuiltinErr(t->errorType) && !(t->message && t->message->type == ExprType::CALL))) unsup("throw of a Warning that no catch of its own try block takes (the VM shows it and goes on)", t->line, t->col);
 			}
 			if (wn.empty() && t->errorType.empty() && anyWarnThrow && t->message && t->message->type == ExprType::VAR && errVars.count(static_cast<VarExpr *>(t->message)->name)) {
 				bool caught = false;
@@ -2514,7 +2519,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 			Em m = ex(t->message);
 			msg = fmtAny(m, t->line, t->col);
 		}
-		out += I + "ys::raise(" + quote(t->errorType) + ", " + msg + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
+		out += I + (isWarnName(t->errorType) ? "ys::warn_or_raise(" : "ys::raise(") + quote(t->errorType) + ", " + msg + ", " + std::to_string(t->line) + ", " + std::to_string(t->col) + ");\n";
 	}
 
 	// `i++` / `i--` as a statement: the same as `i += 1`

@@ -1,0 +1,20 @@
+#mode=strict
+define function legacy(n: int) -> int: {
+   throw DeprecationWarning, "legacy() will be removed"
+   return n * 2
+}
+define function careful() -> None: {
+   println("before")
+   throw Warning, "careful now"
+   println("after")
+}
+define function main() -> None: {
+   println(legacy(4))
+   careful()
+   try: { careful() } catch Warning as w do: { println("caught", w.message) }
+   try: { println(legacy(1)) } catch ValueError as e do: { println("not me") }
+   try: { println(legacy(2)) } catch Warning as w do: { println("deep", w.message) }
+   try: { try: { careful() } catch ValueError as e do: { println("inner") } } catch Error as e do: { println("outer", e.message) }
+   careful()
+   println("done")
+}

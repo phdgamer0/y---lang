@@ -75,6 +75,17 @@ const char *gCurFile = nullptr;
 	throw wrap(e);
 }
 [[noreturn]] void rethrow(const Error &e) { throw e; }
+std::vector<const std::vector<const char *> *> try_regs;
+void warn_or_raise(const char *type, const std::string &msg, int line, int col) {
+	LangError le = makeError(type, msg, line, col);
+	if (gCurFile) le.file = gCurFile;
+	Error w = wrap(le);
+	for (auto *regs : try_regs)
+		for (const char *n : *regs)
+			if (w.is(n)) throw w;
+	std::cout.flush();
+	renderDiagnostic(std::cerr, toDiagnostic(le, true), "", gCurFile ? gCurFile : "program.ymm");
+}
 [[noreturn]] void raise_none_get(const char *name, int line, int col) { raise("AttributeError", std::string("Cannot read property '") + name + "' of None", line, col); }
 [[noreturn]] void raise_none_call(const char *name, int line, int col) { raise("AttributeError", std::string("None() has no method '") + name + "'", line, col); }
 [[noreturn]] void raise_none_set(int line, int col) { raise("AttributeError", "Cannot set property on non-object", line, col); }
