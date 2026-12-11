@@ -1,0 +1,13 @@
+~ overloads with default parameters count the defaults as optional (was: a .ymc / .yb run said "No matching overload", the source run worked)
+define function f(a, b = 1): { return "f2" }
+define function g(a, b = 1): { return "g-default" }
+define function g(a, b, c): { return "g3" }
+define function h(a: int(), b = 5): { return "h-int" }
+define function h(a: string(), b = "x"): { return "h-string" }
+define function main(): {
+   println(f(1))
+   println(g(1))
+   println(g(1, 2))
+   println(g(1, 2, 3))
+   println(h(1), h("s"), h(1, 2), h("s", "t"))
+}

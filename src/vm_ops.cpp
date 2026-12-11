@@ -484,7 +484,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						for (const auto &p : candidate->params) {
 							if (p.isVariadic || p.isKwargs)
 								isVariadic = true;
-							else if (p.defaultValue == nullptr)
+							else if (p.defaultValue == nullptr && p.defaultChunk == nullptr) // a compiled file (.ymc, .yb) keeps the default as a chunk only
 								minArgs++;
 						}
 						// a keyword pack (`x = 1`, `**d`) counts once on the stack but binds one parameter per entry
