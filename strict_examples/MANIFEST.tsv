@@ -954,7 +954,7 @@ book/ch05/a01.ymm	strict	yes
 book/ch05/a02.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
 book/ch05/ex/alias_objects_in_list.ymm	strict	yes	
 book/ch05/ex/builtin_swap.ymm	strict	no	swap of this argument at 13:4
-book/ch05/ex/clone_noreturn.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/ex/clone_noreturn.ymm	strict	no	__clone__ that does not return its own class at 5:7
 book/ch05/ex/const_copy_free.ymm	strict	no	reference to or of a const variable at 8:4
 book/ch05/ex/const_copy_inner.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30
 book/ch05/ex/const_delete.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete k' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -997,9 +997,9 @@ book/ch05/ex/deep_tuple_fix.ymm	strict	no	variable type tuple[list[int], int] at
 book/ch05/ex/fix_grid.ymm	strict	yes	
 book/ch05/ex/fix_object_snapshot.ymm	strict	yes	
 book/ch05/ex/fix_vector_snapshot.ymm	strict	no	variable type vector[int] at 3:4
-book/ch05/ex/hook_clone.ymm	strict	no	magic method __clone__ at 8:7
-book/ch05/ex/hook_clone_in_list.ymm	strict	no	magic method __clone__ at 5:7
-book/ch05/ex/hook_clone_nested.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/ex/hook_clone.ymm	strict	yes	
+book/ch05/ex/hook_clone_in_list.ymm	strict	yes	
+book/ch05/ex/hook_clone_nested.ymm	strict	yes	
 book/ch05/ex/hook_copy.ymm	strict	no	magic method __copy__ at 5:7
 book/ch05/ex/hook_copy_param.ymm	strict	no	magic method __copy__ at 5:7
 book/ch05/ex/hook_ref.ymm	strict	no	magic method __ref__ at 5:7
@@ -1103,7 +1103,7 @@ book/ch05/n/a1.ymm	strict	no	variable type tuple[list[int], int] at 3:4
 book/ch05/n/a2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'v': found int, expected str (the original ends with E0029 OwnershipError)
 book/ch05/n/a3.ymm	failed	no	checker: error[S0004 untyped-parameter]: parameter 'p' of 'take' has no type [the traced run never reached it]
 book/ch05/n/a4.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'u': found str, expected int (the original ends with E0017 TypeError)
-book/ch05/n/b1.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/n/b1.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 18:1
 book/ch05/n/c1.ymm	strict	yes	
 book/ch05/n/c2.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete rr' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/n/c3.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'isconst' is not defined (the original ends with E0013 NameError)
@@ -1260,8 +1260,8 @@ book/ch05/p4/h02.ymm	dynamic-by-purpose	no	the program indexes with the wrong ty
 book/ch05/p4/h03.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found None (the original ends with E0017 TypeError)
 book/ch05/p4/h04.ymm	strict	no	reference index of this type at 2:64
 book/ch05/p4/h05.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found int, expected list[int] (the original ends with E0017 TypeError)
-book/ch05/p4/i01.ymm	strict	no	magic method __clone__ at 5:7
-book/ch05/p4/i02.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/p4/i01.ymm	strict	no	__clone__ that does not return its own class at 5:7
+book/ch05/p4/i02.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 9:1
 book/ch05/p5/a01.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 2:64
 book/ch05/p5/a02.ymm	strict	yes	
 book/ch05/p5/a03.ymm	strict	yes	
@@ -1312,7 +1312,7 @@ book/ch05/p5/a47.ymm	strict	yes
 book/ch05/p5/a48.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p5/a49.ymm	strict	yes	
 book/ch05/p5/a50.ymm	strict	no	reference to this variable at 2:59
-book/ch05/p5/b01.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/p5/b01.ymm	strict	yes	
 book/ch05/p5/b02.ymm	strict	no	magic method __copy__ at 5:7
 book/ch05/p5/b03.ymm	strict	no	reference expression at 8:52
 book/ch05/p5/b04.ymm	strict	yes	
@@ -1713,7 +1713,7 @@ book/ch05/x03.ymm	strict	no	reference to or of a const variable at 4:4
 book/ch05/x04.ymm	strict	no	a const variable passed with @ (the VM raises ConstError) at 5:4
 book/ch05/x05.ymm	strict	no	reference to or of a const variable at 7:4
 book/ch05/y01.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a value that may be None (Node | None)
-book/ch05/y02.ymm	strict	no	magic method __clone__ at 5:7
+book/ch05/y02.ymm	strict	yes	
 book/ch05/y03.ymm	strict	yes	
 book/ch05/y04.ymm	dynamic-by-purpose	no	the program builds lists / dicts of references (@x values): a typed collection refuses them (VM TypeError: error[E0017 TypeError]: Cannot put @int() into list()[int()])
 book/ch05/z01.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'inc': 'x' is a reference parameter (@x): pass a variable (the original ends with E0029 OwnershipError)
@@ -2582,8 +2582,8 @@ book/ch10/bitassign.ymm	strict	no	magic method __and_equals__ at 5:7
 book/ch10/bound1.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__plus__' has no static type (its length or its value types depend on run-time values)
 book/ch10/bound2.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: 'apply' is a method: it cannot be used as a value, call it with `()`
 book/ch10/call1.ymm	strict	yes	
-book/ch10/clone1.ymm	strict	no	magic method __clone__ at 5:7
-book/ch10/clone2.ymm	strict	no	magic method __clone__ at 5:7
+book/ch10/clone1.ymm	strict	no	magic method __copy__ at 9:7
+book/ch10/clone2.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 12:1
 book/ch10/cmp1.ymm	strict	yes	
 book/ch10/cmp2.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'max' takes (Money, Money)
 book/ch10/cmp3.ymm	strict	no	comparison of these types at 13:14
@@ -3850,7 +3850,7 @@ example programs/prime_sieve.ymm	strict	yes
 example programs/random_module.ymm	library	no	'Shuffle' of the library 'Random' has no strict signature yet
 example programs/ranges_and_vectors.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 example programs/ray_caster.ymm	library	no	the library 'Raylib' has no strict signatures yet
-example programs/references_and_copies.ymm	strict	no	reference argument that is not a variable at 53:4
+example programs/references_and_copies.ymm	strict	no	a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook) at 14:1
 example programs/reflection_properties.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__variable_pairs__' has no static type (its length or its value types depend on run-time values)
 example programs/regex_module.ymm	library	no	the library 'Regex' has no strict signatures yet
 example programs/rgb_guessing.ymm	library	no	the library 'Raylib' has no strict signatures yet
