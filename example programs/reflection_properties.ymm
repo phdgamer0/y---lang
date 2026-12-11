@@ -31,14 +31,14 @@ define class Dog: inherits Animal: {
 ~ Works for any object: lists its public instance fields.
 define function dump(obj_to_show): {
    let pairs = obj_to_show.__variable_pairs__["public"]["instance"]
-   for k in pairs.sorted_keys() do: { println("  ", k, "=", pairs[k]) }
+   for const k in pairs.sorted_keys() do: { println("  ", k, "=", pairs[k]) }
 }
 
 define function main(): {
    let d = Dog("rex")
    println(d.__class_name__, Dog.__parents__, typeof(d), d is Animal)
 
-   let funcs = d.__function_names__
+   let const funcs = d.__function_names__
    println(funcs["public"], funcs["protected"], funcs["private"])
 
    let vars = d.__variable_names__

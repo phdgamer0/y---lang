@@ -23,7 +23,7 @@ define class AccountClosed: inherits Error: {
    #private:
 }
 
-define function money(cents): {
+define function money(const cents): {
    return f"${cents // 100}.{(cents % 100):02}"
 }
 
@@ -59,7 +59,7 @@ define class Account: {
 
 define class Savings: inherits Account: {
    #public:
-      define function add_interest(percent): {
+      define function add_interest(const percent): {
          let interest = self.balance() * percent // 100
          self.deposit(interest)
          return interest
@@ -104,7 +104,7 @@ define function main(): {
 
    ~ A closed account rejects everything; the transfer is rolled back.
    bob.close()
-   let before = alice.balance()
+   let const before = alice.balance()
    try: { transfer(alice, bob, 100) } catch AccountClosed as e do: { println("transfer failed:", e.message) }
    println("alice unchanged by the failed transfer:", alice.balance() === before)
 

@@ -11,9 +11,9 @@ import Math
 let const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ~ Repeated division: the remainders are the digits, last one first.
-define function to_base(n, base): {
+define function to_base(const n, const base): {
    if n === 0: { return "0" }
-   let negative = n < 0
+   let const negative = n < 0
    let rest = abs(n)
    let out = ""
    while rest > 0 do: {
@@ -24,10 +24,10 @@ define function to_base(n, base): {
 }
 
 ~ The reverse: result = result * base + digit, left to right.
-define function from_base(text, base): {
+define function from_base(const text, const base): {
    let result = 0
-   for ch in ($text).upper() do: {
-      let d = DIGITS.index(ch)
+   for const ch in ($text).upper() do: {
+      let const d = DIGITS.index(ch)
       if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
       result = result * base + d
    }
@@ -48,7 +48,7 @@ define function main(): {
 
    ~ Round trip and agreement with the built-ins over many numbers.
    let ok = true
-   for k in 0...300 do: {
+   for const k in 0...300 do: {
       let value = k * 7919
       if from_base(to_base(value, 7), 7) !== value: { ok = false }
       if to_base(value, 16) !== value.to_hex(): { ok = false }

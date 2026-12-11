@@ -10,7 +10,7 @@ define function main(): {
    println(2 ** 10, 2 ** -1, -2 ** 2)
 
    ~ Integers that overflow 64 bits silently become BigInt.
-   let big = 2 ** 100
+   let const big = 2 ** 100
    println(big, typeof(big))
    println(big + 1, big * big, big // 3, big % 1000)
    println(20 ** 20, 1000000007 * 1000000007 * 1000000007)

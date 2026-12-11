@@ -6,7 +6,7 @@
   return), throw with a message, rethrowing, and assert.
 `
 
-define function safe_div(a, b): {
+define function safe_div(const a, const b): {
    try: {
       return a / b
    } catch DivisionByZeroError as e do: {
@@ -17,7 +17,7 @@ define function safe_div(a, b): {
    }
 }
 
-define function lookup(items, key): {
+define function lookup(items, const key): {
    try: {
       return items[key]
    } catch IndexError then do: {
@@ -36,8 +36,8 @@ define function main(): {
    try: { let _l = [1][3] } catch LookupError as e do: { println("family catch:", e.message, e.code) }
 
    ~ else runs only when the try block finished without an error.
-   for text in ["42", "forty"] do: {
-      try: { let n = int(text) println("  parsed", n) } catch ValueError do: { println("  not a number:", text) } else do: { println("  no error for", text) }
+   for const text in ["42", "forty"] do: {
+      try: { let const n = int(text) println("  parsed", n) } catch ValueError do: { println("  not a number:", text) } else do: { println("  no error for", text) }
    }
 
    ~ throw raises an error of any built-in class with a message.

@@ -18,7 +18,7 @@ define function main(): {
    println([a * b for a in 1...3 for b in 1...4])
 
    ~ Pythagorean triples with a condition on all three variables.
-   let triples = [(a, b, c) for a in 1...20 for b in a...20 for c in b...20 if a * a + b * b === c * c]
+   let const triples = [(a, b, c) for a in 1...20 for b in a...20 for c in b...20 if a * a + b * b === c * c]
    println(triples)
 
    ~ Other brackets build other collections.

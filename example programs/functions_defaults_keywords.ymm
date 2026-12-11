@@ -5,12 +5,12 @@
   nested functions, recursion and early return.
 `
 
-define function greet(name, greeting = "Hello", punctuation = "!"): {
+define function greet(const name, const greeting = "Hello", const punctuation = "!"): {
    return f"{greeting}, {name}{punctuation}"
 }
 
 ~ A default may refer to a parameter that came before it.
-define function rectangle(width, height = width): {
+define function rectangle(width, const height = width): {
    return width * height
 }
 
@@ -19,14 +19,14 @@ define function min_max(values): {
    return (values.min(), values.max())
 }
 
-define function factorial(n): {
+define function factorial(const n): {
    if n <= 1: { return 1 }
    return n * factorial(n - 1)
 }
 
 define function describe(n): {
    ~ A helper defined inside a function is private to it.
-   define function sign_word(x): {
+   define function sign_word(const x): {
       if x < 0: { return "negative" }
       elif x === 0: { return "zero" }
       return "positive"
@@ -43,7 +43,7 @@ define function main(): {
    println(rectangle(4, 5), rectangle(6))
 
    ~ The tuple is indexed like any other.
-   let span = min_max([7, 2, 9, 4])
+   let const span = min_max([7, 2, 9, 4])
    println(span, span[0], span[1])
 
    println(factorial(5), factorial(25))

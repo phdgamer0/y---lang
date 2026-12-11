@@ -7,7 +7,7 @@
 `
 
 define function main(): {
-   let text = "The quick brown fox jumps over the lazy dog. The dog barks; the fox runs away. A quick fox is a happy fox!"
+   let const text = "The quick brown fox jumps over the lazy dog. The dog barks; the fox runs away. A quick fox is a happy fox!"
 
    ~ Normalise: lower case, then replace punctuation by spaces.
    let clean = ($text).lower()

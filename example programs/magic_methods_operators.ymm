@@ -12,25 +12,25 @@ define class Vec: {
          let self.x = x
          let self.y = y
       }
-      define function __plus__(o): { return Vec(self.x + o.x, self.y + o.y) }
-      define function __minus__(o): { return Vec(self.x - o.x, self.y - o.y) }
+      define function __plus__(const o): { return Vec(self.x + o.x, self.y + o.y) }
+      define function __minus__(const o): { return Vec(self.x - o.x, self.y - o.y) }
       ~ vec * number, and number * vec through the reflected __r_times__.
-      define function __times__(k): { return Vec(self.x * k, self.y * k) }
-      define function __r_times__(k): { return Vec(self.x * k, self.y * k) }
+      define function __times__(const k): { return Vec(self.x * k, self.y * k) }
+      define function __r_times__(const k): { return Vec(self.x * k, self.y * k) }
       define function __negative__(): { return Vec(-self.x, -self.y) }
 
       ~ Comparison operators: === uses __equals__ ... < uses __less__.
-      define function __equals__(o): { return self.x === o.x and self.y === o.y }
+      define function __equals__(const o): { return self.x === o.x and self.y === o.y }
       define function __less__(o): { return self.length2() < o.length2() }
 
       ~ Compound assignment and ++ / --.
-      define function __plus_eq__(o): { self.x += o.x self.y += o.y }
+      define function __plus_eq__(const o): { self.x += o.x self.y += o.y }
       define function __increment__(): { self.x += 1 self.y += 1 }
       define function __decrement__(): { self.x -= 1 self.y -= 1 }
 
       ~ v(k) calls the object; v[i] indexes it.
-      define function __call__(k): { return self.x * k + self.y }
-      define function __at__(i): { return self.x if i === 0 else self.y }
+      define function __call__(const k): { return self.x * k + self.y }
+      define function __at__(const i): { return self.x if i === 0 else self.y }
 
       define function length2(): { return self.x * self.x + self.y * self.y }
       define function __display__(): { return f"Vec({self.x}, {self.y})" }
@@ -39,8 +39,8 @@ define class Vec: {
 }
 
 define function main(): {
-   let a = Vec(1, 2)
-   let b = Vec(3, 5)
+   let const a = Vec(1, 2)
+   let const b = Vec(3, 5)
    println(a + b, b - a, a * 3, 2 * b, -a)
    println(a === Vec(1, 2), a === b, a < b, b < a)
 

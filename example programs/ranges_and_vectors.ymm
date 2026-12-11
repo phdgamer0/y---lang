@@ -16,10 +16,10 @@ define function main(): {
    println(r.step(), list(r.reverse(false)))
 
    ~ A range as an index gives a slice; ranges drive for loops.
-   let letters = ["a", "b", "c", "d", "e"]
+   let const letters = ["a", "b", "c", "d", "e"]
    println(letters[1..4], letters[0...2])
    let acc = 0
-   for i in 1...100 do: { acc += i }
+   for const i in 1...100 do: { acc += i }
    println("sum 1..100 =", acc)
 
    ~ Vectors: fixed-length numeric tuples with maths built in.
@@ -35,6 +35,6 @@ define function main(): {
 
    ~ Vectors index and iterate like sequences.
    let total = 0
-   for c in <2, 4, 6> do: { total += c }
+   for const c in <2, 4, 6> do: { total += c }
    println(v[0], v[-1], total, <1, 2, 3>.map(define lambda function(c): { return c * c }))
 }

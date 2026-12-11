@@ -17,7 +17,7 @@ define function main(): {
    stock["kiwi"] = 7
    stock["apple"] += 1
    delete stock["pear"]
-   for k in stock.sorted_keys() do: { println(k, stock[k]) }
+   for const k in stock.sorted_keys() do: { println(k, stock[k]) }
 
    ~ Two loop variables give key and value; items() gives tuples.
    let total = 0

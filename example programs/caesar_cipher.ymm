@@ -6,9 +6,9 @@
   with letter frequencies (the most common English letters).
 `
 
-define function shift_char(ch, k): {
+define function shift_char(ch, const k): {
    if ch.isalpha(): {
-      let base = ord("A") if ch.is_upper() else ord("a")
+      let const base = ord("A") if ch.is_upper() else ord("a")
       return chr((ord(ch) - base + k) % 26 + base)
    }
    return ch
@@ -19,9 +19,9 @@ define function caesar(text, k): {
 }
 
 ~ A guess is good when it contains many of the common English letters.
-define function score(text): {
+define function score(const text): {
    let points = 0
-   for ch in ($text).lower() do: {
+   for const ch in ($text).lower() do: {
       if ch is in "etaoinshr": { points += 1 }
    }
    return points
@@ -48,7 +48,7 @@ define function main(): {
    ~ Break a message without knowing the key.
    let intercepted = caesar("Meet me at the old stone bridge before the sun is up", 11)
    println(intercepted)
-   let k = crack(intercepted)
+   let const k = crack(intercepted)
    println("guessed shift:", k)
    println(caesar(intercepted, -k))
 

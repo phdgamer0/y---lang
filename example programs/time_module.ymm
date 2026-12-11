@@ -9,8 +9,8 @@
 import Time
 
 ~ Runs f and returns how many milliseconds it took.
-define function stopwatch(f): {
-   let start = Time.Clock()
+define function stopwatch(const f): {
+   let const start = Time.Clock()
    f()
    return Time.Clock() - start
 }
@@ -18,7 +18,7 @@ define function stopwatch(f): {
 define function nap(): { Time.Sleep(20) }
 
 define function main(): {
-   let now = Time.Now()
+   let const now = Time.Now()
    println("Now is after 2020:", now > 1577836800.0, "and is a", typeof(now))
 
    ~ Sleep(ms) pauses; Clock() measures in milliseconds.

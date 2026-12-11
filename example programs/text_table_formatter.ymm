@@ -10,7 +10,7 @@
 ~ ("<" left, ">" right, "^" centre).
 define function format_table(header, rows, aligns): {
    let all_rows = [header] + rows
-   let cols = length(header)
+   let const cols = length(header)
 
    ~ The width of a column is the longest cell in it (transpose gives columns).
    let widths = []
@@ -27,16 +27,16 @@ define function format_table(header, rows, aligns): {
    return lines
 }
 
-define function border(widths, left, mid, right): {
+define function border(widths, const left, mid, const right): {
    let pieces = widths.map(define lambda function(w): { return "─" * (w + 2) })
    return left + pieces.join(mid) + right
 }
 
-define function render_row(row, widths, aligns): {
+define function render_row(const row, widths, aligns): {
    let cells = []
-   for i in 0..length(row) do: {
-      let w = widths[i]
-      let a = aligns[i]
+   for const i in 0..length(row) do: {
+      let const w = widths[i]
+      let const a = aligns[i]
       let text = string(row[i])
       cells.append(f" {text:{a}{w}} ")
    }
@@ -50,9 +50,9 @@ define function main(): {
       ["Gadget", 3, 19.99, "fragile"],
       ["Thingamajig", 150, 0.25, "ok"]
    ]
-   for line in format_table(header, rows, ["<", ">", ">", "<"]) do: { println(line) }
+   for const line in format_table(header, rows, ["<", ">", ">", "<"]) do: { println(line) }
 
    ~ The same function formats anything, here a multiplication table.
-   let times = [[a * b for b in 1...4] for a in 1...4]
-   for line in format_table(["x", "1", "2", "3", "4"], [[i + 1] + times[i] for i in 0..4], [">", ">", ">", ">", ">"]) do: { println(line) }
+   let const times = [[a * b for b in 1...4] for a in 1...4]
+   for const line in format_table(["x", "1", "2", "3", "4"], [[i + 1] + times[i] for i in 0..4], [">", ">", ">", ">", ">"]) do: { println(line) }
 }

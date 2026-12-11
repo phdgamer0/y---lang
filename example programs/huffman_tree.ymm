@@ -26,7 +26,7 @@ define class Node: {
       ~ By defining how to compare two nodes with '<', the built-in 
       ~ MinHeap methods can automatically sort these custom objects!
       ~ 'other:object()' ensures we only compare against valid objects.
-      define function __less__(other:object()):{
+      define function __less__(const other:object()):{
          return self.data < other.data
       }
       
@@ -41,7 +41,7 @@ define class Node: {
       
       ~ MAGIC METHOD (__plus__):
       ~ This defines what happens when we do 'node1 + node2'.
-      define function __plus__(other:object()):{
+      define function __plus__(const other:object()):{
          ~ 'obj' CONTEXT: 'obj' refers to the Class itself (Node). 
          ~ By calling obj(), we are acting as a factory and instantiating 
          ~ a brand new Node directly from this method!

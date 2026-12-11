@@ -6,7 +6,7 @@
   continue inside a switch (continues the enclosing loop), and skip n.
 `
 
-define function name_of_day(n): {
+define function name_of_day(const n): {
    switch n: {
       case 1 then do: { return "Mon" }
       case 2 then do: { return "Tue" }
@@ -20,7 +20,7 @@ define function main(): {
    println()
 
    ~ Strings work as well; every body here ends with break.
-   for cmd in ["go", "stop", "?"] do: {
+   for const cmd in ["go", "stop", "?"] do: {
       switch cmd: {
          case "go" then do: { println("moving") break }
          case "stop" do: { println("holding") break }
@@ -39,7 +39,7 @@ define function main(): {
    }
 
    ~ continue inside a switch continues the loop around it.
-   for i in 1...5 do: {
+   for const i in 1...5 do: {
       switch i: {
          case 2 then do: { continue }
          case 4 do: { break }
@@ -49,7 +49,7 @@ define function main(): {
    println()
 
    ~ skip n jumps over the next n elements of a for-each loop.
-   for v in [10, 20, 30, 40, 50, 60] do: {
+   for const v in [10, 20, 30, 40, 50, 60] do: {
       print(v, " ")
       if v === 20: { skip 2 }
    }

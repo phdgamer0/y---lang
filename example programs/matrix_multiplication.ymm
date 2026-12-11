@@ -6,23 +6,23 @@
   aligned printing with pad_left.
 `
 
-define function zeros(rows, cols): {
+define function zeros(const rows, const cols): {
    return [[0 for c in 0..cols] for r in 0..rows]
 }
 
 define function identity(n): {
    let m = zeros(n, n)
-   for i in 0..n do: { m[i][i] = 1 }
+   for const i in 0..n do: { m[i][i] = 1 }
    return m
 }
 
-define function multiply(a, b): {
+define function multiply(const a, const b): {
    let rows, inner, cols = length(a), length(b), length(b[0])
    let out = zeros(rows, cols)
-   for i in 0..rows do: {
-      for j in 0..cols do: {
+   for const i in 0..rows do: {
+      for const j in 0..cols do: {
          let total = 0
-         for k in 0..inner do: { total += a[i][k] * b[k][j] }
+         for const k in 0..inner do: { total += a[i][k] * b[k][j] }
          out[i][j] = total
       }
    }
@@ -30,7 +30,7 @@ define function multiply(a, b): {
 }
 
 ~ Repeated squaring: O(log n) multiplications instead of n.
-define function matrix_power(m, n): {
+define function matrix_power(const m, n): {
    let result = identity(length(m))
    let base = $m
    while n > 0 do: {
@@ -41,7 +41,7 @@ define function matrix_power(m, n): {
    return result
 }
 
-define function show(m, title): {
+define function show(m, const title): {
    println(title)
    for row in m do: {
       println("   " + [string(cell).pad_left(4) for cell in row].join(""))
@@ -59,7 +59,7 @@ define function main(): {
    println(multiply(a, identity(3)) === a)
 
    ~ [[1, 1], [1, 0]] ^ n holds Fibonacci numbers.
-   let fib = matrix_power([[1, 1], [1, 0]], 50)
+   let const fib = matrix_power([[1, 1], [1, 0]], 50)
    println("fib(50) =", fib[0][1])
    println("fib(90) =", matrix_power([[1, 1], [1, 0]], 90)[0][1])
 }

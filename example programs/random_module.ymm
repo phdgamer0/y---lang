@@ -12,7 +12,7 @@ define function main(): {
    ~ A float in [0, 1): check the bounds over many draws.
    let all_in_range = true
    for i in 1...200 do: {
-      let x = RandFloat()
+      let const x = RandFloat()
       if x < 0.0 or x >= 1.0: { all_in_range = false }
    }
    println("200 floats inside [0, 1):", all_in_range)
