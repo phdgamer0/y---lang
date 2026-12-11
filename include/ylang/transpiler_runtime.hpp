@@ -2883,6 +2883,7 @@ inline void __y_check_param(Value &v, ValueType want, const char *name) {
         throw TypeError(std::string("Type mismatch for '") + name + "': expected " + typeSpecName(want) + ", got " + typeSpecName(v.type == ValueType::REFERENCE && v.get_ptr_safe() ? v.get_ptr_safe()->type : v.type), 0, 0);
     if (v.type != ValueType::REFERENCE && c.type != ValueType::REFERENCE) v = c; // an int argument of a float parameter arrives as a float
 }
+inline void __y_check_param(const Value &v, ValueType want, const char *name) { Value c = v; __y_check_param(c, want, name); } // a `const` parameter is held as const Value &: checked, never widened in place
 // `*nums: int()` / `**opts: int()`: every element is checked (and widened) as the VM binder does
 inline void __y_check_pack(const Value &pack, ValueType want, const char *specText, const char *name) {
     std::shared_ptr<TypeSpec> sp;
