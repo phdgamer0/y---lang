@@ -1894,6 +1894,8 @@ struct __YOp {
     int line, col;
     ClassObject **owner;        // class of the method the site is in; null outside a class
     bool built = false;
+    bool refVal = false;          // OP_SET_PROPERTY of a reference (`o.f = @v`): the field gets the reference itself, not the value it points at
+    std::unique_ptr<__YOp> refOp; // the same site for that case (made when first needed)
     // per-site answer for the last class seen (like the VM's Chunk::attrCache): valid while cls, the calling class and g_classEpoch are the same
     ClassObject *acCls = nullptr, *acCaller = nullptr;
     uint64_t acEpoch = 0;
@@ -1912,7 +1914,7 @@ struct __YOp {
         auto *ch = new Chunk();
         if (spread()) nargs = 2; // [receiver, list] for OP_INVOKE, [list, callee] for OP_CALL
         for (int i = 0; i < nargs; i++) { // (OP_DELETE takes a reference: OP_GET_LOCAL would hand it the value it points at)
-            ch->write(op == OpCode::OP_DELETE ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, line, col);
+            ch->write(op == OpCode::OP_DELETE || (refVal && i == nargs - 1) ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, line, col);
             ch->write((uint8_t)(2 + i), line, col);
         }
         if (spread()) {
@@ -1934,7 +1936,7 @@ struct __YOp {
         for (uint8_t b : tail) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
-        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", op == OpCode::OP_INC_INDEX ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", (op == OpCode::OP_INC_INDEX || (refVal && i == nargs + 1)) ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates, nor read through the reference a field is given (`o.f = @v`) */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
         f->owner = owner ? *owner : nullptr;
@@ -2361,6 +2363,10 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
         v.isLocked = op.imm[0] & 8;
         inst->fields[op.name] = v;
         return v;
+    }
+    if (val.type == ValueType::REFERENCE && op.op == OpCode::OP_SET_PROPERTY) {
+        if (!op.refOp) { op.refOp.reset(new __YOp(op.op, op.nargs, op.name.c_str(), op.imm, op.line, op.col, op.owner, op.spec.c_str())); op.refOp->refVal = true; }
+        return (*op.refOp)(obj, val);
     }
     return op(obj, val);
 }
