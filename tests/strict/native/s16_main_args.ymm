@@ -1,0 +1,7 @@
+#mode=strict
+define function main(args: list[str]) -> None: {
+   println(args, length(args))
+   for a in args do: println(a)
+   args.append("x")
+   println(args)
+}

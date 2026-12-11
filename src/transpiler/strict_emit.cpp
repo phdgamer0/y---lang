@@ -4772,6 +4772,7 @@ Em Emitter::callExpr(CallExpr *c) {
 	// `typeof(@s)`, checker finding F4); a deep-copy argument to an `@` parameter is a copy. Not matched: refused (S15)
 	for (size_t i = 0; i < c->modes.size() && i < c->args.size(); i++) {
 		if (c->modes[i] == CopyMode::SHALLOW) continue;
+		if (c->res->kind == Resolved::Builtin && c->name == "swap") continue; // handled below
 		bool refParam = c->res->decl && i < c->res->decl->params.size() && c->res->decl->params[i].mode == CopyMode::REF;
 		if ((c->modes[i] == CopyMode::REF) != refParam) unsup(c->modes[i] == CopyMode::REF ? "an @ argument to a parameter that is not a reference parameter" : "a deep-copy argument to a reference parameter", c->line, c->col);
 	}
@@ -4888,6 +4889,30 @@ Em Emitter::callExpr(CallExpr *c) {
 			Em v = ex(c->args[0]);
 			if (v.k != K::I || v.big) unsup("exit with a status of this type", c->line, c->col);
 			return Em{"ys::exit_program(" + v.c + ", " + std::to_string(c->line) + ", " + std::to_string(c->col) + ")", K::N};
+		}
+		if (n == "swap" && !c->callee && c->args.size() == 2) { // swap(@a, @b) of two plain variables or two elements of local scalar lists (S16)
+			std::string sides[2];
+			for (int i = 0; i < 2; i++) {
+				Expr *a = c->args[i];
+				if (c->modes.size() != 2 || c->modes[i] != CopyMode::REF) unsup("swap of this argument", c->line, c->col);
+				Expr *t = a;
+				if (t->type == ExprType::VAR) {
+					VarInfo *vi = find(static_cast<VarExpr *>(t)->name);
+					K k = vi ? vi->k : K::X;
+					if (!vi || vi->boxed || vi->dyn || vi->typedBig || vi->bound != INFINITY || constNames.count(static_cast<VarExpr *>(t)->name) || !(k == K::I || k == K::F || k == K::B || k == K::S || k == K::LI || k == K::LF || k == K::LB)) unsup("swap of this variable", c->line, c->col);
+					if (vi->ty && vi->ty->k == TK::Union) unsup("swap of this variable", c->line, c->col);
+					sides[i] = vi->cpp;
+				} else if (t->type == ExprType::INDEX) {
+					auto *ix = static_cast<IndexExpr *>(t);
+					if (ix->index->type == ExprType::RANGE || ix->index->type == ExprType::SLICE || ix->base->type != ExprType::VAR) unsup("swap of this element", c->line, c->col);
+					VarInfo *lv = find(static_cast<VarExpr *>(ix->base)->name);
+					if (!lv || lv->boxed || !(lv->k == K::LI || lv->k == K::LF || lv->k == K::LB) || constNames.count(static_cast<VarExpr *>(ix->base)->name)) unsup("swap of this element", c->line, c->col);
+					Em idx = ex(ix->index);
+					if (idx.k != K::I || idx.big) unsup("swap of this element", c->line, c->col);
+					sides[i] = "ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ")";
+				} else unsup("swap of this argument", c->line, c->col);
+			}
+			return Em{"(std::swap(" + sides[0] + ", " + sides[1] + "), 0)", K::N};
 		}
 		static const std::set<std::string> banned = {"input", "swap", "isConst", "isLocked", "cppCompile", "range", "repr"};
 		if (banned.count(n)) unsup("built-in function " + n, c->line, c->col);
