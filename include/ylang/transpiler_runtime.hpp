@@ -383,7 +383,7 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
 }
 // a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
 inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
-    if (ref.ref && (dynamic_cast<ListRefObject *>(ref.ref.get()) || dynamic_cast<DictRefObject *>(ref.ref.get()))) {
+    if (ref.ref && ref.ref->type == ValueType::REFERENCE) { // a reference object keeps knowing when its target dies: the parameter never holds a raw pointer a callee could pass on (`@y`)
         Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst;
         env->vars[name] = v;
     } else {
