@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
 #include "ylang/vm.hpp"
@@ -13,6 +14,10 @@ static uint8_t countByte(size_t n, int line, int col) {
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
 		return;
+	// a compile-time loop is only evaluated for its own locals: a `return` (its value would be taken for the result), a
+	// definition or an import inside it makes it unfit
+	if (isCTLE && (s->type == StmtType::RETURN || s->type == StmtType::CLASS || s->type == StmtType::FUNC || s->type == StmtType::IMPORT))
+		throw CTLEAbort();
 	switch (s->type) {
 	case StmtType::CLASS: {
 		auto c = static_cast<ClassStmt *>(s);
@@ -1610,7 +1615,16 @@ bool ByteCodeCompiler::compileSpecDefault(const TypeSpec *spec, int line, int co
 	return true;
 }
 
+// YMM_NO_FOLD=1 turns off all compile-time evaluation (constants, compile-time loops, compile-time calls, enum case keys):
+// a program must print the same with it on and off (scripts/fold_check.py)
+static bool foldingOff() {
+	static const bool off = [] { const char *e = std::getenv("YMM_NO_FOLD"); return e && *e && std::string(e) != "0"; }();
+	return off;
+}
+
 bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
+	if (foldingOff())
+		return false;
 	try {
 		Chunk tempChunk;
 		ByteCodeCompiler tempComp(&tempChunk);
@@ -1619,6 +1633,11 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 		tempComp.interp = this->interp;
 		tempComp.locals = this->locals; // pass current locals state
 		tempComp.knownGlobals = this->knownGlobals;
+		tempComp.scopeDepth = this->scopeDepth; // the copied locals carry their depths: a sandbox at depth 0 would pop them all at the loop's endScope
+		tempComp.inFunction = this->inFunction;
+		tempComp.knownEnums = this->knownEnums;
+		tempComp.noFold = this->noFold;
+		tempComp.globalSpecs = this->globalSpecs;
 
 		// 1. Prepend stack allocation (OP_NONE x locals.size)
 		for (size_t i = 0; i < this->locals.size(); i++) {
@@ -1669,24 +1688,23 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 				return false;
 			}
 
-			// If we got here, loop finished successfully!
-			// We emit the new constant values directly into our REAL chunk!
+			// The loop finished. Only locals of known value exist outside it (any other one aborted the run), and the loop
+			// has no effect but on them: it may only have left them as they were. A write to a `let const` (the sandbox does
+			// not know the flag) means the real run raises ConstError at that point: do not fold, let it.
+			if (resList->elements.size() != this->locals.size())
+				return false;
 			for (size_t i = 0; i < resList->elements.size(); i++) {
-				Value finalVal = resList->elements[i];
-				this->locals[i].hasKnownValue = true;
-				this->locals[i].knownValue = finalVal;
-
-				int cIdx = this->chunk->addConstant(finalVal);
-				this->chunk->write(OpCode::OP_CONSTANT, s->line, s->col);
-				this->chunk->write((uint8_t)cIdx, s->line, s->col);
-				this->chunk->write(OpCode::OP_SET_LOCAL, s->line, s->col);
-				this->chunk->write((uint8_t)i, s->line, s->col);
-				this->chunk->write(OpCode::OP_POP, s->line, s->col);
+				const Local &l = this->locals[i];
+				if (!l.hasKnownValue || resList->elements[i].type != l.knownValue.type || !resList->elements[i].strictEquals(l.knownValue))
+					return false;
 			}
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE loop folded at %d:%d\n", s->line, s->col);
 			return true; // We successfully evaluated and erased the loop!
 		} catch (CTLEAbort &) {
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE abort at %d:%d\n", s->line, s->col);
 			return false;
 		} catch (const std::exception &e) {
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE exc %s at %d:%d\n", e.what(), s->line, s->col);
 			return false;
 		}
 	} catch (CTLEAbort &) {
@@ -1696,6 +1714,8 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 }
 
 bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
+	if (foldingOff())
+		return false;
 	try {
 		std::function<Value(Expr *)> extract = [&](Expr *expr) -> Value {
 			if (expr->type == ExprType::NUMBER) {
@@ -1913,7 +1933,7 @@ bool ByteCodeCompiler::switchKey(Expr *e, long long &out) {
 		auto v = dynamic_cast<VarExpr *>(g->object);
 		if (!v || resolveLocal(v->name) != -1)
 			return false;
-		if (!knownEnums)
+		if (!knownEnums || foldingOff())
 			return false;
 		auto en = knownEnums->find(v->name);
 		if (en == knownEnums->end() || !en->second.foldable)

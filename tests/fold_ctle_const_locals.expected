@@ -1,0 +1,39 @@
+warning[W0001 unused-variable]: 'u' is never read
+ --> fold_ctle_const_locals.Y:5:46
+  |
+5 |    for let i = 0 if i < k then i++ do: { let u = i }
+  |                                              ^
+  = help: remove it, or start its name with '_' if it is unused on purpose
+  = suggestion: mark it as unused on purpose: `_u`
+5 ~    for let i = 0 if i < k then i++ do: { let _u = i }
+
+warning[W0039 const-reassignment]: 'k' is const and cannot be assigned
+  --> fold_ctle_const_locals.Y:12:27
+   |
+12 |       while k < 3 do: { k += 1 }
+   |                           ^^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'k' is const and cannot be assigned
+  --> fold_ctle_const_locals.Y:15:47
+   |
+15 |       for let i = 0 if i < 3 then i++ do: { k = i }
+   |                                               ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning[W0039 const-reassignment]: 'k' is const and cannot be assigned
+  --> fold_ctle_const_locals.Y:18:27
+   |
+18 |       do: { k = 5 } while k < 3
+   |                           ^
+   = help: this raises ConstError when it runs; declare it with a plain `let` if it has to change
+
+warning: fold_ctle_const_locals.Y (4 warnings)
+4 [1, 2]
+const m
+const while
+const for
+const do-while
+1
+Program finished successfully in X seconds with code 0
+rc=0

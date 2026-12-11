@@ -1,0 +1,21 @@
+~ a `return` inside a loop the compiler could evaluate ahead of time (was: the loop was erased: crash with a list value, wrong result otherwise)
+define function early(): {
+   for let i = 0 if i < 3 then i++ do: { return [i + 7] }
+   println("not reached")
+   return [0]
+}
+define function early2(): {
+   let const k = 2
+   while k < 5 do: { return [k] }
+   println("not reached 2")
+}
+define function early3(): {
+   let const k = 2
+   while k < 5 do: { return k * 10 }
+   println("not reached 3")
+}
+define function main(): {
+   println(early())
+   println(early2())
+   println(early3())
+}
