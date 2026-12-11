@@ -1395,3 +1395,30 @@ destructor shapes, `range` values, `__copy__`; `input` stays refused (typing it 
 `let l: str = input()` an error the VM does not raise); the `list[bigint]` comprehension ruling (overflow knowledge
 lives in the emitter; two stages found it not contained).
 Decision D79: S18 waits for the VM audit (`vm/audit-refs-fold`), then does the owner's narrowing design.
+
+## VM audit of references and folding: merged (2026-12-11, `feature-transpiler`)
+
+Branch `vm/audit-refs-fold` (8 commits), write-up `docs/vm-audit-refs-fold.md`. The owner did not trust `@` and
+constant folding ("could point at freed memory or fold the wrong vars"). Merged with `--no-ff`, no conflict with
+S16/S17. My run of everything (`scripts/checks_for_change.sh`, VM change): `tests/run.sh` 242 passed (was 232);
+`tests/transpile/run.sh` 176 + 11; `tests/strict/run.sh` 159; `tests/strict/native/run.sh` all pass;
+`strict_examples_check.py` 3,870 rows, 0 failures; `strict_native_all.py` no difference; corpus
+`{'pass': 3749, 'vm_skip': 88, 'module': 30, 'runtime_diff': 4, 'by_nature': 5}`.
+New: `YMM_NO_FOLD=1` turns off all compile-time evaluation, `YMM_FOLD_TRACE=1`, CMake `-DYLANG_SANITIZE=ON`
+(ASan + UBSan build in `build/asan`), fuzzers `scripts/ref_fuzz.py`, `ref_oracle.py`, `fold_fuzz.py`, corpus runner
+`scripts/vm_modes.py`. 11 bugs fixed with tests, among them a heap-use-after-free (`Env::set` kept a raw pointer
+into list storage for a global holding `@L[i]`), a SIGSEGV of `ymm` on `return [x]` in a compile-time loop, the GC
+emptying folded constants after about 50,000 allocations, 14 list methods keeping stale element references, and
+`delete g` not killing references to a global. Agent's numbers: corpus under ASan, source and `.ymc` (7,740 runs):
+0 reports; fold on against off: 5 differences before, 1 after (by nature); fuzz 4,200 runs, 0 differences.
+The 4 corpus differences are programs whose VM output was a folded answer that matched native by chance; the VM
+now prints the real one: `ch02/nested_scope`, `ch08/nested_scope` (the VM leaks nested functions globally; the
+owner ruled them local, native already refuses), `ch08/nodefault` (typed function without return: VM `[]`/`{:}`,
+native `None`), `ch05/ex/d5` (`typeof` of a dead reference in a list: VM `Reference`, native `NoType`).
+Open: 2 heap-use-after-free crashes in transpiled programs (`transpiler_runtime.hpp`, a reference to a local of a
+returned function reads a freed `Var`); 36 of 70 generated programs differ natively (native keeps a dead local
+readable); `delete o.f` revives older `@o.f`; `delete obj` does not kill `@obj.field`; top-level `let r = @g` stays a
+raw alias; `$dict`/`$set` copies reverse the order.
+Decision D80: one stage fixes the open list and the 4 differences (native memory safety first; nested functions local
+per the owner's ruling; `typeof` of a dead reference is `NoType` in both, my default, owner may overrule), next to
+S18, which does the owner's narrowing design.
