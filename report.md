@@ -1444,3 +1444,24 @@ to the matching `let` as the first statement of the block); natively `std::get` 
 programs get at least one W0044 warning. Agent's numbers, not rerun by me: fuzz 1,870 programs, 0 differences.
 Found: the old backend could not compile a `const` collection parameter (fixed); `let const z = 0.0; z * -1` prints
 `0.0` (folding loses the sign of zero: the `-0.0` item of the owner's rulings).
+
+## VM reference follow-up: merged (2026-12-12, `feature-transpiler`)
+
+Branch `vm/refs-followup` (6 commits), write-up `docs/vm-refs-followup.md`. Merged with `--no-ff` after S18, no
+conflict. One test of the branch, `tests/refs2_typeof_dead_ref`, was written before S18's W0044 lint existed: two
+locals made `let const` (output unchanged). My run of everything: `tests/run.sh` 249 passed; `tests/transpile/run.sh`
+186 + 11; `tests/strict/run.sh` 178; `tests/strict/native/run.sh` all pass; strict examples 0 failures;
+`strict_native_all.py` no difference; corpus `{'pass': 3753, 'vm_skip': 88, 'module': 30, 'by_nature': 5}`: the 4
+differences of the audit are gone, 0 differences.
+Fixed: native heap-use-after-free (a callee's `@` parameter was a raw pointer to the caller's variable; stored in a
+list it dangled after the caller's block): it now keeps the reference object. Agent's numbers: ASan reports in native
+over the reference fuzzer (300 programs) 185 -> 0; native against VM on the reference fuzzer 46 -> 300 of 300 and on
+the reference oracle 115 -> 300 of 300. Nested functions are local in the VM, `.ymc` and `.yb` (owner's ruling of
+2026-12-03; stored under a hidden global key, NameError outside the defining function). `typeof` of a dead reference
+is `NoType` in both (owner confirmed 2026-12-11). Native: typed functions without a value return the type's default.
+VM: `delete o.f` and `delete obj` kill field references; a top-level `let r = @g` knows `delete g`; `$dict`/`$set`
+keep the original order.
+Cost: in the old dynamic backend a call with an `@` argument of a plain local is about 2.5 times slower (4M calls
+1.03 s -> 2.57 s); strict native code is not affected.
+Open: two nested functions of one name with different parameters (VM overload, native keeps the second); a function
+nested two levels deep sees only itself natively, the whole chain on the VM.
