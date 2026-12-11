@@ -318,6 +318,11 @@ void VM::run(Chunk &chunk) {
 #ifdef USE_COMPUTED_GOTOS
 	quickenChunk(chunk);
 #endif
+	runChunks.push_back(&chunk);
+	struct RunChunkGuard {
+		std::vector<Chunk *> &v;
+		~RunChunkGuard() { v.pop_back(); }
+	} runChunkGuard{runChunks};
 	CallFrame mainFrame;
 	mainFrame.function = nullptr;
 	mainFrame.ip = chunk.code.data();

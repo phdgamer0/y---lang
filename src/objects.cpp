@@ -2026,8 +2026,11 @@ Value *deadRefTarget() {
 }
 
 Value *VectorRefObject::get_ptr() {
-	auto &el = static_cast<VectorObject *>(vec.get())->elements;
-	if (index < 0 || index >= (int)el.size())
+	if (!vec) // the garbage collector cut the cycle
+		return deadRefTarget();
+	auto *vo = static_cast<VectorObject *>(vec.get());
+	auto &el = vo->elements;
+	if (vo->gen != gen || index < 0 || index >= (int)el.size())
 		return deadRefTarget();
 	return &el[index];
 }

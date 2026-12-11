@@ -1,0 +1,34 @@
+~ an object reachable only through a reference to a dict entry stays alive across garbage collections (was: its __destruct__ ran and the reference read NoType)
+let sink = []
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n  let self.me = None }
+      define function __destruct__(): { sink.append(self.n) }
+   #private:
+   #protected:
+}
+define function mk_dict(): {
+   let d = {"k": Box(1)}
+   return [@d["k"]]
+}
+define function mk_list(): {
+   let l = [Box(3)]
+   return [@l[0]]
+}
+define function churn(n): {
+   let i = 0
+   while i < n do: {
+      let t = [i]
+      i += 1
+   }
+}
+define function main(): {
+   let rd = mk_dict()
+   let rl = mk_list()
+   let c1 = Box(7)
+   c1.me = c1
+   c1 = None
+   churn(120000)
+   println("destroyed (only the unreachable cycle):", sink)
+   println(rd[0].n, rl[0].n)
+}

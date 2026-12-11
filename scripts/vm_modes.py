@@ -98,51 +98,69 @@ def key(r):
     return ("cf" if str(rc).startswith("compile-fail") else rc, r["hash"])
 
 
+def analyze(ymm, work, results, modes):
+    """sanitizer reports, crashes (a signal other than the file-size limit of an endless printer), compile failures of
+    programs that run fine, and deterministic differences between modes (compile failures are not compared)"""
+    sans, crashes, cfails, diffs = [], [], [], []
+    for p, r in results.items():
+        for m, v in r.items():
+            if v["san"]:
+                sans.append((p, m))
+            if isinstance(v["rc"], int) and v["rc"] < 0 and v["rc"] != -25:
+                crashes.append((p, m, v["rc"]))
+        ok = {m: v for m, v in r.items() if not str(v["rc"]).startswith("compile-fail")}
+        if "run" in r and r["run"]["rc"] == 0 and len(ok) < len(r):
+            cfails.append(p)
+        if len({key(v) for v in ok.values()}) > 1:
+            diffs.append(p)
+    real = []
+    for p in diffs:
+        again = one(ymm, p, modes, work)[1]
+        if all(key(again[m]) == key(results[p][m]) for m in modes):
+            real.append(p)
+    return sans, crashes, cfails, diffs, real
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ymm", required=True)
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("--modes", default="run,ymc,nofold")
     ap.add_argument("--json")
+    ap.add_argument("--analyze", help="analyse a --json file of an earlier run instead of running (differences are re-run with --ymm)")
     ap.add_argument("--work", default=os.path.join("build", "vmwork"))
-    ap.add_argument("paths", nargs="+")
+    ap.add_argument("paths", nargs="*")
     a = ap.parse_args()
     ymm = os.path.abspath(a.ymm)
     modes = a.modes.split(",")
     os.makedirs(a.work, exist_ok=True)
-    progs = collect(a.paths)
     results = {}
-    with cf.ThreadPoolExecutor(a.j) as ex:
-        for i, (p, r) in enumerate(ex.map(lambda p: one(ymm, p, modes, a.work), progs)):
-            results[p] = r
-            if i % 200 == 0:
-                print("...", i, "/", len(progs), file=sys.stderr, flush=True)
-    diffs, sans, crashes = [], [], []
-    for p, r in results.items():
-        for m, v in r.items():
-            if v["san"]:
-                sans.append((p, m))
-            if isinstance(v["rc"], int) and (v["rc"] < 0 or v["rc"] >= 128):
-                crashes.append((p, m, v["rc"]))
-        if len({key(v) for v in r.values()}) > 1:
-            diffs.append(p)
-    real = []
-    for p in diffs:
-        again = one(ymm, p, modes, a.work)[1]
-        if all(key(again[m]) == key(results[p][m]) for m in modes):
-            real.append(p)
+    if a.analyze:
+        results = json.load(open(a.analyze))["results"]
+        modes = list(next(iter(results.values())).keys())
+    else:
+        progs = collect(a.paths)
+        with cf.ThreadPoolExecutor(a.j) as ex:
+            for i, (p, r) in enumerate(ex.map(lambda p: one(ymm, p, modes, a.work), progs)):
+                results[p] = r
+                if i % 200 == 0:
+                    print("...", i, "/", len(progs), file=sys.stderr, flush=True)
+    sans, crashes, cfails, diffs, real = analyze(ymm, a.work, results, modes)
     if a.json:
         json.dump({"results": results, "san": sans, "crashes": crashes, "diffs": real}, open(a.json, "w"))
-    print("programs: %d  modes: %s" % (len(progs), ",".join(modes)))
+    print("programs: %d  modes: %s" % (len(results), ",".join(modes)))
     print("sanitizer reports: %d" % len(sans))
     for p, m in sans[:60]:
         print("  SAN", m, p)
-    print("crashes: %d" % len(crashes))
+    print("crashes (signals): %d" % len(crashes))
     for c in crashes[:60]:
         print("  CRASH", *c)
+    print("programs that run but fail to compile with -c: %d" % len(cfails))
+    for p in cfails[:60]:
+        print("  COMPILEFAIL", p)
     print("mode differences (deterministic): %d  (non-deterministic dropped: %d)" % (len(real), len(diffs) - len(real)))
     for p in real[:80]:
-        print("  DIFF", p, [m for m in modes if key(results[p][m]) != key(results[p][modes[0]])])
+        print("  DIFF", p, [m for m in modes if m in results[p] and key(results[p][m]) != key(results[p][modes[0]])])
     return 0
 
 

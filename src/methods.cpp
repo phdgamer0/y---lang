@@ -1355,6 +1355,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			static std::random_device rd;
 			static std::mt19937 gen(rd());
 			std::shuffle(elems.begin(), elems.end(), gen);
+			elems.gen++; // elements changed places: references to positions are dead, as after sort()
 			return target;
 		}
 		if (m->method == "sample") {
@@ -1425,6 +1426,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			if (n < 0)
 				n += elems.size();
 			std::rotate(elems.rbegin(), elems.rbegin() + n, elems.rend());
+			elems.gen++;
 			return target;
 		}
 		if (m->method == "unique") {
@@ -1487,6 +1489,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("MaxHeapify() takes no arguments", "ArgumentError");
 			std::make_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(a, b, this->env, mRes, iRes); });
+			elems.gen++;
 			return target;
 		}
 		if (m->method == "MinHeapify") {
@@ -1495,6 +1498,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 				error("MinHeapify() takes no arguments", "ArgumentError");
 			std::make_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(b, a, this->env, mRes, iRes); });
+			elems.gen++;
 			return target;
 		}
 		if (m->method == "MaxHeapPop") {
@@ -1534,6 +1538,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			std::push_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(a, b, this->env, mRes, iRes); });
+			elems.gen++;
 			return target;
 		}
 		if (m->method == "MinHeapPush") {
@@ -1549,6 +1554,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 			}
 			std::push_heap(elems.begin(), elems.end(),
 				[&](const Value &a, const Value &b) { return lessValue(b, a, this->env, mRes, iRes); });
+			elems.gen++;
 			return target;
 		}
 		noMethod("list");
@@ -2099,6 +2105,7 @@ Value Interpreter::Resolve_methods(MethodCallExpr *m) {
 		if (m->method == "vector_reversal") {
 			checkConst();
 			std::reverse(v->elements.begin(), v->elements.end());
+			v->gen++;
 			return target;
 		}
 		if (m->method == "expand") {

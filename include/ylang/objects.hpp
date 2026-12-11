@@ -393,6 +393,7 @@ struct SliceObject : HeapObject {
 };
 struct VectorObject : HeapObject {
 	vector<Value> elements;
+	unsigned gen = 0; // bumped when elements change places (vector_reversal): references to positions made before are dead
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	VectorObject(const vector<Value> &e)
 		 : HeapObject(ValueType::VECTOR), elements(e) {}
@@ -689,7 +690,9 @@ struct StackRefObject : RefObject { // @local
 struct VectorRefObject : RefObject { // @v[i]
 	std::shared_ptr<HeapObject> vec;
 	int index;
-	VectorRefObject(std::shared_ptr<HeapObject> v, int i) : vec(v), index(i) {}
+	unsigned gen;
+	VectorRefObject(std::shared_ptr<HeapObject> v, int i)
+		 : vec(v), index(i), gen(v && v->type == ValueType::VECTOR ? static_cast<VectorObject *>(v.get())->gen : 0) {}
 	Value *get_ptr() override;
 	void breakCycles() override { vec.reset(); }
 };

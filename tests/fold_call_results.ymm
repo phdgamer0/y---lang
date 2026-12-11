@@ -1,0 +1,30 @@
+~ calls the compiler may evaluate ahead of time give what the real call gives: typed functions without a return, references inside a returned list, a parameter that hides a global const
+let const BASE = 10
+define function make_list() -> list(): { }
+define function seeded() -> list([1, 2]): { }
+define function make_dict() -> dict(): { return }
+define function leak() -> list(): {
+   let a = 1
+   let refs = [@a]
+   return refs
+}
+define function nested_leak(): {
+   let b = [2]
+   return [[@b]]
+}
+define function shadow(BASE): { return BASE + 1 }
+define function shadow_acc(BASE): {
+   let x: int() = 1
+   x += BASE
+   return x
+}
+define function main(): {
+   println(make_list(), seeded(), make_dict())
+   let r = leak()
+   println(r[0], typeof(r[0]))
+   let n = nested_leak()
+   println(n[0][0], typeof(n[0][0]))
+   println(shadow(1), shadow(2.5), shadow(BASE))
+   println(shadow_acc(2))
+   try: { println(shadow_acc(2.5)) } catch Error do: { println("float into int() local") }
+}

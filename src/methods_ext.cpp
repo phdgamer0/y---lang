@@ -115,6 +115,9 @@ void XCtx::argc(size_t lo, size_t hi) const {
 void XCtx::mut() const {
 	if (self.isConst || constView)
 		fail<ConstError>("Cannot call mutating method '" + m->method + "' on const object");
+	// every mutating list method here removes, repeats or reorders elements: references to positions made before are dead
+	if (self.type == ValueType::LIST)
+		static_cast<ListObject *>(self.ref.get())->elements.gen++;
 }
 long long XCtx::intArg(size_t i, const char *what) const {
 	if (a[i].type != ValueType::INT)

@@ -219,7 +219,10 @@ class Gen:
             if c == 0:
                 self.emit("for k in 0...3 do: { let t = k * 2  %s.append(@t)  refs.append(@t) }" % L)
             elif c == 1:
-                self.emit("for @e in %s do: { e = e + 1  if e > 5: { %s } }" % (L, self.shrink()))
+                self.emit("for @e in %s do: {" % L)
+                self.emit("   e = e + 1")
+                self.emit("   if e > 5: { %s }" % self.shrink())
+                self.emit("}")
             elif c == 2:
                 self.emit("for e in %s do: { refs.append(@e)  %s }" % (L, self.shrink()))
             elif c == 3:

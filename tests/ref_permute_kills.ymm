@@ -1,0 +1,39 @@
+~ a reference to a list element dies when the list moves its elements (sort, reverse, shuffle, rotate, swap, sort_by, heap and filter methods), it never reads another element
+define function probe(name, f): {
+   let l = [10, 20, 30, 40]
+   let r = @l[0]
+   let r3 = @l[3]
+   f(@l)
+   println(name, r, r3)
+}
+define function keeps(name, f): {
+   let l = [10, 20, 30, 40]
+   let r = @l[0]
+   f(@l)
+   println(name, r, l)
+}
+define function main(): {
+   probe("sort", define lambda function(@x): { x.sort() })
+   probe("reverse", define lambda function(@x): { x.reverse() })
+   probe("shuffle", define lambda function(@x): { x.shuffle() })
+   probe("rotate", define lambda function(@x): { x.rotate(1) })
+   probe("swap", define lambda function(@x): { x.swap(0, 3) })
+   probe("sort_by", define lambda function(@x): { x.sort_by(define lambda function(e): { return 0 - e }) })
+   probe("retain", define lambda function(@x): { x.retain(define lambda function(e): { return e > 15 }) })
+   probe("remove_if", define lambda function(@x): { x.remove_if(define lambda function(e): { return e > 35 }) })
+   probe("MaxHeapify", define lambda function(@x): { x.MaxHeapify() })
+   probe("MinHeapPush", define lambda function(@x): { x.MinHeapPush(5) })
+   probe("insert", define lambda function(@x): { x.insert(1, 5) })
+   keeps("append", define lambda function(@x): { x.append(1) })
+   keeps("extend", define lambda function(@x): { x.extend([1]) })
+   keeps("fill", define lambda function(@x): { x.fill(7) })
+   keeps("setitem", define lambda function(@x): { x[0] = 99 })
+   let v = <1, 2, 3>
+   let rv = @v[0]
+   v.vector_reversal()
+   println(rv, v)
+   let w = <1, 2, 3>
+   let rw = @w[0]
+   w[0] = 8
+   println(rw, w)
+}

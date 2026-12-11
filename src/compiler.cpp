@@ -1615,6 +1615,100 @@ bool ByteCodeCompiler::compileSpecDefault(const TypeSpec *spec, int line, int co
 	return true;
 }
 
+// a reference, an object of the throw-away VM, or an unordered container (a dict or set rebuilt from a constant iterates in another
+// order than the one the program builds) anywhere inside a value: a folded call must not give that out
+static bool holdsReference(const Value &v, int depth = 0) {
+	if (depth > 40)
+		return true; // too deep or cyclic: do not trust it
+	switch (v.type) {
+	case ValueType::REFERENCE:
+		return true;
+	case ValueType::LIST:
+		for (const Value &e : static_cast<ListObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::TUPLE:
+		for (const Value &e : static_cast<TupleObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::VECTOR:
+		for (const Value &e : static_cast<VectorObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::SET:
+	case ValueType::DICT:
+		return true;
+	case ValueType::INSTANCE:
+	case ValueType::FUNCTION:
+	case ValueType::CLASS:
+		return true; // an object of the throw-away VM
+	default:
+		return false;
+	}
+}
+
+// a function or class defined somewhere in these statements (inside blocks, not inside a nested function)
+static bool definesNested(const vector<Stmt *> &stmts) {
+	for (Stmt *s : stmts) {
+		if (!s)
+			continue;
+		switch (s->type) {
+		case StmtType::FUNC:
+		case StmtType::CLASS:
+			return true;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(s);
+			if (definesNested(i->body) || definesNested(i->elseBody))
+				return true;
+			for (auto &e : i->elifs)
+				if (definesNested(e.second))
+					return true;
+			break;
+		}
+		case StmtType::WHILE:
+			if (definesNested(static_cast<WhileStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::DO_WHILE:
+			if (definesNested(static_cast<DoWhileStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::FOR:
+			if (definesNested(static_cast<ForStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::FOR_EACH:
+			if (definesNested(static_cast<ForEachStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(s);
+			if (definesNested(sw->defaultBody))
+				return true;
+			for (auto &c : sw->cases)
+				if (definesNested(c.body))
+					return true;
+			break;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(s);
+			if (definesNested(t->tryBlock) || definesNested(t->elseBlock) || definesNested(t->finallyBlock))
+				return true;
+			for (auto &c : t->catches)
+				if (definesNested(c.body))
+					return true;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	return false;
+}
+
 // YMM_NO_FOLD=1 turns off all compile-time evaluation (constants, compile-time loops, compile-time calls, enum case keys):
 // a program must print the same with it on and off (scripts/fold_check.py)
 static bool foldingOff() {
@@ -1835,6 +1929,14 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					}
 					tempVM.run(tempChunk);
 					if (!tempVM.stack.empty()) {
+						// a typed function that ends without a value returns its type's default in the real run (`-> list()` gives [])
+						// and the throw-away VM gives None: that call is left to the real run
+						auto *fo = static_cast<FunctionObject *>(knownGlobals[c->name].ref.get());
+						if (fo && (fo->returnSpec || fo->returnType != ValueType::NOTYPE) &&
+							 (tempVM.stack.back().type == ValueType::NONE || tempVM.stack.back().type == ValueType::NOTYPE))
+							throw std::runtime_error("Not a constant");
+						if (holdsReference(tempVM.stack.back()))
+							throw std::runtime_error("Not a constant");
 						return tempVM.stack.back();
 					}
 				}
@@ -1976,9 +2078,9 @@ ValueType ByteCodeCompiler::tryExtractType(Expr *e) {
 		if (e->type == ExprType::VAR) {
 			auto v = static_cast<VarExpr *>(e);
 			int arg = resolveLocal(v->name);
-			if (arg != -1 && locals[arg].hasKnownType)
-				return locals[arg].knownType;
-			else if (knownGlobals.count(v->name))
+			if (arg != -1) // a parameter or local of this name hides a global constant of the same name
+				return locals[arg].hasKnownType ? locals[arg].knownType : ValueType::NOTYPE;
+			if (knownGlobals.count(v->name))
 				return knownGlobals[v->name].type;
 		}
 		return ValueType::NOTYPE;
@@ -2925,6 +3027,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 #endif
 		funcVal.ref = std::shared_ptr<HeapObject>(funcObj);
 		emitConstant(funcVal, f->line, f->col);
-		if (!isMethod && !noFold.count(f->name))
+		// a function that defines another one is never run at compile time: the definition would land in the throw-away VM
+		// (a nested function is visible to the rest of the program once the outer function has run)
+		if (!isMethod && !noFold.count(f->name) && !definesNested(f->body))
 			knownGlobals[f->name] = funcVal;
 	}
