@@ -35,6 +35,7 @@ bool hasIncDec(Expr *e);
 extern CppTranspiler *g_curTranspiler;
 bool tempObject(Expr *e);
 bool genericUserCall(CppTranspiler *t, const CallExpr *call);
+bool bodyNeedsScope(const std::vector<Stmt *> &body);
 bool isNativeType(const std::string &t);
 std::string baseCppType(std::string t);
 std::string joinType(const std::string &a, const std::string &b);

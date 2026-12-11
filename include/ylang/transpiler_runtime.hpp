@@ -568,9 +568,8 @@ inline void __y_assign(const std::shared_ptr<Env>& env, const std::string& name,
 inline bool __y_ref_hook(const Value &v, Value &out); // an object's __ref__ (see "Classes and objects")
 // a reference to an Env variable dies when the variable is deleted (the VM: reads NoType, writes are dropped)
 inline std::unordered_map<const Var*, unsigned> __y_var_gen;
-struct __YVarRef : RefObject { // holds its scope's Env: the variable outlives its scope while a reference to it exists, as in the VM
-    std::shared_ptr<Env> env; std::string name; unsigned gen;
-    void breakCycles() override { env.reset(); }
+struct __YVarRef : RefObject { // holds its scope's Env weakly: when the scope ends the reference is dead, as in the VM
+    std::weak_ptr<Env> env; std::string name; unsigned gen;
     __YVarRef(const std::shared_ptr<Env>& start, const std::string& n) : name(n) {
         Env *e = start.get();
         while (e && !e->vars.count(n)) e = e->parent.get();
@@ -580,7 +579,7 @@ struct __YVarRef : RefObject { // holds its scope's Env: the variable outlives i
         auto it = e ? __y_var_gen.find(&e->vars.at(n)) : __y_var_gen.end(); gen = it == __y_var_gen.end() ? 0 : it->second;
     }
     Value *get_ptr() override {
-        auto &e = env;
+        auto e = env.lock();
         if (!e) return deadRefTarget();
         auto vi = e->vars.find(name);
         if (vi == e->vars.end()) return deadRefTarget();
@@ -2962,7 +2961,7 @@ inline void __y_kill_var(const std::shared_ptr<Env>& env, const std::string& nam
         Var *next = nullptr;
         if (cur->value.type == ValueType::REFERENCE)
             if (auto *vr = dynamic_cast<__YVarRef *>(cur->value.ref.get()))
-                if (auto &e = vr->env) { auto it = e->vars.find(vr->name); if (it != e->vars.end()) next = &it->second; }
+                if (auto e = vr->env.lock()) { auto it = e->vars.find(vr->name); if (it != e->vars.end()) next = &it->second; }
         cur = next;
     }
 }

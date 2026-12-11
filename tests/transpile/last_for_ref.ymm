@@ -1,4 +1,4 @@
-~ for @x in list while the body changes the list; a reference to a returned local keeps it alive
+~ for @x in list while the body changes the list; a dead reference reads NoType
 define function leak() -> list(): { let a = 1 let refs = [@a] return refs }
 
 define function main(): {

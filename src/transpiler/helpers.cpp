@@ -463,6 +463,26 @@ void inheritRefSpec(CppTranspiler *t, LetStmt *let) {
 }
 bool mayHaveEffects(Expr *e) { return hasCall(e); }
 
+// does a loop body directly declare a locked (`:=`) or const variable? (it needs a scope per iteration: the lock must not meet itself on the next one)
+bool bodyNeedsScope(const std::vector<Stmt *> &body) {
+	for (Stmt *st : body) {
+		if (!st)
+			continue;
+		if (st->type == StmtType::LET) {
+			auto l = static_cast<LetStmt *>(st);
+			if ((l->isLocked || l->isConst) && l->name.find('.') == std::string::npos)
+				return true;
+		} else if (st->type == StmtType::MULTI_LET) {
+			auto m = static_cast<MultiLetStmt *>(st);
+			bool any = m->isLocked;
+			for (bool c : m->isConsts)
+				any |= c;
+			if (any)
+				return true;
+		}
+	}
+	return false;
+}
 
 // a default that needs no scope of its own: a literal, possibly negative (`-1` is `0 - 1`)
 static bool plainDefault(Expr *d) {

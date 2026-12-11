@@ -1815,26 +1815,6 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					}
 					tempVM.run(tempChunk);
 					if (!tempVM.stack.empty()) {
-						// a result that holds a reference (`[@a]` of a local) is not a constant: the program must get the reference
-						std::function<bool(const Value &, int)> holdsRef = [&](const Value &v, int depth) {
-							if (v.type == ValueType::REFERENCE || depth > 64)
-								return true;
-							if (v.type == ValueType::LIST || v.type == ValueType::TUPLE || v.type == ValueType::VECTOR) {
-								const auto &el = v.type == ValueType::LIST ? static_cast<ListObject *>(v.ref.get())->elements
-									: v.type == ValueType::TUPLE ? static_cast<TupleObject *>(v.ref.get())->elements
-									: static_cast<VectorObject *>(v.ref.get())->elements;
-								for (const Value &e : el)
-									if (holdsRef(e, depth + 1))
-										return true;
-							} else if (v.type == ValueType::DICT) {
-								for (const auto &kv : static_cast<DictObject *>(v.ref.get())->items)
-									if (holdsRef(kv.second, depth + 1))
-										return true;
-							}
-							return false;
-						};
-						if (holdsRef(tempVM.stack.back(), 0))
-							throw std::runtime_error("Not a constant");
 						return tempVM.stack.back();
 					}
 				}
