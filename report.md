@@ -1348,3 +1348,28 @@ State at the checkpoint: no agent running. `proto/no-cycles` (local branch and w
 holds the `CycleError` prototype, write-up `docs/no-cycles-prototype.md` there. Open for the owner: round 18 or
 not; `CycleError` as a rule and in which modes; F4. Not started: VM round with the rulings of 2026-12-03, strict
 stage 16.
+
+## Strict mode stage S16: reference aliases, main(args), swap, run-time Warnings: merged (2026-12-11, `feature-transpiler`)
+
+Branch `strict/s16` (8 commits), log `docs/strict-mode-log-s16.md`. Merged with `--no-ff`. Checks chosen by the new
+`scripts/checks_for_change.sh` (strict-only change, so no corpus): `tests/strict/run.sh` 153 passed (was 144);
+`tests/strict/native/run.sh` all pass (558 files); `strict_examples_check.py -j 4 --all`: 3,870 rows, 0 verification
+failures, `ALL 3870 2222 1485 1012 124 20 492`; `strict_native_all.py`: exit 0, only the known non-deterministic
+`ch01/p7/b78` reported.
+Result: strict 2,214 -> 2,222, native 1,347 -> 1,485. Done: `let r := @x` / `let r: T = @x` of a local (aliases of
+aliases), `let r = @l[i]` of a local list of scalars, `return @local` raises OwnershipError natively, `main(args:
+list[T])`, `list(range(..))`, `swap(@a, @b)`, `throw Warning` decided at run time against the active try blocks;
+signatures `range.reverse`, `list.sort` with 2-3 arguments, `str.chars`, `tuple.sorted`, `int.base`; converter: no
+`bigint` result when the original uses `===` (F1), `let a, b = pair` stays untyped. Agent's numbers, not rerun by me:
+fuzz 1,619 programs VM against native, 0 differences; benchmarks none worse than 1%.
+Not done: references that can die, rebinding, element references into nested lists, strings, dicts, fields,
+globals; `input`, `range` as a value or type, reference loops, destructor shapes, `__clone__`/`__copy__` hooks;
+the owner's `list[bigint]` comprehension ruling (needs the emitter's magnitude analysis in the checker, 7 programs).
+VM findings (not fixed): `return @l[1]` of a local list returns the element silently while `return @x` raises
+(finding f7); `main(*args: str)` gets the script path, `main(args: list)` gets `[]`; the wording of a failed int store
+through a reference depends on the operation.
+Decision D78: the next stage splits. The owner's narrowing design of 2026-12-11 (`is <type>` as a type test in both
+modes, `typeof` narrowing, `as` / `as @` / `as $` / `as const` / `as @const`, the could-be-const lint on by default)
+needs the compiler, which the VM audit of references and folding (branch `vm/audit-refs-fold`, running) owns now;
+it becomes S18 after that merge. S17 does the strict-only part now: unions as `std::variant` natively, inferred
+unions, and the S16 leftovers.
