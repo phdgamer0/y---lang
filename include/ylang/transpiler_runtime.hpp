@@ -10,6 +10,7 @@
 #include "ylang/vm.hpp"
 #include "ylang/diagnostics.hpp"
 #include "ylang/ast.hpp"
+#include "ylang/type_test.hpp"
 #include <array>
 #include <cmath>
 #include <vector>

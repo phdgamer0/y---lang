@@ -74,6 +74,73 @@ static const std::vector<string> &keywordList() {
 }
 
 // parse one statement; on a syntax error record it, skip past the broken statement and return nullptr
+static Expr *cloneSimple(Expr *e) { // a place without side effects: a name, a field, an element at a name / number / string
+	if (auto *v = dynamic_cast<VarExpr *>(e)) {
+		auto *n = new VarExpr(v->name);
+		n->line = v->line; n->col = v->col;
+		return n;
+	}
+	if (auto *g = dynamic_cast<GetExpr *>(e)) {
+		Expr *o = cloneSimple(g->object);
+		if (!o) return nullptr;
+		auto *n = new GetExpr(o, g->name);
+		n->line = g->line; n->col = g->col;
+		return n;
+	}
+	if (auto *i = dynamic_cast<IndexExpr *>(e)) {
+		Expr *b = cloneSimple(i->base);
+		Expr *x = dynamic_cast<NumberExpr *>(i->index) || dynamic_cast<StringExpr *>(i->index) ? i->index : cloneSimple(i->index);
+		if (!b || !x) return nullptr;
+		auto *n = new IndexExpr(b, x);
+		n->line = i->line; n->col = i->col;
+		return n;
+	}
+	return nullptr;
+}
+
+Stmt *Parser::parseAsBinding(Expr *cond) {
+	if (!(peek().type == TokenType::IDENTIFIER && peek().value == "as"))
+		return nullptr;
+	Token at = advance();
+	Expr *src = nullptr;
+	if (auto *b = dynamic_cast<BinExpr *>(cond); b && b->left && b->right) {
+		auto isNone = [](Expr *e) { auto *v = dynamic_cast<VarExpr *>(e); return v && v->name == "None"; };
+		if (b->op == TokenType::IS && !isNone(b->right) && dynamic_cast<VarExpr *>(b->right))
+			src = b->left;
+		else if ((b->op == TokenType::IS_NOT || b->op == TokenType::STRICT_NEQ) && isNone(b->right))
+			src = b->left;
+		else if (b->op == TokenType::STRICT_EQ && b->right->type == ExprType::STRING)
+			if (auto *c = dynamic_cast<CallExpr *>(b->left); c && !c->callee && c->name == "typeof" && c->args.size() == 1)
+				src = c->args[0];
+	}
+	if (!src)
+		throw SyntaxError("`as` needs a type test of one value before it", at.line, at.col)
+			.help("write `if v is int as n:`, `if typeof(v) === \"integer\" as n:` or `if v !== None as n:`");
+	Expr *copy = cloneSimple(src);
+	if (!copy)
+		throw SyntaxError("`as` needs a variable, a field or an element at a name, number or string before it", at.line, at.col);
+	bool isConst = false;
+	CopyMode mode = CopyMode::SHALLOW;
+	if (match(TokenType::CONST))
+		isConst = true;
+	else if (match(TokenType::AT)) {
+		mode = CopyMode::REF;
+		if (match(TokenType::CONST))
+			isConst = true;
+	} else if (match(TokenType::DOLLAR))
+		mode = CopyMode::DEEP;
+	consume(TokenType::IDENTIFIER, "Expected a name after `as`");
+	Token nameTok = tokens[pos - 1];
+	Expr *val = copy;
+	if (mode != CopyMode::SHALLOW) {
+		val = new OwnershipExpr(mode, copy);
+		val->line = at.line; val->col = at.col;
+	}
+	auto *let = new LetStmt(nameTok.value, val, isConst, false, AccessLevel::PUBLIC);
+	let->asNarrow = true;
+	return setPos(let, nameTok);
+}
+
 Stmt *Parser::parseStmtRecovering(bool inBlock) {
 	size_t start = pos;
 	try {
@@ -1693,9 +1760,12 @@ Stmt *Parser::parseStmt() {
 		if (match(TokenType::WHILE)) {
 			Token t = tokens[pos - 1];
 			Expr *cond = parseExpr();
+			Stmt *asLet = parseAsBinding(cond);
 			consume(TokenType::DO, "Expected 'do' after while condition");
 			consume(TokenType::COLON, "Expected ':' after do");
 			vector<Stmt *> body = parseBlock();
+			if (asLet)
+				body.insert(body.begin(), asLet);
 			return setPos(new WhileStmt(cond, body), t);
 		}
 		if (match(TokenType::DO)) {
@@ -1855,15 +1925,21 @@ Stmt *Parser::parseStmt() {
 				e.label = "found '='";
 				throw e.help("to compare, write `===` (same value) or `==` (both truthy or both falsy)");
 			}
+			Stmt *asLet = parseAsBinding(cond);
 			consume(TokenType::COLON, "Expected ':' after the if condition");
 			vector<Stmt *> body = parseBlock();
+			if (asLet)
+				body.insert(body.begin(), asLet);
 			vector<std::pair<Expr *, vector<Stmt *>>> elifs;
 			while (match(TokenType::ELSE_IF)) {
 				if (peek().type == TokenType::COLON)
 					error("'elif' needs a condition before ':'");
 				Expr *ec = parseExpr();
+				Stmt *asLet = parseAsBinding(ec);
 				consume(TokenType::COLON, "Expected ':' after the elif condition");
 				elifs.push_back({ec, parseBlock()});
+				if (asLet)
+					elifs.back().second.insert(elifs.back().second.begin(), asLet);
 			}
 			vector<Stmt *> elseBody;
 			if (match(TokenType::ELSE)) {

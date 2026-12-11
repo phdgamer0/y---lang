@@ -1,5 +1,6 @@
 #include "ylang/linter.hpp"
 #include "ylang/vm.hpp"
+#include "ylang/type_test.hpp"
 #include <algorithm>
 #include <functional>
 #include <unordered_map>
@@ -434,6 +435,8 @@ struct Linter {
 			}
 			binaryLints(b);
 			expr(b->left);
+			if ((b->op == TokenType::IS || b->op == TokenType::IS_NOT) && b->right && b->right->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(b->right)->name))
+				break; // `x is int`: a type, never looked up as a name
 			expr(b->right);
 			break;
 		}

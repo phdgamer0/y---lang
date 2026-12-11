@@ -3,6 +3,7 @@
 // the first construct outside it is reported and the caller uses the old backend for the whole file.
 #include "ylang/strict_emit.hpp"
 #include "ylang/strict_types.hpp"
+#include "ylang/type_test.hpp"
 #include "ylang/strict_sigs.hpp" // strictEnumUnder
 #include "ylang/strict_types.hpp" // strictModuleSource
 #include "ylang/errors.hpp" // findErrorType: the built-in error hierarchy
@@ -1946,7 +1947,120 @@ public:
 	}
 	std::string convE(Expr *x, K want, const Sink &sk, TypeP wty = nullptr) { return conv(ex(x), want, sk, x->line, x->col, wty); }
 
+	// ---- S18: type tests and `as` bindings on unions of scalars and optionals
+	static const char *altCpp(TypeP a) { return a->k == TK::Int ? "long long" : a->k == TK::Float ? "double" : a->k == TK::Bool ? "bool" : a->k == TK::Str ? "std::string" : "std::monostate"; }
+	std::set<LetStmt *> asElide; // an `as n` of a string that is never written, in a block where its source does not change: n is a const reference, not a copy
+	static bool tagKind(K k) { return k == K::U || k == K::P || k == K::NM || k == K::I || k == K::F || k == K::B || k == K::S || k == K::NL; }
+	// one tag test per member that passes: `v is int` on `int | str` is one std::holds_alternative
+	Em tagTest(const StrictTest &t, int line, int col) {
+		TypeP st = t.src->sty;
+		if (!st) unsup("type test without a type", line, col);
+		if (effectful(t.src)) unsup("type test of a value with effects", line, col);
+		Em L = ex(t.src);
+		auto yes = [&](TypeP a) { return t.pick(a) != t.neg; };
+		std::string c;
+		if (L.k == K::U) {
+			TypeP ut = L.ty ? L.ty : st;
+			if (ut->k != TK::Union) unsup("type test on this union", line, col);
+			std::string orr;
+			for (TypeP a : ut->args)
+				if (yes(a)) orr += (orr.empty() ? "" : " || ") + std::string("std::holds_alternative<") + altCpp(a) + ">(" + L.c + ")";
+			c = orr.empty() ? "false" : orr;
+		} else if (L.k == K::P) {
+			TypeP inner = st->k == TK::Union ? optInner(st) : nullptr;
+			if (!inner) unsup("type test on this optional", line, col);
+			bool yi = yes(inner), yn = yes(tNone());
+			c = yi && yn ? "true" : yi ? "(" + L.c + ").has_value()" : yn ? "!(" + L.c + ").has_value()" : "false";
+		} else if (L.k == K::NM) {
+			bool yi = false, yf = false;
+			for (TypeP a : st->args) { if (a->k == TK::Int || a->k == TK::BigInt) yi = yi || yes(a); if (a->k == TK::Float) yf = yf || yes(a); }
+			c = yi && yf ? "true" : yi ? "!(" + L.c + ").isF" : yf ? "(" + L.c + ").isF" : "false";
+		} else if (L.k == K::I || L.k == K::F || L.k == K::B || L.k == K::S || L.k == K::NL) {
+			c = yes(st) ? "true" : "false";
+		} else unsup("type test on this type", line, col);
+		return Em{"(" + c + ")", K::B};
+	}
+	// the first statement of the block of an if / while may be `as n`: decide whether a string copy can be a reference
+	void prepAs(const std::vector<Stmt *> &body) {
+		if (body.empty() || body[0]->type != StmtType::LET || !static_cast<LetStmt *>(body[0])->asNarrow) return;
+		auto *l = static_cast<LetStmt *>(body[0]);
+		if (l->value->type == ExprType::OWNERSHIP || kindOf(l->sty) != K::S || boxedNames.count(l->name)) return;
+		Expr *src = l->value;
+		if (src->type != ExprType::VAR) return;
+		const std::string &v = static_cast<VarExpr *>(src)->name;
+		VarInfo *vi = find(v);
+		if (!vi || vi->global || vi->boxed || vi->isAlias || vi->dyn || !cur || !cur->f) return;
+		bool bad = false;
+		visitStmts(cur->f->body, [](Stmt *) {}, [&](Expr *x) { // a reference to v anywhere in the function (explicit, or an argument bound to an `@` parameter) can change it behind the block
+			auto isV = [&](Expr *e) { if (e && e->type == ExprType::OWNERSHIP) e = static_cast<OwnershipExpr *>(e)->expr; return e && e->type == ExprType::VAR && static_cast<VarExpr *>(e)->name == v; };
+			if (x->type == ExprType::OWNERSHIP && isV(x)) bad = true;
+			const std::vector<Expr *> *args = nullptr;
+			if (x->type == ExprType::CALL) args = &static_cast<CallExpr *>(x)->args;
+			else if (x->type == ExprType::METHOD_CALL) args = &static_cast<MethodCallExpr *>(x)->args;
+			if (args) for (size_t i = 0; i < args->size(); i++) if (isV((*args)[i]) && (!x->res || (x->res->decl && i < x->res->decl->params.size() && x->res->decl->params[i].mode == CopyMode::REF))) bad = true;
+		});
+		if (bad) return;
+		std::vector<Stmt *> rest(body.begin() + 1, body.end());
+		auto root = [](Expr *t) { while (t && (t->type == ExprType::INDEX || t->type == ExprType::GET)) t = t->type == ExprType::INDEX ? static_cast<IndexExpr *>(t)->base : static_cast<GetExpr *>(t)->object; return t && t->type == ExprType::VAR ? static_cast<VarExpr *>(t)->name : std::string(); };
+		visitStmts(rest, [&](Stmt *st) {
+			if (st->type == StmtType::ASSIGN) { std::string r = root(static_cast<AssignStmt *>(st)->target); if (r == v || r == l->name) bad = true; }
+			else if (st->type == StmtType::MULTI_ASSIGN) { for (auto *t : static_cast<MultiAssignStmt *>(st)->targets) { std::string r = root(t); if (r == v || r == l->name) bad = true; } }
+			else if (st->type == StmtType::LET && (static_cast<LetStmt *>(st)->name == v || static_cast<LetStmt *>(st)->name == l->name)) bad = true;
+			else if (st->type == StmtType::MULTI_LET) { for (auto &n : static_cast<MultiLetStmt *>(st)->names) if (n == v || n == l->name) bad = true; }
+			else if (st->type == StmtType::FOR_EACH) { for (auto &n : static_cast<ForEachStmt *>(st)->loopVars) if (n == v || n == l->name) bad = true; }
+			else if (st->type == StmtType::DELETE) bad = true;
+		}, [&](Expr *x) { if (x->type == ExprType::INC_DEC || x->type == ExprType::OWNERSHIP || x->type == ExprType::LAMBDA) bad = true; });
+		if (!bad) asElide.insert(l);
+	}
+	void asLet(LetStmt *l, std::string &out, bool global) {
+		if (global || !cur || !cur->f) unsup("`as` binding at the top level", l->line, l->col);
+		Expr *val = l->value;
+		bool isRef = val->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(val)->mode == CopyMode::REF;
+		Expr *src = val->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(val)->expr : val;
+		TypeP st = src->sty, nt = l->sty;
+		if (!st || !nt) unsup("`as` binding without types", l->line, l->col);
+		K nk = kindOf(nt);
+		if (!(nk == K::I || nk == K::F || nk == K::B || nk == K::S || nk == K::U)) unsup("`as` binding of type " + nt->str(), l->line, l->col);
+		if (bigT(nt)) unsup("`as` binding of a bigint", l->line, l->col);
+		if (isRef && src->type != ExprType::VAR) unsup("`as @n` of a field or an element", l->line, l->col);
+		if (effectful(src) && src->type != ExprType::GET) unsup("`as` binding of a value with effects", l->line, l->col);
+		Em L = ex(src);
+		std::string get;
+		bool lval = true;
+		if (L.k == K::U) {
+			if (nk == K::U) { if (isRef) unsup("`as @n` of a part of a union", l->line, l->col); get = "ys::un_narrow<" + cppT(nt) + ">(" + L.c + ")"; lval = false; }
+			else get = std::string("std::get<") + altCpp(nt) + ">(" + L.c + ")";
+		} else if (L.k == K::P) {
+			if (nk == K::U || kindOf(st) != K::P) unsup("`as` binding of this optional", l->line, l->col);
+			get = "(*" + L.c + ")";
+		} else if (L.k == K::NM) {
+			if (nk != K::F || isRef) unsup("`as` binding of an `int | float`", l->line, l->col);
+			get = "ys::num_f(" + L.c + ")";
+			lval = false;
+		} else if (L.k == nk && nk != K::U) {
+			get = L.c;
+			lval = src->type == ExprType::VAR;
+		} else unsup("`as` binding of this kind of value", l->line, l->col);
+		bool constRef = l->isConst;
+		if (isRef) {
+			if (!lval || L.k == K::NM) unsup("`as @n` of this value", l->line, l->col);
+			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
+			vi.isAlias = true;
+			vi.aliasOk = false;
+			out += ind(1) + (constRef ? "const " : "") + cppK(nk, nt) + " &" + vi.cpp + " = " + get + ";\n";
+			return;
+		}
+		if (nk == K::S && lval && asElide.count(l) && !boxedNames.count(l->name)) {
+			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
+			vi.aliasOk = false;
+			vi.isAlias = true;
+			out += ind(1) + "const std::string &" + vi.cpp + " = " + get + ";\n";
+			return;
+		}
+		finishLet(l->name, nk, false, get, l->line, l->col, out, false, false, nt);
+	}
 	void letStmt(LetStmt *l, std::string &out, bool global) {
+		if (l->asNarrow) { asLet(l, out, global); return; }
 		if (l->name.compare(0, 5, "self.") == 0) { // a field created by the constructor
 			if (!cur || !cur->isCtor || !cur->cls) unsup("let self.x outside a constructor", l->line, l->col);
 			K fk = kindOf(l->sty);
@@ -2267,6 +2381,8 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::IF: {
 			auto *i = static_cast<IfStmt *>(s);
+			prepAs(i->body);
+			for (auto &el : i->elifs) prepAs(el.second);
 			out += I + "if (" + condOf(i->condition) + ") {\n";
 			scoped(i->body, out, d + 1);
 			out += I + "}";
@@ -2285,6 +2401,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		}
 		case StmtType::WHILE: {
 			auto *w = static_cast<WhileStmt *>(s);
+			prepAs(w->body);
 			out += I + "while (" + condOf(w->condition) + ") {\n";
 			loops.push_back({});
 			{ std::string b; scoped(w->body, b, d + 1); wrapBody(b, out, d + 1); }
@@ -3105,6 +3222,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
+		if (vi->k == K::U && vi->ty && e->sty && (kindOf(e->sty) == K::I || kindOf(e->sty) == K::F || kindOf(e->sty) == K::B || kindOf(e->sty) == K::S) && !bigT(e->sty)) return Em{std::string("std::get<") + altCpp(e->sty) + ">(" + vi->cpp + ")", kindOf(e->sty)}; // the checker narrowed the name to one member (S18)
 		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
 		return Em{vi->cpp, vi->k, false, vi->k == K::U ? vi->ty : nullptr};
 	}
@@ -3617,9 +3735,15 @@ Em Emitter::binExpr(BinExpr *b) {
 		unsup("unary operator", b->line, b->col);
 	}
 		if (b->op == TokenType::COLON) unsup("named argument outside a call", b->line, b->col);
+		if ((b->op == TokenType::STRICT_EQ || b->op == TokenType::STRICT_NEQ) && (b->left->type == ExprType::CALL || b->right->type == ExprType::CALL)) {
+			StrictTest st;
+			if (strictTestParse(b, st) && st.src->sty && tagKind(kindOf(st.src->sty))) return tagTest(st, b->line, b->col);
+		}
 		if (b->op == TokenType::IS || b->op == TokenType::IS_NOT) {
 			bool neg = b->op == TokenType::IS_NOT;
 			Expr *r = b->right;
+			{ StrictTest st; if (strictTestParse(b, st) && st.src->sty && tagKind(kindOf(st.src->sty))) return tagTest(st, b->line, b->col); }
+			if (r->type == ExprType::VAR && ylang_tt::isTypeName(static_cast<VarExpr *>(r)->name)) unsup("`is " + static_cast<VarExpr *>(r)->name + "` on this type", b->line, b->col);
 			Em L = ex(b->left);
 			if (L.k == K::P && r->type == ExprType::VAR && static_cast<VarExpr *>(r)->name == "None" && r->sty && r->sty->k == TK::None)
 				return Em{std::string(neg ? "(" : "(!") + "(" + L.c + ").has_value())", K::B};

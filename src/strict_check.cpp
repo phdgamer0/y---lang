@@ -301,7 +301,7 @@ struct Checker {
 	void checkLet(LetStmt *l, Ctx &c, bool inForInit) {
 		if (inForInit)
 			return; // loop variables have no place for a type
-		bool typed = l->spec != nullptr || (l->isLocked && l->value);
+		bool typed = l->spec != nullptr || (l->isLocked && l->value) || l->asNarrow; // `as n`: the type comes from the test
 		bool field = isSelfField(l->name);
 		if (!typed && !(c.enumClass && c.classBody)) {
 			bool classLevel = c.classBody;

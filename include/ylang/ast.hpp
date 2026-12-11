@@ -288,6 +288,7 @@ struct LetStmt : Stmt {
 	bool accessExplicit = false; // `let public/private/protected ...`: wins over the class section the let sits in
 	std::shared_ptr<TypeSpec> spec = nullptr; // `let x: T = v`: every value x holds must match T
 	int eqLine = 0, eqCol = 0; // position of the `=` of `let x = v` (0: none)
+	bool asNarrow = false; // `if v is int as n:`: n is bound by the test (value: v, @v or $v); first statement of the block
 	const SType *sty = nullptr; // strict files: the declared or inferred type of the variable
 	LetStmt(const string &n, Expr *v, bool c, bool l, AccessLevel a)
 		 : Stmt(StmtType::LET), name(n), value(v), isConst(c), isLocked(l), access(a) {}

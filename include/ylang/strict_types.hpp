@@ -2,6 +2,7 @@
 #ifndef YLANG_STRICT_TYPES_HPP
 #define YLANG_STRICT_TYPES_HPP
 #include "ast.hpp"
+#include <functional>
 #include "diagnostics.hpp"
 
 // Stage S2 of `#mode=strict` (docs/strict-mode-log-s2.md): the static types of a strict file.
@@ -70,6 +71,15 @@ struct StrictModuleSource {
 	bool ambiguous = false;
 };
 const StrictModuleSource *strictModuleSource(const std::string &path);
+
+// S18: the type tests that narrow (`x is int`, `x !== None`, `typeof(x) === "integer"`): the tested expression and which members of a union pass.
+// neg: the test is written negated (`is not`, `!==`), so the branch where the written condition holds is the one where the pick fails.
+struct StrictTest {
+	Expr *src = nullptr;
+	bool neg = false;
+	std::function<bool(const SType *)> pick;
+};
+bool strictTestParse(Expr *cond, StrictTest &t);
 
 // True once a union of the checked files was written with `float` before `int`: the VM then stores an int put there as a float, which a union type cannot remember (S17).
 bool strictFloatBeforeInt();

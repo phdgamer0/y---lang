@@ -2,6 +2,7 @@
 #include "objects.hpp"
 #include "types.hpp"
 #include "methods_ext.hpp"
+#include "ylang/type_test.hpp"
 #include <cmath>
 #include <cstdio>
 
@@ -725,6 +726,10 @@ void Interpreter::registerBuiltins() {
 	}),
 		false);
 	// ======= INTROSPECTION =======
+	env->set("__istype", Value::Native([](const vector<Value> &args, int, int) { // `x is int`: the compiler rewrites it to this
+		return Value::Bool(ylang_tt::valueIsType(args[0], args[1].asString()));
+	}),
+		false);
 	env->set("typeof", Value::Native([this](const vector<Value> &args, int l, int c) {
 		checkArgs("typeof", args, 1, 1, l, c);
 		switch (args[0].type) {
