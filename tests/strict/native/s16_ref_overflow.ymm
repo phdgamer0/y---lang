@@ -1,0 +1,11 @@
+#mode=strict
+define function main() -> None: {
+   let l : list[int] = [4611686018427387904, 5]
+   try: { let q : int = @l[0]  q = q * 4 } catch TypeError as e do: { println(e.message) }
+   try: { let q := @l[0]  q = q * 4 } catch TypeError as e do: { println(e.message) }
+   let x : int = 4611686018427387904
+   try: { let q : int = @x  q += q  q += q } catch TypeError as e do: { println(e.message) }
+   let y := 4611686018427387904
+   try: { let q := @y  q = q * 4 } catch TypeError as e do: { println(e.message) }
+   println(l, x, y)
+}

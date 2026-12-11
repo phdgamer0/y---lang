@@ -67,6 +67,14 @@ struct Error {
 };
 [[noreturn]] void raise(const char *type, const std::string &msg, int line = 0, int col = 0);
 [[noreturn]] void rethrow(const Error &e);
+// S16: `throw Warning, "m"`: a handler of an active try that takes it gets it, else it is shown on stderr and execution goes on (the VM looks at the try blocks of every frame)
+extern std::vector<const std::vector<const char *> *> try_regs;
+struct TryReg {
+	explicit TryReg(const std::vector<const char *> *c) { try_regs.push_back(c); }
+	~TryReg() { try_regs.pop_back(); }
+	TryReg(const TryReg &) = delete;
+};
+void warn_or_raise(const char *type, const std::string &msg, int line, int col);
 // objects.cpp instanceText: more than 100 nested conversions of an object to text raise this RecursionError
 extern thread_local int disp_depth;
 struct DispGuard {
@@ -149,7 +157,7 @@ struct IT {
 };
 inline void drop(I x) { if (x.b) big_free(x.b); } // evaluated and thrown away
 // where an int is stored: decides the TypeError text
-enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
+enum Sink { S_LOCKED, S_TYPED, S_PARAM, S_RETURN, S_ELEM, S_INDEX, S_RANGE, S_FIELD, S_OTYPED, S_OPARAM, S_ORETURN, S_OFIELD, S_DVALS, S_DVALI, S_LOCKREF }; // S_DVAL*: a value stored in a dict with str / int keys; S_O*: the target is `int | None`
 [[noreturn]] void raise_big(Big *box, int sink, const char *name, int line, int col);
 // an inferred (`:=`) int variable that holds an I: the VM refuses a BigInt only while the variable holds a small int
 inline void assign_locked(I &var, I nv, int line, int col) {

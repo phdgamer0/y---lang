@@ -116,6 +116,7 @@ void warn_or_raise(const char *type, const std::string &msg, int line, int col) 
 	std::string n = name ? name : "";
 	switch (sink) {
 	case S_LOCKED: raise("TypeError", "Cannot change type of locked variable (an int() stays an int(); no growing into a BigInt)", line, col);
+	case S_LOCKREF: raise("TypeError", "Cannot change type of locked variable via reference: it holds int(), got bigint()", line, col);
 	case S_TYPED:
 	case S_PARAM: raise("TypeError", "Type mismatch for '" + n + "': expected int(), got bigint()", line, col);
 	case S_RETURN: raise("TypeError", "Return type mismatch in '" + n + "': expected int(), got bigint()", line, col);

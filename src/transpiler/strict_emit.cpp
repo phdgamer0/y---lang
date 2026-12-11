@@ -261,6 +261,7 @@ struct VarInfo {
 	bool typedBig = false; // declared `bigint` (with dyn): a plain store, no locked-variable rule
 	bool dyn = false;	 // an inferred int whose initialiser can leave 64 bits: held as a ys::I, assigned with the VM's locked-variable rule
 	bool aliasOk = false; // declared by a plain `let` or a by-value / reference parameter: a `let r = @x` may alias it (S16)
+	bool viaRef = false; // a reference parameter or a `let r := @x`: a failed store says "...locked variable via reference" (S16)
 	bool isAlias = false; // a `let r = @x` variable: a C++ reference to x
 	double bound = INFINITY; // |value| never exceeds this (a range-loop variable the body does not assign)
 };
@@ -1804,6 +1805,7 @@ public:
 				v.k = kindOf(dt);
 			}
 			v.aliasOk = !p.isVariadic && !p.isKwargs && !bigT(p.sty);
+			v.viaRef = p.mode == CopyMode::REF;
 			v.locked = p.mode == CopyMode::REF; // a reference parameter is the caller's variable: the VM words a failed store as for a locked variable
 			v.boxed = isCellKind(v.k) && boxedNames.count(p.name) && p.mode != CopyMode::REF;
 			if (bigT(p.sty)) { v.dyn = true; v.typedBig = true; prologue += "    ys::IOwn v_" + p.name + "(ys::to_bg(pi_" + p.name + "));\n"; }
@@ -1995,8 +1997,8 @@ public:
 		if (bad || decls > 2 || (ln == l->name && decls > 1)) unsup("reference into a list that the function changes, passes on or reassigns", l->line, l->col);
 		Em idx = ex(ix->index);
 		if (idx.k != K::I || idx.big) unsup("reference index of this type", l->line, l->col);
-		VarInfo &vi = declare(l->name, ek, false, l->line, l->col, nullptr);
-		vi.refElem = true;
+		VarInfo &vi = declare(l->name, ek, l->spec == nullptr, l->line, l->col, nullptr);
+		vi.viaRef = l->spec == nullptr;
 		vi.isAlias = true;
 		vi.aliasOk = false;
 		out += ind(1) + (ek == K::B ? "ys::B8" : cppOf(ek)) + " &" + vi.cpp + " = ys::at(" + lv->cpp + ", " + idx.c + ", " + loc(ix) + ");\n";
@@ -2035,6 +2037,9 @@ public:
 		vi.cpp = cpp;
 		vi.isAlias = true;
 		vi.aliasOk = true;
+		vi.viaRef = l->spec == nullptr;
+		vi.locked = vi.viaRef;
+		vi.lockedDecl = false;
 		out += ind(1) + cppK(copy.k, copy.ty) + " &" + vi.cpp + " = " + copy.cpp + ";\n";
 	}
 	void finishLet(const std::string &name, K k, bool locked, const std::string &val0, int line, int col, std::string &out, bool global, bool dyn = false, TypeP sty = nullptr) {
@@ -2554,7 +2559,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		VarInfo *vi = find(v->name);
 		if (!vi) unsup("assignment to an unknown name", a->line, a->col);
 		K k = vi->k;
-		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
+		Sink sk{vi->refElem ? "ys::S_ELEM" : vi->viaRef ? "ys::S_LOCKREF" : vi->locked || vi->lockedDecl ? "ys::S_LOCKED" : "ys::S_TYPED", vi->refElem ? std::string() : v->name, a->line, a->col};
 		if (vi->typedBig) { // a declared bigint: any int or BigInt is stored as it is
 			if (a->op == TokenType::ASSIGN) {
 				Em e = ex(a->value);
