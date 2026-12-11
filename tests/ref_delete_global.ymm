@@ -1,0 +1,23 @@
+~ `delete g` on a global kills the references made to it inside functions: a later value of the same name is not seen through them, a write through them is dropped
+let g = 1
+let h = 10
+define function main(): {
+   let r = @g
+   let keep = [@g]
+   println(r, keep)
+   delete g
+   println(r, keep)
+   g = 77
+   println(g, r, keep)
+   r = 5
+   keep[0] = 6
+   println(g)
+   let r2 = @g
+   r2 = 8
+   println(g, r2)
+   let rh = @h
+   h = 11
+   println(rh)
+   rh = 12
+   println(h)
+}
