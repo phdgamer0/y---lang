@@ -1,0 +1,21 @@
+~ loops inside try or a nested block whose condition reads a local of that block (was: -c failed with "Undefined variable")
+define function main(): {
+   try: {
+      let dv = 0
+      do: { dv += 1 } while dv < 2
+      println("do-while", dv)
+      let wv = 0
+      while wv < 3 do: { wv += 1 }
+      println("while", wv)
+      let const lim = 4
+      let fv = 0
+      for let i = 0 if i < lim then i++ do: { fv += i }
+      println("for", fv, lim)
+   } catch Error do: { println("E") }
+   if true: {
+      let const a = 2
+      let b = 5
+      do: { b += a } while b < 12
+      println(a, b)
+   }
+}

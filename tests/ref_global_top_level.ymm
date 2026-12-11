@@ -1,0 +1,48 @@
+~ references held by globals: `let r = @d["k"]` / `@v[1]` at the top level (was: r undefined), writes through a global reference (was: replaced it), a reference returned by a function that outlives a list growth (was: use after free)
+define function pick(@l) -> @int(): {
+   return l[0]
+}
+let L = [1, 2, 3]
+let r = pick(@L)
+let rl = @L[1]
+let D = {"k": 1}
+let rd = @D["k"]
+let V = <1, 2>
+let rv = @V[1]
+let g = 4
+let rg = @g
+define class Box: {
+   #public:
+      define function __construct__(n): { let self.n = n }
+   #private:
+   #protected:
+}
+let o = Box(1)
+let rn = @o.n
+define function main(): {
+   println(r, rl, rd, rv, rg)
+   let i = 0
+   while i < 300 do: {
+      L.append(i)
+      i += 1
+   }
+   println(r, rl, L[0])
+   r = 5
+   rl = 6
+   rd = 7
+   rv = 8
+   rg = 9
+   println(L[0], L[1], D, V, g)
+   L.clear()
+   println(r, rl)
+   r = 11
+   rl = 12
+   println(L, r, rl)
+   D.clear()
+   println(rd)
+   rd = 13
+   println(D, rd)
+   println(rn)
+   rn = 21
+   println(o.n)
+}

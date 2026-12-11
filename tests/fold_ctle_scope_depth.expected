@@ -1,0 +1,14 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> fold_ctle_scope_depth.Y:15:7
+   |
+15 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: fold_ctle_scope_depth.Y (1 warning)
+do-while 2
+while 3
+for 6 4
+2 13
+Program finished successfully in X seconds with code 0
+rc=0

@@ -25,6 +25,7 @@ struct VM {
 	std::shared_ptr<Env> homeGlobals; // the main program's globals, once a module has been imported
 	std::function<Value(MethodCallExpr *)> methodResolver;
 	std::vector<CallFrame> frames;
+	std::vector<Chunk *> runChunks; // the chunks run() is executing (outermost first): their constants are GC roots
 	std::shared_ptr<StackLife> stackLife; // lets references to locals see that the local died
 	std::deque<Value> pendingErrors;		  // one per active run(): the error a finally block is running for
 	std::unordered_set<std::string> importStack;
@@ -49,6 +50,7 @@ struct VM {
 		activeVMs.erase(std::remove(activeVMs.begin(), activeVMs.end(), this), activeVMs.end());
 	}
 	void markObject(HeapObject *obj);
+	void markChunk(Chunk *c); // the constants of a code chunk (folded containers must outlive every collection)
 	void markValue(Value &v, int depth = 0) {
 		if (gcKillTarget && v.ref.get() == gcKillTarget) { // `delete`: a surviving reference to the destroyed object
 			v = Value::NoType();

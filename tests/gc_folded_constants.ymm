@@ -1,0 +1,40 @@
+~ containers the compiler folded into the code (a call result, a const) must survive garbage collections (was: they were emptied: `{:}` and `[]`)
+let const L = [1, 2, 3]
+define function mkd(): {
+   return {"a": 1, "b": 2}
+}
+define function mkl(): {
+   return [1, 2, 3]
+}
+define function mkt(): {
+   return (1, [2, 3])
+}
+define function churn(n): {
+   let i = 0
+   while i < n do: {
+      let t = [i]
+      i += 1
+   }
+}
+define function show(tag): {
+   let a = mkd()
+   println(tag, a["a"], a["b"], mkl(), mkt(), L)
+}
+define function main(): {
+   churn(200000)
+   show("first")
+   churn(200000)
+   show("second")
+   let seen = []
+   for k in mkl() do: {
+      churn(60000)
+      seen.append(k)
+   }
+   println(seen)
+   let seen2 = []
+   for v in mkt() do: {
+      churn(60000)
+      seen2.append(v)
+   }
+   println(seen2)
+}

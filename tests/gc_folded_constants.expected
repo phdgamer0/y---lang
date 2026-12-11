@@ -1,0 +1,16 @@
+warning[W0001 unused-variable]: 't' is never read
+  --> gc_folded_constants.Y:15:11
+   |
+15 |       let t = [i]
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+15 ~       let _t = [i]
+
+warning: gc_folded_constants.Y (1 warning)
+first 1 2 [1, 2, 3] (1, [2, 3]) [1, 2, 3]
+second 1 2 [1, 2, 3] (1, [2, 3]) [1, 2, 3]
+[1, 2, 3]
+[1, [2, 3]]
+Program finished successfully in X seconds with code 0
+rc=0

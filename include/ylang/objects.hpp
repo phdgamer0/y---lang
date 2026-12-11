@@ -393,6 +393,7 @@ struct SliceObject : HeapObject {
 };
 struct VectorObject : HeapObject {
 	vector<Value> elements;
+	unsigned gen = 0; // bumped when elements change places (vector_reversal): references to positions made before are dead
 	std::shared_ptr<TypeSpec> elemSpec; // set once bound to a typed name: writes must fit it
 	VectorObject(const vector<Value> &e)
 		 : HeapObject(ValueType::VECTOR), elements(e) {}
@@ -689,15 +690,17 @@ struct StackRefObject : RefObject { // @local
 struct VectorRefObject : RefObject { // @v[i]
 	std::shared_ptr<HeapObject> vec;
 	int index;
-	VectorRefObject(std::shared_ptr<HeapObject> v, int i) : vec(v), index(i) {}
+	unsigned gen;
+	VectorRefObject(std::shared_ptr<HeapObject> v, int i)
+		 : vec(v), index(i), gen(v && v->type == ValueType::VECTOR ? static_cast<VectorObject *>(v.get())->gen : 0) {}
 	Value *get_ptr() override;
 	void breakCycles() override { vec.reset(); }
 };
 struct VarRefObject : RefObject {
 	std::shared_ptr<Env> env;
 	std::string name;
-	VarRefObject(std::shared_ptr<Env> e, const std::string &n)
-		 : env(e), name(n) {}
+	unsigned gen = 0; // Var::delGen when the reference was made
+	VarRefObject(std::shared_ptr<Env> e, const std::string &n);
 	Value *get_ptr() override;
 	void breakCycles() override { auto t_ = std::move(env); }
 };
@@ -1017,6 +1020,7 @@ struct Var {
 	Value *alias = nullptr;
 	bool isConst = false;
 	bool isLocked = false;
+	unsigned delGen = 0; // bumped by `delete x`: references made before it (VarRefObject) are dead
 };
 struct LValue {
 	Value *ref = nullptr;
@@ -1103,10 +1107,16 @@ struct Env {
 	}
 };
 
+inline VarRefObject::VarRefObject(std::shared_ptr<Env> e, const std::string &n) : env(e), name(n) {
+	if (env && env->exists(name))
+		gen = env->lookup(name).delGen;
+}
 inline Value *VarRefObject::get_ptr() {
-	if (!env->exists(name))
+	if (!env || !env->exists(name))
 		return deadRefTarget(); // deleted; lookup would hand back a shared dummy
 	auto &var = env->lookup(name);
+	if (var.delGen != gen)
+		return deadRefTarget(); // `delete name` ran since: the name may hold a value again, this reference stays dead
 	if (var.alias)
 		return var.alias;
 	if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe())

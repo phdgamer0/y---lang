@@ -1,0 +1,14 @@
+warning[W0001 unused-variable]: 't' is never read
+  --> gc_dict_ref_alive.Y:21:11
+   |
+21 |       let t = [i]
+   |           ^
+   = help: remove it, or start its name with '_' if it is unused on purpose
+   = suggestion: mark it as unused on purpose: `_t`
+21 ~       let _t = [i]
+
+warning: gc_dict_ref_alive.Y (1 warning)
+destroyed (only the unreachable cycle): [7]
+1 3
+Program finished successfully in X seconds with code 0
+rc=0

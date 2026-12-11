@@ -3,6 +3,14 @@
 #include <cstdlib>
 #include <unistd.h>
 
+void VM::markChunk(Chunk *c) {
+	if (!c)
+		return;
+	for (Value &k : c->constants)
+		if (k.ref)
+			markValue(k);
+}
+
 void VM::markObject(HeapObject *obj) {
 		if (!obj || obj->gc_marked)
 			return;
@@ -67,6 +75,10 @@ void VM::markObject(HeapObject *obj) {
 		}
 		case ValueType::FUNCTION: {
 			auto *f = static_cast<FunctionObject *>(obj);
+			// constants of the code (a list, dict or tuple the compiler folded) are part of the function: never garbage
+			markChunk(f->chunk);
+			for (Chunk *c : f->defaultRetChunks)
+				markChunk(c);
 			if (f->closure)
 				markEnv(f->closure.get());
 			for (auto &kv : f->cache) {
@@ -130,6 +142,13 @@ void VM::markObject(HeapObject *obj) {
 			} else if (auto *vr = dynamic_cast<VarRefObject *>(obj)) {
 				if (vr->env)
 					markEnv(vr->env.get());
+			} else if (auto *dr = dynamic_cast<DictRefObject *>(obj)) { // `@d["k"]` keeps the dict (and the entry's value) alive
+				if (dr->dict)
+					markObject(dr->dict.get());
+				markValue(dr->key);
+			} else if (auto *ve = dynamic_cast<VectorRefObject *>(obj)) {
+				if (ve->vec)
+					markObject(ve->vec.get());
 			}
 			break;
 		}
@@ -145,6 +164,8 @@ void VM::gcMarkRoots() {
 			curr = curr->gc_next;
 		}
 		for (VM *vm : activeVMs) {
+			for (Chunk *c : vm->runChunks)
+				markChunk(c);
 			for (auto &v : vm->stack)
 				markValue(v);
 			if (vm->globals)
@@ -463,7 +484,7 @@ void VM::callValue(Value callee, int argCount, int line, int col) {
 						for (const auto &p : candidate->params) {
 							if (p.isVariadic || p.isKwargs)
 								isVariadic = true;
-							else if (p.defaultValue == nullptr)
+							else if (p.defaultValue == nullptr && p.defaultChunk == nullptr) // a compiled file (.ymc, .yb) keeps the default as a chunk only
 								minArgs++;
 						}
 						// a keyword pack (`x = 1`, `**d`) counts once on the stack but binds one parameter per entry

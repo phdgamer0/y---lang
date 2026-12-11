@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <functional>
 #include "ylang/compiler.hpp"
 #include "ylang/vm.hpp"
@@ -13,6 +14,10 @@ static uint8_t countByte(size_t n, int line, int col) {
 void ByteCodeCompiler::compileStmt(Stmt *s) {
 	if (!s)
 		return;
+	// a compile-time loop is only evaluated for its own locals: a `return` (its value would be taken for the result), a
+	// definition or an import inside it makes it unfit
+	if (isCTLE && (s->type == StmtType::RETURN || s->type == StmtType::CLASS || s->type == StmtType::FUNC || s->type == StmtType::IMPORT))
+		throw CTLEAbort();
 	switch (s->type) {
 	case StmtType::CLASS: {
 		auto c = static_cast<ClassStmt *>(s);
@@ -312,7 +317,7 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 		if (scopeDepth == 0 && let->value &&
 			 let->value->type == ExprType::OWNERSHIP) {
 			auto o = static_cast<OwnershipExpr *>(let->value);
-			if (o->mode == CopyMode::REF) {
+			if (o->mode == CopyMode::REF && (dynamic_cast<IndexExpr *>(o->expr) || dynamic_cast<VarExpr *>(o->expr))) {
 				auto idx = dynamic_cast<IndexExpr *>(o->expr);
 				if (idx) { // DEFINE_REF pops the base and the index, so they go first
 					compile(idx->base);
@@ -968,7 +973,8 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 				Expr *valExpr = m->values[i];
 				if (valExpr && valExpr->type == ExprType::OWNERSHIP &&
 					 static_cast<OwnershipExpr *>(valExpr)->mode ==
-						 CopyMode::REF) {
+						 CopyMode::REF &&
+					 (dynamic_cast<IndexExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr) || dynamic_cast<VarExpr *>(static_cast<OwnershipExpr *>(valExpr)->expr))) {
 					auto o = static_cast<OwnershipExpr *>(valExpr);
 					auto idx = dynamic_cast<IndexExpr *>(o->expr);
 					if (idx) { // DEFINE_REF pops the base and the index, so they go first
@@ -1610,7 +1616,110 @@ bool ByteCodeCompiler::compileSpecDefault(const TypeSpec *spec, int line, int co
 	return true;
 }
 
+// a reference, an object of the throw-away VM, or an unordered container (a dict or set rebuilt from a constant iterates in another
+// order than the one the program builds) anywhere inside a value: a folded call must not give that out
+static bool holdsReference(const Value &v, int depth = 0) {
+	if (depth > 40)
+		return true; // too deep or cyclic: do not trust it
+	switch (v.type) {
+	case ValueType::REFERENCE:
+		return true;
+	case ValueType::LIST:
+		for (const Value &e : static_cast<ListObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::TUPLE:
+		for (const Value &e : static_cast<TupleObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::VECTOR:
+		for (const Value &e : static_cast<VectorObject *>(v.ref.get())->elements)
+			if (holdsReference(e, depth + 1))
+				return true;
+		return false;
+	case ValueType::SET:
+	case ValueType::DICT:
+		return true;
+	case ValueType::INSTANCE:
+	case ValueType::FUNCTION:
+	case ValueType::CLASS:
+		return true; // an object of the throw-away VM
+	default:
+		return false;
+	}
+}
+
+// a function or class defined somewhere in these statements (inside blocks, not inside a nested function)
+static bool definesNested(const vector<Stmt *> &stmts) {
+	for (Stmt *s : stmts) {
+		if (!s)
+			continue;
+		switch (s->type) {
+		case StmtType::FUNC:
+		case StmtType::CLASS:
+			return true;
+		case StmtType::IF: {
+			auto i = static_cast<IfStmt *>(s);
+			if (definesNested(i->body) || definesNested(i->elseBody))
+				return true;
+			for (auto &e : i->elifs)
+				if (definesNested(e.second))
+					return true;
+			break;
+		}
+		case StmtType::WHILE:
+			if (definesNested(static_cast<WhileStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::DO_WHILE:
+			if (definesNested(static_cast<DoWhileStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::FOR:
+			if (definesNested(static_cast<ForStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::FOR_EACH:
+			if (definesNested(static_cast<ForEachStmt *>(s)->body))
+				return true;
+			break;
+		case StmtType::SWITCH: {
+			auto sw = static_cast<SwitchStmt *>(s);
+			if (definesNested(sw->defaultBody))
+				return true;
+			for (auto &c : sw->cases)
+				if (definesNested(c.body))
+					return true;
+			break;
+		}
+		case StmtType::TRY: {
+			auto t = static_cast<TryStmt *>(s);
+			if (definesNested(t->tryBlock) || definesNested(t->elseBlock) || definesNested(t->finallyBlock))
+				return true;
+			for (auto &c : t->catches)
+				if (definesNested(c.body))
+					return true;
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	return false;
+}
+
+// YMM_NO_FOLD=1 turns off all compile-time evaluation (constants, compile-time loops, compile-time calls, enum case keys):
+// a program must print the same with it on and off (scripts/fold_check.py)
+static bool foldingOff() {
+	static const bool off = [] { const char *e = std::getenv("YMM_NO_FOLD"); return e && *e && std::string(e) != "0"; }();
+	return off;
+}
+
 bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
+	if (foldingOff())
+		return false;
 	try {
 		Chunk tempChunk;
 		ByteCodeCompiler tempComp(&tempChunk);
@@ -1619,6 +1728,11 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 		tempComp.interp = this->interp;
 		tempComp.locals = this->locals; // pass current locals state
 		tempComp.knownGlobals = this->knownGlobals;
+		tempComp.scopeDepth = this->scopeDepth; // the copied locals carry their depths: a sandbox at depth 0 would pop them all at the loop's endScope
+		tempComp.inFunction = this->inFunction;
+		tempComp.knownEnums = this->knownEnums;
+		tempComp.noFold = this->noFold;
+		tempComp.globalSpecs = this->globalSpecs;
 
 		// 1. Prepend stack allocation (OP_NONE x locals.size)
 		for (size_t i = 0; i < this->locals.size(); i++) {
@@ -1669,24 +1783,23 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 				return false;
 			}
 
-			// If we got here, loop finished successfully!
-			// We emit the new constant values directly into our REAL chunk!
+			// The loop finished. Only locals of known value exist outside it (any other one aborted the run), and the loop
+			// has no effect but on them: it may only have left them as they were. A write to a `let const` (the sandbox does
+			// not know the flag) means the real run raises ConstError at that point: do not fold, let it.
+			if (resList->elements.size() != this->locals.size())
+				return false;
 			for (size_t i = 0; i < resList->elements.size(); i++) {
-				Value finalVal = resList->elements[i];
-				this->locals[i].hasKnownValue = true;
-				this->locals[i].knownValue = finalVal;
-
-				int cIdx = this->chunk->addConstant(finalVal);
-				this->chunk->write(OpCode::OP_CONSTANT, s->line, s->col);
-				this->chunk->write((uint8_t)cIdx, s->line, s->col);
-				this->chunk->write(OpCode::OP_SET_LOCAL, s->line, s->col);
-				this->chunk->write((uint8_t)i, s->line, s->col);
-				this->chunk->write(OpCode::OP_POP, s->line, s->col);
+				const Local &l = this->locals[i];
+				if (!l.hasKnownValue || resList->elements[i].type != l.knownValue.type || !resList->elements[i].strictEquals(l.knownValue))
+					return false;
 			}
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE loop folded at %d:%d\n", s->line, s->col);
 			return true; // We successfully evaluated and erased the loop!
 		} catch (CTLEAbort &) {
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE abort at %d:%d\n", s->line, s->col);
 			return false;
 		} catch (const std::exception &e) {
+			if (getenv("YMM_FOLD_TRACE")) fprintf(stderr, "CTLE exc %s at %d:%d\n", e.what(), s->line, s->col);
 			return false;
 		}
 	} catch (CTLEAbort &) {
@@ -1696,6 +1809,8 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 }
 
 bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
+	if (foldingOff())
+		return false;
 	try {
 		std::function<Value(Expr *)> extract = [&](Expr *expr) -> Value {
 			if (expr->type == ExprType::NUMBER) {
@@ -1815,6 +1930,14 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 					}
 					tempVM.run(tempChunk);
 					if (!tempVM.stack.empty()) {
+						// a typed function that ends without a value returns its type's default in the real run (`-> list()` gives [])
+						// and the throw-away VM gives None: that call is left to the real run
+						auto *fo = static_cast<FunctionObject *>(knownGlobals[c->name].ref.get());
+						if (fo && (fo->returnSpec || fo->returnType != ValueType::NOTYPE) &&
+							 (tempVM.stack.back().type == ValueType::NONE || tempVM.stack.back().type == ValueType::NOTYPE))
+							throw std::runtime_error("Not a constant");
+						if (holdsReference(tempVM.stack.back()))
+							throw std::runtime_error("Not a constant");
 						return tempVM.stack.back();
 					}
 				}
@@ -1913,7 +2036,7 @@ bool ByteCodeCompiler::switchKey(Expr *e, long long &out) {
 		auto v = dynamic_cast<VarExpr *>(g->object);
 		if (!v || resolveLocal(v->name) != -1)
 			return false;
-		if (!knownEnums)
+		if (!knownEnums || foldingOff())
 			return false;
 		auto en = knownEnums->find(v->name);
 		if (en == knownEnums->end() || !en->second.foldable)
@@ -1956,9 +2079,9 @@ ValueType ByteCodeCompiler::tryExtractType(Expr *e) {
 		if (e->type == ExprType::VAR) {
 			auto v = static_cast<VarExpr *>(e);
 			int arg = resolveLocal(v->name);
-			if (arg != -1 && locals[arg].hasKnownType)
-				return locals[arg].knownType;
-			else if (knownGlobals.count(v->name))
+			if (arg != -1) // a parameter or local of this name hides a global constant of the same name
+				return locals[arg].hasKnownType ? locals[arg].knownType : ValueType::NOTYPE;
+			if (knownGlobals.count(v->name))
 				return knownGlobals[v->name].type;
 		}
 		return ValueType::NOTYPE;
@@ -2905,6 +3028,8 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 #endif
 		funcVal.ref = std::shared_ptr<HeapObject>(funcObj);
 		emitConstant(funcVal, f->line, f->col);
-		if (!isMethod && !noFold.count(f->name))
+		// a function that defines another one is never run at compile time: the definition would land in the throw-away VM
+		// (a nested function is visible to the rest of the program once the outer function has run)
+		if (!isMethod && !noFold.count(f->name) && !definesNested(f->body))
 			knownGlobals[f->name] = funcVal;
 	}

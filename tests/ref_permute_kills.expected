@@ -1,0 +1,19 @@
+sort NoType NoType
+reverse NoType NoType
+shuffle NoType NoType
+rotate NoType NoType
+swap NoType NoType
+sort_by NoType NoType
+retain NoType NoType
+remove_if NoType NoType
+MaxHeapify NoType NoType
+MinHeapPush NoType NoType
+insert NoType NoType
+append 10 [10, 20, 30, 40, 1]
+extend 10 [10, 20, 30, 40, 1]
+fill 7 [7, 7, 7, 7]
+setitem 99 [99, 20, 30, 40]
+NoType <3, 2, 1>
+8 <8, 2, 3>
+Program finished successfully in X seconds with code 0
+rc=0
