@@ -2,6 +2,8 @@
 #include "ylang/vm.hpp"
 #include "ylang/type_test.hpp"
 #include <algorithm>
+#include <deque>
+#include "strict_walk.hpp"
 #include <functional>
 #include <unordered_map>
 #include <unordered_set>
@@ -1316,6 +1318,572 @@ struct Linter {
 		}
 	}
 };
+// ---- W0044 never-changed (S18): a variable that is only ever read could be const ----
+// Rust's unused `mut`: a local, global, parameter, loop variable or `as` binding that nothing writes. "Written" is judged without types, so
+// it is conservative: a write through the name (`x = ..`, `x[i] = ..`, `x.f = ..`, `x++`, `delete x`), `@x` anywhere, a method that is not known to be
+// pure, and every place where the value can reach code that writes it (an argument of a call to user code, a value stored in another variable,
+// a list, a field or returned) count as a change, because a const name makes the VM refuse writes to the object it holds.
+struct ConstLint {
+	struct D {
+		string name;
+		int line, col;
+		int kind; // 0 let / global, 1 parameter, 2 loop variable, 3 `as` binding
+		bool written = false, read = false;
+		bool ref = false; // `for @v`, `as @n`
+		string fixOld, fixNew;
+		int fixLine = 0, fixCol = 0;
+		int seq = 0;
+	};
+	const std::unordered_set<string> &builtins;
+	std::vector<Diagnostic> &out;
+	std::deque<D> store;
+	std::vector<std::unordered_map<string, D *>> scopes;
+	std::unordered_set<string> userMethods, userFuncs, refMethods;
+	std::unordered_map<string, std::vector<const FuncStmt *>> funcs;
+	int seq = 0;
+	ConstLint(const std::unordered_set<string> &b, std::vector<Diagnostic> &o) : builtins(b), out(o) {}
+
+	static bool pureBuiltin(const string &n) {
+		static const std::unordered_set<string> s = {"println", "print", "length", "string", "int", "float", "bool", "bigint", "typeof", "abs", "min", "max", "sum", "round", "repr", "chr", "ord", "divmod", "clamp", "any", "all"};
+		return s.count(n) > 0;
+	}
+	static bool pureMethod(const string &n) {
+		// probed on const receivers: methods that neither change the receiver nor hand out a part of it
+		static const std::unordered_set<string> s = {"find", "rfind", "count", "index", "contains", "startswith", "endswith", "isdigit", "isalpha", "isalnum", "isspace", "isupper", "islower",
+			"isnumeric", "split", "chars", "words", "lines", "to_int", "to_float", "sum", "average", "product", "is_empty", "any", "all", "keys", "has_key", "is_subset", "issubset", "isdisjoint", "length"};
+		return s.count(n) > 0;
+	}
+	D *find(const string &n) {
+		for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) {
+			auto f = it->find(n);
+			if (f != it->end())
+				return f->second;
+		}
+		return nullptr;
+	}
+	D *declare(const string &n, int line, int col, int kind) {
+		if (n.empty() || n.find('.') != string::npos)
+			return nullptr;
+		if (!scopes.empty() && scopes.back().count(n))
+			scopes.back()[n]->written = true; // declared again in the scope: the first one is replaced
+		store.push_back(D{n, line, col, kind});
+		D *d = &store.back();
+		d->seq = ++seq;
+		if (!scopes.empty())
+			scopes.back()[n] = d;
+		return d;
+	}
+	void write(const string &n) {
+		if (D *d = find(n))
+			d->written = true;
+	}
+	static Expr *root(Expr *e) {
+		while (e && (e->type == ExprType::INDEX || e->type == ExprType::GET || e->type == ExprType::OWNERSHIP || e->type == ExprType::METHOD_CALL))
+			e = e->type == ExprType::INDEX ? static_cast<IndexExpr *>(e)->base : e->type == ExprType::GET ? static_cast<GetExpr *>(e)->object : e->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(e)->expr : static_cast<MethodCallExpr *>(e)->object;
+		return e && e->type == ExprType::VAR ? e : nullptr;
+	}
+	void writeRoot(Expr *e) {
+		if (Expr *r = root(e))
+			write(static_cast<VarExpr *>(r)->name);
+	}
+	// escape: the value of this expression flows somewhere that may keep and change it
+	void ex(Expr *e, bool escape) {
+		if (!e)
+			return;
+		switch (e->type) {
+		case ExprType::VAR: {
+			auto &n = static_cast<VarExpr *>(e)->name;
+			if (D *d = find(n)) {
+				d->read = true;
+				if (escape)
+					d->written = true;
+			}
+			break;
+		}
+		case ExprType::BINARY: {
+			auto *b = static_cast<BinExpr *>(e);
+			if (b->op == TokenType::COLON) { // named argument `name: value`
+				ex(b->right, escape);
+				break;
+			}
+			ex(b->left, false);
+			ex(b->right, false);
+			break;
+		}
+		case ExprType::CALL: {
+			auto *c = static_cast<CallExpr *>(e);
+			bool pure = !c->callee && pureBuiltin(c->name) && !userFuncs.count(c->name) && !find(c->name) && builtins.count(c->name);
+			if (c->callee)
+				ex(c->callee, false);
+			else if (D *d = find(c->name))
+				d->read = true;
+			auto f = funcs.find(c->name);
+			for (size_t i = 0; i < c->args.size(); i++) {
+				bool ref = false;
+				if (f != funcs.end())
+					for (auto *fn : f->second)
+						if (i < fn->params.size() && fn->params[i].mode == CopyMode::REF)
+							ref = true;
+				if (ref) {
+					writeRoot(c->args[i]);
+					ex(c->args[i], true);
+				} else
+					ex(c->args[i], !pure);
+			}
+			if (!c->callee && c->name == "swap")
+				for (auto *a : c->args)
+					writeRoot(a);
+			break;
+		}
+		case ExprType::METHOD_CALL: {
+			auto *m = static_cast<MethodCallExpr *>(e);
+			bool pure = pureMethod(m->method) && !userMethods.count(m->method);
+			if (pure)
+				ex(m->object, false);
+			else {
+				writeRoot(m->object);
+				ex(m->object, true);
+			}
+			for (size_t i = 0; i < m->args.size(); i++)
+				ex(m->args[i], !pure || refMethods.count(m->method));
+			if (refMethods.count(m->method))
+				for (auto *a : m->args)
+					writeRoot(a);
+			break;
+		}
+		case ExprType::INDEX: {
+			auto *i = static_cast<IndexExpr *>(e);
+			ex(i->base, escape);
+			ex(i->index, false);
+			break;
+		}
+		case ExprType::GET:
+			ex(static_cast<GetExpr *>(e)->object, escape);
+			break;
+		case ExprType::TERNARY: {
+			auto *t = static_cast<TernaryExpr *>(e);
+			ex(t->condition, false);
+			ex(t->trueBranch, escape);
+			ex(t->falseBranch, escape);
+			break;
+		}
+		case ExprType::FSTRING:
+			for (auto *p : static_cast<FStringExpr *>(e)->parts)
+				ex(p, false);
+			break;
+		case ExprType::LIST:
+			for (auto *p : static_cast<ListExpr *>(e)->elements)
+				ex(p, true);
+			break;
+		case ExprType::SET:
+			for (auto *p : static_cast<SetExpr *>(e)->elements)
+				ex(p, true);
+			break;
+		case ExprType::TUPLE:
+			for (auto *p : static_cast<TupleExpr *>(e)->elements)
+				ex(p, true);
+			break;
+		case ExprType::VECTOR:
+			for (auto *p : static_cast<VectorExpr *>(e)->elements)
+				ex(p, true);
+			break;
+		case ExprType::DICT:
+			for (auto &kv : static_cast<DictExpr *>(e)->items) {
+				ex(kv.first, true);
+				ex(kv.second, true);
+			}
+			break;
+		case ExprType::OWNERSHIP: {
+			auto *o = static_cast<OwnershipExpr *>(e);
+			if (o->mode == CopyMode::REF) {
+				writeRoot(o->expr);
+				ex(o->expr, true);
+			} else
+				ex(o->expr, false);
+			break;
+		}
+		case ExprType::SPREAD:
+			ex(static_cast<SpreadExpr *>(e)->expr, true);
+			break;
+		case ExprType::INC_DEC:
+			writeRoot(static_cast<IncDecExpr *>(e)->expr);
+			ex(static_cast<IncDecExpr *>(e)->expr, false);
+			break;
+		case ExprType::RANGE: {
+			auto *r = static_cast<RangeExpr *>(e);
+			ex(r->start, false);
+			ex(r->end, false);
+			ex(r->step, false);
+			break;
+		}
+		case ExprType::SLICE: {
+			auto *r = static_cast<SliceExpr *>(e);
+			ex(r->start, false);
+			ex(r->end, false);
+			ex(r->step, false);
+			break;
+		}
+		case ExprType::COMPREHENSION: {
+			auto *c = static_cast<CompExpr *>(e);
+			scopes.emplace_back();
+			ex(c->iterable, true);
+			declare(c->varName, 0, 0, 2);
+			ex(c->filter, false);
+			for (auto &cl : c->rest) {
+				ex(cl.iterable, true);
+				if (!cl.var.empty())
+					declare(cl.var, 0, 0, 2);
+				ex(cl.cond, false);
+			}
+			ex(c->expression, true);
+			ex(c->valueExpr, true);
+			scopes.pop_back();
+			break;
+		}
+		case ExprType::LAMBDA: {
+			auto *l = static_cast<LambdaExpr *>(e);
+			scopes.emplace_back();
+			for (auto &p : l->params) {
+				D *d = declare(p.name, 0, 0, 1);
+				if (d)
+					d->written = true;
+				ex(p.defaultValue, true);
+			}
+			// whatever a lambda mentions can be changed when it runs
+			sw::visitStmts(l->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::VAR)
+					write(static_cast<VarExpr *>(x)->name);
+			});
+			block(l->body);
+			scopes.pop_back();
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	void block(const std::vector<Stmt *> &body) {
+		for (Stmt *s : body)
+			stmt(s);
+	}
+	void scoped(const std::vector<Stmt *> &body) {
+		scopes.emplace_back();
+		block(body);
+		finish();
+	}
+	void finish() {
+		std::vector<D *> ds;
+		for (auto &kv : scopes.back())
+			ds.push_back(kv.second);
+		std::sort(ds.begin(), ds.end(), [](D *a, D *b) { return a->seq < b->seq; });
+		for (D *d : ds)
+			report(d);
+		scopes.pop_back();
+	}
+	void report(D *d) {
+		if (d->written || !d->read || d->name[0] == '_' || d->line <= 0)
+			return;
+		Diagnostic g;
+		g.severity = Severity::Warning;
+		g.kind = "never-changed";
+		g.title = "'" + d->name + "' is never changed";
+		g.line = d->line;
+		g.col = d->col;
+		g.focus = d->name;
+		g.label = "only read";
+		string help = d->kind == 0 ? "a variable that is only read can be `let const " + d->name + " = ...`; the compiler then refuses a later write"
+						: d->kind == 1 ? "write `const " + d->name + "` in the parameter list; a write in the body then raises an error at once"
+						: d->kind == 2 ? string(d->ref ? "write `for @const " : "write `for const ") + d->name + " in ...`"
+										  : string(d->ref ? "bind it with `as @const " : "bind it with `as const ") + d->name + "`";
+		g.helps.push_back(help);
+		if (!d->fixOld.empty())
+			g.fixes.push_back({d->fixLine, d->fixCol, d->fixOld, d->fixNew, "make it const: `" + d->fixNew + "`"});
+		out.push_back(std::move(g));
+	}
+	void declLet(LetStmt *l, bool global) {
+		if (l->isConst || !l->value || l->name.find('.') != string::npos || l->name[0] == '_')
+			return;
+		bool ref = l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF;
+		bool deep = l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::DEEP;
+		D *d = declare(l->name, l->line, l->col, l->asNarrow ? 3 : 0);
+		if (!d)
+			return;
+		(void)global;
+		if (ref && !l->asNarrow) { // `let r = @x`: a reference, its own rules
+			d->written = true;
+			return;
+		}
+		if (l->asNarrow) {
+			d->ref = ref;
+			if (deep) {
+				d->written = true;
+				return;
+			}
+			if (ref) {
+				d->fixOld = "@" + l->name;
+				d->fixNew = "@const " + l->name;
+			} else {
+				d->fixOld = l->name;
+				d->fixNew = "const " + l->name;
+			}
+			d->fixLine = l->line;
+			d->fixCol = ref ? l->col - 1 : l->col;
+		} else {
+			d->fixOld = "let " + l->name;
+			d->fixNew = "let const " + l->name;
+			d->fixLine = l->line;
+			d->fixCol = l->col;
+		}
+	}
+	void stmt(Stmt *s) {
+		if (!s)
+			return;
+		switch (s->type) {
+		case StmtType::LET: {
+			auto *l = static_cast<LetStmt *>(s);
+			bool ref = l->value && l->value->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(l->value)->mode == CopyMode::REF;
+			if (l->asNarrow) { // `as n`: the binding reads the tested name
+				Expr *src = l->value && l->value->type == ExprType::OWNERSHIP ? static_cast<OwnershipExpr *>(l->value)->expr : l->value;
+				if (ref)
+					writeRoot(src); // a reference into it: writes through the binding change the source
+				ex(src, false);
+			} else
+				ex(l->value, true);
+			declLet(l, scopes.size() == 1);
+			(void)ref;
+			break;
+		}
+		case StmtType::MULTI_LET: {
+			auto *m = static_cast<MultiLetStmt *>(s);
+			for (auto *v : m->values)
+				ex(v, true);
+			for (auto &n : m->names) {
+				D *d = declare(n, 0, 0, 0);
+				if (d)
+					d->written = true;
+			}
+			break;
+		}
+		case StmtType::ASSIGN: {
+			auto *a = static_cast<AssignStmt *>(s);
+			ex(a->value, a->op == TokenType::ASSIGN || a->op == TokenType::COLON_EQ);
+			if (a->target && a->target->type == ExprType::OWNERSHIP) {
+				writeRoot(a->target);
+				ex(a->target, false);
+				break;
+			}
+			writeRoot(a->target);
+			if (a->target && a->target->type != ExprType::VAR) { // `x[i] = v`: x and i are read
+				if (a->target->type == ExprType::INDEX) {
+					ex(static_cast<IndexExpr *>(a->target)->index, false);
+				}
+			} else if (a->target && a->op != TokenType::ASSIGN && a->op != TokenType::COLON_EQ) {
+				if (D *d = find(static_cast<VarExpr *>(a->target)->name)) d->read = true;
+			}
+			break;
+		}
+		case StmtType::MULTI_ASSIGN: {
+			auto *m = static_cast<MultiAssignStmt *>(s);
+			for (auto *v : m->values)
+				ex(v, true);
+			for (auto *t : m->targets)
+				writeRoot(t);
+			break;
+		}
+		case StmtType::RETURN:
+			ex(static_cast<ReturnStmt *>(s)->value, true);
+			break;
+		case StmtType::THROW:
+			ex(static_cast<ThrowStmt *>(s)->message, true);
+			break;
+		case StmtType::EXPR:
+			ex(static_cast<ExprStmt *>(s)->expr, false);
+			break;
+		case StmtType::ASSERT:
+			ex(static_cast<AssertStmt *>(s)->condition, false);
+			ex(static_cast<AssertStmt *>(s)->message, false);
+			break;
+		case StmtType::DELETE:
+			writeRoot(static_cast<DeleteStmt *>(s)->target);
+			ex(static_cast<DeleteStmt *>(s)->target, false);
+			break;
+		case StmtType::SKIP:
+			ex(static_cast<SkipStmt *>(s)->count, false);
+			break;
+		case StmtType::IF: {
+			auto *i = static_cast<IfStmt *>(s);
+			ex(i->condition, false);
+			scoped(i->body);
+			for (auto &el : i->elifs) {
+				ex(el.first, false);
+				scoped(el.second);
+			}
+			scoped(i->elseBody);
+			break;
+		}
+		case StmtType::WHILE: {
+			auto *w = static_cast<WhileStmt *>(s);
+			ex(w->condition, false);
+			scoped(w->body);
+			break;
+		}
+		case StmtType::DO_WHILE: {
+			auto *w = static_cast<DoWhileStmt *>(s);
+			scoped(w->body);
+			ex(w->condition, false);
+			break;
+		}
+		case StmtType::FOR: {
+			auto *f = static_cast<ForStmt *>(s);
+			scopes.emplace_back();
+			block(f->inits);
+			ex(f->condition, false);
+			block(f->steps);
+			scoped(f->body);
+			finish();
+			break;
+		}
+		case StmtType::FOR_EACH: {
+			auto *f = static_cast<ForEachStmt *>(s);
+			for (auto *c : f->collections)
+				ex(c, true);
+			scopes.emplace_back();
+			for (size_t k = 0; k < f->loopVars.size(); k++) {
+				bool isRef = k < f->isRef.size() && f->isRef[k];
+				bool isConst = k < f->isConst.size() && f->isConst[k];
+				D *d = declare(f->loopVars[k], s->line, s->col, 2);
+				if (!d)
+					continue;
+				d->ref = isRef;
+				if (isConst || f->loopVars.size() != 1 || f->loopVars[k][0] == '_')
+					d->written = true;
+				else if (isRef) {
+					d->fixOld = "@";
+					d->fixNew = "@const ";
+					d->fixLine = s->line;
+					d->fixCol = s->col;
+				} else {
+					d->fixOld = "for";
+					d->fixNew = "for const";
+					d->fixLine = s->line;
+					d->fixCol = s->col;
+				}
+			}
+			scoped(f->body);
+			finish();
+			break;
+		}
+		case StmtType::SWITCH: {
+			auto *w = static_cast<SwitchStmt *>(s);
+			ex(w->target, false);
+			for (auto &c : w->cases) {
+				ex(c.value, false);
+				scoped(c.body);
+			}
+			scoped(w->defaultBody);
+			break;
+		}
+		case StmtType::TRY: {
+			auto *t = static_cast<TryStmt *>(s);
+			scoped(t->tryBlock);
+			for (auto &c : t->catches) {
+				scopes.emplace_back();
+				if (!c.binding.empty()) {
+					D *d = declare(c.binding, 0, 0, 0);
+					if (d)
+						d->written = true;
+				}
+				block(c.body);
+				finish();
+			}
+			scoped(t->elseBlock);
+			scoped(t->finallyBlock);
+			break;
+		}
+		case StmtType::FUNC:
+			func(static_cast<FuncStmt *>(s));
+			break;
+		case StmtType::CLASS: {
+			auto *c = static_cast<ClassStmt *>(s);
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+				for (Stmt *m : *body)
+					if (m && m->type == StmtType::FUNC)
+						func(static_cast<FuncStmt *>(m));
+			break;
+		}
+		default:
+			break;
+		}
+	}
+	void func(FuncStmt *f) {
+		scopes.emplace_back();
+		for (auto &p : f->params) {
+			D *d = declare(p.name, p.line, p.col, 1);
+			if (!d)
+				continue;
+			if (p.isConst || p.mode != CopyMode::SHALLOW || p.isVariadic || p.isKwargs || p.line <= 0)
+				d->written = true;
+			else {
+				d->fixOld = p.name;
+				d->fixNew = "const " + p.name;
+				d->fixLine = p.line;
+				d->fixCol = p.col;
+			}
+			ex(p.defaultValue, true);
+		}
+		block(f->body);
+		finish();
+	}
+	void run(const std::vector<Stmt *> &program) {
+		auto classMethods = [&](ClassStmt *c) {
+			for (auto *body : {&c->publicBody, &c->privateBody, &c->protectedBody})
+				for (Stmt *m : *body)
+					if (m && m->type == StmtType::FUNC) {
+						auto *f = static_cast<FuncStmt *>(m);
+						userMethods.insert(f->name);
+						for (auto &p : f->params)
+							if (p.mode == CopyMode::REF)
+								refMethods.insert(f->name);
+					}
+		};
+		std::function<void(const std::vector<Stmt *> &)> collect = [&](const std::vector<Stmt *> &ss) {
+			for (Stmt *s : ss) {
+				if (!s)
+					continue;
+				if (s->type == StmtType::FUNC) {
+					auto *f = static_cast<FuncStmt *>(s);
+					userFuncs.insert(f->name);
+					funcs[f->name].push_back(f);
+					collect(f->body);
+				} else if (s->type == StmtType::CLASS) {
+					userFuncs.insert(static_cast<ClassStmt *>(s)->name);
+					classMethods(static_cast<ClassStmt *>(s));
+				} else if (s->type == StmtType::IF) {
+					auto *i = static_cast<IfStmt *>(s);
+					collect(i->body);
+					for (auto &e : i->elifs)
+						collect(e.second);
+					collect(i->elseBody);
+				}
+			}
+		};
+		collect(program);
+		scopes.emplace_back(); // the globals
+		// a global is declared before the functions run, in source order
+		for (Stmt *s : program) {
+			if (!s)
+				continue;
+			if (s->type == StmtType::LET)
+				stmt(s);
+			else if (s->type == StmtType::MULTI_LET)
+				stmt(s);
+		}
+		for (Stmt *s : program)
+			if (s && s->type != StmtType::LET && s->type != StmtType::MULTI_LET)
+				stmt(s);
+		finish();
+	}
+};
 } // namespace
 
 std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const std::vector<string> &knownNames) {
@@ -1382,6 +1950,7 @@ std::vector<Diagnostic> lintProgram(const std::vector<Stmt *> &program, const st
 		if (l.catches("Warning", kv.first))
 			Linter::warningClasses().insert(kv.first);
 	l.block(program, false);
+	ConstLint(l.builtins, l.out).run(program);
 	for (auto &kv : l.importUse)
 		if (!kv.second.used && !l.dynamicNames)
 			l.warn("unused-import", "'" + kv.first + "' is imported but never used", kv.second.line, kv.second.col,

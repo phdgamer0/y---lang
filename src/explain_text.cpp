@@ -2797,6 +2797,34 @@ with different parameters are overloads:
     }
 Methods of a class are not affected: a method may share its name with a function.
 )TXT"},
+		{"never-changed", R"TXT(A variable, parameter, loop variable or `as` binding that the program only reads. Marking it
+`const` states that, and the compiler then refuses any later write (a ConstError otherwise
+found only when the line runs). This is the counterpart of Rust's unused `mut`.
+
+Example:
+    define function main(): {
+        let limit = 10
+        let total = 0
+        for i in 1..limit do: { total += i }
+        println(total)
+    }
+
+ymm says: 'limit' is never changed
+
+How to fix:
+Declare it const (`ymm fix file.ymm` applies it):
+    let const limit = 10
+    define function area(const w, const h): { return w * h }
+    for const v in items do: { println(v) }
+    for @const v in items do: { println(v) }
+    if value is int as const n: { println(n) }
+A variable counts as changed when it is assigned, indexed or field-assigned, incremented,
+passed as `@x`, given to user code (an argument of your own function or method, which could
+change the object), stored in another variable, a list or a field, or returned. A method
+that is not known to be read-only counts as a write too.
+
+False alarm: The check works without types. A name that starts with `_` is never reported.
+)TXT"},
 		{"negative-step-range", R"TXT(A literal range whose bounds make it empty: `5..1` goes from 5 up to 1 and has no
 elements, so a loop over it never runs. `..` excludes the end, `...` includes it.
 

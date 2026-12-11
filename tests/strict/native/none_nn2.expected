@@ -1,8 +1,0 @@
-side
-None() has no method 'get' 17 16
-side
-Cannot set property on non-object 18 22
-Cannot read property 'value' of None 19 22
-Cannot read property 'value' of None 20 23
-Program finished successfully in X seconds with code 0
-rc=0
