@@ -1,0 +1,16 @@
+define function inc(@x): { x = x + 1 }
+define function swap2(@a, @b): {
+   let t = a
+   a = b
+   b = t
+}
+define function main(): {
+   let c = 0
+   let p = 1
+   let q = 2
+   for i in range(2000000) do: {
+      inc(@c)
+      swap2(@p, @q)
+   }
+   println(c, p, q)
+}

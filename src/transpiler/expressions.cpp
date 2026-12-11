@@ -211,7 +211,12 @@ std::string CppTranspiler::transpileExprRaw(Expr *e) {
 						} else {
 							if (mode != CopyMode::REF && seqCall)
 								return "__y_val(__y_env_val_ref(current_env, \"" + v->name + "\"))"; // a later argument may change the variable: the callee gets the value read now
-							return std::string(mode == CopyMode::REF ? "__y_hooked_ref" : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")"; // `@x` runs __ref__ of an object
+							bool noEsc = false; // the callee never lets this reference escape: the raw pointer is safe (see EscWalk)
+							if (mode == CopyMode::REF)
+								for (size_t k = 0; k < info.params.size() && k < info.refEscapes.size(); k++)
+									if (info.params[k].name == curParamName && !info.refEscapes[k])
+										noEsc = true;
+							return std::string(mode == CopyMode::REF ? (noEsc ? "__y_hooked_ref<true>" : "__y_hooked_ref") : "__y_env_val_ref") + "(current_env, \"" + v->name + "\")"; // `@x` runs __ref__ of an object
 						}
 					} else if (mode == CopyMode::REF && argExpr && argExpr->type == ExprType::INDEX) {
 						auto idx = static_cast<IndexExpr *>(argExpr); // @l[i]: the callee aliases the element

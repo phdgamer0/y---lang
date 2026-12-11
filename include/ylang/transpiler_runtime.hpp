@@ -3135,8 +3135,19 @@ inline std::vector<Value> __y_iter_vector(const Value &v) {
     return __y_to_vector(transpiled_vm.prepareIterable(st, 0, 0));
 }
 // `f(@x)` binding a `Value&` parameter: x itself, or what x's __ref__ hook returned instead
+// Raw: the callee provably never lets the reference escape (see EscWalk in prepass.cpp), so a plain local goes as the raw pointer, as before the reference follow-up
+template <bool Raw = false>
 inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string &name) {
     Value &v = __y_env_val_ref(env, name);
+    if (!Raw) { // x is itself a `@x` parameter bound to a reference object (it also keeps a raw pointer for reads): hand the reference object on, so what the callee stores dies with the caller's variable
+        auto &pv = __y_lookup(env, name);
+        if (pv.alias && pv.value.type == ValueType::REFERENCE && pv.value.ref && dynamic_cast<__YVarRef *>(pv.value.ref.get())) {
+            static std::deque<Value> keepPass;
+            keepPass.push_back(pv.value);
+            if (keepPass.size() > 64) keepPass.pop_front();
+            return keepPass.back();
+        }
+    }
     if (v.type == ValueType::REFERENCE) { // x is a reference to a place that itself holds a reference: the callee gets x's own reference, so its writes replace that place (the VM)
         auto &var = __y_lookup(env, name);
         if (!var.alias && var.value.type == ValueType::REFERENCE && var.value.ref) {
@@ -3153,7 +3164,7 @@ inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string 
         if (keep.size() > 64) keep.pop_front();
         return keep.back();
     }
-    {   // a variable of a scope that can end (not a global, not itself a reference): the callee gets a reference object, so a `@y` it stores dies with the variable
+    if (!Raw) {   // a variable of a scope that can end (not a global, not itself a reference): the callee gets a reference object, so a `@y` it stores dies with the variable
         Env *owner = env.get();
         while (owner && !owner->vars.count(name)) owner = owner->parent.get();
         if (owner && owner != y_transpile_globals.get()) {
