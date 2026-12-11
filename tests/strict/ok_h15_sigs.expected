@@ -1,31 +1,3 @@
-warning[W0044 never-changed]: 'a' is never changed
- --> ok_h15_sigs.Y:6:21
-  |
-6 | define function add(a: int, b: int) -> int: { return a + b }
-  |                     ^ only read
-  = help: write `const a` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const a`
-6 ~ define function add(const a: int, b: int) -> int: { return a + b }
-
-warning[W0044 never-changed]: 'b' is never changed
- --> ok_h15_sigs.Y:6:29
-  |
-6 | define function add(a: int, b: int) -> int: { return a + b }
-  |                             ^ only read
-  = help: write `const b` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const b`
-6 ~ define function add(a: int, const b: int) -> int: { return a + b }
-
-warning[W0044 never-changed]: 'big' is never changed
-  --> ok_h15_sigs.Y:12:8
-   |
-12 |    let big: bigint = 10 ** 20
-   |        ^^^ only read
-   = help: a variable that is only read can be `let const big = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const big`
-12 ~    let const big: bigint = 10 ** 20
-
-warning: ok_h15_sigs.Y (3 warnings)
 [("c", 3), ("b", 2), ("a", 1)]
 hello w~
 3.14 255.0

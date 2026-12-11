@@ -1,0 +1,17 @@
+warning[W0044 never-changed]: 'sh' is never changed
+  --> s18_class_union.Y:19:26
+   |
+19 | define function describe(sh: Circle | Square | None) -> str: {
+   |                          ^^ only read
+   = help: write `const sh` in the parameter list; a write in the body then raises an error at once
+   = suggestion: make it const: `const sh`
+19 ~ define function describe(const sh: Circle | Square | None) -> str: {
+
+warning: s18_class_union.Y (1 warning)
+circle 12 square 16 nothing
+square 25
+square 121
+12
+square 144
+Program finished successfully in X seconds with code 0
+rc=0

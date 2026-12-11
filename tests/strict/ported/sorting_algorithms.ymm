@@ -2,8 +2,8 @@
 ~ Strict port of example programs/sorting_algorithms.ymm: same output.
 
 define function bubble_sort(@xs: list[int]) -> None: {
-   let n := length(xs)
-   for i in 0..n do: {
+   let const n := length(xs)
+   for const i in 0..n do: {
       let swapped := false
       for j in 0..(n - 1 - i) do: {
          if xs[j] > xs[j + 1]: {
@@ -16,7 +16,7 @@ define function bubble_sort(@xs: list[int]) -> None: {
 }
 
 define function insertion_sort(@xs: list[int]) -> None: {
-   for i in 1..length(xs) do: {
+   for const i in 1..length(xs) do: {
       let key := xs[i]
       let j := i - 1
       while j >= 0 and xs[j] > key do: {
@@ -28,7 +28,7 @@ define function insertion_sort(@xs: list[int]) -> None: {
 }
 
 define function selection_sort(@xs: list[int]) -> None: {
-   let n := length(xs)
+   let const n := length(xs)
    for i in 0..n do: {
       let smallest := i
       for j in (i + 1)..n do: {
@@ -56,7 +56,7 @@ define function merge_sort(xs: list[int]) -> list[int]: {
 
 define function quick_sort(xs: list[int]) -> list[int]: {
    if length(xs) <= 1: { return xs }
-   let pivot := xs[length(xs) // 2]
+   let const pivot := xs[length(xs) // 2]
    let smaller, equal, larger: list[int] = [], [], []
    for x in xs do: {
       if x < pivot: { smaller.append(x) }
@@ -68,7 +68,7 @@ define function quick_sort(xs: list[int]) -> list[int]: {
 
 define function main() -> None: {
    let data := [34, 7, 23, 32, 5, 62, 32, 7, 1, 18]
-   let expected := data.sorted()
+   let const expected := data.sorted()
    println("input   :", data)
    println("expected:", expected)
 
@@ -82,9 +82,9 @@ define function main() -> None: {
    selection_sort(@c)
    println("selection", c, c === expected)
 
-   let m := merge_sort(data)
+   let const m := merge_sort(data)
    println("merge    ", m, m === expected)
-   let q := quick_sort(data)
+   let const q := quick_sort(data)
    println("quick    ", q, q === expected)
 
    println("data unchanged:", data[0] === 34)

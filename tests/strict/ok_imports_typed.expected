@@ -1,13 +1,3 @@
-warning[W0044 never-changed]: 'w' is never changed
- --> ok_imports_typed.Y:9:8
-  |
-9 |    let w: float = big.w
-  |        ^ only read
-  = help: a variable that is only read can be `let const w = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const w`
-9 ~    let const w: float = big.w
-
-warning: ok_imports_typed.Y (1 warning)
 6.0 24.0 1.0 int 1 str a
 5.0
 Program finished successfully in X seconds with code 0

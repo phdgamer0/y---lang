@@ -8,9 +8,9 @@ import Math
 
 let const DIGITS: str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-define function to_base(n: bigint, base: int) -> str: {
+define function to_base(const n: bigint, const base: int) -> str: {
    if abs(n) < 1: { return "0" }   ~ `n === 0` would be false for a BigInt zero: a bigint and an int are never ===
-   let negative := n < 0
+   let const negative := n < 0
    let rest := abs(n)
    let out := ""
    while rest > 0 do: {
@@ -20,20 +20,20 @@ define function to_base(n: bigint, base: int) -> str: {
    return "-" + out if negative else out
 }
 
-define function from_base(text: str, base: int) -> int: {
+define function from_base(const text: str, const base: int) -> int: {
    let result := 0
-   for ch in ($text).upper() do: {
-      let d := DIGITS.index(ch)
+   for const ch in ($text).upper() do: {
+      let const d := DIGITS.index(ch)
       if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
       result = result * base + d
    }
    return result
 }
 
-define function from_base_big(text: str, base: int) -> bigint: {
+define function from_base_big(const text: str, const base: int) -> bigint: {
    let result: bigint = 0
-   for ch in ($text).upper() do: {
-      let d := DIGITS.index(ch)
+   for const ch in ($text).upper() do: {
+      let const d := DIGITS.index(ch)
       if d >= base: { throw ValueError, f"'{ch}' is not a base-{base} digit" }
       result = result * base + d
    }
@@ -51,7 +51,7 @@ define function main() -> None: {
    println(to_base(big, 16), from_base_big(to_base(big, 16), 16) === big)
 
    let ok := true
-   for k in 0...300 do: {
+   for const k in 0...300 do: {
       let value := k * 7919
       if from_base(to_base(value, 7), 7) !== value: { ok = false }
       if to_base(value, 16) !== value.to_hex(): { ok = false }

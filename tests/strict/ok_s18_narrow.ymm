@@ -1,13 +1,13 @@
 #mode=strict
-define function show(v: int | str | None) -> str: {
-    if v is int as n: {
+define function show(const v: int | str | None) -> str: {
+    if v is int as const n: {
         return "int " + string(n + 1)
-    } elif v is str as s: {
+    } elif v is str as const s: {
         return "str " + s + "!"
     }
     return "none"
 }
-define function plain(v: int | str) -> int: {
+define function plain(const v: int | str) -> int: {
     if v is int: {
         return v + 1
     }
@@ -24,8 +24,8 @@ define function main() -> None: {
     if typeof(x) === "integer" as const k: {
         println(k)
     }
-    let y: int | None = 5
-    if y !== None as w: {
+    let const y: int | None = 5
+    if y !== None as const w: {
         println(w + 1)
     }
 }

@@ -33,8 +33,8 @@ define function main() -> None: {
    println("fib(93) =", fib_cached(93))
    println("fib(150) =", fib_cached(150))
 
-   let big := fib_cached(1000)
-   let text := string(big)
+   let const big := fib_cached(1000)
+   let const text := string(big)
    println("fib(1000) has", length(text), "digits, starting", text[0:12], "and ending", text[-12:])
 
    let memo: dict[int, bigint] = {}

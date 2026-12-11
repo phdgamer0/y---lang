@@ -1,9 +1,9 @@
 #mode=strict
 ~ Strict port of example programs/n_queens.ymm: same output.
 
-define function is_safe(queens: list[int], row: int, col: int) -> bool: {
-   for r in 0..row do: {
-      let c := queens[r]
+define function is_safe(queens: list[int], const row: int, const col: int) -> bool: {
+   for const r in 0..row do: {
+      let const c := queens[r]
       if c === col or abs(c - col) === row - r: { return false }
    }
    return true
@@ -26,10 +26,10 @@ define function solve(n: int, @queens: list[int], @first: list[int]) -> int: {
    return count
 }
 
-define function draw(n: int, queens: list[int]) -> None: {
-   for r in 0..n do: {
+define function draw(const n: int, const queens: list[int]) -> None: {
+   for const r in 0..n do: {
       let line := ""
-      for c in 0..n do: { line += "Q " if queens[r] === c else ". " }
+      for const c in 0..n do: { line += "Q " if queens[r] === c else ". " }
       println(line)
    }
 }
@@ -38,7 +38,7 @@ define function main() -> None: {
    for n in 1...8 do: {
       let first: list[int] = []
       let placed: list[int] = []
-      let total := solve(n, @placed, @first)
+      let const total := solve(n, @placed, @first)
       println(f"{n} queens: {total} solutions")
       if n === 6: { draw(n, first) }
    }

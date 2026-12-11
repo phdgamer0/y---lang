@@ -2,6 +2,6 @@
 import bump from "mod_strict.ymm"
 
 define function main(): {
-   let r = bump(5)
+   let const r = bump(5)
    println(r)
 }

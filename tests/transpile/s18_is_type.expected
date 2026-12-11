@@ -1,0 +1,73 @@
+warning[W0038 missing-super-call]: this constructor never calls the constructor of 'Animal'
+ --> s18_is_type.Y:9:25
+  |
+9 |         define function __construct__(): { }
+  |                         ^^^^^^^^^^^^^
+  = help: the fields 'Animal' sets up are missing from the new object; call `super().__construct__(...)` first
+
+warning[W0044 never-changed]: 'x' is never changed
+  --> s18_is_type.Y:14:9
+   |
+14 |     let x = 3
+   |         ^ only read
+   = help: a variable that is only read can be `let const x = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const x`
+14 ~     let const x = 3
+
+warning[W0003 shadowed-builtin]: 'list' hides the built-in of the same name
+  --> s18_is_type.Y:15:9
+   |
+15 |     let list = [1, 2]
+   |         ^^^^
+   = help: rename it; while it exists, calls to the built-in 'list' reach this variable instead
+
+warning[W0044 never-changed]: 'list' is never changed
+  --> s18_is_type.Y:15:9
+   |
+15 |     let list = [1, 2]
+   |         ^^^^ only read
+   = help: a variable that is only read can be `let const list = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const list`
+15 ~     let const list = [1, 2]
+
+warning[W0044 never-changed]: 'd' is never changed
+  --> s18_is_type.Y:22:9
+   |
+22 |     let d = Dog()
+   |         ^ only read
+   = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const d`
+22 ~     let const d = Dog()
+
+warning[W0044 never-changed]: 'r' is never changed
+  --> s18_is_type.Y:24:9
+   |
+24 |     let r = 1..4
+   |         ^ only read
+   = help: a variable that is only read can be `let const r = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const r`
+24 ~     let const r = 1..4
+
+warning[W0044 never-changed]: 't' is never changed
+  --> s18_is_type.Y:28:9
+   |
+28 |     let t = typeof(x) === "integer"
+   |         ^ only read
+   = help: a variable that is only read can be `let const t = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const t`
+28 ~     let const t = typeof(x) === "integer"
+
+warning: s18_is_type.Y (7 warnings)
+true false false false false false false
+true true true true true true true true
+true true true
+true false true
+true true false
+false true
+true true false false
+true false
+int branch
+not a str
+true
+Program finished successfully in X seconds with code 0
+rc=0

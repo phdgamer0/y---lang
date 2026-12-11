@@ -2019,7 +2019,7 @@ public:
 	void prepAs(const std::vector<Stmt *> &body) {
 		if (body.empty() || body[0]->type != StmtType::LET || !static_cast<LetStmt *>(body[0])->asNarrow) return;
 		auto *l = static_cast<LetStmt *>(body[0]);
-		if (l->value->type == ExprType::OWNERSHIP || kindOf(l->sty) != K::S || boxedNames.count(l->name)) return;
+		if (l->value->type == ExprType::OWNERSHIP || !(kindOf(l->sty) == K::S || (kindOf(l->sty) == K::O && l->sty->k == TK::Class)) || boxedNames.count(l->name)) return;
 		Expr *src = l->value;
 		if (src->type != ExprType::VAR) return;
 		const std::string &v = static_cast<VarExpr *>(src)->name;
@@ -2087,11 +2087,11 @@ public:
 			out += ind(1) + (constRef ? "const " : "") + cppK(nk, nt) + " &" + vi.cpp + " = " + get + ";\n";
 			return;
 		}
-		if (nk == K::S && lval && asElide.count(l) && !boxedNames.count(l->name)) {
+		if ((nk == K::S || nk == K::O) && lval && asElide.count(l) && !boxedNames.count(l->name)) {
 			VarInfo &vi = declare(l->name, nk, false, l->line, l->col, nt);
 			vi.aliasOk = false;
 			vi.isAlias = true;
-			out += ind(1) + "const std::string &" + vi.cpp + " = " + get + ";\n";
+			out += ind(1) + "const " + cppK(nk, nt) + " &" + vi.cpp + " = " + get + ";\n";
 			return;
 		}
 		finishLet(l->name, nk, false, get, l->line, l->col, out, false, false, nt);

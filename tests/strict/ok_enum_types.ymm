@@ -32,7 +32,7 @@ define class Pixel: {
    #private:
 }
 
-define function label(c: Color) -> str: {
+define function label(const c: Color) -> str: {
    switch c: {
       case Color.RED then do: { return "red" }
       case Color.GREEN then do: { return "green" }
@@ -44,8 +44,8 @@ define function maybe(c: Color | None) -> str: {
    return Color.name(c)
 }
 define function warm_label(w: Warm) -> str: { return Warm.name(w) }
-define function twice(n: int) -> int: { return n * 2 }
-define function describe(s: Status) -> str: { return "status " + s }
+define function twice(const n: int) -> int: { return n * 2 }
+define function describe(const s: Status) -> str: { return "status " + s }
 
 define function main() -> None: {
    let c: Color = Color.RED
@@ -53,11 +53,11 @@ define function main() -> None: {
    println(c, label(c), label(Color.GREEN), maybe(None), maybe(c))
 
    ~ an enum value is its int: arithmetic, int parameters, indexing, ranges
-   let n: int = c + 1
-   let names: list[str] = ["a", "b", "c", "d"]
+   let const n: int = c + 1
+   let const names: list[str] = ["a", "b", "c", "d"]
    println(n, twice(Color.GREEN), names[Color.GREEN], c > Color.RED, c === Color.BLUE)
    let total: int = 0
-   for i in range(Color.GREEN + 2) do: { total += i }
+   for const i in range(Color.GREEN + 2) do: { total += i }
    println(total)
 
    ~ a derived enum: the parent's members fit the child, not the other way
@@ -66,11 +66,11 @@ define function main() -> None: {
    println(warm_label(w), warm_label(Color.GREEN), w === Warm.ORANGE, w === Color.RED)
 
    ~ lookups come back as members
-   let g: Color = Color.value("GREEN")
-   let back: Color = Color.value(Color.name(10))
+   let const g: Color = Color.value("GREEN")
+   let const back: Color = Color.value(Color.name(10))
    println(g, back, Color.has(10))
-   let everyone: list[Color] = Color.values()
-   let pairs: list[tuple[str, Color]] = Color.items()
+   let const everyone: list[Color] = Color.values()
+   let const pairs: list[tuple[str, Color]] = Color.items()
    println(everyone, pairs, Color.names(), Color.count())
    for m in Color.values() do: { println(Color.name(m), label(m)) }
 
@@ -83,11 +83,11 @@ define function main() -> None: {
    xs.append(Color.BLUE)
    let d: dict[Color, str] = {Color.RED: "r", Color.BLUE: "b"}
    d[Color.GREEN] = "g"
-   let tup: tuple[Color, Status] = (Color.RED, Status.OK)
+   let const tup: tuple[Color, Status] = (Color.RED, Status.OK)
    let p: Pixel = Pixel(Color.GREEN)
    p.seen.append(Color.BLUE)
    p.c = Color.BLUE
    println(xs, d[Color.GREEN], tup, p.c, p.seen)
-   let fn: function[(Color) -> str] = label
+   let const fn: function[(Color) -> str] = label
    println(fn(Color.RED))
 }

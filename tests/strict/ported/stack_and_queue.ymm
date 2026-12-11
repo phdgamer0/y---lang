@@ -36,7 +36,7 @@ define class Queue: {
 }
 
 define function balanced(text: str) -> bool: {
-   let pairs: dict[str, str] = {")": "(", "]": "[", "}": "{"}
+   let const pairs: dict[str, str] = {")": "(", "]": "[", "}": "{"}
    let stack := Stack()
    for ch in text do: {
       if ch is in "([{": { stack.push(ch) }
@@ -51,7 +51,7 @@ define function bfs(graph: dict[str, list[str]], start: str) -> list[str]: {
    let seen := [start]
    let queue := Queue().enqueue(start)
    while not queue.is_empty() do: {
-      let node := queue.dequeue()
+      let const node := queue.dequeue()
       for next in graph[node] do: {
          if next is not in seen: { seen.append(next) queue.enqueue(next) }
       }
@@ -64,7 +64,7 @@ define function main() -> None: {
    println(s, s.size(), s.peek())
    println("popped", s.pop())
    println(s)
-   for x in s do: { print(x, " ") }
+   for const x in s do: { print(x, " ") }
    println()
 
    let q := Queue().enqueue("a").enqueue("b").enqueue("c")

@@ -1,22 +1,22 @@
 #mode=strict
 ~ typed functions, `:=` and typed locals, typed collections, a loop variable with no type written
 let const LIMIT := 10
-let greeting: str = "hello"
-let counter := 0
+let const greeting: str = "hello"
+let const counter := 0
 
-define function add(a: int, b: int) -> int: {
+define function add(const a: int, const b: int) -> int: {
    return a + b
 }
 
 define function total(xs: list[int]) -> int: {
    let acc := 0
-   for x in xs do: {
+   for const x in xs do: {
       acc += x
    }
    return acc
 }
 
-define function repeat(word: str, times: int = 2) -> str: {
+define function repeat(const word: str, const times: int = 2) -> str: {
    let out: str = ""
    for let i = 0 if i < times then i++ do: {
       out += word
@@ -33,7 +33,7 @@ define function mk_pair(a: int, b: str) -> tuple[int, str]: {
    return (a, b)
 }
 
-define function show(label: str, value: float) -> None: {
+define function show(const label: str, const value: float) -> None: {
    println(label, value)
 }
 
@@ -43,11 +43,11 @@ define function main() -> None: {
    println(repeat("ab"), repeat("x", 3))
    let ages: dict[str, int] = {"ann": 31}
    println(lookup(ages, "ann"), lookup(ages, "bob"))
-   let squares: list[int] = [n * n for n in [1, 2, 3]]
+   let const squares: list[int] = [n * n for n in [1, 2, 3]]
    println(squares)
-   let tags: set[str] = {"a", "b"}
+   let const tags: set[str] = {"a", "b"}
    println(length(tags))
-   let p := mk_pair(1, "one")
+   let const p := mk_pair(1, "one")
    println(p)
    let lo, hi = mk_pair(7, "seven")
    println(lo, hi)

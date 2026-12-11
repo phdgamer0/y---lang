@@ -2,7 +2,7 @@
 ~ Strict port of example programs/word_frequency.ymm: same output.
 
 define function main() -> None: {
-   let text := "The quick brown fox jumps over the lazy dog. The dog barks; the fox runs away. A quick fox is a happy fox!"
+   let const text := "The quick brown fox jumps over the lazy dog. The dog barks; the fox runs away. A quick fox is a happy fox!"
 
    let clean := ($text).lower()
    for p in [".", ";", "!", ","] do: { clean.replace(p, " ") }

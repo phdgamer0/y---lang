@@ -1,0 +1,102 @@
+warning[W0044 never-changed]: 'v' is never changed
+ --> s18_narrow_forms.Y:2:22
+  |
+2 | define function kind(v: int | float | str | bool | None) -> str: {
+  |                      ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+2 ~ define function kind(const v: int | float | str | bool | None) -> str: {
+
+warning[W0044 never-changed]: 'v' is never changed
+ --> s18_narrow_forms.Y:9:23
+  |
+9 | define function twice(v: int | str) -> str: {
+  |                       ^ only read
+  = help: write `const v` in the parameter list; a write in the body then raises an error at once
+  = suggestion: make it const: `const v`
+9 ~ define function twice(const v: int | str) -> str: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s18_narrow_forms.Y:10:19
+   |
+10 |    if v is int as n: { return string(n * 2) }
+   |                   ^ only read
+   = help: bind it with `as const n`
+   = suggestion: make it const: `const n`
+10 ~    if v is int as const n: { return string(n * 2) }
+
+warning[W0044 never-changed]: 'it' is never changed
+  --> s18_narrow_forms.Y:16:8
+   |
+16 |    for it in items do: {
+   |        ^^ only read
+   = help: write `for const it in ...`
+   = suggestion: make it const: `for const`
+16 ~    for const it in items do: {
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s18_narrow_forms.Y:17:23
+   |
+17 |       if it is int as n: { acc += n }
+   |                       ^ only read
+   = help: bind it with `as const n`
+   = suggestion: make it const: `const n`
+17 ~       if it is int as const n: { acc += n }
+
+warning[W0044 never-changed]: 's' is never changed
+  --> s18_narrow_forms.Y:18:25
+   |
+18 |       elif it is str as s: { acc += length(s) }
+   |                         ^ only read
+   = help: bind it with `as const s`
+   = suggestion: make it const: `const s`
+18 ~       elif it is str as const s: { acc += length(s) }
+
+warning[W0044 never-changed]: 'n' is never changed
+  --> s18_narrow_forms.Y:24:19
+   |
+24 |    if v is int as n: { return "int " + string(n) }
+   |                   ^ only read
+   = help: bind it with `as const n`
+   = suggestion: make it const: `const n`
+24 ~    if v is int as const n: { return "int " + string(n) }
+
+warning[W0044 never-changed]: 't' is never changed
+  --> s18_narrow_forms.Y:46:20
+   |
+46 |    if u is str as @t: { println(t) }
+   |                    ^ only read
+   = help: bind it with `as @const t`
+   = suggestion: make it const: `@const t`
+46 ~    if u is str as @const t: { println(t) }
+
+warning[W0044 never-changed]: 'o' is never changed
+  --> s18_narrow_forms.Y:47:8
+   |
+47 |    let o: str | None = "here"
+   |        ^ only read
+   = help: a variable that is only read can be `let const o = ...`; the compiler then refuses a later write
+   = suggestion: make it const: `let const o`
+47 ~    let const o: str | None = "here"
+
+warning[W0044 never-changed]: 'p' is never changed
+  --> s18_narrow_forms.Y:48:21
+   |
+48 |    if o !== None as p: { println(p + "!") }
+   |                     ^ only read
+   = help: bind it with `as const p`
+   = suggestion: make it const: `const p`
+48 ~    if o !== None as const p: { println(p + "!") }
+
+warning: s18_narrow_forms.Y (10 warnings)
+int float bool str none
+8 abab
+10
+int 101 str 10 0
+3 true false
+not an int
+text
+here!
+4
+Program finished successfully in X seconds with code 0
+rc=0

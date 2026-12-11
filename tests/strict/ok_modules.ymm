@@ -9,10 +9,10 @@ import Os
 define function main() -> None: {
    println(Math.Sqrt(16), Math.PI > 3.14, Math.Floor(2.7), Math.Abs(-3), Math.Abs(-2.5), Math.Clamp(15, 0, 10), Math.Clamp(0.5, 0.0, 1.0))
    println(Hypot(3, 4), Gcd(12, 18), Math.Factorial(5), Math.IsPrime(7), Math.Mean([1, 2, 3]), Math.Median([3, 1, 2]), Math.Product([1, 2, 3, 4]))
-   let pick: str = RandChoice(["only"])
-   let f: float = RandFloat()
+   let const pick: str = RandChoice(["only"])
+   let const f: float = RandFloat()
    println(pick, f >= 0.0, f < 1.0, length(Sample([1, 2, 3], 2)))
-   let start: float = Time.Now()
+   let const start: float = Time.Now()
    Time.Sleep(0)
    println(Time.Now() >= start, Os.Exists(".", "definitely_not_here_42"), Os.IsDir("."))
 }

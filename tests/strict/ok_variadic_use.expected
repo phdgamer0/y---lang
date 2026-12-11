@@ -1,13 +1,3 @@
-warning[W0044 never-changed]: 'x' is never changed
- --> ok_variadic_use.Y:4:7
-  |
-4 |   for x in xs do: { s += x }
-  |       ^ only read
-  = help: write `for const x in ...`
-  = suggestion: make it const: `for const`
-4 ~   for const x in xs do: { s += x }
-
-warning: ok_variadic_use.Y (1 warning)
 6 0
 a
 [2, 1]

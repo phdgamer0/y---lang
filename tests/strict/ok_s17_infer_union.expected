@@ -1,31 +1,3 @@
-warning[W0044 never-changed]: 'b' is never changed
- --> ok_s17_infer_union.Y:4:8
-  |
-4 |    let b := {"x": 1, "y": 2.5}
-  |        ^ only read
-  = help: a variable that is only read can be `let const b = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const b`
-4 ~    let const b := {"x": 1, "y": 2.5}
-
-warning[W0044 never-changed]: 'c' is never changed
- --> ok_s17_infer_union.Y:5:8
-  |
-5 |    let c := [1, None, 3]
-  |        ^ only read
-  = help: a variable that is only read can be `let const c = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const c`
-5 ~    let const c := [1, None, 3]
-
-warning[W0044 never-changed]: 'd' is never changed
- --> ok_s17_infer_union.Y:6:8
-  |
-6 |    let d := [true, "s"]
-  |        ^ only read
-  = help: a variable that is only read can be `let const d = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const d`
-6 ~    let const d := [true, "s"]
-
-warning: ok_s17_infer_union.Y (3 warnings)
 [1, "a", 2.5] 1 2.5 [1, None, 3] [true, "s"]
 integer string float 3
 [1, "a", 2.5, "more"]

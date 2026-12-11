@@ -1,31 +1,3 @@
-warning[W0044 never-changed]: 'pick' is never changed
-  --> ok_modules.Y:12:8
-   |
-12 |    let pick: str = RandChoice(["only"])
-   |        ^^^^ only read
-   = help: a variable that is only read can be `let const pick = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const pick`
-12 ~    let const pick: str = RandChoice(["only"])
-
-warning[W0044 never-changed]: 'f' is never changed
-  --> ok_modules.Y:13:8
-   |
-13 |    let f: float = RandFloat()
-   |        ^ only read
-   = help: a variable that is only read can be `let const f = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const f`
-13 ~    let const f: float = RandFloat()
-
-warning[W0044 never-changed]: 'start' is never changed
-  --> ok_modules.Y:15:8
-   |
-15 |    let start: float = Time.Now()
-   |        ^^^^^ only read
-   = help: a variable that is only read can be `let const start = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const start`
-15 ~    let const start: float = Time.Now()
-
-warning: ok_modules.Y (3 warnings)
 4.0 true 2 3 2.5 10 0.5
 5.0 6 120 true 2.0 2.0 24
 only true true 2

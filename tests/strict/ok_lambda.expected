@@ -1,31 +1,3 @@
-warning[W0044 never-changed]: 'f' is never changed
- --> ok_lambda.Y:3:23
-  |
-3 | define function apply(f: function[(int) -> int], x: int) -> int: {
-  |                       ^ only read
-  = help: write `const f` in the parameter list; a write in the body then raises an error at once
-  = suggestion: make it const: `const f`
-3 ~ define function apply(const f: function[(int) -> int], x: int) -> int: {
-
-warning[W0044 never-changed]: 'greet' is never changed
- --> ok_lambda.Y:9:8
-  |
-9 |    let greet: function[(str) -> str] = define lambda function(who: str) -> str: { return "hi " + who }
-  |        ^^^^^ only read
-  = help: a variable that is only read can be `let const greet = ...`; the compiler then refuses a later write
-  = suggestion: make it const: `let const greet`
-9 ~    let const greet: function[(str) -> str] = define lambda function(who: str) -> str: { return "hi " + who }
-
-warning[W0044 never-changed]: 'doubled' is never changed
-  --> ok_lambda.Y:12:8
-   |
-12 |    let doubled: list[int] = [1, 2, 3].map(define lambda function(n: int) -> int: { return n * 2 })
-   |        ^^^^^^^ only read
-   = help: a variable that is only read can be `let const doubled = ...`; the compiler then refuses a later write
-   = suggestion: make it const: `let const doubled`
-12 ~    let const doubled: list[int] = [1, 2, 3].map(define lambda function(n: int) -> int: { return n * 2 })
-
-warning: ok_lambda.Y (3 warnings)
 49
 hi ann
 [2, 4, 6]
