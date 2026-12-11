@@ -1,0 +1,16 @@
+#mode=strict
+~ `dict[str, int | float]` stores and reads in a hot loop
+define function main() -> None: {
+   let keys: list[str] = []
+   for i in 0..64 do: { keys.append("k" + string(i)) }
+   let d: dict[str, int | float] = {}
+   for k in keys do: { d[k] = 0 }
+   let same := 0
+   for i in 0..2000000 do: {
+      let k := keys[i % 64]
+      if i % 2 === 0: { d[k] = i } else: { d[k] = i * 0.5 }
+      if d[k] === 7: { same += 1 }
+      if d[keys[(i * 7) % 64]]: { same += 1 }
+   }
+   println(same, length(d))
+}

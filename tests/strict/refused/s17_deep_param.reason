@@ -1,0 +1,1 @@
+strict-native: no: a `$` parameter that holds objects or shared cells (the VM copies the argument, with its __clone__ hook)

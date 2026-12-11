@@ -1,0 +1,18 @@
+#mode=strict
+define class Base: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> Base: { return Base(self.n + 1) }
+   #private:
+   #protected:
+}
+define class Child: inherits Base: {
+   #public:
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let c := Child(1)
+   let d := $c
+   println(c.n, d.n)
+}

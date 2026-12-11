@@ -575,6 +575,19 @@ V V::lb(const std::vector<B8> &x) {
 	return mk(Value::List(e));
 }
 V V::newlist() { return mk(Value::List(std::vector<Value>())); }
+int V::tag(const V &v) {
+	const Value *x = vp(v);
+	if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe();
+	switch (x->type) {
+	case ValueType::NONE: return 0;
+	case ValueType::INT: return 1;
+	case ValueType::BIGINT: return 2;
+	case ValueType::FLOAT: return 3;
+	case ValueType::BOOL: return 4;
+	case ValueType::STRING: return 5;
+	default: return -1;
+	}
+}
 bool V::is_none(const V &v) { return vp(v)->type == ValueType::NONE; }
 bool V::is_float(const V &v) { const Value *x = vp(v); if (x->type == ValueType::REFERENCE && x->get_ptr_safe()) x = x->get_ptr_safe(); return x->type == ValueType::FLOAT; }
 V V::native(std::function<V(const std::vector<V> &)> f) {
@@ -705,8 +718,7 @@ V binop(int tok, const V &a, const V &b, int line, int col) {
 	return mk(valBin(static_cast<TokenType>(tok), *vp(a), *vp(b), line, col));
 }
 
-bool ucmp(int tok, const Un &a, const Un &b, int line, int col) { return as_b(binop(tok, a.v, b.v, line, col)); }
-bool ustrict(const Un &a, const Un &b) { return ucmp((int)TokenType::STRICT_EQ, a, b, 0, 0); }
+bool ucmp_v(int tok, const V &a, const V &b, int line, int col) { return as_b(binop(tok, a, b, line, col)); }
 
 // ------------------------------------------------------------------------------------------------ the program
 thread_local int disp_depth = 0;

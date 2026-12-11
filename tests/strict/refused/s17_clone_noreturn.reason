@@ -1,0 +1,1 @@
+strict-native: no: __clone__ that does not return its own class

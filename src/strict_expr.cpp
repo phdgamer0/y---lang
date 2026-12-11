@@ -3,6 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+// S17: the element types an untyped literal may join into a union (int, float, bool, str, None): the union is exactly what the literal holds
+static bool isSimpleScalar(TypeP t) { return t && (t->k == TK::Int || t->k == TK::Float || t->k == TK::Bool || t->k == TK::Str || t->k == TK::None); }
+static bool isSimpleOrUnion(TypeP t) { if (t && t->k == TK::Union) { for (TypeP a : t->args) if (!isSimpleScalar(a)) return false; return true; } return isSimpleScalar(t); }
+static bool allSimple(const std::vector<TypeP> &v) { for (TypeP t : v) if (!isSimpleScalar(t)) return false; return true; }
+
 static const char *kindName(Expr *e) {
 	switch (e->type) {
 	case ExprType::NUMBER: return "number";
@@ -292,6 +297,7 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 	}
 	TypeP el = nullptr;
 	bool bad = false;
+	std::vector<TypeP> seenTypes;
 	for (auto *x : e->elements) {
 		if (want && x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::REF) { // S15 F3: the VM refuses a reference in a typed list
 			expr(static_cast<OwnershipExpr *>(x)->expr);
@@ -309,9 +315,14 @@ TypeP StrictTc::list(ListExpr *e, TypeP expected) {
 				mismatch("put this in a " + expected->str(), t, want, x);
 			continue;
 		}
-		if (!el)
+		if (!el) {
 			el = t;
-		else if (el != t) {
+			seenTypes.push_back(t);
+		} else if (el != t && isSimpleOrUnion(el) && isSimpleScalar(t) && allSimple(seenTypes)) { // S17: int, float, bool, str, None only: the element type is their union
+			seenTypes.push_back(t);
+			el = tUnion(seenTypes);
+			continue;
+		} else if (el != t) {
 			err("cannot-infer-type", "the elements of this list have different types (" + el->str() + " and " + t->str() + ")", x->line, x->col, "", t->str())
 				.helps.push_back("make them one type, or declare the list `list[" + el->str() + " | " + t->str() + "]`" + (el->isNum() && t->isNum() ? "; write 1.0 instead of 1 for a list of floats" : ""));
 			bad = true;
@@ -366,6 +377,7 @@ TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
 	}
 	TypeP kt = nullptr, vt = nullptr;
 	bool bad = false;
+	std::vector<TypeP> seenVals;
 	for (auto &kv : e->items) {
 		TypeP k = expr(kv.first, wk), v = expr(kv.second, wv);
 		if (k->k == TK::Invalid || v->k == TK::Invalid) {
@@ -382,12 +394,16 @@ TypeP StrictTc::dictLit(DictExpr *e, TypeP expected) {
 		if (!kt) {
 			kt = k;
 			vt = v;
+			seenVals.push_back(v);
 		} else {
 			if (kt != k) {
 				err("cannot-infer-type", "the keys of this dict have different types (" + kt->str() + " and " + k->str() + ")", kv.first->line, kv.first->col, "", k->str());
 				bad = true;
 			}
-			if (vt != v) {
+			if (vt != v && isSimpleOrUnion(vt) && isSimpleScalar(v) && allSimple(seenVals)) { // S17: scalar values of several types: the value type is their union
+				seenVals.push_back(v);
+				vt = tUnion(seenVals);
+			} else if (vt != v) {
 				err("cannot-infer-type", "the values of this dict have different types (" + vt->str() + " and " + v->str() + ")", kv.second->line, kv.second->col, "", v->str())
 					.helps.push_back("declare the dict `dict[" + kt->str() + ", " + vt->str() + " | " + v->str() + "]`");
 				bad = true;

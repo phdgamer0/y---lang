@@ -71,6 +71,9 @@ struct StrictModuleSource {
 };
 const StrictModuleSource *strictModuleSource(const std::string &path);
 
+// True once a union of the checked files was written with `float` before `int`: the VM then stores an int put there as a float, which a union type cannot remember (S17).
+bool strictFloatBeforeInt();
+
 // The text printed by `ymm --dump-types file.ymm`: per function the parameters, the locals and the type of each expression.
 std::string strictDumpTypes(const std::vector<Stmt *> &program);
 

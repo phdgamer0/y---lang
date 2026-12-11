@@ -1,0 +1,29 @@
+#mode=strict
+~ === and == on unions without the boxed value: same alternative and value; truthiness
+define function main() -> None: {
+   let i: int | float | str = 1
+   let f: int | float | str = 1.0
+   let z: int | float | str = 0.0
+   let nz: int | float | str = -0.0
+   let s: int | float | str = "1"
+   let e: int | float | str = ""
+   let b: int | bool | None = true
+   let o: int | bool | None = 1
+   let n: int | bool | None = None
+   let big: float | str = 2.5
+   println(i === f, i === 1, f === 1.0, f === 1, z === nz, z === 0.0, s === "1", s === 1, e === "")
+   println(i !== f, i !== 1, s !== "1", e !== "")
+   println(b === true, b === o, o === 1, n === None, n !== None, b === None)
+   println(i == f, i == s, i == e, z == e, z == nz, n == z, n == None, b == o, b == n)
+   println(i != f, i != e, z != e, n != None, b != n)
+   println(big === 2.5, big == "x", big == "", big !== "x")
+   let sum := 0
+   let xs: list[int | str | None] = [1, "a", None, 2, "a", None]
+   for x in xs do: {
+      if x === None: { sum += 100 }
+      if x === 1: { sum += 1 }
+      if x === "a": { sum += 10 }
+      if x == None: { sum += 1000 }
+   }
+   println(sum)
+}

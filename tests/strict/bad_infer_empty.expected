@@ -19,12 +19,12 @@ error[S0023 cannot-infer-type]: the element type of `{,}` cannot be inferred
   |             ^ empty set
   = help: write the type where the set is stored: `let s: set[int] = {,}`
 
-error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
  --> bad_infer_empty.Y:6:17
   |
-6 |    let d := [1, "x"]
-  |                 ^^^ str
-  = help: make them one type, or declare the list `list[int | str]`
+6 |    let d := [1, [2]]
+  |                 ^ list[int]
+  = help: make them one type, or declare the list `list[int | list[int]]`
 
 error[S0023 cannot-infer-type]: 'e' would have the type None: write the type, for example `let e: int | None = None`
  --> bad_infer_empty.Y:7:8

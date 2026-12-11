@@ -1,0 +1,38 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+      define function __clone__() -> Acc: {
+         println("clone hook", self.n)
+         return Acc(self.n + 100)
+      }
+   #private:
+   #protected:
+}
+define class Sub: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #private:
+   #protected:
+}
+define class Box: {
+   #public:
+      define function __construct__(a: Acc, s: Sub) -> object: { let self.a : Acc = a
+         let self.b : Acc = a
+         let self.s : Sub = s
+         let self.l : list[Acc] = [a, a] }
+   #private:
+   #protected:
+}
+define function main() -> None: {
+   let a := Acc(1)
+   let x := $a
+   println(x.n, a.n)
+   let bx := Box(a, Sub(5))
+   let by := $bx
+   println(by.a.n, by.b.n, by.l[0].n, by.l[1].n, by.s.n, bx.a.n)
+   println(by.a === by.b, by.l[0] === by.l[1])
+   let l: list[Acc] = [a, a]
+   let l2 := $l
+   println(l2[0].n, l2[1].n, l2[0] === l2[1])
+}

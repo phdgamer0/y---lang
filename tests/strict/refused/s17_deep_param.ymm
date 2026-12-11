@@ -1,0 +1,17 @@
+#mode=strict
+define class Acc: {
+   #public:
+      define function __construct__(n: int) -> object: { let self.n : int = n }
+   #private:
+   #protected:
+}
+define function bump($x: Acc) -> None: { x.n = 9 }
+define function bumpl($l: list[int]) -> None: { l.append(9) }
+define function main() -> None: {
+   let a : Acc = Acc(1)
+   bump(a)
+   println(a.n)
+   let l: list[int] = [1]
+   bumpl(l)
+   println(l)
+}

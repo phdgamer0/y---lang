@@ -1,0 +1,69 @@
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> s17_union_eq.Y:17:63
+   |
+17 |    println(i == f, i == s, i == e, z == e, z == nz, n == z, n == None, b == o, b == n)
+   |                                                               ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+17 ~    println(i == f, i == s, i == e, z == e, z == nz, n == z, n === None, b == o, b == n)
+
+warning[W0018 truthiness-comparison]: `!=` compares truthiness, not values
+  --> s17_union_eq.Y:18:38
+   |
+18 |    println(i != f, i != e, z != e, n != None, b != n)
+   |                                      ^^
+   = help: `x != None` only asks whether both sides are truthy or both falsy (`2 != 5` is false); `!==` compares the values
+   = suggestion: compare the values with `!==`
+18 ~    println(i != f, i != e, z != e, n !== None, b != n)
+
+warning[W0021 float-comparison]: exact comparison with the float 2.5
+  --> s17_union_eq.Y:19:16
+   |
+19 |    println(big === 2.5, big == "x", big == "", big !== "x")
+   |                ^^^
+   = help: floats carry rounding error (`0.1 + 0.2 === 0.3` is false); compare with a tolerance: `abs(a - b) < 1e-9`
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> s17_union_eq.Y:19:29
+   |
+19 |    println(big === 2.5, big == "x", big == "", big !== "x")
+   |                             ^^
+   = help: `x == "x"` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+19 ~    println(big === 2.5, big === "x", big == "", big !== "x")
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> s17_union_eq.Y:19:41
+   |
+19 |    println(big === 2.5, big == "x", big == "", big !== "x")
+   |                                         ^^
+   = help: `x == ""` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+19 ~    println(big === 2.5, big == "x", big === "", big !== "x")
+
+warning[W0003 shadowed-builtin]: 'sum' hides the built-in of the same name
+  --> s17_union_eq.Y:20:8
+   |
+20 |    let sum := 0
+   |        ^^^
+   = help: rename it; while it exists, calls to the built-in 'sum' reach this variable instead
+
+warning[W0018 truthiness-comparison]: `==` compares truthiness, not values
+  --> s17_union_eq.Y:26:12
+   |
+26 |       if x == None: { sum += 1000 }
+   |            ^^
+   = help: `x == None` only asks whether both sides are truthy or both falsy (`2 == 5` is true); `===` compares the values
+   = suggestion: compare the values with `===`
+26 ~       if x === None: { sum += 1000 }
+
+warning: s17_union_eq.Y (7 warnings)
+false true true false true true true false true
+true false false false
+true false true true false false
+true true false true true true true true false
+false true false false true
+true true false true
+2221
+Program finished successfully in X seconds with code 0
+rc=0
