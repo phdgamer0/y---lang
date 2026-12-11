@@ -779,7 +779,7 @@ void Interpreter::registerBuiltins() {
 		case ValueType::NONE:
 			return Value::String("None");
 		case ValueType::REFERENCE:
-			return Value::String("Reference");
+			return Value::String(args[0].get_ptr_safe() == deadRefTarget() ? "NoType" : "Reference"); // a dead reference reads NoType
 		default:
 			return Value::String("Unknown type: " + to_string(static_cast<int>(args[0].type)));
 		}

@@ -45,6 +45,9 @@ struct ByteCodeCompiler {
 	};
 	std::shared_ptr<std::map<string, EnumInfo>> knownEnums; // copy-on-write: a function's compiler keeps the table as it was when the function began (null: none)
 	bool inFunction = false; // compiling a function body: a class defined here is not a top-level name
+	// nested functions are local to the function that defines them (and to the functions nested in it): name -> the global key the
+	// definition is stored under ("inner@outer#3"), a name no program can type. Set for each function body, empty at the top level.
+	std::map<string, string> nestedAlias;
 	void noteEnum(ClassStmt *c);
 	bool switchKey(Expr *e, long long &out); // a case value the compiler knows as an int, for OP_SWITCH_TABLE
 	// names the program assigns to (`greet = shout`): calls to a function of such a name are never folded at compile time

@@ -191,11 +191,13 @@ static bool truthyOf(const Value &v, int line, int col, const std::shared_ptr<En
 }
 
 // NameError with a "did you mean" for the closest defined name
-static LangError undefinedName(const string &name, Env *env, int line, int col) {
+static LangError undefinedName(const string &key, Env *env, int line, int col) {
+	const string name = key.substr(0, key.find('@')); // a nested function's hidden key ("inner@outer#3") shows as the name written
 	std::vector<string> names;
 	for (Env *e = env; e; e = e->parent.get())
 		for (auto &kv : e->vars)
-			names.push_back(kv.first);
+			if (kv.first.find('@') == string::npos)
+				names.push_back(kv.first);
 	LangError err = NameError("Undefined variable '" + name + "'", line, col);
 	string guess = foreignErrorName(name);
 	if (guess.empty())
@@ -3563,8 +3565,12 @@ void VM::run(Chunk &chunk) {
 								throw undefinedName(targetName, globals.get(), line, col);
 							Var &targetVar = globals->lookup(targetName);
 							Var aliasVar;
-							aliasVar.alias =
-								targetVar.alias ? targetVar.alias : &targetVar.value;
+							if (targetVar.alias)
+								aliasVar.alias = targetVar.alias;
+							else if (targetVar.value.type == ValueType::REFERENCE && targetVar.value.get_ptr_safe())
+								aliasVar.value = targetVar.value; // the target is a reference itself: share it
+							else // a reference object that knows when `delete g` killed the name
+								aliasVar.value = Value::FromExisting(std::make_shared<VarRefObject>(globals, targetName), ValueType::REFERENCE);
 							globals->vars[newVarName] = aliasVar;
 						} else if (subOp == OpCode::OP_REF_INDEX) {
 							Value index = pop();
@@ -3618,8 +3624,16 @@ void VM::run(Chunk &chunk) {
 							if (!globals->exists(target))
 								throw undefinedName(target, globals.get(), line, col);
 							Var &targetVar = globals->lookup(target);
-							globals->vars[varName].alias =
-								targetVar.alias ? targetVar.alias : &targetVar.value;
+							Var &me = globals->vars[varName];
+							if (targetVar.alias)
+								me.alias = targetVar.alias;
+							else {
+								me.alias = nullptr;
+								if (targetVar.value.type == ValueType::REFERENCE && targetVar.value.get_ptr_safe())
+									me.value = targetVar.value;
+								else
+									me.value = Value::FromExisting(std::make_shared<VarRefObject>(globals, target), ValueType::REFERENCE);
+							}
 						}
 					}
 					DISPATCH();
@@ -4822,6 +4836,12 @@ void VM::run(Chunk &chunk) {
 						}
 						Value actualVal = *target;
 						*target = Value::NoType();
+						if (auto *pr = dynamic_cast<PropRefObject *>(refVal.ref.get())) // `delete o.f`: the references made before it must not revive the field
+							if (pr->inst) {
+								if (!pr->inst->fieldDel)
+									pr->inst->fieldDel.reset(new unordered_map<string, unsigned>());
+								++(*pr->inst->fieldDel)[pr->name];
+							}
 						if (auto *vr = dynamic_cast<VarRefObject *>(refVal.ref.get())) // a global: the references made before must not see a later value of the name
 							if (vr->env && vr->env->exists(vr->name))
 								vr->env->lookup(vr->name).delGen++;

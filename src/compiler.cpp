@@ -890,6 +890,11 @@ void ByteCodeCompiler::compileStmt(Stmt *s) {
 	case StmtType::FUNC: {
 		auto f = static_cast<FuncStmt *>(s);
 		emitFunction(f);
+		if (inFunction && scopeDepth > 0 && nestedAlias.count(f->name)) { // a nested function is local: stored under its hidden key, seen by name only inside the function that defines it
+			emitIdentifier(OpCode::OP_DEFINE_VAR, nestedAlias[f->name], f->line, f->col);
+			chunk->write((uint8_t)0, f->line, f->col);
+			break;
+		}
 		if (isCompileOnly) {
 			knownGlobals[f->name] = Value::NoType();
 		}
@@ -1651,6 +1656,51 @@ static bool holdsReference(const Value &v, int depth = 0) {
 	}
 }
 
+static void collectNestedFuncs(const vector<Stmt *> &stmts, vector<string> &out);
+static void collectNestedFuncs(Stmt *s, vector<string> &out) {
+	if (!s)
+		return;
+	switch (s->type) {
+	case StmtType::FUNC:
+		out.push_back(static_cast<FuncStmt *>(s)->name);
+		break;
+	case StmtType::IF: {
+		auto i = static_cast<IfStmt *>(s);
+		collectNestedFuncs(i->body, out);
+		collectNestedFuncs(i->elseBody, out);
+		for (auto &e : i->elifs)
+			collectNestedFuncs(e.second, out);
+		break;
+	}
+	case StmtType::WHILE: collectNestedFuncs(static_cast<WhileStmt *>(s)->body, out); break;
+	case StmtType::DO_WHILE: collectNestedFuncs(static_cast<DoWhileStmt *>(s)->body, out); break;
+	case StmtType::FOR: collectNestedFuncs(static_cast<ForStmt *>(s)->body, out); break;
+	case StmtType::FOR_EACH: collectNestedFuncs(static_cast<ForEachStmt *>(s)->body, out); break;
+	case StmtType::SWITCH: {
+		auto sw = static_cast<SwitchStmt *>(s);
+		collectNestedFuncs(sw->defaultBody, out);
+		for (auto &c : sw->cases)
+			collectNestedFuncs(c.body, out);
+		break;
+	}
+	case StmtType::TRY: {
+		auto t = static_cast<TryStmt *>(s);
+		collectNestedFuncs(t->tryBlock, out);
+		collectNestedFuncs(t->elseBlock, out);
+		collectNestedFuncs(t->finallyBlock, out);
+		for (auto &c : t->catches)
+			collectNestedFuncs(c.body, out);
+		break;
+	}
+	default:
+		break;
+	}
+}
+static void collectNestedFuncs(const vector<Stmt *> &stmts, vector<string> &out) {
+	for (Stmt *s : stmts)
+		collectNestedFuncs(s, out);
+}
+
 // a function or class defined somewhere in these statements (inside blocks, not inside a nested function)
 static bool definesNested(const vector<Stmt *> &stmts) {
 	for (Stmt *s : stmts) {
@@ -1733,6 +1783,7 @@ bool ByteCodeCompiler::tryEvaluateCompileTimeLoop(Stmt *s) {
 		tempComp.knownEnums = this->knownEnums;
 		tempComp.noFold = this->noFold;
 		tempComp.globalSpecs = this->globalSpecs;
+		tempComp.nestedAlias = this->nestedAlias;
 
 		// 1. Prepend stack allocation (OP_NONE x locals.size)
 		for (size_t i = 0; i < this->locals.size(); i++) {
@@ -1897,7 +1948,7 @@ bool ByteCodeCompiler::tryExtractConstant(Expr *e, Value &outVal) {
 			}
 			if (expr->type == ExprType::CALL) {
 				auto c = static_cast<CallExpr *>(expr);
-				if (knownGlobals.count(c->name) && knownGlobals[c->name].type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee) {
+				if (knownGlobals.count(c->name) && knownGlobals[c->name].type == ValueType::FUNCTION && resolveLocal(c->name) == -1 && !c->callee && !nestedAlias.count(c->name)) {
 					std::vector<Value> argVals;
 					for (auto arg : c->args) {
 						argVals.push_back(extract(arg));
@@ -2238,6 +2289,7 @@ void ByteCodeCompiler::compile(Expr *e) {
 			ByteCodeCompiler subCompiler(funcChunk);
 			subCompiler.isCompileOnly = this->isCompileOnly;
 			subCompiler.interp = this->interp;
+			subCompiler.nestedAlias = this->nestedAlias;
 			subCompiler.beginScope();
 			for (size_t pi = 0; pi < lam->params.size(); pi++) {
 				auto &param = lam->params[pi];
@@ -2872,7 +2924,13 @@ void ByteCodeCompiler::compileWithMode(Expr *expr, int line, int col) {
 		}
 	}
 
-void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name, int line, int col) {
+void ByteCodeCompiler::emitIdentifier(OpCode op, const string &name0, int line, int col) {
+		string name = name0;
+		if (!nestedAlias.empty() && (op == OpCode::OP_GET_VAR || op == OpCode::OP_SET_VAR || op == OpCode::OP_REF_VAR)) {
+			auto al = nestedAlias.find(name0);
+			if (al != nestedAlias.end())
+				name = al->second;
+		}
 		int index = chunk->addConstant(Value::String(name));
 		if (index > 255)
 			throw RangeError("Too many names and constants in one function (limit 256 per function or top level; each variable name and each distinct value uses one)", line, col);
@@ -2960,6 +3018,14 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		subCompiler.inFunction = true;
 		subCompiler.globalSpecs = this->globalSpecs;
 		subCompiler.sectionAccess = sectionAccess;
+		subCompiler.nestedAlias = nestedAlias; // the nested functions of the enclosing functions stay visible
+		{
+			static int nestedSeq = 0; // every definition site gets its own keys: two functions may each define a `helper`
+			vector<string> own;
+			collectNestedFuncs(f->body, own);
+			for (auto &n : own)
+				subCompiler.nestedAlias[n] = n + "@" + f->name + "#" + std::to_string(++nestedSeq);
+		}
 		std::set<string> paramNames;
 			for (const auto &param : f->params)
 				if (!paramNames.insert(param.name).second)
@@ -3030,6 +3096,6 @@ void ByteCodeCompiler::emitFunction(FuncStmt *f, bool isMethod, const vector<Stm
 		emitConstant(funcVal, f->line, f->col);
 		// a function that defines another one is never run at compile time: the definition would land in the throw-away VM
 		// (a nested function is visible to the rest of the program once the outer function has run)
-		if (!isMethod && !noFold.count(f->name) && !definesNested(f->body))
+		if (!isMethod && !noFold.count(f->name) && !definesNested(f->body) && !nestedAlias.count(f->name))
 			knownGlobals[f->name] = funcVal;
 	}

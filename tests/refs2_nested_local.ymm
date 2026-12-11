@@ -1,0 +1,12 @@
+define function outer(): {
+   define function inner(): { return "inner" }
+   return inner()
+}
+define function other(): {
+   return inner()
+}
+define function main(): {
+   println(outer())
+   try: { println(other()) } catch NameError as e do: { println("NameError") }
+   try: { println(inner()) } catch NameError as e do: { println("NameError") }
+}

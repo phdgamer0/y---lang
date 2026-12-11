@@ -1,0 +1,16 @@
+let g = 1
+let r = @g
+let h = 10
+let s = @h
+let s2 = @s
+define function main(): {
+   r = 2
+   println(g, r)
+   delete g
+   g = 5
+   println(r)
+   r = 99
+   println(g)
+   s2 = 11
+   println(h, s, s2)
+}

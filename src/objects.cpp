@@ -170,8 +170,9 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		auto *oldSet = static_cast<SetObject *>(v.ref.get());
 		std::unordered_set<Value, ValueHash, ValueEqual> copied;
 		std::vector<Value> snap(oldSet->elements.begin(), oldSet->elements.end());
-		for (const auto &el : snap)
-			copied.insert(deepCopy(el));
+		copied.rehash(oldSet->elements.bucket_count()); // same buckets, inserted last to first: the copy iterates like the original
+		for (size_t i = snap.size(); i-- > 0;)
+			copied.insert(deepCopy(snap[i]));
 		out = Value::Set(copied);
 		break;
 	}
@@ -184,8 +185,9 @@ static Value deepCopyImpl(const Value &src, std::unordered_map<const HeapObject 
 		memo[oldDict] = out; // a dict holding itself copies to a cycle
 		auto *fresh = static_cast<DictObject *>(out.ref.get());
 		std::vector<std::pair<Value, Value>> snap(oldDict->items.begin(), oldDict->items.end());
-		for (const auto &[key, val] : snap)
-			fresh->items[deepCopy(key)] = element(val);
+		fresh->items.rehash(oldDict->items.bucket_count()); // same buckets, inserted last to first: the copy iterates like the original
+		for (size_t i = snap.size(); i-- > 0;)
+			fresh->items[deepCopy(snap[i].first)] = element(snap[i].second);
 		break;
 	}
 	case ValueType::VECTOR: {

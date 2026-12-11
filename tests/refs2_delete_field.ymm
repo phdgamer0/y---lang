@@ -1,0 +1,23 @@
+define class Box: {
+   #public:
+      define function __construct__(v): { let self.f = v  let self.g = v + 1 }
+   #private:
+   #protected:
+}
+define function main(): {
+   let o = Box(1)
+   let rf = @o.f
+   let rg = @o.g
+   delete o.f
+   println(rf)
+   rf = 5
+   println(rf, typeof(o.f))
+   rg = 7
+   println(rg, o.g)
+   let o2 = Box(3)
+   let r2 = @o2.g
+   delete o2
+   println(r2)
+   r2 = 9
+   println(r2)
+}

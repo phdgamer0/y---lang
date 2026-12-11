@@ -314,6 +314,7 @@ void VM::deleteInstance(const Value &v) {
 	auto *inst = static_cast<InstanceObject *>(v.ref.get());
 	if (inst->needsDestruct && !inst->destructed)
 		runDestructor(v);
+	inst->deleted = true;
 	// the caller's copy is one reference; any more are other variables/elements/fields: find them and make them NoType
 	if (v.ref.use_count() > 1 && destructorDepth == 0) {
 		gcKillTarget = inst;
