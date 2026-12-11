@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Run only the checks a change can affect, chosen from the files changed since BASE.
+# usage: scripts/checks_for_change.sh [BASE (default: origin/feature-transpiler)] [--dry-run]
+#   --dry-run prints the chosen checks without running them.
+# Rule: the corpus (3.8k example programs and book examples, scripts/transpile_check.py) runs only when the VM, the
+# compiler, the shared runtime or the old transpiler changed: a strict-only change cannot change what those
+# non-strict programs print. Strict changes run the strict suites; a checker change also runs the strict examples check.
+set -u
+here="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$here" || exit 1
+base=origin/feature-transpiler dry=0
+for a in "$@"; do [ "$a" = --dry-run ] && dry=1 || base=$a; done
+ymm=build/release/ymm
+changed=$( { git diff --name-only "$base"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
+[ -n "$changed" ] || { echo "nothing changed since $base"; exit 0; }
+
+vm=0 old=0 checker=0 native=0 strict_tests=0
+while IFS= read -r f; do
+	case "$f" in
+	src/strict_rt.cpp | include/ylang/strict_rt.hpp | src/transpiler/strict_emit.cpp | include/ylang/strict_emit.hpp) native=1 ;;
+	src/strict_* | include/ylang/strict_*) checker=1 ;;
+	tests/strict/*) strict_tests=1 ;;
+	include/ylang/transpiler_runtime.hpp | src/transpiler/* | include/ylang/transpiler.hpp | tests/transpile/*) old=1 ;;
+	src/* | include/* | CMakeLists.txt) vm=1 ;; # the VM, compiler, parser, objects, stdlib: everything runs on them
+	tests/*.ymm | tests/*.expected | tests/run.sh) vm=1 ;;
+	docs/* | book/* | report.md | *.md | strict_examples/* | scripts/*) ;; # no program output can change
+	*) vm=1 ;; # unknown: be safe
+	esac
+done <<< "$changed"
+
+checks=()
+[ $vm = 1 ] && checks+=("bash tests/run.sh $ymm")
+[ $vm = 1 ] || [ $old = 1 ] && checks+=("bash tests/transpile/run.sh $ymm")
+[ $vm = 1 ] || [ $old = 1 ] || [ $checker = 1 ] || [ $native = 1 ] || [ $strict_tests = 1 ] && checks+=("bash tests/strict/run.sh $ymm" "bash tests/strict/native/run.sh $ymm")
+[ $vm = 1 ] || [ $checker = 1 ] && checks+=("nice python3 scripts/strict_examples_check.py -j 4 --all")
+[ $vm = 1 ] || [ $native = 1 ] && checks+=("nice python3 scripts/strict_native_all.py build/strict_native_all -j 4")
+[ $vm = 1 ] || [ $old = 1 ] && checks+=("nice python3 scripts/transpile_check.py --ymm $ymm -j 4 --json build/corpus.json \"example programs\" ../ylang-book-work/examples/ch*")
+
+echo "changed since $base: $(echo "$changed" | wc -l) files (vm=$vm old-transpiler=$old checker=$checker native=$native strict-tests=$strict_tests)"
+[ ${#checks[@]} = 0 ] && { echo "no program output can change: no checks needed"; exit 0; }
+fail=0
+for c in "${checks[@]}"; do
+	echo "== $c"
+	[ $dry = 1 ] && continue
+	eval "$c" 2>&1 | tail -4
+	[ "${PIPESTATUS[0]}" = 0 ] || { echo "FAILED: $c"; fail=1; }
+done
+exit $fail
