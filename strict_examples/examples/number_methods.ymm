@@ -1,0 +1,47 @@
+#mode=strict
+`
+  Methods on numbers.
+  Shows: the int and float methods (is_prime, gcd, clamp, divmod, digits,
+  to_hex ...). They are called on a VARIABLE or a float literal, not on a bare
+  integer literal, so each value below lives in a variable first.
+`
+
+~ Lambdas cannot see the local variables of main (there are no closures),
+~ so the list that times() fills lives at the top level.
+let squares : list[int] = []
+
+define function main() -> None: {
+   let n : int = 360
+   let m : int = 84
+   let p : int = 97
+
+   ~ Number theory.
+   println(n.gcd(m), n.lcm(m), n.divmod(m), p.is_prime(), n.is_prime(), n.is_even(), p.is_odd())
+   let f : int = 10
+   println(f.factorial(), n.digits(), n.digit_sum(), n.bit_length(), n.bit_count())
+
+   ~ The same number in other bases.
+   println(n.to_binary(), n.to_octal(), n.to_hex(), n.to_base(36), n.base(7))
+
+   ~ Clamping, signs and ranges.
+   let t : int = -15
+   println(t.abs(), t.sign(), t.clamp(-10, 10), t.is_between(-20, 0), n.percent_of(50))
+
+   ~ Maths helpers.
+   let sq : int = 144
+   let frac : float = 0.25
+   println(sq.sqrt(), sq.pow(2), frac.lerp(10, 20))
+
+   ~ Angle conversion on a float variable.
+   let half_turn : float = 3.141592653589793
+   println(half_turn.degrees(), 180.0.radians() === half_turn)
+
+   ~ times(f) calls f(0), f(1) ... f(n-1).
+   let loops : int = 5
+   loops.times(define lambda function(i: int) -> None: { squares.append(i * i) })
+   println(squares)
+
+   ~ Rounding family on a float.
+   let x : float = -7.5
+   println(x.floor(), x.ceil(), x.trunc(), x.round(), x.abs(), x.is_integer(), x.to_string(2))
+}

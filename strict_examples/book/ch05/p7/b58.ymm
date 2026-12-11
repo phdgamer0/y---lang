@@ -1,0 +1,7 @@
+#mode=strict
+define function main() -> None: {
+   let o : list[list[int]] = [[1],[2]]
+   let a, b = o
+   a.append(9)
+   println(o)
+}

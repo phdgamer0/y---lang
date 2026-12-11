@@ -1967,6 +1967,107 @@ class GY:
         return "\n".join(l for l in out if l != "") + "\n"
 
 
+class GZ:
+    """stage S16: `let r = @x` aliases of locals, `@l[i]` element references, `return @local`, swap(@a, @b), list(range(..)), main(args: list[..]), and a
+    `throw Warning` met at run time by the try blocks of the callers"""
+    def __init__(self, rng):
+        self.r = rng
+
+    def alias(self, out):
+        r = self.r
+        vals = [r.choice([r.randint(-9, 9), 2**62, -2**62, 7]) for _ in range(3)]
+        out.append("define function main() -> None: {")
+        out.append(f"   let x: int = {vals[0]}")
+        out.append("   let r: int = @x")
+        for _ in range(r.randint(2, 5)):
+            out.append("   " + r.choice(["r += 3", "r = r * 2", "r++", "r = 0 - r", "r -= 1", "x += 2", "x = x + r"]))
+        out.append("   println(x, r)")
+        if r.random() < 0.5:
+            out.append("   let q := @r")
+            out.append("   q = q + 1")
+            out.append("   println(x, r, q)")
+        out.append(f"   let l: list[int] = [{vals[1]}, {vals[2]}, 5]")
+        out.append(f"   let e: int = @l[{r.choice([0, 1, 2, -1])}]")
+        out.append("   " + r.choice(["e = e * 3", "e += 1", "e = 0 - e", "e++"]))
+        out.append("   println(l, e, length(l))")
+        if r.random() < 0.5:
+            out.append("   let s: str = \"ab\"")
+            out.append("   let rs: str = @s")
+            out.append("   " + r.choice(["rs += \"c\"", "rs.upper()", "rs = rs + rs"]))
+            out.append("   println(s, rs)")
+        out.append("   let fl: list[float] = [1.5, 2.5]")
+        out.append("   let fe: float = @fl[1]")
+        out.append("   fe = fe * 2.0")
+        out.append("   println(fl)")
+        out.append(f"   try: {{ let z := @l[{r.choice([3, 9, -7])}]  println(z) }} catch IndexError as er do: {{ println(er.message) }}")
+        out.append("}")
+
+    def retref(self, out):
+        r = self.r
+        out.append("define function mk(n: int) -> int: {")
+        out.append("   let t: int = n * 2")
+        out.append("   if n > %d: { return @t }" % r.randint(0, 4))
+        out.append("   return t")
+        out.append("}")
+        out.append("define function pass(v: int) -> int: { return @v }")
+        out.append("define function main() -> None: {")
+        for _ in range(3):
+            out.append(f"   try: {{ println(mk({r.randint(0, 8)})) }} catch OwnershipError as e do: {{ println(\"own\", e.message) }}")
+        out.append("   try: { println(pass(2)) } catch RuntimeError as e do: { println(\"rt\", e.message) }")
+        out.append("}")
+
+    def swaps(self, out):
+        r = self.r
+        out.append("define function main() -> None: {")
+        out.append(f"   let a: int = {r.randint(-9, 9)}")
+        out.append(f"   let b: int = {r.randint(-9, 9)}")
+        out.append("   swap(@a, @b)")
+        out.append("   println(a, b)")
+        out.append(f"   let l: list[int] = [{', '.join(str(r.randint(0, 9)) for _ in range(4))}]")
+        out.append(f"   try: {{ swap(@l[{r.randint(-1, 3)}], @l[{r.randint(0, 5)}]) }} catch IndexError as e do: {{ println(e.message) }}")
+        out.append("   println(l)")
+        out.append("   let s: str = \"p\"")
+        out.append("   let t: str = \"qq\"")
+        out.append("   swap(@s, @t)")
+        out.append("   println(s, t)")
+        out.append("}")
+
+    def ranges(self, out):
+        r = self.r
+        out.append("define function main(args: list[str]) -> None: {")
+        out.append("   println(length(args))")
+        for _ in range(3):
+            a = [r.randint(-3, 6) for _ in range(r.randint(1, 3))]
+            out.append(f"   try: {{ println(list(range({', '.join(map(str, a))}))) }} catch ValueError as e do: {{ println(e.message) }}")
+        out.append("}")
+
+    def warns(self, out):
+        r = self.r
+        out.append("define function w(n: int) -> int: {")
+        out.append(f"   throw {r.choice(['Warning', 'DeprecationWarning'])}, \"w\" + string(n)")
+        out.append("   return n + 1")
+        out.append("}")
+        out.append("define function mid(n: int) -> int: {")
+        out.append("   let k: int = w(n)")
+        out.append("   println(\"mid\", k)")
+        out.append("   return k")
+        out.append("}")
+        out.append("define function main() -> None: {")
+        for i in range(r.randint(2, 4)):
+            c = r.choice(["Warning", "Error", "ValueError", "DeprecationWarning", "RuntimeError"])
+            if r.random() < 0.5:
+                out.append(f"   try: {{ println(mid({i})) }} catch {c} as e{i} do: {{ println(\"c\", e{i}.message) }}")
+            else:
+                out.append(f"   println(mid({i}))")
+        out.append("}")
+
+    def program(self):
+        out = ["#mode=strict"]
+        kind = self.r.choice(["alias", "alias", "retref", "swaps", "ranges", "warns", "warns"])
+        getattr(self, kind)(out)
+        return "\n".join(l for l in out if l != "") + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -1983,6 +2084,7 @@ def main():
     ap.add_argument("--s12", action="store_true", help="generate stage S12 programs: set methods")
     ap.add_argument("--s13", action="store_true", help="generate stage S13 programs: static fields, try / finally with jumps, for over several collections, ++ as a value, is in a tuple")
     ap.add_argument("--s15", action="store_true", help="generate stage S15 programs: reference loops, throw of Warnings, @ arguments, $ of aliased lists, shadowing initialisers, evaluation order, error texts")
+    ap.add_argument("--s16", action="store_true", help="generate stage S16 programs: reference aliases and element references, return @local, swap, list(range), main(args), Warnings met at run time")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -1993,8 +2095,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:

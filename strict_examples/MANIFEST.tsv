@@ -953,7 +953,7 @@ book/ch04/typeof_all.ymm	failed	no	checker: error[S0001 untyped-declaration]: va
 book/ch05/a01.ymm	strict	yes	
 book/ch05/a02.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
 book/ch05/ex/alias_objects_in_list.ymm	strict	yes	
-book/ch05/ex/builtin_swap.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 5:4
+book/ch05/ex/builtin_swap.ymm	strict	no	swap of this argument at 13:4
 book/ch05/ex/clone_noreturn.ymm	strict	no	magic method __clone__ at 5:7
 book/ch05/ex/const_copy_free.ymm	strict	no	reference to or of a const variable at 8:4
 book/ch05/ex/const_copy_inner.ymm	strict	no	a const list / dict of lists, strings or objects copied (the VM marks its inner values const) at 4:30
@@ -1239,12 +1239,12 @@ book/ch05/p4/g01.ymm	dynamic-by-purpose	no	the program calls with the wrong argu
 book/ch05/p4/g02.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'swap': got 3 (the original ends with E0021 TooManyArgumentsError)
 book/ch05/p4/g03.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'swap' takes (list[int], str)
 book/ch05/p4/g04.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'swap' takes (int, str)
-book/ch05/p4/g05.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:52
-book/ch05/p4/g06.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:64
-book/ch05/p4/g07.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:75
-book/ch05/p4/g08.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:52
-book/ch05/p4/g09.ymm	strict	no	built-in function swap at 2:69
-book/ch05/p4/g10.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:70
+book/ch05/p4/g05.ymm	strict	yes	
+book/ch05/p4/g06.ymm	strict	yes	
+book/ch05/p4/g07.ymm	strict	no	swap of this variable at 2:75
+book/ch05/p4/g08.ymm	strict	no	swap of this argument at 2:52
+book/ch05/p4/g09.ymm	strict	no	swap of this argument at 2:69
+book/ch05/p4/g10.ymm	strict	yes	
 book/ch05/p4/g11.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete v' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch05/p4/g12.ymm	strict	no	reference into this list at 2:69
 book/ch05/p4/g13.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found str (the original ends with E0017 TypeError)
@@ -1307,8 +1307,8 @@ book/ch05/p5/a42.ymm	dynamic-by-purpose	no	deliberate error test: the original f
 book/ch05/p5/a43.ymm	strict	no	reference to this variable at 2:62
 book/ch05/p5/a44.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to the element: found int, expected list[int]
 book/ch05/p5/a45.ymm	strict	no	reference expression at 2:76
-book/ch05/p5/a46.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:69
-book/ch05/p5/a47.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 2:62
+book/ch05/p5/a46.ymm	strict	yes	
+book/ch05/p5/a47.ymm	strict	yes	
 book/ch05/p5/a48.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression)
 book/ch05/p5/a49.ymm	strict	yes	
 book/ch05/p5/a50.ymm	strict	no	reference to this variable at 2:59
@@ -1631,7 +1631,7 @@ book/ch05/p7/b54.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assig
 book/ch05/p7/b55.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'r': found float, expected int (the original ends with E0017 TypeError)
 book/ch05/p7/b56.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].append() takes (str) on a list[int]
 book/ch05/p7/b57.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected variable name)
-book/ch05/p7/b58.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch05/p7/b58.ymm	strict	no	unpacking of this value at 4:4
 book/ch05/p7/b59.ymm	strict	yes	
 book/ch05/p7/b60.ymm	strict	no	reference variable that is assigned a reference again at 4:4
 book/ch05/p7/b61.ymm	strict	no	reference variable that is assigned a reference again at 5:4
@@ -1707,7 +1707,7 @@ book/ch05/w03.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch05/w04.ymm	strict	yes	
 book/ch05/w05.ymm	strict	no	function returning a reference at 2:1
 book/ch05/w06.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
-book/ch05/x01.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 5:4
+book/ch05/x01.ymm	strict	no	swap of this argument at 16:4
 book/ch05/x02.ymm	strict	no	reference to or of a const variable at 6:4
 book/ch05/x03.ymm	strict	no	reference to or of a const variable at 4:4
 book/ch05/x04.ymm	strict	no	a const variable passed with @ (the VM raises ConstError) at 5:4
@@ -1741,8 +1741,8 @@ book/ch06/b07_delete.ymm	strict	no	delete of this target at 4:4
 book/ch06/b07b_delete_ref.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:4
 book/ch06/b08_concat.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[int] and list[int | list[int]]
 book/ch06/b09_search.ymm	strict	yes	
-book/ch06/b10_sort.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[int].sort(): got 2 on a list[int]
-book/ch06/b11_sort_lambda.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[str].sort(): got 3 on a list[str]
+book/ch06/b10_sort.ymm	strict	yes	
+book/ch06/b11_sort_lambda.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 5:9
 book/ch06/b12_reverse.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[int].reverse(): got 2 on a list[int]
 book/ch06/b13_aggregate.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (float and int)
 book/ch06/b14_builtin_sum.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
@@ -1762,7 +1762,7 @@ book/ch06/b25_access.ymm	failed	no	checker: error[S0019 bad-call]: wrong number 
 book/ch06/b26_fold.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].reduce() takes (function[(int, int) -> int], int) on a list[int]
 book/ch06/b27_builtin_queries.ymm	strict	no	built-in function repr at 6:72
 book/ch06/b28_edit.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and None)
-book/ch06/c01_tuple_basics.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch06/c01_tuple_basics.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: a slice of tuple[int, int, int, int] has no static length (the original catches an error and prints it)
 book/ch06/c02_tuple_const.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a tuple[int, list[int]] has no method 'append' (the original catches an error and prints it)
 book/ch06/c02b_tuple_plus.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int] (the original catches an error and prints it)
 book/ch06/c02c_tuple_copy.ymm	strict	no	variable type tuple[int, list[int]] at 3:4
@@ -1788,7 +1788,7 @@ book/ch06/d09_mistake_list_arg.ymm	dynamic-by-purpose	no	the program calls with 
 book/ch06/e01_dict_basics.ymm	strict	yes	
 book/ch06/e02_dict_order.ymm	strict	yes	
 book/ch06/e03_dict_sorted.ymm	strict	yes	
-book/ch06/e04_dict_methods.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[str].sort(): got 2 on a list[str]
+book/ch06/e04_dict_methods.ymm	strict	no	dict method get_default at 4:13
 book/ch06/e05_dict_pop.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for dict[str, int].pop(): got 0 on a dict[str, int]
 book/ch06/e06_dict_delete.ymm	strict	yes	
 book/ch06/e07_word_count.ymm	strict	yes	
@@ -1813,7 +1813,7 @@ book/ch06/g02_range_empty.ymm	strict	no	expression kind at 3:32
 book/ch06/g03_range_precedence.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
 book/ch06/g03b_range_in.ymm	strict	no	expression kind at 3:21
 book/ch06/g04_range_read.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found str (the original catches an error and prints it)
-book/ch06/g05_range_methods.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'reverse'
+book/ch06/g05_range_methods.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 book/ch06/g06_range_min_max.ymm	strict	no	variable type range at 3:4
 book/ch06/g07_range_functional.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'map'
 book/ch06/g08_range_loop.ymm	strict	yes	
@@ -1828,7 +1828,7 @@ book/ch06/h07_case.ymm	strict	yes
 book/ch06/h08_padding.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.center(): got 3 on a str
 book/ch06/h09_strip.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.strip(): got 2 on a str
 book/ch06/h10_split.ymm	strict	yes	
-book/ch06/h11_chars.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.chars(): got 1 on a str
+book/ch06/h11_chars.ymm	strict	no	list method unique on a list of lists or strings (the VM keeps the element objects) at 6:21
 book/ch06/h12_search.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for str.count(): got 2 on a str (the original catches an error and prints it)
 book/ch06/h13_tests.ymm	strict	yes	
 book/ch06/h14_sort_reverse.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for str.sort(): got 2 on a str
@@ -1873,7 +1873,7 @@ book/ch06/m03_change_elements.ymm	strict	yes
 book/ch06/m04_modify_during.ymm	strict	yes	
 book/ch06/m05_safe_removal.ymm	strict	yes	
 book/ch06/m06_nested.ymm	strict	yes	
-book/ch06/m07_sorted_by_value.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[tuple[int, str]].sort(): got 3 on a list[tuple[int, str]]
+book/ch06/m07_sorted_by_value.ymm	strict	yes	
 book/ch06/n01_bfs.ymm	strict	no	parameter type set[tuple[int, int]] at 12:1
 book/ch06/n02_grades.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch06/n03_matrix.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found float, expected int
@@ -1896,7 +1896,7 @@ book/ch06/p23.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() crea
 book/ch06/p3.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].extend() takes (int) on a list[int]
 book/ch06/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
 book/ch06/p5.ymm	strict	no	variable type range at 4:4
-book/ch06/p6.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'reverse'
+book/ch06/p6.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 book/ch06/p7.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
 book/ch06/p8.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this set have different types (int and float)
 book/ch06/p9.ymm	strict	no	operator on a dict at 4:19
@@ -2006,7 +2006,7 @@ book/ch07/foreach_ref_string.ymm	strict	no	for with a reference variable at 4:5
 book/ch07/foreach_scope.ymm	strict	yes	
 book/ch07/foreach_seven.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A for loop takes at most 7 loop variables)
 book/ch07/foreach_unpack_list.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: cannot unpack the elements of type int into 2 variables (the original ends with E0017 TypeError)
-book/ch07/foreach_unpack_pairs.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch07/foreach_unpack_pairs.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (tuple[int, int] and list[int])
 book/ch07/foreach_zip.ymm	strict	yes	
 book/ch07/forvd_own.ymm	strict	no	for with a reference variable at 4:5
 book/ch07/g01.ymm	strict	yes	
@@ -2547,7 +2547,7 @@ book/ch09/ex54.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a valu
 book/ch09/ex55.ymm	strict	no	static field PI at 32:7
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	
-book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to field 'v': found str, expected int
+book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'v': found int, expected list[int]
 book/ch09/ex64.ymm	strict	no	value returned from a None function at 6:10
 book/ch09/ex66.ymm	strict	yes	
 book/ch09/ex67.ymm	strict	yes	
@@ -2741,7 +2741,7 @@ book/ch11/e09.ymm	strict	yes
 book/ch11/e10.ymm	strict	yes	
 book/ch11/e11.ymm	strict	yes	
 book/ch11/e12.ymm	dynamic-by-purpose	no	the program uses a bad conversion: cannot throw a value of type int: only errors can be thrown (the original catches an error and prints it)
-book/ch11/e13.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
+book/ch11/e13.ymm	strict	yes	
 book/ch11/e14.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'str' is not defined (the original ends with E0013 NameError)
 book/ch11/l1.ymm	failed	no	checker: error[S0018 unknown-name]: 'Zero' is not an error class
 book/ch11/m1.ymm	strict	yes	
@@ -2882,10 +2882,10 @@ book/ch11p3/no_catch_match.ymm	strict	yes
 book/ch11p3/no_tags.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Class definition must contain #public, #private, and #protected blocks.)
 book/ch11p3/rethrow_report.ymm	strict	yes	
 book/ch11p3/trace.ymm	strict	yes	
-book/ch11p3/warn_basic.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
-book/ch11p3/warn_deep.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
+book/ch11p3/warn_basic.ymm	strict	yes	
+book/ch11p3/warn_deep.ymm	strict	yes	
 book/ch11p3/warn_family.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 8:4
-book/ch11p3/warn_nomatch.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 4:7
+book/ch11p3/warn_nomatch.ymm	strict	yes	
 book/ch11x/ancestry.ymm	strict	yes	
 book/ch11x/assert_basic.ymm	failed	no	output differs: the program prints line numbers and the pragma line moves it down one line (-Assertion failed on line 10 +Assertion failed on line 11)
 book/ch11x/assert_crash.ymm	strict	yes	
@@ -2968,11 +2968,11 @@ book/ch11x/too_many.ymm	dynamic-by-purpose	no	the program calls with the wrong a
 book/ch11x/trace.ymm	strict	yes	
 book/ch11x/unthrown.ymm	failed	no	output differs from the original (rc 0 against 0): -6 7 +7 7 
 book/ch11x/validate.ymm	strict	yes	
-book/ch11x/warn_basic.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
+book/ch11x/warn_basic.ymm	strict	yes	
 book/ch11x/warn_catch.ymm	strict	yes	
-book/ch11x/warn_deep.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
+book/ch11x/warn_deep.ymm	strict	yes	
 book/ch11x/warn_family.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 8:4
-book/ch11x/warn_nomatch.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 4:7
+book/ch11x/warn_nomatch.ymm	strict	yes	
 book/ch11x/what_throws.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'two': 'two' is missing the argument 'b' (the original catches an error and prints it) [after a missing annotation the checker also reports it]
 book/ch11x/wrap_error.ymm	strict	no	parameter type KeyError at 4:7
 book/ch12/a01.ymm	strict	yes	
@@ -3119,7 +3119,7 @@ book/ch12/q08.ymm	strict	no	expression kind at 3:21
 book/ch12/q09.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ')' to close grouping)
 book/ch12/r01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after 'else')
 book/ch12/r02.ymm	strict	yes	
-book/ch12/r03.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 10:4
+book/ch12/r03.ymm	strict	yes	
 book/ch12/r04.ymm	strict	yes	
 book/ch12/r05.ymm	strict	yes	
 book/ch12/r06.ymm	strict	yes	
@@ -3173,8 +3173,8 @@ book/ch12/v04.ymm	dynamic-by-purpose	no	the program uses a name that is not defi
 book/ch12/v05.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
 book/ch12/v06.ymm	strict	yes	
 book/ch12/v07.ymm	strict	yes	
-book/ch12/w01.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 4:4
-book/ch12/w02.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 3:4
+book/ch12/w01.ymm	strict	yes	
+book/ch12/w02.ymm	strict	yes	
 book/ch12/w03.ymm	strict	yes	
 book/ch12/x01.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('in' cannot be used on its own; write 'is in' to test membership (and 'is not in)
 book/ch12/x02.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after the if condition)
@@ -3211,7 +3211,7 @@ book/ch12/z03.ymm	dynamic-by-purpose	no	the program uses a member that does not 
 book/ch12/z04.ymm	failed	no	checker: error[S0030 interop-import]: "badmod.ymm" is not a strict file: importing from it into a strict file comes in a later stage
 book/ch12/z05.ymm	failed	no	checker: error[S0030 interop-import]: "errmod.ymm" is not a strict file: importing from it into a strict file comes in a later stage
 book/ch12/z06.ymm	failed	no	checker: error[S0030 interop-import]: "errmod.ymm" is not a strict file: importing from it into a strict file comes in a later stage
-book/ch12/z07.ymm	strict	no	throw of a Warning that no catch of its own try block takes (the VM shows it and goes on) at 8:4
+book/ch12/z07.ymm	strict	yes	
 book/ch12/z08.ymm	library	no	the library 'Mth' has no strict signatures yet
 book/ch12/z09.ymm	library	no	'Math.Sqrtt' has no strict signature yet
 book/ch12/z10.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'zz' is not defined (the original ends with E0013 NameError)
@@ -3242,7 +3242,7 @@ book/ch13/blind_sibling_dict.ymm	failed	no	checker: error[S0018 unknown-name]: '
 book/ch13/blind_var.ymm	strict	yes	
 book/ch13/builtins_errors.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of 'sorted' takes (int)
 book/ch13/builtins_new.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/builtins_pass4.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch13/builtins_pass4.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'max' takes (int, str) (the original catches an error and prints it)
 book/ch13/c1.ymm	library	no	'Random.Shuffle' has no strict signature yet
 book/ch13/c2.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/c3.ymm	strict	no	expression kind at 6:39
@@ -3404,7 +3404,7 @@ book/ch13/p1.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of argum
 book/ch13/p2.ymm	strict	yes	
 book/ch13/p3.ymm	strict	yes	
 book/ch13/p4.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'tuple' has no strict signature yet
-book/ch13/p5.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 5:4
+book/ch13/p5.ymm	strict	yes	
 book/ch13/p6.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'length' takes (int) (the original ends with E0017 TypeError)
 book/ch13/p7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/p8.ymm	strict	yes	
@@ -3472,8 +3472,8 @@ book/ch13/sub/user.ymm	strict	yes
 book/ch13/sub/util.ymm	strict	yes	
 book/ch13/sum_max_min.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/sum_strings.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and float)
-book/ch13/swap_noref.ymm	strict	no	built-in function swap at 5:4
-book/ch13/swap_refs.ymm	strict	no	an @ argument to a parameter that is not a reference parameter at 5:4
+book/ch13/swap_noref.ymm	strict	no	swap of this argument at 5:4
+book/ch13/swap_refs.ymm	strict	yes	
 book/ch13/system_args.ymm	library	no	the library 'System' has no strict signatures yet
 book/ch13/system_args_star.ymm	strict	no	main with parameters at 2:1
 book/ch13/system_basics.ymm	library	no	the library 'System' has no strict signatures yet
@@ -3671,7 +3671,7 @@ book/ch15/intro/hello.ymm	strict	yes
 book/ch15/misc.ymm	strict	no	spread argument at 8:13
 book/ch15/noarg.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: cannot call 'add': 'add' is missing the argument 'b' (the original ends with E0020 MissingArgumentError) [after a missing annotation the checker also report
 book/ch15/p4/a.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Duplicate parameter name 'a')
-book/ch15/p4/b.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch15/p4/b.ymm	failed	no	checker: error[S0031 unsupported-in-strict]: the built-in function 'abs' cannot be used as a value in a strict file: call it
 book/ch15/p4/cal255.ymm	strict	yes	
 book/ch15/p4/cal256.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0033 RangeError too (Too many elements or arguments in one expression (limit 255))
 book/ch15/p4/d/d01.ymm	strict	no	variable type dict[str, int | list[int]] at 3:5
@@ -3690,7 +3690,7 @@ book/ch15/p4/d/d13.ymm	dynamic-by-purpose	no	deliberate error test: the original
 book/ch15/p4/d/d14.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'assert_true' is not defined (the original ends with E0013 NameError)
 book/ch15/p4/d/d15.ymm	strict	yes	
 book/ch15/p4/d/e02.ymm	strict	yes	
-book/ch15/p4/d/e04.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch15/p4/d/e04.ymm	failed	no	checker: error[S0033 not-callable]: 'q' is a int, not a function
 book/ch15/p4/d/e05.ymm	strict	no	default value that is not a constant at 4:13
 book/ch15/p4/d/e08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected ':' after class name)
 book/ch15/p4/d/e13.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Unreachable case: the case before it ends with 'do', which closes the switch. Wr)
@@ -3721,7 +3721,7 @@ book/ch15/p5/dd.ymm	dynamic-by-purpose	no	the program uses a member that does no
 book/ch15/p5/esc.ymm	strict	no	built-in function repr at 4:22
 book/ch15/p5/inv.ymm	strict	yes	
 book/ch15/p5/rich.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | list[int] cannot be indexed
-book/ch15/p5/rich2.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch15/p5/rich2.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'n' would have the type None: write the type, for example `let n: int | None = None`
 book/ch15/p6/base_cls.ymm	strict	yes	
 book/ch15/p6/base_coll.ymm	strict	no	parameter type None at 2:1
 book/ch15/p6/base_defaults.ymm	strict	yes	
@@ -3747,7 +3747,7 @@ book/ch15/p7/d/c14.ymm	dynamic-by-purpose	no	an empty collection literal with no
 book/ch15/p7/d/c15.ymm	strict	yes	
 book/ch15/p7/d/c16.ymm	strict	no	reference into a list that the function changes, passes on or reassigns at 4:5
 book/ch15/p7/d/c17.ymm	strict	yes	
-book/ch15/p7/d/c18.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch15/p7/d/c18.ymm	failed	no	checker: error[S0023 cannot-infer-type]: 'x' would have the type None: write the type, for example `let x: int | None = None`
 book/ch15/p7/d/c19.ymm	strict	no	reference argument that is not a variable at 9:5
 book/ch15/p7/d/c20.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected expression after 'skip')
 book/ch15/p7/d/c21.ymm	strict	yes	
@@ -3777,7 +3777,7 @@ book/ch15/p7/d/c44.ymm	strict	yes
 book/ch15/p7/d/c45.ymm	strict	yes	
 book/ch15/p7/d/c46.ymm	strict	yes	
 book/ch15/p7/d/c47.ymm	failed	no	checker: error[S0032 bad-subscript]: a int | dict[str, int] cannot be indexed
-book/ch15/p7/d/c48.ymm	failed	no	checker: error[E0008 SyntaxError]: Typed, const or locked names cannot be unpacked from one value
+book/ch15/p7/d/c48.ymm	strict	no	element assignment on this type at 4:17
 book/ch15/p7/d/c49.ymm	strict	no	built-in function input at 3:14
 book/ch15/p7/d/c50.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'ZeroDivisionError' is not an error class (the original ends with E0050 DivisionByZeroError)
 book/ch15/refs.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete c' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
@@ -3842,13 +3842,13 @@ example programs/minesweeper.ymm	library	no	the library 'Raylib' has no strict s
 example programs/modules/geometry.ymm	strict	yes	
 example programs/modules_multifile.ymm	dynamic-by-purpose	no	the program writes a const: cannot assign to 'UNIT': it is const (ConstError at run time) (the original catches an error and prints it)
 example programs/n_queens.ymm	strict	yes	
-example programs/number_methods.ymm	failed	no	checker: error[S0020 no-such-member]: a int has no method 'base'
+example programs/number_methods.ymm	strict	yes	
 example programs/numbers_and_bigint.ymm	strict	yes	
 example programs/openYNN.ymm	library	no	the library 'OpenNN' has no strict signatures yet
 example programs/pichart.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/prime_sieve.ymm	strict	yes	
 example programs/random_module.ymm	library	no	'Shuffle' of the library 'Random' has no strict signature yet
-example programs/ranges_and_vectors.ymm	failed	no	checker: error[S0020 no-such-member]: a range has no method 'reverse'
+example programs/ranges_and_vectors.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for range.reverse(): got 1 on a range
 example programs/ray_caster.ymm	library	no	the library 'Raylib' has no strict signatures yet
 example programs/references_and_copies.ymm	strict	no	reference argument that is not a variable at 53:4
 example programs/reflection_properties.ymm	failed	no	checker: error[S0027 no-signature]: the reflection value '__variable_pairs__' has no static type (its length or its value types depend on run-time values)
@@ -3865,7 +3865,7 @@ example programs/string_methods_query.ymm	strict	yes
 example programs/switch_and_skip.ymm	strict	yes	
 example programs/text_table_formatter.ymm	failed	no	checker: error[S0022 operator-type]: '+' does not work on list[list[str]] and list[list[int | float | str]]
 example programs/time_module.ymm	library	no	'Time.Format' has no strict signature yet
-example programs/tuples_and_sets.ymm	failed	no	checker: error[S0027 no-signature]: the method 'sorted' of tuple[int, int, int, int, int] has no strict signature yet
+example programs/tuples_and_sets.ymm	failed	no	checker: error[S0027 no-signature]: the method 'reversed' of tuple[int, int, int, int, int] has no strict signature yet
 example programs/variables_locks_const.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'x': found str, expected int (the original catches an error and prints it)
 example programs/word_frequency.ymm	strict	yes	
 example programs/wordle.ymm	library	no	the library 'FileStream' has no strict signatures yet

@@ -1,0 +1,8 @@
+#mode=strict
+define function main() -> None: {
+   let votes : dict[str, int] = {"ann": 3, "bob": 5, "cy": 4}
+   let flipped : list[tuple[int, str]] = []
+   for k, v in votes do: { flipped.append((v, k)) }
+   flipped.sort(true, true, define lambda function(a: tuple[int, str], b: tuple[int, str]) -> bool: { return a[0] < b[0] })
+   for t in flipped do: { println(t[1], t[0]) }
+}
