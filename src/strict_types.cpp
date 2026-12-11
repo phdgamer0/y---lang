@@ -67,6 +67,8 @@ static TypeP plain(ValueType t) {
 	default: return nullptr;
 	}
 }
+bool gFloatBeforeInt = false;
+bool strictFloatBeforeInt() { return gFloatBeforeInt; }
 TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, int line, int col, const std::string &what) {
 	if (!s) {
 		if (!havePlain)
@@ -84,6 +86,16 @@ TypeP StrictTc::resolveSpec(const TypeSpec *s, ValueType base, bool havePlain, i
 		std::vector<TypeP> alts;
 		for (auto &a : s->alts)
 			alts.push_back(resolveSpec(a.get(), ValueType::NOTYPE, false, line, col, what));
+		{ // S17: the VM stores an int as a float in a union that WRITES `float` before `int` (`float | int`, `str | float | int`); the interned union forgets the order
+			int fi = -1, ii = -1, n = 0;
+			for (TypeP a : alts)
+				for (TypeP m : a->k == TK::Union ? a->args : std::vector<TypeP>{a}) {
+					if (m->k == TK::Float && fi < 0) fi = n;
+					if (m->k == TK::Int && ii < 0) ii = n;
+					n++;
+				}
+			if (fi >= 0 && ii >= 0 && fi < ii) gFloatBeforeInt = true;
+		}
 		return tUnion(alts);
 	}
 	switch (s->base) {

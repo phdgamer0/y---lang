@@ -1,0 +1,22 @@
+#mode=strict
+~ a `list[int | str | None]` scanned and compared in a hot loop
+define function main() -> None: {
+   let xs: list[int | str | None] = []
+   for i in 0..1000 do: {
+      if i % 5 === 0: { xs.append(None) }
+      else: {
+         if i % 2 === 0: { xs.append(i) } else: { xs.append("v" + string(i % 10)) }
+      }
+   }
+   let nones := 0
+   let fours := 0
+   let strs := 0
+   for pass in 0..3000 do: {
+      for j in 0..length(xs) do: {
+         if xs[j] === None: { nones += 1 }
+         if xs[j] === 4: { fours += 1 }
+         if xs[j] === "v3": { strs += 1 }
+      }
+   }
+   println(nones, fours, strs)
+}

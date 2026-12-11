@@ -19,6 +19,7 @@
 #include <tuple>
 #include <type_traits>
 #include <typeinfo>
+#include <variant>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -459,6 +460,7 @@ public:
 	static V native(std::function<V(const std::vector<V> &)> f); // a callable the VM's methods (map, sort_by...) can call
 	static bool is_float(const V &v);
 	static bool is_none(const V &v);
+	static int tag(const V &v); // 0 None, 1 int, 2 BigInt, 3 float, 4 bool, 5 string, -1 anything else
 	static V tup(const std::vector<V> &e); // a tuple value
 	static size_t tlen(const V &t);
 	static V tat(const V &t, size_t i);
@@ -517,19 +519,44 @@ inline long long num_ll(const Num &a) { if (__builtin_expect(a.isF || a.i.b, 0))
 template <class T> inline V vof(const T &x) { return V::of(x); }
 template <class... T> inline V vof(const std::tuple<T...> &t) { std::vector<V> e; std::apply([&](const auto &...x) { (e.push_back(vof(x)), ...); }, t); return V::tup(e); }
 inline V vof(const Num &n) { return n.isF ? V::f(n.f) : V::I_(clone(n.i)); }
-// a value of a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`): the VM's own value, every operation is the VM's
-struct Un {
-	V v;
-	Un() {}
-	explicit Un(V x) : v(std::move(x)) {}
-};
-bool ucmp(int tok, const Un &a, const Un &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
-bool ustrict(const Un &a, const Un &b);							 // `===`
-inline V vof(const Un &u) { return u.v; }
-inline bool utruthy(const Un &u) { return as_b(u.v); }
-inline std::string fmt_un(const Un &u) { return V::str(u.v); }
-inline bool operator==(const Un &a, const Un &b) { return ustrict(a, b); }
-inline void read_back(const V &v, Un &dst) { dst.v = v; }
+// a union of scalars that has no cheaper kind (`int | str`, `int | bool`, `int | float | str`, `int | str | None`): one std::variant per union type, the alternatives in the checker's
+// fixed order (None = std::monostate), so `int | str` and `str | int` are one C++ type. Every operation is the VM's (through V for the rare pairs, direct for the same-kind pairs).
+inline V vof(std::monostate) { return V::none(); }
+template <class... T> inline V vof(const std::variant<T...> &u) { return std::visit([](const auto &x) { return vof(x); }, u); }
+inline bool utruthy_x(std::monostate) { return false; }
+inline bool utruthy_x(const std::string &x) { return !x.empty(); }
+inline bool utruthy_x(i64 x) { return x != 0; }
+inline bool utruthy_x(double x) { return x != 0.0; }
+inline bool utruthy_x(bool x) { return x; }
+template <class... T> inline bool utruthy(const std::variant<T...> &u) { return std::visit([](const auto &x) { return utruthy_x(x); }, u); }
+inline std::string fmt_ux(std::monostate) { return "None"; }
+inline std::string fmt_ux(const std::string &x) { return x; }
+inline std::string fmt_ux(i64 x) { return std::to_string(x); }
+inline std::string fmt_ux(double x) { return fmt_f(x); }
+inline std::string fmt_ux(bool x) { return x ? "true" : "false"; }
+template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return fmt_ux(x); }, u); }
+bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
+template <class T> inline V uv(const T &x) { return vof(x); }
+template <class A, class B> inline bool ucmp(int tok, const A &a, const B &b, int line, int col) { return ucmp_v(tok, uv(a), uv(b), line, col); }
+// `===`: the same alternative and the same value (std::variant's own ==)
+template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return a == b; }
+// the value of a union read back from the VM's own value
+template <class... T> inline void read_back(const V &v, std::variant<T...> &dst) {
+	switch (V::tag(v)) {
+	case 0: if constexpr ((std::is_same_v<T, std::monostate> || ...)) dst = std::monostate{}; break;
+	case 1: if constexpr ((std::is_same_v<T, i64> || ...)) dst = as_int(v, S_ELEM, "", 0, 0); break;
+	case 3: if constexpr ((std::is_same_v<T, double> || ...)) dst = as_f(v); break;
+	case 4: if constexpr ((std::is_same_v<T, bool> || ...)) dst = as_b(v); break;
+	case 5: if constexpr ((std::is_same_v<T, std::string> || ...)) dst = as_s(v); break;
+	default: raise("TypeError", "internal: a value of another kind in a union", 0, 0);
+	}
+}
+// a value of another union (or a scalar, None, an optional) as a union of this type: every alternative of the source exists in the target
+template <class Dst, class X> inline Dst to_un(const X &x) { return Dst(std::in_place_type<X>, x); }
+template <class Dst, class T> inline Dst to_un(const std::optional<T> &o) { if (o) return Dst(std::in_place_type<T>, *o); return Dst(std::in_place_type<std::monostate>); }
+template <class Dst, class... T> inline Dst to_un(const std::variant<T...> &u) { return std::visit([](const auto &x) { return Dst(std::in_place_type<std::decay_t<decltype(x)>>, x); }, u); }
+template <class Dst, class... T> inline Dst un_narrow(const std::variant<T...> &u) { return std::visit([](const auto &x) -> Dst { using X = std::decay_t<decltype(x)>; if constexpr (std::is_constructible_v<Dst, std::in_place_type_t<X>, const X &>) return Dst(std::in_place_type<X>, x); else raise("TypeError", "internal: a narrowed union holds another kind", 0, 0); }, u); }
+template <class Dst> inline Dst to_un_none() { return Dst(std::in_place_type<std::monostate>); }
 template <class T> inline V vof(const std::shared_ptr<T> &p) { return vof(*p); }
 template <class S> inline V vof(const std::vector<std::shared_ptr<S>> &x) { V r = V::newlist(); for (auto &e : x) V::push(r, vof(*e)); return r; }
 template <class... T> inline void read_back(const V &v, std::tuple<T...> &dst) { size_t i = 0; std::apply([&](auto &...x) { (read_back(V::tat(v, i++), x), ...); }, dst); }
@@ -754,6 +781,8 @@ inline std::string skey_str(const std::string &k) { return k; }
 [[noreturn]] void raise_set_missing(const std::string &key, int line, int col); // "Element not found in set: k"
 template <class K> inline void sremove(Set<K> &s, const K &k, int line, int col) { if (__builtin_expect(s.erase(k) == 0, 0)) raise_set_missing(skey_str(k), line, col); }
 template <class K> inline bool shas(const K &k, const Set<K> &s) { return s.find(k) != s.end(); }
+inline std::string dfmt(std::monostate) { return "None"; }
+template <class... T> inline std::string dfmt(const std::variant<T...> &u) { return std::visit([](const auto &x) { return dfmt(x); }, u); }
 inline std::string dfmt(const std::shared_ptr<std::vector<i64>> &p) { return fmt_li(*p); } // a list held by a dict
 inline std::string dfmt(const std::shared_ptr<std::vector<double>> &p) { return fmt_lf(*p); }
 inline std::string dfmt(const std::shared_ptr<std::vector<B8>> &p) { return fmt_lb(*p); }

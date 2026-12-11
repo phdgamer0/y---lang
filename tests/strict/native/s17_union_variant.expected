@@ -1,0 +1,14 @@
+1 2.5
+3
+c 7
+a 0.5
+b 2.5
+1 two
+q val none val
+4
+None true true
+true true false
+[1, None, "s"]
+4 None s
+Program finished successfully in X seconds with code 0
+rc=0

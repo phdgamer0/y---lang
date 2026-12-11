@@ -1,0 +1,23 @@
+#mode=strict
+define function show(x: int | str | None) -> None: { println("show", x) }
+define function main() -> None: {
+   let a: int | str = 5
+   let b: str | int = "x"
+   println(a, b)
+   let c: int | str | None = None
+   println(c)
+   c = a
+   println(c)
+   let l: list[int | str] = [1, "a", 2]
+   println(l)
+   println(a === 5, a === 5, b === "x")
+   let d: int | float | str = 2.5
+   println(d)
+   if c === None: { println("none") } else: { println("some") }
+   show(a)
+   show(None)
+   show(d2(d))
+   let e: int | float | str | None = 3
+   println(e, e or "z", typeof(e))
+}
+define function d2(x: int | float | str) -> int | str | None: { if x === "q": { return None } return "s" }

@@ -49,9 +49,9 @@ bool dictCell(TypeP vt) {
 	TK e = vt->args[0]->k;
 	return e == TK::Int || e == TK::Float || e == TK::Bool || e == TK::Str;
 }
-bool isScalarUnion(TypeP t) { // int, float, bool, str only, two or more of them
+bool isScalarUnion(TypeP t) { // int, float, bool, str and None only, two or more of them (a std::variant, S17)
 	if (!t || t->k != TK::Union || t->args.size() < 2) return false;
-	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str)) return false;
+	for (auto *a : t->args) if (!(a->k == TK::Int || a->k == TK::Float || a->k == TK::Bool || a->k == TK::Str || a->k == TK::None)) return false;
 	return true;
 }
 bool bigT(TypeP t) { return t && t->k == TK::BigInt; }
@@ -80,7 +80,8 @@ K kindOf(TypeP t) {
 	case TK::Str: return K::S;
 	case TK::None: return K::N;
 	case TK::Class: return classOfType(t) ? K::O : K::X;
-	case TK::Union: return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : isScalarUnion(t) ? K::U : K::X;
+	case TK::Union: if (strictFloatBeforeInt() && hasMember(t, TK::Int) && hasMember(t, TK::Float)) return K::X; // the VM stores an int as a float there (written order, S17)
+		return classOfType(t) ? K::O : optInner(t) ? K::P : isNumUnion(t) ? K::NM : isScalarUnion(t) ? K::U : K::X;
 	case TK::Enum: { auto it = gEnumKind.find(t->name); return it == gEnumKind.end() ? K::X : it->second; }
 	case TK::Func: {
 		if (!t->ret || bigT(t->ret)) return K::X;
@@ -102,7 +103,7 @@ K kindOf(TypeP t) {
 		{
 			auto enumKI = [&](TypeP a) { return a->k == TK::Enum && (kindOf(a) == K::I || kindOf(a) == K::S); }; // an enum member is its int / str at run time
 			if (t->args.size() == 2 && (t->args[0]->k == TK::Int || t->args[0]->k == TK::Str || enumKI(t->args[0])) &&
-				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]))) return K::D;
+				(t->args[1]->k == TK::Int || t->args[1]->k == TK::BigInt || t->args[1]->k == TK::Float || t->args[1]->k == TK::Bool || t->args[1]->k == TK::Str || enumKI(t->args[1]) || dictCell(t->args[1]) || isNumUnion(t->args[1]) || isScalarUnion(t->args[1]))) return K::D;
 		}
 		return K::X;
 	case TK::List:
@@ -138,7 +139,14 @@ std::string cppT(TypeP t) {
 		return r + ">";
 	}
 	case K::NM: return "ys::Num";
-	case K::U: return "ys::Un";
+	case K::U: { // one std::variant per union: the alternatives in the checker's fixed order (int | str and str | int are one type), None = std::monostate
+		std::string r = "std::variant<";
+		for (size_t i = 0; i < t->args.size(); i++) {
+			TK a = t->args[i]->k;
+			r += (i ? ", " : "") + std::string(a == TK::Int ? "long long" : a == TK::Float ? "double" : a == TK::Bool ? "bool" : a == TK::Str ? "std::string" : "std::monostate");
+		}
+		return r + ">";
+	}
 	case K::FN: {
 		std::string r = "ys::Fn<" + (kindOf(t->ret) == K::N ? std::string("void") : cppT(t->ret)) + "(";
 		for (size_t i = 0; i < t->args.size(); i++) {
@@ -1896,13 +1904,20 @@ public:
 		if (want == K::U) {
 			// a scalar goes in as the member kind it is (the checker allows no other conversion except int to float); a BigInt stays refused (the VM's wording per store place was not probed)
 			if (!wty) unsup("union store without its type", line, col);
-			if (e.k == K::U) return e.c;
+			std::string T = cppT(wty);
+			if (e.k == K::U) return e.ty && cppT(e.ty) == T ? e.c : "ys::to_un<" + T + ">(" + e.c + ")"; // widening: every alternative of the source is one of the target
+			if (e.k == K::NL) {
+				if (!hasMember(wty, TK::None)) unsup("None into a union without None", line, col);
+				return "ys::to_un_none<" + T + ">()";
+			}
+			if (e.k == K::P) return "ys::to_un<" + T + ">(" + e.c + ")";
 			if (e.big) unsup("bigint into a union of scalars", line, col);
-			if (e.k == K::I && hasMember(wty, TK::Int)) return "ys::Un(ys::V::of((long long)(" + e.c + ")))";
-			if (e.k == K::I && hasMember(wty, TK::Float)) return "ys::Un(ys::V::of((double)(" + e.c + ")))";
-			if (e.k == K::F && hasMember(wty, TK::Float)) return "ys::Un(ys::V::of((double)(" + e.c + ")))";
-			if (e.k == K::B && hasMember(wty, TK::Bool)) return "ys::Un(ys::V::of((bool)(" + e.c + ")))";
-			if (e.k == K::S && hasMember(wty, TK::Str)) return "ys::Un(ys::V::of(" + e.c + "))";
+			auto in = [&](const char *ct, const std::string &v) { return T + "(std::in_place_type<" + ct + ">, " + v + ")"; };
+			if (e.k == K::I && hasMember(wty, TK::Int)) return in("long long", "(long long)(" + e.c + ")");
+			if (e.k == K::I && hasMember(wty, TK::Float)) return in("double", "(double)(" + e.c + ")");
+			if (e.k == K::F && hasMember(wty, TK::Float)) return in("double", "(double)(" + e.c + ")");
+			if (e.k == K::B && hasMember(wty, TK::Bool)) return in("bool", "(bool)(" + e.c + ")");
+			if (e.k == K::S && hasMember(wty, TK::Str)) return in("std::string", e.c);
 			unsup("conversion to a union of scalars", line, col);
 		}
 		if (want == K::O) {
@@ -3017,7 +3032,7 @@ if (rv->type == ExprType::INDEX && static_cast<IndexExpr *>(rv)->base->sty && ki
 		case K::LB: r.c = "ys::as_lb(" + v + ")"; break;
 		case K::G: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::NM: r.c = "ys::from<ys::Num>(" + v + ")"; break;
-		case K::U: r.c = "ys::from<ys::Un>(" + v + ")"; break;
+		case K::U: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::T: r.c = "ys::from<" + cppT(t) + ">(" + v + ")"; break;
 		case K::P: r.c = "ys::from_opt<" + cppT(optInner(t)) + ">(" + v + ")"; break;
 		case K::N: r.c = "((void)" + v + ")"; break;
@@ -3074,7 +3089,8 @@ Em Emitter::ex0(Expr *e, bool discard) {
 			if (want == K::N || want == K::NL) return Em{"nullptr", K::NL};
 			if (want != K::P) return Em{"ys::unopt(" + vi->cpp + ")", want, false, e->sty};
 		}
-		return Em{vi->cpp, vi->k};
+		if (vi->k == K::U && vi->ty && e->sty && kindOf(e->sty) == K::U && cppT(e->sty) != cppT(vi->ty)) return Em{"ys::un_narrow<" + cppT(e->sty) + ">(" + vi->cpp + ")", K::U, false, e->sty}; // the checker narrowed the name (None removed)
+		return Em{vi->cpp, vi->k, false, vi->k == K::U ? vi->ty : nullptr};
 	}
 	case ExprType::LAMBDA: return lambdaExpr(static_cast<LambdaExpr *>(e));
 	case ExprType::BINARY: return binExpr(static_cast<BinExpr *>(e));
@@ -3270,7 +3286,7 @@ Em Emitter::ex0(Expr *e, bool discard) {
 				if (!(kv.second->type == ExprType::LIST || kv.second->type == ExprType::COMPREHENSION)) unsup("dict literal whose list value is not a fresh list (the VM shares the list)", e->line, e->col);
 				s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; std::shared_ptr<" + cppT(e->sty->args[1]) + "> " + tv + " = ys::mkc<" + cppT(e->sty->args[1]) + ">(" + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ");";
 			} else
-			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col) + ";";
+			s += " " + cppT(e->sty->args[0]) + " " + tk + " = " + conv(k, kk, sk, kv.first->line, kv.first->col) + "; " + cppT(e->sty->args[1]) + " " + tv + " = " + conv(v, vk, sk, kv.second->line, kv.second->col, e->sty->args[1]) + ";";
 			rev = " " + r + ".try_emplace(std::move(" + tk + "), std::move(" + tv + "));" + rev;
 			n++;
 		}
@@ -3383,7 +3399,7 @@ std::string Emitter::handle(Expr *x, TypeP et) {
 	}
 	if (kindOf(et) == K::U) {
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};
-		return "ys::mkc<ys::Un>(" + conv(ex(x), K::U, sk, x->line, x->col, et) + ")";
+		return "ys::mkc<" + cppT(et) + ">(" + conv(ex(x), K::U, sk, x->line, x->col, et) + ")";
 	}
 	if (bigT(et)) { // an element of a list[bigint]: an int or a BigInt, stored as it is
 		Sink sk{"ys::S_ELEM", "", x->line, x->col};
@@ -3630,7 +3646,7 @@ Em Emitter::binExpr(BinExpr *b) {
 				Em lt{t, K::U, false, b->sty};
 				bool isAnd = b->op == TokenType::AND;
 				std::string rc = conv(r, K::U, sk, b->line, b->col, b->sty);
-				return Em{"({ ys::Un " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
+				return Em{"({ " + cppT(b->sty) + " " + t + " = " + conv(l, K::U, sk, b->line, b->col, b->sty) + "; " + truthy(lt) + " ? " + (isAnd ? rc : t) + " : " + (isAnd ? t : rc) + "; })", K::U, false, b->sty};
 			}
 			bool nm = rk == K::NM && (l.k == K::I || l.k == K::F) && (r.k == K::I || r.k == K::F);
 			if (l.big || r.big || !scalar(l.k) || !scalar(r.k) || !(nm || (l.k == rk && r.k == rk))) unsup("`and`/`or` that yields an operand of this type", b->line, b->col);
@@ -3688,12 +3704,10 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		case TokenType::LT: case TokenType::LTE: case TokenType::GT: case TokenType::GTE: break;
 		default: unsup("operator on a union of scalars", line, col);
 		}
-		auto un = [&](const Em &v) -> std::string {
-			if (v.k == K::U) return v.c;
-			if (v.k == K::I || v.k == K::F || v.k == K::B || v.k == K::S) return "ys::Un(ys::V::of(" + v.c + "))";
-			unsup("operator between a union of scalars and another type", line, col);
-		};
-		std::string r = seq("ys::Un(" + un(L) + ")", "ys::Un", "ys::Un(" + un(R) + ")", "ys::Un", [&](std::string x, std::string y) { return "ys::ucmp(" + std::to_string((int)op) + ", " + x + ", " + y + ", " + where + ")"; });
+		for (const Em *v : {&L, &R}) if (!(v->k == K::U || v->k == K::I || v->k == K::F || v->k == K::B || v->k == K::S || v->k == K::NL)) unsup("operator between a union of scalars and another type", line, col);
+		auto tyU = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate") : tyOf(v); };
+		auto cU = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate{}") : v.c; };
+		std::string r = seq(cU(L), tyU(L), cU(R), tyU(R), [&](std::string x, std::string y) { return "ys::ucmp(" + std::to_string((int)op) + ", " + x + ", " + y + ", " + where + ")"; });
 		bool neg = op == TokenType::NEQ || op == TokenType::STRICT_NEQ;
 		(void)neg;
 		return Em{r, K::B};
@@ -4328,7 +4342,7 @@ Em Emitter::compExpr(CompExpr *c) {
 	if (c->typeToken != TokenType::LBRACKET && c->typeToken != TokenType::LBRACE) unsup("comprehension that is not a list, set or dict", c->line, c->col);
 	K rk = kindOf(c->sty);
 	if (c->typeToken == TokenType::LBRACE) { // `{k: v for ...}` is a dict, `{x for ...}` a set: both fill in iteration order (probed in docs/strict-mode-log-s8.md)
-		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1])))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
+		if (rk != (c->valueExpr ? K::D : K::SE) || (rk == K::D && (bigT(c->sty->args[1]) || dictCell(c->sty->args[1]) || kindOf(c->sty->args[1]) == K::NM || kindOf(c->sty->args[1]) == K::U))) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	} else if (c->valueExpr || !(isList(rk) || rk == K::G || rk == K::LO)) unsup("comprehension of type " + c->sty->str(), c->line, c->col);
 	struct Cl { std::string var; Expr *it; Expr *cond; };
 	std::vector<Cl> cls;
@@ -5086,6 +5100,7 @@ Em Emitter::methodCall(MethodCallExpr *m) {
 		K kk = kindOf(kt), vk = kindOf(vt);
 		if (bigT(vt)) unsup("dict method on a dict with bigint values", m->line, m->col);
 		if (dictCell(vt) && mn != "keys") unsup("dict method " + mn + " on a dict of lists", m->line, m->col);
+		if ((vk == K::NM || vk == K::U) && mn != "keys") unsup("dict method " + mn + " on a dict of unions", m->line, m->col);
 		Sink sk{"ys::S_PARAM", "", m->line, m->col};
 		if (mn == "keys" && m->args.empty()) {
 			K rk = kindOf(m->sty);

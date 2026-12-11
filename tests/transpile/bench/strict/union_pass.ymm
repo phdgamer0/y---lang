@@ -1,0 +1,22 @@
+#mode=strict
+~ `int | str` values passed, returned, stored and compared in a hot loop
+define function pick(a: int | str, b: int | str, first: bool) -> int | str: {
+   if first: { return a }
+   return b
+}
+define function main() -> None: {
+   let x: int | str = 1
+   let y: int | str = "s"
+   let hits := 0
+   let truthy := 0
+   for i in 0..3000000 do: {
+      let r: int | str = pick(x, y, i % 3 === 0)
+      if r === x: { hits += 1 }
+      if r: { truthy += 1 }
+      if i % 1000 === 0: {
+         x = i
+         y = "k" + string(i % 7)
+      }
+   }
+   println(hits, truthy)
+}

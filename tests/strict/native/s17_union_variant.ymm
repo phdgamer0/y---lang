@@ -1,0 +1,28 @@
+#mode=strict
+define function tag(x: int | str | None) -> str: {
+   if x === None: { return "none" }
+   return "val"
+}
+define function wid(x: int | str) -> int | str | None: { return x }
+define function main() -> None: {
+   let d: dict[str, int | float] = {"a": 1, "b": 2.5}
+   println(d["a"], d["b"])
+   d["c"] = 7
+   d["a"] = 0.5
+   println(length(d))
+   for k, v in d do: { println(k, v) }
+   let u: dict[str, int | str] = {"x": 1, "y": "two"}
+   println(u["x"], u["y"])
+   let w: int | str | None = wid("q")
+   println(w, tag(w), tag(None), tag(3))
+   let z: int | str | None = wid(4)
+   println(z)
+   z = None
+   println(z, z === None, z === None)
+   let e: int | bool | float = true
+   println(e, e === true, e === 1)
+   let nn: list[int | str | None] = [1, None, "s"]
+   println(nn)
+   nn.append(None)
+   println(length(nn), nn[1], nn[2])
+}

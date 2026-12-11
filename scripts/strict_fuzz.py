@@ -2068,6 +2068,102 @@ class GZ:
         return "\n".join(l for l in out if l != "") + "\n"
 
 
+class GV:
+    """stage S17: unions as std::variant: None inside a union, widening (`int | str` into `int | str | None`), narrowing after `=== None`, lists and
+    dicts of unions (`dict[str, int | float]`), unions written in either order, literals whose union element type is inferred"""
+    UN = [["int", "str"], ["int", "bool"], ["str", "bool"], ["int", "float", "str"], ["float", "str"], ["int", "float", "bool"]]
+    LITS = {"int": ["0", "1", "-1", "7", "42", "100"], "str": ['""', '"a"', '"bb"', '"zed"', '"7"'], "bool": ["true", "false"], "float": ["0.0", "1.5", "-2.5", "10.25"]}
+
+    def __init__(self, rng):
+        self.r = rng
+        self.n = 0
+
+    def lit(self, members):
+        return self.r.choice(self.LITS[self.r.choice(members)])
+
+    def tname(self, members, none=False):
+        m = list(members)
+        self.r.shuffle(m)
+        if "int" in m and "float" in m and m.index("float") < m.index("int") and self.r.random() < 0.85:
+            m.remove("int")
+            m.insert(m.index("float"), "int")  # `float` before `int` is a union the native backend refuses (the VM stores an int there as a float): a few of them stay
+        if none:
+            m.insert(self.r.randint(0, len(m)), "None")
+        return " | ".join(m)
+
+    def program(self):
+        r = self.r
+        out = ["#mode=strict", "~ generated: stage S17"]
+        L = out.append
+        members = r.choice(self.UN)
+        T = self.tname(members)
+        W = self.tname(members, True)
+        D = r.choice([["int", "float"], ["int", "str"], ["int", "float", "str"], ["float", "bool"]])
+        DT = self.tname(D)
+        L(f"define function ident(x: {T}) -> {T}: {{ return x }}")
+        L(f"define function widen(x: {T}) -> {W}: {{ return x }}")
+        L(f"define function maybe(x: {T}, keep: bool) -> {W}: {{")
+        L("   if keep: { return x }")
+        L("   return None")
+        L("}")
+        L(f"define function descr(x: {W}) -> str: {{")
+        L("   if x === None: { return \"none\" }")
+        L(f"   let y: {T} = x")
+        L("   return \"v=\" + string(y)")
+        L("}")
+        L("define function main() -> None: {")
+        L(f"   let a: {T} = {self.lit(members)}")
+        L(f"   let b: {W} = {self.lit(members)}")
+        L(f"   let xs: list[{W}] = [{', '.join(self.lit(members) if r.random() < 0.7 else 'None' for _ in range(r.randint(1, 4)))}]")
+        L(f"   let d: dict[str, {DT}] = {{\"p\": {self.lit(D)}, \"q\": {self.lit(D)}}}")
+        L("   println(a, b, xs, length(xs), d[\"p\"], typeof(a), typeof(b))")
+        for _ in range(r.randint(4, 10)):
+            k = r.randint(0, 13)
+            if k == 0:
+                L(f"   a = {self.lit(members)}")
+            elif k == 1:
+                L(f"   b = widen(a)")
+            elif k == 2:
+                L(f"   b = None")
+            elif k == 3:
+                L(f"   xs.append(maybe(a, {r.choice(['true', 'false'])}))")
+            elif k == 4:
+                L("   println(descr(b), descr(None), descr(widen(a)), descr(xs[0]))")
+            elif k == 5:
+                L("   if b === None: { println(\"b none\") } else: {")
+                L(f"      let c: {T} = b")
+                L("      println(\"b is\", c, typeof(c), c === a)")
+                L("   }")
+            elif k == 6:
+                L(f"   d[\"{r.choice(['p', 'q', 'r', 's'])}\"] = {self.lit(D)}")
+                L("   println(length(d), d[\"p\"], typeof(d[\"p\"]))")
+            elif k == 7:
+                L("   for k, v in d do: { println(k, v, typeof(v)) }")
+            elif k == 8:
+                L("   println(a === b, a !== b, b === None, b !== None, xs[0] === b, a == b, !a, bool(a))")
+            elif k == 9:
+                L(f"   println(d, length(d), d[\"{r.choice(['p', 'q'])}\"] === {self.lit(D)})")
+            elif k == 10:
+                L(f"   let m{self.n}: list[{W}] = [a, b, None]")
+                L(f"   println(m{self.n}, length(m{self.n}), m{self.n}[1] === None)")
+                self.n += 1
+            elif k == 11:
+                L(f"   let i{self.n} := [{self.lit(members)}, {self.lit(members)}, {self.lit(members)}]")
+                L(f"   println(i{self.n}, length(i{self.n}), i{self.n}[0], typeof(i{self.n}[1]))")
+                self.n += 1
+            elif k == 12:
+                L(f"   let j{self.n} := {{\"u\": {self.lit(D)}, \"v\": {self.lit(D)}}}")
+                L(f"   println(j{self.n}, j{self.n}[\"u\"], typeof(j{self.n}[\"v\"]))")
+                self.n += 1
+            else:
+                L(f"   let e{self.n}: {W} = a if a === b else None")
+                L(f"   println(e{self.n}, e{self.n} === None)")
+                self.n += 1
+        L("   println(a, b, xs, d)")
+        L("}")
+        return "\n".join(out) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed", type=int, default=1)
@@ -2085,6 +2181,7 @@ def main():
     ap.add_argument("--s13", action="store_true", help="generate stage S13 programs: static fields, try / finally with jumps, for over several collections, ++ as a value, is in a tuple")
     ap.add_argument("--s15", action="store_true", help="generate stage S15 programs: reference loops, throw of Warnings, @ arguments, $ of aliased lists, shadowing initialisers, evaluation order, error texts")
     ap.add_argument("--s16", action="store_true", help="generate stage S16 programs: reference aliases and element references, return @local, swap, list(range), main(args), Warnings met at run time")
+    ap.add_argument("--s17", action="store_true", help="generate stage S17 programs: unions as std::variant (None inside a union, widening, narrowing, lists and dicts of unions, inferred union literals)")
     ap.add_argument("--ymm", help="drop programs the checker refuses or the native backend does not take")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -2095,8 +2192,8 @@ def main():
     reasons = {}
     for i in range(a.count):
         rng = random.Random(a.seed * 1000003 + i)
-        src = (GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
-        name = os.path.join(a.out, ("fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
+        src = (GV(rng) if a.s17 else GZ(rng) if a.s16 else GY(rng) if a.s15 else GX(rng) if a.s13 else GM(rng) if a.s12 else GU(rng) if a.s11 else GS(rng) if a.s10 else GB(rng) if a.s9 else GN(rng) if a.s8 else GT(rng) if a.tuples else GD(rng) if a.dicts else GE(rng) if a.errors else GC(rng) if a.classes else G(rng)).program()
+        name = os.path.join(a.out, ("fv" if a.s17 else "fq" if a.s16 else "fy" if a.s15 else "fx" if a.s13 else "fm" if a.s12 else "fu" if a.s11 else "fs" if a.s10 else "fb" if a.s9 else "fn" if a.s8 else "ft" if a.tuples else "fd" if a.dicts else 'fe' if a.errors else 'fc' if a.classes else 'fz') + f'_{a.seed}_{i}.ymm')
         with open(name, "w") as f:
             f.write(src)
         if a.ymm:
