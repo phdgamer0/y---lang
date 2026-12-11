@@ -91,7 +91,7 @@ book/ch01/p4/e4.ymm	strict	yes
 book/ch01/p4/e5.ymm	strict	yes	
 book/ch01/p4/e6.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch01/p4/e7.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch01/p4/e8.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and float)
+book/ch01/p4/e8.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'sum' takes (list[str]) (the original ends with E0017 TypeError)
 book/ch01/p4/e9.ymm	strict	yes	
 book/ch01/p4/f1.ymm	strict	yes	
 book/ch01/p4/f2.ymm	strict	yes	
@@ -741,7 +741,7 @@ book/ch03/ident7.ymm	strict	yes
 book/ch03/ident8.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Variable names cannot contain '-': write 'my_var' instead of 'my-var')
 book/ch03/ident9.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0010 UnexpectedTokenError too (unexpected non-ASCII text 'é')
 book/ch03/idx1.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: an index must be an int, found float (the original catches an error and prints it)
-book/ch03/in1.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and float)
+book/ch03/in1.ymm	failed	no	checker: error[S0022 operator-type]: 'is in' does not work on int and int
 book/ch03/in2.ymm	strict	no	expression kind at 3:21
 book/ch03/in3.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (A range after 'is in' needs parentheses: write 'x is in (a..b)', since '..' bind)
 book/ch03/in4.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too ('in' cannot be used on its own; write 'is in' to test membership (and 'is not in)
@@ -853,7 +853,7 @@ book/ch04/conv_int_err.ymm	strict	no	int() of this type at 4:19
 book/ch04/conv_int_lax.ymm	strict	yes	
 book/ch04/conv_list.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
 book/ch04/conv_special.ymm	strict	yes	
-book/ch04/conv_string.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+book/ch04/conv_string.ymm	strict	yes	
 book/ch04/decl_basic.ymm	strict	yes	
 book/ch04/decl_branch.ymm	failed	no	checker: error[S0001 untyped-declaration]: variable 'label' has no type
 book/ch04/decl_dynamic.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to 'v': found str, expected int
@@ -905,7 +905,7 @@ book/ch04/p12.ymm	dynamic-by-purpose	no	the program writes a const: cannot assig
 book/ch04/p13.ymm	dynamic-by-purpose	no	the program writes a const: list[int].append() changes its receiver, which is const (ConstError at run time) (the original ends with E0027 ConstError)
 book/ch04/p2.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign to 'k': found float, expected int (the original ends with E0017 TypeError)
 book/ch04/p3.ymm	strict	yes	
-book/ch04/p4.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+book/ch04/p4.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch04/p5.ymm	failed	no	checker: error[S0007 bare-collection-type]: the type of 'l' is a bare 'list': it has no element types
 book/ch04/p6.ymm	dynamic-by-purpose	no	the program deletes a variable: 'delete a' leaves the name with no value: a strict variable always has its type (the original catches an error and prints it)
 book/ch04/p7.ymm	dynamic-by-purpose	no	the program uses a name that is not defined: 'y' is not defined (the original catches an error and prints it)
@@ -1721,7 +1721,7 @@ book/ch05/z02.ymm	dynamic-by-purpose	no	the program calls with the wrong argumen
 book/ch05/z03.ymm	failed	no	checker: error[S0020 no-such-member]: '.append()' on a value of the union type int | list[int]: the alternatives have different methods
 book/ch05/z04.ymm	strict	yes	
 book/ch06/a01_literals.ymm	strict	no	variable type vector[int] at 7:4
-book/ch06/a01b_print_format.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (str and int)
+book/ch06/a01b_print_format.ymm	strict	yes	
 book/ch06/a02_empty.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch06/a02b_empty_tuple.ymm	strict	no	variable type tuple[] at 3:4
 book/ch06/a03_convert.ymm	failed	no	checker: error[S0023 cannot-infer-type]: list() creates an empty list whose element type cannot be inferred
@@ -1744,7 +1744,7 @@ book/ch06/b09_search.ymm	strict	yes
 book/ch06/b10_sort.ymm	strict	yes	
 book/ch06/b11_sort_lambda.ymm	strict	no	list method sort on a list of lists or strings (the VM keeps the element objects) at 5:9
 book/ch06/b12_reverse.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[int].reverse(): got 2 on a list[int]
-book/ch06/b13_aggregate.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (float and int)
+book/ch06/b13_aggregate.ymm	failed	no	checker: error[S0022 operator-type]: list[int | float].sum() needs a collection of one number type, found list[int | float]
 book/ch06/b14_builtin_sum.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for 'sum': got 2
 book/ch06/b15_utilities.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and list[int])
 book/ch06/b15b_in_place.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot put this in a list[int]: found list[int], expected int
@@ -1761,7 +1761,7 @@ book/ch06/b24_mistake_index.ymm	strict	yes
 book/ch06/b25_access.ymm	failed	no	checker: error[S0019 bad-call]: wrong number of arguments for list[int].enumerate(): got 1 on a list[int]
 book/ch06/b26_fold.ymm	failed	no	checker: error[S0028 overload-resolution]: no signature of list[int].reduce() takes (function[(int, int) -> int], int) on a list[int]
 book/ch06/b27_builtin_queries.ymm	strict	no	built-in function repr at 6:72
-book/ch06/b28_edit.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and None)
+book/ch06/b28_edit.ymm	strict	no	list element of another type at 10:13
 book/ch06/c01_tuple_basics.ymm	dynamic-by-purpose	no	the program indexes with the wrong type: a slice of tuple[int, int, int, int] has no static length (the original catches an error and prints it)
 book/ch06/c02_tuple_const.ymm	dynamic-by-purpose	no	the program uses a member that does not exist: a tuple[int, list[int]] has no method 'append' (the original catches an error and prints it)
 book/ch06/c02b_tuple_plus.ymm	dynamic-by-purpose	no	the program gives a name a value of another type: cannot assign the result of '+=': found tuple[int, int, int], expected tuple[int, int] (the original catches an error and prints it)
@@ -2187,8 +2187,8 @@ book/ch07/p7/g07.ymm	failed	no	checker: error[S0017 type-mismatch]: this case is
 book/ch07/p7/g08.ymm	dynamic-by-purpose	no	deliberate error test: the original fails with E0008 SyntaxError too (Expected 'default' block. Default is required.)
 book/ch07/p7/g09.ymm	strict	no	parameter type bigint | None at 2:1
 book/ch07/p7/g10.ymm	strict	no	magic method __equal__ at 5:7
-book/ch07/p7/h01.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and float)
-book/ch07/p7/h02.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+book/ch07/p7/h01.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int | float and bigint)
+book/ch07/p7/h02.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int | str | None and list[int])
 book/ch07/p7/h03.ymm	strict	yes	
 book/ch07/p7/h04.ymm	strict	yes	
 book/ch07/p7/h05.ymm	strict	yes	
@@ -2547,7 +2547,7 @@ book/ch09/ex54.ymm	failed	no	checker: error[S0024 possibly-none]: '.v' on a valu
 book/ch09/ex55.ymm	strict	no	static field PI at 32:7
 book/ch09/ex56.ymm	strict	yes	
 book/ch09/ex57.ymm	strict	yes	
-book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot initialise field 'v': found int, expected list[int]
+book/ch09/ex61.ymm	failed	no	checker: error[S0017 type-mismatch]: cannot assign to field 'v': found str, expected int
 book/ch09/ex64.ymm	strict	no	value returned from a None function at 6:10
 book/ch09/ex66.ymm	strict	yes	
 book/ch09/ex67.ymm	strict	yes	
@@ -3410,7 +3410,7 @@ book/ch13/p7.ymm	dynamic-by-purpose	no	an empty collection literal with no stati
 book/ch13/p8.ymm	strict	yes	
 book/ch13/p9.ymm	dynamic-by-purpose	no	the program calls with the wrong arguments: wrong number of arguments for 'input': got 2 (the original ends with E0017 TypeError)
 book/ch13/pair_builder.ymm	failed	no	checker: error[S0027 no-signature]: the built-in 'pair' has no strict signature yet
-book/ch13/print_basics.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+book/ch13/print_basics.ymm	strict	yes	
 book/ch13/print_line.ymm	strict	yes	
 book/ch13/pure.ymm	strict	yes	
 book/ch13/pure_star.ymm	strict	yes	
@@ -3471,7 +3471,7 @@ book/ch13/string_floats.ymm	strict	yes
 book/ch13/sub/user.ymm	strict	yes	
 book/ch13/sub/util.ymm	strict	yes	
 book/ch13/sum_max_min.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
-book/ch13/sum_strings.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and float)
+book/ch13/sum_strings.ymm	dynamic-by-purpose	no	the program calls with arguments no signature takes: no signature of 'sum' takes (list[str]) (the original ends with E0017 TypeError)
 book/ch13/swap_noref.ymm	strict	no	swap of this argument at 5:4
 book/ch13/swap_refs.ymm	strict	yes	
 book/ch13/system_args.ymm	library	no	the library 'System' has no strict signatures yet
@@ -3500,7 +3500,7 @@ book/ch13/vector_more.ymm	library	no	the library 'Vector' has no strict signatur
 book/ch13/vector_whole.ymm	library	no	the library 'Vector' has no strict signatures yet
 book/ch13/whole.ymm	strict	no	name 'Math' at 6:19
 book/ch13/withmodule.ymm	strict	yes	
-book/ch13/x1.ymm	failed	no	checker: error[S0023 cannot-infer-type]: the elements of this list have different types (int and str)
+book/ch13/x1.ymm	dynamic-by-purpose	no	an empty collection literal with no static element type: the element type of `[]` cannot be inferred
 book/ch13/y1.ymm	library	no	the library 'System' has no strict signatures yet
 book/ch13/y2.ymm	library	no	the library 'System' has no strict signatures yet
 book/ch13/z1.ymm	library	no	the library 'System' has no strict signatures yet

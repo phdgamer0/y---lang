@@ -625,7 +625,7 @@ public:
 		static const std::set<std::string> ok = {"__construct__", "__display__", "__to_string__", "__plus__", "__minus__", "__times__", "__divide__", "__int_divide__", "__modulo__", "__power__",
 			"__bit_and__", "__bit_or__", "__bit_xor__", "__bit_shl__", "__bit_shr__", "__r_plus__", "__r_minus__", "__r_times__", "__r_divide__", "__r_int_divide__", "__r_modulo__", "__r_power__",
 			"__r_bit_and__", "__r_bit_or__", "__r_bit_xor__", "__r_bit_shl__", "__r_bit_shr__", "__less__", "__greater__", "__less_eq__", "__greater_eq__", "__negative__", "__invert__", "__at__",
-"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__"};
+"__has__", "__lacks__", "__to_bool__", "__call__", "__equals__", "__differs__", "__identical__", "__distinct__", "__plus_eq__", "__minus_eq__", "__times_eq__", "__divide_eq__", "__int_divide_eq__", "__modulo_eq__", "__power_eq__", "__increment__", "__decrement__", "__traverse__", "__put__", "__clone__"};
 		return ok.count(n) > 0;
 	}
 	FuncStmt *findDunder(const CInfo *c, const std::string &n) {
@@ -1589,6 +1589,21 @@ public:
 			}
 			d += "std::vector<std::string> " + C + "::ys_lineage() const { return {" + lin + "}; }\n";
 		}
+		// `$x` of a class with a `__clone__` hook (S17): the hook's result is the copy (once per original: the memo), the fields are not touched
+		FuncStmt *cloneHook = nullptr;
+		for (FuncStmt *f : ci.methods) if (f->name == "__clone__") cloneHook = f;
+		if (cloneHook) {
+			bool kin = ci.par != nullptr || !ci.errRoot.empty();
+			for (auto &kv : classes) if (kv.second.par == &ci) kin = true;
+			if (kin) unsup("__clone__ in a class that inherits or is inherited (the result type would not be the class)", cloneHook->line, cloneHook->col);
+			if (!cloneHook->params.empty() || !cloneHook->retSty || cloneHook->retSty->k != TK::Class || cloneHook->retSty->name != ci.name) unsup("__clone__ that does not return its own class", cloneHook->line, cloneHook->col);
+			visitStmts(cloneHook->body, [](Stmt *) {}, [&](Expr *x) {
+				if (x->type == ExprType::OWNERSHIP && static_cast<OwnershipExpr *>(x)->mode == CopyMode::DEEP && static_cast<OwnershipExpr *>(x)->expr->type == ExprType::VAR && static_cast<VarExpr *>(static_cast<OwnershipExpr *>(x)->expr)->name == "self")
+					unsup("__clone__ that copies self", x->line, x->col);
+			});
+			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    ys::sp<" + C + "> r = const_cast<" + C + " *>(this)->C_" + ci.name + "::" + fns[cloneHook].cpp + "();\n    m.m[this] = r;\n    return r;\n}\n";
+			d += "void " + C + "::ys_deepen_" + ci.name + "(ys::Memo &) {}\n";
+		} else
 		// `$x`: a copy of the object whose object fields are copied too
 		{
 			d += "ys::sp<ys::Obj> " + C + "::ys_clone(ys::Memo &m) const {\n    auto o = ys::mksp<" + C + ">(*this);\n    m.m[this] = o;\n";
@@ -3706,8 +3721,18 @@ auto tyOf = [&](const Em &v) -> std::string { return v.k == K::NL ? "std::nullpt
 		}
 		for (const Em *v : {&L, &R}) if (!(v->k == K::U || v->k == K::I || v->k == K::F || v->k == K::B || v->k == K::S || v->k == K::NL)) unsup("operator between a union of scalars and another type", line, col);
 		auto tyU = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate") : tyOf(v); };
-		auto cU = [&](const Em &v) { return v.k == K::NL ? std::string("std::monostate{}") : v.c; };
-		std::string r = seq(cU(L), tyU(L), cU(R), tyU(R), [&](std::string x, std::string y) { return "ys::ucmp(" + std::to_string((int)op) + ", " + x + ", " + y + ", " + where + ")"; });
+		auto cU = [&](const Em &v) { // the exact alternative types: an int literal is not an `int` alternative
+			if (v.big) return v.c;
+			return v.k == K::NL ? std::string("std::monostate{}") : v.k == K::I ? "(long long)(" + v.c + ")" : v.k == K::F ? "(double)(" + v.c + ")" : v.k == K::B ? "(bool)(" + v.c + ")" : v.c;
+		};
+		bool direct = !L.big && !R.big && (op == TokenType::EQ || op == TokenType::NEQ || op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ);
+		std::string r = seq(cU(L), tyU(L), cU(R), tyU(R), [&](std::string x, std::string y) {
+			if (direct) { // no boxed value: `===` same alternative and value, `==` truthiness of both (probed, S17)
+				bool strict = op == TokenType::STRICT_EQ || op == TokenType::STRICT_NEQ, neg = op == TokenType::NEQ || op == TokenType::STRICT_NEQ;
+				return std::string(neg ? "(!" : "(") + (strict ? "ys::ueq(" : "ys::utreq(") + x + ", " + y + "))";
+			}
+			return "ys::ucmp(" + std::to_string((int)op) + ", " + x + ", " + y + ", " + where + ")";
+		});
 		bool neg = op == TokenType::NEQ || op == TokenType::STRICT_NEQ;
 		(void)neg;
 		return Em{r, K::B};

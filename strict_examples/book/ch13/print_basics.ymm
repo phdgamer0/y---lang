@@ -1,0 +1,6 @@
+#mode=strict
+define function main() -> None: {
+   println()
+   println("a", 1, 2.5, true, None, [1, "x"], (1,), {"k": 1})
+   println(1.0 / 3.0, 0.1 + 0.2, 100.0, 2.0 * 1000000.0)
+}

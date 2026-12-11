@@ -1,0 +1,1 @@
+strict-native: no: comprehension with an int expression that can overflow (the VM keeps the BigInt in an untyped list)

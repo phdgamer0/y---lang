@@ -1,0 +1,1 @@
+strict-native: no: __clone__ in a class that inherits or is inherited (the result type would not be the class)

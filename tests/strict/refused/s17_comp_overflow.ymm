@@ -1,0 +1,6 @@
+#mode=strict
+~ an int comprehension result that can leave 64 bits: the VM keeps the BigInt in an untyped list; refused natively (the ruling list[bigint] is not implemented)
+define function main() -> None: {
+   let xs := [x * x * x * x for x in [3037000500, 5]]
+   println(xs)
+}

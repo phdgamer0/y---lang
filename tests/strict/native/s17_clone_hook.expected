@@ -1,0 +1,9 @@
+clone hook 1
+101 1
+clone hook 1
+101 101 101 101 5 1
+true true
+clone hook 1
+101 101 true
+Program finished successfully in X seconds with code 0
+rc=0

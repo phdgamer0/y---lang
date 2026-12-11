@@ -1,0 +1,6 @@
+#mode=strict
+~ the VM's input() returns None at the end of input although the checker types it str: refused natively
+define function main() -> None: {
+   let line := input()
+   println(line, typeof(line))
+}

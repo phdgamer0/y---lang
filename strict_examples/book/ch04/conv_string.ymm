@@ -1,0 +1,9 @@
+#mode=strict
+define function main() -> None: {
+   println(string(12), string(-3), string(true), string(None))
+   println(string(1.5), string(1 / 3), string(2.0))
+   println(string(2 ** 80))
+   println(string([1, "a", 2.5]), string((1, 2)))
+   println("[" + string("already") + "]")
+   println(length(string(12345)), typeof(string(1)))
+}

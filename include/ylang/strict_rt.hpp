@@ -538,6 +538,23 @@ template <class... T> inline std::string fmt_un(const std::variant<T...> &u) { r
 bool ucmp_v(int tok, const V &a, const V &b, int line, int col); // the VM's comparison operator (a TokenType value) as a bool
 template <class T> inline V uv(const T &x) { return vof(x); }
 template <class A, class B> inline bool ucmp(int tok, const A &a, const B &b, int line, int col) { return ucmp_v(tok, uv(a), uv(b), line, col); }
+// the operators of two union operands (or a union and a scalar of one of its alternatives) without the boxed value: `===` is the same alternative and the same value,
+// `==` is the truthiness of both (the VM's rule). Every other operator goes through the VM's own (ucmp).
+template <class T> struct is_var : std::false_type {};
+template <class... T> struct is_var<std::variant<T...>> : std::true_type {};
+template <class X, class B> inline bool ueq_one(const X &x, const B &b) {
+	if constexpr (is_var<B>::value) return std::visit([&](const auto &y) { if constexpr (std::is_same_v<X, std::decay_t<decltype(y)>>) return x == y; else return false; }, b);
+	else if constexpr (std::is_same_v<X, B>) return x == b;
+	else return false;
+}
+template <class A, class B> inline bool ueq(const A &a, const B &b) {
+	if constexpr (is_var<A>::value) return std::visit([&](const auto &x) { return ueq_one(x, b); }, a);
+	else return ueq_one(a, b);
+}
+inline bool ut(std::monostate) { return false; }
+template <class T> inline std::enable_if_t<!is_var<T>::value, bool> ut(const T &x) { return utruthy_x(x); }
+template <class... T> inline bool ut(const std::variant<T...> &u) { return utruthy(u); }
+template <class A, class B> inline bool utreq(const A &a, const B &b) { return ut(a) == ut(b); }
 // `===`: the same alternative and the same value (std::variant's own ==)
 template <class... T> inline bool ustrict(const std::variant<T...> &a, const std::variant<T...> &b) { return a == b; }
 // the value of a union read back from the VM's own value
