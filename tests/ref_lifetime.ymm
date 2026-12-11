@@ -1,4 +1,4 @@
-~ a reference keeps a local alive after its scope ends (returned call, ended block); a popped list element still reads NoType
+~ a reference whose target died reads NoType (locals of a returned call, popped elements, ended blocks)
 define function leak() -> list(): {
    let a = "alive"
    let b = 7
