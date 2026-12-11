@@ -36,8 +36,8 @@ warning[W0044 never-changed]: 'n' is never changed
 
 warning: fold_call_results.Y (4 warnings)
 [] [1, 2] {:}
-NoType Reference
-NoType Reference
+NoType NoType
+NoType NoType
 2 3.5 11
 3
 float into int() local

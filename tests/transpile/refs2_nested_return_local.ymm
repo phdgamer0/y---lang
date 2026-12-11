@@ -1,0 +1,13 @@
+~ `return @x` of a local in a nested function is an OwnershipError (native used to return the reference); a reference parameter is fine
+define function outer(): {
+   define function bad(x): { return @x }
+   define function good(@y): { return @y }
+   let n = 4
+   let r = good(@n)
+   r = 5
+   println(n)
+   try: { bad(1) } catch OwnershipError do: { println("OwnershipError") }
+}
+define function main(): {
+   outer()
+}

@@ -1,0 +1,14 @@
+warning[W0009 constant-condition]: this if condition is always true
+  --> refs2_field_gets_reference.Y:18:7
+   |
+18 |    if true: {
+   |       ^^^^
+   = help: the condition does nothing; remove it and keep the body
+
+warning: refs2_field_gets_reference.Y (1 warning)
+NoType
+6
+1012
+NoType NoType
+Program finished successfully in X seconds with code 0
+rc=0

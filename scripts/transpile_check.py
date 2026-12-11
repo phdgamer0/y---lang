@@ -19,7 +19,7 @@ or by the old one (`old`, a silent fallback). The report counts both; --native t
 """
 import signal, argparse, collections, concurrent.futures as cf, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
-TIMEOUT = 10
+TIMEOUT = int(os.environ.get("YMM_CHECK_TIMEOUT", "10"))
 CLASSES = ["pass", "unsupported", "cpp_error", "runtime_diff", "native_crash", "timeout", "vm_skip", "by_nature"]
 
 # Programs whose output cannot equal the VM's, whatever the transpiler does (path suffix -> reason).
@@ -432,6 +432,25 @@ def check_expected(env, path, is_module):
             shutil.rmtree(d, ignore_errors=True)
 
 
+def san_summary(err):
+    """A sanitizer report in a native program's stderr -> "kind at function\n  frames..." ('' when there is none)."""
+    m = re.search(r"ERROR: (AddressSanitizer|UndefinedBehaviorSanitizer): ([\w-]+)", err)
+    u = re.search(r"runtime error: ([^\n]{0,100})", err)
+    if not m and not u:
+        return ""
+    frames = []
+    for l in err[m.end():].split("\n") if m else []:
+        f = re.match(r"\s+#\d+ 0x[0-9a-f]+ in (.+?) (\(|/|\S+:\d+)", l)
+        if f and "libasan" not in l and not re.match(r"(std::|void std::|__gnu)", f.group(1)):
+            frames.append(re.sub(r"\(.*", "", f.group(1))[:60])
+        if len(frames) == 5:
+            break
+        if l.startswith("freed by") or l.startswith("previously allocated"):
+            break
+    head = (m.group(1)[:3] + " " + m.group(2)) if m else "UBSan " + re.sub(r"\d+", "N", u.group(1))
+    return head + " @ " + " < ".join(frames)
+
+
 def check_one(env, path, is_module):
     rec = {"path": path, "class": None, "reason": "", "detail": ""}
     if is_module:
@@ -484,9 +503,12 @@ def check_one(env, path, is_module):
             rec["class"], rec["reason"] = "timeout", "native timeout (VM finished in %ss)" % rec["vm_seconds"]
             rec["timed_out"] = True
             return rec
-        if (nrc < 0 or nrc >= 128) and nrc != vrc: # exit(255) in the program itself is not a crash
+        san = san_summary(nerr) if any(f.startswith("-fsanitize") for f in env.flags) else ""
+        if san or ((nrc < 0 or nrc >= 128) and nrc != vrc): # exit(255) in the program itself is not a crash
             rec["class"], rec["reason"] = "native_crash", f"signal/exit {nrc}"
-            rec["detail"] = nerr.strip()[:200]
+            rec["detail"] = san or nerr.strip()[:200]
+            if san:
+                rec["reason"] = san.split("\n")[0][:140]
             return rec
         nout = norm_out(nout)
         nh = err_header(nerr)

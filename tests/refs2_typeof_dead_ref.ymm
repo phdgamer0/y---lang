@@ -1,0 +1,8 @@
+define function leak() -> list(): { let a = 1 let refs = [@a] return refs }
+define function main(): {
+   let r = leak()
+   println(typeof(r[0]), r[0])
+   let a = 5
+   let live = [@a]
+   println(typeof(live[0]))
+}

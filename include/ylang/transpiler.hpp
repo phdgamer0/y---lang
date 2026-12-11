@@ -114,6 +114,7 @@ struct CppTranspiler {
 
 	std::unordered_map<std::string, UserFunctionInfo> userFunctions;
 	std::unordered_set<std::string> reassignedFuncs; // top-level functions the program assigns to: their calls go through the variable
+	int lambdaBodyDepth = 0; // > 0 while the body of a lambda / nested function is generated (it records __y_env_base)
 	bool inTopFunc = false, nestedEnvUsed = false, inSharedLam = false; // a top-level function body is being generated; its nested functions share one Env (_nenv)
 	int topCode = 0;							// > 0 while a top-level statement (not a definition) is transpiled
 	std::unordered_set<std::string> topDefined; // top-level functions whose definition has been passed: the VM does not hoist them

@@ -1,0 +1,18 @@
+~ a by-reference parameter passed on with @ must die with the variable it names (it used to hold a raw pointer: use after free)
+let refs = []
+define function keep(x, @y): { refs.append(@x)  refs.append(@y)  y = 6 }
+define function show(@l): { println(l) }
+define function main(): {
+   try: {
+      let pb = 2
+      keep(1, @pb)
+      println(pb, refs)
+   } catch Error do: { println("E") }
+   println(refs)
+   show(@refs)
+   try: {
+      let pc = 3
+      keep(2, @pc)
+   } catch Error do: { println("E") }
+   println(refs, length(refs))
+}

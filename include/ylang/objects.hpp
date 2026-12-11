@@ -631,6 +631,13 @@ struct InstanceObject : HeapObject, std::enable_shared_from_this<InstanceObject>
 	unordered_map<string, Value> fields;
 	bool needsDestruct = false; // klass has __destruct__ and it has not run yet (a class without one pays one byte)
 	bool destructed = false;
+	bool deleted = false; // `delete obj`: the references to its fields (PropRefObject) are dead
+	std::unique_ptr<unordered_map<string, unsigned>> fieldDel; // `delete o.f` count per field; references made before it are dead
+	unsigned fieldGen(const string &n) const {
+		if (!fieldDel) return 0;
+		auto it = fieldDel->find(n);
+		return it == fieldDel->end() ? 0 : it->second;
+	}
 	InstanceObject(ClassObject *k, bool track = true) : HeapObject(ValueType::INSTANCE), klass(k) {
 		if (track && k->hasDestructor()) {
 			needsDestruct = true;
@@ -707,9 +714,14 @@ struct VarRefObject : RefObject {
 struct PropRefObject : RefObject {
 	std::shared_ptr<InstanceObject> inst;
 	std::string name;
+	unsigned gen;
 	PropRefObject(std::shared_ptr<InstanceObject> i, const std::string &n)
-		 : inst(i), name(n) {}
-	Value *get_ptr() override { return &inst->fields[name]; }
+		 : inst(i), name(n), gen(i->fieldGen(n)) {}
+	Value *get_ptr() override {
+		if (!inst || inst->deleted || inst->fieldGen(name) != gen)
+			return deadRefTarget();
+		return &inst->fields[name];
+	}
 	void breakCycles() override { auto t_ = std::move(inst); }
 };
 struct DictRefObject : RefObject {

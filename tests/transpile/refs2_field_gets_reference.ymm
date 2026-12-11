@@ -1,0 +1,25 @@
+~ `o.f = @v` stores the reference itself: when v's scope ends the field reads NoType (native used to store the value it pointed at)
+define class Holder: {
+   #public:
+      define function __construct__(): { let self.slot = 0  let self.last = 0 }
+      define function meth(): { let m = 1022  self.last = @m }
+   #private:
+   #protected:
+}
+define function main(): {
+   let o1 = Holder()
+   o1.meth()
+   println(o1.last)
+   let o3 = Holder()
+   let live = 5
+   o3.slot = @live
+   live = 6
+   println(o3.slot)
+   if true: {
+      let v = 1011
+      o3.slot = @v
+      v = 1012
+      println(o3.slot)
+   }
+   println(o3.slot, typeof(o3.slot))
+}

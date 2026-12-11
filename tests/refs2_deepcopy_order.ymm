@@ -1,0 +1,22 @@
+define function keys_of(d): {
+   let out = []
+   for k in d do: { out.append(k) }
+   return out
+}
+define function main(): {
+   let d = {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6, "g": 7}
+   let e = $d
+   println(keys_of(d) === keys_of(e))
+   let s = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+   let t = $s
+   println(keys_of(s) === keys_of(t))
+   let big = {}
+   for let i = 0 if i < 40 then i++ do: { big[i * 7] = i }
+   let big2 = $big
+   println(keys_of(big) === keys_of(big2))
+   let names = []
+   for let i = 0 if i < 40 then i++ do: { names.append("k" + string(i)) }
+   let bs = set(names)
+   let bs2 = $bs
+   println(keys_of(bs) === keys_of(bs2))
+}

@@ -382,15 +382,6 @@ inline void __y_store_val(Value &slot, bool isConst, bool isLocked, const Value 
     slot.isConst = c;
     slot.isLocked = l;
 }
-// a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
-inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
-    if (ref.ref && (dynamic_cast<ListRefObject *>(ref.ref.get()) || dynamic_cast<DictRefObject *>(ref.ref.get()))) {
-        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst;
-        env->vars[name] = v;
-    } else {
-        env->setAlias(name, ref.get_ptr_safe(), locked, isConst);
-    }
-}
 // a parameter's value arrived with the const / lock flags of the argument (the VM's binder keeps them): a store honours them
 inline void __y_assign_param(Value &var, Value v) {
     if (v.type == ValueType::REFERENCE) { var = std::move(v); return; }
@@ -599,11 +590,21 @@ inline Value __y_make_ref(const std::shared_ptr<Env>& env, const std::string& na
         if (__y_ref_hook(var.alias ? *var.alias : var.value, hooked)) return hooked;
     }
     Value r;
-    if (var.alias) r = Value::Reference(var.alias, nullptr);
+    if (var.alias && !(var.value.type == ValueType::REFERENCE && var.value.ref && var.value.ref->type == ValueType::REFERENCE)) r = Value::Reference(var.alias, nullptr);
     else if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) r = var.value;
     else r = Value::FromExisting(std::make_shared<__YVarRef>(env, name), ValueType::REFERENCE);
     if (var.isConst) r.isConst = true; // a reference to a const variable is const
     return r;
+}
+// a `@x` parameter bound to a reference: a reference into a typed list / dict keeps its element check (and can die), the others alias the target
+inline void __y_bind_refparam(const std::shared_ptr<Env> &env, const char *name, const Value &ref, bool locked, bool isConst) {
+    if (ref.ref && ref.ref->type == ValueType::REFERENCE) { // a reference object keeps knowing when its target dies: the parameter never holds a raw pointer a callee could pass on (`@y`)
+        Var v; v.value = ref; v.isLocked = locked; v.isConst = isConst;
+        if (dynamic_cast<__YVarRef *>(ref.ref.get())) v.alias = ref.get_ptr_safe(); // the variable lives through the call: reads take the pointer, `@y` hands on the reference object
+        env->vars[name] = v;
+    } else {
+        env->setAlias(name, ref.get_ptr_safe(), locked, isConst);
+    }
 }
 // isConst(x) / isLocked(x) of a variable that lives in the Env
 inline Value __y_var_flag(const std::shared_ptr<Env>& env, const std::string& name, bool constFlag) {
@@ -681,7 +682,7 @@ inline Value __y_deep(Value v) {
 // the value of `name` as a call argument: a variable that is a reference stays one, anything else is read (copied) as usual
 inline Value __y_arg_val(const std::shared_ptr<Env>& env, const std::string& name) {
     auto& var = __y_lookup(env, name);
-    if (var.alias) return Value::Reference(var.alias, nullptr);
+    if (var.alias && !(var.value.type == ValueType::REFERENCE && var.value.ref && var.value.ref->type == ValueType::REFERENCE)) return Value::Reference(var.alias, nullptr);
     if (var.value.type == ValueType::REFERENCE && var.value.get_ptr_safe()) return var.value;
     return env->get(name);
 }
@@ -1673,6 +1674,17 @@ struct __YEnvReg {
         __y_live_envs.pop_back();
     }
 };
+// `return @x` in a nested function: x is a local of this very call (one of the scopes made since the call began: __y_live_envs[base..]) unless it is a reference
+inline void __y_ret_local(const std::shared_ptr<Env> &env, const char *name, size_t base) {
+    for (Env *e = env.get(); e; e = e->parent.get()) {
+        auto it = e->vars.find(name);
+        if (it == e->vars.end()) continue;
+        if (it->second.alias || it->second.value.type == ValueType::REFERENCE) return;
+        for (size_t i = base; i < __y_live_envs.size(); i++)
+            if (__y_live_envs[i] == e) throw OwnershipError("Cannot return a reference to a local variable", 0, 0);
+        return;
+    }
+}
 struct EnvRestorer {
     std::shared_ptr<Env>& current_env;
     std::shared_ptr<Env> previous_env;
@@ -1883,6 +1895,8 @@ struct __YOp {
     int line, col;
     ClassObject **owner;        // class of the method the site is in; null outside a class
     bool built = false;
+    bool refVal = false;          // OP_SET_PROPERTY of a reference (`o.f = @v`): the field gets the reference itself, not the value it points at
+    std::unique_ptr<__YOp> refOp; // the same site for that case (made when first needed)
     // per-site answer for the last class seen (like the VM's Chunk::attrCache): valid while cls, the calling class and g_classEpoch are the same
     ClassObject *acCls = nullptr, *acCaller = nullptr;
     uint64_t acEpoch = 0;
@@ -1901,7 +1915,7 @@ struct __YOp {
         auto *ch = new Chunk();
         if (spread()) nargs = 2; // [receiver, list] for OP_INVOKE, [list, callee] for OP_CALL
         for (int i = 0; i < nargs; i++) { // (OP_DELETE takes a reference: OP_GET_LOCAL would hand it the value it points at)
-            ch->write(op == OpCode::OP_DELETE ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, line, col);
+            ch->write(op == OpCode::OP_DELETE || (refVal && i == nargs - 1) ? OpCode::OP_REF_LOCAL : OpCode::OP_GET_LOCAL, line, col);
             ch->write((uint8_t)(2 + i), line, col);
         }
         if (spread()) {
@@ -1923,7 +1937,7 @@ struct __YOp {
         for (uint8_t b : tail) ch->write(b, line, col);
         ch->write(OpCode::OP_RETURN, line, col);
         std::vector<ParamSpec> ps;
-        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", op == OpCode::OP_INC_INDEX ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
+        for (int i = 0; i < nargs + 2; i++) ps.push_back({i == 0 ? "self" : i == 1 ? "obj" : "x", (op == OpCode::OP_INC_INDEX || (refVal && i == nargs + 1)) ? CopyMode::REF : CopyMode::SHALLOW /* the binder must not copy the container it updates, nor read through the reference a field is given (`o.f = @v`) */, ValueType::NOTYPE, nullptr, nullptr, false, false, false});
         auto *f = new FunctionObject(ps, ValueType::NOTYPE, {}, false, {}, nullptr, false, ch, false);
         f->name = "<" + (named ? name : OpCodeToString(op)) + ">";
         f->owner = owner ? *owner : nullptr;
@@ -2350,6 +2364,10 @@ inline Value __y_set_prop(__YOp &op, const Value &obj, const Value &val) {
         v.isLocked = op.imm[0] & 8;
         inst->fields[op.name] = v;
         return v;
+    }
+    if (val.type == ValueType::REFERENCE && op.op == OpCode::OP_SET_PROPERTY) {
+        if (!op.refOp) { op.refOp.reset(new __YOp(op.op, op.nargs, op.name.c_str(), op.imm, op.line, op.col, op.owner, op.spec.c_str())); op.refOp->refVal = true; }
+        return (*op.refOp)(obj, val);
     }
     return op(obj, val);
 }
@@ -2999,6 +3017,25 @@ inline void __y_define_function(const char *name, const Value &val) {
     ovVal.ref = ov;
     g->set(name, ovVal, false, false);
 }
+// a nested function defined a second time in the same function, by another `define function` with the same parameters, is an error (as in the VM);
+// the same definition running again (a loop) is not. `site` identifies the definition statement.
+inline void __y_nested_dup(Env &env, const char *name, const Value &val, const void *site) {
+    static std::unordered_map<const HeapObject *, const void *> sites;
+    auto it = env.vars.find(name);
+    if (it != env.vars.end() && it->second.value.type == ValueType::FUNCTION && val.type == ValueType::FUNCTION) {
+        auto s = sites.find(it->second.value.ref.get());
+        if (s == sites.end() || s->second != site) {
+            auto &a = static_cast<FunctionObject *>(it->second.value.ref.get())->params;
+            auto &b = static_cast<FunctionObject *>(val.ref.get())->params;
+            bool same = a.size() == b.size();
+            for (size_t k = 0; same && k < a.size(); k++)
+                same = a[k].type == b[k].type && a[k].isVariadic == b[k].isVariadic && a[k].isKwargs == b[k].isKwargs &&
+                       (a[k].spec ? a[k].spec->str() : "") == (b[k].spec ? b[k].spec->str() : "");
+            if (same) throw NameError("Function '" + std::string(name) + "' is already defined with the same parameters", 0, 0);
+        }
+    }
+    if (val.ref) sites[val.ref.get()] = site;
+}
 // `f(a, *xs, **d)`: the argument list with the spread markers expanded (OP_SPREAD_ARG / OP_SPREAD_EXPAND)
 struct __YSpread { int kind; Value v; };
 inline Value __y_spread_marker(int kind, const Value &v) { Value m = Value::Paired({{Value::String("\x01spread"), Value::Int(kind)}, {Value::String("\x01v"), v}}); return m; }
@@ -3100,12 +3137,34 @@ inline std::vector<Value> __y_iter_vector(const Value &v) {
 // `f(@x)` binding a `Value&` parameter: x itself, or what x's __ref__ hook returned instead
 inline Value &__y_hooked_ref(const std::shared_ptr<Env> &env, const std::string &name) {
     Value &v = __y_env_val_ref(env, name);
+    if (v.type == ValueType::REFERENCE) { // x is a reference to a place that itself holds a reference: the callee gets x's own reference, so its writes replace that place (the VM)
+        auto &var = __y_lookup(env, name);
+        if (!var.alias && var.value.type == ValueType::REFERENCE && var.value.ref) {
+            static std::deque<Value> keepRef;
+            keepRef.push_back(var.value);
+            if (keepRef.size() > 64) keepRef.pop_front();
+            return keepRef.back();
+        }
+    }
     Value h;
     if (__y_ref_hook(v, h)) {
         static std::deque<Value> keep; // the callee only needs it during the call
         keep.push_back(h);
         if (keep.size() > 64) keep.pop_front();
         return keep.back();
+    }
+    {   // a variable of a scope that can end (not a global, not itself a reference): the callee gets a reference object, so a `@y` it stores dies with the variable
+        Env *owner = env.get();
+        while (owner && !owner->vars.count(name)) owner = owner->parent.get();
+        if (owner && owner != y_transpile_globals.get()) {
+            Var &var = owner->vars.at(name);
+            if (!var.alias && var.value.type != ValueType::REFERENCE) {
+                static std::deque<Value> keepVar;
+                keepVar.push_back(__y_make_ref(env, name));
+                if (keepVar.size() > 64) keepVar.pop_front();
+                return keepVar.back();
+            }
+        }
     }
     return v;
 }

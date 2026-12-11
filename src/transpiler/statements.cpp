@@ -876,6 +876,8 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				lastRetKind = 'T';
 				break;
 			}
+			if (it == varDecl.end() && lambdaBodyDepth > 0) // a nested function / lambda is not analysed: the run decides whether the name lives in this call's own scopes
+				output += "    __y_ret_local(current_env, " + cppStr(static_cast<VarExpr *>(refTarget)->name) + ", __y_env_base);\n";
 		}
 		string valStr;
 		if (currentFuncReturnsRef && ret->value) {
@@ -931,8 +933,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 			if (!currentFuncRetSpec.empty() && funcDepth == retSpecDepth) // `-> Point`: the value must fit
 				retVal = "__y_ret_spec(" + retVal + ", " + cppStr(currentFuncRetSpec) + ", " + cppStr(currentFuncNameForSpec) + ", " + std::to_string(ret->line) + ", " + std::to_string(ret->col) + ")";
 			// the VM converts a result of another type, but `return`, `return None` (the literal) and falling off the end stay None
-			const bool noneLit = !retExpr || (retExpr->type == ExprType::VAR && static_cast<VarExpr *>(retExpr)->name == "None");
-			if (funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !noneLit && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
+			if (funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !currentFuncReturnsRef && (currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE || currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT))
 				retVal = "__y_ret_vt(" + retVal + ", " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ")";
 			const bool plainRet = !currentFuncReturnsConst && retExpr && (retExpr->type == ExprType::VAR || retExpr->type == ExprType::INDEX || retExpr->type == ExprType::GET || retExpr->type == ExprType::TERNARY || retExpr->type == ExprType::CALL);
 			if (plainRet)
@@ -1172,7 +1173,7 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 				output += "    " + fenv + "->parent = y_transpile_globals;\n";
 			}
 			// a function defined inside a block outlives the block: the VM binds it in the enclosing function's own scope
-			output += "    { Value _fv = " + code + "; " + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false);" + (shared ? " _topenv->set(" + cppStr(func->name) + ", _fv, false, false);" : "") + " }\n";
+			output += "    { Value _fv = " + code + "; " + (shared ? "static const char __ds = 0; __y_nested_dup(*" + fenv + ", " + cppStr(func->name) + ", _fv, &__ds); " : std::string()) + fenv + "->set(" + cppStr(func->name) + ", _fv, false, false); current_env->set(" + cppStr(func->name) + ", _fv, false, false);" + (shared ? " _topenv->set(" + cppStr(func->name) + ", _fv, false, false);" : "") + " }\n";
 			shadowWithEnv(func->name);
 			break;
 		}
@@ -1337,7 +1338,14 @@ void CppTranspiler::transpileStmtRaw(Stmt *s) {
 		} else if (info.returnTypeStr == "void") {
 			output += "    return;\n";
 		} else if (info.returnTypeStr == "Value") {
-			output += "    return Value::None();\n";
+			// falling off the end of `-> list()` ...: the VM's OP_RETURN turns the None into the type's default ([], {:}, ...), like any other result
+			const bool typed = funcDepth == retSpecDepth && currentFuncRetSpec.empty() && !currentFuncReturnsRef &&
+				(currentFuncRetVT == ValueType::LIST || currentFuncRetVT == ValueType::SET || currentFuncRetVT == ValueType::DICT || currentFuncRetVT == ValueType::TUPLE ||
+				 currentFuncRetVT == ValueType::VECTOR || currentFuncRetVT == ValueType::RANGE || currentFuncRetVT == ValueType::BIGINT);
+			if (typed)
+				output += "    return __y_ret_vt(Value::None(), " + std::to_string((int)currentFuncRetVT) + ", " + cppStr(currentFuncNameForSpec) + ");\n";
+			else
+				output += "    return Value::None();\n";
 		} else if (info.returnTypeStr == "long long") {
 			output += "    return 0LL;\n";
 		} else if (info.returnTypeStr == "double") {
