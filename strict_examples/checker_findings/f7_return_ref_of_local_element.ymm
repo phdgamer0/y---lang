@@ -1,0 +1,18 @@
+#mode=strict
+let g : int = 3
+define function a() -> int: {
+   let x : int = 1
+   return @x
+}
+define function b() -> int: {
+   let l : list[int] = [1, 2]
+   return @l[1]
+}
+define function c() -> int: { return @g }
+define function main() -> None: {
+   try: { println(a()) } catch OwnershipError as e do: { println("a:", e.message) }
+   println(b())
+   let r : int = c()
+   r = 5
+   println(g)
+}
